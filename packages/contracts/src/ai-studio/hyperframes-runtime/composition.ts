@@ -146,15 +146,31 @@ const waitForSeek = (media: HTMLMediaElement, timestamp: number): Promise<void> 
   const target = Math.max(0, Math.min(timestamp, Math.max(0, media.duration - 0.001)));
   if (Math.abs(media.currentTime - target) < 0.01) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Media seek timed out')), 10_000);
-    media.addEventListener(
-      'seeked',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+    const video = media.tagName === 'VIDEO' ? (media as HTMLVideoElement) : undefined;
+    let sought = false,
+      presented = !video?.requestVideoFrameCallback;
+    let frameCallback: number | undefined;
+    const finish = () => {
+      if (!sought || !presented) return;
+      clearTimeout(timer);
+      resolve();
+    };
+    const seeked = () => {
+      sought = true;
+      finish();
+    };
+    const timer = setTimeout(() => {
+      media.removeEventListener('seeked', seeked);
+      if (video && frameCallback !== undefined) video.cancelVideoFrameCallback(frameCallback);
+      reject(new Error('Media seek timed out'));
+    }, 10_000);
+    // `seeked` can precede presentation of the newly decoded video frame.
+    if (video?.requestVideoFrameCallback)
+      frameCallback = video.requestVideoFrameCallback(() => {
+        presented = true;
+        finish();
+      });
+    media.addEventListener('seeked', seeked, { once: true });
     media.currentTime = target;
   });
 };
