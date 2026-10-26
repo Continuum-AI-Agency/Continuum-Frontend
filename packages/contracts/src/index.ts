@@ -34,6 +34,7 @@ export * from './insights/index';
 export * from './invites/index';
 export * from './laya/index';
 export * from './mcp/index';
+export * from './media/hyperframes-film-jobs';
 export * from './media/index';
 export * from './media/template-authoring-native-render';
 export * from './hyperframes-aep/design-import';

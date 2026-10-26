@@ -1,6 +1,13 @@
 import {
   type HyperframesFilm,
+  type HyperframesFilmJobRequest,
   type HyperframesFilmRequest,
+  hyperframesFilmCapabilitiesSchema,
+  hyperframesFilmJobCancelSchema,
+  hyperframesFilmJobHistorySchema,
+  hyperframesFilmJobRequestSchema,
+  hyperframesFilmJobSchema,
+  hyperframesFilmJobSubmissionSchema,
   hyperframesFilmRequestSchema,
   hyperframesFilmSchema,
   type TemplateSource,
@@ -37,6 +44,76 @@ export function renderHyperframesFilm(
     schema: hyperframesFilmSchema,
     // The proxy's own read timeout: the Backend answers inside it or not at all.
     timeoutMs: 300_000,
+    signal,
+  });
+}
+
+const jobsPath = (brandId: string, assetId: string, suffix = '') =>
+  `${path(assetId)}/hyperframes/film-jobs${suffix}?${new URLSearchParams({ brandId })}`;
+
+/** Frozen submission IDs survive a retried HTTP request. Rendering happens in the worker. */
+export function submitHyperframesFilmJob(
+  brandId: string,
+  assetId: string,
+  body: HyperframesFilmJobRequest,
+  signal?: AbortSignal,
+) {
+  return request({
+    path: jobsPath(brandId, assetId),
+    method: 'POST',
+    body: hyperframesFilmJobRequestSchema.parse(body),
+    schema: hyperframesFilmJobSubmissionSchema,
+    signal,
+  });
+}
+
+export function fetchHyperframesFilmJob(
+  brandId: string,
+  assetId: string,
+  jobId: string,
+  signal?: AbortSignal,
+) {
+  return request({
+    path: jobsPath(brandId, assetId, `/${encodeURIComponent(jobId)}`),
+    schema: hyperframesFilmJobSchema,
+    signal,
+  });
+}
+
+export function fetchHyperframesFilmJobHistory(
+  brandId: string,
+  assetId: string,
+  signal?: AbortSignal,
+) {
+  return request({
+    path: jobsPath(brandId, assetId),
+    schema: hyperframesFilmJobHistorySchema,
+    signal,
+  });
+}
+
+export function cancelHyperframesFilmJob(
+  brandId: string,
+  assetId: string,
+  jobId: string,
+  signal?: AbortSignal,
+) {
+  return request({
+    path: jobsPath(brandId, assetId, `/${encodeURIComponent(jobId)}/cancel`),
+    method: 'POST',
+    schema: hyperframesFilmJobCancelSchema,
+    signal,
+  });
+}
+
+export function fetchHyperframesFilmCapabilities(
+  brandId: string,
+  assetId: string,
+  signal?: AbortSignal,
+) {
+  return request({
+    path: jobsPath(brandId, assetId, '/capabilities'),
+    schema: hyperframesFilmCapabilitiesSchema,
     signal,
   });
 }
