@@ -179,7 +179,11 @@ export async function seekComposition(
     compositionState(doc).videos.map(async (video) => {
       video.muted = true;
       video.pause();
-      await waitForSeek(video, videoSourceTime(timestamp, video.dataset, video));
+      const requested = videoSourceTime(timestamp, video.dataset, video);
+      await waitForSeek(video, requested);
+      const expected = Math.max(0, Math.min(requested, Math.max(0, video.duration - 0.001)));
+      if (Number.isFinite(expected) && Math.abs(video.currentTime - expected) >= 0.01)
+        throw new Error('Media seek did not reach the requested source time.');
     }),
   );
   // Computed-style reads flush layout synchronously. Sampling structure need not paint a frame.
