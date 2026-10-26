@@ -170,3 +170,24 @@ export const hyperframesFilmCapabilitiesSchema = z
   })
   .strict();
 export type HyperframesFilmJob = z.infer<typeof hyperframesFilmJobSchema>;
+
+// Transient Backend-to-Render capabilities. Never persisted in a job or returned to a browser.
+export const hyperframesAttemptControlSchema = z
+  .object({
+    attemptId: uuid,
+    claimPut: z.string().url(),
+    claimGet: z.string().url(),
+    cancelGet: z.string().url(),
+    stoppedPut: z.string().url(),
+    stoppedGet: z.string().url(),
+    expiresAt: z.number().int().positive(),
+  })
+  .strict();
+export const hyperframesAttemptClaimSchema = z.discriminatedUnion('state', [
+  z.object({ attemptId: uuid, state: z.literal('started'), ownerId: uuid }).strict(),
+  z.object({ attemptId: uuid, state: z.literal('cancelled') }).strict(),
+]);
+export const hyperframesAttemptStoppedSchema = z
+  .object({ attemptId: uuid, ownerId: uuid, state: z.literal('stopped') })
+  .strict();
+export type HyperframesAttemptControl = z.infer<typeof hyperframesAttemptControlSchema>;

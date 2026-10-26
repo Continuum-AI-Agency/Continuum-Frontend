@@ -131,10 +131,14 @@ type HyperframesWindow = Window & {
 export const videoSourceTime = (
   timestamp: number,
   dataset: { start?: string; sourceStart?: string },
+  media?: { loop: boolean; duration: number },
 ): number => {
   const start = Number(dataset.start ?? 0);
   const sourceStart = Number(dataset.sourceStart ?? 0);
-  return Math.max(0, timestamp - start + (Number.isFinite(sourceStart) ? sourceStart : 0));
+  const elapsed = Math.max(0, timestamp - start + (Number.isFinite(sourceStart) ? sourceStart : 0));
+  return media?.loop && Number.isFinite(media.duration) && media.duration > 0
+    ? elapsed % media.duration
+    : elapsed;
 };
 
 const waitForSeek = (media: HTMLMediaElement, timestamp: number): Promise<void> => {
@@ -175,7 +179,7 @@ export async function seekComposition(
     compositionState(doc).videos.map(async (video) => {
       video.muted = true;
       video.pause();
-      await waitForSeek(video, videoSourceTime(timestamp, video.dataset));
+      await waitForSeek(video, videoSourceTime(timestamp, video.dataset, video));
     }),
   );
   // Computed-style reads flush layout synchronously. Sampling structure need not paint a frame.
@@ -189,6 +193,7 @@ export type HyperframesAudioElement = {
   duration: number;
   sourceStart: number;
   gain: number;
+  loop?: boolean;
 };
 
 /** Every `<audio>`/`<video>` on an attached asset, as a clip of the soundtrack. */
@@ -206,6 +211,7 @@ export function audioElements(html: string): HyperframesAudioElement[] {
         duration: Number(element.getAttribute('data-duration') ?? 0),
         sourceStart: Number(element.getAttribute('data-source-start') ?? 0),
         gain: Number.isFinite(gain) ? gain : 1,
+        loop: element.hasAttribute('loop'),
       };
     })
     .filter((element) => element.assetId && element.duration > 0);
