@@ -824,8 +824,16 @@ export function LibraryViewer({
     },
     [brandId, importDesign, onSelectDestination, router],
   );
-  const { uploads, uploadFiles, pauseUpload, resumeUpload, retryUpload, cancelUpload, moveUpload } =
-    useMediaUpload(brandId, { onUploaded });
+  const {
+    uploads,
+    uploadFiles,
+    pauseUpload,
+    resumeUpload,
+    retryUpload,
+    cancelUpload,
+    moveUpload,
+    chooseEntry,
+  } = useMediaUpload(brandId, { onUploaded });
 
   const onSelectSavedView = useCallback(
     (savedView: LibrarySavedView) => {
@@ -1273,6 +1281,7 @@ export function LibraryViewer({
                   onRetry={retryUpload}
                   onCancel={cancelUpload}
                   onMove={moveUpload}
+                  onChooseEntry={chooseEntry}
                 />
               )}
             </AnimatePresence>

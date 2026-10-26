@@ -5,12 +5,76 @@ import {
   completeMcpUploadIntent,
   LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES,
   readSavedResume,
+  UploadEntryChoiceError,
+  type UploadResumeState,
   uploadMediaAsset,
   uploadResumeKey,
   uploadSizeRefusal,
 } from './uploadMediaAsset';
 
 type InvokeResult = { data?: unknown; error?: unknown };
+
+it('retains the completed ticket and retries only registration with the exact Unicode entry', async () => {
+  const calls: string[] = [],
+    bodies: Record<string, unknown>[] = [];
+  const file = new File(['project bytes'], 'pages.zip', { type: 'application/zip' });
+  const checksum = createHash('sha256').update('project bytes').digest('hex');
+  const options: FakeClientOptions = {
+    calls,
+    bodies,
+    register: {
+      error: {
+        context: new Response(
+          JSON.stringify({
+            ok: false,
+            status: 'error',
+            code: 'html_entry_required',
+            message: 'Choose a page',
+            entryChoices: {
+              entries: ['日本語/second.html', 'other.html'],
+              truncated: false,
+              uploadSha256: checksum,
+            },
+          }),
+          { status: 422 },
+        ),
+      },
+    },
+  };
+  const client = makeClient(options);
+  let resume: UploadResumeState | undefined;
+  const params = {
+    file,
+    brandId: 'b1',
+    onResumeState: (state: UploadResumeState) => {
+      resume = state;
+    },
+  };
+  const deps = {
+    createClient: () => client,
+    attachPoster: async () => null,
+    resumeStore: null,
+    supabaseUrl: 'https://fixture.example',
+    resumableUpload: async () => {
+      calls.push('tus');
+    },
+  };
+  await expect(uploadMediaAsset(params, deps)).rejects.toBeInstanceOf(UploadEntryChoiceError);
+  expect(resume?.uploaded).toBe(true);
+  options.register = { data: VALID_REGISTER };
+  await uploadMediaAsset(
+    { ...params, resume, selectedEntry: '日本語/second.html', expectedUploadSha256: checksum },
+    deps,
+  );
+  expect(calls.filter((value) => value === 'invoke:sign_upload')).toHaveLength(1);
+  expect(calls.filter((value) => value === 'tus')).toHaveLength(1);
+  expect(bodies.filter((value) => value.action === 'register')).toHaveLength(2);
+  expect(bodies.at(-1)).toMatchObject({
+    assetId: VALID_TICKET.assetId,
+    storagePath: VALID_TICKET.path,
+    selectedEntry: '日本語/second.html',
+  });
+});
 
 interface FakeClientOptions {
   sign?: InvokeResult;

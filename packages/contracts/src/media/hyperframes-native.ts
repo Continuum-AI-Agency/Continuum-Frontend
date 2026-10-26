@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeHtmlEntry } from './asset-formats';
 import { hyperframesFontFaceSchema } from './hyperframes-fonts';
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -458,6 +459,7 @@ export const hyperframesIngestExecutionSpecSchema = z
     family: z.literal('hyperframes'),
     parser: z.literal('hyperframes-rust@0.2.0'),
     source: hyperframesSourcePinSchema,
+    selectedEntry: z.string().refine(isSafeHtmlEntry).optional(),
   })
   .strict();
 export type HyperframesIngestExecutionSpec = z.infer<typeof hyperframesIngestExecutionSpecSchema>;

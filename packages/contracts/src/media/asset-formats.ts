@@ -553,7 +553,31 @@ export function webComponentManifestPath(entryNames: readonly string[]): string 
 }
 
 /** The bundle's entry page — `index.html` at the root or under one wrapping folder — or null. */
-export function htmlBundleEntryPoint(entryNames: readonly string[]): string | null {
+export function isSafeArchivePath(name: string): boolean {
+  return (
+    !!name &&
+    new TextEncoder().encode(name).byteLength <= 4096 &&
+    !/[\u0000-\u001f\u007f-\u009f\\:]/.test(name) &&
+    !name.split('/').some((part) => !part || part === '.' || part === '..') &&
+    new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      new TextEncoder().encode(name),
+    ) === name
+  );
+}
+
+export function isSafeHtmlEntry(name: string): boolean {
+  return isSafeArchivePath(name) && /\.html?$/i.test(name);
+}
+
+export function htmlBundleEntryPoint(
+  entryNames: readonly string[],
+  selectedEntry?: string,
+): string | null {
+  if (selectedEntry !== undefined)
+    return isSafeHtmlEntry(selectedEntry) &&
+      entryNames.filter((name) => name === selectedEntry).length === 1
+      ? selectedEntry
+      : null;
   const names = entryNames
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => !isZipNoise(name));
@@ -579,8 +603,9 @@ export function htmlBundleEntryPoint(entryNames: readonly string[]): string | nu
  */
 export function htmlBundleManifest(
   entryNames: readonly string[],
+  selectedEntry?: string,
 ): { entry: string; fileCount: number } | null {
-  const entry = htmlBundleEntryPoint(entryNames);
+  const entry = htmlBundleEntryPoint(entryNames, selectedEntry);
   if (!entry) return null;
   const fileCount = entryNames.filter((name) => !isZipNoise(name.replaceAll('\\', '/'))).length;
   return { entry, fileCount };
@@ -622,7 +647,19 @@ export function htmlBundleRendition(input: {
   };
 }
 
-export function classifyZipEntries(entryNames: readonly string[]): ZipContentKind {
+export function classifyZipEntries(
+  entryNames: readonly string[],
+  selectedEntry?: string,
+): ZipContentKind {
+  if (
+    selectedEntry !== undefined &&
+    (new Set(entryNames).size !== entryNames.length ||
+      entryNames.some(
+        (name) => !isSafeArchivePath(name.endsWith('/') ? name.slice(0, -1) : name),
+      ) ||
+      !htmlBundleEntryPoint(entryNames, selectedEntry))
+  )
+    return 'ambiguous';
   const names = entryNames
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => !isZipNoise(name));
@@ -642,7 +679,7 @@ export function classifyZipEntries(entryNames: readonly string[]): ZipContentKin
   );
   // Before the html test: a web component's source may ship its own index.html.
   if (webComponentManifestPath(names)) return ae ? 'ambiguous' : 'web_component';
-  const html = htmlBundleEntryPoint(names);
+  const html = htmlBundleEntryPoint(names, selectedEntry);
   if (ae && html) return 'ambiguous';
   if (ae) return 'aep_package';
   if (html) return 'html_bundle';

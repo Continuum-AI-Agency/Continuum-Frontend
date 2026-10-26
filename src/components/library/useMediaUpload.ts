@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadCompanionPreview } from '@/lib/library/assetPreview';
 import { partitionSidecarUploads } from '@/lib/library/sidecarUploads';
 import {
+  UploadEntryChoiceError,
   type UploadMediaAssetResult,
   type UploadResumeState,
   uploadMediaAsset,
@@ -16,7 +17,7 @@ export const MAX_CONCURRENCY = 3;
 export const NETWORK_WAIT_MESSAGE = 'Waiting for network…';
 const DONE_LINGER_MS = 2500;
 
-export type UploadStatus = 'queued' | 'uploading' | 'paused' | 'done' | 'error';
+export type UploadStatus = 'queued' | 'uploading' | 'paused' | 'done' | 'error' | 'choosing';
 export type UploadMoveDirection = 'up' | 'down' | 'top';
 
 export type UploadItem = {
@@ -26,6 +27,7 @@ export type UploadItem = {
   progress: number;
   status: UploadStatus;
   error?: string;
+  entryChoices?: { entries: string[]; truncated: boolean; uploadSha256: string };
   // Who paused it: only network pauses resume by themselves when the browser
   // comes back online — a file the user paused stays paused.
   pausedBy?: 'user' | 'network';
@@ -40,6 +42,8 @@ type UploadJob = {
   resume: UploadResumeState | null;
   controller: AbortController | null;
   cancelled: boolean;
+  selectedEntry?: string;
+  expectedUploadSha256?: string;
 };
 
 // ---- Pure queue transitions: the order of `items` IS the queue order. --------
@@ -123,6 +127,8 @@ export function useMediaUpload(
   // Sources that finished, so a waiting sidecar can attach to their asset.
   const results = useRef(new Map<string, UploadMediaAssetResult>());
   const onUploadedRef = useRef(options.onUploaded);
+  const currentBrand = useRef(brandId);
+  currentBrand.current = brandId;
   onUploadedRef.current = options.onUploaded;
 
   const patch = useCallback((id: string, next: Partial<UploadItem>) => {
@@ -144,6 +150,8 @@ export function useMediaUpload(
         const uploaded = await uploadMediaAsset({
           file: job.file,
           brandId,
+          selectedEntry: job.selectedEntry,
+          expectedUploadSha256: job.expectedUploadSha256,
           signal: controller.signal,
           resume: job.resume,
           onResumeState: (resume) => {
@@ -151,12 +159,16 @@ export function useMediaUpload(
           },
           onProgress: ({ percentage }) => patch(id, { progress: percentage }),
         });
-        if (job.cancelled) return;
+        if (job.cancelled || currentBrand.current !== brandId) return;
         results.current.set(id, uploaded);
         finish(id);
         onUploadedRef.current?.({ file: job.file, uploaded });
       } catch (err) {
-        if (job.cancelled) return;
+        if (job.cancelled || currentBrand.current !== brandId) return;
+        if (err instanceof UploadEntryChoiceError) {
+          patch(id, { status: 'choosing', entryChoices: err.choices, error: undefined });
+          return;
+        }
         const aborted = (err as { name?: string }).name === 'AbortError';
         // A pause or an offline event already set the paused state (and who
         // paused it) before aborting; only an unexplained failure lands here.
@@ -172,6 +184,37 @@ export function useMediaUpload(
     },
     [brandId, finish, patch],
   );
+
+  // Completed tickets belong to the brand that uploaded them, including while awaiting a page choice.
+  useEffect(() => {
+    return () => {
+      for (const job of jobs.current.values()) {
+        job.cancelled = true;
+        job.controller?.abort();
+      }
+      jobs.current.clear();
+      results.current.clear();
+      setUploads([]);
+    };
+  }, [brandId]);
+
+  const chooseEntry = useCallback((id: string, entry: string) => {
+    const job = jobs.current.get(id);
+    if (!job || job.cancelled || job.controller) return;
+    setUploads((prev) =>
+      prev.map((item) => {
+        if (
+          item.id !== id ||
+          item.status !== 'choosing' ||
+          !item.entryChoices?.entries.includes(entry)
+        )
+          return item;
+        job.selectedEntry = entry;
+        job.expectedUploadSha256 = item.entryChoices.uploadSha256;
+        return { ...item, status: 'queued', entryChoices: undefined, error: undefined };
+      }),
+    );
+  }, []);
 
   const runCompanion = useCallback(
     async (id: string, job: UploadJob, sourceId: string) => {
@@ -318,5 +361,6 @@ export function useMediaUpload(
     retryUpload: resumeUpload,
     moveUpload,
     cancelUpload,
+    chooseEntry,
   };
 }

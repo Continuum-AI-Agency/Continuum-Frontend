@@ -21,6 +21,7 @@ import {
   libraryUploadTicketSchema,
   type NativeTemplateUploadVariant,
   type PinnedLibraryImageRef,
+  type RegisterMediaError,
   registerMediaErrorSchema,
   registerMediaResponseSchema,
 } from '@continuum/contracts';
@@ -182,13 +183,22 @@ function forgetResume(store: ResumeStore | null, key: string): void {
 export type UploadResumeState = {
   ticket: LibraryUploadTicket;
   uploadUrl: string | null;
+  uploaded?: boolean;
 };
+
+export class UploadEntryChoiceError extends Error {
+  constructor(readonly choices: NonNullable<RegisterMediaError['entryChoices']>) {
+    super('Choose the HTML page to open from this project.');
+  }
+}
 
 export type UploadMediaAssetParams = {
   file: File;
   brandId: string;
   templateVariantOf?: string;
   nativeVariant?: NativeTemplateUploadVariant;
+  selectedEntry?: string;
+  expectedUploadSha256?: string;
   signal?: AbortSignal;
   resume?: UploadResumeState | null;
   onResumeState?: (state: UploadResumeState) => void;
@@ -226,8 +236,16 @@ async function extractServerMessage(error: unknown): Promise<string | null> {
   if (!(context instanceof Response)) return null;
   try {
     const body = (await context.clone().json()) as { message?: unknown };
+    const structured = registerMediaErrorSchema.safeParse(body);
+    if (
+      structured.success &&
+      structured.data.code === 'html_entry_required' &&
+      structured.data.entryChoices
+    )
+      throw new UploadEntryChoiceError(structured.data.entryChoices);
     return typeof body.message === 'string' ? body.message : null;
-  } catch {
+  } catch (error) {
+    if (error instanceof UploadEntryChoiceError) throw error;
     return null;
   }
 }
@@ -330,9 +348,15 @@ export async function uploadMediaAsset(
       mimeType,
       sizeBytes: file.size,
     }));
-  params.onResumeState?.({ ticket, uploadUrl: resume?.uploadUrl ?? null });
+  params.onResumeState?.({
+    ticket,
+    uploadUrl: resume?.uploadUrl ?? null,
+    uploaded: resume?.uploaded,
+  });
   try {
-    if (isResumableUpload(file)) {
+    if (resume?.uploaded) {
+      params.onProgress?.({ uploadedBytes: file.size, totalBytes: file.size, percentage: 100 });
+    } else if (isResumableUpload(file)) {
       await uploadResumable(
         supabase,
         ticket,
@@ -354,8 +378,12 @@ export async function uploadMediaAsset(
     if (isStorageSizeRefusal(error)) throw new Error(uploadTooLargeMessage(file), { cause: error });
     throw error;
   }
+  params.onResumeState?.({ ticket, uploadUrl: resume?.uploadUrl ?? null, uploaded: true });
+  params.signal?.throwIfAborted();
 
   const checksum = await computeChecksum(file);
+  if (params.expectedUploadSha256 && checksum !== params.expectedUploadSha256)
+    throw new Error('This file differs from the uploaded project. Upload it again.');
   const integrityState = checksum
     ? 'verified'
     : file.size > MAX_BUFFERED_CHECKSUM_BYTES
@@ -369,6 +397,7 @@ export async function uploadMediaAsset(
       ? await (deps.probeDuration ?? probeMediaDurationSec)(file)
       : null;
 
+  params.signal?.throwIfAborted();
   const data = await invokeLibraryUpload(supabase, {
     action: 'register',
     brandId,
@@ -382,6 +411,7 @@ export async function uploadMediaAsset(
     integrityState,
     ...(params.templateVariantOf ? { templateVariantOf: params.templateVariantOf } : {}),
     ...(params.nativeVariant ? { nativeVariant: params.nativeVariant } : {}),
+    ...(params.selectedEntry !== undefined ? { selectedEntry: params.selectedEntry } : {}),
     ...(durationSec === null ? {} : { durationSec }),
   });
 
@@ -444,6 +474,8 @@ export async function uploadMediaAsset(
     };
   }
   const failed = registerMediaErrorSchema.safeParse(data);
+  if (failed.success && failed.data.code === 'html_entry_required' && failed.data.entryChoices)
+    throw new UploadEntryChoiceError(failed.data.entryChoices);
   throw new Error(
     failed.success ? failed.data.message : 'library-upload register returned an invalid response',
   );

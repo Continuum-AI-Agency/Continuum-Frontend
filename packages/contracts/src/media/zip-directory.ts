@@ -9,6 +9,8 @@ export type ZipRangeReader = (start: number, end: number) => Promise<Uint8Array>
 /** One central-directory record: enough to classify the zip or serve one file out of it. */
 export type ZipDirectoryEntry = {
   name: string;
+  versionMadeBy: number;
+  externalAttributes: number;
   /** 0 = stored, 8 = deflate. */
   method: number;
   flags: number;
@@ -25,6 +27,16 @@ const EOCD_SEARCH_BYTES = EOCD_MIN_BYTES + 0xffff;
 // ponytail: a directory over 16 MB (~200k entries) reads as "not a zip" → stored as an archive.
 const MAX_CENTRAL_DIRECTORY_BYTES = 16 * 1024 * 1024;
 
+export class ZipFilenameError extends Error {
+  constructor(readonly code: 'zip_filename_encoding_unsupported' | 'zip_filename_invalid') {
+    super(
+      code === 'zip_filename_encoding_unsupported'
+        ? 'This ZIP uses an unsupported filename encoding.'
+        : 'This ZIP contains an invalid UTF-8 filename.',
+    );
+  }
+}
+
 /**
  * The central directory in order, or null when the bytes are not a readable ZIP (so the
  * caller files it as a plain archive rather than guessing).
@@ -32,6 +44,7 @@ const MAX_CENTRAL_DIRECTORY_BYTES = 16 * 1024 * 1024;
 export async function readZipDirectory(
   size: number,
   read: ZipRangeReader,
+  options: { strictFilenames?: boolean } = {},
 ): Promise<ZipDirectoryEntry[] | null> {
   if (!Number.isSafeInteger(size) || size < EOCD_MIN_BYTES) return null;
   const tailStart = Math.max(0, size - EOCD_SEARCH_BYTES);
@@ -60,7 +73,7 @@ export async function readZipDirectory(
     directoryOffset >= tailStart
       ? tail.subarray(directoryOffset - tailStart, directoryOffset - tailStart + directorySize)
       : await read(directoryOffset, directoryOffset + directorySize);
-  return parseCentralDirectory(directory, entries);
+  return parseCentralDirectory(directory, entries, options.strictFilenames === true);
 }
 
 /** Entry names in directory order, or null when the bytes are not a readable ZIP. */
@@ -74,6 +87,7 @@ export async function readZipEntryNames(
 function parseCentralDirectory(
   directory: Uint8Array,
   entries: number,
+  strictFilenames: boolean,
 ): ZipDirectoryEntry[] | null {
   const view = new DataView(directory.buffer, directory.byteOffset, directory.byteLength);
   const decoder = new TextDecoder('utf-8');
@@ -86,10 +100,25 @@ function parseCentralDirectory(
     const extraLength = view.getUint16(at + 30, true);
     const commentLength = view.getUint16(at + 32, true);
     if (at + 46 + nameLength > directory.byteLength) return null;
+    const bytes = directory.subarray(at + 46, at + 46 + nameLength);
+    const flags = view.getUint16(at + 8, true);
+    // Python's ZIP reader uses CP437 without bit 11; ASCII is its only UTF-8 intersection.
+    if (strictFilenames && !(flags & 0x800) && bytes.some((byte) => byte > 0x7f))
+      throw new ZipFilenameError('zip_filename_encoding_unsupported');
+    let name: string;
+    try {
+      name = strictFilenames
+        ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+        : decoder.decode(bytes);
+    } catch {
+      throw new ZipFilenameError('zip_filename_invalid');
+    }
     records.push({
-      name: decoder.decode(directory.subarray(at + 46, at + 46 + nameLength)),
+      name,
+      versionMadeBy: view.getUint16(at + 4, true),
+      externalAttributes: view.getUint32(at + 38, true),
       method: view.getUint16(at + 10, true),
-      flags: view.getUint16(at + 8, true),
+      flags,
       compressedSize: view.getUint32(at + 20, true),
       size: view.getUint32(at + 24, true),
       localHeaderOffset: view.getUint32(at + 42, true),

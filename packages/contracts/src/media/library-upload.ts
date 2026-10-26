@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeHtmlEntry } from './asset-formats';
 import { assetIntegrityStateSchema } from './creative-operations';
 
 /** Frozen branch authority, registered atomically with a separately uploaded source. */
@@ -69,8 +70,15 @@ export const registerMediaRequestSchema = z
     // Reserve a separate authored AE upload for this template family.
     templateVariantOf: z.string().uuid().optional(),
     nativeVariant: nativeTemplateUploadVariantSchema.optional(),
+    selectedEntry: z
+      .string()
+      .refine(isSafeHtmlEntry, 'Choose an exact safe HTML archive member')
+      .optional(),
   })
   .strict()
+  .refine((value) => value.selectedEntry === undefined || /\.zip$/i.test(value.fileName), {
+    message: 'Entry selection requires a ZIP source',
+  })
   .refine(
     (value) =>
       !value.nativeVariant || (!value.templateVariantOf && /\.(html?|zip)$/i.test(value.fileName)),
@@ -100,6 +108,14 @@ export const registerMediaErrorSchema = z
     status: z.literal('error'),
     message: z.string(),
     code: z.string().min(1).max(120).optional(),
+    entryChoices: z
+      .object({
+        entries: z.array(z.string().refine(isSafeHtmlEntry)).max(64),
+        truncated: z.boolean(),
+        uploadSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

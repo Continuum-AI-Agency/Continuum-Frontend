@@ -14,6 +14,14 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { UploadItem, UploadMoveDirection } from './useMediaUpload';
 
@@ -25,6 +33,7 @@ type Props = {
   onCancel: (id: string) => void;
   // Reordering only matters while something is still waiting; omit to hide it.
   onMove?: (id: string, direction: UploadMoveDirection) => void;
+  onChooseEntry?: (id: string, entry: string) => void;
 };
 
 function formatSize(bytes: number): string {
@@ -32,7 +41,15 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes >= 100 * 1024 * 1024 ? 0 : 1)} MB`;
 }
 
-export function UploadStrip({ uploads, onPause, onResume, onRetry, onCancel, onMove }: Props) {
+export function UploadStrip({
+  uploads,
+  onPause,
+  onResume,
+  onRetry,
+  onCancel,
+  onMove,
+  onChooseEntry,
+}: Props) {
   return (
     <motion.div
       initial={{ opacity: 0, y: -8 }}
@@ -151,6 +168,27 @@ export function UploadStrip({ uploads, onPause, onResume, onRetry, onCancel, onM
             <p data-testid="upload-error" className="mt-1 text-2xs leading-tight">
               {u.error}
             </p>
+          ) : null}
+          {u.status === 'choosing' && u.entryChoices && onChooseEntry ? (
+            <div className="mt-2 flex flex-col gap-1">
+              <Select onValueChange={(entry) => onChooseEntry(u.id, entry)}>
+                <SelectTrigger aria-label={`HTML page for ${u.name}`}>
+                  <SelectValue placeholder="Choose an HTML page" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {u.entryChoices.entries.map((entry) => (
+                      <SelectItem key={entry} value={entry}>
+                        {entry}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {u.entryChoices.truncated ? (
+                <p>Showing the first 64 pages. Upload a smaller project to choose another.</p>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ))}
