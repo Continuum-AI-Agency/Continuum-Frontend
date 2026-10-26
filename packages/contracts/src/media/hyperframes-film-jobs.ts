@@ -22,6 +22,7 @@ export const hyperframesFilmSourcePinSchema = z
     versionId: uuid,
     uploadSha256: sha256,
     entrySha256: sha256,
+    entrypoint: objectPath,
   })
   .strict();
 
@@ -86,6 +87,7 @@ export const hyperframesFilmExecutionSpecSchema = z
     source: hyperframesFilmSourcePinSchema,
     editsSha256: sha256,
     independentRootIds: z.array(nodeId).min(1).max(256),
+    sourceSnapshot: hyperframesFilmSealedSnapshotSchema,
     dependencySnapshot: hyperframesFilmSnapshotLocationSchema,
   })
   .strict()

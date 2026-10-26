@@ -13,6 +13,7 @@ import {
   type TemplateSource,
   templateSourceSchema,
 } from '@continuum/contracts';
+import type { z } from 'zod';
 import { request } from '@/lib/api/http';
 
 const path = (assetId: string) => `/api/ai-studio/templates/${encodeURIComponent(assetId)}`;
@@ -58,7 +59,7 @@ export function submitHyperframesFilmJob(
   body: HyperframesFilmJobRequest,
   signal?: AbortSignal,
 ) {
-  return request({
+  return request<z.infer<typeof hyperframesFilmJobSubmissionSchema>>({
     path: jobsPath(brandId, assetId),
     method: 'POST',
     body: hyperframesFilmJobRequestSchema.parse(body),
@@ -73,7 +74,7 @@ export function fetchHyperframesFilmJob(
   jobId: string,
   signal?: AbortSignal,
 ) {
-  return request({
+  return request<z.infer<typeof hyperframesFilmJobSchema>>({
     path: jobsPath(brandId, assetId, `/${encodeURIComponent(jobId)}`),
     schema: hyperframesFilmJobSchema,
     signal,
@@ -85,7 +86,7 @@ export function fetchHyperframesFilmJobHistory(
   assetId: string,
   signal?: AbortSignal,
 ) {
-  return request({
+  return request<z.infer<typeof hyperframesFilmJobHistorySchema>>({
     path: jobsPath(brandId, assetId),
     schema: hyperframesFilmJobHistorySchema,
     signal,
@@ -98,7 +99,7 @@ export function cancelHyperframesFilmJob(
   jobId: string,
   signal?: AbortSignal,
 ) {
-  return request({
+  return request<z.infer<typeof hyperframesFilmJobCancelSchema>>({
     path: jobsPath(brandId, assetId, `/${encodeURIComponent(jobId)}/cancel`),
     method: 'POST',
     schema: hyperframesFilmJobCancelSchema,
@@ -111,7 +112,7 @@ export function fetchHyperframesFilmCapabilities(
   assetId: string,
   signal?: AbortSignal,
 ) {
-  return request({
+  return request<z.infer<typeof hyperframesFilmCapabilitiesSchema>>({
     path: jobsPath(brandId, assetId, '/capabilities'),
     schema: hyperframesFilmCapabilitiesSchema,
     signal,

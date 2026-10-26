@@ -125,6 +125,10 @@ export const forgeQueryKeys = {
     ['forge', brandId, 'scene-renders', assetId, jobId] as const,
   hyperframesFilmFields: (brandId: string, assetId: string) =>
     ['forge', brandId, 'hyperframes-film-fields', assetId] as const,
+  hyperframesFilmCapabilities: (brandId: string, actorId: string, assetId: string) =>
+    ['forge', brandId, 'hyperframes-film-capabilities', actorId, assetId] as const,
+  hyperframesFilmJobs: (brandId: string, actorId: string, assetId: string) =>
+    ['forge', brandId, 'hyperframes-film-jobs', actorId, assetId] as const,
   nativeScene: (brandId: string, assetId: string, revisionId?: string) =>
     ['forge', brandId, 'hyperframes-scene', assetId, revisionId ?? 'original'] as const,
   nativeRenders: (brandId: string, assetId: string) =>

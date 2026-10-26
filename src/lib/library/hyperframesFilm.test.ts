@@ -26,6 +26,7 @@ const request: HyperframesFilmJobRequest = {
     versionId: crypto.randomUUID(),
     uploadSha256: 'a'.repeat(64),
     entrySha256: 'b'.repeat(64),
+    entrypoint: 'index.html',
   },
   edits: [],
   targets: [{ nodeId: 'n0', width: 64, height: 64, fps: 30, durationSeconds: 0.1, frameCount: 3 }],

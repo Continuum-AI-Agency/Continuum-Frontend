@@ -23366,6 +23366,15 @@ export type Database = {
         }
         Returns: Json
       }
+      complete_hyperframes_film_job: {
+        Args: {
+          p_job_id: string
+          p_lease_token: string
+          p_result: Json
+          p_worker_id: string
+        }
+        Returns: Json
+      }
       complete_service_render_job: {
         Args: {
           p_job_id: string
