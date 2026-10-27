@@ -221,3 +221,12 @@ export const setCollectionMemberRequestSchema = z
     message: 'Send a userId or an access value',
   });
 export type SetCollectionMemberRequest = z.infer<typeof setCollectionMemberRequestSchema>;
+
+// 422 body of PUT /api/library/collections/members when a request asks for access 'restricted',
+// which the database policy currently disables. The route refuses before any write.
+export const restrictedCollectionsDisabledResponseSchema = z
+  .object({ code: z.literal('restricted_collections_disabled'), error: z.string().min(1) })
+  .strict();
+export type RestrictedCollectionsDisabledResponse = z.infer<
+  typeof restrictedCollectionsDisabledResponseSchema
+>;

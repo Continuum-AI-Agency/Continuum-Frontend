@@ -1,6 +1,7 @@
 import {
   type CollectionMember,
   collectionAccessSchema,
+  type RestrictedCollectionsDisabledResponse,
   collectionRoleSchema,
   setCollectionMemberRequestSchema,
 } from '@continuum/contracts';
@@ -83,6 +84,15 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: parsed.error.message }, { status: 422 });
   }
   const { collectionId, userId, role, access } = parsed.data;
+  // The database policy disables restricted collections. Refuse the whole request here, before
+  // either RPC, so a mixed { access, userId } payload cannot half-apply.
+  if (access === 'restricted') {
+    const refusal: RestrictedCollectionsDisabledResponse = {
+      code: 'restricted_collections_disabled',
+      error: 'Restricting a collection to its members is turned off for now',
+    };
+    return NextResponse.json(refusal, { status: 422 });
+  }
   const media = mediaSchema(supabase);
 
   if (access) {
