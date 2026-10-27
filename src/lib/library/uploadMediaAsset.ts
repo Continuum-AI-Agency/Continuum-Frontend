@@ -381,10 +381,12 @@ export async function uploadMediaAsset(
   params.onResumeState?.({ ticket, uploadUrl: resume?.uploadUrl ?? null, uploaded: true });
   params.signal?.throwIfAborted();
 
-  const checksum = await computeChecksum(file);
-  if (params.expectedUploadSha256 && checksum !== params.expectedUploadSha256)
+  const localChecksum = await computeChecksum(file);
+  if (params.expectedUploadSha256 && localChecksum && localChecksum !== params.expectedUploadSha256)
     throw new Error('This file differs from the uploaded project. Upload it again.');
-  const integrityState = checksum
+  // The server rehashes stored source bytes; large-file choices retain that server pin.
+  const checksum = localChecksum ?? params.expectedUploadSha256;
+  const integrityState = localChecksum
     ? 'verified'
     : file.size > MAX_BUFFERED_CHECKSUM_BYTES
       ? 'skipped_large_file'

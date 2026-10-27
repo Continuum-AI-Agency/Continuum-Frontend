@@ -14,10 +14,23 @@ import {
 
 type InvokeResult = { data?: unknown; error?: unknown };
 
-it('retains the completed ticket and retries only registration with the exact Unicode entry', async () => {
+it.each([
+  undefined,
+  65 * 1024 * 1024,
+])('retains the completed ticket and retries only registration with the exact Unicode entry (size %s)', async (size) => {
   const calls: string[] = [],
     bodies: Record<string, unknown>[] = [];
   const file = new File(['project bytes'], 'pages.zip', { type: 'application/zip' });
+  let buffered = 0;
+  if (size !== undefined) {
+    Object.defineProperty(file, 'size', { value: size });
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: async () => {
+        buffered++;
+        throw new Error('large selection retry must not buffer the file');
+      },
+    });
+  }
   const checksum = createHash('sha256').update('project bytes').digest('hex');
   const options: FakeClientOptions = {
     calls,
@@ -68,12 +81,33 @@ it('retains the completed ticket and retries only registration with the exact Un
   );
   expect(calls.filter((value) => value === 'invoke:sign_upload')).toHaveLength(1);
   expect(calls.filter((value) => value === 'tus')).toHaveLength(1);
+  expect(calls.filter((value) => value === 'uploadToSignedUrl')).toHaveLength(0);
+  expect(buffered).toBe(0);
   expect(bodies.filter((value) => value.action === 'register')).toHaveLength(2);
   expect(bodies.at(-1)).toMatchObject({
     assetId: VALID_TICKET.assetId,
     storagePath: VALID_TICKET.path,
     selectedEntry: '日本語/second.html',
+    checksum,
+    integrityState: size === undefined ? 'verified' : 'skipped_large_file',
   });
+});
+
+it('rejects a smaller changed file before registering the completed selection ticket', async () => {
+  const calls: string[] = [];
+  await expect(
+    uploadMediaAsset(
+      {
+        file: new File(['changed project bytes'], 'pages.zip', { type: 'application/zip' }),
+        brandId: 'b1',
+        resume: { ticket: VALID_TICKET, uploadUrl: null, uploaded: true },
+        selectedEntry: 'first.html',
+        expectedUploadSha256: createHash('sha256').update('project bytes').digest('hex'),
+      },
+      { createClient: () => makeClient({ calls }), resumeStore: null },
+    ),
+  ).rejects.toThrow('This file differs');
+  expect(calls).toEqual([]);
 });
 
 interface FakeClientOptions {
