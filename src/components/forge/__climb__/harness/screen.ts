@@ -172,5 +172,15 @@ export function writeDump(caseId: string, root?: Element): string {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${caseId}.txt`), `${dump}\n`);
   }
+  writeHtml(caseId, root);
   return dump;
+}
+
+/** Writes `<CLIMB_DUMP_DIR>/<name>.html`, the DOM as it stands, so `geometry.ts` can lay it out in
+ *  Chromium (happy-dom has no layout: no boxes, folds, overlaps or covered controls). */
+export function writeHtml(name: string, root: Element = document.body) {
+  const dir = process.env.CLIMB_DUMP_DIR;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${name}.html`), root.innerHTML);
 }

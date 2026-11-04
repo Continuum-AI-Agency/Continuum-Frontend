@@ -18,7 +18,7 @@ import {
 } from './claims';
 import { checkEditAsNewVariant, openEditLayersTab, pageSource, renderTemplatePage } from './detail';
 import { draftReady, draftSaved, editorMounted, editPositionX, editText, renderEditor, settle, stageSettledVerified, WAIT } from './editor';
-import { writeDump } from './screen';
+import { writeDump, writeHtml } from './screen';
 import { renderVariantsPanel } from './variants';
 
 /** Template kinds the fixtures support. */
@@ -246,6 +246,7 @@ export function journey(j: Journey) {
     cleanup();
     renderTemplatePage({ source: family.readOnly.source, revisionId: family.readOnly.id });
     await openEditLayersTab();
+    writeHtml(`${j.id}.page`);
   }, T);
   test(name('dump', 'editor main screen once the state settles'), async () => {
     await arriveInEditor(j);
