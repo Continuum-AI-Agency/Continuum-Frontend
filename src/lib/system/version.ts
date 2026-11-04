@@ -1,3 +1,5 @@
+import { type VersionResponse, versionResponseSchema } from '@/lib/schemas/version';
+
 export const LOCAL_DEV_SHA = 'local-dev';
 
 type CommitEnv = {
@@ -27,13 +29,10 @@ export function isVersionMismatch({
   return clientSha !== serverSha;
 }
 
-export type VersionResponse = { sha: string };
-
-// A hand check, not zod: this runs in the root layout, and zod would ride every page's first load.
 export function parseVersionResponse(payload: unknown): VersionResponse {
-  const sha = (payload as { sha?: unknown } | null)?.sha;
-  if (typeof sha !== 'string' || !sha) {
+  const parsed = versionResponseSchema.safeParse(payload);
+  if (!parsed.success) {
     throw new Error('Invalid version response from server.');
   }
-  return { sha };
+  return parsed.data;
 }

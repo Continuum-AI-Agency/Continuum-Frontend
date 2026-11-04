@@ -1,7 +1,6 @@
 'use client';
 import type {
   CreativeOutputManifest,
-  CycleItemRow,
   OptimizerAction,
   PlatformId,
   PortfolioConfig,
@@ -17,9 +16,6 @@ import {
   type AccountEnrollment,
   AccountEnrollmentSchema,
   type ActionFamily,
-  type ActionRevertRequest,
-  type ActionRevertResponse,
-  ActionRevertResponseSchema,
   type AdAccount,
   AdAccountSchema,
   type AdDailyTrend,
@@ -54,16 +50,13 @@ import {
   type CyclePreviewRequest,
   type CyclePreviewResponse,
   CyclePreviewResponseSchema,
-  type CycleRunPacing,
   type CycleRunReport,
   CycleRunReportSchema,
-  CycleRunRowSchema,
   type CycleSkipReason,
   type EfficiencySeriesPoint,
   type EnrollRequest,
   type EnrollResult,
   EnrollResultSchema,
-  flightOf,
   type InsightState,
   OptimizerActionRowSchema,
   OptimizerAdsetInventoryEnvelopeSchema,
@@ -109,14 +102,11 @@ import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { pipelineCapabilitiesQueryKey } from '@/lib/ai-studio/pipelines';
-import { READ_TIMEOUT_MS, withTimeout } from '@/lib/api/timeout';
 import { bareAccountId } from '@/lib/paid-media/accountId';
-import { retryUnlessTimeout } from '@/lib/react-query/retry';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { dedupeById, type FeedPage, pageOnTimestamp } from './feedPaging';
 import { recommendationInsightKey } from './insightKey';
 import { hasPendingWork } from './reportModel';
-import { type CurrentMoves, currentMoves } from './sections/portfolioStaleness';
 import { type AccountSnapshotsResult, parseOptimizerSnapshotEnvelope } from './snapshotEnvelope';
 
 // The optimizer RPCs/edge functions are not yet in the generated Supabase types
@@ -531,19 +521,16 @@ async function fetchAdsetInventory(brandId: string, accountId: string, forceRefr
 /** The active ad sets currently enrolled in a portfolio (id + name) — reads the
  *  enrolled roster so the manage panel can pre-select the picker and diff on save.
  *  Names are stored at enroll time, so this shows enrolled ad sets even when they
- *  fall outside the current snapshot window.
- *
- *  Fails closed: one unreadable row makes the whole read an error, never a shorter or empty
- *  roster. A member missing from it would read as "left this portfolio" — its moves withdrawn
- *  (useCurrentMoves) and the manage panel diffing a save against ad sets it never saw. */
+ *  fall outside the current snapshot window. */
 async function fetchEnrolledAdsets(portfolioId: string): Promise<PortfolioAdset[]> {
   const { data, error } = await getClient().rpc('optimizer_list_portfolio_adsets', {
     p_portfolio_id: portfolioId,
   });
   if (error) throw new Error('optimizer_list_portfolio_adsets unreachable');
-  const roster = z.array(PortfolioAdsetSchema).safeParse(data ?? []);
-  if (!roster.success) throw new Error('optimizer_list_portfolio_adsets returned an unreadable roster');
-  return roster.data;
+  return z
+    .array(PortfolioAdsetSchema)
+    .catch([])
+    .parse(data ?? []);
 }
 
 /** Archived portfolios for the "Archived" view (optimizer_list_portfolios hides
@@ -1173,16 +1160,31 @@ const EMPTY_AD_ANGLES: PaidAdAngle[] = [];
 const FIVE_MINUTES = 5 * 60 * 1_000;
 const TEN_MINUTES = 10 * 60 * 1_000;
 const THIRTY_MINUTES = 30 * 60 * 1_000;
+const READ_TIMEOUT_MS = 8_000;
 // Meta throttles on repeated snapshot reads, so a manual refresh is gated behind a
 // client-side cooldown. In-memory only (per hook instance) — a page reload clears it.
 const SNAPSHOTS_REFRESH_COOLDOWN_MS = 120_000;
 
-/** The shared read bound (src/lib/api/timeout.ts), on the promise rather than the socket: the
- *  Supabase client already bounds the socket, and this keeps a parse or a second hop from
- *  holding a panel past it. A bound that fires is never retried (`retryUnlessTimeout`), so a
- *  dead read reaches OptimizerOffline at the bound, not at the bound times the retries. */
+/** Supabase can hold a socket open without resolving when a locally-unwired Edge
+ * function is selected. Bound the read so a panel reaches its retry state instead
+ * of presenting an infinite skeleton. */
 function withReadTimeout<T>(promise: Promise<T>): Promise<T> {
-  return withTimeout(promise, READ_TIMEOUT_MS, 'optimizer read');
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(
+      () => reject(new Error('optimizer_read_timeout')),
+      READ_TIMEOUT_MS,
+    );
+    promise.then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 type OptimizerReadOptions<T> = {
@@ -1216,7 +1218,7 @@ function useOptimizerRead<T>({
     staleTime,
     gcTime,
     refetchInterval,
-    retry: retryUnlessTimeout(1),
+    retry: 1,
     placeholderData: placeholderData as UseQueryOptions<T>['placeholderData'],
   });
 
@@ -1245,7 +1247,7 @@ export function useOptimizerPortfolios(brandId: string, adAccountId: string | nu
     enabled: Boolean(brandId),
     staleTime: FIVE_MINUTES,
     gcTime: THIRTY_MINUTES,
-    retry: retryUnlessTimeout(1),
+    retry: 1,
   });
   const scope = query.data ?? EMPTY_PORTFOLIO_SCOPE;
 
@@ -1645,45 +1647,9 @@ export function useOptimizerPortfolioEfficiency(
       gcTime: THIRTY_MINUTES,
       // The Overview fires one of these per portfolio the moment the page mounts, which is
       // also when the session is still settling; two retries ride that out where one did not.
-      retry: retryUnlessTimeout(2),
+      retry: 2,
     })),
     combine: combineEfficiencySeries,
-  });
-}
-
-/** The latest run's pacing block for every listed portfolio that holds a complete flight, by
- *  id. A row without a flight cannot have a stale verdict (`pacingPlanFreshness` reads it as
- *  not_pacing), so it is never asked for — the extra optimizer-status reads are bounded to the
- *  pacing portfolios. Same key as the detail's own read, so opening a portfolio is a cache hit.
- *  A read that fails or has not landed yet is simply absent: the row says nothing. */
-export function useOptimizerPortfolioPacing(
-  portfolios: readonly Pick<
-    PortfolioListItem,
-    'id' | 'period_start' | 'period_end' | 'period_budget'
-  >[],
-): Map<string, CycleRunPacing | null> {
-  const flightIds = useMemo(
-    () => portfolios.filter((portfolio) => flightOf(portfolio) !== null).map((p) => p.id),
-    [portfolios],
-  );
-  return useQueries({
-    queries: flightIds.map((portfolioId) => ({
-      queryKey: optimizerQueryKeys.performance(portfolioId),
-      queryFn: () => withReadTimeout(fetchPerformance(portfolioId)),
-      staleTime: FIVE_MINUTES,
-      gcTime: THIRTY_MINUTES,
-      retry: retryUnlessTimeout(1),
-    })),
-    combine: (results) => {
-      const byId = new Map<string, CycleRunPacing | null>();
-      results.forEach((result, index) => {
-        const id = flightIds[index];
-        if (!id || result.data === undefined) return;
-        const run = CycleRunRowSchema.safeParse(result.data?.latest_run);
-        byId.set(id, run.success ? (run.data.pacing ?? null) : null);
-      });
-      return byId;
-    },
   });
 }
 
@@ -2029,7 +1995,7 @@ function useOptimizerPagedRead<TRow extends { id: string | number }>({
     staleTime,
     gcTime: THIRTY_MINUTES,
     refetchInterval,
-    retry: retryUnlessTimeout(1),
+    retry: 1,
   });
 
   const pages = query.data?.pages;
@@ -2112,7 +2078,7 @@ export function useOptimizerAccountSnapshots(
     enabled,
     staleTime: TEN_MINUTES,
     gcTime: THIRTY_MINUTES,
-    retry: retryUnlessTimeout(1),
+    retry: 1,
   });
 
   const [cooldownUntil, setCooldownUntil] = useState(0);
@@ -2172,7 +2138,7 @@ export function useOptimizerAdsetInventory(
     enabled: canQuery,
     staleTime: TEN_MINUTES,
     gcTime: THIRTY_MINUTES,
-    retry: retryUnlessTimeout(1),
+    retry: 1,
   });
 
   const [cooldownUntil, setCooldownUntil] = useState(0);
@@ -2233,34 +2199,6 @@ export function useOptimizerAccountEnrollments(brandId: string | null, accountId
     enabled: Boolean(brandId && accountId),
     staleTime: FIVE_MINUTES,
   });
-}
-
-/**
- * The latest cycle's moves this portfolio can still make, and why the rest are withdrawn
- * (see currentMoves). The membership map is read only when a move's ad set has left the
- * roster, to name where it went; until then no second read is paid for.
- */
-export function useCurrentMoves(
-  portfolio: PortfolioListItem,
-  brandId: string,
-  adAccountId: string,
-  items: CycleItemRow[],
-): CurrentMoves {
-  const enrolled = useOptimizerEnrolledAdsets(portfolio.id);
-  const rosterIds = useMemo(
-    () => (enrolled.isSuccess ? new Set(enrolled.data.map((row) => row.adset_id)) : null),
-    [enrolled.isSuccess, enrolled.data],
-  );
-  const unnamed = useMemo(
-    () => currentMoves(items, portfolio, rosterIds),
-    [items, portfolio, rosterIds],
-  );
-  const leftRoster = unnamed.notes.size > 0;
-  const enrollments = useOptimizerAccountEnrollments(leftRoster ? brandId : null, adAccountId);
-  return useMemo(
-    () => (leftRoster ? currentMoves(items, portfolio, rosterIds, enrollments.data) : unnamed),
-    [leftRoster, items, portfolio, rosterIds, enrollments.data, unnamed],
-  );
 }
 
 export function useOptimizerAdsetCreativeWinrates(
@@ -2750,16 +2688,7 @@ const ApplyActionResultSchema = z
     reason: z.string().optional(),
     detail: z.string().optional(),
     legs: z
-      .array(
-        z
-          .object({
-            status: z.string(),
-            /** The leg's apply_audits row: what a same-day undo names. */
-            auditId: z.string().nullable().optional(),
-            error: z.string().optional(),
-          })
-          .passthrough(),
-      )
+      .array(z.object({ status: z.string(), error: z.string().optional() }).passthrough())
       .optional(),
   })
   .passthrough();
@@ -2807,37 +2736,6 @@ export function useApplyOptimizerActions() {
     mutationFn: applyOptimizerActions,
     onSuccess: (data) => {
       if (data && data.dryRun === false) {
-        void queryClient.invalidateQueries({ queryKey: optimizerQueryKeys.root });
-      }
-    },
-  });
-}
-
-/** Undo one applied Google write (an /apply/actions leg's auditId) through
- *  optimizer-apply-action-revert → service /apply/actions/revert. dryRun:true checks every guard
- *  and Google's validate_only, writing nothing; dryRun:false writes the recorded before back.
- *  authorized_by is never sent: the edge names the signed-in person. */
-async function revertOptimizerAction(
-  request: ActionRevertRequest,
-): Promise<ActionRevertResponse | null> {
-  const { data, error } = await getClient().functions.invoke('optimizer-apply-action-revert', {
-    body: {
-      portfolio_id: request.portfolio_id,
-      audit_id: request.audit_id,
-      dryRun: request.dryRun ?? true,
-    },
-  });
-  if (error) throw new Error('optimizer-apply-action-revert unreachable');
-  const parsed = ActionRevertResponseSchema.safeParse(data);
-  return parsed.success ? parsed.data : null;
-}
-
-export function useRevertOptimizerAction() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: revertOptimizerAction,
-    onSuccess: (data) => {
-      if (data?.ok && data.dryRun === false) {
         void queryClient.invalidateQueries({ queryKey: optimizerQueryKeys.root });
       }
     },

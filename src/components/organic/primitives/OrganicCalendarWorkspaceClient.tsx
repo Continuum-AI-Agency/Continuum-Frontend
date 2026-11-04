@@ -385,10 +385,6 @@ function OrganicCalendarWorkspaceInner({
   const selectedAccountIds = useCalendarStore(
     useShallow((state) => state.accountContext.accountIds),
   );
-  // Until the switcher seeds, the server's defaults — which name an account only where the brand
-  // has exactly one that can take the post. Every draft this planner writes is stamped from here.
-  const draftAccountIds =
-    Object.keys(selectedAccountIds).length > 0 ? selectedAccountIds : platformAccountIds;
 
   const { refetch: refetchCalendarDrafts, isHydrated: isCalendarHydrated } =
     useCalendarDraftPersistence({
@@ -396,7 +392,8 @@ function OrganicCalendarWorkspaceInner({
       calendarDays,
       setCalendarDays,
       updateDraftById,
-      platformAccountIds: draftAccountIds,
+      platformAccountIds:
+        Object.keys(selectedAccountIds).length > 0 ? selectedAccountIds : platformAccountIds,
     });
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
@@ -571,15 +568,17 @@ function OrganicCalendarWorkspaceInner({
         weekStart,
         weekDays: visibleWeekDays,
         activePlatforms,
-        accountIds: draftAccountIds,
+        accountIds:
+          Object.keys(selectedAccountIds).length > 0 ? selectedAccountIds : platformAccountIds,
         selectedTrendIds,
       }),
     );
   }, [
     activePlatforms,
     brandProfileId,
-    draftAccountIds,
+    platformAccountIds,
     proposeCalendarPlan,
+    selectedAccountIds,
     selectedTrendIds,
     visibleWeekDays,
     weekStart,
@@ -779,7 +778,7 @@ function OrganicCalendarWorkspaceInner({
   const { activeDragDraft, handleDragStart, handleDragEnd, handleNativeDrop } = useCalendarDnD(
     calendarDays,
     drafts,
-    draftAccountIds,
+    platformAccountIds,
     selectedIds,
     { reschedule, rescheduleMany },
   );
@@ -839,7 +838,7 @@ function OrganicCalendarWorkspaceInner({
       const isManual = context?.mode === 'manual';
       const status = context?.status ?? 'draft';
       const trendTag = context?.trendId;
-      const targetAccountId = draftAccountIds[selectedPlatform as OrganicPlatformKey];
+      const targetAccountId = platformAccountIds[selectedPlatform as OrganicPlatformKey];
 
       const draftId =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -876,7 +875,7 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(draftId, false);
       return draftId;
     },
-    [activePlatforms, addDraft, calendarDays, defaultCreateDayId, handleSelect, draftAccountIds],
+    [activePlatforms, addDraft, calendarDays, defaultCreateDayId, handleSelect, platformAccountIds],
   );
 
   // "Create with AI" composer (direction + tagged creatives + trends → durable job).
@@ -1624,7 +1623,7 @@ function OrganicCalendarWorkspaceInner({
                     platform={aiComposer.platform}
                     scheduledAt={aiComposer.scheduledAt}
                     trends={resolvedTrends}
-                    platformAccountIds={draftAccountIds}
+                    platformAccountIds={platformAccountIds}
                     initialTrendIds={aiComposer.seedTrendIds}
                     onCreated={handleOneShotCreated}
                   />

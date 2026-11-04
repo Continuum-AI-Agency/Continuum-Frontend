@@ -874,9 +874,6 @@ export const CycleItemRowSchema = z
     // optimizer_get_portfolio_performance returns the whole cycle_items row (to_jsonb),
     // so these arrive already — declaring them is what makes a held item renderable.
     apply_status: CycleItemApplyStatusSchema.nullable().optional(),
-    /** Why a 'skipped' item was not applied; 'voided: <reason>' when the database withdrew it
-     *  (an enrollment move, an unenroll, an archive). */
-    apply_error: z.string().nullable().optional(),
     apply_requested_by: z.string().nullable().optional(),
     apply_requested_at: z.string().nullable().optional(),
     /** The move's "why" in a sentence, written at cycle time (optimizer.cycle_items.reason).
@@ -1041,13 +1038,7 @@ export type RunConfidence = z.infer<typeof RunConfidenceSchema>;
  *  budget and the spend on the same row. `source` says whether the number came from a real
  *  flight window ('pacing') or is the flat fallback ('observed' / 'fixed'), because the
  *  fallback also reports `status: 'on_track'` and must not render as a green gauge. Rows
- *  from before the fields existed carry none of them. Loose: the engine may grow it.
- *
- *  `periodStart` / `periodEnd` / `planVersion` (the scheduler's stamp, on 'pacing' only) name
- *  the FLIGHT the verdict was computed against. The portfolio row keeps moving after the run
- *  (a rebase, a new budget) and the verdict does not: `pacingPlanFreshness` (pacing-plan.ts)
- *  compares the stamp with the row the block is read beside, so a verdict about a plan the
- *  flight no longer has is labelled stale instead of badged as current. */
+ *  from before the fields existed carry none of them. Loose: the engine may grow it. */
 export const CycleRunPacingSchema = z
   .object({
     dailyTotal: z.number(),
@@ -1060,9 +1051,6 @@ export const CycleRunPacingSchema = z
     periodDays: z.number().optional(),
     dayIndex: z.number().optional(),
     actualSpendToDate: z.number().optional(),
-    periodStart: z.string().optional(),
-    periodEnd: z.string().optional(),
-    planVersion: z.string().optional(),
   })
   .loose();
 export type CycleRunPacing = z.infer<typeof CycleRunPacingSchema>;
@@ -1138,15 +1126,6 @@ export type ParsedCycleRunReport = z.infer<typeof ParsedCycleRunReportSchema>;
  *  optimizer_mark_roster_presence writes before the scheduler's no_snapshots return. */
 export const PortfolioRosterStateSchema = z.enum(['empty', 'present', 'partial', 'absent']);
 export type PortfolioRosterState = z.infer<typeof PortfolioRosterStateSchema>;
-
-/** Why a portfolio's latest cycle no longer stands, in optimizer_list_portfolios' precedence:
- *  nothing enrolled, the whole roster gone from the platform, or a missed cycle. */
-export const PortfolioWithdrawnReasonSchema = z.enum([
-  'no_members',
-  'roster_absent',
-  'missed_cycles',
-]);
-export type PortfolioWithdrawnReason = z.infer<typeof PortfolioWithdrawnReasonSchema>;
 
 /** One row of optimizer_list_portfolios — the Overview/Portfolios list model.
  *  DB-derived, so objective/mode/apply_mode stay loose strings (FE narrows). */
@@ -1230,22 +1209,10 @@ export const PortfolioListItemSchema = z.object({
    *  gone. `.catch(null)`: an unknown state costs the portfolio its roster read, never its
    *  row — a row that fails to parse disappears from the list entirely. */
   roster_state: PortfolioRosterStateSchema.nullable().catch(null).optional(),
-  /** max(missing_since) over the active roster when ALL of it is absent — since the LAST
-   *  member went missing (20261014225136); null otherwise. */
+  /** min(missing_since) over the active roster when ALL of it is absent; null otherwise. */
   roster_absent_since: z.string().nullable().optional(),
   /** Active enrollments currently absent from Meta. */
   roster_missing_count: z.number().int().nonnegative().nullable().optional(),
-  /**
-   * Whether the latest cycle's moves can still be acted on, from migration 20261014225136.
-   * False when there is no run, a cycle was missed, or the roster is empty or gone; its moves
-   * are then withdrawn (show them read-only) and pending_budget_moves reads 0. Defaulted so a
-   * payload from the RPC before the migration parses, and null means "not said", never false.
-   */
-  last_cycle_current: z.boolean().nullable().default(null),
-  /** Why the latest cycle is not current; null while current, and for a portfolio with
-   *  members that has not cycled yet. `.catch(null)`: an unknown reason costs the row its
-   *  reason, never the row. */
-  withdrawn_reason: PortfolioWithdrawnReasonSchema.nullable().default(null).catch(null),
 });
 export type PortfolioListItem = z.infer<typeof PortfolioListItemSchema>;
 
@@ -1651,16 +1618,12 @@ export type EntityStatusRefusal = z.infer<typeof EntityStatusRefusalSchema>;
  *  applier reserves for an unpause autopilot declined. `held` cannot occur on this route (the
  *  only representable target is PAUSED and the only authorization is human); it is in the
  *  union because the applier's type says it can be, and narrowing it here by re-labelling it
- *  would make the envelope lie about which write actually happened. `indeterminate` is a
- *  write Meta never answered whose read-back failed too: it may or may not have landed, so
- *  it is neither applied nor failed, and its ledger reservation is left in flight. */
+ *  would make the envelope lie about which write actually happened. */
 export const EntityStatusResultSchema = z.object({
   level: z.enum(['adset', 'ad']),
   id: z.string(),
   ok: z.boolean(),
-  status: z
-    .enum(['applied', 'failed', 'skipped', 'deduped', 'held', 'refused', 'indeterminate'])
-    .optional(),
+  status: z.enum(['applied', 'failed', 'skipped', 'deduped', 'held', 'refused']).optional(),
   reason: EntityStatusRefusalSchema.optional(),
   /** What Meta said the status was when the write was attempted. */
   prior_status: z.enum(['ACTIVE', 'PAUSED']).nullable().optional(),

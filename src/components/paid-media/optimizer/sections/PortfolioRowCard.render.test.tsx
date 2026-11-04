@@ -99,7 +99,7 @@ describe('PortfolioRowCard — one line per portfolio', () => {
     const { container } = render(<PortfolioRowCard currency="USD" portfolio={portfolio()} />);
     expect(container.textContent).toContain('Lead');
     expect(container.textContent).toContain('2 ad sets');
-    expect(container.textContent).toContain('$500 USD/day');
+    expect(container.textContent).toContain('$500/day');
   });
 
   it('counts a single ad set in the singular', () => {
@@ -115,30 +115,12 @@ describe('PortfolioRowCard — one line per portfolio', () => {
     const { container, getByTestId } = render(
       <PortfolioRowCard currency="USD" portfolio={pf} window={windowFor(pf)} />,
     );
-    expect(figure(container, 'cost').textContent).toBe('$40.00 USD');
-    expect(figure(container, 'target').textContent).toBe('$30.00 USD');
-    expect(figure(container, 'target').getAttribute('data-figure-raw')).toBe('30');
-    expect(getByTestId('portfolio-row-cost').textContent).toContain('per lead');
+    expect(figure(container, 'cost').textContent).toBe('$40.00');
+    expect(getByTestId('portfolio-row-cost').textContent).toContain('per lead · target $30.00');
     expect(figure(container, 'results').textContent).toBe('50');
     expect(getByTestId('portfolio-row-results').textContent).toContain('leads 7d');
-    expect(figure(container, 'spend').textContent).toBe('$2,000 USD');
-    expect(getByTestId('portfolio-row-spend').textContent).toContain('$2,000 USDspend 7d');
-  });
-
-  // PP-L3-pacing-noun-from-window-kind: a lead portfolio never captions itself in purchases,
-  // whatever kind the window it was handed claims to be.
-  it('names the result from the portfolio’s own metric, not from the window’s kind', () => {
-    const pf = portfolio({ cpa_target: 30 });
-    const { getByTestId } = render(
-      <PortfolioRowCard
-        currency="USD"
-        portfolio={pf}
-        window={{ ...windowFor(pf), kind: 'purchases' }}
-      />,
-    );
-    expect(getByTestId('portfolio-row-cost').textContent).toContain('per lead');
-    expect(getByTestId('portfolio-row-results').textContent).toContain('leads 7d');
-    expect(getByTestId('portfolio-row').textContent).not.toContain('purchase');
+    expect(figure(container, 'spend').textContent).toBe('$2,000');
+    expect(getByTestId('portfolio-row-spend').textContent).toContain('USD 7d');
   });
 
   it('carries provenance on every figure so the parity bench can grade it', () => {
@@ -159,47 +141,22 @@ describe('PortfolioRowCard — one line per portfolio', () => {
     expect(spend.getAttribute('data-figure-unit')).toBe('currency');
   });
 
-  it('says "no target" beside the cost, and draws no bar, when the portfolio set none', () => {
+  it('says "no target" under the cost when the portfolio set none', () => {
     const pf = portfolio();
-    const { getByTestId, queryByTestId } = render(
+    const { getByTestId } = render(
       <PortfolioRowCard currency="USD" portfolio={pf} window={windowFor(pf)} />,
     );
-    expect(getByTestId('portfolio-row-cost').textContent).toContain('no target');
-    expect(queryByTestId('portfolio-cost-bar')).toBeNull();
-  });
-
-  it('fills the bar to the share of the target the cost uses, capped at the target', () => {
-    const under = portfolio({ cpa_target: 50 });
-    const { getByTestId } = render(
-      <PortfolioRowCard currency="USD" portfolio={under} window={windowFor(under)} />,
-    );
-    const fill = getByTestId('portfolio-cost-bar').firstElementChild as HTMLElement;
-    expect(fill.style.width).toBe('80%');
-    cleanup();
-    const over = portfolio({ cpa_target: 30 });
-    const again = render(
-      <PortfolioRowCard currency="USD" portfolio={over} window={windowFor(over)} />,
-    );
-    const capped = again.getByTestId('portfolio-cost-bar').firstElementChild as HTMLElement;
-    expect(capped.style.width).toBe('100%');
-  });
-
-  it('is a hairline row, not a bordered card', () => {
-    const { getByTestId } = render(<PortfolioRowCard currency="USD" portfolio={portfolio()} />);
-    const row = getByTestId('portfolio-row');
-    expect(row.className).not.toContain('bg-card');
-    expect(row.className).not.toMatch(/(^|\s)border(\s|$)/);
-    expect(row.parentElement?.className).toContain('border-t');
+    expect(getByTestId('portfolio-row-cost').textContent).toContain('per lead · no target');
   });
 
   it('spells the window in the account currency, or leaves it bare without one', () => {
     const pf = portfolio({ cpa_target: 30 });
     const mxn = render(<PortfolioRowCard currency="MXN" portfolio={pf} window={windowFor(pf)} />);
-    expect(mxn.getByTestId('portfolio-row-spend').textContent).toContain('$2,000 MXNspend 7d');
-    expect(figure(mxn.container, 'cost').textContent).toBe('$40.00 MXN');
+    expect(mxn.getByTestId('portfolio-row-spend').textContent).toContain('MXN 7d');
+    expect(figure(mxn.container, 'cost').textContent).toBe('40.00 MXN');
     cleanup();
     const bare = render(<PortfolioRowCard portfolio={pf} window={windowFor(pf)} />);
-    expect(bare.getByTestId('portfolio-row-spend').textContent).toBe('2,000spend 7d');
+    expect(bare.getByTestId('portfolio-row-spend').textContent).toBe('2,0007d');
     expect(figure(bare.container, 'spend').getAttribute('data-figure-currency')).toBe('none');
   });
 
@@ -291,26 +248,20 @@ describe('PortfolioRowCard — the state chip', () => {
     expect(chipFor(portfolio())).toEqual({ text: 'no target', state: 'none' });
   });
 
-  it('counts the decisions waiting in their own primary badge, not in the state', () => {
-    const pending = (pf: PortfolioListItem) => {
-      const { getByTestId, queryByTestId } = render(
-        <PortfolioRowCard currency="USD" portfolio={pf} window={windowFor(pf)} />,
-      );
-      const result = {
-        state: getByTestId('portfolio-state-chip').textContent,
-        count: queryByTestId('portfolio-pending-count')?.textContent ?? null,
-      };
-      cleanup();
-      return result;
-    };
-    expect(pending(portfolio({ cpa_target: 30, pending_recommendations: 3 }))).toEqual({
-      state: '33% over',
-      count: '3',
-    });
+  it('appends the decisions waiting, singular and plural', () => {
+    expect(chipFor(portfolio({ cpa_target: 30, pending_recommendations: 3 })).text).toBe(
+      '33% over · 3 decisions',
+    );
+    cleanup();
     expect(
-      pending(portfolio({ cpa_target: 30, pending_recommendations: 0, pending_budget_moves: 1 })),
-    ).toEqual({ state: '33% over', count: '1' });
-    expect(pending(portfolio({ cpa_target: 30 }))).toEqual({ state: '33% over', count: null });
+      chipFor(portfolio({ cpa_target: 30, pending_recommendations: 0, pending_budget_moves: 1 }))
+        .text,
+    ).toBe('33% over · 1 decision');
+    cleanup();
+    const { getByTestId } = render(
+      <PortfolioRowCard currency="USD" portfolio={portfolio({ pending_recommendations: 2 })} />,
+    );
+    expect(getByTestId('portfolio-state-chip').textContent).toBe('no cycle yet · 2 decisions');
   });
 
   it('maps every tile state to its own tone', () => {
@@ -468,8 +419,7 @@ describe('PortfolioRowCard — a portfolio dead on Meta wears its staleness besi
     const { getByTestId } = render(
       <PortfolioRowCard currency="USD" portfolio={pf} window={windowFor(pf)} />,
     );
-    expect(getByTestId('portfolio-state-chip').textContent).toBe('33% over');
-    expect(getByTestId('portfolio-pending-count').textContent).toBe('2');
+    expect(getByTestId('portfolio-state-chip').textContent).toBe('33% over · 2 decisions');
     expect(getByTestId('stale-chip')).toBeTruthy();
   });
 });
@@ -530,47 +480,5 @@ describe('PortfolioRowCard — one chip per member platform (feature 07)', () =>
       <PortfolioRowCard platform="meta" platforms={[]} portfolio={portfolio()} window={null} />,
     );
     expect(queryByTestId('platform-chip')).toBeNull();
-  });
-});
-
-describe('PortfolioRowCard — the pacing verdict against the flight the row holds now', () => {
-  const rebased = portfolio({
-    period_start: '2026-10-08',
-    period_end: '2026-10-31',
-    period_budget: 26101,
-  });
-
-  it('says "pacing stale" in the same quiet place as the other staleness text, with both plans in the title', () => {
-    const { getByTestId } = render(
-      <PortfolioRowCard
-        currency="MXN"
-        pacing={{ source: 'pacing', planVersion: '2026-10-01..2026-10-31@45000' }}
-        portfolio={rebased}
-      />,
-    );
-    const chip = getByTestId('pacing-stale-chip');
-    expect(chip.textContent).toBe('pacing stale');
-    expect(chip.className).toContain('text-warning');
-    expect(chip.getAttribute('title')).toContain('Oct 1–Oct 31 at 45,000');
-    expect(chip.getAttribute('title')).toContain('Oct 8–Oct 31 at 26,101');
-  });
-
-  it('says nothing when the run paced this flight, or carries no stamp', () => {
-    const current = render(
-      <PortfolioRowCard
-        currency="MXN"
-        pacing={{ source: 'pacing', planVersion: '2026-10-08..2026-10-31@26101' }}
-        portfolio={rebased}
-      />,
-    );
-    expect(current.queryByTestId('pacing-stale-chip')).toBeNull();
-    cleanup();
-    const unversioned = render(
-      <PortfolioRowCard currency="MXN" pacing={{ source: 'pacing' }} portfolio={rebased} />,
-    );
-    expect(unversioned.queryByTestId('pacing-stale-chip')).toBeNull();
-    cleanup();
-    const unread = render(<PortfolioRowCard currency="MXN" portfolio={rebased} />);
-    expect(unread.queryByTestId('pacing-stale-chip')).toBeNull();
   });
 });

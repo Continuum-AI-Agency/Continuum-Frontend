@@ -1,14 +1,9 @@
 'use client';
 
-import { Check, ChevronDown, ChevronsUpDown, PlugZapIcon, RefreshCwIcon } from 'lucide-react';
+import { Check, ChevronsUpDown, PlugZapIcon, RefreshCwIcon } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
-import { BrandAvatar } from '@/components/brand/BrandAvatar';
-import { PlatformIcon } from '@/components/paid-media/optimizer/sections/platforms/PlatformChip';
-import {
-  type AdPlatform,
-  PLATFORM_NAMES,
-} from '@/components/paid-media/optimizer/sections/platforms/platformTabsModel';
+
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Command,
@@ -39,14 +34,6 @@ export type AdAccount = {
 // hook never has to reach into a component module to normalize an id.
 export type { bareAccountId };
 
-/** The account chip look (Performance+ top bar): the brand as an avatar and a name, the
- *  platforms that feed the module as stacked marks, and the selected account beside them. */
-export type AdAccountChip = {
-  brandName: string;
-  brandLogoUrl?: string | null;
-  platforms: readonly AdPlatform[];
-};
-
 type AdAccountSelectorProps = {
   brandId: string;
   selectedAccountId: string | null;
@@ -75,78 +62,7 @@ type AdAccountSelectorProps = {
   preferredAccountId?: string | null;
   /** Receives auto-selections, so the caller can tell them from a person's pick. */
   onAutoSelect?: (accountId: string) => void;
-  /** Render the trigger as the brand chip instead of the plain account combobox. */
-  chip?: AdAccountChip;
 };
-
-/**
- * The brand's name as the chip shows it. `brand_profiles.brand_name` is the only name a brand
- * has, and some carry a tagline after it ("Easy Fit – La manera de hacer ejercicio…"); the
- * chip keeps the part before the first dash or bar separator. The full name stays in the
- * chip's tooltip.
- */
-export function brandShortName(brandName: string): string {
-  const trimmed = brandName.trim();
-  const [head] = trimmed.split(/\s[–—-]\s|\s*\|\s*/);
-  const short = head?.trim();
-  return short ? short : trimmed;
-}
-
-// The chip answers to the bar's own width, never the viewport: the bar shares the app header
-// with the module pill and the bells. Narrow, it is the avatar and the chevron; it adds the
-// brand, then the account and the platform marks as room allows.
-function ChipTrigger({
-  chip,
-  accountLabel,
-  ...buttonProps
-}: React.ComponentProps<typeof Button> & { chip: AdAccountChip; accountLabel: string }) {
-  const platformNames = chip.platforms.map((platform) => PLATFORM_NAMES[platform]).join(', ');
-  const shortName = brandShortName(chip.brandName);
-  const fullLabel = [chip.brandName, accountLabel, platformNames].filter(Boolean).join(' · ');
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="h-8 min-w-0 max-w-[min(22rem,100%)] gap-1 rounded-full bg-background py-0 pr-1.5 pl-1 text-xs font-medium @[30rem]/scale-bar:gap-2 @[30rem]/scale-bar:pr-2.5"
-      data-testid="ad-account-chip"
-      title={fullLabel}
-      aria-label={fullLabel}
-      {...buttonProps}
-    >
-      <BrandAvatar name={shortName} logoUrl={chip.brandLogoUrl} size="sm" />
-      <span
-        className="hidden max-w-[10rem] shrink-0 truncate @[30rem]/scale-bar:inline"
-        data-testid="ad-account-chip-brand"
-      >
-        {shortName}
-      </span>
-      <span
-        className="hidden min-w-0 truncate font-normal text-muted-foreground @[38rem]/scale-bar:inline"
-        data-testid="ad-account-chip-account"
-      >
-        {accountLabel}
-      </span>
-      {chip.platforms.length > 0 ? (
-        <span
-          className="hidden shrink-0 items-center -space-x-1 @[38rem]/scale-bar:inline-flex"
-          data-testid="ad-account-chip-platforms"
-          title={platformNames}
-        >
-          {chip.platforms.map((platform) => (
-            <span
-              className="grid size-4 place-items-center rounded-full bg-background ring-2 ring-background"
-              data-platform={platform}
-              key={platform}
-            >
-              <PlatformIcon className="size-3" platform={platform} />
-            </span>
-          ))}
-        </span>
-      ) : null}
-      <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 opacity-60" />
-    </Button>
-  );
-}
 
 function findAccount(accounts: AdAccount[], accountId: string): AdAccount | undefined {
   const wanted = bareAccountId(accountId);
@@ -167,7 +83,6 @@ export function AdAccountSelector({
   knownAccounts,
   preferredAccountId,
   onAutoSelect,
-  chip,
 }: AdAccountSelectorProps) {
   const isGoogleAds = platform === 'google-ads';
   const isAll = platform === 'all';
@@ -388,43 +303,28 @@ export function AdAccountSelector({
   const selectedAccount = selectedAccountId
     ? findAccount(visibleAccounts, selectedAccountId)
     : undefined;
-  const triggerLabel =
-    visibleAccounts.length === 0
-      ? 'Loading accounts...'
-      : selectedAccount
-        ? selectedAccount.name
-        : 'Select ad account';
-  // The chip names the account in use; with none picked yet it says how many it can offer.
-  const chipAccountLabel =
-    !selectedAccount && visibleAccounts.length > 1
-      ? `${visibleAccounts.length} accounts`
-      : triggerLabel;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          chip ? (
-            <ChipTrigger
-              chip={chip}
-              accountLabel={chipAccountLabel}
-              role="combobox"
-              aria-expanded={open}
-              disabled={visibleAccounts.length === 0}
-            />
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              role="combobox"
-              aria-expanded={open}
-              disabled={visibleAccounts.length === 0}
-              className="h-8 min-w-[12rem] max-w-[24rem] justify-between px-2 text-xs font-normal sm:min-w-[16rem]"
-            >
-              <span className="truncate">{triggerLabel}</span>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
-            </Button>
-          )
+          <Button
+            variant="outline"
+            size="sm"
+            role="combobox"
+            aria-expanded={open}
+            disabled={visibleAccounts.length === 0}
+            className="h-8 min-w-[12rem] max-w-[24rem] justify-between px-2 text-xs font-normal sm:min-w-[16rem]"
+          >
+            <span className="truncate">
+              {visibleAccounts.length === 0
+                ? 'Loading accounts...'
+                : selectedAccount
+                  ? selectedAccount.name
+                  : 'Select ad account'}
+            </span>
+            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+          </Button>
         }
       />
 

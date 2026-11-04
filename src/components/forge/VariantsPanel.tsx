@@ -19,7 +19,7 @@ import {
   saveTemplateRevision,
 } from '@/lib/library/templateSources';
 import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
-import { FORGE_STALE_MS, forgeQueryKeys, invalidateForgeBrand } from './queryKeys';
+import { FORGE_STALE_MS, forgeQueryKeys } from './queryKeys';
 import type { ForgeRenderIntent } from './RenderRequestsGrid';
 import { variantLabel } from './templateVersion';
 
@@ -150,7 +150,7 @@ export function VariantsPanel({
         uploadAssetId: uploaded.assetId,
         edits: { layers: [], slots: [], orders: [] },
       });
-      await invalidateForgeBrand(queryClient, brandId);
+      await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.brand(brandId) });
       await onInspect?.(saved.sourceAssetId);
       setName('');
     } catch (cause) {
@@ -204,9 +204,6 @@ export function VariantsPanel({
                   {published ? 'Published' : 'Draft'}
                   {draft && published && draft.id !== published.id ? ' · newer draft' : ''}
                 </Badge>
-                {variant.tags.includes('brand_aligned') ? (
-                  <Badge variant="violet">Brand-aligned</Badge>
-                ) : null}
                 {draft && onInspect ? (
                   <Button
                     size="xs"
@@ -358,7 +355,7 @@ export function VariantsPanel({
                 setBusy(true);
                 try {
                   await archiveTemplateRevisionVariant(brandId, assetId, archive);
-                  await invalidateForgeBrand(queryClient, brandId);
+                  await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.brand(brandId) });
                   const archivedId = archive;
                   setArchive(null);
                   const refreshed = await refetch();

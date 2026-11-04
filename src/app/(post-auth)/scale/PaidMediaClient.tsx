@@ -1,16 +1,7 @@
 'use client';
 
 import { ReactFlowProvider } from '@xyflow/react';
-import {
-  Bot,
-  Gauge,
-  Maximize2,
-  Megaphone,
-  Minimize2,
-  PanelRightClose,
-  PanelRightOpen,
-  Sparkles,
-} from 'lucide-react';
+import { Maximize2, Minimize2, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -23,16 +14,13 @@ import { CampaignsTabSkeleton } from '@/components/paid-media/campaigns/Campaign
 import { usePrefetchScaleCampaigns } from '@/components/paid-media/campaigns/usePrefetchScaleCampaigns';
 import { SavedDashboardsPanel } from '@/components/paid-media/jaina/components/SavedDashboardsPanel';
 import {
-  AD_PLATFORMS,
-  connectedPlatforms,
-} from '@/components/paid-media/optimizer/sections/platforms/platformTabsModel';
-import {
   useOptimizerAdAccounts,
   useOptimizerPortfolios,
   usePrefetchOptimizerOverview,
 } from '@/components/paid-media/optimizer/useOptimizerData';
 import { useOptimizerUrlState } from '@/components/paid-media/optimizer/useOptimizerUrlState';
 import { PaidSetupDiagnostics } from '@/components/paid-media/PaidSetupDiagnostics';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -59,36 +47,14 @@ import {
   saveAdAccount,
 } from './adAccountSelection';
 import { OptimizerSurfaceSkeleton } from './OptimizerSurfaceSkeleton';
-import { ScaleHeaderBar } from './ScaleHeaderBar';
 
-// `dashboard` is unfinished: no tab or sidebar entry leads to it, but a direct link still opens
-// it. `creative-insights` is the view the bar's "Creative Insights" link opens; it replaced
-// "What's working", whose `whats-working` links still land on it.
-const PAID_MEDIA_TABS = [
-  'dashboard',
-  'performance',
-  'campaigns',
-  'jaina',
-  'creative-insights',
-] as const;
+const PAID_MEDIA_TABS = ['dashboard', 'performance', 'campaigns', 'jaina'] as const;
 type PaidMediaTab = (typeof PAID_MEDIA_TABS)[number];
 
 function normalizePaidMediaTab(value: string | null): PaidMediaTab | null {
   if (value === 'budget') return 'performance';
-  if (value === 'whats-working') return 'creative-insights';
   return PAID_MEDIA_TABS.some((tab) => tab === value) ? (value as PaidMediaTab) : null;
 }
-
-// The module tabs answer to the bar's width (`scale-bar`, see ScaleHeaderBar): narrow, each is
-// its mark with the name kept for assistive tech, so the segmented control never clips; with
-// room, the name replaces the mark. The marks match the sidebar's (Gauge, Bot). An inactive
-// module reads in the muted ink: the primitive's text-foreground/65 measures 4.4:1 on the bar's
-// muted fill, the ink 5.6:1 (PP-L1V-muted-caption-contrast-4.41).
-// `min-h-[24px]` in px, not `min-h-6`: the root font size steps down to 13px on narrow screens, so
-// rem-sized triggers measured 22px — under the 24px target floor.
-const SCALE_TAB_CLASS = 'min-h-[24px] px-1.5 text-xs text-muted-foreground @[26rem]/scale-bar:px-3';
-const SCALE_TAB_ICON_CLASS = 'size-3.5 @[26rem]/scale-bar:hidden';
-const SCALE_TAB_LABEL_CLASS = 'sr-only @[26rem]/scale-bar:not-sr-only';
 
 const OpenAiCampaignBar = dynamic(
   () =>
@@ -149,14 +115,14 @@ const ScaleCompanionCanvas = dynamic(
   { ssr: false, loading: () => <Skeleton className="h-full w-full rounded-none" /> },
 );
 
-// Creative Insights: the account's angles, the next angle per ad set, and the kill / scale /
-// iterate calls, with the win-rate explorer as a pop-out in its header.
-const CreativeInsightsPage = dynamic(
+// The win-rate explorer is a pop-out, not a tab: it needs full height, and the
+// dashboard keeps only the compact kill/scale/iterate calls.
+const WhatsWorkingExplorerPopover = dynamic(
   () =>
-    import('@/components/paid-media/creative-insights/CreativeInsightsPage').then(
-      (mod) => mod.CreativeInsightsPage,
+    import('@/components/paid-media/dashboard/whats-working/WhatsWorkingExplorerPopover').then(
+      (mod) => mod.WhatsWorkingExplorerPopover,
     ),
-  { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-lg" /> },
+  { ssr: false },
 );
 
 // The "performance" tab slot now hosts the Paid Media Optimizer surface. The
@@ -177,7 +143,6 @@ const CampaignsTab = dynamic(
 type PaidMediaClientPageProps = {
   brandProfileId: string;
   brandName: string;
-  brandLogoUrl?: string | null;
   initialAccounts?: AdAccount[];
   initialAdAccountId?: string | null;
   deploymentEnvironment?: AutomationDeploymentEnvironment;
@@ -195,7 +160,6 @@ type SavedAccountChoice = { key: string; accountId: string | null };
 export default function PaidMediaClientPage({
   brandProfileId,
   brandName,
-  brandLogoUrl = null,
   initialAccounts,
   initialAdAccountId,
   deploymentEnvironment = 'production',
@@ -288,17 +252,6 @@ export default function PaidMediaClientPage({
     if (!optimizerAccounts.isSuccess) return undefined;
     return assignedAccountsForPlatform(optimizerAccounts.data, platform);
   }, [platform, optimizerAccounts.isSuccess, optimizerAccounts.data]);
-  // The platforms that feed the module, as the account chip's stacked marks.
-  const accountChip = React.useMemo(() => {
-    const connected = optimizerAccounts.isSuccess
-      ? connectedPlatforms(optimizerAccounts.data)
-      : null;
-    return {
-      brandName,
-      brandLogoUrl,
-      platforms: connected ? AD_PLATFORMS.filter((candidate) => connected[candidate]) : [],
-    };
-  }, [brandName, brandLogoUrl, optimizerAccounts.isSuccess, optimizerAccounts.data]);
 
   // Read after mount: storage is per-viewer and the server render cannot see it. The key
   // pins the read to its brand and platform so a stale read never applies to the next one.
@@ -360,7 +313,7 @@ export default function PaidMediaClientPage({
     [setSelectedAdAccount],
   );
   const [activeTab, setActiveTab] = React.useState<PaidMediaTab>(
-    normalizedTabParam ?? (jainaSessionIdParam || jainaInitialPrompt ? 'jaina' : 'performance'),
+    normalizedTabParam ?? (jainaSessionIdParam || jainaInitialPrompt ? 'jaina' : 'dashboard'),
   );
   const [creativeRequest, setCreativeRequest] = React.useState<CampaignCreativeRequest | null>(
     null,
@@ -618,9 +571,17 @@ export default function PaidMediaClientPage({
 
   if (!mounted) {
     return (
-      <div className="box-border grid h-full min-h-0 w-full max-w-none grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden px-[var(--app-shell-pad-inline)] py-2">
-        <Skeleton className="h-8 w-[min(28rem,80%)] rounded-md" />
-        <Skeleton className="h-full min-h-0 w-full rounded-lg" />
+      <div className="box-border grid h-full min-h-0 w-full max-w-none grid-rows-[auto_auto_minmax(0,1fr)] gap-2 overflow-hidden px-0 py-2">
+        <Skeleton className="h-9 w-[min(20rem,50vw)] rounded-md" />
+        <div className="rounded-lg border bg-card px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-8 w-[min(18rem,45vw)] rounded-md" />
+            <Skeleton className="h-8 w-[min(22rem,48vw)] rounded-md" />
+          </div>
+        </div>
+        <div className="min-h-0 rounded-xl border bg-card p-3">
+          <Skeleton className="h-full min-h-0 w-full rounded-lg" />
+        </div>
       </div>
     );
   }
@@ -630,26 +591,31 @@ export default function PaidMediaClientPage({
       <div
         role="status"
         aria-label="Switching Scale brand context"
-        className="box-border grid h-full min-h-0 w-full max-w-none grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden px-[var(--app-shell-pad-inline)] py-2"
+        className="box-border grid h-full min-h-0 w-full max-w-none grid-rows-[auto_auto_minmax(0,1fr)] gap-2 overflow-hidden px-0 py-2"
       >
         <span className="sr-only">Switching Scale to {brandName}</span>
-        <Skeleton className="h-8 w-[min(28rem,80%)] rounded-md" />
-        <Skeleton className="h-full min-h-0 w-full rounded-lg" />
+        <Skeleton className="h-9 w-[min(20rem,50vw)] rounded-md" />
+        <Skeleton className="h-12 w-full rounded-lg" />
+        <Skeleton className="h-full min-h-0 w-full rounded-xl" />
       </div>
     );
   }
 
-  const creativeInsightsAvailable = platform === 'meta' && Boolean(selectedAdAccount);
-
   return (
-    <div className="@container/paid box-border h-full min-h-0 w-full max-w-none overflow-hidden">
+    <div className="@container/paid box-border h-full min-h-0 w-full max-w-none overflow-hidden px-0 py-1">
       <Tabs
         value={activeTab}
         onValueChange={handleTabChange}
-        className="flex h-full min-h-0 flex-col gap-0 overflow-hidden"
+        className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-[var(--app-shell-gap)] overflow-hidden"
       >
-        <ScaleHeaderBar>
-          <div data-tour-id="paid-account-selector" className="inline-flex min-w-0">
+        <PageHeader
+          title="Scale"
+          description="Paid media command center — connect and assign an ad account to unlock campaign pacing, DCO actions, and Jaina."
+          className="px-[var(--app-shell-pad-inline)]"
+        />
+
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-[var(--app-shell-gap)] rounded-lg border border-border/70 bg-muted/10 px-[var(--app-shell-pad-inline)] py-[var(--app-shell-pad-block)]">
+          <div data-tour-id="paid-account-selector" className="inline-flex">
             <AdAccountSelector
               brandId={brandProfileId}
               platform={activeTab === 'jaina' ? 'all' : platform}
@@ -660,21 +626,20 @@ export default function PaidMediaClientPage({
               assignedAccountIds={assignedAccountIds}
               knownAccounts={knownAccounts}
               preferredAccountId={preferredAccountId}
-              chip={accountChip}
             />
           </div>
-          <div className="ms-auto flex shrink-0 items-center gap-1 @[30rem]/scale-bar:gap-2">
-            {/* The canvas sits BESIDE the chat and full screen only drops the app chrome; in a
-             *  bar too narrow for the tabs' names neither has room to give, so both wait for
-             *  a wider bar rather than push the tabs out of it. */}
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {platform === 'meta' && selectedAdAccount ? (
+              <WhatsWorkingExplorerPopover brandId={brandProfileId} />
+            ) : null}
             {activeTab === 'jaina' ? (
               <>
                 <Button
                   type="button"
-                  variant={isCanvasOpen ? 'outline' : 'ghost'}
+                  variant={isCanvasOpen ? 'outline' : 'secondary'}
                   size="sm"
                   onClick={handleToggleCanvas}
-                  className="hidden h-7 gap-1.5 px-2 text-xs @[30rem]/scale-bar:inline-flex"
+                  className="h-8 gap-1.5 px-2 text-xs"
                   aria-pressed={isCanvasOpen}
                 >
                   {isCanvasOpen ? (
@@ -689,7 +654,7 @@ export default function PaidMediaClientPage({
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsJainaFullscreen((v) => !v)}
-                  className="hidden h-7 w-7 p-0 @[30rem]/scale-bar:inline-flex"
+                  className="h-8 w-8 p-0"
                   aria-label={isJainaFullscreen ? 'Exit full screen' : 'Full screen'}
                   aria-pressed={isJainaFullscreen}
                 >
@@ -701,26 +666,22 @@ export default function PaidMediaClientPage({
                 </Button>
               </>
             ) : null}
-            {creativeInsightsAvailable ? (
-              <button
-                type="button"
-                onClick={() => handleTabChange('creative-insights')}
-                aria-current={activeTab === 'creative-insights' ? 'page' : undefined}
-                data-testid="whats-working-link"
-                className={cn(
-                  'inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-semibold whitespace-nowrap text-primary-ink transition-colors',
-                  'hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  activeTab === 'creative-insights' && 'bg-primary/10',
-                )}
+            <TabsList className="h-8">
+              <TabsTrigger
+                value="dashboard"
+                className="px-3 text-xs"
+                onMouseEnter={() => {
+                  void import('@/components/paid-media/dashboard/PaidMediaDashboard');
+                }}
+                onFocus={() => {
+                  void import('@/components/paid-media/dashboard/PaidMediaDashboard');
+                }}
               >
-                <Sparkles aria-hidden="true" className="size-3.5" />
-                <span className="sr-only @[44rem]/scale-bar:not-sr-only">Creative Insights</span>
-              </button>
-            ) : null}
-            <TabsList className="h-8 min-h-[30px] shrink-0">
+                Dashboard
+              </TabsTrigger>
               <TabsTrigger
                 value="performance"
-                className={SCALE_TAB_CLASS}
+                className="px-3 text-xs"
                 onMouseEnter={() => {
                   void import('@/components/paid-media/optimizer/OptimizerTab');
                   prefetchOptimizerOverview();
@@ -730,13 +691,12 @@ export default function PaidMediaClientPage({
                   prefetchOptimizerOverview();
                 }}
               >
-                <Gauge aria-hidden="true" className={SCALE_TAB_ICON_CLASS} />
-                <span className={SCALE_TAB_LABEL_CLASS}>Optimizer</span>
+                Optimization
               </TabsTrigger>
               {platform === 'meta' ? (
                 <TabsTrigger
                   value="campaigns"
-                  className={SCALE_TAB_CLASS}
+                  className="px-3 text-xs"
                   onMouseEnter={() => {
                     void import('@/components/paid-media/campaigns/CampaignsTab');
                     prefetchScaleCampaigns();
@@ -746,14 +706,13 @@ export default function PaidMediaClientPage({
                     prefetchScaleCampaigns();
                   }}
                 >
-                  <Megaphone aria-hidden="true" className={SCALE_TAB_ICON_CLASS} />
-                  <span className={SCALE_TAB_LABEL_CLASS}>Campaigns</span>
+                  Campaigns
                 </TabsTrigger>
               ) : null}
               <TabsTrigger
                 value="jaina"
                 data-tour-id="paid-jaina-tab"
-                className={SCALE_TAB_CLASS}
+                className="px-3 text-xs"
                 onMouseEnter={() => {
                   void import('@/components/paid-media/jaina/JainaChatSurface');
                 }}
@@ -761,17 +720,13 @@ export default function PaidMediaClientPage({
                   void import('@/components/paid-media/jaina/JainaChatSurface');
                 }}
               >
-                <Bot aria-hidden="true" className={SCALE_TAB_ICON_CLASS} />
-                <span className={SCALE_TAB_LABEL_CLASS}>Jaina</span>
+                Jaina
               </TabsTrigger>
             </TabsList>
           </div>
-        </ScaleHeaderBar>
+        </div>
 
-        <TabsContent
-          value="dashboard"
-          className="box-border flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
+        <TabsContent value="dashboard" className="box-border flex min-h-0 flex-col overflow-hidden">
           {/* A saved dashboard is something you READ, so it belongs with the numbers rather
            *  than inside the chat that happened to produce it. Jaina is the conversation; what
            *  the conversation left behind lives here. The panel reads the Jaina brand scope, so
@@ -853,7 +808,7 @@ export default function PaidMediaClientPage({
           </div>
         </TabsContent>
 
-        <TabsContent value="performance" className="box-border min-h-0 flex-1 overflow-hidden">
+        <TabsContent value="performance" className="box-border min-h-0 overflow-hidden">
           {selectedAdAccount ? (
             <OptimizerTab
               brandId={brandProfileId}
@@ -866,7 +821,7 @@ export default function PaidMediaClientPage({
           )}
         </TabsContent>
 
-        <TabsContent value="campaigns" className="box-border min-h-0 flex-1 overflow-hidden">
+        <TabsContent value="campaigns" className="box-border min-h-0 overflow-hidden">
           {!selectedAdAccount ? (
             renderBlockedState()
           ) : platform === 'meta' ? (
@@ -882,16 +837,13 @@ export default function PaidMediaClientPage({
           )}
         </TabsContent>
 
-        <TabsContent
-          value="jaina"
-          className="box-border flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
+        <TabsContent value="jaina" className="box-border flex min-h-0 flex-col overflow-hidden">
           <JainaBrandScopeProvider adAccountId={selectedAdAccount} brandId={brandProfileId}>
             <div
               ref={canvasShellRef}
               className={cn(
-                'relative flex min-h-0 flex-1 overflow-hidden',
-                isJainaFullscreen && 'fixed inset-0 z-50 bg-background',
+                'relative flex flex-1 min-h-0 overflow-hidden rounded-lg border bg-background/70',
+                isJainaFullscreen && 'fixed inset-0 z-50 rounded-none border-none',
               )}
             >
               <div className="min-h-0 min-w-0 flex-1">
@@ -918,7 +870,6 @@ export default function PaidMediaClientPage({
                   onOperatorActionSettled={companionDeploy.settled}
                   onOpenAccountRead={handleOpenAccountRead}
                   goalsAccessEnabled={goalsAccessEnabled}
-                  showAccountScope={false}
                   className="rounded-none border-none bg-transparent backdrop-blur-none"
                 />
               </div>
@@ -975,23 +926,6 @@ export default function PaidMediaClientPage({
               </AnimatePresence>
             </div>
           </JainaBrandScopeProvider>
-        </TabsContent>
-
-        <TabsContent
-          value="creative-insights"
-          className="box-border min-h-0 flex-1 overflow-y-auto px-[var(--app-shell-pad-inline)] py-4"
-        >
-          {creativeInsightsAvailable ? (
-            <div className="w-full">
-              <CreativeInsightsPage adAccountId={selectedAdAccount} brandId={brandProfileId} />
-            </div>
-          ) : !selectedAdAccount ? (
-            renderBlockedState()
-          ) : (
-            <div className="flex h-full items-center justify-center p-4 text-muted-foreground text-sm">
-              Creative Insights reads Meta ad accounts.
-            </div>
-          )}
         </TabsContent>
       </Tabs>
     </div>

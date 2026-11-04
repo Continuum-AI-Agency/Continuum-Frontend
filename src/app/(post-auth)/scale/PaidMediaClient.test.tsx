@@ -14,10 +14,8 @@ let latestPlatformChange: ((platform: 'linkedin') => void) | null = null;
 let latestAccountSelect: ((accountId: string) => void) | null = null;
 let latestSelectorPlatform: string | null = null;
 let latestAssignedAccountIds: string[] | null | undefined;
-let latestChip: { brandName: string; brandLogoUrl?: string | null; platforms: string[] } | null =
-  null;
 let searchParamsValue = 'tab=jaina';
-const routerReplaceMock = mock((_href: string, _options?: unknown) => {});
+const routerReplaceMock = mock(() => {});
 let optimizerAdAccounts: {
   data: Array<{ account_id: string; platform?: string; name?: string | null }>;
   isSuccess: boolean;
@@ -106,9 +104,7 @@ mock.module('@/components/paid-media/AdAccountSelector', () => ({
     onSelect: (accountId: string) => void;
     platform: string;
     assignedAccountIds?: string[] | null;
-    chip?: { brandName: string; brandLogoUrl?: string | null; platforms: string[] };
   }) => {
-    latestChip = props.chip ?? null;
     latestAccountSelect = props.onSelect;
     latestSelectorPlatform = props.platform;
     latestAssignedAccountIds = props.assignedAccountIds;
@@ -138,12 +134,7 @@ mock.module('@/components/ui/tabs', () => ({
   Tabs: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   TabsContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   TabsList: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  // The class is forwarded so the shell's own tab classes (the muted ink) can be asserted.
-  TabsTrigger: ({ children, className }: { children: ReactNode; className?: string }) => (
-    <button className={className} type="button">
-      {children}
-    </button>
-  ),
+  TabsTrigger: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
 }));
 
 mock.module('@xyflow/react', () => ({
@@ -161,7 +152,6 @@ mock.module('motion/react', () => ({
 }));
 
 const { default: PaidMediaClientPage } = await import('./PaidMediaClient');
-const { screen } = await import('@testing-library/react');
 
 describe('PaidMediaClientPage brand context', () => {
   beforeEach(() => {
@@ -172,7 +162,6 @@ describe('PaidMediaClientPage brand context', () => {
     latestAccountSelect = null;
     latestSelectorPlatform = null;
     latestAssignedAccountIds = undefined;
-    latestChip = null;
     searchParamsValue = 'tab=jaina';
     routerReplaceMock.mockReset();
     optimizerAdAccounts = { data: [], isSuccess: false };
@@ -396,130 +385,5 @@ describe('PaidMediaClientPage brand context', () => {
 
     await waitFor(() => expect(renderedContextPairs.length).toBeGreaterThan(0));
     expect(routerReplaceMock).not.toHaveBeenCalled();
-  });
-
-  describe('the one-bar shell', () => {
-    it('drops the Scale title and offers Optimizer, Campaigns and Jaina, never Dashboard', async () => {
-      searchParamsValue = '';
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-
-      await waitFor(() => expect(screen.getByTestId('scale-header-bar')).toBeTruthy());
-      expect(screen.queryByTestId('page-header')).toBeNull();
-      const triggers = ['Optimizer', 'Campaigns', 'Jaina', 'Dashboard'].map(
-        (label) => screen.queryAllByRole('button', { name: label }).length,
-      );
-      expect(triggers).toEqual([1, 1, 1, 0]);
-    });
-
-    it('sizes the bar against its own width so a narrow bar shows the tabs as marks, never clipped', async () => {
-      searchParamsValue = '';
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-
-      const bar = await screen.findByTestId('scale-header-bar');
-      expect(bar.parentElement?.className).toContain('@container/scale-bar');
-      for (const label of ['Optimizer', 'Campaigns', 'Jaina']) {
-        const tab = screen.getByRole('button', { name: label });
-        const name = [...tab.querySelectorAll('span')].find((span) => span.textContent === label);
-        // Narrow: the name is for assistive tech only and the mark stands in; wide: the name.
-        expect(name?.className).toContain('sr-only');
-        expect(name?.className).toContain('@[26rem]/scale-bar:not-sr-only');
-        expect(tab.querySelector('svg')?.getAttribute('class')).toContain(
-          '@[26rem]/scale-bar:hidden',
-        );
-      }
-    });
-
-    it('reads an inactive module in the muted ink, which holds AA on the bar', async () => {
-      searchParamsValue = '';
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-      await screen.findByTestId('scale-header-bar');
-      for (const label of ['Optimizer', 'Campaigns', 'Jaina']) {
-        expect(screen.getByRole('button', { name: label }).className).toContain(
-          'text-muted-foreground',
-        );
-      }
-    });
-
-    it('dresses the account selector as the brand chip with its connected platforms', async () => {
-      optimizerAdAccounts = {
-        isSuccess: true,
-        data: [
-          { platform: 'meta_ads', account_id: 'act_1', name: 'Account One' },
-          { platform: 'google_ads', account_id: '3710693645', name: 'Google One' },
-        ],
-      };
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          brandLogoUrl="https://example.com/logo.png"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-
-      await waitFor(() =>
-        expect(latestChip).toEqual({
-          brandName: 'Brand A',
-          brandLogoUrl: 'https://example.com/logo.png',
-          platforms: ['meta', 'google_ads'],
-        }),
-      );
-    });
-
-    it("opens the Creative Insights view from the bar's link", async () => {
-      searchParamsValue = 'tab=performance';
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-
-      const link = await screen.findByTestId('whats-working-link');
-      expect(link.textContent).toContain('Creative Insights');
-      act(() => link.click());
-      await waitFor(() => expect(routerReplaceMock).toHaveBeenCalled());
-      expect(String(routerReplaceMock.mock.calls.at(-1)?.[0])).toContain('tab=creative-insights');
-      expect(link.getAttribute('aria-current')).toBe('page');
-    });
-
-    it('keeps old tab=whats-working links landing on Creative Insights', async () => {
-      searchParamsValue = 'tab=whats-working';
-      render(
-        <PaidMediaClientPage
-          brandProfileId="brand-a"
-          brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
-          initialAdAccountId="act_1"
-        />,
-      );
-
-      const link = await screen.findByTestId('whats-working-link');
-      await waitFor(() => expect(link.getAttribute('aria-current')).toBe('page'));
-    });
   });
 });

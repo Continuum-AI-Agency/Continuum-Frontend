@@ -6,7 +6,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import * as React from 'react';
 import type { DateRange } from 'react-day-picker';
 import { PendingActivityTabs } from '@/components/approvals/PendingActivityTabs';
-import { useAdAccountCurrency } from '@/components/paid-media/optimizer/useOptimizerData';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -23,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
 import type { CampaignIndexRecord } from '@/lib/paid-media/campaign-indexes';
 import { usePaidMediaPerformanceStore } from '@/lib/paid-media/performance-store';
 import type { CampaignPerformanceRow, PaidMediaPlatform } from '@/lib/paid-media/performance-types';
@@ -89,7 +87,6 @@ export function PaidMediaDashboard({
   const [activeOnly, setActiveOnly] = React.useState(true);
   const [loadState, setLoadState] = React.useState<LoadState>({ status: 'idle' });
   const prefersReducedMotion = useReducedMotion();
-  const accountCurrency = useAdAccountCurrency(brandId, adAccountId);
 
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = React.useState<string | undefined>();
@@ -165,7 +162,10 @@ export function PaidMediaDashboard({
           return;
         }
         console.error('Failed to load campaigns:', error);
-        setLoadState({ status: 'error', message: loadFailureMessage('campaigns', error) });
+        setLoadState({
+          status: 'error',
+          message: error instanceof Error ? error.message : 'Failed to load campaigns',
+        });
       }
     },
     [adAccountId, brandId, loadCampaignPerformance, metricsRange, platform],
@@ -402,7 +402,7 @@ export function PaidMediaDashboard({
                     className={cn(
                       'h-8 min-w-[220px] justify-start gap-1.5 text-left text-xs font-normal',
                       customRangeOpen &&
-                        'border-primary/60 bg-primary/5 text-primary-ink ring-1 ring-primary/20',
+                        'border-primary/60 bg-primary/5 text-primary ring-1 ring-primary/20',
                     )}
                   >
                     <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
@@ -574,7 +574,6 @@ export function PaidMediaDashboard({
               }}
               onDeleteCampaignIndex={(indexId) => void deleteCampaignIndex(indexId)}
               toolbarSlot={dashboardToolbar}
-              currency={accountCurrency}
             />
 
             {platform === 'meta' ? (

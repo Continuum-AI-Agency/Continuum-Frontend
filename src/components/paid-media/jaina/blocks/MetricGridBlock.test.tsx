@@ -58,11 +58,11 @@ const block = (unit: string | null): MetricGridBlockV2 => ({
 describe('MetricGridBlock', () => {
   it('uses the source currency and never defaults an unknown currency to USD', () => {
     const { rerender } = render(<MetricGridBlock block={block('MXN')} isStreaming={false} />);
-    expect(screen.getByText('$1,500 MXN')).toBeTruthy();
+    expect(screen.getByText('MX$1,500.00')).toBeTruthy();
 
     rerender(<MetricGridBlock block={block(null)} isStreaming={false} />);
-    expect(screen.getByText('1,500')).toBeTruthy();
-    expect(screen.queryByText('$1,500 USD')).toBeNull();
+    expect(screen.getByText('1,500 (currency unknown)')).toBeTruthy();
+    expect(screen.queryByText('$1,500.00')).toBeNull();
   });
 });
 
@@ -96,31 +96,6 @@ describe('MetricGridBlock — figures a reader can scan down a column', () => {
       />,
     );
     expect(screen.getByRole('img', { name: 'Down 19%, good' })).toBeTruthy();
-  });
-
-  it('tints a tile by the judged direction of its figure, and draws no border', () => {
-    render(
-      <MetricGridBlock
-        block={gridOf([
-          metric({ label: 'Cost per result', change: 19, change_direction: 'down' }),
-          metric({ label: 'Leads', change: 12, change_direction: 'down' }),
-          metric({ label: 'Spend', value: 87_552, change: null, change_direction: null }),
-        ])}
-        isStreaming={false}
-      />,
-    );
-    const tiles = Array.from(document.querySelectorAll('[data-jaina-tile]'));
-    expect(tiles.map((tile) => tile.getAttribute('data-jaina-tile'))).toEqual([
-      'positive',
-      'risk',
-      'unjudged',
-    ]);
-    expect(tiles[0].className).toContain('from-success/10');
-    expect(tiles[1].className).toContain('from-destructive/10');
-    expect(tiles[2].className).toContain('bg-muted/40');
-    for (const node of [screen.getByTestId('metric-grid-block'), ...tiles]) {
-      expect(node.outerHTML).not.toMatch(/\bborder\b/);
-    }
   });
 
   it('leaves a MODEL-JUDGED unremarkable figure in the ink colour, never a decorative one', () => {
@@ -198,9 +173,7 @@ describe('MetricGridBlock — the J2 tile: this period, the prior, and the read'
 
   it('prints the prior period under the figure, in the metric’s own format and window', () => {
     renderIn('es', [j2({})]);
-    expect(screen.getByTestId('metric-prior').textContent).toBe(
-      'vs $35.10 MXN · 1 al 27 de agosto',
-    );
+    expect(screen.getByTestId('metric-prior').textContent).toBe('vs MX$35.10 · 1 al 27 de agosto');
   });
 
   it('prints no prior line when no prior period was read', () => {

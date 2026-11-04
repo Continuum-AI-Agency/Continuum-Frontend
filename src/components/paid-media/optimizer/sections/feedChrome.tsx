@@ -6,6 +6,7 @@
 // of what has loaded, a copyable platform receipt, and an honest "load more" that appears only
 // when the RPC's own cursor says there IS more.
 
+import { OPTIMIZER_FEED_WINDOW_DAYS, type OptimizerFeedWindowDays } from '@continuum/contracts';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -110,7 +111,7 @@ export function ReceiptToken({
       aria-label={`Copy ${label} ${value}`}
       data-testid="receipt-token"
       className={cn(
-        'hit-area mt-1 inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground transition-colors hover:bg-muted',
+        'mt-1 inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground transition-colors hover:bg-muted',
         className,
       )}
     >
@@ -124,6 +125,36 @@ export function ReceiptToken({
       </span>
       <span className="truncate">{value}</span>
     </button>
+  );
+}
+
+export function FeedWindowControl({
+  value,
+  onChange,
+}: {
+  value: OptimizerFeedWindowDays;
+  onChange: (days: OptimizerFeedWindowDays) => void;
+}) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-1 border-0 p-0">
+      <legend className="sr-only">Show events from the last</legend>
+      {OPTIMIZER_FEED_WINDOW_DAYS.map((days) => (
+        <button
+          key={days}
+          type="button"
+          aria-pressed={value === days}
+          onClick={() => onChange(days)}
+          className={cn(
+            'inline-flex items-center rounded-lg border px-2 py-1 text-xs font-medium tabular-nums transition-colors',
+            value === days
+              ? 'border-primary/40 bg-primary/10 text-primary'
+              : 'border-border/70 bg-card text-muted-foreground hover:bg-muted/50',
+          )}
+        >
+          {days}d
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
@@ -193,8 +224,8 @@ export function FeedFooter({
         <Button
           type="button"
           size="sm"
-          variant="ghost"
-          className="h-7 text-xs text-muted-foreground"
+          variant="outline"
+          className="h-7 text-xs"
           disabled={isFetchingMore}
           onClick={onLoadMore}
         >

@@ -22,8 +22,8 @@
 //
 // The palette is not new. It is the design system's own tokens, used by meaning:
 //
-//   success-ink        #15803d  green      — this is good (the ink step of --success)
-//   destructive-ink    #b91c1c  red        — this is a problem (the ink step of --destructive)
+//   success            #16a34a  green      — this is good
+//   destructive        #ef4444  red        — this is a problem
 //   warning            #b45309  amber      — watch this
 //   foreground         ink                 — judged, and unremarkable
 //   muted-foreground   #5c5b7a  slate-violet — nobody judged this
@@ -40,8 +40,8 @@ export type Judgement = Severity | 'unjudged';
 
 /** Text colour per judgement. The only place a severity becomes a class. */
 export const JUDGEMENT_TEXT: Record<Judgement, string> = {
-  positive: 'text-success-ink',
-  risk: 'text-destructive-ink',
+  positive: 'text-success',
+  risk: 'text-destructive',
   watch: 'text-warning',
   // Judged, and fine. The ink itself — deliberately NOT muted, because "we looked and it is
   // normal" is a stronger statement than "we did not look".
@@ -72,7 +72,7 @@ export const READ_JUDGEMENT: Record<MetricRead, Judgement> = {
 };
 
 /** Jaina's own sentence, as opposed to a figure something measured. */
-export const JAINA_VOICE_TEXT = 'text-primary-ink';
+export const JAINA_VOICE_TEXT = 'text-primary';
 
 /**
  * What a period-over-period change means — which is NOT the same as which way it moved.
@@ -132,10 +132,6 @@ export function fallsAreGood(label: string): boolean {
   const l = label.trim().toLowerCase();
   return (
     l.startsWith('cost per') ||
-    // An answer is titled in the account's language, so its labels are too.
-    l.startsWith('costo por') ||
-    l.startsWith('coste por') ||
-    l.includes('rebote') ||
     l.startsWith('cost/') ||
     l.startsWith('cpa') ||
     l.startsWith('cpl') ||
@@ -199,18 +195,14 @@ export const JAINA_TYPE = {
  * each drew their own — two borders, two header weights, 14px cells beside 12px cells in
  * the same answer. Column heads are labels (12px caps), cells are table size, digits are
  * tabular so the columns line up.
- *
- * No frame: a table sits inside a module (`blocks/modules.ts`), whose fill already says where
- * it begins and ends. Rows are separated by the faintest hairline the ink allows, and the
- * outer columns sit flush with the module's own text.
  */
 export const JAINA_TABLE = {
-  wrap: 'overflow-x-auto',
+  wrap: 'overflow-x-auto rounded-lg border border-border/60',
   table: `w-full ${JAINA_TYPE.table} tabular-nums`,
-  headRow: 'border-b border-foreground/5',
-  th: `px-2 py-1.5 first:pl-0 last:pr-0 ${JAINA_TYPE.label} text-muted-foreground`,
-  row: 'border-b border-foreground/5 last:border-0',
-  td: 'px-2 py-1.5 first:pl-0 last:pr-0',
+  headRow: 'border-b border-border/60 bg-muted/30',
+  th: `px-3 py-2 ${JAINA_TYPE.label} text-muted-foreground`,
+  row: 'border-b border-border/30 last:border-0',
+  td: 'px-3 py-2',
 } as const;
 
 /**

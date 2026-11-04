@@ -7,11 +7,12 @@
 // deploy, and the screen said nothing about when — so a stale answer and a current one were
 // indistinguishable, and nobody could ask for a fresh one.
 //
-// A figure without a date cannot be checked. This line is the date, and the text link beside it
+// A figure without a date cannot be checked. This line is the date, and the button beside it
 // is the way to ask again. The server owns the floor (a 30-minute cooldown, three re-reads per
 // account per UTC day); this only ever reports what the server already decided, so the control
 // never offers a re-read that will be refused.
 
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { AccountReadRefresh } from '../../useOptimizerData';
 
@@ -144,12 +145,12 @@ export function AccountReadFreshness({
   return (
     <div
       className={cn(
-        'inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground',
+        'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground',
         className,
       )}
       data-testid="account-read-freshness"
     >
-      <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <p className="flex flex-wrap items-center gap-x-1.5">
         {taken ? (
           <span data-testid="account-read-taken">
             {taken}
@@ -167,23 +168,24 @@ export function AccountReadFreshness({
             {note}
           </span>
         ) : null}
-      </span>
-      <span className="inline-flex items-center gap-2">
+      </p>
+      <span className="flex items-center gap-2">
         {error ? (
           <span className="text-destructive" data-testid="account-read-refresh-error">
             {error}
           </span>
         ) : null}
         {offersControl ? (
-          <button
-            className="hit-area font-medium text-primary-ink underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
+          <Button
             data-testid="account-read-refresh"
             disabled={!canAsk}
             onClick={onRequest}
+            size="xs"
             type="button"
+            variant="outline"
           >
             {requesting || running ? 'Re-reading…' : 'Re-read'}
-          </button>
+          </Button>
         ) : null}
       </span>
     </div>

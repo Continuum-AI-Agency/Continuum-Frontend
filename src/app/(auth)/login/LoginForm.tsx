@@ -10,7 +10,11 @@ import { FormAlert } from '@/components/auth/FormAlert';
 import { FormInput } from '@/components/auth/FormInput';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
-import type { PasswordSignInInput } from '@/lib/auth/schemas';
+import {
+  magicLinkFormSchema,
+  type PasswordSignInInput,
+  passwordSignInSchema,
+} from '@/lib/auth/schemas';
 
 type LoginFormProps = {
   redirectTo?: string;
@@ -21,7 +25,6 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
   const {
     sendMagicLink,
     signInWithPassword,
-    verifyEmailCode,
     signInWithGooglePopup,
     isPending,
     isGooglePending,
@@ -38,12 +41,8 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
     resetField,
     formState: { errors },
   } = useForm<PasswordSignInInput>({
-    // The schemas load on submit with their resolver: zod would otherwise ride /login's first load.
     resolver: async (values, context, options) => {
-      const [{ zodResolver }, { magicLinkFormSchema, passwordSignInSchema }] = await Promise.all([
-        import('@hookform/resolvers/zod'),
-        import('@/lib/auth/schemas'),
-      ]);
+      const { zodResolver } = await import('@hookform/resolvers/zod');
       return zodResolver(usePassword ? passwordSignInSchema : magicLinkFormSchema)(
         values,
         context,
@@ -90,14 +89,6 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
     }
   };
 
-  const handleVerifyCode = async (token: string) => {
-    const success = await verifyEmailCode({ email: submittedEmail, token, redirectTo });
-    if (success) {
-      const posthog = await import('posthog-js');
-      posthog.default.capture('user_logged_in', { method: 'email_code', email: submittedEmail });
-    }
-  };
-
   return !emailSent ? (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -112,7 +103,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
         className="glass-panel rounded-[1.75rem] border-subtle p-5 shadow-[0_24px_70px_-28px_rgba(15,23,42,0.55)] sm:rounded-[2rem] sm:p-8"
       >
         <div className="mb-5 sm:mb-8">
-          <h1 className="mb-1 text-balance text-2xl font-bold tracking-tight text-foreground sm:mb-2 sm:text-3xl">
+          <h1 className="mb-1 text-balance text-2xl font-bold tracking-tight text-primary sm:mb-2 sm:text-3xl">
             Welcome to Continuum
           </h1>
           <p className="text-pretty text-sm leading-6 text-secondary sm:text-base">
@@ -188,10 +179,13 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
           </div>
         </form>
 
-        <div className="my-6 flex items-center gap-4 text-sm text-secondary">
-          <div className="flex-1 border-t border-subtle" />
-          Or continue with
-          <div className="flex-1 border-t border-subtle" />
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-subtle" />
+          </div>
+          <div className="relative flex justify-center">
+            <span className="bg-surface px-4 text-sm text-secondary">Or continue with</span>
+          </div>
         </div>
 
         <button
@@ -259,13 +253,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="glass-panel rounded-[2rem] border-subtle p-8 shadow-[0_24px_70px_-28px_rgba(15,23,42,0.55)]"
     >
-      <EmailSent
-        email={submittedEmail}
-        onVerifyCode={handleVerifyCode}
-        onResend={handleResend}
-        isPending={isPending}
-        error={error}
-      />
+      <EmailSent email={submittedEmail} onResend={handleResend} isResending={isPending} />
     </motion.div>
   );
 }

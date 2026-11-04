@@ -12,8 +12,6 @@
 
 import { formatFigure, type TemplateChart, type TemplateFigure } from '@continuum/contracts';
 import { cn } from '@/lib/utils';
-import { TILE_FIGURE } from '../blocks/MetricTiles';
-import { MODULE_TINT } from '../blocks/modules';
 import { JAINA_TYPE, JUDGEMENT_TEXT } from '../reading';
 import { FigureById, FigureText, figureAttributes, figureById, figureTitle } from './Figure';
 import { GenericSectionBody, TONE_JUDGEMENT } from './GenericTemplate';
@@ -59,12 +57,12 @@ function NumberPanel({
         : 'risk';
   return (
     <div
-      className={cn('min-w-0 rounded-xl p-3 sm:p-4', MODULE_TINT[judgement])}
+      className="min-w-0 rounded-md border border-border/60 bg-muted/20 px-3.5 py-3"
       data-three-number={id}
     >
       <div className={cn('truncate text-muted-foreground', JAINA_TYPE.label)}>{figure.label}</div>
       <div className="mt-1">
-        <FigureById figures={figures} id={id} className={cn(TILE_FIGURE)} />
+        <FigureById figures={figures} id={id} className={JAINA_TYPE.figure} />
       </div>
       {prior && change && direction ? (
         <div
@@ -237,11 +235,7 @@ export function ThreeNumbersSectionBody({ block, section }: TemplateSectionBodyP
                 'font-normal',
               )}
             >
-              <FigureText
-                text={item.text}
-                figures={block.figures}
-                figureClassName="text-primary-ink"
-              />
+              <FigureText text={item.text} figures={block.figures} figureClassName="text-primary" />
             </p>
           </div>
         ))}

@@ -2,10 +2,10 @@
 
 // Overview — the optimizer's front page, as the Performance+ redesign orders it (proposal O1,
 // docs/performance-plus-redesign/overview.html). Above the fold, in this order and nothing
-// else: one sentence with figures (what the account spent over the window and how many
-// decisions wait; what each result kind cost against its target is on its tile); a meta
-// line with the window, the book and when the read was taken; the band that asks Jaina; one editorial row of four to six
-// figures with no boxes, spend as the hero; the recommendation cards in impact order with the lead marked; and the portfolios as
+// else: one sentence with figures (what the account spent over the window, what each result
+// kind cost against its target, how many decisions wait); a sub-line with the window and when
+// the read was taken; the band that asks Jaina; four to six tiles whose top border is a state;
+// the recommendation cards in impact order with the lead marked; and the portfolios as
 // one-line rows, sortable by distance to target.
 //
 // Nothing here is a chart and nothing is prose written by a model. The sentence and the tiles
@@ -15,8 +15,7 @@
 // account read; the read's own narrative, its footnotes and its charts are not shown.
 //
 // Above all of it sits the platform tab row (All · Meta · Google · TikTok, kept in ?platform=,
-// docs/optimizer-multiplatform/frontend.html §2) and the toolbar, unless the page shell draws
-// both in its own top bar (`chromeInShell`). "All" is the MP1 frame: its sentence and
+// docs/optimizer-multiplatform/frontend.html §2). "All" is the MP1 frame: its sentence and
 // tiles come from ONE producer, public.optimizer_get_account_platform_metrics, so they span the
 // three platforms without adding two currencies or two result kinds together. "Meta" is the O1
 // above, unchanged. Google and TikTok lead with their own rows of the same producer, then what
@@ -27,21 +26,14 @@
 
 import type { AccountCandidate, PortfolioListItem } from '@continuum/contracts';
 import { applyApprovals } from '@continuum/contracts';
-import {
-  ArrowDownIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
-  FileTextIcon,
-  PlusIcon,
-  SparklesIcon,
-} from 'lucide-react';
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, FileTextIcon, PlusIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
 import { cn } from '@/lib/utils';
-import { KpiDelta, KpiRow, KpiTile } from '../components/KpiTile';
+import { KpiTile } from '../components/KpiTile';
 import { figureProps, formatCpa, formatCurrency } from '../format';
 import { pendingWorkCount } from '../reportModel';
 import * as typeScale from '../typeScale';
@@ -50,18 +42,17 @@ import {
   useOptimizerAccountRead,
   useOptimizerAdAccounts,
   useOptimizerPortfolioEfficiency,
-  useOptimizerPortfolioPacing,
   useRequestAccountRead,
 } from '../useOptimizerData';
 import { useOptimizerUrlState } from '../useOptimizerUrlState';
 import { AccountRead } from './account/AccountRead';
 import { AccountReadFreshness } from './account/AccountReadFreshness';
-import { HeadlineSentence } from './account/HeadlineSentence';
 import {
-  accountHeadlineSegments,
   accountSpend,
   autopilotSummary,
   decisionsLabel,
+  headlineClauses,
+  joinClauses,
   latestCycle,
   type PortfolioWindow,
   portfolioWindow,
@@ -71,22 +62,11 @@ import {
   resultKinds,
   sortPortfolioRows,
   spendState,
-  spendVsPriorPct,
-  targetSide,
-  vsTargetLabel,
   WINDOW_DAYS,
   windowLabel,
 } from './account/overviewModel';
 import { JainaEntryChips } from './JainaEntryChips';
 import { jainaTabEntryPrompts, jainaWeeklyReportPrompt } from './jainaEntryModel';
-import {
-  AccountReadFreshnessSkeleton,
-  HeadlineSkeleton,
-  OverviewTilesSkeleton,
-  PlatformComparisonSkeleton,
-  RecommendationsSkeleton,
-  SublineFactsSkeleton,
-} from './OverviewSkeletons';
 import { PortfolioRowCard } from './PortfolioRowCard';
 import type { PlatformCardAction } from './platformCards/platformCardActionModel';
 import {
@@ -96,7 +76,6 @@ import {
   PlatformMetricsSection,
 } from './platforms/AccountPlatformsOverview';
 import { connectedFromMetrics, platformTotals } from './platforms/accountPlatformMetricsModel';
-import { readComparisonHidden } from './platforms/comparisonPreference';
 import { GoogleAdsTab } from './platforms/GoogleAdsTab';
 import { MultiPlatformUnavailable } from './platforms/MultiPlatformUnavailable';
 import { PlatformComparisonRow } from './platforms/PlatformComparisonRow';
@@ -129,18 +108,14 @@ type OptimizerOverviewProps = {
   onSelectPortfolio: (portfolioId: string) => void;
   onCreatePortfolio: () => void;
   onPrefetchPortfolio?: (portfolioId: string) => void;
-  /** The page shell draws the platform tabs and the toolbar (Review pending, Weekly report,
-   *  New portfolio) in its own top bar, so the Overview leaves them out. */
-  chromeInShell?: boolean;
 };
 
-/** The tile's second line for one result kind: cost and target — or why not. The move against
- *  last week is its own element (KindPriorDelta), the one place the row spends colour. */
+/** The tile's second line for one result kind: cost, target, and last week — or why not. */
 export function kindTileSub(kind: ResultKind, currency: string | null | undefined): string {
   if (kind.costPerResult == null) {
     return kind.spend > 0 ? `${formatCurrency(kind.spend, currency)} no results` : 'no spend';
   }
-  const parts = [`${formatCpa(kind.costPerResult, currency)} each`];
+  const parts = [formatCpa(kind.costPerResult, currency)];
   if (kind.targetRange == null) parts.push('no target');
   else if (kind.targetRange.min === kind.targetRange.max)
     parts.push(`target ${formatCpa(kind.targetRange.min, currency)}`);
@@ -148,47 +123,9 @@ export function kindTileSub(kind: ResultKind, currency: string | null | undefine
     parts.push(
       `target ${formatCpa(kind.targetRange.min, currency)}–${formatCpa(kind.targetRange.max, currency)}`,
     );
+  if (kind.priorCostPerResult != null)
+    parts.push(`prev. week ${formatCpa(kind.priorCostPerResult, currency)}`);
   return parts.join(' · ');
-}
-
-/** A cost's move against last week: cheaper is green, dearer is red. Nothing when the kind has
- *  no prior cost to compare with. */
-export function KindPriorDelta({
-  kind,
-  currency,
-}: {
-  kind: ResultKind;
-  currency: string | null | undefined;
-}) {
-  if (kind.vsPriorPct == null || kind.priorCostPerResult == null) return null;
-  return (
-    <KpiDelta
-      better="down"
-      pct={kind.vsPriorPct}
-      testId="cost-prior-delta"
-      title={`prev. week ${formatCpa(kind.priorCostPerResult, currency)}`}
-    />
-  );
-}
-
-/** A cost's distance to its target, coloured by side: under is green, over is red. Nothing
- *  when the kind has no target or no cost to measure against one. */
-export function KindTargetDistance({ kind }: { kind: ResultKind }) {
-  const side = targetSide(kind.vsTargetPct);
-  if (side === 'none' || kind.costPerResult == null) return null;
-  return (
-    <span
-      className={cn(
-        'tabular-nums',
-        side === 'under' && 'text-success',
-        side === 'over' && 'text-destructive',
-      )}
-      data-side={side}
-      data-testid="cost-target-distance"
-    >
-      {vsTargetLabel(kind.vsTargetPct)}
-    </span>
-  );
 }
 
 /** The tile's second line for autopilot: who only recommends, or what is stopped. */
@@ -233,13 +170,11 @@ export function OptimizerOverview({
   onSelectPortfolio,
   onCreatePortfolio,
   onPrefetchPortfolio,
-  chromeInShell = false,
 }: OptimizerOverviewProps) {
   const [sortKey, setSortKey] = useState<RowSortKey>('distance');
   const [sortDir, setSortDir] = useState<RowSortDir>('asc');
   const portfolioIds = useMemo(() => portfolios.map((portfolio) => portfolio.id), [portfolios]);
   const efficiency = useOptimizerPortfolioEfficiency(portfolioIds);
-  const pacingById = useOptimizerPortfolioPacing(portfolios);
   const memberStates = usePortfolioMemberStates(portfolioIds);
   // The account read opens the cards when the worker has written one. Absent is absent:
   // no spinner, no empty shell — the sentence and the tiles stand on their own.
@@ -278,7 +213,6 @@ export function OptimizerOverview({
   );
 
   const spend = accountSpend(windows);
-  const spendDelta = spendVsPriorPct(spend);
   // A sum over the portfolios that answered is not the account's spend.
   const complete = efficiency.failed === 0;
   const kinds = useMemo(() => resultKinds(portfolios, windows), [portfolios, windows]);
@@ -289,6 +223,7 @@ export function OptimizerOverview({
     (portfolio) => pendingWorkCount(portfolio) > 0,
   ).length;
   const window = windowLabel(latestCycle(windows));
+  const clauses = headlineClauses(kinds, (value) => formatCpa(value, currency), names);
   const sorted = sortPortfolioRows(portfolios, windows, sortKey, sortDir);
 
   const read = accountRead.data?.read ?? null;
@@ -329,27 +264,15 @@ export function OptimizerOverview({
   }, [platformTab, portfolios, windows, adAccountId]);
   // "All" spans every platform, so its questions carry none; a platform's tab carries its own.
   const jainaPlatform = platformTab === 'all' ? null : platformTab;
-  // An unconnected tab is its empty state and nothing else: a question that deep-links to a
-  // TikTok Ads prompt implies ads data the account does not have.
-  const tabConnected = platformTab === 'all' || connected[platformTab];
-  const jainaBand = !tabConnected ? null : (
-    <div className="rounded-lg bg-primary/5 px-3 py-2">
-      <JainaEntryChips
-        entries={jainaEntries}
-        frame={false}
-        label="Ask Jaina"
-        platform={jainaPlatform}
-      />
-    </div>
+  const jainaBand = (
+    <JainaEntryChips entries={jainaEntries} label="Ask Jaina" platform={jainaPlatform} />
   );
 
   const portfolioNoun = portfolios.length === 1 ? 'portfolio' : 'portfolios';
 
   // Every brand gets the four tabs: a missing Google or TikTok tab reads as "we don't do
   // Google", where a tab that says Connect reads as "you haven't connected it yet".
-  const tabs = chromeInShell ? null : (
-    <PlatformTabs connected={connected} onChange={setPlatform} value={platformTab} />
-  );
+  const tabs = <PlatformTabs connected={connected} onChange={setPlatform} value={platformTab} />;
   if (!rendersManagedOverview(platformTab)) {
     return (
       <div className="space-y-3" data-platform-tab={platformTab} data-testid="optimizer-overview">
@@ -368,16 +291,19 @@ export function OptimizerOverview({
   // "All" reads the producer; "Meta" is today's O1 whatever the producer says.
   const allFrame = platformTab === 'all' ? platformMetrics : null;
   const multiplatform = allFrame?.status === 'ready' ? allFrame.metrics : null;
-  // While the producer reads, its blocks are held open at their own size (OverviewSkeletons):
-  // inserting them when the read lands pushed the portfolio rows down the page.
-  const producerLoading = allFrame?.status === 'loading';
-  const connectedCount = Object.values(connected).filter(Boolean).length;
 
   return (
     <div className="space-y-3" data-platform-tab={platformTab} data-testid="optimizer-overview">
       {tabs}
-      {chromeInShell ? null : (
-        <div className="flex flex-wrap items-center justify-end gap-2 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <p className="text-xs font-semibold text-foreground" data-testid="book-line">
+          {portfolios.length} {portfolioNoun} · {book.managed}{' '}
+          {book.managed === 1 ? 'ad set' : 'ad sets'}
+          {book.gone > 0 ? (
+            <span className="font-normal text-muted-foreground"> · {book.gone} lost</span>
+          ) : null}
+        </p>
+        <div className="flex items-center gap-2">
           {pendingCount > 0 ? (
             <Button
               className="h-7 gap-1.5 px-2 text-xs"
@@ -415,7 +341,7 @@ export function OptimizerOverview({
             New portfolio
           </Button>
         </div>
-      )}
+      </div>
 
       {allFrame?.status === 'error' ? (
         <p
@@ -428,17 +354,20 @@ export function OptimizerOverview({
       ) : null}
 
       {/* 1 — the sentence. Every figure in it is one of the tiles below, said in a row. */}
-      <section className="space-y-1.5 px-1" data-testid="overview-hero">
+      <section className="space-y-1 px-1" data-testid="overview-hero">
         {multiplatform ? (
-          <AllPlatformsHeadline metrics={multiplatform} pendingCount={pendingCount} />
-        ) : producerLoading ? (
-          <HeadlineSkeleton
-            label="Reading the account across platforms…"
-            platforms={connectedCount}
-          />
+          <AllPlatformsHeadline metrics={multiplatform} />
+        ) : allFrame?.status === 'loading' ? (
+          <p
+            className={`${typeScale.bodyLg} font-semibold leading-snug text-muted-foreground`}
+            data-pending="true"
+            data-testid="overview-headline"
+          >
+            Reading the account across platforms…
+          </p>
         ) : efficiency.failed > 0 && !efficiency.pending ? (
           <p
-            className={`${typeScale.headline} text-muted-foreground`}
+            className={`${typeScale.bodyLg} font-semibold leading-snug text-muted-foreground`}
             data-incomplete="true"
             data-testid="overview-headline"
           >
@@ -446,7 +375,7 @@ export function OptimizerOverview({
             {efficiency.failed === 1 ? 'portfolio' : 'portfolios'}, so the account figure is
             incomplete.{' '}
             <button
-              className="text-primary-ink underline-offset-2 hover:underline"
+              className="text-primary underline-offset-2 hover:underline"
               data-testid="overview-retry"
               onClick={efficiency.retryFailed}
               type="button"
@@ -455,21 +384,65 @@ export function OptimizerOverview({
             </button>
           </p>
         ) : spend ? (
-          <HeadlineSentence
-            segments={accountHeadlineSegments({
-              spends: [
-                {
-                  text: formatCurrency(spend.spend, currency),
-                  figure: figureProps('overview.spend', spend.spend, currency, 'd7'),
-                },
-              ],
-              span: `in ${WINDOW_DAYS} days`,
-              decisions: pendingCount,
-            })}
-          />
+          <p
+            className={`${typeScale.bodyLg} font-semibold leading-snug text-foreground`}
+            data-testid="overview-headline"
+          >
+            The account spent{' '}
+            <span
+              className="tabular-nums"
+              {...figureProps('overview.spend', spend.spend, currency, 'd7')}
+            >
+              {formatCurrency(spend.spend, currency)}
+            </span>{' '}
+            in {WINDOW_DAYS} days
+            {clauses.length > 0 ? ': ' : '.'}
+            {clauses.map((clause, index) => (
+              <span key={clause.kind.kind}>
+                {index > 0 ? (index === clauses.length - 1 ? ' and ' : ', ') : ''}
+                {clause.shape === 'cost' ? (
+                  <>
+                    {clause.kind.words.many} at{' '}
+                    <span
+                      className="tabular-nums"
+                      {...figureProps(
+                        `overview.kind.${clause.kind.kind}.cost`,
+                        clause.kind.costPerResult,
+                        currency,
+                        'd7',
+                      )}
+                    >
+                      {clause.cost}
+                    </span>{' '}
+                    ({clause.distance})
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="tabular-nums"
+                      {...figureProps(
+                        `overview.kind.${clause.kind.kind}.results`,
+                        clause.kind.results,
+                        null,
+                        'd7',
+                        'count',
+                      )}
+                    >
+                      {clause.count}
+                    </span>
+                    {clause.where ? ` in ${clause.where}` : ''}
+                  </>
+                )}
+              </span>
+            ))}
+            {clauses.length > 0 ? '. ' : ' '}
+            <span className="tabular-nums" data-testid="overview-decisions">
+              {capitalise(decisionsLabel(pendingCount))}.
+            </span>
+          </p>
         ) : (
           <p
-            className={`${typeScale.headline} text-muted-foreground`}
+            className={`${typeScale.bodyLg} font-semibold leading-snug text-muted-foreground`}
             data-pending={efficiency.pending ? 'true' : undefined}
             data-testid="overview-headline"
           >
@@ -478,42 +451,26 @@ export function OptimizerOverview({
               : `No portfolio has a measured cycle yet. ${capitalise(decisionsLabel(pendingCount))}.`}
           </p>
         )}
-        {/* 2 — the meta line: the window the figures cover, what they cover, and when the read
-         *  was taken, with the way to ask for another as a text link. */}
+        {/* 2 — the sub-line: the window the figures cover, and when the read was taken. */}
         <div
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
           data-testid="overview-subline"
         >
           {multiplatform ? (
             <AllPlatformsSubline metrics={multiplatform} />
-          ) : producerLoading ? (
-            <SublineFactsSkeleton platforms={connectedCount} />
           ) : window ? (
             <span data-testid="overview-window">{window}</span>
           ) : null}
-          {multiplatform || producerLoading || window ? <span aria-hidden="true">·</span> : null}
-          <span data-testid="book-line">
-            {portfolios.length} {portfolioNoun} · {book.managed}{' '}
-            {book.managed === 1 ? 'ad set' : 'ad sets'}
-            {book.gone > 0 ? ` · ${book.gone} lost` : null}
-          </span>
+          {(multiplatform || window) && accountRead.data ? <span aria-hidden="true">·</span> : null}
           {accountRead.data ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <AccountReadFreshness
-                error={requestRead.error instanceof Error ? requestRead.error.message : null}
-                onRequest={() => requestRead.mutate()}
-                readyAt={accountRead.data.ready_at}
-                refresh={accountRead.data.refresh}
-                requesting={requestRead.isPending}
-                utcDay={accountRead.data.utc_day}
-              />
-            </>
-          ) : accountRead.isLoading ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <AccountReadFreshnessSkeleton />
-            </>
+            <AccountReadFreshness
+              error={requestRead.error instanceof Error ? requestRead.error.message : null}
+              onRequest={() => requestRead.mutate()}
+              readyAt={accountRead.data.ready_at}
+              refresh={accountRead.data.refresh}
+              requesting={requestRead.isPending}
+              utcDay={accountRead.data.utc_day}
+            />
           ) : null}
         </div>
       </section>
@@ -521,62 +478,27 @@ export function OptimizerOverview({
       {/* 3 — the band that asks Jaina, with the questions of the tab a person is on. */}
       {jainaBand}
 
-      {/* 4 — the editorial row: spend as the hero, then each result kind with its cost, the
-       *  decisions waiting and autopilot — no boxes, a hairline between cells. Colour goes only
-       *  to a cost that moved against last week, and to the decisions that ask for a person. */}
+      {/* 4 — the radiography: four to six tiles, each with a state on its top border. */}
       {multiplatform ? (
-        <AllPlatformsTiles
-          metrics={multiplatform}
-          onOpenActions={onOpenActions}
-          pendingCount={pendingCount}
-        />
-      ) : producerLoading ? (
-        <>
-          <OverviewTilesSkeleton
-            cells={5}
-            platforms={connectedCount}
-            withAction={pendingCount > 0}
-          />
-          {connectedCount >= 2 ? (
-            <PlatformComparisonSkeleton
-              hidden={readComparisonHidden()}
-              platforms={connectedCount}
-            />
-          ) : null}
-        </>
-      ) : (
-        <KpiRow testId="account-tiles">
+        <AllPlatformsTiles metrics={multiplatform} onOpenActions={onOpenActions} />
+      ) : allFrame?.status === 'loading' ? null : (
+        <div
+          className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6"
+          data-testid="account-tiles"
+        >
           <KpiTile
-            emphasis="hero"
             figure={figureProps('tiles.spend', spend?.spend ?? null, currency, 'd7')}
             label={`Spend · ${WINDOW_DAYS} days`}
             state={complete && spend ? spendState(spend.spend / WINDOW_DAYS, dailyTotal) : 'none'}
             sub={
-              !complete ? (
-                `incomplete read · plan ${formatCurrency(dailyTotal, currency)} per day`
-              ) : spend ? (
-                <>
-                  {spendDelta != null ? (
-                    <>
-                      <KpiDelta
-                        better="neutral"
-                        pct={spendDelta}
-                        testId="spend-prior-delta"
-                        title={`prev. week ${formatCurrency(spend.priorSpend, currency)}`}
-                      />{' '}
-                      vs prev. week ·{' '}
-                    </>
-                  ) : null}
-                  {formatCurrency(spend.spend / WINDOW_DAYS, currency)} per day · plan{' '}
-                  {formatCurrency(dailyTotal, currency)}
-                </>
-              ) : (
-                `plan ${formatCurrency(dailyTotal, currency)} per day`
-              )
+              !complete
+                ? `incomplete read · plan ${formatCurrency(dailyTotal, currency)} per day`
+                : spend
+                  ? `${formatCurrency(spend.spend / WINDOW_DAYS, currency)} per day · plan ${formatCurrency(dailyTotal, currency)}`
+                  : `plan ${formatCurrency(dailyTotal, currency)} per day`
             }
             testId="tile-spend"
             value={complete && spend ? formatCurrency(spend.spend, currency) : '—'}
-            variant="inline"
           />
           {kinds.slice(0, MAX_KIND_TILES).map((kind) => (
             <KpiTile
@@ -584,35 +506,23 @@ export function OptimizerOverview({
               key={kind.kind}
               label={capitalise(kind.words.many)}
               state={kind.state}
-              sub={
-                <>
-                  {kindTileSub(kind, currency)}
-                  {targetSide(kind.vsTargetPct) !== 'none' && kind.costPerResult != null
-                    ? ' · '
-                    : null}
-                  <KindTargetDistance kind={kind} />
-                  {kind.vsPriorPct != null && kind.priorCostPerResult != null ? ' · ' : null}
-                  <KindPriorDelta currency={currency} kind={kind} />
-                </>
-              }
+              sub={kindTileSub(kind, currency)}
               testId={`tile-kind-${kind.kind}`}
               value={kind.results.toLocaleString('en-US')}
-              variant="inline"
             />
           ))}
           <KpiTile
             action={
               pendingCount > 0 ? (
                 <button
-                  className="hit-area font-semibold text-primary-ink text-xs hover:underline"
+                  className="text-xs text-primary hover:underline"
                   onClick={onOpenActions}
                   type="button"
                 >
-                  Review →
+                  Review
                 </button>
               ) : null
             }
-            emphasis={pendingCount > 0 ? 'decision' : undefined}
             figure={figureProps('tiles.decisions-waiting', pendingCount, null, 'none', 'count')}
             label="Decisions"
             sub={
@@ -622,7 +532,6 @@ export function OptimizerOverview({
             }
             testId="tile-decisions"
             value={String(pendingCount)}
-            variant="inline"
           />
           <KpiTile
             figure={figureProps('tiles.on-autopilot', autopilot.autopilot, null, 'none', 'count')}
@@ -630,11 +539,9 @@ export function OptimizerOverview({
             state={autopilot.paused > 0 ? 'warn' : 'none'}
             sub={autopilotTileSub(autopilot)}
             testId="tile-autopilot"
-            value={String(autopilot.autopilot)}
-            valueSuffix={`/${autopilot.total}`}
-            variant="inline"
+            value={`${autopilot.autopilot} of ${autopilot.total}`}
           />
-        </KpiRow>
+        </div>
       )}
 
       {/* 4b — the platforms side by side (MP3): optional, hidden per viewer. */}
@@ -643,12 +550,9 @@ export function OptimizerOverview({
       {/* 5 — the recommendation cards, in impact order, the lead marked. */}
       {shown ? (
         <section className="space-y-2" data-testid="overview-recommendations">
-          <h2
-            className={`${typeScale.label} flex items-center gap-1.5 px-1 font-semibold text-muted-foreground`}
-          >
-            <SparklesIcon aria-hidden="true" className="size-3.5 text-primary-ink" />
-            What Jaina recommends
-          </h2>
+          <p className={`${typeScale.label} px-1 font-semibold text-muted-foreground`}>
+            Jaina&apos;s recommendations
+          </p>
           <AccountRead
             candidates={[...shown.candidates, ...shown.guards]}
             cardActions={cardActions}
@@ -659,85 +563,73 @@ export function OptimizerOverview({
             portfolioNames={names}
           />
         </section>
-      ) : accountRead.isLoading ? (
-        <RecommendationsSkeleton />
       ) : null}
 
-      {/* 6 — the portfolios, one line each, sortable by distance to target. Held back until
-       *  the account read and the cycles have landed: the cards above open to as many as four
-       *  (no placeholder can know how many) and the cycles re-sort the rows, so rows painted
-       *  earlier were pushed and reordered on every load (768 CLS 0.065 + 2 × 0.019). Arriving
-       *  last, at the bottom, they move nothing. */}
-      {accountRead.isLoading || efficiency.pending ? null : (
-        <section className="space-y-2" data-testid="portfolio-rows">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className={`${typeScale.label} font-semibold text-muted-foreground`}>Portfolios</p>
-            <div className="flex items-center gap-1.5">
-              <ToggleGroup
-                aria-label="Sort portfolios by"
-                className="flex-wrap"
-                onValueChange={(value) => {
-                  if (value) setSortKey(value as RowSortKey);
-                }}
-                size="sm"
-                type="single"
-                value={sortKey}
-                variant="outline"
-              >
-                <ToggleGroupItem className="h-7 px-2 text-xs" value="distance">
-                  Distance to target
-                </ToggleGroupItem>
-                <ToggleGroupItem className="h-7 px-2 text-xs" value="name">
-                  Name
-                </ToggleGroupItem>
-                <ToggleGroupItem className="h-7 px-2 text-xs" value="daily">
-                  Budget
-                </ToggleGroupItem>
-                <ToggleGroupItem className="h-7 px-2 text-xs" value="pending">
-                  Pending
-                </ToggleGroupItem>
-              </ToggleGroup>
-              <Button
-                aria-label={sortDir === 'asc' ? 'Ascending' : 'Descending'}
-                className="size-7 p-0"
-                onClick={() => setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                {sortDir === 'asc' ? (
-                  <ArrowUpIcon aria-hidden="true" className="size-3.5" />
-                ) : (
-                  <ArrowDownIcon aria-hidden="true" className="size-3.5" />
-                )}
-              </Button>
-            </div>
+      {/* 6 — the portfolios, one line each, sortable by distance to target. */}
+      <section className="space-y-2" data-testid="portfolio-rows">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className={`${typeScale.label} font-semibold text-muted-foreground`}>Portfolios</p>
+          <div className="flex items-center gap-1.5">
+            <ToggleGroup
+              aria-label="Sort portfolios by"
+              onValueChange={(value) => {
+                if (value) setSortKey(value as RowSortKey);
+              }}
+              size="sm"
+              type="single"
+              value={sortKey}
+              variant="outline"
+            >
+              <ToggleGroupItem className="h-7 px-2 text-xs" value="distance">
+                Distance to target
+              </ToggleGroupItem>
+              <ToggleGroupItem className="h-7 px-2 text-xs" value="name">
+                Name
+              </ToggleGroupItem>
+              <ToggleGroupItem className="h-7 px-2 text-xs" value="daily">
+                Budget
+              </ToggleGroupItem>
+              <ToggleGroupItem className="h-7 px-2 text-xs" value="pending">
+                Pending
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <Button
+              aria-label={sortDir === 'asc' ? 'Ascending' : 'Descending'}
+              className="size-7 p-0"
+              onClick={() => setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {sortDir === 'asc' ? (
+                <ArrowUpIcon aria-hidden="true" className="size-3.5" />
+              ) : (
+                <ArrowDownIcon aria-hidden="true" className="size-3.5" />
+              )}
+            </Button>
           </div>
-          <div className="space-y-1.5">
-            {sorted.map((portfolio) => (
-              <PortfolioRowCard
-                currency={currency}
-                key={portfolio.id}
-                onPrefetch={
-                  onPrefetchPortfolio ? () => onPrefetchPortfolio(portfolio.id) : undefined
-                }
-                onSelect={() => onSelectPortfolio(portfolio.id)}
-                platform={OPTIMIZER_MANAGED_PLATFORM}
-                platforms={memberPlatforms(
-                  memberStates.get(portfolio.id),
-                  OPTIMIZER_MANAGED_PLATFORM,
-                )}
-                pacing={pacingById.get(portfolio.id) ?? null}
-                portfolio={portfolio}
-                window={windows.get(portfolio.id) ?? null}
-              />
-            ))}
-            {sorted.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No portfolios yet.</p>
-            ) : null}
-          </div>
-        </section>
-      )}
+        </div>
+        <div className="space-y-1.5">
+          {sorted.map((portfolio) => (
+            <PortfolioRowCard
+              currency={currency}
+              key={portfolio.id}
+              onPrefetch={onPrefetchPortfolio ? () => onPrefetchPortfolio(portfolio.id) : undefined}
+              onSelect={() => onSelectPortfolio(portfolio.id)}
+              platform={OPTIMIZER_MANAGED_PLATFORM}
+              platforms={memberPlatforms(
+                memberStates.get(portfolio.id),
+                OPTIMIZER_MANAGED_PLATFORM,
+              )}
+              portfolio={portfolio}
+              window={windows.get(portfolio.id) ?? null}
+            />
+          ))}
+          {sorted.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No portfolios yet.</p>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

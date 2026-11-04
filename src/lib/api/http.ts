@@ -1,23 +1,12 @@
 import { getApiBaseUrl } from '@/lib/api/config';
 import { assertOk } from '@/lib/api/errors';
 import type { RequestOptions } from '@/lib/api/http.types';
-import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 
 export async function request<TResponse = unknown>(
   options: RequestOptions<TResponse>,
 ): Promise<TResponse> {
-  const {
-    path,
-    method = 'GET',
-    body,
-    headers = {},
-    schema,
-    cache,
-    next,
-    signal,
-    timeoutMs,
-  } = options;
+  const { path, method = 'GET', body, headers = {}, schema, cache, next, signal } = options;
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
@@ -30,12 +19,7 @@ export async function request<TResponse = unknown>(
 
   console.log(`[http] ${method} ${url}`);
 
-  // One bound per request (src/lib/api/timeout.ts): a hung Backend call ends as a
-  // RequestTimeoutError the surface can name, never as a skeleton that stays.
-  const bounded = fetchWithTimeout(
-    timeoutMs === undefined ? backendTimeoutPolicy : () => timeoutMs,
-  );
-  const response = await bounded(url, {
+  const response = await fetch(url, {
     method,
     headers: finalHeaders,
     body: body ? JSON.stringify(body) : undefined,

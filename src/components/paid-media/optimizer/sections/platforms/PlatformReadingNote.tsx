@@ -30,7 +30,7 @@ export function PlatformReadingNote({
         <>
           {' '}
           <button
-            className="text-primary-ink hover:underline"
+            className="text-primary hover:underline"
             onClick={onCreatePortfolio}
             type="button"
           >

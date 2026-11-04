@@ -7,7 +7,6 @@ import {
   collapseDraftGroups,
   isDayIdInWeekRange,
   mapPersistedRowToCalendarEntry,
-  newRowCopyPatch,
   normalizePersistedStatus,
   resolvePersistedRowDayId,
   type PersistedOrganicDraftRow,
@@ -336,17 +335,6 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     expect(entry?.draft.timeLabel).toBe('11:00 AM');
     expect(entry?.draft.contentPlanId).toBe('11111111-1111-1111-1111-111111111111');
     expect(entry?.draft.mediaSuggestion?.assetUrl).toBe('https://signed/img.png');
-  });
-
-  it('reads the reason a scheduled publish stopped retrying from content_json.publishError', () => {
-    const row = { ...generatedRow(), status: 'failed' };
-    (row.content_json as Record<string, unknown>).publishError =
-      '(#10) Application does not have permission for this action';
-    const entry = mapPersistedRowToCalendarEntry(row, days);
-    expect(entry?.draft.status).toBe('failed');
-    expect(entry?.draft.publishError).toBe(
-      '(#10) Application does not have permission for this action',
-    );
   });
 
   it('resolves the day from scheduled_date when no dayId is present', () => {
@@ -816,28 +804,5 @@ describe('field-edit read derivations', () => {
       days(),
     );
     expect(mapped?.draft.timeLabel).toBe('1:00 PM');
-  });
-});
-
-describe('newRowCopyPatch', () => {
-  it('carries a caption typed before the row existed to the field-edit route', () => {
-    expect(newRowCopyPatch(makeDraft({ captionPreview: 'La resiliencia operativa…' }))).toEqual({
-      caption: 'La resiliencia operativa…',
-    });
-  });
-
-  it('carries hashtags beside the caption, since the publisher appends them', () => {
-    const hashtags = { high: ['#ITSM'], medium: [], low: [] };
-    expect(newRowCopyPatch(makeDraft({ captionPreview: 'Copy', hashtags }))).toEqual({
-      caption: 'Copy',
-      hashtags,
-    });
-  });
-
-  it('sends nothing for a draft with no copy yet', () => {
-    expect(newRowCopyPatch(makeDraft({ captionPreview: '   ' }))).toBeNull();
-    expect(
-      newRowCopyPatch(makeDraft({ captionPreview: '', hashtags: { high: [], low: [] } })),
-    ).toBeNull();
   });
 });

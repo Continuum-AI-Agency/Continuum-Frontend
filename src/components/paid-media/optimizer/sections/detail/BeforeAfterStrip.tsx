@@ -13,8 +13,7 @@ export type BeforeAfterStripProps = {
   model: BeforeAfter;
   currency: string | null;
   words: { one: string; many: string };
-  /** The range's window in the provenance vocabulary — the window the anchor's two
-   *  figures cover (the projection names its own). */
+  /** The range's window in the provenance vocabulary. */
   window: FigureWindow;
   /** Target in the metric's display unit. */
   target: number | null;
@@ -26,7 +25,13 @@ const count = (n: number): string =>
 const ifThePausesLand = (pauses: number): string =>
   pauses === 1 ? 'If the pause lands' : `If the ${pauses} pauses land`;
 
-export function BeforeAfterStrip({ model, currency, words, target }: BeforeAfterStripProps) {
+export function BeforeAfterStrip({
+  model,
+  currency,
+  words,
+  window,
+  target,
+}: BeforeAfterStripProps) {
   const { lastCycle, projection } = model;
   return (
     <section
@@ -63,7 +68,7 @@ export function BeforeAfterStrip({ model, currency, words, target }: BeforeAfter
                       'before-after.projection.cost',
                       projection.cost,
                       currency,
-                      projection.window,
+                      window,
                     )}
                   >
                     {formatCurrency(projection.cost, currency)}

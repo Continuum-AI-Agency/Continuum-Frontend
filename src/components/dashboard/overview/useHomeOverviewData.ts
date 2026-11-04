@@ -1,7 +1,7 @@
 'use client';
 
-// Loads what the Home overview shows for the ad accounts in scope: account totals (the last 7
-// complete days vs the 7 before), campaigns and ads ranked by the primary objective, a fresh image for the
+// Loads what the Home overview shows for the ad accounts in scope: account totals (last 7 days
+// vs the 7 before), campaigns and ads ranked by the primary objective, a fresh image for the
 // best and worst ad, and the brand's organic rollups. Each read fails on its own; a block whose
 // read failed says so and the rest of the Home still renders.
 
@@ -22,13 +22,9 @@ import {
   type PaidAccountOverview,
 } from '@/lib/paid-media/paid-overview.client';
 import { fetchPaidRanking } from '@/lib/paid-media/paid-ranking.client';
-import { lastCompleteDays } from '@/lib/paid-media/reportingWindow';
 import { type OverviewTotals, rankingKpisFor, sumOverviews } from './homeOverviewModel';
 
-// The seven complete days ending yesterday, asked as an explicit range: the edge's `last_7d`
-// is [now − 7d, now], eight days with today half-written (PP-L3-last-7d-asks-eight-days-
-// including-today). Read per call, not once at import, because yesterday moves at midnight.
-const homeRange = () => lastCompleteDays(7);
+const RANGE = { preset: 'last_7d' } as const;
 
 export type HomeAdAccount = { id: string; name: string; currency: string | null };
 
@@ -42,8 +38,7 @@ export type CreativeExtremes = {
   images: Record<string, string | null>;
 };
 
-/** `attempt` is Retry's counter: bumping it re-runs the read with the same inputs. */
-export function useAccountTotals(brandId: string, accounts: HomeAdAccount[], attempt = 0) {
+export function useAccountTotals(brandId: string, accounts: HomeAdAccount[]) {
   const [state, setState] = useState<Load<OverviewTotals>>({ status: 'loading' });
   const key = accounts.map((account) => account.id).join(',');
 
@@ -53,7 +48,7 @@ export function useAccountTotals(brandId: string, accounts: HomeAdAccount[], att
     const ids = key ? key.split(',') : [];
     Promise.allSettled(
       ids.map((adAccountId) =>
-        fetchPaidAccountOverview({ brandId, adAccountId, platform: 'meta', range: homeRange() }),
+        fetchPaidAccountOverview({ brandId, adAccountId, platform: 'meta', range: RANGE }),
       ),
     ).then((results) => {
       if (cancelled) return;
@@ -69,7 +64,7 @@ export function useAccountTotals(brandId: string, accounts: HomeAdAccount[], att
     return () => {
       cancelled = true;
     };
-  }, [brandId, key, attempt]);
+  }, [brandId, key]);
 
   return state;
 }
@@ -92,7 +87,7 @@ async function rankAcross(
         kpi,
         direction,
         limit,
-        range: homeRange(),
+        range: RANGE,
       }).then((rows) => rows.map((row) => ({ ...row, adAccountId }))),
     ),
   );
@@ -113,7 +108,6 @@ export function useTopCampaigns(
   brandId: string,
   accounts: HomeAdAccount[],
   metric: HomeObjectiveMetric | null,
-  attempt = 0,
 ) {
   const [state, setState] = useState<Load<RankedWithAccount[]>>({ status: 'loading' });
   const key = accounts.map((account) => account.id).join(',');
@@ -135,7 +129,7 @@ export function useTopCampaigns(
     return () => {
       cancelled = true;
     };
-  }, [brandId, key, metric, attempt]);
+  }, [brandId, key, metric]);
 
   return state;
 }
@@ -144,7 +138,6 @@ export function useCreativeExtremes(
   brandId: string,
   accounts: HomeAdAccount[],
   metric: HomeObjectiveMetric | null,
-  attempt = 0,
 ) {
   const [state, setState] = useState<Load<CreativeExtremes>>({ status: 'loading' });
   const key = accounts.map((account) => account.id).join(',');
@@ -171,12 +164,12 @@ export function useCreativeExtremes(
             .map(async (row) => {
               try {
                 const preview = await fetchJainaCreativePreview(
-                  datasetCreativeRefSchema.parse({
-                    brand_id: brandId,
-                    ad_account_id: row.adAccountId,
-                    ad_id: row.id,
-                  }),
-                );
+                datasetCreativeRefSchema.parse({
+                  brand_id: brandId,
+                  ad_account_id: row.adAccountId,
+                  ad_id: row.id,
+                }),
+              );
                 images[row.id] = preview.image_url ?? preview.thumbnail_url;
               } catch {
                 images[row.id] = null;
@@ -189,12 +182,12 @@ export function useCreativeExtremes(
     return () => {
       cancelled = true;
     };
-  }, [brandId, key, metric, attempt]);
+  }, [brandId, key, metric]);
 
   return state;
 }
 
-export function useOrganicSnapshot(brandId: string, accounts: SnapshotAccountRef[], attempt = 0) {
+export function useOrganicSnapshot(brandId: string, accounts: SnapshotAccountRef[]) {
   const [state, setState] = useState<Load<BrandOrganicSnapshot>>({ status: 'loading' });
   const key = accounts
     .map((account) => `${account.platform}|${account.integrationAccountId}|${account.name}`)
@@ -224,7 +217,7 @@ export function useOrganicSnapshot(brandId: string, accounts: SnapshotAccountRef
     return () => {
       cancelled = true;
     };
-  }, [brandId, stableAccounts, attempt]);
+  }, [brandId, stableAccounts]);
 
   return state;
 }

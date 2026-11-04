@@ -23,7 +23,7 @@ mock.module('motion/react', () => {
   };
 });
 
-import type { CpaSeriesPoint, CycleItemRow, ResolvedRange } from '@continuum/contracts';
+import type { CycleItemRow, ResolvedRange } from '@continuum/contracts';
 import { getOptimizationMetricDefinition } from '@continuum/contracts';
 import { resultWords } from '../account/overviewModel';
 import { buildBeforeAfter } from './beforeAfterModel';
@@ -31,8 +31,8 @@ import { buildPortfolioHeadline } from './headlineModel';
 import { buildHeroHeader, type HeroPortfolio, type HeroSetting } from './heroHeaderModel';
 import type { HeroView } from './heroModel';
 import { type RealBodyName, readBody } from './news/realBodies.fixture';
-import { PortfolioHeaderBar } from './PortfolioHeaderLine';
 import { PortfolioHero, type PortfolioHeroProps } from './PortfolioHero';
+import type { RecapModel } from './recapModel';
 
 afterEach(cleanup);
 
@@ -290,7 +290,7 @@ describe('the day’s news is one row, highest impact on the left', () => {
     ),
   ];
 
-  it('lists the findings in the brief’s ranking, one line each, with no frame', () => {
+  it('fills the row in the brief’s ranking, three across, every card in the same frame', () => {
     const { container } = mount(threeCards());
     const cells = cellsOf(container);
     expect(
@@ -303,30 +303,17 @@ describe('the day’s news is one row, highest impact on the left', () => {
       ),
     ).toEqual(['aleira', 'iteso', 'budget']);
     const row = container.querySelector('[data-testid="portfolio-news-row"]');
-    expect(row?.className).toContain('divide-y');
-    const lines = [...container.querySelectorAll('article')].map((a) => a.className.split(/\s+/));
-    expect(lines.length).toBe(3);
-    for (const line of lines) {
-      expect(line).toContain('@[36rem]/news:grid-cols-[8rem_minmax(0,1fr)_auto]');
-      for (const token of ['border', 'rounded-lg', 'bg-card']) expect(line).not.toContain(token);
+    expect(row?.className).toContain('@[56rem]/news:grid-cols-3');
+    expect(row?.className).toContain('@[36rem]/news:grid-cols-2');
+    const frames = [...container.querySelectorAll('article')].map((a) => a.className);
+    for (const frame of frames) {
+      expect(frame).toContain('h-full');
+      expect(frame).toContain('w-full');
+      expect(frame).not.toContain('max-w-[');
     }
-    // Under one heading that counts them and dates the read.
-    expect(container.querySelector('[data-testid="portfolio-findings"] h3')?.textContent).toBe(
-      'What the Optimizer found',
-    );
-    expect(
-      container.querySelector('[data-testid="portfolio-findings-meta"]')?.textContent,
-    ).toContain('3 findings · ');
-    // Each finding under its coloured tag: the two pauses red, the budget move muted.
-    const tags = [...container.querySelectorAll('[data-testid="finding-tag"]')];
-    expect(tags.map((t) => [t.textContent, t.getAttribute('data-tone')])).toEqual([
-      ['Pause', 'bad'],
-      ['Pause', 'bad'],
-      ['Budget', 'muted'],
-    ]);
   });
 
-  it('puts the maximum above a lead Jaina chose over it', () => {
+  it('puts the maximum to the left of a lead Jaina chose over it', () => {
     const v = threeCards();
     v.brief = {
       ...v.brief,
@@ -347,7 +334,7 @@ describe('the day’s news is one row, highest impact on the left', () => {
     expect(cells[1]?.textContent).toContain('Chosen over the biggest number');
   });
 
-  it('holds a fourth finding behind "1 more finding"', () => {
+  it('holds a fourth card behind "1 more finding" instead of stranding it on a second row', () => {
     const v = threeCards();
     v.brief = {
       ...v.brief,
@@ -380,30 +367,29 @@ const range: ResolvedRange = {
   flightMissing: false,
 };
 
-/** The engine's cycle series, as the cost timeline reads it: the body's cycle and the one a
- *  week before it. */
-const series: CpaSeriesPoint[] = [
-  {
-    cycle_ts: '2026-09-18T19:01:00Z',
-    spend_d3: 700,
-    conv_d3: 12,
-    spend_d7: 1763.4,
-    conv_d7: 30,
-    spend_d14: 3500,
-    conv_d14: 70,
-    adsets: 9,
+const recap: RecapModel = {
+  source: 'daily',
+  windowUsed: null,
+  current: {
+    spend: 2161,
+    results: 56,
+    impressions: 0,
+    clicks: 0,
+    costPerResult: 38.59,
+    daysCovered: 7,
   },
-  {
-    cycle_ts: '2026-09-25T19:03:03.393+00:00',
-    spend_d3: 900,
-    conv_d3: 24,
-    spend_d7: 2161,
-    conv_d7: 56,
-    spend_d14: 3924,
-    conv_d14: 86,
-    adsets: 9,
+  previous: {
+    spend: 1763,
+    results: 30,
+    impressions: 0,
+    clicks: 0,
+    costPerResult: 58.78,
+    daysCovered: 7,
   },
-];
+  series: [],
+  delta: { spend: 0.23, results: 0.87, costPerResult: -0.34 },
+  vsTarget: 0.1,
+};
 
 function wholeHero(
   name: RealBodyName,
@@ -440,51 +426,49 @@ function wholeHero(
   });
   const beforeAfter = buildBeforeAfter({
     report,
-    series,
+    recap,
     range,
     events: [],
+    snapshots: [],
+    enrolledIds: report.latest_items.map((item) => item.adset_id),
     metric,
     target: portfolio.cpa_target ?? null,
     timeZone: MEXICO,
   });
-  // The bar above the hero is the workspace's; it is mounted here as the workspace mounts it,
-  // so the name line and the read are asserted together.
   return render(
-    <>
-      <PortfolioHeaderBar
-        header={header}
-        onRun={() => handlers.runs?.push(1)}
-        onSecondary={() => undefined}
-        platforms={['meta']}
-        running={false}
-      />
-      <PortfolioHero
-        beforeAfter={{
-          model: beforeAfter,
-          currency: null,
-          words: resultWords(metric.kpiField, metric.resultLabel),
-          window: 'd7',
-          target: portfolio.cpa_target ?? null,
-        }}
-        currency={null}
-        dailyTotal={dailyTotal}
-        explainHref="#"
-        header={header}
-        headline={headline}
-        items={report.latest_items}
-        jaina={{
-          portfolio: { id: portfolio.id, name: portfolio.name, objective: portfolio.objective },
-          read: headline.read,
-          onAsk: (href) => handlers.asks?.push(href),
-        }}
-        nextCycleAt={null}
-        onCta={() => undefined}
-        onEditSetting={(setting) => handlers.edits?.push(setting)}
-        portfolioId="p1"
-        view={v}
-        {...handlers.over}
-      />
-    </>,
+    <PortfolioHero
+      beforeAfter={{
+        model: beforeAfter,
+        currency: null,
+        words: resultWords(metric.kpiField, metric.resultLabel),
+        window: 'd7',
+        target: portfolio.cpa_target ?? null,
+      }}
+      currency={null}
+      dailyTotal={dailyTotal}
+      explainHref="#"
+      header={{
+        header,
+        platforms: ['meta'],
+        onEditSetting: (setting) => handlers.edits?.push(setting),
+        onSecondary: () => undefined,
+        onRun: () => handlers.runs?.push(1),
+        running: false,
+      }}
+      headline={headline}
+      items={report.latest_items}
+      jaina={{
+        portfolio: { id: portfolio.id, name: portfolio.name, objective: portfolio.objective },
+        read: headline.read,
+        onAsk: (href) => handlers.asks?.push(href),
+      }}
+      nextCycleAt={null}
+      onCta={() => undefined}
+      onEditSetting={(setting) => handlers.edits?.push(setting)}
+      portfolioId="p1"
+      view={v}
+      {...handlers.over}
+    />,
   );
 }
 
@@ -493,17 +477,13 @@ const follows = (a: Element | null | undefined, b: Element | null | undefined) =
 
 describe('PortfolioHero — the blocks, in the redesign’s order, from each real body', () => {
   for (const name of ['formularios', 'prueba', 'mensajes', 'tours'] as const) {
-    it(`${name}: the bar, then one unframed read — anchor, sentences, facts, tiles, last cycle, Jaina — then the findings`, () => {
+    it(`${name}: one module — header, anchor, sentences, tiles, last cycle, Jaina — then the cards`, () => {
       const { container } = wholeHero(name);
       const hero = container.querySelector('[data-testid="portfolio-hero"]');
-      // The name line is the bar above the read, not part of it.
-      const bar = container.querySelector('[data-testid="portfolio-header"]');
-      expect(hero?.querySelector('[data-testid="portfolio-header"]')).toBeNull();
-      expect(follows(bar, hero)).toBe(true);
       const ids = [
+        'portfolio-header',
         'portfolio-anchor',
         'portfolio-headline',
-        'header-facts',
         'portfolio-tiles',
         'portfolio-before-after',
         'portfolio-jaina',
@@ -512,30 +492,31 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
       const nodes = ids.map((id) => hero?.querySelector(`[data-testid="${id}"]`) ?? null);
       expect(nodes.map(Boolean)).toEqual(ids.map(() => true));
       for (let i = 1; i < nodes.length; i += 1) expect(follows(nodes[i - 1], nodes[i])).toBe(true);
-      // No box: neither the read nor any block inside it carries a frame.
+      // One surface: the module carries the frame, the blocks inside it carry none.
       const module = hero?.querySelector('[data-testid="portfolio-module"]');
-      const moduleClass = (module?.getAttribute('class') ?? '').split(/\s+/);
+      const moduleClass = module?.getAttribute('class') ?? '';
       for (const token of ['rounded-lg', 'border', 'bg-card']) {
-        expect(moduleClass).not.toContain(token);
+        expect(moduleClass.split(/\s+/)).toContain(token);
       }
       for (const id of ids.slice(0, -1)) {
         const node = module?.querySelector(`[data-testid="${id}"]`);
         expect(node).toBeTruthy();
+        if (id === 'portfolio-tiles') continue;
         expect((node?.getAttribute('class') ?? '').split(/\s+/)).not.toContain('border');
       }
-      // The findings sit below the read, not inside it.
+      // The cards sit below the module, not inside it.
       expect(module?.querySelector('[data-testid="portfolio-news-row"]')).toBeNull();
       // The anchor figure is the one 44px role.
       const anchor = hero?.querySelector('[data-testid="portfolio-anchor"]');
       expect(anchor?.querySelectorAll('[data-figure-role="anchor"]').length).toBe(1);
-      // Jaina's bar closes the read, with its five questions and no frame of its own.
+      // Jaina's bar is the module's last child, with its five questions and no frame of its own.
       expect(module?.lastElementChild?.getAttribute('data-testid')).toBe('portfolio-jaina');
       const band = hero?.querySelector(
         '[data-testid="portfolio-jaina"] [data-testid="jaina-entry-chips"]',
       );
       expect(band?.querySelectorAll('a').length).toBe(5);
       expect(band?.getAttribute('class') ?? '').not.toContain('border');
-      // Four tiles with no box and no top rule, split by hairlines, no chart inside.
+      // Four frameless tiles, each with a state on its top rule and no chart inside.
       const tiles = [
         ...(hero?.querySelectorAll('[data-testid="portfolio-tiles"] [data-testid^="tile-"]') ?? []),
       ];
@@ -549,14 +530,10 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
         expect(['ok', 'warn', 'bad', 'none']).toContain(tile.getAttribute('data-state'));
         expect(tile.querySelector('svg, canvas')).toBeNull();
         const classes = (tile.getAttribute('class') ?? '').split(/\s+/);
+        expect(classes).toContain('border-t-2');
         expect(classes).toContain('border-0');
-        expect(classes).not.toContain('border-t-2');
         expect(classes).not.toContain('bg-card');
       }
-      // The hairlines sit between the tiles, never before the first.
-      const cells = [...(hero?.querySelector('[data-testid="portfolio-tiles"]')?.children ?? [])];
-      expect(cells[0]?.getAttribute('class') ?? '').not.toContain('border-l');
-      expect(cells[1]?.getAttribute('class') ?? '').toContain('border-l');
     });
 
     it(`${name}: no vital-sign band, no full-width green or red bar, no dollar sign, no micro type`, () => {
@@ -575,7 +552,7 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
         'portfolio-jaina',
       ];
       const bars = blocks
-        .flatMap((id) => [...(container.querySelectorAll(`[data-testid="${id}"] *`) ?? [])])
+        .flatMap((id) => [...(hero?.querySelectorAll(`[data-testid="${id}"] *`) ?? [])])
         .filter((node) => node.getAttribute('data-testid') !== 'header-mode')
         .filter((node) =>
           /\bbg-(success|destructive)(\/\d+)?\b/.test(node.getAttribute('class') ?? ''),
@@ -598,33 +575,23 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
     const status = container.querySelector('[data-testid="headline-status"]');
     expect(status?.textContent).toBe('80 leads in 14 days at 45.69, 31% over the target of 35.00.');
     expect(status?.querySelectorAll('[data-testid="figure"]').length).toBe(4);
-    // Figures in mono inside the sentence; the comparison clause in a subtle red.
-    for (const figure of status?.querySelectorAll('[data-testid="figure"]') ?? []) {
-      expect(figure.getAttribute('class')).toContain('font-mono');
-    }
-    const comparison = status?.querySelector('[data-testid="headline-comparison"]');
-    expect(comparison?.textContent).toBe('31% over the target');
-    expect(comparison?.getAttribute('class')).toContain('text-destructive');
     const opportunity = container.querySelector('[data-testid="headline-opportunity"]');
-    // The opportunity reads lighter than the status: muted, regular weight.
-    expect(opportunity?.getAttribute('class')).toContain('text-muted-foreground');
     expect(opportunity?.textContent).toBe(
       'The opportunity: Ad set A pays 75.65 per lead; pausing it frees 43.23 a day.',
     );
     expect(container.querySelector('[data-testid="headline-blocker"]')).toBeNull();
-    // The anchor: the cost per result over the brief's window, red 31% over the target (amber
-    // is kept for within ANCHOR_WARN_PCT of it), and the picker's range beside the one before
-    // it, named by their dates.
+    // The anchor: the cost per result over the brief's window, amber over the target, and
+    // the picker's range beside the one before it, named by their dates.
     const anchor = container.querySelector('[data-testid="portfolio-anchor"]');
-    expect(anchor?.getAttribute('data-state')).toBe('bad');
+    expect(anchor?.getAttribute('data-state')).toBe('warn');
     const figure = anchor?.querySelector('[data-figure-role="anchor"]');
     expect(figure?.textContent).toBe('45.69');
-    expect(figure?.getAttribute('class')).toContain('text-destructive');
+    expect(figure?.getAttribute('class')).toContain('text-warning');
     expect(anchor?.querySelector('[data-testid="anchor-unit"]')?.textContent).toBe(
       'per lead·target 35.00·+31%',
     );
     expect(anchor?.querySelector('[data-testid="anchor-prior"]')?.textContent).toBe(
-      'week of Sep 18–24: 38.59· week of Sep 11–17: 58.78',
+      'week of Sep 21–27: 38.59· week of Sep 14–20: 58.78',
     );
     // The before/after figures keep the keys the parity bench already reads.
     const prior = [
@@ -642,17 +609,6 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
       'Ad sets on target3 of 9best Ad set E 25.07worst Ad set D 100',
     );
     expect(text('tile-decisions')).toBe('Decisions390.72/day at stake4 open opportunities');
-    // Tile figures stay in the foreground: the anchor is the one protagonist.
-    for (const tileFigure of container.querySelectorAll(
-      '[data-testid="portfolio-tiles"] [data-figure-role="tile"]',
-    )) {
-      expect(tileFigure.getAttribute('class') ?? '').not.toMatch(
-        /text-(success|warning|destructive|primary)/,
-      );
-    }
-    // Only a comparison line is coloured: the dearest ad set over the target.
-    const worst = container.querySelector('[data-testid="tile-adsets"] [data-testid="kpi-detail"]');
-    expect(worst?.getAttribute('class')).toContain('text-destructive');
     const strip = container.querySelector('[data-testid="portfolio-before-after"]');
     expect(strip?.querySelector('[data-testid="before-after-before"]')).toBeNull();
     expect(strip?.querySelector('[data-testid="before-after-after"]')).toBeNull();
@@ -662,22 +618,6 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
     expect(strip?.querySelector('[data-testid="before-after-projection"]')?.textContent).toContain(
       'If the 2 pauses land, the projected cost with the 7 remaining ad sets is',
     );
-  });
-
-  it('FORMULARIOS: the decisions tile spends primary on its Review press alone', () => {
-    let reviews = 0;
-    const { container } = wholeHero('formularios', {
-      over: { onReviewDecisions: () => (reviews += 1) },
-    });
-    const tile = container.querySelector('[data-testid="tile-decisions"]');
-    const cta = tile?.querySelector<HTMLButtonElement>('[data-testid="decisions-review-cta"]');
-    expect(cta?.textContent).toBe('Review →');
-    expect(cta?.getAttribute('class')).toContain('text-primary-ink');
-    expect(tile?.querySelector('[data-figure-role="tile"]')?.getAttribute('class')).not.toContain(
-      'text-primary-ink',
-    );
-    if (cta) fireEvent.click(cta);
-    expect(reviews).toBe(1);
   });
 
   it('FORMULARIOS: Jaina’s read is one attributed line between the status and the opportunity', () => {
@@ -746,42 +686,25 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
     );
   });
 
-  it('no line holding a setting chip hides its vertical overflow, so the chip keeps its 24px hit area', () => {
-    // PP-L1V tap-target + clipped-text: the spend tile's "plan 110" chip sat in a `truncate`
-    // line (overflow: hidden). The clip cut the chip's invisible hit area to the 16px line and
-    // the clipped ::after read as clipped text. The line clips only sideways (overflow-x: clip).
-    const { container } = wholeHero('prueba');
-    const chips = [...container.querySelectorAll('[data-testid="header-chip"]')];
-    expect(chips.length).toBeGreaterThan(0);
-    for (const chip of chips) {
-      expect(chip.className.split(' ')).toContain('hit-area');
-      for (let node = chip.parentElement; node && node !== container; node = node.parentElement) {
-        expect(node.className.toString()).not.toMatch(
-          /(^|\s)(truncate|overflow-hidden|overflow-y-hidden|overflow-y-clip|overflow-clip)(\s|$)/,
-        );
-      }
-    }
-  });
-
   it('every setting stays one click from Manage, beside the figure it governs; "Run now" runs', () => {
     const edits: HeroSetting[] = [];
     const runs: number[] = [];
     const { container, getByText } = wholeHero('prueba', { edits, runs });
     const chips = [...container.querySelectorAll('[data-testid="header-chip"]')];
-    // The target under the anchor; objective, strategy and window in the grey line under the
-    // sentences; the budget in the spend tile.
+    // Objective, strategy and window in the grey line; the target under the anchor; the
+    // budget in the spend tile.
     expect(chips.map((c) => c.getAttribute('data-setting'))).toEqual([
-      'target',
       'objective',
       'strategy',
       'window',
+      'target',
       'budget',
     ]);
     expect(chips.map((c) => c.textContent)).toEqual([
-      'target 25.00',
       'objective: leads',
       'Balanced',
       '14 days',
+      'target 25.00',
       'plan 110',
     ]);
     // Plain grey text, not pills.
@@ -790,7 +713,7 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
     expect(header?.querySelector('[data-setting="budget"], [data-setting="target"]')).toBeNull();
     for (const chip of chips) fireEvent.click(chip);
     fireEvent.click(getByText('Run now'));
-    expect(edits).toEqual(['target', 'objective', 'strategy', 'window', 'budget']);
+    expect(edits).toEqual(['objective', 'strategy', 'window', 'target', 'budget']);
     expect(runs).toEqual([1]);
     expect(getByText('Review moves')).toBeTruthy();
     expect(container.querySelector('[data-testid="header-adsets"]')?.textContent).toBe('3 ad sets');
@@ -802,12 +725,11 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
       over: { view: { ...v, state: 'first_cycle' }, items: report.latest_items },
     });
     const hero = container.querySelector('[data-testid="portfolio-hero"]');
-    expect(container.querySelector('[data-testid="portfolio-header"]')).toBeTruthy();
-    expect(hero?.querySelector('[data-testid="header-facts"]')).toBeTruthy();
+    expect(hero?.querySelector('[data-testid="portfolio-header"]')).toBeTruthy();
     expect(hero?.querySelector('[data-testid="jaina-ask"]')).toBeTruthy();
-    // The same unframed read, with Jaina's bar closing it.
+    // The same one surface, with Jaina's bar at its foot.
     const module = hero?.querySelector('[data-testid="portfolio-module"]');
-    expect(module?.getAttribute('class')).not.toContain('bg-card');
+    expect(module?.getAttribute('class')).toContain('bg-card');
     expect(module?.lastElementChild?.getAttribute('data-testid')).toBe('portfolio-jaina');
     expect(hero?.querySelector('[data-testid="portfolio-anchor"]')).toBeNull();
     expect(hero?.querySelector('[data-testid="jaina-read"]')).toBeNull();

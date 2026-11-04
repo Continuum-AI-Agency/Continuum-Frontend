@@ -30,7 +30,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { previewMarkup } from '@/components/forge/layerPreviewSvg';
 import { forgeQueryKeys } from '@/components/forge/queryKeys';
-import { TemplateColourFields } from '@/components/forge/TemplateColourFields';
 import { TemplateLayerInspector } from '@/components/forge/TemplateLayerInspector';
 import { type StackRow, TemplateLayerList } from '@/components/forge/TemplateLayerList';
 import { TemplateWireframe } from '@/components/forge/TemplateWireframe';
@@ -137,10 +136,10 @@ export function TemplateLayerEditor({
   versionId,
   name,
   parse,
+  active,
   onSaved,
   onOpenVariant,
   initialComp,
-  templateKey,
 }: {
   brandId: string;
   assetId: string;
@@ -148,23 +147,23 @@ export function TemplateLayerEditor({
   name: string;
   /** The parse the page already holds: the shell paints from it before any layer data arrives. */
   parse?: TemplatePreview | null;
+  active: boolean;
   onSaved: () => Promise<void>;
   onOpenVariant?: (assetId: string) => void | Promise<void>;
   /** A composition to open on, by name — an output row's Edit in the gallery. */
   initialComp?: string;
-  /** The published render template, once promoted: its fields can be marked as colours. */
-  templateKey?: string | null;
 }) {
   const catalog = useQuery({
     queryKey: forgeQueryKeys.revisionVariants(brandId, assetId),
     queryFn: () => fetchTemplateRevisionVariants(brandId, assetId),
-    enabled: !!versionId,
+    enabled: active && !!versionId,
   });
   const variant = catalog.data?.find((item) =>
     item.revisions.some((revision) => pins(revision, assetId, versionId)),
   );
   const revision = variant?.revisions.find((item) => pins(item, assetId, versionId));
-  // The registry must contain this exact source version before the editor can safely derive edits.
+  // An upload the registry never took in — its file version has no recorded checksum — has no
+  // revision to edit from, and waiting will not change that.
   const unregistered =
     (catalog.isSuccess && !revision) ||
     /template_revision_source_missing/.test(String(catalog.error ?? ''));
@@ -215,17 +214,14 @@ export function TemplateLayerEditor({
     return () => clearTimeout(timer);
   }, [changes]);
 
-  // Not gated on the tab being open: the list and the default scene load while the template's
-  // other tabs are read, so Layers opens on them. Each is stored per source version, so a source
-  // the Backend has seen answers both from the database — and a version never changes, so they are
-  // kept for the session.
-  const ready = !!versionId && !unregistered;
+  const ready = active && !!versionId && !unregistered;
+  // The layer list and the default comp's scene are asked for together; each is stored per source
+  // version, so a source the Backend has seen answers both from the database.
   const inventory = useQuery({
     queryKey: forgeQueryKeys.layerInventory(brandId, assetId, versionId ?? ''),
     queryFn: () => fetchTemplateLayerInventory(brandId, assetId, versionId ?? ''),
     enabled: ready,
     staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
   const startComp = inventory.data?.comps.find((c) => c.name === initialComp)?.id ?? null;
@@ -237,7 +233,6 @@ export function TemplateLayerEditor({
     // A named comp is resolved from the list first, rather than drawing the default comp too.
     enabled: ready && (!initialComp || !!inventory.data),
     staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -341,8 +336,7 @@ export function TemplateLayerEditor({
     parse?.comps[0];
   // A full parse counts the comp's layers; the compact one the page may hold does not.
   const layerCount = defaultComp?.layerCount;
-  const placeholderRows =
-    typeof layerCount === 'number' && layerCount > 0 ? Math.min(layerCount, 12) : 6;
+  const placeholderRows = typeof layerCount === 'number' && layerCount > 0 ? Math.min(layerCount, 12) : 6;
 
   useEffect(() => {
     if (!unsaved) return;
@@ -486,9 +480,8 @@ export function TemplateLayerEditor({
 
       {unregistered ? (
         <p className="p-3 text-xs text-muted-foreground">
-          No Forge revision is registered for this exact asset version, so its editable source and
-          checksum have not been verified. Re-import this source version or upload the file again,
-          then reopen Layers to edit it.
+          This upload is not registered as a template revision — its file has no recorded checksum —
+          so its layers cannot be edited here. Upload the file again to edit them.
         </p>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]">
@@ -703,13 +696,6 @@ export function TemplateLayerEditor({
                     />
                   </div>
                 ))}
-                {templateKey ? (
-                  <TemplateColourFields
-                    brandId={brandId}
-                    assetId={assetId}
-                    templateKey={templateKey}
-                  />
-                ) : null}
               </CollapsibleContent>
             </Collapsible>
           </aside>

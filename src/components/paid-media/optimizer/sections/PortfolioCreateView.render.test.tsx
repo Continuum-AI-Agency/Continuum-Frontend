@@ -37,7 +37,7 @@ describe('PortfolioCreateView', () => {
     );
   });
 
-  it('fires onBack from the "← Portfolios" breadcrumb', () => {
+  it('fires onBack when the Back button is clicked', () => {
     const onBack = mock(() => {});
     const { getByRole } = render(
       <PortfolioCreateView
@@ -49,7 +49,7 @@ describe('PortfolioCreateView', () => {
       />,
     );
 
-    fireEvent.click(getByRole('button', { name: 'Back to portfolios' }));
+    fireEvent.click(getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

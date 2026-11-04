@@ -7,7 +7,6 @@ import {
 } from '../media/template-revision-pin';
 import { apiRenderFitReportSchema, pixelBoxSchema, slotPlacementSchema } from './api-render-fit';
 import { apiRenderJudgeSchema } from './api-render-judge';
-import { microOutputTimingSchema } from './delivery-timing';
 
 export const API_RENDER_TEMPLATES_ROUTE = '/api/ai-studio/renders/templates';
 export const API_RENDER_PREFLIGHT_ROUTE = '/api/ai-studio/renders/preflight';
@@ -18,13 +17,8 @@ export const apiRenderMasterDownloadRequestSchema = z
     brandId: z.string().uuid(),
     outputId: z.string().min(1),
     format: z.enum(['mov', 'mxf']),
-    remaster: z.boolean().optional(),
   })
-  .strict()
-  .refine((request) => request.remaster !== true || request.format === 'mxf', {
-    message: 'Remaster is available for MXF only',
-    path: ['remaster'],
-  });
+  .strict();
 export type ApiRenderMasterDownloadRequest = z.infer<typeof apiRenderMasterDownloadRequestSchema>;
 export const apiRenderMasterDownloadResponseSchema = z
   .object({ path: z.string().startsWith('/') })
@@ -35,44 +29,6 @@ export const apiRenderMasterDownloadStatusSchema = z
     status: z.enum(['processing', 'ready', 'failed']),
   })
   .strict();
-export const apiRenderFieldOrderSchema = z.enum(['progressive', 'tt', 'bb', 'tb', 'bt', 'unknown']);
-/** Measured file facts; null means the probe could not establish that fact. */
-export const apiRenderFileSpecsSchema = z
-  .object({
-    outputId: z.string().min(1),
-    status: z.enum(['measured', 'unavailable']),
-    video: z
-      .object({
-        codec: z.string().nullable(),
-        profile: z.string().nullable(),
-        frameRate: z.number().positive().nullable(),
-        frameRateRational: z.string().nullable(),
-        bitDepth: z.number().int().positive().nullable(),
-        fieldOrder: apiRenderFieldOrderSchema.nullable().optional(),
-      })
-      .strict()
-      .nullable(),
-    audioStreams: z
-      .array(
-        z
-          .object({
-            index: z.number().int().nonnegative(),
-            codec: z.string().nullable(),
-            channels: z.number().int().positive().nullable(),
-            sampleRate: z.number().int().positive().nullable(),
-            bitDepth: z.number().int().positive().nullable(),
-          })
-          .strict(),
-      )
-      .nullable(),
-    probedAt: z.string().datetime().nullable(),
-  })
-  .strict();
-export type ApiRenderFileSpecs = z.infer<typeof apiRenderFileSpecsSchema>;
-
-export const apiRenderFileSpecsRoute = (jobId: string, outputId: string) =>
-  `${API_RENDER_JOBS_ROUTE}/${encodeURIComponent(jobId)}/outputs/${encodeURIComponent(outputId)}/specs`;
-
 export const API_RENDER_INPUT_SETS_ROUTE = '/api/ai-studio/renders/input-sets';
 export const API_RENDER_BATCH_PREFLIGHT_ROUTE = '/api/ai-studio/renders/batch-preflight';
 export const API_RENDER_BATCHES_ROUTE = '/api/ai-studio/renders/batches';
@@ -555,8 +511,7 @@ export const apiRenderTemplateFontSchema = z
      * `templateFontStatuses` its substitution map, a strict schema without them refuses the
      * whole contract and the template stops rendering rather than reporting a swap.
      */
-    via: z.enum(['direct', 'substitute', 'package']).optional(),
-    issue: z.enum(['ambiguous_package', 'package_inventory_pending', 'exact_face_required']).optional(),
+    via: z.enum(['direct', 'substitute']).optional(),
     substitutedBy: z
       .object({
         fontId: z.string().uuid(),
@@ -598,7 +553,6 @@ export const encodeSettingsSchema = z
     audio: z
       .object({
         enabled: z.boolean().optional(),
-        layout: z.enum(['stereo', 'broadcast-4x-aes3']).optional(),
         codec: z.enum(['aac', 'pcm_s16le', 'pcm_s24le']).optional(),
         bitrate: z
           .string()
@@ -622,7 +576,6 @@ export const encodeSettingsSchema = z
           .enum(['yuv420p', 'yuv422p', 'yuv444p', 'yuva444p12le', 'yuv422p10le', 'yuv444p10le'])
           .optional(),
         proresProfile: z.enum(['4444', '4444xq', 'hq', 'standard', 'lt', 'proxy']).optional(),
-        mxfProfile: z.enum(['dnxhr-hq', 'xdcam-hd422-1080i5994']).optional(),
       })
       .strict()
       .optional(),
@@ -666,7 +619,6 @@ export type ApiRenderEncodeOverride = EncodeBlock;
 export const ENCODE_SETTING_KEYS = [
   'fps',
   'audio.enabled',
-  'audio.layout',
   'audio.codec',
   'audio.bitrate',
   'audio.sampleRate',
@@ -674,7 +626,6 @@ export const ENCODE_SETTING_KEYS = [
   'video.crf',
   'video.pixFmt',
   'video.proresProfile',
-  'video.mxfProfile',
   'files.mp4',
   'files.mov',
   'files.mxf',
@@ -770,7 +721,7 @@ export const ENCODE_STYLES = [
   {
     id: 'broadcast',
     label: 'Broadcast',
-    description: 'MP4 plus MXF. Choose the MXF video profile and audio layout for delivery.',
+    description: 'MXF (DNxHR HQ, OP1a, 48 kHz PCM) plus the MP4.',
     files: ['mp4', 'mxf'],
   },
   {
@@ -870,24 +821,8 @@ export function describeEncodeSettings(
   const parts = [
     fpsLabel(settings?.fps),
     changedFiles ? files.map((file) => FILE_LABEL[file]).join(' + ') || 'No file' : null,
-    files.includes('mxf') ? describeMxfAudio(settings) : null,
-    files.includes('mxf') ? describeMxfVideo(settings) : null,
   ].filter((part): part is string => part !== null);
   return parts.length ? parts.join(' · ') : null;
-}
-
-/** MXF fixes PCM depth and rate; numeric channel counts belong to the other files. */
-export function describeMxfAudio(settings: EncodeSettings | null | undefined): string {
-  if (settings?.audio?.enabled === false) return 'No audio';
-  const tracks =
-    settings?.audio?.layout === 'stereo' ? '1 stereo track' : '4 mono tracks (L/R/L/R)';
-  return `${tracks} · 48 kHz · 24-bit PCM`;
-}
-
-export function describeMxfVideo(settings: EncodeSettings | null | undefined): string {
-  return settings?.video?.mxfProfile === 'xdcam-hd422-1080i5994'
-    ? 'XDCAM HD422 · 1080i59.94 · 50 Mb/s'
-    : 'DNxHR HQ · Progressive';
 }
 
 /** A delivery comp and every measured slot box in it — enough to DRAW the layout. */
@@ -1190,17 +1125,6 @@ const approvalDestinationIdsField = z.array(z.string().uuid()).max(20).optional(
  */
 const finalField = z.boolean().optional();
 
-/**
- * Which renderer to try. Omitted or `after_effects` is the fleet, which is every render before
- * this field existed. `experimental` asks for the owned renderer on Cloud Run (engine `micro`):
- * it renders only what it can reproduce and refuses everything else by name, and a refused job
- * goes to the fleet with that refusal recorded on it (`engineFallback`), so asking never costs a
- * delivery. Signed into the confirmation like `final`.
- */
-export const RENDERERS = ['after_effects', 'experimental'] as const;
-export type Renderer = (typeof RENDERERS)[number];
-const rendererField = z.enum(RENDERERS).optional();
-
 export const apiRenderPreflightRequestSchema = z
   .object({
     brandId: z.string().uuid(),
@@ -1251,7 +1175,6 @@ export const apiRenderPreflightRequestSchema = z
     acceptMissingFonts: z.boolean().optional(),
     approvalDestinationIds: approvalDestinationIdsField,
     final: finalField,
-    renderer: rendererField,
   })
   .strict()
   .refine(oneVariableSource, oneVariableSourceMessage)
@@ -1354,7 +1277,6 @@ export const apiRenderBatchPreflightRequestSchema = z
     acceptMissingFonts: z.boolean().optional(),
     approvalDestinationIds: approvalDestinationIdsField,
     final: finalField,
-    renderer: rendererField,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -1401,9 +1323,6 @@ export const apiRenderOutputSchema = z
     // Download-disposed — a <video> ignores that, an <a> saves it. Absent until the copy exists;
     // `url` stays the fleet's address because other screens match outputs by it.
     libraryUrl: z.string().url().optional(),
-    // An Experimental Renderer output's delivery timing: the planned timeline, this file's
-    // measurements from a full decode, and the job's check. Absent on After Effects outputs.
-    timing: microOutputTimingSchema.optional(),
   })
   .strict();
 export type ApiRenderOutput = z.infer<typeof apiRenderOutputSchema>;
@@ -1452,17 +1371,6 @@ export const apiRenderJobSchema = z
     // It is what was REQUESTED: the fleet's watermark switch is off upstream, so today a proof
     // and a final are the same pixels.
     test: z.boolean().default(true),
-    /**
-     * Which engine rendered (or is rendering) the job: `fleet` (After Effects), `paint` (the PSD
-     * still painter) or `micro` (the Experimental Renderer on Cloud Run).
-     */
-    engine: z.enum(['fleet', 'paint', 'micro']).default('fleet'),
-    /**
-     * Why the Experimental Renderer handed this job to After Effects — the refusal it named
-     * (`text:raster:arithmetic-underived`, `binding:color`, ...). Null when it was never asked,
-     * or when it rendered the job itself.
-     */
-    engineFallback: z.string().nullable().default(null),
     outputs: z.array(apiRenderOutputSchema),
     delivery: z.array(apiRenderDeliveryReceiptSchema),
     error: z.string().nullable(),

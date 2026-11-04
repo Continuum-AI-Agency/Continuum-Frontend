@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InsightDataTable } from '@/components/dashboard/datatable/InsightDataTable';
 import { DataState } from '@/components/shared/state/DataState';
 import { Button } from '@/components/ui/button';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
 import { cn } from '@/lib/utils';
@@ -56,12 +57,10 @@ import {
   sumFunnelWindow,
 } from '../charts/vizData';
 import { DateRangeControl } from '../components/DateRangeControl';
-import { TEXT_DISCLOSURE } from '../components/disclosure';
-import { costCiLegend, kpiColumns } from '../kpiColumns';
+import { costCiLegend, itemToRow, kpiColumns } from '../kpiColumns';
 import { applyModeExplainer, firstCycleState, parseReport, pendingWorkCount } from '../reportModel';
 import {
   DEFAULT_CPA_SERIES_LIMIT,
-  useCurrentMoves,
   useHeroBriefWatch,
   useOptimizerAccountSnapshots,
   useOptimizerAdAngles,
@@ -83,23 +82,21 @@ import { ApplyReallocationDialog } from './ApplyReallocationDialog';
 import { resultWords } from './account/overviewModel';
 import { carriedRecommendation, portfolioSpecsFrom } from './audienceCardModel';
 import { AskedProposalPanel } from './detail/AskedProposalPanel';
-import { adsetTableRows } from './detail/adsetTableRows';
 import { askedRecommendationIds, buildAskedForRows } from './detail/askedForModel';
-import { ByPlatform } from './detail/ByPlatform';
 import { buildBeforeAfter } from './detail/beforeAfterModel';
+import { ByPlatform } from './detail/ByPlatform';
 import { DailyReadList } from './detail/DailyReadList';
 import type { DailyReadRow } from './detail/dailyReadModel';
 import { buildDailyRead } from './detail/dailyReadModel';
 import { buildPortfolioHeadline } from './detail/headlineModel';
 import { buildHeroHeader, type HeroSetting } from './detail/heroHeaderModel';
 import { buildHeroView, type HeroCta } from './detail/heroModel';
-import { PortfolioHeaderBar } from './detail/PortfolioHeaderLine';
+import { ObjectiveCostRecap } from './detail/ObjectiveCostRecap';
 import { PortfolioHero } from './detail/PortfolioHero';
 import { type RangeSpec, resolveRange, todayIso } from './detail/rangeModel';
 import { buildRecap } from './detail/recapModel';
 import { SuggestionAsk } from './detail/SuggestionAsk';
 import { useAdhocSuggestionMutations, useAdhocSuggestions } from './detail/useAdhocSuggestions';
-import { vsTargetColumn } from './detail/vsTargetColumn';
 import {
   OptimizerActionsPortfolioGroup,
   useAudienceCardActions,
@@ -108,7 +105,7 @@ import { OptimizerPanel } from './OptimizerPanel';
 import { OptimizerReadError } from './OptimizerReadError';
 import { PortfolioManagePanel } from './PortfolioManagePanel';
 import { OPTIMIZER_PORTFOLIO_PLATFORMS } from './platforms/platformTabsModel';
-import { isStale, pacingStaleLine } from './portfolioStaleness';
+import { isStale } from './portfolioStaleness';
 import { RunOutcomeNotice } from './RunOutcomeNotice';
 import { SignalReadinessCard } from './SignalReadinessCard';
 
@@ -180,12 +177,6 @@ export function PortfolioDetailWorkspace({
   const report = parseReport(performanceQuery.data);
   const items = report?.latest_items ?? [];
   const latestRun = report?.latest_run ?? null;
-  // The moves a person may still act on. A withdrawn cycle (the list read says it no longer
-  // stands) or a move whose ad set left this portfolio is shown as history, never offered:
-  // the Apply gate, the decision count and the hero's budget candidate read `currentReport`.
-  const moves = useCurrentMoves(portfolio, brandId, adAccountId, items);
-  const currentReport =
-    report && moves.current !== items ? { ...report, latest_items: moves.current } : report;
   // A scored cycle that raised nothing is a legitimate outcome, not a blank page.
   // When a run landed but produced zero recommendations, explain why off the same
   // account snapshots the engine scores (frozen kpi_mismatch, too-young account,
@@ -209,7 +200,7 @@ export function PortfolioDetailWorkspace({
   // Offer the manual apply only when there are actual moves and the portfolio is in
   // recommend mode (observe hard-halts Meta writes; autopilot applies automatically).
   // runId pins the apply to this run.
-  const reallocation = splitReallocation(moves.current);
+  const reallocation = splitReallocation(items);
   // ONE definition of "moved" — this used to be derived here as gaining+losing while the
   // card counted distinct ids, so the Apply gate and the copy could disagree.
   const movedCount = reallocation.movedCount;
@@ -297,8 +288,6 @@ export function PortfolioDetailWorkspace({
     enrolledIds,
     today,
   });
-  // The run's verdict beside the flight the row holds now: stale after a rebase, and said so.
-  const pacingStale = pacingStaleLine(latestRun?.pacing ?? null, portfolio);
   const recap = buildRecap({
     snapshots: snapshotsQuery.data,
     enrolledIds,
@@ -307,7 +296,7 @@ export function PortfolioDetailWorkspace({
     target: targetDisplay,
   });
   const heroView = buildHeroView({
-    report: currentReport,
+    report,
     recap,
     flightPacing,
     metric,
@@ -327,23 +316,22 @@ export function PortfolioDetailWorkspace({
     currency: currency ?? null,
   });
   // The news in sentences and tiles, and the window before beside the window after — every
-  // figure from the same growth read, the same engine series and the same cycle rows the
-  // cards use.
+  // figure from the same growth read, the same recap and the same cycle rows the cards use.
   const headline = buildPortfolioHeadline({
     view: heroView,
-    report: currentReport,
+    report,
     portfolio,
     metric,
     currency: currency ?? null,
     mismatch: heroHeader.mismatch,
   });
-  // The windows read the engine's cycle series, the read the cost timeline draws: the
-  // account snapshots list ACTIVE ad sets only and can hold none of the portfolio's.
   const beforeAfter = buildBeforeAfter({
     report,
-    series: cpaSeriesQuery.data,
+    recap,
     range: resolvedRange,
     events: timelineEventsQuery.data,
+    snapshots: snapshotsQuery.data,
+    enrolledIds,
     metric,
     target: targetDisplay ?? null,
   });
@@ -553,567 +541,561 @@ export function PortfolioDetailWorkspace({
       />
     );
   };
-  // Leads and cost both off the engine's interval: the snapshot read lists ACTIVE ad sets
-  // only, so a paused one would print "—" beside its measured cost (./detail/adsetTableRows).
-  const adsetRows = adsetTableRows(items, { metric, snapshotById, nameById: adsetNameById });
-  // The table reads the distance to the target off a small bar per row, when there is one.
-  const adsetColumns = [
-    ...kpiColumns({ currency, maxCiCost: maxCiCpa, metric }),
-    ...(targetDisplay != null ? [vsTargetColumn({ target: targetDisplay, metric, currency })] : []),
-  ];
+  const adsetRows = items.map((item) =>
+    itemToRow(item, {
+      metric,
+      snapshot: snapshotById.get(item.adset_id) ?? null,
+      nameById: adsetNameById,
+    }),
+  );
+  const adsetColumns = kpiColumns({ currency, maxCiCost: maxCiCpa, metric });
 
   const dailyTrendsQuery = useOptimizerAdDailyTrends(brandId, adAccountId, selectedAdsetId);
   const adsetAdsQuery = useOptimizerAdsetAds(brandId, adAccountId, selectedAdsetId);
   const adAnglesQuery = useOptimizerAdAngles(brandId, adAccountId, selectedAdsetId);
 
   return (
-    // Internal sections — a shallow, instant swap (no server round-trip). Performance is the
-    // whole cycle instrument; Manage edits config; Activity is the approvals slot. The tabs
-    // sit in the portfolio's one bar, between its name and its controls.
-    <Tabs
-      className="flex h-full min-h-0 flex-col gap-0"
-      onValueChange={(value) => onSectionChange(value as WorkspaceSection)}
-      value={section}
-    >
-      <header className="border-border/70 border-b px-4 py-2">
-        <PortfolioHeaderBar
-          back={
-            <>
-              <Button
-                aria-label="Back to portfolios"
-                className="h-7 gap-1 px-1.5 text-muted-foreground hover:text-foreground"
-                onClick={onClose}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <ArrowLeftIcon />
-                Portfolios
-              </Button>
-              <span aria-hidden className="text-muted-foreground">
-                /
-              </span>
-            </>
-          }
-          header={heroHeader}
-          name={
-            <AdsetActionMenu
-              label={portfolio.name}
-              onArchive={() => {
-                archive.mutate(portfolio.id);
-                onClose();
-              }}
-              onRun={() => run.mutate(portfolio.id)}
-            >
-              <h2 className="min-w-0 truncate font-semibold text-sm tracking-tight">
-                {portfolio.name}
-              </h2>
-            </AdsetActionMenu>
-          }
-          onRun={() => run.mutate(portfolio.id)}
-          onSecondary={onSecondary}
-          platforms={OPTIMIZER_PORTFOLIO_PLATFORMS}
-          running={run.isPending}
-          secondaryPending={setPaused.isPending}
-          tabs={
-            // px floors, not rem: the root font steps down to 13px on narrow screens and the
-            // rem-sized triggers measured 22px tall, under the 24px target floor.
-            <TabsList className="h-8 min-h-[30px] shrink-0" variant="line">
-              <TabsTrigger className="min-h-[24px] px-2 text-sm" value="performance">
-                Performance
-              </TabsTrigger>
-              <TabsTrigger className="min-h-[24px] px-2 text-sm" value="manage">
-                Manage
-              </TabsTrigger>
-              <TabsTrigger className="min-h-[24px] px-2 text-sm" value="activity">
-                Activity
-              </TabsTrigger>
-            </TabsList>
-          }
-        />
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-border/70 border-b bg-muted/10 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button
+            aria-label="Back to portfolios"
+            className="size-8 shrink-0"
+            onClick={onClose}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <ArrowLeftIcon className="size-4" />
+          </Button>
+          <AdsetActionMenu
+            label={portfolio.name}
+            onArchive={() => {
+              archive.mutate(portfolio.id);
+              onClose();
+            }}
+            onRun={() => run.mutate(portfolio.id)}
+          >
+            {/* Navigation chrome only: the mode, freshness, settings and Run now live in the
+                portfolio's own name line (PortfolioHeaderLine) on the Performance tab. */}
+            <h2 className="min-w-0 truncate font-semibold text-sm tracking-tight">
+              {portfolio.name}
+            </h2>
+          </AdsetActionMenu>
+        </div>
       </header>
 
-      <TabsContent
-        className="min-h-0 space-y-8 overflow-y-auto px-4 py-5 md:px-6"
-        value="performance"
+      {/* Internal sections — a shallow, instant swap (no server round-trip). Performance
+          is the whole cycle instrument; Manage edits config; Activity is the approvals
+          slot a later agent fills with the executing Action Log. */}
+      <Tabs
+        value={section}
+        onValueChange={(value) => onSectionChange(value as WorkspaceSection)}
+        className="min-h-0 flex-1"
       >
-        {/* Both "Run now" triggers in this workspace used to fire into a void — no success,
-          no skip reason, no error. */}
-        <RunOutcomeNotice outcome={run.data} isPending={run.isPending} />
+        <TabsList className="mx-3 mt-2 h-8 w-fit shrink-0">
+          <TabsTrigger value="performance" className="px-3 text-xs">
+            Performance
+          </TabsTrigger>
+          <TabsTrigger value="manage" className="px-3 text-xs">
+            Manage
+          </TabsTrigger>
+          <TabsTrigger value="activity" className="px-3 text-xs">
+            Activity
+          </TabsTrigger>
+        </TabsList>
 
-        {firstCycle === 'error' ? (
-          <OptimizerReadError
-            error={performanceQuery.error}
-            onRetry={() => void performanceQuery.refetch()}
-            subject="this portfolio's cycle"
-          />
-        ) : null}
+        <TabsContent value="performance" className="min-h-0 space-y-3 overflow-y-auto p-3">
+          {/* Both "Run now" triggers in this workspace used to fire into a void — no success,
+            no skip reason, no error. */}
+          <RunOutcomeNotice outcome={run.data} isPending={run.isPending} />
 
-        {firstCycle === 'waiting' ? (
-          <div
-            role="status"
-            aria-busy="true"
-            className="flex items-center gap-2 rounded-lg bg-primary/5 px-4 py-3 text-foreground text-xs"
-          >
-            <RefreshCwIcon className="size-4 shrink-0 animate-spin text-primary-ink" aria-hidden />
-            <span>
-              Scoring your first cycle — this can take up to a couple of minutes. Results appear
-              here automatically; you can keep working.
-            </span>
-          </div>
-        ) : null}
+          {firstCycle === 'error' ? (
+            <OptimizerReadError
+              error={performanceQuery.error}
+              onRetry={() => void performanceQuery.refetch()}
+              subject="this portfolio's cycle"
+            />
+          ) : null}
 
-        {/* The poll stops at two minutes. Past that the spinner would keep animating with
-            nothing behind it, so hand the wait back to the user instead. */}
-        {firstCycle === 'stalled' ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-4 py-3 text-foreground text-xs">
-            <span className="flex-1">
-              The first cycle hasn't landed yet. It normally scores within a couple of minutes — the
-              scheduler will keep trying.
-            </span>
-            <Button
-              className="h-7 gap-1.5 px-2 text-xs"
-              onClick={() => void performanceQuery.refetch()}
-              size="sm"
-              type="button"
-              variant="secondary"
+          {firstCycle === 'waiting' ? (
+            <div
+              role="status"
+              aria-busy="true"
+              className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-xs text-foreground"
             >
-              <RefreshCwIcon aria-hidden className="size-3.5" />
-              Check again
-            </Button>
-          </div>
-        ) : null}
-
-        <PortfolioHero
-          beforeAfter={{
-            model: beforeAfter,
-            currency: currency ?? null,
-            words: resultWords(metric.kpiField, metric.resultLabel),
-            window: resolvedRange.window,
-            target: targetDisplay ?? null,
-          }}
-          currency={currency ?? null}
-          dailyTotal={portfolio.daily_total ?? null}
-          explainHref={jainaPromptHref(
-            `Explain today's top recommendation for the portfolio "${portfolio.name}" and how it is growing.`,
-          )}
-          header={heroHeader}
-          headline={headline}
-          items={items}
-          jaina={{ portfolio, read: headline.read }}
-          nextCycleAt={portfolio.next_realloc_at ?? null}
-          onCta={onHeroCta}
-          onEditSetting={onEditSetting}
-          onReviewDecisions={() => onSectionChange('activity')}
-          stale={isStale(portfolio)}
-          portfolioId={portfolio.id}
-          view={heroView}
-        />
-
-        {/* One text row per platform, with the attribution source named once (frontend.html §3). */}
-        <ByPlatform portfolioId={portfolio.id} />
-
-        {/* The ad-set ranking is the first block of the body (portafolio.html, idea 04): the
-            distance to the target is read off the bottom half of this table. */}
-        <OptimizerPanel
-          meta={<>{costCiLegend(metric)} · expand a row for its creative verdicts</>}
-          title={`${metric.costLabel} per ad set`}
-        >
-          <InsightDataTable
-            // The search sits in the section without a frame of its own: a muted fill, no border.
-            className="[&_[data-slot=input]]:border-0 [&_[data-slot=input]]:bg-muted/60 [&_[data-slot=input]]:shadow-none"
-            columns={adsetColumns}
-            defaultSort={{ columnId: 'cost', direction: 'desc' }}
-            emptyState="No scored ad sets in the latest cycle."
-            searchable
-            searchPlaceholder="Search ad sets by name or ID…"
-            searchValue={(row) => `${row.name ?? ''} ${row.adsetId}`}
-            expandedContent={(row) => (
-              <AdsetCreativeVerdicts
-                accountId={adAccountId}
-                adsetId={row.adsetId}
-                brandId={brandId}
-                currency={currency}
-              />
-            )}
-            getRowId={(row) => row.adsetId}
-            rowActions={(row) => (
-              <Button
-                aria-label={`Chart the creatives in ${row.name ?? row.adsetId}`}
-                aria-pressed={selectedAdsetId === row.adsetId}
-                className={cn(
-                  'size-7',
-                  selectedAdsetId === row.adsetId && 'bg-muted text-primary-ink',
-                )}
-                onClick={() => onSelectAdset(selectedAdsetId === row.adsetId ? null : row.adsetId)}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                <LineChartIcon className="size-3.5" />
-              </Button>
-            )}
-            rows={adsetRows}
-          />
-        </OptimizerPanel>
-
-        {/* The one period every panel below reports on, as a quiet line. The figures above are
-            the brief's own window and are not repeated here: a second row of spend, results and
-            cost read off a different source (the account snapshots) disagreed with them. */}
-        <div className="flex flex-wrap items-center justify-between gap-2" data-testid="range-line">
-          <p className="text-muted-foreground text-xs">
-            <span className="font-semibold text-foreground">{resolvedRange.label}</span>
-            {' · the charts below'}
-            {headline.days !== resolvedRange.days ? (
-              <span data-testid="range-line-hero-window">
-                {` · the read above covers ${headline.days} ${headline.days === 1 ? 'day' : 'days'}`}
+              <RefreshCwIcon className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
+              <span>
+                Scoring your first cycle — this can take up to a couple of minutes. Results appear
+                here automatically; you can keep working.
               </span>
-            ) : null}
-            {resolvedRange.flightMissing ? (
-              <span className="ml-2">set a flight in Manage to report on it</span>
-            ) : null}
-          </p>
-          <DateRangeControl hasFlight={hasFlight} onChange={onRangeChange} value={range} />
-        </div>
+            </div>
+          ) : null}
 
-        {noRecommendations ? (
-          <SignalReadinessCard
-            objective={portfolio.objective as OptimizationObjective}
-            snapshots={snapshotsQuery.data}
+          {/* The poll stops at two minutes. Past that the spinner would keep animating with
+              nothing behind it, so hand the wait back to the user instead. */}
+          {firstCycle === 'stalled' ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/20 px-4 py-3 text-foreground text-xs">
+              <span className="flex-1">
+                The first cycle hasn't landed yet. It normally scores within a couple of minutes —
+                the scheduler will keep trying.
+              </span>
+              <Button
+                className="h-7 gap-1.5 px-2 text-xs"
+                onClick={() => void performanceQuery.refetch()}
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                <RefreshCwIcon aria-hidden className="size-3.5" />
+                Check again
+              </Button>
+            </div>
+          ) : null}
+
+          <PortfolioHero
+            beforeAfter={{
+              model: beforeAfter,
+              currency: currency ?? null,
+              words: resultWords(metric.kpiField, metric.resultLabel),
+              window: resolvedRange.window,
+              target: targetDisplay ?? null,
+            }}
+            currency={currency ?? null}
+            dailyTotal={portfolio.daily_total ?? null}
+            explainHref={jainaPromptHref(
+              `Explain today's top recommendation for the portfolio "${portfolio.name}" and how it is growing.`,
+            )}
+            header={{
+              header: heroHeader,
+              platforms: OPTIMIZER_PORTFOLIO_PLATFORMS,
+              onEditSetting,
+              onSecondary,
+              secondaryPending: setPaused.isPending,
+              onRun: () => run.mutate(portfolio.id),
+              running: run.isPending,
+            }}
+            headline={headline}
+            items={items}
+            jaina={{ portfolio, read: headline.read }}
+            nextCycleAt={portfolio.next_realloc_at ?? null}
+            onCta={onHeroCta}
+            onEditSetting={onEditSetting}
+            stale={isStale(portfolio)}
+            portfolioId={portfolio.id}
+            view={heroView}
           />
-        ) : null}
 
-        <OptimizerPanel
-          meta={
-            <span className="text-xs text-muted-foreground">
-              hover a cycle for its metrics + actions
-            </span>
-          }
-          title={`${metric.costLabel} timeline`}
-        >
+          {/* One text row per platform, with the attribution source named once (frontend.html §3). */}
+          <ByPlatform portfolioId={portfolio.id} />
+
+          {/* The ad-set ranking is the first block of the body (portafolio.html, idea 04): the
+              distance to the target is read off the bottom half of this table. */}
+          <OptimizerPanel
+            bodyClassName="space-y-2.5"
+            meta={
+              <span className="text-xs text-muted-foreground">
+                {costCiLegend(metric)} · expand a row for its creative verdicts
+              </span>
+            }
+            title={`${metric.costLabel} per ad set`}
+          >
+            <InsightDataTable
+              columns={adsetColumns}
+              defaultSort={{ columnId: 'cost', direction: 'desc' }}
+              emptyState="No scored ad sets in the latest cycle."
+              searchable
+              searchPlaceholder="Search ad sets by name or ID…"
+              searchValue={(row) => `${row.name ?? ''} ${row.adsetId}`}
+              expandedContent={(row) => (
+                <AdsetCreativeVerdicts
+                  accountId={adAccountId}
+                  adsetId={row.adsetId}
+                  brandId={brandId}
+                  currency={currency}
+                />
+              )}
+              getRowId={(row) => row.adsetId}
+              rowActions={(row) => (
+                <Button
+                  aria-label={`Chart the creatives in ${row.name ?? row.adsetId}`}
+                  aria-pressed={selectedAdsetId === row.adsetId}
+                  className={cn(
+                    'size-7',
+                    selectedAdsetId === row.adsetId && 'bg-muted text-primary',
+                  )}
+                  onClick={() =>
+                    onSelectAdset(selectedAdsetId === row.adsetId ? null : row.adsetId)
+                  }
+                  size="icon"
+                  type="button"
+                  variant="ghost"
+                >
+                  <LineChartIcon className="size-3.5" />
+                </Button>
+              )}
+              rows={adsetRows}
+            />
+          </OptimizerPanel>
+
+          {/* The one period every panel below reports on, and the objective recap for it. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground">
+              {resolvedRange.label}
+              {resolvedRange.flightMissing ? (
+                <span className="ml-2 font-normal text-xs text-muted-foreground">
+                  set a flight in Manage to report on it
+                </span>
+              ) : null}
+            </p>
+            <DateRangeControl hasFlight={hasFlight} onChange={onRangeChange} value={range} />
+          </div>
           <DataState
             error={
-              <ChartError
-                message={`The ${metric.costLabel} timeline could not load.`}
-                onRetry={cpaSeriesQuery.refetch}
-              />
+              <ChartError message="The recap could not load." onRetry={snapshotsQuery.refetch} />
             }
-            loading={<ChartSkeleton className="h-[180px]" />}
-            status={chartStatus(cpaSeriesQuery)}
+            loading={<ChartSkeleton className="h-24" />}
+            status={combinedChartStatus(snapshotsQuery, enrolledQuery)}
           >
-            <CpaHeroTimeline
-              eventsByTs={eventsByTs}
-              confidenceBand={latestRun?.confidence?.band}
+            <ObjectiveCostRecap
               currency={currency}
-              objective={portfolio.objective}
-              series={cpaSeriesInRange}
-              targetCpa={targetDisplay}
+              metric={metric}
+              range={resolvedRange}
+              recap={recap}
+              target={targetDisplay}
             />
           </DataState>
-        </OptimizerPanel>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          <OptimizerPanel
-            meta={
-              <ConversionVolumeBadge
-                confidence={latestRun?.confidence ?? null}
-                resultLabel={resultWord}
-              />
-            }
-            title="Conversion volume"
-          >
-            <ConversionVolumePanel
-              confidence={latestRun?.confidence ?? null}
-              nameById={nameById}
-              resultLabel={resultWord}
+          {noRecommendations ? (
+            <SignalReadinessCard
+              objective={portfolio.objective as OptimizationObjective}
+              snapshots={snapshotsQuery.data}
             />
-          </OptimizerPanel>
-
-          <OptimizerPanel
-            meta={
-              <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                {flightPacing.kind === 'ready' ? (
-                  <span>
-                    {flightPacing.source === 'engine' ? 'engine verdict' : 'from daily spend'}
-                  </span>
-                ) : null}
-                {pacingStale ? (
-                  <span
-                    className="text-warning"
-                    data-testid="pacing-stale-chip"
-                    title={pacingStale.title}
-                  >
-                    {pacingStale.text}
-                  </span>
-                ) : null}
-              </span>
-            }
-            title="Flight pacing"
-          >
-            <FlightPacing
-              currency={currency}
-              model={flightPacing}
-              onSetFlight={() => onSectionChange('manage')}
-            />
-          </OptimizerPanel>
+          ) : null}
 
           <OptimizerPanel
             meta={
               <span className="text-xs text-muted-foreground">
-                within-ad-set creative wins · {resolvedRange.lookback}
+                hover a cycle for its metrics + actions
               </span>
             }
-            title="Angle to run next"
+            title={`${metric.costLabel} timeline`}
           >
             <DataState
               error={
                 <ChartError
-                  message="The creative angle standing could not load."
-                  onRetry={winratesQuery.refetch}
+                  message={`The ${metric.costLabel} timeline could not load.`}
+                  onRetry={cpaSeriesQuery.refetch}
                 />
               }
-              loading={<ChartSkeleton className="h-32" />}
-              status={chartStatus(winratesQuery)}
+              loading={<ChartSkeleton className="h-[300px]" />}
+              status={chartStatus(cpaSeriesQuery)}
             >
-              <AdsetAngleStanding currency={currency} rows={angleRows} />
+              <CpaHeroTimeline
+                eventsByTs={eventsByTs}
+                confidenceBand={latestRun?.confidence?.band}
+                currency={currency}
+                objective={portfolio.objective}
+                series={cpaSeriesInRange}
+                targetCpa={targetDisplay}
+              />
             </DataState>
           </OptimizerPanel>
-        </div>
 
-        {/* The two red-to-green ramps — the step funnel and the reallocation flow — wait
-            behind a disclosure: the news above already says where the cost comes from. */}
-        <details className="group" data-testid="portfolio-detail-more">
-          <summary className={TEXT_DISCLOSURE}>
-            <span className="group-open:hidden">Show detail</span>
-            <span className="hidden group-open:inline">Hide detail</span>
-          </summary>
-          <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <OptimizerPanel
+              meta={
+                <ConversionVolumeBadge
+                  confidence={latestRun?.confidence ?? null}
+                  resultLabel={resultWord}
+                />
+              }
+              title="Conversion volume"
+            >
+              <ConversionVolumePanel
+                confidence={latestRun?.confidence ?? null}
+                nameById={nameById}
+                resultLabel={resultWord}
+              />
+            </OptimizerPanel>
+
+            <OptimizerPanel
+              meta={
+                flightPacing.kind === 'ready' ? (
+                  <span className="text-xs text-muted-foreground">
+                    {flightPacing.source === 'engine' ? 'engine verdict' : 'from daily spend'}
+                  </span>
+                ) : null
+              }
+              title="Flight pacing"
+            >
+              <FlightPacing
+                currency={currency}
+                model={flightPacing}
+                onSetFlight={() => onSectionChange('manage')}
+              />
+            </OptimizerPanel>
+
             <OptimizerPanel
               meta={
                 <span className="text-xs text-muted-foreground">
-                  step conversion · {funnelMeta}
+                  within-ad-set creative wins · {resolvedRange.lookback}
                 </span>
               }
-              title="Conversion funnel"
+              title="Angle to run next"
             >
               <DataState
                 error={
                   <ChartError
-                    message="The conversion funnel could not load."
-                    onRetry={snapshotsQuery.refetch}
+                    message="The creative angle standing could not load."
+                    onRetry={winratesQuery.refetch}
                   />
                 }
                 loading={<ChartSkeleton className="h-32" />}
-                status={combinedChartStatus(snapshotsQuery, enrolledQuery)}
+                status={chartStatus(winratesQuery)}
               >
-                <StepFunnel objective={portfolio.objective} window={funnelWindow} />
+                <AdsetAngleStanding currency={currency} rows={angleRows} />
               </DataState>
-            </OptimizerPanel>
-            <OptimizerPanel
-              action={
-                canApplyReallocation ? (
-                  <ApplyReallocationDialog
-                    accountId={adAccountId}
-                    brandId={brandId}
-                    currency={currency ?? null}
-                    portfolioId={portfolio.id}
-                    runId={latestRunId}
-                  />
-                ) : null
-              }
-              bodyClassName="space-y-2"
-              title="Reallocation"
-            >
-              {/* Observe is where a suggestion-created portfolio silently lands. When
-              the engine has actually scored moves and observe is the only reason
-              none of them happened, that fact deserves the promotion control next
-              to it — not a buried explainer and a trip to Manage. */}
-              {isObserveWithMoves ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning/5 px-3 py-2">
-                  <p className="min-w-0 text-warning text-xs">
-                    Observe mode — the optimizer wants to move budget across{' '}
-                    {movedCount === 1 ? '1 ad set' : `${movedCount} ad sets`}, but it never writes
-                    in this mode.
-                  </p>
-                  <Button
-                    className="h-6 shrink-0 px-2 text-xs"
-                    disabled={update.isPending}
-                    onClick={() =>
-                      update.mutate({
-                        portfolio_id: portfolio.id,
-                        patch: { apply_mode: 'recommend' },
-                      })
-                    }
-                    size="xs"
-                    type="button"
-                    variant="secondary"
-                  >
-                    {update.isPending ? 'Switching…' : 'Switch to Recommend'}
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {applyModeExplainer(portfolio.apply_mode)}
-                </p>
-              )}
-              {update.isError ? (
-                <p className="text-xs text-destructive" role="status">
-                  Could not change the mode. Nothing on Meta was touched — try again, or set it from
-                  Manage.
-                </p>
-              ) : null}
-              {/* The move as a picture and a sentence first; the sortable table below stays
-                for anyone who wants the exact numbers per row. */}
-              <ReallocationStory
-                currency={currency}
-                defaultLookback={defaultStoryLookback(portfolio.lookback_window)}
-                items={items}
-                metric={metric}
-                nameById={adsetNameById}
-                snapshotById={snapshotById}
-                target={targetDisplay}
-                withdrawn={moves.line}
-                withdrawnNotes={moves.notes}
-              />
-              <details className="group">
-                <summary className="hit-area cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                  Exact figures per ad set
-                </summary>
-                <div className="pt-2">
-                  <ReallocationFlow
-                    budgetSource={portfolio.budget_source}
-                    currency={currency}
-                    items={items}
-                    nameById={adsetNameById}
-                    objective={portfolio.objective}
-                    snapshotById={snapshotById}
-                  />
-                </div>
-              </details>
-              {/* Held/approved budget approve+execute now lives in the Activity tab's unified
-                queue (it owns approval, the drain, and the receipts). This panel stays a
-                read view of the proposed reallocation. */}
             </OptimizerPanel>
           </div>
-        </details>
 
-        {selectedAdsetId ? (
-          <>
-            <OptimizerPanel
-              meta={
-                <span className="text-xs text-muted-foreground">
-                  {adsetNameById.get(selectedAdsetId) || selectedAdsetId}
-                </span>
-              }
-              title="Creatives"
-            >
-              <DataState
-                error={
-                  <ChartError
-                    message="This ad set's creatives could not load."
-                    onRetry={dailyTrendsQuery.refetch}
-                  />
+          {/* The two red-to-green ramps — the step funnel and the reallocation flow — wait
+              behind a disclosure: the news above already says where the cost comes from. */}
+          <details className="group" data-testid="portfolio-detail-more">
+            <summary className="cursor-pointer list-none text-muted-foreground text-xs hover:text-foreground">
+              <span className="group-open:hidden">Ver detalle</span>
+              <span className="hidden group-open:inline">Ocultar detalle</span>
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <OptimizerPanel
+                meta={
+                  <span className="text-xs text-muted-foreground">
+                    step conversion · {funnelMeta}
+                  </span>
                 }
-                loading={<ChartSkeleton className="h-40" />}
-                status={combinedChartStatus(dailyTrendsQuery, adsetAdsQuery)}
+                title="Conversion funnel"
               >
-                <AdSetTimeline
-                  ads={adsetAdsQuery.data}
-                  angles={adAnglesQuery.data}
+                <DataState
+                  error={
+                    <ChartError
+                      message="The conversion funnel could not load."
+                      onRetry={snapshotsQuery.refetch}
+                    />
+                  }
+                  loading={<ChartSkeleton className="h-32" />}
+                  status={combinedChartStatus(snapshotsQuery, enrolledQuery)}
+                >
+                  <StepFunnel objective={portfolio.objective} window={funnelWindow} />
+                </DataState>
+              </OptimizerPanel>
+              <OptimizerPanel
+                action={
+                  canApplyReallocation ? (
+                    <ApplyReallocationDialog
+                      accountId={adAccountId}
+                      brandId={brandId}
+                      currency={currency ?? null}
+                      portfolioId={portfolio.id}
+                      runId={latestRunId}
+                    />
+                  ) : null
+                }
+                bodyClassName="space-y-2"
+                title="Reallocation"
+              >
+                {/* Observe is where a suggestion-created portfolio silently lands. When
+                the engine has actually scored moves and observe is the only reason
+                none of them happened, that fact deserves the promotion control next
+                to it — not a buried explainer and a trip to Manage. */}
+                {isObserveWithMoves ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2">
+                    <p className="min-w-0 text-warning text-xs">
+                      Observe mode — the optimizer wants to move budget across{' '}
+                      {movedCount === 1 ? '1 ad set' : `${movedCount} ad sets`}, but it never writes
+                      in this mode.
+                    </p>
+                    <Button
+                      className="h-6 shrink-0 px-2 text-xs"
+                      disabled={update.isPending}
+                      onClick={() =>
+                        update.mutate({
+                          portfolio_id: portfolio.id,
+                          patch: { apply_mode: 'recommend' },
+                        })
+                      }
+                      size="xs"
+                      type="button"
+                      variant="secondary"
+                    >
+                      {update.isPending ? 'Switching…' : 'Switch to Recommend'}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {applyModeExplainer(portfolio.apply_mode)}
+                  </p>
+                )}
+                {update.isError ? (
+                  <p className="text-xs text-destructive" role="status">
+                    Could not change the mode. Nothing on Meta was touched — try again, or set it
+                    from Manage.
+                  </p>
+                ) : null}
+                {/* The move as a picture and a sentence first; the sortable table below stays
+                  for anyone who wants the exact numbers per row. */}
+                <ReallocationStory
                   currency={currency}
-                  metric={chartMetric}
-                  onMetricChange={onMetricChange}
-                  trends={dailyTrendsQuery.data}
+                  defaultLookback={defaultStoryLookback(portfolio.lookback_window)}
+                  items={items}
+                  metric={metric}
+                  nameById={adsetNameById}
+                  snapshotById={snapshotById}
+                  target={targetDisplay}
                 />
-              </DataState>
-            </OptimizerPanel>
-            <OptimizerPanel
-              meta={<span className="text-xs text-muted-foreground">ROAS vs break-even</span>}
-              title="Ad-set profitability"
-            >
-              <DataState
-                error={
-                  <ChartError
-                    message="Ad-set profitability could not load."
-                    onRetry={dailyTrendsQuery.refetch}
-                  />
+                <details className="group">
+                  <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                    Exact figures per ad set
+                  </summary>
+                  <div className="pt-2">
+                    <ReallocationFlow
+                      budgetSource={portfolio.budget_source}
+                      currency={currency}
+                      items={items}
+                      nameById={adsetNameById}
+                      objective={portfolio.objective}
+                      snapshotById={snapshotById}
+                    />
+                  </div>
+                </details>
+                {/* Held/approved budget approve+execute now lives in the Activity tab's unified
+                  queue (it owns approval, the drain, and the receipts). This panel stays a
+                  read view of the proposed reallocation. */}
+              </OptimizerPanel>
+            </div>
+          </details>
+
+          {selectedAdsetId ? (
+            <>
+              <OptimizerPanel
+                meta={
+                  <span className="text-xs text-muted-foreground">
+                    {adsetNameById.get(selectedAdsetId) || selectedAdsetId}
+                  </span>
                 }
-                loading={<ChartSkeleton className="h-24" />}
-                status={chartStatus(dailyTrendsQuery)}
+                title="Creatives"
               >
-                <RoasProfitLine points={adSetRoasSeries(dailyTrendsQuery.data)} />
-              </DataState>
-            </OptimizerPanel>
-          </>
-        ) : null}
-      </TabsContent>
+                <DataState
+                  error={
+                    <ChartError
+                      message="This ad set's creatives could not load."
+                      onRetry={dailyTrendsQuery.refetch}
+                    />
+                  }
+                  loading={<ChartSkeleton className="h-40" />}
+                  status={combinedChartStatus(dailyTrendsQuery, adsetAdsQuery)}
+                >
+                  <AdSetTimeline
+                    ads={adsetAdsQuery.data}
+                    angles={adAnglesQuery.data}
+                    currency={currency}
+                    metric={chartMetric}
+                    onMetricChange={onMetricChange}
+                    trends={dailyTrendsQuery.data}
+                  />
+                </DataState>
+              </OptimizerPanel>
+              <OptimizerPanel
+                meta={<span className="text-xs text-muted-foreground">ROAS vs break-even</span>}
+                title="Ad-set profitability"
+              >
+                <DataState
+                  error={
+                    <ChartError
+                      message="Ad-set profitability could not load."
+                      onRetry={dailyTrendsQuery.refetch}
+                    />
+                  }
+                  loading={<ChartSkeleton className="h-24" />}
+                  status={chartStatus(dailyTrendsQuery)}
+                >
+                  <RoasProfitLine points={adSetRoasSeries(dailyTrendsQuery.data)} />
+                </DataState>
+              </OptimizerPanel>
+            </>
+          ) : null}
+        </TabsContent>
 
-      <TabsContent value="manage" className="min-h-0 overflow-y-auto p-3">
-        <PortfolioManagePanel
-          adAccountId={adAccountId}
-          brandId={brandId}
-          currency={currency}
-          focusSetting={manageFocus}
-          onDone={() => onSectionChange('performance')}
-          onFocusSettingDone={clearManageFocus}
-          portfolio={portfolio}
-        />
-      </TabsContent>
-
-      <TabsContent value="activity" className="min-h-0 overflow-y-auto p-3">
-        {/* Asking is always available — it is the door that exists precisely BECAUSE the
-            cycle raised nothing today, so gating it behind pending work would close it
-            exactly when it is wanted. The server owns the floor (90s cooldown, four per
-            category per UTC day); these controls read it rather than guess. */}
-        <SuggestionAsk
-          error={ask.error instanceof Error ? ask.error.message : null}
-          gates={suggestionsQuery.data.gates}
-          onAsk={onAsk}
-          pending={asking}
-        />
-        {/* ONE list: every category the brief weighed, and the suggestions this person
-            asked for, with one CTA handler between them. An asked row whose plan names a
-            queue row focuses that row in the group below instead of duplicating it. */}
-        {readRows.length > 0 ? (
-          <DailyReadList
-            busyRowId={busyRowId}
-            currency={currency}
-            expandedRowId={expandedAskedRowId}
-            failure={buildFailure}
-            isWaiting={isReadRowWaiting}
-            onCta={onReadCta}
-            onDismiss={onReadDismiss}
-            renderExpansion={renderAskedExpansion}
-            rows={readRows}
-            source={heroView.source}
-          />
-        ) : null}
-        {/* The same unified queue the account-wide Actions tab renders, scoped to THIS
-            portfolio: budget moves + recommendations, approved and executed on Meta from
-            here. The group carries its own search + approve/execute toolbar.
-            pendingWorkCount comes from the LIST read, so a failed performance read (which
-            zeroes movedCount) can no longer hide a portfolio's own actionable work. */}
-        {pendingWorkCount(portfolio) > 0 ||
-        movedCount > 0 ||
-        askedRecIds.length > 0 ||
-        focusRowKey !== null ? (
-          <OptimizerActionsPortfolioGroup
+        <TabsContent value="manage" className="min-h-0 overflow-y-auto p-3">
+          <PortfolioManagePanel
             adAccountId={adAccountId}
-            askedRecommendationIds={askedRecIds}
             brandId={brandId}
-            focusRowKey={focusRowKey}
-            onFocusRowConsumed={() => setFocusRowKey(null)}
+            currency={currency}
+            focusSetting={manageFocus}
+            onDone={() => onSectionChange('performance')}
+            onFocusSettingDone={clearManageFocus}
             portfolio={portfolio}
           />
-        ) : (
-          <div className="border-border/60 border-t pt-3">
-            <p className="font-medium text-sm">No pending actions for this portfolio yet.</p>
-            <p className="text-muted-foreground text-xs">
-              Budget moves and recommendations that need your decision appear here.
-            </p>
-          </div>
-        )}
-      </TabsContent>
-    </Tabs>
+        </TabsContent>
+
+        <TabsContent value="activity" className="min-h-0 overflow-y-auto p-3">
+          {/* Asking is always available — it is the door that exists precisely BECAUSE the
+              cycle raised nothing today, so gating it behind pending work would close it
+              exactly when it is wanted. The server owns the floor (90s cooldown, four per
+              category per UTC day); these controls read it rather than guess. */}
+          <SuggestionAsk
+            error={ask.error instanceof Error ? ask.error.message : null}
+            gates={suggestionsQuery.data.gates}
+            onAsk={onAsk}
+            pending={asking}
+          />
+          {/* ONE list: every category the brief weighed, and the suggestions this person
+              asked for, with one CTA handler between them. An asked row whose plan names a
+              queue row focuses that row in the group below instead of duplicating it. */}
+          {readRows.length > 0 ? (
+            <DailyReadList
+              busyRowId={busyRowId}
+              currency={currency}
+              expandedRowId={expandedAskedRowId}
+              failure={buildFailure}
+              isWaiting={isReadRowWaiting}
+              onCta={onReadCta}
+              onDismiss={onReadDismiss}
+              renderExpansion={renderAskedExpansion}
+              rows={readRows}
+              source={heroView.source}
+            />
+          ) : null}
+          {/* The same unified queue the account-wide Actions tab renders, scoped to THIS
+              portfolio: budget moves + recommendations, approved and executed on Meta from
+              here. The group carries its own search + approve/execute toolbar.
+              pendingWorkCount comes from the LIST read, so a failed performance read (which
+              zeroes movedCount) can no longer hide a portfolio's own actionable work. */}
+          {pendingWorkCount(portfolio) > 0 ||
+          movedCount > 0 ||
+          askedRecIds.length > 0 ||
+          focusRowKey !== null ? (
+            <OptimizerActionsPortfolioGroup
+              adAccountId={adAccountId}
+              askedRecommendationIds={askedRecIds}
+              brandId={brandId}
+              focusRowKey={focusRowKey}
+              onFocusRowConsumed={() => setFocusRowKey(null)}
+              portfolio={portfolio}
+            />
+          ) : (
+            <Card className="border-dashed bg-muted/10">
+              <CardHeader>
+                <CardTitle className="text-sm">
+                  No pending actions for this portfolio yet.
+                </CardTitle>
+                <CardDescription>
+                  Budget moves and recommendations that need your decision appear here.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

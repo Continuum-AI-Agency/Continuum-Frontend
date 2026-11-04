@@ -2,7 +2,6 @@
 
 import {
   BookIcon,
-  ChevronDownIcon,
   CodeIcon,
   EyeIcon,
   EyeOffIcon,
@@ -17,11 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { useToast } from '@/components/ui/ToastProvider';
-import {
-  acknowledgeReportDelivery,
-  type ReportDeliveryKind,
-  type ReportDeliveryStatus,
-} from '@/lib/jaina/reportDelivery';
+import { http } from '@/lib/api/http';
 import type { CheckpointReportV2, ExecutionObjective } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { answerLanguage } from '../answerLanguage';
@@ -30,7 +25,6 @@ import { BlockRenderer } from '../blocks/BlockRenderer';
 import { countBlockCitations } from '../blocks/citations';
 import { EntityNamesProvider, entityNamesOf } from '../blocks/entityNames';
 import { MediaMapProvider } from '../blocks/mediaText';
-import { JAINA_LEAD, JAINA_MODULE_GAP } from '../blocks/modules';
 import { narrativeThreeOf } from '../blocks/narrativeShape';
 import { JainaProse } from '../blocks/prose';
 import { normalizeJainaMarkdownTables } from '../jainaUtils';
@@ -51,7 +45,6 @@ import {
   TemplateJustification,
 } from '../templates/TemplateBlock';
 import {
-  type AnswerStratum,
   JainaJustificationSection,
   partitionReportBlocks,
   SectionLabel,
@@ -70,30 +63,6 @@ const OBJECTIVE_STATUS_STYLE: Record<ExecutionObjective['status'], string> = {
   pending: 'bg-muted text-muted-foreground',
 };
 
-type StratumRun = { stratum: AnswerStratum; blocks: CheckpointReportV2['blocks'] };
-
-/**
- * The answer's blocks as runs of one stratum, in the Backend's order — nothing moves. A run
- * is what a stratum label sits over, and a run of two or more WHY blocks (a reading beside an
- * insight list) is what sits side by side on a wide answer.
- */
-function runsByStratum(blocks: CheckpointReportV2['blocks']): StratumRun[] {
-  const runs: StratumRun[] = [];
-  for (const block of blocks) {
-    const stratum = stratumOfBlock(block);
-    const last = runs[runs.length - 1];
-    if (last && last.stratum === stratum) last.blocks.push(block);
-    else runs.push({ stratum, blocks: [block] });
-  }
-  return runs;
-}
-
-// A quiet disclosure row: the label and a chevron, no fill and no border, so the answer's own
-// modules stay the only shapes on the page.
-const DISCLOSURE_SUMMARY_CLASS =
-  'inline-flex cursor-pointer list-none items-center gap-1 rounded-sm py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden';
-const DISCLOSURE_CHEVRON_CLASS = 'size-3.5 shrink-0 transition-transform group-open:rotate-180';
-
 // Supplementary report context (reasoning, objectives, sources). These ride along
 // in every persisted report but were previously dropped at the schema; surfacing
 // them keeps a thin/degraded report from looking empty.
@@ -107,12 +76,11 @@ function ReportSupplementaryDetails({ report }: { report: CheckpointReportV2 }) 
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="space-y-3 border-t border-border/40 pt-3">
       {objectives.length > 0 ? (
-        <details className="group">
-          <summary className={DISCLOSURE_SUMMARY_CLASS}>
+        <details className="group rounded-lg border border-border/50 bg-muted/20 px-3 py-2">
+          <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground">
             Execution objectives ({objectives.length})
-            <ChevronDownIcon aria-hidden="true" className={DISCLOSURE_CHEVRON_CLASS} />
           </summary>
           <ul className="mt-2 space-y-1.5">
             {objectives.map((objective) => (
@@ -135,10 +103,9 @@ function ReportSupplementaryDetails({ report }: { report: CheckpointReportV2 }) 
       ) : null}
 
       {reasoning.length > 0 ? (
-        <details className="group">
-          <summary className={DISCLOSURE_SUMMARY_CLASS}>
+        <details className="group rounded-lg border border-border/50 bg-muted/20 px-3 py-2">
+          <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground">
             Analysis
-            <ChevronDownIcon aria-hidden="true" className={DISCLOSURE_CHEVRON_CLASS} />
           </summary>
           <SafeMarkdown
             content={reasoning}
@@ -229,8 +196,15 @@ export function JainaReportV2({
   // Names, never ids: every entity the report's own blocks put a name to, for the titles.
   const entityNames = useMemo(() => entityNamesOf(report.blocks), [report.blocks]);
   const acknowledgeDelivery = useCallback(
-    async (kind: ReportDeliveryKind, status: ReportDeliveryStatus) => {
-      await acknowledgeReportDelivery(runId, kind, status);
+    async (kind: 'live_render' | 'hydration_replay' | 'pdf', status: 'success' | 'fallback') => {
+      if (!runId) return;
+      await http
+        .request({
+          path: `/api/agents/jaina/chat/runs/${encodeURIComponent(runId)}/delivery`,
+          method: 'POST',
+          body: { kind, status, report_id: `${runId}:checkpoint_report` },
+        })
+        .catch(() => undefined);
     },
     [runId],
   );
@@ -325,12 +299,9 @@ export function JainaReportV2({
     }
   }, [report, show, visibleBlocks]);
 
-  // An answer is modules separated by space: no card around it, no rule between its parts.
-  // The section is the container the modules query, so the same answer lays its reading out
-  // side by side in a wide chat and stacks it in a 390px panel.
   const content = (
-    <section className="@container mt-4 flex flex-col gap-4">
-      <div className={cn('flex flex-col', JAINA_MODULE_GAP)}>
+    <section className="mt-4 space-y-4">
+      <div className="space-y-4">
         {citationCount > 0 ? (
           <div className="flex items-center">
             <Badge
@@ -360,7 +331,7 @@ export function JainaReportV2({
           <div data-report-part="sentence">
             <JainaProse
               content={normalizeJainaMarkdownTables(report.executive_summary)}
-              className={cn(JAINA_ANSWER_PROSE, JAINA_LEAD)}
+              className={JAINA_ANSWER_PROSE}
               mode={isStreaming ? 'streaming' : 'static'}
             />
           </div>
@@ -368,7 +339,7 @@ export function JainaReportV2({
 
         {/* The rest of the answer — the reading, the moves — set as part of it. */}
         {sections.answer.length > 0 ? (
-          <div data-report-section="answer" className={cn('flex flex-col', JAINA_MODULE_GAP)}>
+          <div data-report-section="answer" className="space-y-4">
             {/* A templated answer puts its sentence and chart here and its steps under the
              *  justification below — the same answer/justification split as every block.
              *
@@ -377,25 +348,18 @@ export function JainaReportV2({
              *  when the stratum changes, never a block moved to sit under one. The J2 card's
              *  own parts (the window line, the tiles, a three-box narrative) label themselves
              *  and take none: see `stratumOfBlock`. */}
-            {runsByStratum(sections.answer).map(({ stratum, blocks }) => {
-              const rendered = blocks.map((block) =>
-                isAnswerTemplateBlock(block) ? (
-                  <TemplateExecutive key={block.block_id} block={block} />
-                ) : (
-                  <BlockRenderer key={block.block_id} block={block} isStreaming={isStreaming} />
-                ),
-              );
+            {sections.answer.map((block, index) => {
+              const stratum = stratumOfBlock(block);
+              const previous = index > 0 ? stratumOfBlock(sections.answer[index - 1]) : null;
               return (
-                <Fragment key={blocks[0].block_id}>
-                  {stratum !== 'answer' ? (
+                <Fragment key={block.block_id}>
+                  {stratum !== 'answer' && stratum !== previous ? (
                     <SectionLabel stratum={stratum} language={language} />
                   ) : null}
-                  {stratum === 'why' && blocks.length > 1 ? (
-                    <div className="grid gap-3 @3xl:grid-cols-2" data-report-run="why">
-                      {rendered}
-                    </div>
+                  {isAnswerTemplateBlock(block) ? (
+                    <TemplateExecutive block={block} />
                   ) : (
-                    rendered
+                    <BlockRenderer block={block} isStreaming={isStreaming} />
                   )}
                 </Fragment>
               );
@@ -425,9 +389,9 @@ export function JainaReportV2({
         {!isStreaming && orderedBlocks.length > 0 ? (
           <fieldset
             aria-label="Report modules"
-            className="flex flex-wrap items-center gap-2 border-0 p-0"
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-border/50 bg-muted/20 p-2"
           >
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">
+            <legend className="px-1 text-xs font-medium text-muted-foreground">
               Report modules
             </legend>
             {orderedBlocks.map((block) => {
@@ -453,7 +417,7 @@ export function JainaReportV2({
         {!isStreaming ? <ReportSupplementaryDetails report={report} /> : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
         <span className="text-xs text-muted-foreground">
           Export the visible modules as a PDF or a self-contained HTML file.
         </span>

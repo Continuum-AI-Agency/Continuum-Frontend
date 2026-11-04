@@ -1,4 +1,3 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 
 export const FORGE_STALE_MS = {
@@ -6,17 +5,6 @@ export const FORGE_STALE_MS = {
   lists: 5 * 60_000,
   contract: 30 * 60_000,
 } as const;
-
-// A source version and a revision never change, so their layer views cannot go stale.
-const VERSION_VIEWS = new Set(['layer-inventory', 'layer-scene', 'layer-preview']);
-
-/** Refetch the brand's Forge reads after a change — all but the per-version layer views. */
-export function invalidateForgeBrand(queryClient: QueryClient, brandId: string) {
-  return queryClient.invalidateQueries({
-    queryKey: forgeQueryKeys.brand(brandId),
-    predicate: (query) => !VERSION_VIEWS.has(String(query.queryKey[2])),
-  });
-}
 
 export const forgeQueryKeys = {
   all: ['forge'] as const,
@@ -27,8 +15,6 @@ export const forgeQueryKeys = {
   templateSources: (brandId: string) => ['forge', brandId, 'template-sources'] as const,
   templateVariables: (brandId: string, assetId: string, versionId: string) =>
     ['forge', brandId, 'template-variables', assetId, versionId] as const,
-  colourFields: (brandId: string, assetId: string, templateKey: string) =>
-    ['forge', brandId, 'colour-fields', assetId, templateKey] as const,
   templateFonts: (brandId: string, assetId: string, versionId: string) =>
     ['forge', brandId, 'template-fonts', assetId, versionId] as const,
   layerInventory: (brandId: string, assetId: string, versionId: string) =>
@@ -111,16 +97,6 @@ export const forgeQueryKeys = {
     ['forge', brandId, 'library-state', assetIds.join(',')] as const,
   mediaAsset: (brandId: string, assetId: string) =>
     ['forge', brandId, 'media-assets', assetId] as const,
-  /** A Blender template as the editor reads it: fields, outputs, the version a render pins. */
-  sceneTemplate: (brandId: string, assetId: string) =>
-    ['forge', brandId, 'scene-template', assetId] as const,
-  /** One draft of one output with one set of values; `request` is part of the key. */
-  scenePreview: (brandId: string, assetId: string, request: unknown) =>
-    ['forge', brandId, 'scene-preview', assetId, request] as const,
-  sceneRenders: (brandId: string, assetId: string) =>
-    ['forge', brandId, 'scene-renders', assetId] as const,
-  sceneRender: (brandId: string, assetId: string, jobId: string) =>
-    ['forge', brandId, 'scene-renders', assetId, jobId] as const,
 } as const;
 
 /** Everything this brand may render, from every binding, as one list. The Forge page reads it on

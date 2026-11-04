@@ -1,5 +1,3 @@
-import type { RuleActionLog, RuleActionLogPagination } from '@continuum/contracts';
-
 export type ActionStatus = 'APPROVED' | 'FAILED' | 'PENDING' | 'SUCCESS' | 'EXECUTED' | 'REJECTED';
 
 export type ActionType =
@@ -41,13 +39,36 @@ export interface CreativeSwitchExternalPayload {
   maintenance_file?: string;
 }
 
-/** One action log row, as validated at the edge boundary (`@continuum/contracts`). */
-export type ActionLog = RuleActionLog;
+export interface ActionLog {
+  id: string;
+  brandId: string;
+  metaAccountId: string;
+  metaCampaignId?: string | null;
+  metaAdsetId?: string | null;
+  metaAdId?: string | null;
+  actionType: ActionType;
+  status: ActionStatus;
+  scopeType: ScopeType;
+  scopeId: string;
+  occurredAt: string; // ISO 8601
+  actionPayload: Record<string, unknown>;
+  paramsChanged: Record<string, unknown>;
+  result: Record<string, unknown>;
+  decisionNote: string | null;
+  error: string | null;
+}
 
-export type ActionLogResponse = {
+export interface ActionLogResponse {
   data: ActionLog[];
-  pagination: RuleActionLogPagination;
-};
+  pagination: {
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
 
 export interface ActionLogFilters {
   metaAccountId?: string;

@@ -101,8 +101,6 @@ export const blockCategorySchema = z.enum([
   'data_table',
   'insight_list',
   'comparison',
-  // How to do something, in order: each step with its place and what it should change.
-  'steps',
   // The four the reference methodology requires and this contract lacked:
   'data_scope',
   'actions',
@@ -132,7 +130,6 @@ const SECTION_OF_BLOCK_CATEGORY: Record<BlockCategory, JainaReportSection> = {
   metric_grid: 'answer',
   narrative: 'answer',
   insight_list: 'answer',
-  steps: 'answer',
   actions: 'answer',
   chart: 'justification',
   survey: 'justification',
@@ -143,20 +140,6 @@ const SECTION_OF_BLOCK_CATEGORY: Record<BlockCategory, JainaReportSection> = {
 
 export function sectionOfBlockCategory(category: BlockCategory): JainaReportSection {
   return SECTION_OF_BLOCK_CATEGORY[category];
-}
-
-/**
- * The section ONE block renders in: the answer when it carries the format the ask requested
- * (`answer_format` — "dame una tabla", "compáralas", "en un gráfico": the table is the answer,
- * not evidence folded under it), else its category's section. An unknown category is evidence.
- */
-export function sectionOfBlock(block: {
-  category: string;
-  answer_format?: boolean;
-}): JainaReportSection {
-  if (block.answer_format === true) return 'answer';
-  const parsed = blockCategorySchema.safeParse(block.category);
-  return parsed.success ? sectionOfBlockCategory(parsed.data) : 'justification';
 }
 
 /**
@@ -171,7 +154,6 @@ export const J2_BLOCK_ORDER: ReadonlyArray<BlockCategory> = [
   'metric_grid',
   'narrative',
   'insight_list',
-  'steps',
   'actions',
   'goal_pacing',
   'comparison',
@@ -189,27 +171,16 @@ export const j2RankOf = (category: string): number =>
   J2_RANK.get(category as BlockCategory) ?? J2_BLOCK_ORDER.length;
 
 /**
- * The block that IS the format the ask requested sits right after the frame (and a templated
- * answer): the requested format comes right after the one-sentence answer, ahead of the tiles,
- * the justification and every other block.
- */
-const ANSWER_FORMAT_RANK = (J2_RANK.get('answer_template') ?? 1) + 0.5;
-
-const blockRankOf = (block: { category: string; answer_format?: boolean }): number =>
-  block.answer_format === true ? ANSWER_FORMAT_RANK : j2RankOf(block.category);
-
-/**
  * The blocks in J2 order. A stable sort by category rank only: nothing is added, dropped
- * or rewritten, and blocks of one category keep the order they came in. A block marked
- * `answer_format` ranks right after the frame. Returns the SAME array when it is already in
- * order, so a caller can tell whether anything moved.
+ * or rewritten, and blocks of one category keep the order they came in. Returns the SAME
+ * array when it is already in order, so a caller can tell whether anything moved.
  */
-export function withJ2BlockOrder<B extends { category: string; answer_format?: boolean }>(
+export function withJ2BlockOrder<B extends { category: string }>(
   blocks: ReadonlyArray<B>,
 ): ReadonlyArray<B> {
   const sorted = blocks
     .map((block, index) => ({ block, index }))
-    .sort((a, b) => blockRankOf(a.block) - blockRankOf(b.block) || a.index - b.index)
+    .sort((a, b) => j2RankOf(a.block.category) - j2RankOf(b.block.category) || a.index - b.index)
     .map((entry) => entry.block);
   return sorted.every((block, index) => block === blocks[index]) ? blocks : sorted;
 }
@@ -262,13 +233,6 @@ export const blockBaseSchema = z.object({
    * block a reader would otherwise have had.
    */
   grounding: z.array(groundingViolationSchema).nullable().default(null),
-  /**
-   * True on the ONE block that carries the format the ask requested — the list, the steps,
-   * the table, the comparison or the chart. Set by the Backend, never by a model; absent on
-   * every other block and on every report written before 2026-10-13. The renderer shows it in
-   * the answer, right under the sentence (`sectionOfBlock`), whatever its category.
-   */
-  answer_format: z.boolean().optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -606,91 +570,6 @@ export function parseProseMarks(text: string): ProseSegment[] {
 export const stripProseMarks = (text: string): string => text.replace(proseMarkPattern(), '$2');
 
 // ---------------------------------------------------------------------------
-// Recommendation basis — what a recommendation is expected to do and how sure the turn is.
-//
-// Ramiro's criterion makes `impact` and `confidence` mandatory on every recommendation
-// (jaina-criteria.json, justification_required), and the judge found impact missing in 7 of
-// 12 answers and confidence in 9 of 12 (PP-L4-impact-and-confidence-missing-in-most-
-// recommendations): prose was the only carrier, and prose says what the model felt like
-// saying. These slots are filled BY CODE from the figures the turn read
-// (`recommendationBasis.ts` on the Backend) — never typed by a model.
-// ---------------------------------------------------------------------------
-
-export const moveDirectionSchema = z.enum(['up', 'down', 'flat']);
-export type MoveDirection = z.infer<typeof moveDirectionSchema>;
-
-/** What the move is expected to do: a figure when the turn can compute one, else a direction. */
-export const expectedImpactSchema = z.object({
-  /** The result or cost the move acts on, in the answer's words ("conversations", "spend"). */
-  metric: z.string().min(1),
-  direction: moveDirectionSchema.nullable().default(null),
-  /** "≈ +42 conversations (+1,200 MXN at 28.57 MXN per conversation)"; null when only a direction is known. */
-  figure: z.string().nullable().default(null),
-  /** How the figure was derived, in words — the reader can check it. */
-  basis: z.string().min(1),
-});
-export type ExpectedImpact = z.infer<typeof expectedImpactSchema>;
-
-export const confidenceLevelSchema = z.enum(['low', 'medium', 'high']);
-export type ConfidenceLevel = z.infer<typeof confidenceLevelSchema>;
-
-/** How sure the turn is: the sample the figure rests on and the window it was read over. */
-export const recommendationConfidenceSchema = z.object({
-  level: confidenceLevelSchema,
-  /** "31 conversations on 1,120 MXN" — the sample behind the figure. */
-  sample: z.string().min(1),
-  /** The window the sample covers, as the report labels it. */
-  window: z.string().min(1),
-  /** Why this level, in words. */
-  basis: z.string().min(1),
-});
-export type RecommendationConfidence = z.infer<typeof recommendationConfidenceSchema>;
-
-/**
- * The gated tool that performs the recommended move, with the input the approval gate shows.
- * Set only when a registered gated tool backs the move on the entity the row resolved to; the
- * Frontend renders it as the action button, which submits through the approval gate — never
- * an ungated write (PP-L4-no-action-button-or-what-to-watch-in-12-of-12).
- */
-export const actionExecuteSchema = z.object({
-  tool: z.string().min(1),
-  input: z.record(z.string(), z.unknown()),
-});
-export type ActionExecute = z.infer<typeof actionExecuteSchema>;
-
-// ---------------------------------------------------------------------------
-// What to watch — the closing slot Ramiro's criterion asks for (format.ending). Filled by
-// code from the signals the turn already has: a tile read `peor` or marked risk/watch, an
-// insight marked risk/watch, the evidence metric behind a P1 move, a risk/watch mark in the
-// executive sentence (`whatToWatch.ts` on the Backend).
-// ---------------------------------------------------------------------------
-
-export const WATCH_SOURCES = ['metric_grid', 'insight_list', 'actions', 'prose_mark'] as const;
-export const watchSourceSchema = z.enum(WATCH_SOURCES);
-
-export const watchItemSchema = z.object({
-  /** The metric or signal to watch, as the report labels it. */
-  label: z.string().min(1),
-  /** Its figure as the report shows it; null when the signal carries none. */
-  figure: z.string().nullable().default(null),
-  direction: moveDirectionSchema.nullable().default(null),
-  severity: z.enum(['watch', 'risk', 'neutral']).default('watch'),
-  entity: z
-    .object({ id: z.string().nullable(), name: z.string().min(1), level: z.string().nullable() })
-    .nullable()
-    .default(null),
-  /** Why it is on the list, in the answer's language. */
-  why: z.string().min(1),
-  source: watchSourceSchema,
-});
-export type WatchItem = z.infer<typeof watchItemSchema>;
-export const whatToWatchSchema = z.array(watchItemSchema);
-export type WhatToWatch = z.infer<typeof whatToWatchSchema>;
-
-/** The block id the Backend renders the slot under (an `insight_list`, the card's last block). */
-export const WHAT_TO_WATCH_BLOCK_ID = 'what_to_watch';
-
-// ---------------------------------------------------------------------------
 // Insight list block
 // ---------------------------------------------------------------------------
 
@@ -708,9 +587,6 @@ export const insightListItemSchema = z.object({
   priority: z.string().default('now'),
   cite_ids: z.array(z.string()).default([]),
   evidence_refs: z.array(z.string().min(1)).optional(),
-  /** Filled by code for a `recommendation` / `action` item (`recommendationBasis.ts`); null otherwise. */
-  expected_impact: expectedImpactSchema.nullable().default(null),
-  confidence: recommendationConfidenceSchema.nullable().default(null),
 });
 export type InsightListItem = z.infer<typeof insightListItemSchema>;
 
@@ -740,84 +616,18 @@ export const comparisonPairSchema = z.object({
   change_direction: z.enum(['up', 'down', 'flat']).nullable().default(null),
   severity: z.enum(['positive', 'neutral', 'watch', 'risk']).default('neutral'),
   cite_ids: z.array(z.string()).default([]),
-  /**
-   * The ISO currency of `before` / `after` / `delta` when the pair is money ("MXN"); the
-   * renderer prints them through `formatMoney`. Absent on a pair stored before 2026-10-13.
-   */
-  currency: z.string().nullable().optional(),
-  /** `after − before` in the pair's own unit, computed by code; absent when not computed. */
-  delta: z.number().nullable().optional(),
 });
 export type ComparisonPair = z.infer<typeof comparisonPairSchema>;
 
-/**
- * One side of a comparison: what the reader is told it is ("CAÑADAS // MENSAJES", "Semana
- * anterior"), and what it was read on — a window, an entity, or both. Side A is `before`,
- * side B is `after` in every pair.
- */
-export const comparisonSideSchema = z.object({
-  label: z.string().min(1),
-  window: z.string().nullable().default(null),
-  entity: z.string().nullable().default(null),
-});
-export type ComparisonSide = z.infer<typeof comparisonSideSchema>;
-
 export const comparisonBlockSchema = blockBaseSchema.extend({
   category: z.literal('comparison'),
-  /** Side A's label (the window case: the earlier period). Kept for every stored report. */
   before_label: z.string(),
-  /** Side B's label (the window case: the later period). */
   after_label: z.string(),
   baseline_label: z.string().nullable().default(null),
   pairs: z.array(comparisonPairSchema).min(1),
   citations: z.array(citationSchema).default([]),
-  /**
-   * The two sides named, for a comparison of two entities (or one entity on two windows):
-   * each side's label, window and entity. Absent on a before/after comparison stored before
-   * 2026-10-13 — the renderer falls back to `before_label` / `after_label`.
-   */
-  side_a: comparisonSideSchema.optional(),
-  side_b: comparisonSideSchema.optional(),
 });
 export type ComparisonBlock = z.infer<typeof comparisonBlockSchema>;
-
-// ---------------------------------------------------------------------------
-// Steps block — how to do something, in order (Ramiro, 2026-10-13: "cuando le pregunto cómo
-// aprovechar una oportunidad, no me da pasos"). Each step is one action, the place it is done
-// (an Ads Manager location or a Continuum surface), what it should change, and the figure it
-// stands on when it stands on one.
-// ---------------------------------------------------------------------------
-
-/** The figure a step stands on, with its currency when it is money (printed via `formatMoney`). */
-export const stepFigureSchema = z.object({
-  label: z.string().min(1),
-  value: z.union([z.number(), z.string()]),
-  unit: z.string().nullable().default(null),
-  currency: z.string().nullable().default(null),
-  format: z.enum(['number', 'currency', 'percent', 'multiplier']).default('number'),
-  percent_basis: percentBasisSchema.nullable().default(null),
-});
-export type StepFigure = z.infer<typeof stepFigureSchema>;
-
-export const stepItemSchema = z.object({
-  /** The move, in the imperative, naming the entity it is on. */
-  action: z.string().min(1),
-  /** Where it is done: "Ads Manager → Conjuntos de anuncios → Presupuesto", "Continuum → Optimizer". */
-  where: z.string().min(1),
-  /** What doing it should change, naming the metric and the direction. */
-  expected_effect: z.string().min(1),
-  figure: stepFigureSchema.nullable().default(null),
-  cite_ids: z.array(z.string()).default([]),
-});
-export type StepItem = z.infer<typeof stepItemSchema>;
-
-export const stepsBlockSchema = blockBaseSchema.extend({
-  category: z.literal('steps'),
-  /** In the order they are done. */
-  items: z.array(stepItemSchema).min(1),
-  citations: z.array(citationSchema).default([]),
-});
-export type StepsBlock = z.infer<typeof stepsBlockSchema>;
 
 // ---------------------------------------------------------------------------
 // V2 discriminated union
@@ -891,11 +701,6 @@ export const actionRowSchema = z.object({
   sizing: z.string().nullable().default(null),
   evidence: actionEvidenceSchema,
   cite_ids: z.array(z.string()).default([]),
-  /** Filled by code from the entity's own figures (`recommendationBasis.ts`); null when it could not be. */
-  expected_impact: expectedImpactSchema.nullable().default(null),
-  confidence: recommendationConfidenceSchema.nullable().default(null),
-  /** The gated tool behind the move, when one backs it; the Frontend's action button. */
-  execute: actionExecuteSchema.nullable().default(null),
 });
 export type ActionRow = z.infer<typeof actionRowSchema>;
 
@@ -962,7 +767,6 @@ const checkpointBlockV2UnionSchema = z.discriminatedUnion('category', [
   dataTableBlockBaseSchema,
   insightListBlockSchema,
   comparisonBlockSchema,
-  stepsBlockSchema,
   dataScopeBlockSchema,
   actionsBlockSchema,
   goalPacingBlockSchema,
@@ -1415,11 +1219,7 @@ export type GroundingOptions = {
   figures?: ReadonlyArray<number>;
 };
 
-/**
- * A piece of prose a block carries. `proposes` marks text that IS a move (a step's action):
- * every percentage in it is the size of that move, computed by the proposal, never read.
- */
-type ClaimSource = { text: string; citeIds: ReadonlyArray<string> | null; proposes?: boolean };
+type ClaimSource = { text: string; citeIds: ReadonlyArray<string> | null };
 
 const stringOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -1632,18 +1432,6 @@ export const cellsOfBlocks = (blocks: readonly unknown[]): BlockCell[] => {
               format: formatOf(rec.format, 'number'),
             });
           }
-        });
-        break;
-      case 'steps':
-        looseArray(block.items).forEach((item, i) => {
-          const figure = looseRecord(looseRecord(item).figure);
-          if (figure.value === undefined || figure.value === null) return;
-          out.push({
-            value: figure.value,
-            where: `${id}.items[${i}].figure.value`,
-            label: typeof figure.label === 'string' ? figure.label : 'figure',
-            format: formatOf(figure.format, 'number'),
-          });
         });
         break;
       case 'actions':
@@ -2076,15 +1864,7 @@ const COMPUTED_PROSE_FIGURES: ReadonlyArray<RegExp> = [
     'giu',
   ),
   new RegExp(String.raw`\b(?:${THRESHOLD_COMPARATORS})\s+${MONEY_AMOUNT}`, 'giu'),
-  // A lookalike's size is a setting chosen, never a read: "lookalike 1%", "similar al 1%".
-  new RegExp(
-    String.raw`\b(?:lookalikes?|similar(?:es)?|parecid[oa]s?)\s+(?:al?\s+|del?\s+|of\s+)?${PERCENT}`,
-    'giu',
-  ),
 ];
-
-/** In a sentence that IS a move (a step's action), a percentage is the move's size. */
-const PROPOSED_PERCENT = new RegExp(PERCENT, 'gu');
 
 /**
  * Whether every figure a sentence states — with the entities it names and the numbers it
@@ -2096,10 +1876,8 @@ const proseFiguresAreMeasured = (
   sentence: string,
   entities: ReadonlyArray<ReportEntity>,
   sorted: ReadonlyArray<number>,
-  proposes = false,
 ): boolean => {
-  const masks = proposes ? [...COMPUTED_PROSE_FIGURES, PROPOSED_PERCENT] : COMPUTED_PROSE_FIGURES;
-  const stated = masks.reduce(
+  const stated = COMPUTED_PROSE_FIGURES.reduce(
     (text, pattern) => text.replace(pattern, ' '),
     claimableText(sentence, entities),
   );
@@ -2131,11 +1909,6 @@ const claimSourcesOf = (block: Record<string, unknown>): ClaimSource[] => {
         text: stringOf(row.action),
         citeIds: citeIdsOf(row.cite_ids),
       }));
-    case 'steps':
-      return recordsOf(block.items).flatMap((item) => [
-        { text: stringOf(item.action), citeIds: citeIdsOf(item.cite_ids), proposes: true },
-        { text: stringOf(item.expected_effect), citeIds: citeIdsOf(item.cite_ids) },
-      ]);
     default:
       return [];
   }
@@ -2172,10 +1945,7 @@ export const groundingViolationsOf = (
   for (const source of claimSourcesOf(block)) {
     for (const claim of classifyClaims(source.text, { entities })) {
       if (claim.kind === 'figure') {
-        if (
-          sorted !== null &&
-          !proseFiguresAreMeasured(claim.span, entities, sorted, source.proposes === true)
-        ) {
+        if (sorted !== null && !proseFiguresAreMeasured(claim.span, entities, sorted)) {
           report({ kind: 'figure', span: claim.span, reason: 'claim_without_source' });
         }
         continue;

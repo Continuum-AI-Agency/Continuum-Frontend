@@ -21,7 +21,6 @@ import {
   saveHomeObjectivesAction,
 } from '@/app/(post-auth)/dashboard/actions';
 import { DeltaBadge } from '@/components/shared/DeltaBadge';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast-imperative';
 import { type SnapshotAccountRef, summableRollups } from '@/lib/organic/brandOrganicSnapshot';
@@ -45,7 +44,7 @@ type Props = {
   profileRows: HomeProfileRow[];
 };
 
-export function ModuleCard({
+function ModuleCard({
   title,
   accent,
   href,
@@ -70,7 +69,7 @@ export function ModuleCard({
         <h2 className="text-sm font-semibold">{title}</h2>
         <Link
           href={href}
-          className="hit-area inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
         >
           Open <ArrowUpRight className="size-3" />
         </Link>
@@ -105,21 +104,11 @@ function Bars({ rows }: { rows: { name: string; value: number; label: string }[]
   );
 }
 
-/** A block with nothing to show. With `onRetry` it is a block whose READ failed: an alert that
- *  says so and offers the read again, never quiet grey text that reads like an empty week. */
-function Unavailable({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) {
-  if (!onRetry) return <p className="text-xs text-muted-foreground">{children}</p>;
-  return (
-    <p className="text-destructive-ink text-xs" role="alert">
-      {children}{' '}
-      <Button className="h-5 px-1 text-xs" onClick={onRetry} size="sm" type="button" variant="link">
-        Retry
-      </Button>
-    </p>
-  );
+function Unavailable({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
-export function CreativeSlot({
+function CreativeSlot({
   tone,
   row,
   image,
@@ -135,17 +124,14 @@ export function CreativeSlot({
       <span
         className={cn(
           'text-2xs font-semibold uppercase tracking-wide',
-          tone === 'best' ? 'text-success-ink' : 'text-destructive-ink',
+          tone === 'best' ? 'text-success' : 'text-destructive',
         )}
       >
         {tone === 'best' ? 'Best' : 'Worst'}
       </span>
       {row ? (
         <>
-          {/* The value has its own line under the image, never a badge on it: an image under
-           *  text is what the geometry audit reads as an overlap, and the line is readable at any
-           *  width. */}
-          <div className="aspect-square w-full overflow-hidden rounded-md bg-muted">
+          <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
             {image ? (
               // biome-ignore lint/performance/noImgElement: Meta CDN URLs expire and are not in next/image remotePatterns.
               <img src={image} alt={row.name} className="size-full object-cover" loading="lazy" />
@@ -154,12 +140,12 @@ export function CreativeSlot({
                 <ImageOff className="size-5" />
               </span>
             )}
-          </div>
-          <span className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="min-w-0 truncate" title={row.name}>
-              {row.name}
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-background/90 px-1.5 py-0.5 font-mono text-2xs tabular-nums">
+              {valueLabel}
             </span>
-            <span className="shrink-0 font-mono tabular-nums">{valueLabel}</span>
+          </div>
+          <span className="truncate text-xs" title={row.name}>
+            {row.name}
           </span>
         </>
       ) : (
@@ -184,10 +170,7 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
   const currencies = new Set(scopedAccounts.map((account) => account.currency).filter(Boolean));
   const currency = currencies.size === 1 ? ([...currencies][0] ?? null) : null;
 
-  // Retry re-runs every block's read; a hung read ends at the client bound as an error.
-  const [attempt, setAttempt] = useState(0);
-  const retry = () => setAttempt((count) => count + 1);
-  const totalsState = useAccountTotals(brandId, scopedAccounts, attempt);
+  const totalsState = useAccountTotals(brandId, scopedAccounts);
   const totals = totalsState.status === 'ready' ? totalsState.data : null;
 
   const resolved = resolveHomeObjectives({
@@ -203,9 +186,9 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
     ? objectiveFigure({ id: 'spend', label: 'Spend', metric: 'spend', role: 'secondary' }, totals)
     : null;
 
-  const campaigns = useTopCampaigns(brandId, scopedAccounts, primary?.metric ?? null, attempt);
-  const creatives = useCreativeExtremes(brandId, scopedAccounts, primary?.metric ?? null, attempt);
-  const organic = useOrganicSnapshot(brandId, organicAccounts, attempt);
+  const campaigns = useTopCampaigns(brandId, scopedAccounts, primary?.metric ?? null);
+  const creatives = useCreativeExtremes(brandId, scopedAccounts, primary?.metric ?? null);
+  const organic = useOrganicSnapshot(brandId, organicAccounts);
 
   const saveObjectives = (next: HomeObjective[]) => {
     const previous = rows;
@@ -342,8 +325,8 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
           ))}
         </div>
       ) : totalsState.status === 'error' ? (
-        <Unavailable onRetry={retry}>
-          Couldn't load paid results — the ad platform didn't answer. Try again in a minute.
+        <Unavailable>
+          Paid results could not be loaded right now. Try again in a minute.
         </Unavailable>
       ) : (
         <ObjectiveStrip
@@ -377,7 +360,7 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
           {campaigns.status === 'loading' ? (
             <Skeleton className="h-24 bg-muted/70" />
           ) : campaigns.status === 'error' ? (
-            <Unavailable onRetry={retry}>Couldn't load campaigns right now.</Unavailable>
+            <Unavailable>Campaigns could not be loaded right now.</Unavailable>
           ) : campaigns.data.length === 0 ? (
             <Unavailable>
               No campaign brought {primary?.label.toLowerCase() ?? 'results'} this week.
@@ -402,7 +385,7 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
           ) : organic.status === 'loading' ? (
             <Skeleton className="h-32 bg-muted/70" />
           ) : organic.status === 'error' || reach.every((item) => item.value === null) ? (
-            <Unavailable onRetry={retry}>Couldn't load organic results right now.</Unavailable>
+            <Unavailable>Organic results could not be loaded right now.</Unavailable>
           ) : (
             <>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -470,7 +453,7 @@ export function HomeOverview({ brandId, adAccounts, organicAccounts, profileRows
           {creatives.status === 'loading' ? (
             <Skeleton className="h-40 bg-muted/70" />
           ) : creatives.status === 'error' ? (
-            <Unavailable onRetry={retry}>Couldn't load ads right now.</Unavailable>
+            <Unavailable>Ads could not be loaded right now.</Unavailable>
           ) : !creatives.data.best ? (
             <Unavailable>
               No ad brought {primary?.label.toLowerCase() ?? 'results'} this week.

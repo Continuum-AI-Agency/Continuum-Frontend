@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3"
+    PostgrestVersion: "12.2.3 (519615d)"
   }
   agent_workspace: {
     Tables: {
@@ -16566,414 +16566,6 @@ export type Database = {
   }
   media: {
     Tables: {
-      "template_authoring_preparations": {
-        Row: {
-          "artifact_id": string;
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "command_digest": string;
-          "created_at": string;
-          "draft_revision": number;
-          "error_code": string | null;
-          "forge_run_id": string | null;
-          "forge_state": string | null;
-          "idempotency_key": string;
-          "package_checksum": string;
-          "progress": Json | null;
-          "source_checksum": string;
-          "state": string;
-          "updated_at": string;
-          "user_id": string;
-        };
-        ComputedFields: never;
-        Insert: {
-          "artifact_id": string;
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "command_digest": string;
-          "created_at"?: string;
-          "draft_revision": number;
-          "error_code"?: string | null;
-          "forge_run_id"?: string | null;
-          "forge_state"?: string | null;
-          "idempotency_key": string;
-          "package_checksum": string;
-          "progress"?: Json | null;
-          "source_checksum": string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id": string;
-        };
-        Update: {
-          "artifact_id"?: string;
-          "asset_id"?: string;
-          "base_version_id"?: string;
-          "brand_id"?: string;
-          "command_digest"?: string;
-          "created_at"?: string;
-          "draft_revision"?: number;
-          "error_code"?: string | null;
-          "forge_run_id"?: string | null;
-          "forge_state"?: string | null;
-          "idempotency_key"?: string;
-          "package_checksum"?: string;
-          "progress"?: Json | null;
-          "source_checksum"?: string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id"?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "template_authoring_preparation_artifact_fk";
-            columns: [
-              "artifact_id",
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "template_authoring_artifacts";
-            referencedColumns: [
-              "id",
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-          }
-        ];
-      };
-      "template_authoring_native_renders": {
-        Row: {
-          "artifact_id": string;
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "command_digest": string;
-          "created_at": string;
-          "draft_revision": number;
-          "engine": string | null;
-          "error_code": string | null;
-          "frames": NonNullable<Json>;
-          "id": string;
-          "native_run_id": string | null;
-          "package_checksum": string;
-          "request_digest": string;
-          "selections": NonNullable<Json>;
-          "source_checksum": string;
-          "state": string;
-          "updated_at": string;
-          "user_id": string;
-        };
-        ComputedFields: never;
-        Insert: {
-          "artifact_id": string;
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "command_digest": string;
-          "created_at"?: string;
-          "draft_revision": number;
-          "engine"?: string | null;
-          "error_code"?: string | null;
-          "frames"?: NonNullable<Json>;
-          "id": string;
-          "native_run_id"?: string | null;
-          "package_checksum": string;
-          "request_digest": string;
-          "selections": NonNullable<Json>;
-          "source_checksum": string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id": string;
-        };
-        Update: {
-          "artifact_id"?: string;
-          "asset_id"?: string;
-          "base_version_id"?: string;
-          "brand_id"?: string;
-          "command_digest"?: string;
-          "created_at"?: string;
-          "draft_revision"?: number;
-          "engine"?: string | null;
-          "error_code"?: string | null;
-          "frames"?: NonNullable<Json>;
-          "id"?: string;
-          "native_run_id"?: string | null;
-          "package_checksum"?: string;
-          "request_digest"?: string;
-          "selections"?: NonNullable<Json>;
-          "source_checksum"?: string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id"?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "template_authoring_native_render_artifact_fk";
-            columns: [
-              "artifact_id",
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "template_authoring_artifacts";
-            referencedColumns: [
-              "id",
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-          }
-        ];
-      };
-      "template_authoring_drafts": {
-        Row: {
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "commands": NonNullable<Json>;
-          "revision": number;
-          "seed_artifact_id": string | null;
-          "seed_attached_revision": number | null;
-          "source_checksum": string;
-          "updated_at": string;
-          "user_id": string;
-        };
-        ComputedFields: never;
-        Insert: {
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "commands": NonNullable<Json>;
-          "revision": number;
-          "seed_artifact_id"?: string | null;
-          "seed_attached_revision"?: number | null;
-          "source_checksum": string;
-          "updated_at"?: string;
-          "user_id": string;
-        };
-        Update: {
-          "asset_id"?: string;
-          "base_version_id"?: string;
-          "brand_id"?: string;
-          "commands"?: NonNullable<Json>;
-          "revision"?: number;
-          "seed_artifact_id"?: string | null;
-          "seed_attached_revision"?: number | null;
-          "source_checksum"?: string;
-          "updated_at"?: string;
-          "user_id"?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "template_authoring_draft_seed_fk";
-            columns: [
-              "seed_artifact_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "template_authoring_artifacts";
-            referencedColumns: [
-              "id"
-            ];
-          },
-          {
-            foreignKeyName: "template_authoring_drafts_asset_brand_fk";
-            columns: [
-              "asset_id",
-              "brand_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "assets";
-            referencedColumns: [
-              "id",
-              "brand_id"
-            ];
-          },
-          {
-            foreignKeyName: "template_authoring_drafts_version_asset_brand_fk";
-            columns: [
-              "base_version_id",
-              "asset_id",
-              "brand_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "asset_versions";
-            referencedColumns: [
-              "id",
-              "asset_id",
-              "brand_id"
-            ];
-          }
-        ];
-      };
-      "template_authoring_artifacts": {
-        Row: {
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "child_asset_id": string | null;
-          "command_digest": string;
-          "commit_result": Json | null;
-          "created_at": string;
-          "draft_revision": number;
-          "filename": string;
-          "id": string;
-          "object_path": string;
-          "package_checksum": string;
-          "provenance": NonNullable<Json>;
-          "purpose": string;
-          "result_parse": Json | null;
-          "reviewed_at": string | null;
-          "reviewed_by": string | null;
-          "save_target": string | null;
-          "settings_plan": Json | null;
-          "settings_reconciled_asset_id": string | null;
-          "settings_reconciled_at": string | null;
-          "settings_reconciled_package_checksum": string | null;
-          "settings_reconciled_version_id": string | null;
-          "size_bytes": number;
-          "source_checksum": string;
-          "state": string;
-          "updated_at": string;
-          "user_id": string;
-          "variant_name": string | null;
-          "verification": NonNullable<Json>;
-          "workspace_seed_artifact_id": string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          "asset_id": string;
-          "base_version_id": string;
-          "brand_id": string;
-          "child_asset_id"?: string | null;
-          "command_digest": string;
-          "commit_result"?: Json | null;
-          "created_at"?: string;
-          "draft_revision": number;
-          "filename": string;
-          "id": string;
-          "object_path": string;
-          "package_checksum": string;
-          "provenance"?: NonNullable<Json>;
-          "purpose"?: string;
-          "result_parse"?: Json | null;
-          "reviewed_at"?: string | null;
-          "reviewed_by"?: string | null;
-          "save_target"?: string | null;
-          "settings_plan"?: Json | null;
-          "settings_reconciled_asset_id"?: string | null;
-          "settings_reconciled_at"?: string | null;
-          "settings_reconciled_package_checksum"?: string | null;
-          "settings_reconciled_version_id"?: string | null;
-          "size_bytes": number;
-          "source_checksum": string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id": string;
-          "variant_name"?: string | null;
-          "verification": NonNullable<Json>;
-          "workspace_seed_artifact_id"?: string | null;
-        };
-        Update: {
-          "asset_id"?: string;
-          "base_version_id"?: string;
-          "brand_id"?: string;
-          "child_asset_id"?: string | null;
-          "command_digest"?: string;
-          "commit_result"?: Json | null;
-          "created_at"?: string;
-          "draft_revision"?: number;
-          "filename"?: string;
-          "id"?: string;
-          "object_path"?: string;
-          "package_checksum"?: string;
-          "provenance"?: NonNullable<Json>;
-          "purpose"?: string;
-          "result_parse"?: Json | null;
-          "reviewed_at"?: string | null;
-          "reviewed_by"?: string | null;
-          "save_target"?: string | null;
-          "settings_plan"?: Json | null;
-          "settings_reconciled_asset_id"?: string | null;
-          "settings_reconciled_at"?: string | null;
-          "settings_reconciled_package_checksum"?: string | null;
-          "settings_reconciled_version_id"?: string | null;
-          "size_bytes"?: number;
-          "source_checksum"?: string;
-          "state"?: string;
-          "updated_at"?: string;
-          "user_id"?: string;
-          "variant_name"?: string | null;
-          "verification"?: NonNullable<Json>;
-          "workspace_seed_artifact_id"?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "template_authoring_artifacts_asset_fk";
-            columns: [
-              "asset_id",
-              "brand_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "assets";
-            referencedColumns: [
-              "id",
-              "brand_id"
-            ];
-          },
-          {
-            foreignKeyName: "template_authoring_artifacts_draft_fk";
-            columns: [
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "template_authoring_drafts";
-            referencedColumns: [
-              "brand_id",
-              "asset_id",
-              "base_version_id",
-              "user_id"
-            ];
-          },
-          {
-            foreignKeyName: "template_authoring_artifacts_version_fk";
-            columns: [
-              "base_version_id",
-              "asset_id",
-              "brand_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "asset_versions";
-            referencedColumns: [
-              "id",
-              "asset_id",
-              "brand_id"
-            ];
-          },
-          {
-            foreignKeyName: "template_authoring_workspace_seed_reference_fk";
-            columns: [
-              "workspace_seed_artifact_id"
-            ];
-            isOneToOne: false;
-            referencedRelation: "template_authoring_artifacts";
-            referencedColumns: [
-              "id"
-            ];
-          }
-        ];
-      };
       ad_render_jobs: {
         Row: {
           approval_package_id: string | null
@@ -16986,7 +16578,6 @@ export type Database = {
           delivery_receipts: Json
           delivery_target: Json
           engine: string
-          engine_fallback: string | null
           environment: string | null
           error: string | null
           finished_at: string | null
@@ -17036,7 +16627,6 @@ export type Database = {
           delivery_receipts?: Json
           delivery_target?: Json
           engine?: string
-          engine_fallback?: string | null
           environment?: string | null
           error?: string | null
           finished_at?: string | null
@@ -17086,7 +16676,6 @@ export type Database = {
           delivery_receipts?: Json
           delivery_target?: Json
           engine?: string
-          engine_fallback?: string | null
           environment?: string | null
           error?: string | null
           finished_at?: string | null
@@ -20574,7 +20163,6 @@ export type Database = {
           created_at: string
           created_by: string | null
           enabled: boolean
-          encode_default: Json | null
           environment_key: string
           id: string
           is_default: boolean
@@ -20587,7 +20175,6 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
-          encode_default?: Json | null
           environment_key: string
           id?: string
           is_default?: boolean
@@ -20600,7 +20187,6 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
-          encode_default?: Json | null
           environment_key?: string
           id?: string
           is_default?: boolean
@@ -21047,41 +20633,6 @@ export type Database = {
           created_by?: string | null
         }
         Relationships: []
-      }
-      template_colour_fields: {
-        Row: {
-          asset_id: string
-          brand_id: string
-          template_key: string
-          updated_at: string
-          updated_by: string | null
-          variable_key: string
-        }
-        Insert: {
-          asset_id: string
-          brand_id: string
-          template_key: string
-          updated_at?: string
-          updated_by?: string | null
-          variable_key: string
-        }
-        Update: {
-          asset_id?: string
-          brand_id?: string
-          template_key?: string
-          updated_at?: string
-          updated_by?: string | null
-          variable_key?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "template_colour_fields_asset_id_fkey"
-            columns: ["asset_id"]
-            isOneToOne: false
-            referencedRelation: "template_sources"
-            referencedColumns: ["asset_id"]
-          },
-        ]
       }
       template_layer_views: {
         Row: {
@@ -21774,7 +21325,6 @@ export type Database = {
           name: string
           parent_revision_id: string | null
           published_head_revision_id: string | null
-          tags: string[]
           template_id: string
         }
         Insert: {
@@ -21787,7 +21337,6 @@ export type Database = {
           name: string
           parent_revision_id?: string | null
           published_head_revision_id?: string | null
-          tags?: string[]
           template_id: string
         }
         Update: {
@@ -21800,7 +21349,6 @@ export type Database = {
           name?: string
           parent_revision_id?: string | null
           published_head_revision_id?: string | null
-          tags?: string[]
           template_id?: string
         }
         Relationships: [
@@ -21980,360 +21528,6 @@ export type Database = {
       }
     }
     Functions: {
-      "stage_template_authoring_seed_artifact": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_filename": string;
-          "p_id": string;
-          "p_object_path": string;
-          "p_package_checksum": string;
-          "p_provenance"?: Json;
-          "p_result_parse": Json;
-          "p_size_bytes": number;
-          "p_source_checksum": string;
-          "p_user_id": string;
-          "p_verification": Json;
-        };
-        Returns: Json;
-      };
-      "stage_template_authoring_artifact": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_filename": string;
-          "p_id": string;
-          "p_object_path": string;
-          "p_package_checksum": string;
-          "p_provenance"?: Json;
-          "p_result_parse": Json;
-          "p_size_bytes": number;
-          "p_source_checksum": string;
-          "p_user_id": string;
-          "p_verification": Json;
-        };
-        Returns: Json;
-      };
-      "review_template_authoring_artifact": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_expected_revision": number;
-          "p_id": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "reserve_template_authoring_preparation": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_idempotency_key": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "reserve_template_authoring_native_render": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_id": string;
-          "p_package_checksum": string;
-          "p_request_digest": string;
-          "p_selections": Json;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "reserve_template_authoring_fork": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_expected_revision": number;
-          "p_id": string;
-          "p_name": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "record_template_authoring_preparation_run": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_forge_run_id": string;
-          "p_idempotency_key": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "record_template_authoring_preparation_evidence": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_evidence": Json;
-          "p_expected_revision": number;
-          "p_id": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "record_template_authoring_native_render": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_engine": string;
-          "p_error_code": string;
-          "p_frames": Json;
-          "p_id": string;
-          "p_native_run_id": string;
-          "p_package_checksum": string;
-          "p_request_digest": string;
-          "p_source_checksum": string;
-          "p_state": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      } | {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_engine": string;
-          "p_error_code": string;
-          "p_frames": Json;
-          "p_id": string;
-          "p_native_run_id": string;
-          "p_package_checksum": string;
-          "p_request_digest": string;
-          "p_required_samples": Json;
-          "p_source_checksum": string;
-          "p_state": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "reconcile_template_authoring_artifact_settings": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_committed_asset_id": string;
-          "p_committed_version_id": string;
-          "p_expected_revision": number;
-          "p_id": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "put_template_authoring_draft": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_commands": Json;
-          "p_expected_revision": number;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "observe_template_authoring_preparation_state_cas": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_error_code": string;
-          "p_expected_command_digest": string;
-          "p_expected_draft_revision": number;
-          "p_expected_package_checksum": string;
-          "p_expected_source_checksum": string;
-          "p_expected_state": string;
-          "p_expected_updated_at": string;
-          "p_forge_run_id": string;
-          "p_forge_state": string;
-          "p_progress": Json;
-          "p_state": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "observe_template_authoring_preparation_run": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_error_code": string;
-          "p_forge_run_id": string;
-          "p_forge_state": string;
-          "p_progress": Json;
-          "p_state": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "mark_template_authoring_preparation_pending": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_command_digest": string;
-          "p_draft_revision": number;
-          "p_error_code": string;
-          "p_idempotency_key": string;
-          "p_package_checksum": string;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "library_register_asset_version_expected_head": {
-        Args: {
-          "p_actor": string;
-          "p_asset_id": string;
-          "p_brand_id": string;
-          "p_bucket": string;
-          "p_checksum": string;
-          "p_expected_head_version_id": string;
-          "p_file_name": string;
-          "p_idempotency_key": string;
-          "p_integrity_state": string;
-          "p_mime_type": string;
-          "p_note": string;
-          "p_size_bytes": number;
-          "p_storage_path": string;
-        };
-        Returns: Json;
-      };
-      "detach_template_authoring_workspace_seed": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_expected_revision": number;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "complete_template_authoring_fork": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_child_asset_id": string;
-          "p_child_version_id": string;
-          "p_command_digest": string;
-          "p_expected_revision": number;
-          "p_id": string;
-          "p_package_checksum": string;
-          "p_parent_revision_id": string;
-          "p_revision_dependencies": Json;
-          "p_revision_edits": Json;
-          "p_source_checksum": string;
-          "p_template_id": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
-      "commit_template_authoring_revision": {
-        Args: {
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_bucket": string;
-          "p_command_digest": string;
-          "p_expected_head_revision_id": string;
-          "p_expected_revision": number;
-          "p_filename": string;
-          "p_fonts": (string)[];
-          "p_id": string;
-          "p_idempotency_key": string;
-          "p_note": string;
-          "p_origin_ref": Json;
-          "p_package_checksum": string;
-          "p_parent_revision_id": string;
-          "p_ratios": (string)[];
-          "p_revision_dependencies": Json;
-          "p_revision_edits": Json;
-          "p_save_target": string;
-          "p_size_bytes": number;
-          "p_slot_count": number;
-          "p_source_checksum": string;
-          "p_storage_path": string;
-          "p_template_id": string;
-          "p_user_id": string;
-          "p_variant_id": string;
-        };
-        Returns: Json;
-      };
-      "capture_template_authoring_settings_plan": {
-        Args: {
-          "p_asset_id": string;
-          "p_commands": Json;
-        };
-        Returns: Json;
-      };
-      "attach_template_authoring_workspace_seed": {
-        Args: {
-          "p_artifact_id": string;
-          "p_asset_id": string;
-          "p_base_version_id": string;
-          "p_brand_id": string;
-          "p_expected_revision": number;
-          "p_source_checksum": string;
-          "p_user_id": string;
-        };
-        Returns: Json;
-      };
       _assert_brand: { Args: { p_brand_id: string }; Returns: undefined }
       _window_metrics: { Args: { w: Json }; Returns: Json }
       activate_template_source_bundle: {
@@ -22385,13 +21579,6 @@ export type Database = {
         Returns: number
       }
       caller_blocked_anywhere: { Args: never; Returns: boolean }
-      caller_hidden_storage_objects: {
-        Args: never
-        Returns: {
-          bucket: string
-          storage_path: string
-        }[]
-      }
       caller_limited_anywhere: { Args: never; Returns: boolean }
       can_edit_asset: {
         Args: { p_asset: string; p_brand: string }
@@ -22502,48 +21689,6 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "editor_generation_jobs"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      claim_forge_micro_render_job: {
-        Args: {
-          p_job_id?: string
-          p_lease_seconds?: number
-          p_worker_id: string
-        }
-        Returns: {
-          attempt_count: number
-          brand_id: string
-          claimed_by: string | null
-          claimed_client_id: string | null
-          completed_at: string | null
-          created_at: string
-          created_by: string | null
-          error_code: string | null
-          error_message: string | null
-          execution_spec: Json
-          id: string
-          input_manifest: Json
-          kind: string
-          lease_expires_at: string | null
-          lease_token: string | null
-          phase: string | null
-          progress: number
-          result_asset_ids: string[]
-          result_asset_refs: Json
-          service_worker_id: string | null
-          source_id: string
-          source_revision: string
-          state: string
-          target_client_id: string | null
-          target_expires_at: string | null
-          title: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "client_render_jobs"
           isOneToOne: false
           isSetofReturn: true
         }
@@ -22839,49 +21984,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      complete_forge_micro_render_job: {
-        Args: {
-          p_job_id: string
-          p_lease_token: string
-          p_result_asset_refs?: Json
-          p_worker_id: string
-        }
-        Returns: {
-          attempt_count: number
-          brand_id: string
-          claimed_by: string | null
-          claimed_client_id: string | null
-          completed_at: string | null
-          created_at: string
-          created_by: string | null
-          error_code: string | null
-          error_message: string | null
-          execution_spec: Json
-          id: string
-          input_manifest: Json
-          kind: string
-          lease_expires_at: string | null
-          lease_token: string | null
-          phase: string | null
-          progress: number
-          result_asset_ids: string[]
-          result_asset_refs: Json
-          service_worker_id: string | null
-          source_id: string
-          source_revision: string
-          state: string
-          target_client_id: string | null
-          target_expires_at: string | null
-          title: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "client_render_jobs"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
       complete_service_render_job: {
         Args: {
           p_job_id: string
@@ -23075,51 +22177,6 @@ export type Database = {
         Returns: number
       }
       expire_client_render_targets: { Args: never; Returns: number }
-      fail_forge_micro_render_job: {
-        Args: {
-          p_error_code: string
-          p_error_message: string
-          p_job_id: string
-          p_lease_token: string
-          p_terminal?: boolean
-          p_worker_id: string
-        }
-        Returns: {
-          attempt_count: number
-          brand_id: string
-          claimed_by: string | null
-          claimed_client_id: string | null
-          completed_at: string | null
-          created_at: string
-          created_by: string | null
-          error_code: string | null
-          error_message: string | null
-          execution_spec: Json
-          id: string
-          input_manifest: Json
-          kind: string
-          lease_expires_at: string | null
-          lease_token: string | null
-          phase: string | null
-          progress: number
-          result_asset_ids: string[]
-          result_asset_refs: Json
-          service_worker_id: string | null
-          source_id: string
-          source_revision: string
-          state: string
-          target_client_id: string | null
-          target_expires_at: string | null
-          title: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "client_render_jobs"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
       fail_service_render_job: {
         Args: {
           p_error_code: string
@@ -23599,7 +22656,6 @@ export type Database = {
         }[]
       }
       reap_expired_client_render_leases: { Args: never; Returns: number }
-      reap_expired_forge_micro_render_jobs: { Args: never; Returns: number }
       reap_expired_preview_jobs: { Args: never; Returns: Json }
       reap_expired_service_render_jobs: { Args: never; Returns: number }
       reap_expired_service_url_ingest_jobs: { Args: never; Returns: number }
@@ -30405,14 +29461,6 @@ export type Database = {
         Returns: undefined
       }
       optimizer_action_count: { Args: { p_since?: string }; Returns: number }
-      optimizer_action_count_by_kind: {
-        Args: { p_authorized_kind: string; p_since?: string }
-        Returns: number
-      }
-      optimizer_add_portfolio_members: {
-        Args: { p_members: Json; p_portfolio_id: string }
-        Returns: Json
-      }
       optimizer_adopt_adhoc_suggestion: {
         Args: { p_confirm_token: string; p_id: string }
         Returns: Json
@@ -30735,15 +29783,6 @@ export type Database = {
         Args: { p_kind: string; p_since?: string }
         Returns: number
       }
-      optimizer_create_platform_portfolio: {
-        Args: {
-          p_account_id: string
-          p_brand_id: string
-          p_config: Json
-          p_platform: string
-        }
-        Returns: string
-      }
       optimizer_create_portfolio: {
         Args: { p_ad_account_id: string; p_brand_id: string; p_config: Json }
         Returns: string
@@ -30811,10 +29850,6 @@ export type Database = {
       }
       optimizer_get_account_read: {
         Args: { p_ad_account_id: string; p_brand_id: string }
-        Returns: Json
-      }
-      optimizer_get_action_audit: {
-        Args: { p_audit_id: string; p_portfolio_id: string }
         Returns: Json
       }
       optimizer_get_adhoc_suggestions: {
@@ -30949,14 +29984,6 @@ export type Database = {
       optimizer_get_portfolio_performance: {
         Args: { p_limit?: number; p_portfolio_id: string }
         Returns: Json
-      }
-      optimizer_get_portfolio_platform_actions: {
-        Args: { p_portfolio_id: string }
-        Returns: {
-          accounts: number
-          allowed_actions: Json
-          platform: string
-        }[]
       }
       optimizer_get_portfolio_platform_caps: {
         Args: { p_portfolio_id: string }
@@ -31453,14 +30480,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      optimizer_set_portfolio_platform_actions: {
-        Args: {
-          p_allowed_actions: Json
-          p_platform: string
-          p_portfolio_id: string
-        }
-        Returns: Json
-      }
       optimizer_set_portfolio_platform_cap: {
         Args: {
           p_daily_cap_minor: number
@@ -31502,14 +30521,6 @@ export type Database = {
       }
       optimizer_unenroll_adset: {
         Args: { p_adset_id: string; p_portfolio_id: string }
-        Returns: undefined
-      }
-      optimizer_unenroll_entity: {
-        Args: {
-          p_entity_id: string
-          p_platform: string
-          p_portfolio_id: string
-        }
         Returns: undefined
       }
       optimizer_update_portfolio: {

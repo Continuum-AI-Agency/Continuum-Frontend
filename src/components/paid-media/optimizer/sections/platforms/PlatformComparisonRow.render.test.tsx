@@ -27,52 +27,29 @@ const TWO_CURRENCIES = buildMetrics([
   },
 ]);
 
-describe('PlatformComparisonRow — the table', () => {
-  it('shows one row per connected platform, Meta, Google, TikTok', () => {
+describe('PlatformComparisonRow — the columns', () => {
+  it('shows one column per connected platform, Meta, Google, TikTok', () => {
     const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
     expect(
       getAllByTestId('comparison-column').map((node) => node.getAttribute('data-platform')),
     ).toEqual(['meta', 'google_ads', 'tiktok_ads']);
   });
 
-  it('is a plain table: one header row, the same four figures per platform, no card per column', () => {
-    const { getAllByTestId, getByTestId } = render(
-      <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
+  it('gives every column the same four figures in the same order', () => {
+    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const labels = getAllByTestId('comparison-column').map((column) =>
+      [...column.querySelectorAll('dt')].map((node) => node.textContent),
     );
-    const table = getByTestId('platform-comparison').querySelector('table');
-    expect(
-      [...(table?.querySelectorAll('thead th') ?? [])].map((node) => node.textContent),
-    ).toEqual([
-      'Leads by platform',
-      'Spend · 7 days · MXN',
-      'Leads',
-      'Cost per lead · MXN',
-      'Share of leads',
-    ]);
+    for (const columnLabels of labels) {
+      expect(columnLabels).toEqual(['Spend · 7 days', 'Leads', 'Cost per lead', 'Share of leads']);
+    }
     const google = getAllByTestId('comparison-column')[1];
-    expect([...(google?.querySelectorAll('td') ?? [])].map((node) => node.textContent)).toEqual([
-      '$11,200',
+    expect([...(google?.querySelectorAll('dd') ?? [])].map((node) => node.textContent)).toEqual([
+      '11,200 MXN',
       '118',
-      '$31.40',
+      '31.40 MXN',
       '55%',
     ]);
-    for (const row of getAllByTestId('comparison-column')) {
-      expect(row.tagName).toBe('TR');
-      expect(row.className).not.toContain('rounded');
-      expect(row.className).toContain('border-t');
-    }
-  });
-
-  it('greys a platform that spent nothing in the window, and keeps its row', () => {
-    const metrics = buildMetrics([
-      META_TOTALS,
-      { ...GOOGLE_TOTALS, spend: 0, share_of_spend: 0, unclassified_spend: 0, results_by_kind: [] },
-    ]);
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={metrics} />);
-    const [meta, google] = getAllByTestId('comparison-column');
-    expect(meta?.getAttribute('data-idle')).toBeNull();
-    expect(google?.getAttribute('data-idle')).toBe('true');
-    expect(google?.className).toContain('text-muted-foreground');
   });
 
   it('names the cheapest in a sentence and with a word in its column, not by colour', () => {
@@ -80,7 +57,7 @@ describe('PlatformComparisonRow — the table', () => {
       <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
     );
     expect(getByTestId('comparison-sentence').textContent).toBe(
-      'Google buys leads cheapest: $31.40 MXN per lead, against $41.30 MXN on Meta and $53.00 MXN on TikTok.',
+      'Google buys leads cheapest: 31.40 MXN per lead, against 41.30 MXN on Meta and 53.00 MXN on TikTok.',
     );
     const marked = getAllByTestId('comparison-cheapest');
     expect(marked).toHaveLength(1);
@@ -88,67 +65,18 @@ describe('PlatformComparisonRow — the table', () => {
     expect(marked[0]?.textContent).toBe('· cheapest');
   });
 
-  // PP-L3-overview-meta-share-100-where-results-say-89: a share without its basis read as a
-  // share of everything. The header says which result it is a share of and the node names it.
-  // paid:parity:e2e:bench 2026-10-13: comparison.google_ads.results printed "0" and declared
-  // no raw figure. A platform that bought none of the result is a zero, and the node says so.
-  it('stamps a platform that bought none of the result as raw 0, the figure its "0" is', () => {
-    const { getAllByTestId } = render(
-      <PlatformComparisonRow
-        metrics={buildMetrics([
-          META_TOTALS,
-          { ...GOOGLE_TOTALS, results_by_kind: [], unclassified_spend: GOOGLE_TOTALS.spend ?? 0 },
-        ])}
-      />,
-    );
-    const google = getAllByTestId('comparison-column').find(
-      (row) => row.getAttribute('data-platform') === 'google_ads',
-    );
-    const node = google?.querySelector('[data-figure$=".results"]');
-    expect(node?.textContent).toBe('0');
-    expect(node?.getAttribute('data-figure-raw')).toBe('0');
-  });
-
-  it('declares the basis of every share: the compared result kind, on the header and the node', () => {
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
-    for (const row of getAllByTestId('comparison-column')) {
-      const node = row.querySelector('[data-figure$=".share"]');
-      expect(node?.getAttribute('data-share-of')).toBe('leads');
-    }
-  });
-
-  it('stamps each share node in percent points, the raw its "NN%" text is formatted from', () => {
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
-    const shares = getAllByTestId('comparison-column').map((row) =>
-      row.querySelector('[data-figure$=".share"]'),
-    );
-    expect(shares).toHaveLength(3);
-    for (const node of shares) {
-      expect(node?.getAttribute('data-figure-unit')).toBe('percent');
-      const raw = Number(node?.getAttribute('data-figure-raw'));
-      expect(raw).toBeGreaterThan(1);
-      expect(node?.textContent).toBe(`${raw.toFixed(0)}%`);
-    }
-  });
-
-  it('totals the account in its one currency, named once in the column headers (M1)', () => {
-    const { getByTestId, getAllByTestId, queryByTestId } = render(
+  it('totals the account in its one currency, and every column says its currency', () => {
+    const { getByTestId, getAllByTestId } = render(
       <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
     );
     expect(getByTestId('comparison-totals').textContent).toBe(
-      'All platforms: $38,411 MXN · 214 leads · $36.83 MXN per lead',
+      'All platforms: 38,411 MXN · 214 leads · 36.83 MXN per lead',
     );
-    for (const row of getAllByTestId('comparison-column')) {
-      const spend = row.querySelector('td');
-      expect(spend?.textContent).toMatch(/^\$[\d,]+$/);
-      expect(spend?.getAttribute('data-figure-code')).toBe('header');
-    }
-    const headers = [...getByTestId('platform-comparison').querySelectorAll('thead th')].map(
-      (th) => th.textContent,
-    );
-    expect(headers.filter((text) => text?.endsWith(' · MXN'))).toHaveLength(2);
-    // One currency: no separate currency label beside each platform's name.
-    expect(queryByTestId('comparison-currency')).toBeNull();
+    expect(getAllByTestId('comparison-currency').map((node) => node.textContent)).toEqual([
+      'MXN',
+      'MXN',
+      'MXN',
+    ]);
   });
 
   it('with two currencies says so and shows no totals, no share and no cheapest', () => {
@@ -168,8 +96,7 @@ describe('PlatformComparisonRow — the table', () => {
       'USD',
     ]);
     const google = getAllByTestId('comparison-column')[1];
-    // Two currencies: no code in the headers, each cell carries its own.
-    expect(google?.textContent).toContain('$11,200 USD');
+    expect(google?.textContent).toContain('$11,200');
     expect(google?.textContent).not.toContain('MXN');
     expect(getByTestId('platform-comparison').textContent).not.toContain('35,111');
   });

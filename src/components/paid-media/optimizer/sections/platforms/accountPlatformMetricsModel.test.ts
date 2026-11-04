@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { headlineText } from '../account/overviewModel';
 import {
   buildMetrics,
   EASY_FIT_MP1,
@@ -9,12 +8,10 @@ import {
   TIKTOK_TOTALS,
 } from './__fixtures__/accountPlatformMetrics';
 import {
-  accountSpendDeltaPct,
-  allPlatformsHeadlineSegments,
   connectedFromMetrics,
   coverageNote,
+  headlineKindClauses,
   kindPlatformSplit,
-  kindPriorMove,
   kindTileLabel,
   kindTileSub,
   platformCountLabel,
@@ -36,15 +33,9 @@ describe('the All frame', () => {
   });
 
   it('splits spend by platform share in one currency', () => {
-    expect(spendByCurrencyLabel(EASY_FIT_MP1)).toBe('$38,411 MXN');
+    expect(spendByCurrencyLabel(EASY_FIT_MP1)).toBe('38,411 MXN');
     expect(spendSplitLabel(EASY_FIT_MP1)).toBe('Meta 62% · Google 29% · TikTok 9%');
     expect(topSpendLabel(EASY_FIT_MP1)).toBe('Meta takes 62% of the spend');
-  });
-
-  it('names no top spender when one platform is connected', () => {
-    const frame = buildMetrics([{ ...META_TOTALS, share_of_spend: 1 }]);
-    expect(frame.headline_facts.top_spend).not.toBeNull();
-    expect(topSpendLabel(frame)).toBeNull();
   });
 
   it('never adds two currencies: each platform keeps its own figure and no share', () => {
@@ -55,8 +46,8 @@ describe('the All frame', () => {
       accounts: [{ account_id: '5251780631', currency: 'USD', ingested: true }],
     };
     const frame = buildMetrics([{ ...META_TOTALS, share_of_spend: null }, usdGoogle]);
-    expect(spendByCurrencyLabel(frame)).toBe('$23,911 MXN and $11,200 USD');
-    expect(spendSplitLabel(frame)).toBe('Meta $23,911 MXN · Google $11,200 USD');
+    expect(spendByCurrencyLabel(frame)).toBe('23,911 MXN and $11,200');
+    expect(spendSplitLabel(frame)).toBe('Meta 23,911 MXN · Google $11,200');
     expect(topSpendLabel(frame)).toBeNull();
   });
 
@@ -67,18 +58,18 @@ describe('the All frame', () => {
     if (!leads) throw new Error('leads missing');
     expect(kindTileLabel(EASY_FIT_MP1, leads)).toBe('Leads · 3 platforms');
     expect(kindTileSub(EASY_FIT_MP1, leads)).toBe(
-      '$36.83 MXN each · no target · Google cheapest at $31.40 MXN',
+      '36.83 MXN each · no target · Google cheapest at 31.40 MXN',
     );
     const conversations = rankedKinds(EASY_FIT_MP1)[0];
     if (!conversations) throw new Error('conversations missing');
     expect(kindTileLabel(EASY_FIT_MP1, conversations)).toBe('Conversations · Meta');
-    expect(kindTileSub(EASY_FIT_MP1, conversations)).toBe('$39.95 MXN each · no target');
+    expect(kindTileSub(EASY_FIT_MP1, conversations)).toBe('39.95 MXN each · no target');
   });
 
   it('says a kind with spend and no results instead of a cost of zero', () => {
     const purchases = rankedKinds(EASY_FIT_MP1).find((kind) => kind.kind === 'purchases');
     if (!purchases) throw new Error('purchases missing');
-    expect(kindTileSub(EASY_FIT_MP1, purchases)).toBe('$75.60 MXN spent, no results');
+    expect(kindTileSub(EASY_FIT_MP1, purchases)).toBe('75.60 MXN spent, no results');
   });
 
   it('says a kind with no spend has no target either', () => {
@@ -87,45 +78,15 @@ describe('the All frame', () => {
     expect(kindTileSub(EASY_FIT_MP1, { ...purchases, spend: 0 })).toBe('no spend · no target');
   });
 
-  it('gives the headline spend, window and decisions — one sentence, no per-kind costs', () => {
-    const segments = allPlatformsHeadlineSegments(EASY_FIT_MP1, 6);
-    expect(headlineText(segments)).toBe(
-      'The account spent $38,411 MXN in 7 days across three platforms. 6 decisions waiting.',
-    );
-    const figure = segments.find((segment) => segment.kind === 'figure');
-    expect(figure?.kind === 'figure' ? figure.figure['data-figure'] : null).toBe(
-      'overview.spend.MXN',
-    );
-    expect(segments.at(-1)).toMatchObject({ kind: 'decisions', count: 6, figure: '6' });
-  });
-
-  it('moves the account spend against the prior window only when every platform read has one', () => {
-    // Google carries no prior, so a sum without it would invent growth.
-    expect(accountSpendDeltaPct(EASY_FIT_MP1)).toBeNull();
-    // Meta alone: 23,911 against 22,000.
-    expect(accountSpendDeltaPct(META_ONLY)).toBe(9);
-    expect(accountSpendDeltaPct({ ...META_ONLY, prior_window: null })).toBeNull();
-  });
-
-  it("moves a kind's cost against the prior window from each platform's own prior", () => {
-    const kinds = rankedKinds(EASY_FIT_MP1);
-    const conversations = kinds.find((kind) => kind.kind === 'conversations');
-    const leads = kinds.find((kind) => kind.kind === 'leads');
-    if (!conversations || !leads) throw new Error('kind missing');
-    // Meta alone buys conversations: 39.95 against 41.34.
-    expect(kindPriorMove(EASY_FIT_MP1, conversations)).toEqual({
-      priorCostPerResult: 41.34,
-      pct: -3,
-    });
-    // Meta's leads carry no prior, so the account's prior for leads is unknown.
-    expect(kindPriorMove(EASY_FIT_MP1, leads)).toBeNull();
-    // Google and TikTok together: (33.10×100 + 44.20×20) / 120 = 34.95 prior; 33.95 now.
-    const frame = buildMetrics([GOOGLE_TOTALS, TIKTOK_TOTALS]);
-    const both = rankedKinds(frame).find((kind) => kind.kind === 'leads');
-    if (!both) throw new Error('leads missing');
-    const move = kindPriorMove(frame, both);
-    expect(move?.priorCostPerResult).toBeCloseTo(34.95, 2);
-    expect(move?.pct).toBe(Math.round(((both.cost_per_result ?? 0) / 34.95 - 1) * 100));
+  it('gives the headline the three largest kinds with their cheapest platform', () => {
+    const clauses = headlineKindClauses(EASY_FIT_MP1);
+    expect(clauses.map((clause) => clause.kind.kind)).toEqual([
+      'conversations',
+      'leads',
+      'purchases',
+    ]);
+    expect(clauses[0]?.only).toBe('meta');
+    expect(clauses[1]?.cheapest?.platform).toBe('google_ads');
   });
 
   it('reads connection from the producer, TikTok included', () => {
@@ -181,7 +142,7 @@ describe('one platform', () => {
   it('prints cost and the prior cost per kind', () => {
     const leads = GOOGLE_TOTALS.results_by_kind[0];
     if (!leads) throw new Error('leads missing');
-    expect(platformKindSub(leads, 'MXN')).toBe('$31.40 MXN each · prev. $33.10 MXN');
+    expect(platformKindSub(leads, 'MXN')).toBe('31.40 MXN each · prev. 33.10 MXN');
   });
 });
 

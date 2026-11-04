@@ -238,24 +238,22 @@ const AdsetRow = memo(function AdsetRow({
             ) : null}
           </span>
 
-          {/* The reason is always VISIBLE, never tooltip-only — one line, ellipsized so the row
-              height stays exact, with the full text on hover. `truncate`, not `line-clamp-1`:
-              the clamp hides the overflow with no text-overflow, which reads as clipped text. */}
+          {/* The reason is always VISIBLE, never tooltip-only — line-clamped so the row height
+              stays exact, with the full text on hover. */}
           {!row.eligible && row.reason ? (
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <span className="mt-0.5 block truncate text-xs text-warning">{row.reason}</span>
+                  <span className="mt-0.5 line-clamp-1 block text-xs text-warning">
+                    {row.reason}
+                  </span>
                 }
               />
               <TooltipContent className="max-w-xs">{row.reason}</TooltipContent>
             </Tooltip>
           ) : null}
           {row.eligible && row.mismatch ? (
-            <span
-              className="mt-0.5 block truncate text-xs text-warning"
-              title={`Buys ${row.kpiField} — the optimizer freezes it and never moves its budget.`}
-            >
+            <span className="mt-0.5 line-clamp-1 block text-xs text-warning">
               Buys {row.kpiField} — the optimizer freezes it and never moves its budget.
             </span>
           ) : null}
@@ -265,14 +263,9 @@ const AdsetRow = memo(function AdsetRow({
               that dead end is shown here rather than found the hard way. */}
           {row.enrolledIn ? (
             <span
-              className={`mt-0.5 block truncate text-xs ${
+              className={`mt-0.5 line-clamp-1 block text-xs ${
                 row.enrolledIn.canRelease ? 'text-muted-foreground' : 'text-warning'
               }`}
-              title={
-                row.enrolledIn.canRelease
-                  ? `Selecting this moves it out of ${row.enrolledIn.portfolioName}.`
-                  : 'Another brand’s portfolio holds this. You need edit access there to move it.'
-              }
             >
               {row.enrolledIn.canRelease
                 ? `Selecting this moves it out of ${row.enrolledIn.portfolioName}.`
@@ -305,9 +298,7 @@ const AdsetRow = memo(function AdsetRow({
                 <button
                   type="button"
                   aria-label={`Show ads in ${row.name}`}
-                  // A painted 24px box, in px (rem steps down with the root font size): the
-                  // virtualizer's scroll box clips a pseudo-element hit pad at the table's edge.
-                  className="inline-flex size-[24px] items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ImageIcon className="size-3.5" aria-hidden="true" />
                 </button>
@@ -371,7 +362,7 @@ function CampaignHeaderRow({
           type="button"
           onClick={() => onToggleCollapse(section.campaignId)}
           aria-expanded={!collapsed}
-          className="hit-area flex min-w-0 items-center gap-1 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-1 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {collapsed ? (
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -550,7 +541,7 @@ export function CampaignAdsetPicker({
 
   if (isError) {
     return (
-      <p className="flex items-center gap-2 py-2 text-xs text-destructive">
+      <p className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
         <ServerCrash className="size-4 shrink-0" aria-hidden="true" />
         Couldn't load this account's ad sets. Retry in a moment.
       </p>
@@ -559,7 +550,7 @@ export function CampaignAdsetPicker({
 
   if (counts.total === 0) {
     return (
-      <p className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
+      <p className="flex items-center gap-2 rounded-lg border border-border/60 border-dashed px-3 py-6 text-xs text-muted-foreground">
         <SearchX className="size-4 shrink-0" aria-hidden="true" />
         No ad sets found on this account.
       </p>
@@ -596,13 +587,13 @@ export function CampaignAdsetPicker({
       ) : null}
 
       {inventoryFreshness?.isError ? (
-        <p className="text-xs text-warning">
+        <p className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
           Inactive Meta ad sets are temporarily unavailable. Active and already-enrolled rows remain
           editable.
         </p>
       ) : null}
       {inventoryFreshness?.partial || inventoryFreshness?.truncated ? (
-        <p className="text-xs text-warning">
+        <p className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
           Meta returned a partial ad-set inventory. Refresh before making broad membership changes.
         </p>
       ) : null}
@@ -623,7 +614,7 @@ export function CampaignAdsetPicker({
       ) : null}
 
       {counts.eligible === 0 ? (
-        <p className="flex items-start gap-2 text-xs text-warning">
+        <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
           <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           {counts.inactive > 0 && !isCampaignMode
             ? 'No active ad sets are currently optimizable. Inactive rows may be enrolled, but remain held until Meta reports them active.'
@@ -632,7 +623,7 @@ export function CampaignAdsetPicker({
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-lg border border-border/60 border-dashed px-3 py-6 text-xs text-muted-foreground">
           <SearchX className="size-4 shrink-0" aria-hidden="true" />
           Nothing matches this search or filter.
         </p>
@@ -641,12 +632,9 @@ export function CampaignAdsetPicker({
         // which is what makes shadcn's ScrollArea usable here. (Radix wraps a Viewport's children
         // in a `display: table` div, and sticky does not survive that. Lifting the header out is
         // the fix; the overlay scrollbar takes no layout width, so the two tables stay aligned on
-        // the shared GRID_COLS template.) The scroller's ROOT reserves the scrollbar's lane
-        // (`pr-2.5`, the scrollbar's width): Base UI positions the scrollbar absolutely at the
-        // root's right edge, so root padding puts it beside the viewport instead of over the last
-        // column's controls; the header table pads the same lane to stay aligned.
-        <div className="min-h-0 overflow-hidden border-border/60 border-y">
-          <Table containerClassName="overflow-visible pr-2.5" className="grid">
+        // the shared GRID_COLS template.)
+        <div className="min-h-0 overflow-hidden rounded-lg border border-border/60">
+          <Table containerClassName="overflow-visible" className="grid bg-card">
             <TableHeader className="grid">
               <TableRow
                 className={cn(
@@ -673,7 +661,7 @@ export function CampaignAdsetPicker({
           <ScrollArea
             viewportRef={scrollRef}
             viewportClassName="overscroll-contain"
-            className={cn(heightClassName, 'pr-2.5')}
+            className={heightClassName}
           >
             {/* display:grid on the table (and on its rows) is what lets rows be absolutely
                 positioned without table layout fighting back. aria-rowcount is the REAL total,

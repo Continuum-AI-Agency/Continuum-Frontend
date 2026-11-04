@@ -9,8 +9,7 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
-      "beta": true,
-      "feat/forge95-release-checkpoint": false
+      "beta": true
     }
   }
 }

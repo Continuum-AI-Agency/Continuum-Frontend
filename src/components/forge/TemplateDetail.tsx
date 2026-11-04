@@ -35,7 +35,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DraftWithAiButton } from '@/components/forge/AiVariationsDialog';
-import { ApplyDesignSystemButton } from '@/components/forge/ApplyDesignSystemButton';
 import { type CheckRow, CheckTable, type CheckTick, TickBar } from '@/components/forge/CheckTable';
 import { FactList } from '@/components/forge/FactList';
 import {
@@ -45,16 +44,14 @@ import {
 import { ForgeRunProgress } from '@/components/forge/ForgeRunProgress';
 import { FormatPreview, previewFormats } from '@/components/forge/FormatPreview';
 import { LineagePanel } from '@/components/forge/LineagePanel';
-import type { LayerDraftChange } from '@/components/forge/layerDraft';
 import { CommentCount, OpenInLibrary, useLibraryState } from '@/components/forge/libraryState';
 import { MappingQuestions } from '@/components/forge/MappingQuestions';
 import { OutputSettingsPanel } from '@/components/forge/OutputSettingsPanel';
-import { FORGE_STALE_MS, forgeQueryKeys, invalidateForgeBrand } from '@/components/forge/queryKeys';
+import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import { RatioGlyph } from '@/components/forge/RatioGlyph';
 import type { ForgeRenderIntent } from '@/components/forge/RenderRequestsGrid';
 import { SourceRebindPanel } from '@/components/forge/SourceRebindPanel';
 import { TemplateActivity, templateEventsKey } from '@/components/forge/TemplateActivity';
-import { TemplateAuthoringEditor } from '@/components/forge/TemplateAuthoringEditor';
 import { TemplateLayerEditor } from '@/components/forge/TemplateLayerEditor';
 import { TemplateMappingReviewPanel } from '@/components/forge/TemplateMappingReview';
 import { TemplateRenders } from '@/components/forge/TemplateRenders';
@@ -229,8 +226,6 @@ export function TemplateDetail({
   onRevisionTaken,
   initialTab,
   initialComp,
-  onDraftChange,
-  hyperframesRevisionId,
 }: {
   brandId: string;
   source: TemplateSourceSummary;
@@ -248,9 +243,6 @@ export function TemplateDetail({
   /** A dropped file to upload as this template's next source revision: opens on that tab. */
   revisionFile?: File;
   onRevisionTaken?: () => void;
-  onDraftChange?: LayerDraftChange;
-  /** Private HyperFrames composition revision carried in from AI Studio. */
-  hyperframesRevisionId?: string;
 }) {
   const { assetId, templateKey } = source;
   const queryClient = useQueryClient();
@@ -275,9 +267,6 @@ export function TemplateDetail({
   });
   const selectedRevisionVariant = revisionCatalog?.find((variant) =>
     variant.revisions.some((revision) => revision.sourceAssetId === assetId),
-  );
-  const inspectedRevision = selectedRevisionVariant?.revisions.find(
-    (revision) => revision.sourceAssetId === assetId,
   );
   const variantRoot =
     variantCatalog?.find((variant) => variant.assetId === assetId)?.rootAssetId ?? assetId;
@@ -312,19 +301,6 @@ export function TemplateDetail({
   const [savingText, setSavingText] = useState(false);
   // Read once: the dropped file is handed off moments after mount, and the tab must not follow it.
   const [tab, setTab] = useState(initialTab ?? (revisionFile ? 'source' : 'checks'));
-  const authorIdentity = `${assetId}:${source.versionId ?? ''}`;
-  const [mountedAuthorIdentity, setMountedAuthorIdentity] = useState<string | null>(() =>
-    initialTab === 'author' ? authorIdentity : null,
-  );
-  useEffect(() => {
-    if (!initialTab) return;
-    setTab(initialTab);
-    if (initialTab === 'author') setMountedAuthorIdentity(authorIdentity);
-  }, [authorIdentity, initialTab]);
-  const selectTab = (value: string) => {
-    setTab(value);
-    if (value === 'author') setMountedAuthorIdentity(authorIdentity);
-  };
   const missingFootage = source.parse?.missingFootage ?? [];
   // Open on a format that has something to show. A parse can list a precomp as a format (KAMAY's
   // "Gradient Background 1" came first), and landing on its empty frame reads as a broken preview.
@@ -623,7 +599,7 @@ export function TemplateDetail({
             slots: edits.map((edit) => templateSourceSlotEditSchema.parse(edit)),
           },
         });
-        await invalidateForgeBrand(queryClient, brandId);
+        await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.brand(brandId) });
         await onChanged();
         await onOpenVariant?.(saved.sourceAssetId, 'variables');
         toast.success('Saved template revision');
@@ -1356,7 +1332,6 @@ export function TemplateDetail({
                   <option key={variant.variantId} value={variant.variantId}>
                     {variant.original ? 'Original' : variant.name} ·{' '}
                     {variant.publishedHeadRevisionId ? 'Published' : 'Draft'}
-                    {variant.tags.includes('brand_aligned') ? ' · Brand-aligned' : ''}
                   </option>
                 ))}
               </select>
@@ -1383,21 +1358,6 @@ export function TemplateDetail({
             >
               <Trash2 className="size-3.5" aria-hidden /> Remove
             </Button>
-          ) : null}
-          {onOpenVariant && inspectedRevision && parseState === 'parsed' ? (
-            <ApplyDesignSystemButton
-              brandId={brandId}
-              assetId={assetId}
-              revision={inspectedRevision}
-              designImport={
-                selectedRevisionVariant?.sourceKind === 'photoshop' ||
-                selectedRevisionVariant?.sourceKind === 'illustrator'
-              }
-              onCreated={async (saved) => {
-                await onChanged();
-                await onOpenVariant(saved.sourceAssetId, tab);
-              }}
-            />
           ) : null}
           <DraftWithAiButton templateKey={templateKey} onOpenRender={onOpenRender} />
           {templateKey ? (
@@ -1706,14 +1666,13 @@ export function TemplateDetail({
           ) : null}
         </div>
 
-        <Tabs value={tab} onValueChange={selectTab} className="min-w-0 gap-0">
+        <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-0">
           <TabsList
             variant="line"
             className="h-auto min-h-9 w-full flex-wrap justify-start gap-x-3 gap-y-1 border-b px-[var(--card-pad)] py-2"
           >
             <TabsTrigger value="checks">Checks</TabsTrigger>
             <TabsTrigger value="layers">Edit layers</TabsTrigger>
-            <TabsTrigger value="author">Author</TabsTrigger>
             <TabsTrigger value="variants" className="flex-none px-0 text-xs">
               Variants {revisionCatalog?.length ? `(${revisionCatalog.length})` : ''}
             </TabsTrigger>
@@ -1813,36 +1772,17 @@ export function TemplateDetail({
             <TemplateLayerEditor
               brandId={brandId}
               assetId={assetId}
+              active={tab === 'layers'}
               versionId={source.versionId}
               name={source.displayName ?? source.parse?.filename ?? 'Template'}
               parse={source.parse}
               onSaved={async () => {
-                await invalidateForgeBrand(queryClient, brandId);
+                await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.brand(brandId) });
                 await Promise.all([onChanged(), loadVariables()]);
               }}
               onOpenVariant={(assetId) => onOpenVariant?.(assetId, 'layers')}
               initialComp={initialComp}
-              templateKey={templateKey}
             />
-          </TabsContent>
-          <TabsContent value="author" keepMounted className="p-[var(--card-pad)]">
-            {mountedAuthorIdentity === authorIdentity ? (
-              <TemplateAuthoringEditor
-                key={`${assetId}:${source.versionId}:author`}
-                brandId={brandId}
-                assetId={assetId}
-                versionId={source.versionId}
-                name={source.displayName ?? 'Template'}
-                parse={source.parse}
-                active={tab === 'author'}
-                onSaved={onChanged}
-                onOpenVariant={onOpenVariant ? (id) => onOpenVariant(id, 'variants') : undefined}
-                onOpenRender={onOpenRender}
-                templateKey={templateKey}
-                onDraftChange={onDraftChange}
-                hyperframesRevisionId={hyperframesRevisionId}
-              />
-            ) : null}
           </TabsContent>
           <TabsContent value="variables" keepMounted>
             <VariableEditor

@@ -15,17 +15,7 @@ import {
   createDashboardWelcomeToastOptions,
   shouldShowDashboardWelcomeToast,
 } from '@/lib/ui/dashboardWelcomeToast';
-import { cn } from '@/lib/utils';
-import {
-  APP_HEADER_MODULE_SLOT_ID,
-  APP_NAVIGATION,
-  APP_NAVIGATION_FOOTER,
-} from './navigation/routes';
-
-// On a phone-width header that also carries a page's own bar (the Scale account chip and
-// module tabs), the module pill and its separator step aside: the page bar already says where
-// you are, and every pixel it gets keeps its tabs from clipping. Everywhere else they stay.
-const YIELDS_TO_PAGE_BAR = 'max-sm:group-has-[[data-testid=scale-header-bar]]/app-header:hidden';
+import { APP_NAVIGATION, APP_NAVIGATION_FOOTER } from './navigation/routes';
 
 function DashboardHeaderInner({ changelogEntries }: { changelogEntries: ChangelogEntry[] }) {
   useDashboardWelcomeToast();
@@ -43,20 +33,11 @@ function DashboardHeaderInner({ changelogEntries }: { changelogEntries: Changelo
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <header className="group/app-header flex h-[var(--app-header-h)] shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-4 max-sm:has-[[data-testid=scale-header-bar]]:px-3">
-      <div className="flex shrink-0 items-center gap-2">
+    <header className="flex h-[var(--app-header-h)] shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-4">
+      <div className="flex items-center gap-2">
         <SidebarTrigger className="-ml-1 md:hidden" />
-        <Separator
-          orientation="vertical"
-          className={cn('mr-2 h-4 md:hidden', YIELDS_TO_PAGE_BAR)}
-        />
-        <div
-          className={cn(
-            'inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-card)_76%,transparent)] px-3 py-1',
-            YIELDS_TO_PAGE_BAR,
-          )}
-          data-testid="app-header-module-pill"
-        >
+        <Separator orientation="vertical" className="mr-2 h-4 md:hidden" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-card)_76%,transparent)] px-3 py-1">
           <motion.span
             aria-hidden="true"
             className="inline-flex h-1.5 w-1.5 rounded-full bg-[var(--ring)]"
@@ -74,11 +55,7 @@ function DashboardHeaderInner({ changelogEntries }: { changelogEntries: Changelo
         </div>
       </div>
 
-      {/* A page's own controls beside the module pill (the Scale page's account chip and module
-       *  tabs). The page portals into it; everywhere else it stays empty. */}
-      <div id={APP_HEADER_MODULE_SLOT_ID} className="flex min-w-0 flex-1 items-center gap-2" />
-
-      <div className="ml-auto flex shrink-0 items-center gap-3 max-sm:group-has-[[data-testid=scale-header-bar]]/app-header:gap-0.5">
+      <div className="ml-auto flex items-center gap-3">
         <ClientRenderInbox />
         <WhatsNewBell entries={changelogEntries} />
         <NotificationsBell />
@@ -110,7 +87,7 @@ function useDashboardWelcomeToast() {
   React.useEffect(() => {
     if (!user) return;
     if (!toast) return;
-    if (!shouldShowDashboardWelcomeToast(pathname, window.innerWidth)) return;
+    if (!shouldShowDashboardWelcomeToast(pathname)) return;
 
     const key = `continuum:dashboard-welcome:${user.id}`;
     if (lastShownKeyRef.current === key) return;

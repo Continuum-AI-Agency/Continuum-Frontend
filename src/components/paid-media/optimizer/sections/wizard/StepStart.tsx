@@ -1,11 +1,11 @@
 'use client';
 
-// Step 1 — where to start. Each suggestion is a borderless row a person can read in one glance:
+// Step 1 — where to start. Each suggestion is a card a person can read in one glance:
 // what it groups, what it spends, what a result costs, and a strip of dots showing how
 // that cost spreads across its ad sets (the spread is the reason to optimize them
 // together). One button takes the suggestion into the wizard; "Explore" opens the full
 // ad-set and creative view for anyone who wants to look first. Starting from scratch is
-// a row of its own, not a footnote.
+// the same size card, not a footnote.
 //
 // A cross-platform suggestion ("Leads // All platforms") says which platforms it spans and how
 // many members each one brings, chip by chip; a Meta-only card reads exactly as before.
@@ -21,14 +21,13 @@ import { ArrowRightIcon, ChevronDownIcon, PencilRulerIcon, SparklesIcon } from '
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { SkeletonText } from '@/components/ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { deriveEfficiency, formatCpa, formatCurrency, humanize } from '../../format';
 import * as typeScale from '../../typeScale';
 import { PlatformChip } from '../platforms/PlatformChip';
 import { SuggestionExplorer } from '../SuggestionExplorer';
 import { CONVERSION_OBJECTIVES } from '../suggestionModel';
-import { questionHeading } from './OptionRow';
 import { suggestionPlatformCounts } from './wizardModel';
 
 export type SuggestionOverride = { objective: OptimizationObjective; mode: OptimizationModeDto };
@@ -126,15 +125,25 @@ function SuggestionCard({
   const platformCounts = suggestionPlatformCounts(suggestion);
 
   return (
-    <article className="flex flex-col gap-2.5 py-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="min-w-0 truncate font-semibold text-sm tracking-tight">{suggestion.name}</p>
-        <Badge className="text-xs" variant="secondary">
-          {humanize(suggestion.objective)}
-        </Badge>
-        <Badge className="text-xs" variant="teal">
-          {humanize(suggestion.mode)}
-        </Badge>
+    <article
+      className={cn(
+        'flex flex-col gap-2.5 rounded-lg border bg-card p-3 transition-colors',
+        exploring ? 'border-primary/60 ring-1 ring-primary/30' : 'border-border/70',
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-sm tracking-tight">{suggestion.name}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <Badge className="text-xs" variant="secondary">
+              {humanize(suggestion.objective)}
+            </Badge>
+            <Badge className="text-xs" variant="teal">
+              {humanize(suggestion.mode)}
+            </Badge>
+          </div>
+        </div>
+        <SparklesIcon aria-hidden className="size-4 shrink-0 text-primary" />
       </div>
 
       {platformCounts ? (
@@ -153,24 +162,22 @@ function SuggestionCard({
         </ul>
       ) : null}
 
-      <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        <div>
+      <dl className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-md bg-muted/40 px-2 py-1.5">
           <dt className={`${typeScale.label} text-muted-foreground`}>
             {platformCounts ? 'Members' : 'Ad sets'}
           </dt>
-          <dd className="font-mono font-semibold text-base tabular-nums">
-            {suggestion.summary.adsets}
-          </dd>
+          <dd className="font-semibold text-sm tabular-nums">{suggestion.summary.adsets}</dd>
         </div>
-        <div>
+        <div className="rounded-md bg-muted/40 px-2 py-1.5">
           <dt className={`${typeScale.label} text-muted-foreground`}>Per day</dt>
-          <dd className="font-mono font-semibold text-base tabular-nums">
+          <dd className="font-semibold text-sm tabular-nums">
             {formatCurrency(suggestion.daily_total, currency)}
           </dd>
         </div>
-        <div>
+        <div className="rounded-md bg-muted/40 px-2 py-1.5">
           <dt className={`${typeScale.label} text-muted-foreground`}>{metric.costLabel}</dt>
-          <dd className="font-mono font-semibold text-base tabular-nums">
+          <dd className="font-semibold text-sm tabular-nums">
             {blended != null ? formatCpa(blended, currency) : '—'}
           </dd>
         </div>
@@ -188,7 +195,7 @@ function SuggestionCard({
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         {canExplore ? (
           <Button
             aria-expanded={exploring}
@@ -210,53 +217,6 @@ function SuggestionCard({
           Use this
           <ArrowRightIcon aria-hidden className="size-3.5" />
         </Button>
-      </div>
-    </article>
-  );
-}
-
-/** One suggestion row while the suggestions load: the SuggestionCard's lines, as borderless
- *  bars sized by representative words, so the list is already the height it is about to be.
- *  The two rows used to be 7rem bordered boxes; the list that replaced them was 2.6x taller and
- *  moved everything under it (the Overview's empty-state layout shift). */
-function SuggestionCardSkeleton() {
-  return (
-    <article
-      aria-hidden="true"
-      className="flex flex-col gap-2.5 py-4"
-      data-testid="suggestion-skeleton"
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <SkeletonText className="font-semibold text-sm tracking-tight">Purchases</SkeletonText>
-        <SkeletonText className="rounded-full border border-transparent px-2 py-0.5 font-medium text-xs">
-          Purchase
-        </SkeletonText>
-        <SkeletonText className="rounded-full border border-transparent px-2 py-0.5 font-medium text-xs">
-          Balanced
-        </SkeletonText>
-      </div>
-      <div className="flex flex-wrap gap-x-8 gap-y-2">
-        {['Ad sets', 'Per day', 'CPA'].map((label) => (
-          <div className="flex flex-col" key={label}>
-            <SkeletonText className={typeScale.label}>{label}</SkeletonText>
-            <SkeletonText className="font-mono font-semibold text-base">$000 MXN</SkeletonText>
-          </div>
-        ))}
-      </div>
-      <div className="space-y-1">
-        <div className="h-3" />
-        <p className="text-xs">
-          <SkeletonText wrap>
-            Cost per result spreads from $000 MXN to $000 MXN across 0 ad sets.
-          </SkeletonText>
-        </p>
-      </div>
-      <p className="text-xs">
-        <SkeletonText wrap>Why this group: 0 ad sets grouped by the same objective.</SkeletonText>
-      </p>
-      <div className="flex items-center justify-between gap-2">
-        <SkeletonText className="h-7 px-2 text-xs leading-7">Explore ad sets</SkeletonText>
-        <SkeletonText className="h-7 px-3 text-xs leading-7">Use this</SkeletonText>
       </div>
     </article>
   );
@@ -303,42 +263,34 @@ export function StepStart({
   }, [active, snapshots]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-2">
-        <h3 className={questionHeading}>Where should it start?</h3>
         <div className="flex items-center gap-2">
-          <SparklesIcon aria-hidden className="size-4 text-primary-ink" />
-          <h4 className="font-semibold text-sm tracking-tight">Start from a suggestion</h4>
+          <SparklesIcon className="size-4 text-primary" />
+          <h3 className="font-semibold text-sm tracking-tight">Start from a suggestion</h3>
           {suggestions.length > 0 ? (
-            <span className="text-muted-foreground text-xs" data-testid="suggestions-subtitle">
+            <span className="text-muted-foreground text-xs">
               grouped from this account&rsquo;s active ad sets
             </span>
-          ) : isLoading ? (
-            <SkeletonText className="text-xs" data-testid="suggestions-subtitle" wrap>
-              grouped from this account&rsquo;s active ad sets
-            </SkeletonText>
           ) : null}
         </div>
 
-        {/* One list for both states, so the rows that land replace their placeholders in place
-            and the scratch row below them stays the same node. */}
-        {isError && !isLoading ? (
-          <p className="py-2 text-warning text-xs">
+        {isLoading ? (
+          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <Skeleton className="h-40 rounded-lg" />
+            <Skeleton className="h-40 rounded-lg" />
+          </div>
+        ) : isError ? (
+          <p className="rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-warning text-xs">
             Suggestions are unavailable — the optimizer service is offline. You can still build a
             portfolio from scratch.
           </p>
         ) : (
-          <div
-            className="divide-y divide-border/60 border-border/60 border-b"
-            data-testid="suggestion-list"
-          >
-            {isLoading ? (
-              <>
-                <SuggestionCardSkeleton />
-                <SuggestionCardSkeleton />
-              </>
-            ) : suggestions.length === 0 ? (
-              <p className="py-3 text-muted-foreground text-xs">{emptyMessage}</p>
+          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            {suggestions.length === 0 ? (
+              <p className="rounded-lg border border-border/70 border-dashed bg-muted/10 px-4 py-3 text-muted-foreground text-xs md:col-span-2 2xl:col-span-3">
+                {emptyMessage}
+              </p>
             ) : null}
             {suggestions.map((suggestion) => (
               <SuggestionCard
@@ -356,7 +308,7 @@ export function StepStart({
               />
             ))}
             <button
-              className="flex w-full flex-col items-start gap-1.5 py-4 text-left transition-colors hover:text-foreground"
+              className="flex min-h-40 flex-col items-start justify-between gap-2 rounded-lg border border-border/70 border-dashed bg-muted/10 p-3 text-left transition-colors hover:bg-muted/30"
               onClick={onScratch}
               type="button"
             >
@@ -368,7 +320,7 @@ export function StepStart({
                 Pick the ad sets or campaigns yourself, on any connected platform, then set the
                 goal, the plan and who applies the moves.
               </span>
-              <span className="inline-flex items-center gap-1 text-primary-ink text-xs">
+              <span className="inline-flex items-center gap-1 text-primary text-xs">
                 Build it <ArrowRightIcon aria-hidden className="size-3.5" />
               </span>
             </button>

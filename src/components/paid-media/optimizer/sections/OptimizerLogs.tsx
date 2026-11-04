@@ -15,20 +15,12 @@
 
 import type { OptimizerFeedWindowDays, OptimizerLogRow } from '@continuum/contracts';
 import { ScrollTextIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/shared/state/EmptyState';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import * as typeScale from '../typeScale';
 import { useOptimizerLogs } from '../useOptimizerData';
-import { FeedFooter, FeedSkeleton, PortfolioFilter } from './feedChrome';
-import {
-  FeedToolbar,
-  groupByDay,
-  QuietTextButton,
-  TimelineDay,
-  TimelineEntry,
-  type TimelineTone,
-} from './feedTimeline';
+import { FeedFooter, FeedSkeleton, PortfolioFilter, RowHeader } from './feedChrome';
 import {
   ALL_PORTFOLIOS,
   distinctPortfolioNames,
@@ -41,17 +33,23 @@ import { OptimizerReadError } from './OptimizerReadError';
 type OptimizerLogsProps = {
   brandId: string;
   windowDays?: OptimizerFeedWindowDays;
-  /** The host's filters (feed switch, window), drawn on the same line as the portfolio filter. */
-  controls?: ReactNode;
 };
 
-// An error is red on the dot; a warning keeps a muted dot but names itself, so a skip or a
-// drift is not mistaken for a quiet cycle. Info carries nothing extra.
-const LEVEL_TONE: Record<OptimizerLogRow['level'], TimelineTone> = {
-  info: 'neutral',
-  warn: 'neutral',
-  error: 'stopped',
+const LEVEL_STYLES: Record<OptimizerLogRow['level'], string> = {
+  info: 'border-border/70 bg-muted/40 text-muted-foreground',
+  warn: 'border-warning/40 bg-warning/10 text-warning',
+  error: 'border-destructive/40 bg-destructive/10 text-destructive',
 };
+
+function LevelBadge({ level }: { level: OptimizerLogRow['level'] }) {
+  return (
+    <span
+      className={`${typeScale.label} mt-0.5 shrink-0 rounded-md border px-1.5 py-0.5 font-semibold${LEVEL_STYLES[level]}`}
+    >
+      {level}
+    </span>
+  );
+}
 
 function FactList({ facts }: { facts: LifecycleFact[] }) {
   if (facts.length === 0) return null;
@@ -74,7 +72,7 @@ function DetailList({ lines }: { lines: string[] }) {
   if (lines.length === 0) return null;
   return (
     <details className="mt-1">
-      <summary className="hit-area cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:underline">
+      <summary className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:underline">
         {lines.length} listed
       </summary>
       <ul className="mt-1 space-y-0.5">
@@ -91,33 +89,24 @@ function DetailList({ lines }: { lines: string[] }) {
 export function LifecycleLogRow({ row }: { row: OptimizerLogRow }) {
   const read = readLifecycleRow(row);
   return (
-    <TimelineEntry data-level={row.level} tone={LEVEL_TONE[row.level]} ts={row.ts}>
-      <p className="text-sm leading-snug">
-        <span className="font-semibold text-foreground">{read.title}</span>
-        {row.level === 'warn' ? (
-          <span className={`${typeScale.label} ml-2 font-semibold text-warning`}>warn</span>
-        ) : null}
+    <li className="flex items-start gap-3 rounded-lg border border-border/70 bg-card px-3 py-2">
+      <LevelBadge level={row.level} />
+      <div className="min-w-0 flex-1">
+        <RowHeader title={read.title} ts={row.ts} />
         {row.portfolio_name ? (
-          <span className="text-muted-foreground text-xs"> · {row.portfolio_name}</span>
+          <span className="text-xs text-muted-foreground">{row.portfolio_name}</span>
         ) : null}
-      </p>
-      {read.summary ? (
-        <p
-          className={cn(
-            'mt-0.5 text-xs leading-relaxed',
-            row.level === 'error' ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {read.summary}
-        </p>
-      ) : null}
-      <FactList facts={read.facts} />
-      <DetailList lines={read.detail} />
-    </TimelineEntry>
+        {read.summary ? (
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{read.summary}</p>
+        ) : null}
+        <FactList facts={read.facts} />
+        <DetailList lines={read.detail} />
+      </div>
+    </li>
   );
 }
 
-export function OptimizerLogs({ brandId, windowDays = 7, controls }: OptimizerLogsProps) {
+export function OptimizerLogs({ brandId, windowDays = 7 }: OptimizerLogsProps) {
   const logsQuery = useOptimizerLogs(brandId, windowDays);
   const [portfolio, setPortfolio] = useState<string>(ALL_PORTFOLIOS);
   const [archiveRequested, setArchiveRequested] = useState(false);
@@ -130,27 +119,17 @@ export function OptimizerLogs({ brandId, windowDays = 7, controls }: OptimizerLo
     setArchiveRequested(false);
   }, [windowDays]);
 
-  if (logsQuery.isLoading) {
-    return (
-      <div className="space-y-3">
-        <FeedToolbar controls={controls} />
-        <FeedSkeleton />
-      </div>
-    );
-  }
+  if (logsQuery.isLoading) return <FeedSkeleton />;
 
   // Before this branch existed, a failed read fell straight through to "No optimizer
   // activity yet" — the outage and the genuinely-quiet brand rendered identically.
   if (logsQuery.isError) {
     return (
-      <div className="space-y-3">
-        <FeedToolbar controls={controls} />
-        <OptimizerReadError
-          error={logsQuery.error}
-          onRetry={() => void logsQuery.refetch()}
-          subject="the server log"
-        />
-      </div>
+      <OptimizerReadError
+        error={logsQuery.error}
+        onRetry={() => void logsQuery.refetch()}
+        subject="the server log"
+      />
     );
   }
 
@@ -164,14 +143,11 @@ export function OptimizerLogs({ brandId, windowDays = 7, controls }: OptimizerLo
     archiveRows.length === 0;
   if (nothingLoaded && (windowDays !== 30 || archiveExhaustedEmpty)) {
     return (
-      <div className="space-y-3">
-        <FeedToolbar controls={controls} />
-        <EmptyState
-          headline="The optimizer has not run yet"
-          media={<ScrollTextIcon aria-hidden="true" />}
-          description="Cycle results, skips and failures appear here. Anything the optimizer changed on the ad account is in Actions."
-        />
-      </div>
+      <EmptyState
+        headline="The optimizer has not run yet"
+        media={<ScrollTextIcon aria-hidden="true" />}
+        description="Cycle results, skips and failures appear here. Anything the optimizer changed on the ad account is in Actions."
+      />
     );
   }
 
@@ -184,29 +160,25 @@ export function OptimizerLogs({ brandId, windowDays = 7, controls }: OptimizerLo
   const showLoadOlder = windowDays === 30 && !logsQuery.hasNextPage && !archiveRequested;
 
   return (
-    <div className="space-y-2">
-      <FeedToolbar controls={controls}>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <PortfolioFilter
           names={portfolioNames}
           value={effectivePortfolio}
           onChange={setPortfolio}
           label="Filter the server log by portfolio"
         />
-      </FeedToolbar>
+      </div>
       {visible.length === 0 && combined.length > 0 ? (
-        <p className="py-6 text-center text-muted-foreground text-xs">
+        <p className="rounded-lg border border-border/70 bg-muted/30 px-3 py-6 text-center text-xs text-muted-foreground">
           No events for this portfolio in what has loaded.
         </p>
       ) : visible.length === 0 ? null : (
-        <div data-testid="server-log-timeline">
-          {groupByDay(visible, (row) => row.ts).map((day) => (
-            <TimelineDay key={day.label} label={day.label}>
-              {day.items.map((row) => (
-                <LifecycleLogRow key={`${row.id}-${row.ts}`} row={row} />
-              ))}
-            </TimelineDay>
+        <ul className="space-y-2">
+          {visible.map((row) => (
+            <LifecycleLogRow key={`${row.id}-${row.ts}`} row={row} />
           ))}
-        </div>
+        </ul>
       )}
       <FeedFooter
         loaded={combined.length}
@@ -228,9 +200,15 @@ export function OptimizerLogs({ brandId, windowDays = 7, controls }: OptimizerLo
       />
       {showLoadOlder ? (
         <div className="flex justify-end">
-          <QuietTextButton onClick={() => setArchiveRequested(true)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs"
+            onClick={() => setArchiveRequested(true)}
+          >
             Load older history
-          </QuietTextButton>
+          </Button>
         </div>
       ) : null}
       {archiveRequested && archiveQuery.isError ? (

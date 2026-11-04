@@ -5,7 +5,7 @@
  * reads its defaults as one line, and Change offers the Library (always), the brand's Slack
  * destinations (with add-a-channel, and the not-connected / not-installed / unavailable states),
  * Meta and approval rooms. Without a Meta target Deliver renders from there — Proof or Final, and
- * each row's output — with ONE batch preflight carrying `slack`, `final`, `renderer` and each row's delivery,
+ * each row's output — with ONE batch preflight carrying `slack`, `final` and each row's delivery,
  * then the confirmed token, and Running follows the fired jobs. A Meta target adds Confirm, needs
  * an approval room first, carries the rooms and a replacing row narrowed to its one format — for a
  * template with no authored outputs, one of its parse comps by name — and the preflight's approver
@@ -33,13 +33,6 @@ const READY: ApiRenderBatchReadiness = {
   blockedRows: 0,
   unknownRows: 1,
   findings: [
-    {
-      code: 'ASSET_FIT_UNKNOWN',
-      severity: 'unknown',
-      message: 'this template has no measured placement for the slot',
-      variableKey: 'hero',
-      rowIndexes: [0],
-    },
     {
       code: 'ASSET_CLIPPED',
       severity: 'warn',
@@ -250,13 +243,7 @@ const RECORDS: ApiRenderBatchRecord[] = [
   },
 ];
 
-type Snapshot = {
-  reviewKey: number;
-  stale: boolean;
-  recheckBlocked?: string | null;
-  /** The records as the grid rebuilt them after an edit. */
-  records?: ApiRenderBatchRecord[];
-};
+type Snapshot = { reviewKey: number; stale: boolean; recheckBlocked?: string | null };
 
 /** Holds rows the way RenderRequestsGrid does, so a delivery picked in the tray comes back in. */
 function Harness({
@@ -285,7 +272,7 @@ function Harness({
       contractHash="hash"
       contract={contract}
       rows={rows}
-      records={snapshot.records ?? records}
+      records={records}
       reviewKey={snapshot.reviewKey}
       stale={snapshot.stale}
       recheckBlocked={snapshot.recheckBlocked ?? null}
@@ -413,12 +400,7 @@ describe('RenderReviewTray · Review', () => {
     expect(reviewLine('Root / Spain')).toMatchObject({ ratios: ['9:16'], files: '1 file' });
     expect(
       await screen.findByText(
-        'Check incomplete · 1 row: Hero has no measured placement — they can still render',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Where Hero lands can’t be measured before rendering: the template has no measured placement for it. Re-parse the template to check it.',
+        'Check incomplete · 1 row couldn’t be fully checked — they can still render',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Hero: The hero image is cropped at the top.')).toBeTruthy();
@@ -515,17 +497,9 @@ describe('RenderReviewTray · Review', () => {
     await waitFor(() => expect(onRecheck).toHaveBeenCalledTimes(1));
     expect(batchPreflightMock).toHaveBeenCalledTimes(1);
 
-    // The grid re-saved and handed over a fresh snapshot: only the edited row is asked about again,
-    // on the set's new revision; the row nobody touched keeps its verdict.
-    const edited = [
-      { ...RECORDS[0]!, expectedRenderSetRevision: 2 },
-      { ...RECORDS[1]!, expectedRenderSetRevision: 2, variables: { headline: 'Hola Madrid' } },
-    ];
-    snapshot({ reviewKey: 2, stale: false, records: edited });
+    // The grid re-saved and handed over a fresh snapshot: it is reviewed again, then renders.
+    snapshot({ reviewKey: 2, stale: false });
     await waitFor(() => expect(batchPreflightMock).toHaveBeenCalledTimes(2));
-    expect(
-      (batchPreflightMock.mock.calls[1]?.[0] as { records: ApiRenderBatchRecord[] }).records,
-    ).toEqual([edited[1]!]);
     expect(screen.queryByText('Rows changed since review')).toBeNull();
     await press('Next: delivery');
     await press('Render 3 files');
@@ -627,40 +601,6 @@ describe('RenderReviewTray · Deliver + Confirm', () => {
     expect(batchPreflightMock.mock.calls[0]?.[0]).not.toHaveProperty('final');
   }, 30_000);
 
-  test('After Effects by default: no review or render names a renderer, even after Experimental was picked and unpicked', async () => {
-    const { onFired } = renderTray(null);
-    await press('Next: delivery');
-    const afterEffects = screen.getByRole('radio', { name: 'After Effects' });
-    expect(afterEffects.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('radio', { name: 'Experimental Renderer' }));
-    fireEvent.click(afterEffects);
-    await waitFor(() => expect(afterEffects.getAttribute('aria-checked')).toBe('true'));
-    await press('Render 3 files');
-    await waitFor(() => expect(onFired).toHaveBeenCalledTimes(1));
-    expect(batchPreflightMock.mock.calls[0]?.[0]).not.toHaveProperty('renderer');
-    expect(batchPreflightMock.mock.calls[1]?.[0]).not.toHaveProperty('renderer');
-  }, 30_000);
-
-  test('the Experimental Renderer is signed into the render’s preflight and every review after it', async () => {
-    const { onFired, snapshot } = renderTray(null);
-    await press('Next: delivery');
-    const experimental = screen.getByRole('radio', { name: 'Experimental Renderer' });
-    fireEvent.click(experimental);
-    await waitFor(() => expect(experimental.getAttribute('aria-checked')).toBe('true'));
-    expect(screen.getByText(/anything else\s+goes to After Effects automatically/)).toBeTruthy();
-    await press('Render 3 files');
-    await waitFor(() => expect(onFired).toHaveBeenCalledTimes(1));
-    expect(batchPreflightMock.mock.calls[1]?.[0]).toMatchObject({
-      renderer: 'experimental',
-      records: RECORDS,
-    });
-
-    // A fresh snapshot is reviewed with the renderer still chosen.
-    snapshot({ reviewKey: 2, stale: false });
-    await waitFor(() => expect(batchPreflightMock).toHaveBeenCalledTimes(3));
-    expect(batchPreflightMock.mock.calls[2]?.[0]).toMatchObject({ renderer: 'experimental' });
-  }, 30_000);
-
   test('Final is for an owner or admin: disabled with the reason, and the batch stays a Proof', async () => {
     const reason = 'Only a brand owner or admin can render a Final.';
     const { onFired } = renderTray(BINDING, { finalBlocked: reason });
@@ -694,8 +634,7 @@ describe('RenderReviewTray · Deliver + Confirm', () => {
     );
     expect(within(root!).getByText('Still image')).toBeTruthy();
     expect(within(root!).getByText('Template default')).toBeTruthy();
-    // The MXF half goes on to name its audio and codec; this checks the row's own settings lead.
-    expect(within(spain!).getByText(/^25 fps · MP4 \+ MXF · /)).toBeTruthy();
+    expect(within(spain!).getByText('25 fps · MP4 + MXF')).toBeTruthy();
     expect(within(spain!).queryAllByText('Template default')).toHaveLength(0);
   }, 30_000);
 
@@ -1126,12 +1065,10 @@ describe('RenderReviewTray · Deliver + Confirm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Render ledger' }));
     expect(onOpenLedger).toHaveBeenCalledWith(JOB_IDS);
 
-    // Rendering the next selection starts a new review in the same tray. These rows were already
-    // checked and nothing in them changed, so their verdicts are read back, not asked again.
+    // Rendering the next selection starts a new review in the same tray.
     snapshot({ reviewKey: 2, stale: false });
     expect(await screen.findByText('Render 2 rows')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Fired renders' })).toBeNull();
-    expect(await screen.findByText(/^Check incomplete · 1 row/)).toBeTruthy();
-    expect(batchPreflightMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(batchPreflightMock).toHaveBeenCalledTimes(3));
   }, 30_000);
 });

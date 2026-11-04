@@ -30,13 +30,7 @@ import { resolveAdsetName } from './adsetName';
 import { AdSetIdLabel } from './charts/AdSetIdLabel';
 import { pct } from './charts/chartScale';
 import { DeliveryPill } from './DeliveryPill';
-import { type EntityNounSource, entityOf } from './entityNoun';
-import {
-  currencyColumnSuffix,
-  deriveEfficiency,
-  formatCpa,
-  formatCurrencyInColumn,
-} from './format';
+import { deriveEfficiency, formatCpa } from './format';
 import { HeldPill } from './HeldPill';
 import { freezeLabel, measuredCpa, upperBoundNote } from './reportModel';
 
@@ -63,8 +57,6 @@ export type OptimizerAdsetRow = {
   } | null;
   /** Freeze reason → a labeled Held state instead of a cost. */
   freezeReason?: string | null;
-  /** Platform and level of a cycle item; null on Meta-era rows. Names the held entity. */
-  entity?: EntityNounSource | null;
   /** Was it being SERVED (serving | throttled | dark)? Null ⇒ not read this cycle, which
    *  renders no chip — the row must not claim delivery it never measured. */
   deliveryState?: string | null;
@@ -110,7 +102,6 @@ function rowFromItem(
     cost: costFromCi ?? costFromWindow,
     ci,
     freezeReason: item.diagnostics?.freezeReason ?? null,
-    entity: entityOf(item),
     deliveryState: item.diagnostics?.delivery?.state ?? null,
     currentBudget: item.current_budget,
     proposedBudget: item.final_budget,
@@ -211,8 +202,7 @@ function costColumn(
 ): InsightColumn<OptimizerAdsetRow> {
   return {
     id: 'cost',
-    // M1: the code once in the header ("CPL · MXN"), the cells "$99.57".
-    header: `${metric.costLabel}${currencyColumnSuffix(currency)}`,
+    header: metric.costLabel,
     align: 'right',
     // Held rows carry no cost — sink them below every scored one on a desc sort.
     sortValue: (row) => (row.freezeReason ? -1 : (row.cost ?? -1)),
@@ -267,11 +257,11 @@ function CostCell({
   maxCiCost: number;
 }) {
   if (row.freezeReason) {
-    const held = freezeLabel(row.freezeReason, row.entity);
+    const held = freezeLabel(row.freezeReason);
     return (
       <span className="inline-flex items-center justify-end">
         {held ? (
-          <HeldPill reason={row.freezeReason} entity={row.entity} />
+          <HeldPill reason={row.freezeReason} />
         ) : (
           <span className="text-muted-foreground">{DASH}</span>
         )}
@@ -311,7 +301,7 @@ function CostCell({
       <TooltipTrigger
         render={
           <span className="inline-flex flex-col items-end gap-0.5">
-            <span className="tabular-nums">{formatCurrencyInColumn(cost, currency)}</span>
+            <span className="tabular-nums">{formatCpa(cost, currency)}</span>
             {hasInterval ? (
               <span
                 aria-hidden="true"

@@ -6,7 +6,6 @@ import {
   organicMediaStageSchema,
   organicUgcSpecSchema,
   PLANNER_DEFAULT_TIME_OF_DAY,
-  type PlannerDraftFieldPatch,
   parsePlannerTimeOfDay,
   parseSiblingClientKey,
   plannerCompositionSchema,
@@ -492,22 +491,6 @@ export function buildPersistedDraftPayload(args: {
 }
 
 /**
- * The copy a freshly-inserted manual row must still send through the field-edit route.
- *
- * The field editor skips its PATCH while a draft has no row, trusting the autosave
- * insert to carry the edit. The insert writes `slot_data` only, while the approve gate
- * and the publisher read `content_json.copy` — so a caption typed before the row
- * existed showed in the planner and was refused at approve as `caption_missing`.
- */
-export function newRowCopyPatch(draft: OrganicCalendarDraft): PlannerDraftFieldPatch | null {
-  const caption = draft.captionPreview.trim() ? draft.captionPreview : undefined;
-  const { high = [], medium = [], low = [] } = draft.hashtags ?? {};
-  const hashtags = high.length + medium.length + low.length > 0 ? draft.hashtags : undefined;
-  if (!caption && !hashtags) return null;
-  return { ...(caption ? { caption } : {}), ...(hashtags ? { hashtags } : {}) };
-}
-
-/**
  * Reconcile a server-authoritative day set with the local one WITHOUT dropping
  * in-flight local drafts. A freshly-constructed manual draft lives only in the
  * local store until the debounced autosave inserts it (~500ms); a refetch in that
@@ -819,7 +802,6 @@ export function mapPersistedRowToCalendarEntry(
     tone: readString(snapshot.tone) ?? undefined,
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
-    publishError: readString(placement.publishError) ?? undefined,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,
     creativeDirectionPrompt:

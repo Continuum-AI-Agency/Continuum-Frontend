@@ -8,15 +8,11 @@ import {
   type ApiRenderDeliveryTarget,
   type ApiRenderEncodeOverride,
   type ApiRenderJob,
-  type ApiRenderReadinessFinding,
   type ApiRenderTemplateContract,
   describeEncodeSettings,
   encodeContainerOf,
-  leavesCheckIncomplete,
   mergeEncodeSettings,
   outputFormatsOfParse,
-  type Renderer,
-  readinessOf,
   templateDisplayName,
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -46,7 +42,6 @@ import {
 } from '@/components/forge/DeliveryTargetPicker';
 import { approvalDestinationsKey } from '@/components/forge/DestinationApproversPanel';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
-import { explainFinding, readinessLine, readinessReasons } from '@/components/forge/readinessCopy';
 import { jobSteps } from '@/components/forge/renderJobChecks';
 import {
   PREFLIGHT_DEBOUNCE_MS,
@@ -64,7 +59,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from '@/components/ui/toast-imperative';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api/errors';
 import { fetchApprovalDestinations } from '@/lib/library/renderApprovals';
 import { fetchTemplateSources } from '@/lib/library/templateSources';
@@ -83,8 +77,8 @@ import { useApiRenderJobs } from '@/StudioCanvas/nodes/api-render/useApiRenderJo
 //   Confirm — only when a row goes to Meta, so the ads it touches are read once more. Without
 //             one, what Confirm says (Proof or Final, each row's output) sits at the foot of
 //             Deliver. Either way Render runs a second batch preflight carrying `slack`, each
-//             row's delivery, `final` and `renderer`, so the signed token covers exactly what was
-//             reviewed, then create batch.
+//             row's delivery and `final`, so the signed token covers exactly what was reviewed,
+//             then create batch.
 //   Running — the fired jobs, polled until they settle.
 //
 // One button moves the tray on, always at the bottom right, named for what it does next.
@@ -111,8 +105,6 @@ export type RenderReviewTrayProps = {
   contractHash: string;
   /** The named head to render, or null for the template's live pointer. */
   templateRef?: string | null;
-  /** The set's pinned template revision: a re-pin changes every row's check, nothing else here does. */
-  templateRevisionId?: string | null;
   contract: ApiRenderTemplateContract;
   rows: RenderPreflightRow[];
   records: ApiRenderBatchRecord[];
@@ -143,7 +135,7 @@ const STEPS: { id: Step; label: string }[] = [
 ];
 
 type Review =
-  | { state: 'loading'; checking: number }
+  | { state: 'loading' }
   | { state: 'ready'; readiness: ApiRenderBatchReadiness }
   | { state: 'refused'; message: string; details: string[] }
   | { state: 'failed'; message: string };
@@ -217,7 +209,6 @@ export function RenderReviewTray({
   templateKey,
   contractHash,
   templateRef,
-  templateRevisionId,
   contract,
   rows,
   records,
@@ -235,7 +226,7 @@ export function RenderReviewTray({
 }: RenderReviewTrayProps) {
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>('review');
-  const [review, setReview] = useState<Review>({ state: 'loading', checking: rows.length });
+  const [review, setReview] = useState<Review>({ state: 'loading' });
   const [destinations, setDestinations] = useState<Destinations>('loading');
   const [slackDestination, setSlackDestination] = useState<ApiRenderDeliveryDestination | null>(
     null,
@@ -248,7 +239,6 @@ export function RenderReviewTray({
   // reaches the tray instead of falling to <body>.
   const deliveryEditorRef = useRef<HTMLElement>(null);
   const [final, setFinal] = useState(false);
-  const [renderer, setRenderer] = useState<Renderer>('after_effects');
   // Sticky for the rest of this tray: a person who accepted the missing faces to review must
   // not have the render refused again when they fire it.
   const [acceptMissingFonts, setAcceptMissingFonts] = useState(false);
@@ -304,44 +294,10 @@ export function RenderReviewTray({
   };
   const fileCount = rows.reduce((total, row) => total + rowFileCount(contract, row), 0);
 
-  // Each record's findings, by everything its check reads. The set's revision is left out: every
-  // save bumps it, and it changes no row's verdict — so an edit re-checks only the rows it changed.
-  const verdicts = useRef(new Map<string, ApiRenderReadinessFinding[]>());
-  // Only the newest review lands: a slow answer about older rows must not replace a newer one.
-  const latestReview = useRef(0);
-
   // Review reads the records exactly as the grid built them — no delivery, every format.
   const runReview = useCallback(
-    async (acceptFonts = acceptMissingFonts, { fresh = false } = {}) => {
-      const mine = ++latestReview.current;
-      if (fresh) verdicts.current.clear();
-      const keys = records.map((record) =>
-        JSON.stringify([
-          brandId,
-          bindingId,
-          templateKey,
-          contractHash,
-          templateRef ?? null,
-          templateRevisionId ?? null,
-          acceptFonts,
-          approvalDestinationIds,
-          renderer,
-          record.renderSetRowId ?? null,
-          record.variables ?? null,
-          record.outputIds ?? null,
-          record.encode ?? null,
-        ]),
-      );
-      const settle = () =>
-        setReview({
-          state: 'ready',
-          readiness: readinessOf(keys.map((key) => verdicts.current.get(key) ?? [])),
-        });
-      const todo = records.flatMap((record, index) =>
-        verdicts.current.has(keys[index]!) ? [] : [{ record, key: keys[index]! }],
-      );
-      if (!todo.length) return settle();
-      setReview({ state: 'loading', checking: todo.length });
+    async (acceptFonts = acceptMissingFonts) => {
+      setReview({ state: 'loading' });
       try {
         const response = await apiRendersApi.batchPreflight({
           brandId,
@@ -349,20 +305,12 @@ export function RenderReviewTray({
           templateKey,
           contractHash,
           ...(templateRef ? { templateRef } : {}),
-          records: todo.map(({ record: { delivery: _delivery, ...record } }) => record),
+          records: records.map(({ delivery: _delivery, ...record }) => record),
           ...(acceptFonts ? { acceptMissingFonts: true } : {}),
           ...(approvalDestinationIds.length ? { approvalDestinationIds } : {}),
-          ...(renderer === 'experimental' ? { renderer } : {}),
         });
-        if (mine !== latestReview.current) return;
-        // A row that passed has no findings, and is as settled as one that has some.
-        const checked = todo.map((): ApiRenderReadinessFinding[] => []);
-        for (const { rowIndexes, ...finding } of response.readiness.findings)
-          for (const at of rowIndexes) checked[at]?.push(finding);
-        todo.forEach(({ key }, at) => verdicts.current.set(key, checked[at] ?? []));
-        settle();
+        setReview({ state: 'ready', readiness: response.readiness });
       } catch (error) {
-        if (mine !== latestReview.current) return;
         const { message, details } = describeFailure(error);
         setReview(
           error instanceof ApiError && error.status === 422
@@ -378,10 +326,8 @@ export function RenderReviewTray({
       templateKey,
       contractHash,
       templateRef,
-      templateRevisionId,
       records,
       approvalDestinationIds,
-      renderer,
     ],
   );
 
@@ -510,9 +456,6 @@ export function RenderReviewTray({
         ...(approvalDestinationIds.length ? { approvalDestinationIds } : {}),
         // Signed into the token: a batch reviewed as a proof cannot be created as a final.
         ...(final ? { final: true } : {}),
-        // Signed into the token too: the Backend decides per job whether it is eligible, and a
-        // job it is not, or one the renderer refuses, goes to After Effects with the reason kept.
-        ...(renderer === 'experimental' ? { renderer } : {}),
       });
       setApprovalWarning(preflight.approval?.warning ?? null);
       const batch = await apiRendersApi.createBatch({
@@ -588,37 +531,6 @@ export function RenderReviewTray({
             </Label>
             <span className="pl-6 text-muted-foreground">
               {finalBlocked ?? 'Ready to go. Recorded as final.'}
-            </span>
-          </div>
-        </RadioGroup>
-      </section>
-      <section aria-label="Renderer" className="flex flex-col gap-1.5 px-[var(--card-pad)] py-2">
-        <h3 className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-          Renderer
-        </h3>
-        <RadioGroup
-          aria-label="Renderer"
-          value={renderer}
-          onValueChange={(value) =>
-            setRenderer(value === 'experimental' ? 'experimental' : 'after_effects')
-          }
-          className="flex flex-wrap gap-x-6 gap-y-1.5"
-        >
-          <div className="flex flex-col gap-0.5">
-            <Label className="text-xs">
-              <RadioGroupItem value="after_effects" />
-              After Effects
-            </Label>
-            <span className="pl-6 text-muted-foreground">The render farm.</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <Label className="text-xs">
-              <RadioGroupItem value="experimental" />
-              Experimental Renderer
-            </Label>
-            <span className="pl-6 text-muted-foreground">
-              Our own renderer on Google Cloud. It renders what it can reproduce; anything else goes
-              to After Effects automatically, and the job shows why.
             </span>
           </div>
         </RadioGroup>
@@ -836,7 +748,7 @@ export function RenderReviewTray({
                       type="button"
                       size="xs"
                       variant="outline"
-                      onClick={() => void runReview(acceptMissingFonts, { fresh: true })}
+                      onClick={() => void runReview()}
                     >
                       Retry
                     </Button>
@@ -877,27 +789,22 @@ export function RenderReviewTray({
                             <p
                               key={`${finding.code}:${finding.variableKey ?? ''}`}
                               className={cn(
-                                'text-pretty',
-                                finding.severity === 'unknown' && !leavesCheckIncomplete(finding)
+                                'truncate',
+                                finding.severity === 'unknown'
                                   ? 'text-muted-foreground'
                                   : 'text-warning',
                               )}
                             >
-                              {explainFinding(finding, variableLabel)}
+                              {finding.variableKey ? `${variableLabel(finding.variableKey)}: ` : ''}
+                              {finding.message}
                             </p>
                           ))}
                         </div>
                         <span className="text-right font-mono tabular-nums text-muted-foreground">
                           {plural(rowFileCount(contract, row), 'file')}
                         </span>
-                        {findings.some(
-                          (finding) =>
-                            finding.severity !== 'unknown' || leavesCheckIncomplete(finding),
-                        ) ? (
-                          <AlertTriangle
-                            className="size-3.5 text-warning"
-                            aria-label="Not fully checked"
-                          />
+                        {findings.some((finding) => finding.severity !== 'unknown') ? (
+                          <AlertTriangle className="size-3.5 text-warning" aria-label="Warning" />
                         ) : review.state === 'ready' ? (
                           <CheckCircle2 className="size-3.5 text-success" aria-label="Ready" />
                         ) : (
@@ -1009,12 +916,17 @@ export function RenderReviewTray({
                 review.state === 'loading' ? (
                   <>
                     <Loader2 className="size-3 animate-spin" aria-hidden /> Checking{' '}
-                    {review.checking < rows.length
-                      ? `${plural(review.checking, 'changed row')}…`
-                      : `${plural(rows.length, 'row')} against the workspace…`}
+                    {plural(rows.length, 'row')} against the workspace…
                   </>
                 ) : review.state === 'ready' ? (
-                  <ReadinessLine readiness={review.readiness} labelOf={variableLabel} />
+                  <span
+                    className={cn(
+                      'font-medium',
+                      review.readiness.state === 'READY' ? 'text-foreground' : 'text-warning',
+                    )}
+                  >
+                    {readinessLine(review.readiness)}
+                  </span>
                 ) : (
                   <span className="text-destructive">Can’t render as they are</span>
                 )
@@ -1185,36 +1097,12 @@ function RunningStep({
   );
 }
 
-/** The verdict, and on hover every reason a row was not fully checked or is checked after render. */
-function ReadinessLine({
-  readiness,
-  labelOf,
-}: {
-  readiness: ApiRenderBatchReadiness;
-  labelOf: (key: string | undefined) => string | undefined;
-}) {
-  const line = (
-    <span
-      className={cn(
-        'truncate font-medium',
-        readiness.state === 'READY' ? 'text-foreground' : 'text-warning',
-      )}
-    >
-      {readinessLine(readiness, labelOf)}
-    </span>
-  );
-  const reasons = readinessReasons(readiness, labelOf);
-  if (!reasons.length) return line;
-  return (
-    <Tooltip>
-      <TooltipTrigger className="min-w-0 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-hidden">
-        {line}
-      </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-md flex-col items-start">
-        {reasons.map((reason) => (
-          <p key={reason}>{reason}</p>
-        ))}
-      </TooltipContent>
-    </Tooltip>
-  );
+function readinessLine(readiness: ApiRenderBatchReadiness): string {
+  if (readiness.state === 'READY') {
+    return `Ready · ${readiness.readyRows} of ${plural(readiness.totalRows, 'row')} checked`;
+  }
+  if (readiness.state === 'BLOCKED') {
+    return `Blocked · ${plural(readiness.blockedRows, 'row')} can’t render as they are`;
+  }
+  return `Check incomplete · ${plural(readiness.unknownRows, 'row')} couldn’t be fully checked — they can still render`;
 }

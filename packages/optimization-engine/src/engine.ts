@@ -11,14 +11,9 @@ import { resolveConfig } from './config';
 import { clamp, sum } from './internal/math';
 import { kpiEvents, scoreAdSet } from './scoring';
 import { adSetCpaInterval, shrinkScores } from './significance';
-import type { SolverItem, SolverOutput } from './solver';
+import type { SolverItem } from './solver';
 import { solve } from './solver';
-import type {
-  AdSetSnapshot,
-  ItemDiagnostics,
-  ReallocationRefusal,
-  ReallocationResult,
-} from './types';
+import type { AdSetSnapshot, ItemDiagnostics, ReallocationResult } from './types';
 
 function isLearning(s: AdSetSnapshot): boolean {
   return s.learningPhase ?? s.status === 'learning';
@@ -29,16 +24,11 @@ function isFrozen(s: AdSetSnapshot): boolean {
 const isFlagged = (s: AdSetSnapshot): boolean => s.status === 'flagged';
 const isEligible = (s: AdSetSnapshot): boolean => !isFrozen(s) && !isFlagged(s);
 
-/** `frozenScale` is the factor a frozen ad set's budget moves by. A frozen ad set is one the
- *  engine will not judge, not one the plan stops applying to: on a pacing cycle the caller
- *  passes the plan's portfolio-wide step (planned total ÷ live total), so a new or
- *  signal-less ad set moves with the month like every other. Default 1: held as it is. */
 export function reallocate(
   snapshots: AdSetSnapshot[],
   totalBudget: number,
   override?: DeepPartial<EngineConfig>,
   priorComposites?: Record<string, number>,
-  frozenScale = 1,
 ): ReallocationResult {
   const cfg = resolveConfig(override);
   const notes: string[] = [];
@@ -88,8 +78,7 @@ export function reallocate(
         : 0;
 
   // --- 3. Pool & floor --------------------------------------------------
-  const frozenTarget = (s: AdSetSnapshot): number => s.currentBudget * frozenScale;
-  const frozenBudget = sum(snapshots.filter(isFrozen).map(frozenTarget));
+  const frozenBudget = sum(snapshots.filter(isFrozen).map((s) => s.currentBudget));
   const pool = totalBudget - frozenBudget;
 
   // The floor is the guaranteed minimum for an ad set we are ALLOCATING, so it averages over
@@ -117,29 +106,14 @@ export function reallocate(
     return x.sc.composite;
   };
 
-  // --- 4. Allocation weight: efficiency × the budget the ad set holds today ----------
-  // The solver targets `pool × weight ÷ Σweight`. With the score alone as the weight, an ad
-  // set's target ignored what it has: when the cheapest ad sets already held most of the
-  // money (what Meta does with its winners), their score share came out below their budget
-  // and the engine cut them to fund pricier ones — Easy Fit's WhatsApp portfolio cut its
-  // cheapest ad set 8 % and raised a 45 %-dearer one 25 % (2026-10-13). Weighting by
-  // score × current budget makes each target `current × (score ÷ budget-weighted mean score)`,
-  // rescaled to the pool: better than the portfolio grows, worse shrinks, never inverted. With
-  // equal budgets it is exactly the score share it replaces. An ad set holding nothing today
-  // is anchored on the eligible average so it can still be funded.
-  const anchorBudget = (s: AdSetSnapshot): number =>
-    s.currentBudget > 0 ? s.currentBudget : avgEligibleBudget > 0 ? avgEligibleBudget : 1;
-  const allocationWeight = (x: { s: AdSetSnapshot; sc: { composite: number } }): number =>
-    effectiveScore(x) * anchorBudget(x.s);
-
-  // --- 4b. Share & raw (diagnostics, mirrors Excel) ---------------------
+  // --- 4. Share & raw (diagnostics, mirrors Excel) ---------------------
   const eligible = scored.filter((x) => isEligible(x.s));
-  const denom = sum(eligible.map(allocationWeight));
+  const denom = sum(eligible.map(effectiveScore));
 
   // --- 5. Build solver items for eligible ad sets ----------------------
   const solverItems: SolverItem[] = eligible.map((x) => ({
     id: x.s.id,
-    score: allocationWeight(x),
+    score: effectiveScore(x),
     current: x.s.currentBudget,
     floor,
     velocityDown: x.s.currentBudget * (1 - downPctFor(x.s)),
@@ -149,18 +123,7 @@ export function reallocate(
     velocityUp: x.s.noRaise ? x.s.currentBudget : x.s.currentBudget * (1 + upPct),
   }));
 
-  // A negative pool is not a smaller allocation, it is no allocation: frozen ad sets alone
-  // hold more than the total, and nothing the solver may move can bring the sum back under
-  // it. Solving anyway scaled floors by pool/0 and reported the result as conserved. Refuse
-  // by name instead — every budget holds, and the result says the total is not met.
-  const refusal: ReallocationRefusal | undefined =
-    pool < -POOL_EPS ? { reason: 'frozen_above_total', frozenBudget, totalBudget } : undefined;
-  const solved = refusal ? holdEverything(solverItems) : solve(solverItems, pool, cfg);
-  if (refusal) {
-    notes.push(
-      `refused: frozen ad sets hold ${frozenBudget.toFixed(2)}, above the ${totalBudget.toFixed(2)} total — no budget moved; lower them by hand or raise the total`,
-    );
-  }
+  const solved = solve(solverItems, pool, cfg);
   const allocById = new Map(solved.allocations.map((a) => [a.id, a]));
   notes.push(...solved.notes);
 
@@ -168,7 +131,7 @@ export function reallocate(
   const items: ItemDiagnostics[] = scored.map((x) => {
     const s = x.s;
     const eff = effectiveScore(x);
-    const share = isEligible(s) && denom > 0 ? allocationWeight(x) / denom : 0;
+    const share = isEligible(s) && denom > 0 ? eff / denom : 0;
     const raw = isEligible(s) ? share * pool : 0;
     const velocityCapped = isEligible(s)
       ? clamp(
@@ -184,8 +147,8 @@ export function reallocate(
     let capBreached = false;
     let floorRelaxed = false;
     if (isFrozen(s)) {
-      finalBudget = frozenTarget(s);
-      lowerBound = upperBound = finalBudget;
+      finalBudget = s.currentBudget;
+      lowerBound = upperBound = s.currentBudget;
     } else if (isFlagged(s)) {
       finalBudget = 0;
     } else {
@@ -228,6 +191,7 @@ export function reallocate(
   });
 
   const allocatedTotal = sum(items.map((i) => i.finalBudget));
+  const conserved = Math.abs(allocatedTotal - totalBudget) < 1e-3 + solved.residual;
 
   return {
     totalBudget,
@@ -235,7 +199,7 @@ export function reallocate(
     frozenBudget,
     items,
     allocatedTotal,
-    conserved: !refusal && Math.abs(allocatedTotal + solved.residual - totalBudget) < 1e-3,
+    conserved: Math.abs(allocatedTotal + solved.residual - totalBudget) < 1e-3,
     residual: solved.residual,
     feasibility: {
       sumLowerBounds: solved.sumLowerBounds,
@@ -244,31 +208,5 @@ export function reallocate(
       underflow: solved.underflow,
     },
     notes,
-    ...(refusal ? { refusal } : {}),
-  };
-}
-
-const POOL_EPS = 1e-6;
-
-/** The refusal's allocation: every eligible ad set keeps exactly what it has. */
-function holdEverything(items: SolverItem[]): SolverOutput {
-  const allocations = items.map((it) => ({
-    id: it.id,
-    amount: it.current,
-    lowerBound: it.current,
-    upperBound: it.current,
-    capBreached: false,
-    floorRelaxed: false,
-  }));
-  const held = sum(allocations.map((a) => a.amount));
-  return {
-    allocations,
-    allocatedTotal: held,
-    residual: 0,
-    sumLowerBounds: held,
-    sumUpperBounds: held,
-    overflow: false,
-    underflow: false,
-    notes: [],
   };
 }

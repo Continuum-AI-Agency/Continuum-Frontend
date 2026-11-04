@@ -16,7 +16,6 @@ mock.module('../ApplyModePill', () => ({ ApplyModePill: () => null }));
 // Every read the Overview makes is driven from these handles. Spread the real module: a
 // partial replacement here would reach the next file in the run.
 let accountReadData: unknown = null;
-let accountReadLoading = false;
 let approvalMaps: { families: Record<string, string>; insights: Record<string, string> } = {
   families: {},
   insights: {},
@@ -113,19 +112,12 @@ mock.module('../useOptimizerData', () => ({
     isError: false,
     isSuccess: true,
   }),
-  useOptimizerAccountRead: () => ({
-    data: accountReadData,
-    isLoading: accountReadLoading,
-    isError: false,
-  }),
+  useOptimizerAccountRead: () => ({ data: accountReadData, isLoading: false, isError: false }),
   useAccountApprovals: () => ({ data: approvalMaps, isLoading: false, isError: false }),
   useRequestAccountRead: () => ({ mutate: () => {}, isPending: false, error: null }),
   useOptimizerPortfolioEfficiency: () => efficiency,
-  // The pacing read is a query per flight; the rows' pacing is not what this file renders.
-  useOptimizerPortfolioPacing: () => new Map(),
   // A card's own control asks the service through this; nothing here confirms a write.
   useApplyOptimizerActions: () => ({ mutateAsync: async () => null }),
-  useRevertOptimizerAction: () => ({ mutateAsync: async () => null, isPending: false }),
 }));
 
 const { OptimizerOverview, kindTileSub, autopilotTileSub, cardActionsOf } = await import(
@@ -247,11 +239,7 @@ function twentyMinutesAgo(): string {
   return new Date(Date.now() - 20 * 60_000).toISOString();
 }
 
-function mount(
-  portfolios: PortfolioListItem[] = EASY_FIT,
-  pendingCount = 4,
-  chromeInShell?: boolean,
-) {
+function mount(portfolios: PortfolioListItem[] = EASY_FIT, pendingCount = 4) {
   const onOpenActions = mock(() => {});
   const onSelect = mock((_id: string) => {});
   const onCreate = mock(() => {});
@@ -260,7 +248,6 @@ function mount(
     <OptimizerOverview
       adAccountId="act_easyfit"
       brandId="b1"
-      chromeInShell={chromeInShell}
       currency="MXN"
       onCreatePortfolio={onCreate}
       onOpenActions={onOpenActions}
@@ -296,7 +283,6 @@ afterEach(() => {
   tiktokAsked.length = 0;
   window.localStorage.clear();
   accountReadData = null;
-  accountReadLoading = false;
   approvalMaps = { families: {}, insights: {} };
   efficiency = { series: EASY_FIT_SERIES, pending: false, failed: 0, retryFailed };
   cleanup();
@@ -353,12 +339,14 @@ describe('OptimizerOverview — the order above the fold', () => {
 });
 
 describe('OptimizerOverview — the sentence, from typed fields', () => {
-  it('states the spend, the window and the decisions in one sentence', () => {
+  it('states the spend, one clause per result kind with its distance, and the decisions', () => {
     const { getByTestId } = mount();
-    expect(getByTestId('overview-headline').textContent).toBe(
-      'The account spent $23,911 MXN in 7 days. 4 decisions waiting.',
-    );
-    expect(getByTestId('overview-decisions').className).toContain('text-primary-ink');
+    const headline = getByTestId('overview-headline').textContent ?? '';
+    expect(headline).toContain('The account spent 23,911 MXN in 7 days: ');
+    expect(headline).toContain('conversations at 39.95 MXN (33% over target)');
+    expect(headline).toContain('leads at 37.06 MXN (15% over target)');
+    expect(headline).toContain('and 0 purchases in Septiembre - Tours Programados.');
+    expect(headline).toContain('4 decisions waiting.');
   });
 
   it('carries every figure with its provenance, on the node that prints it', () => {
@@ -367,7 +355,12 @@ describe('OptimizerOverview — the sentence, from typed fields', () => {
     const spend = headline.querySelector('[data-figure="overview.spend"]');
     expect(spend?.getAttribute('data-figure-raw')).toBe('23911');
     expect(spend?.getAttribute('data-figure-window')).toBe('d7');
-    expect(spend?.className).toContain('font-mono');
+    expect(
+      headline.querySelector('[data-figure="overview.kind.conversations.cost"]'),
+    ).not.toBeNull();
+    expect(
+      headline.querySelector('[data-figure="overview.kind.purchases.results"]'),
+    ).not.toBeNull();
   });
 
   it('says the window it covers and when the read was taken', () => {
@@ -474,46 +467,27 @@ describe('OptimizerOverview — the tiles', () => {
     expect(tiles(getByTestId('account-tiles'))).toHaveLength(6);
   });
 
-  it('carries the state on the cell, draws no box and no state border, and no chart', () => {
+  it('takes its top border colour from the state, never from a chart', () => {
     const { getByTestId } = mount();
     const conversations = getByTestId('tile-kind-conversations');
     expect(conversations.getAttribute('data-state')).toBe('bad');
-    expect(conversations.getAttribute('data-variant')).toBe('inline');
-    expect(conversations.className).not.toContain('border-t-destructive');
-    expect(conversations.className).not.toContain('bg-card');
-    expect(getByTestId('tile-kind-leads').getAttribute('data-state')).toBe('warn');
+    expect(conversations.className).toContain('border-t-destructive');
+    const leads = getByTestId('tile-kind-leads');
+    expect(leads.getAttribute('data-state')).toBe('warn');
+    expect(leads.className).toContain('border-t-warning');
     expect(getByTestId('tile-kind-purchases').getAttribute('data-state')).toBe('none');
-    expect(getByTestId('tile-spend').getAttribute('data-emphasis')).toBe('hero');
+    expect(getByTestId('tile-kind-purchases').className).toContain('border-t-border');
     expect(getByTestId('account-tiles').querySelector('svg')).toBeNull();
-  });
-
-  it('colours only the cost that moved against last week: cheaper reads green', () => {
-    const { getByTestId } = mount();
-    const delta = getByTestId('tile-kind-conversations').querySelector(
-      '[data-testid="cost-prior-delta"]',
-    );
-    expect(delta?.textContent).toBe('▼ 3%');
-    expect(delta?.getAttribute('data-direction')).toBe('down');
-    expect(delta?.className).toContain('text-success');
-    expect(delta?.getAttribute('title')).toBe('prev. week $41.37 MXN');
-    // A kind with no prior cost gets no delta at all — none is invented.
-    expect(
-      getByTestId('tile-kind-purchases').querySelector('[data-testid="cost-prior-delta"]'),
-    ).toBeNull();
   });
 
   it('says cost, target and last week under a result kind', () => {
     const { getByTestId } = mount();
     expect(getByTestId('tile-kind-conversations').textContent).toContain('516');
     expect(getByTestId('tile-kind-conversations').textContent).toContain(
-      '$39.95 MXN each · target $30.00 MXN · 33% over target · ▼ 3%',
+      '39.95 MXN · target 30.00 MXN · prev. week 41.37 MXN',
     );
-    const distance = getByTestId('tile-kind-conversations').querySelector(
-      '[data-testid="cost-target-distance"]',
-    );
-    expect(distance?.className).toContain('text-destructive');
-    expect(getByTestId('tile-kind-leads').textContent).toContain('target $25.00 MXN–$35.00 MXN');
-    expect(getByTestId('tile-kind-purchases').textContent).toContain('$408 MXN no results');
+    expect(getByTestId('tile-kind-leads').textContent).toContain('target 25.00 MXN–35.00 MXN');
+    expect(getByTestId('tile-kind-purchases').textContent).toContain('408 MXN no results');
   });
 
   it("shows 'no target' in the neutral state when the portfolio has no target", () => {
@@ -527,16 +501,18 @@ describe('OptimizerOverview — the tiles', () => {
     const tile = getByTestId('tile-kind-leads');
     expect(tile.getAttribute('data-state')).toBe('none');
     expect(tile.textContent).toContain('no target');
-    expect(tile.querySelector('[data-testid="cost-target-distance"]')).toBeNull();
+    expect(getByTestId('overview-headline').textContent).toContain(
+      'leads at 33.18 MXN (no target)',
+    );
   });
 
   it('reads the spend against the plan and names who only recommends', () => {
     const { getByTestId, onOpenActions } = mount();
     const spend = getByTestId('tile-spend');
-    expect(spend.textContent).toContain('$23,911 MXN');
-    expect(spend.textContent).toContain('$3,416 MXN per day · plan $4,184 MXN');
+    expect(spend.textContent).toContain('23,911 MXN');
+    expect(spend.textContent).toContain('3,416 MXN per day · plan 4,184 MXN');
     expect(spend.getAttribute('data-state')).toBe('warn');
-    expect(getByTestId('tile-autopilot').textContent).toContain('3/4');
+    expect(getByTestId('tile-autopilot').textContent).toContain('3 of 4');
     expect(getByTestId('tile-autopilot').textContent).toContain(
       'Prueba recommends, does not apply',
     );
@@ -558,9 +534,11 @@ describe('the tile words', () => {
       EASY_FIT.map((row, index) => [row.id, portfolioWindow(row, EASY_FIT_SERIES[index] ?? [])]),
     );
     const [conversations, leads, purchases] = resultKinds(EASY_FIT, windows as never);
-    expect(kindTileSub(conversations as never, 'MXN')).toBe('$39.95 MXN each · target $30.00 MXN');
-    expect(kindTileSub(leads as never, 'MXN')).toContain('target $25.00 MXN–$35.00 MXN');
-    expect(kindTileSub(purchases as never, 'MXN')).toBe('$408 MXN no results');
+    expect(kindTileSub(conversations as never, 'MXN')).toBe(
+      '39.95 MXN · target 30.00 MXN · prev. week 41.37 MXN',
+    );
+    expect(kindTileSub(leads as never, 'MXN')).toContain('target 25.00 MXN–35.00 MXN');
+    expect(kindTileSub(purchases as never, 'MXN')).toBe('408 MXN no results');
   });
 
   it('writes the second line of the autopilot tile', () => {
@@ -628,7 +606,6 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
   });
 
   it("asks Google's questions on the Google tab, carrying google_ads", () => {
-    grantGoogle();
     const { labels, hrefs } = bandOn('platform=google_ads');
     expect(labels).toEqual([
       'Which search terms bring leads?',
@@ -643,24 +620,12 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
   });
 
   it("asks TikTok's questions on the TikTok tab, carrying tiktok_ads", () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
     const { labels, hrefs } = bandOn('platform=tiktok_ads');
     expect(labels[0]).toBe('Which video is fatiguing?');
     expect(labels).toHaveLength(4);
     for (const href of hrefs) {
       expect(href).toStartWith('/scale?tab=jaina&platform=tiktok_ads&new=1&prompt=');
       expect(decodeURIComponent(href.split('prompt=')[1] ?? '')).toContain('TikTok Ads account');
-    }
-  });
-
-  // PP-L1-tiktok-tab-ask-jaina-band-on-unconnected-tab: a question that deep-links to a TikTok
-  // Ads prompt implies ads data the account does not have. The empty state is the whole tab.
-  it('renders no band on a tab whose platform is not connected', () => {
-    for (const platform of ['tiktok_ads', 'google_ads'] as const) {
-      navigation.params = new URLSearchParams(`tab=performance&platform=${platform}`);
-      const { queryByTestId, getByTestId } = mount();
-      expect(getByTestId(`platform-connect-${platform}`)).toBeTruthy();
-      expect(queryByTestId('jaina-entry-chips')).toBeNull();
     }
   });
 });
@@ -809,9 +774,9 @@ describe('OptimizerOverview — the rows', () => {
     const rows = getByTestId('portfolio-rows');
     const mensajes = [...rows.querySelectorAll('[data-testid="portfolio-row"]')][0] as HTMLElement;
     expect(mensajes.getAttribute('data-state')).toBe('bad');
-    expect(mensajes.textContent).toContain('$39.95 MXN');
+    expect(mensajes.textContent).toContain('39.95 MXN');
     expect(mensajes.textContent).toContain('516');
-    expect(mensajes.textContent).toContain('$20,612 MXN');
+    expect(mensajes.textContent).toContain('20,612 MXN');
   });
 
   it('reorders by name and flips direction', () => {
@@ -848,22 +813,6 @@ describe('OptimizerOverview — the header', () => {
       FORMULARIOS,
     ]);
     expect(getByTestId('book-line').textContent).toBe('2 portfolios · 17 ad sets · 4 lost');
-  });
-
-  it('puts the book on the meta line, beside the window', () => {
-    const { getByTestId } = mount();
-    expect(getByTestId('overview-subline').contains(getByTestId('book-line'))).toBe(true);
-  });
-
-  it('leaves the platform tabs and the toolbar to the shell when it draws them', () => {
-    const { getByTestId, queryByTestId, queryByRole } = mount(EASY_FIT, 4, true);
-    expect(queryByTestId('platform-tabs')).toBeNull();
-    expect(queryByTestId('overview-weekly-report')).toBeNull();
-    expect(queryByRole('button', { name: 'New portfolio' })).toBeNull();
-    expect(queryByRole('button', { name: /Review 4 pending/ })).toBeNull();
-    // The figures, the book and the decision tile's own Review stay.
-    expect(getByTestId('book-line').textContent).toBe('4 portfolios · 36 ad sets');
-    expect(getByTestId('tile-decisions').querySelector('button')?.textContent).toBe('Review →');
   });
 });
 
@@ -961,7 +910,7 @@ describe('OptimizerOverview — the platform tabs', () => {
     googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
     const { getByTestId, queryByTestId } = mount();
-    expect(getByTestId('google-headline').textContent).toStartWith('Google spent $55,205 MXN');
+    expect(getByTestId('google-headline').textContent).toStartWith('Google spent 55,205 MXN');
     expect(getByTestId('google-tiles')).toBeTruthy();
     expect(queryByTestId('platform-connect-google_ads')).toBeNull();
     expect(getByTestId('platform-tab-google_ads').getAttribute('data-connected')).toBe('true');
@@ -970,7 +919,7 @@ describe('OptimizerOverview — the platform tabs', () => {
   it("keeps All exactly today's O1 for a Meta-only brand once the tabs sit above it", () => {
     const { getByTestId } = mount();
     expect(getByTestId('overview-headline').textContent).toStartWith(
-      'The account spent $23,911 MXN',
+      'The account spent 23,911 MXN',
     );
     expect(getByTestId('portfolio-rows')).toBeTruthy();
   });
@@ -1071,12 +1020,12 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     const headline = getByTestId('overview-headline');
     expect(headline.getAttribute('data-source')).toBe('account-platform-metrics');
     expect(headline.textContent).toStartWith(
-      'The account spent $38,411 MXN in 7 days across three platforms',
+      'The account spent 38,411 MXN in 7 days across three platforms',
     );
     const tiles = getByTestId('account-tiles');
     expect(tiles.getAttribute('data-source')).toBe('account-platform-metrics');
     expect(tiles.textContent).toContain('Meta 62% · Google 29% · TikTok 9%');
-    expect(tiles.textContent).toContain('Google cheapest at $31.40 MXN');
+    expect(tiles.textContent).toContain('Google cheapest at 31.40 MXN');
     expect(getByTestId('overview-subline').textContent).toContain('Meta takes 62% of the spend');
     expect(queryByTestId('multiplatform-unavailable')).toBeNull();
     // The cards and the rows stay: they are the O1 below the frame.
@@ -1110,155 +1059,17 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     ]);
     expect(getByTestId('overview-headline').getAttribute('data-source')).toBeNull();
     expect(getByTestId('overview-headline').textContent).toStartWith(
-      'The account spent $23,911 MXN',
+      'The account spent 23,911 MXN',
     );
   });
 
   it('says it is reading across platforms while the producer loads, with no figure', () => {
     metricsState = { status: 'loading' };
     const { getByTestId, queryByTestId } = mount();
-    const headline = getByTestId('overview-headline');
-    expect(headline.getAttribute('data-pending')).toBe('true');
-    expect(headline.querySelector('.sr-only')?.textContent).toBe(
+    expect(getByTestId('overview-headline').textContent).toBe(
       'Reading the account across platforms…',
     );
-    // The sentence-long bar is a placeholder, not a figure: hidden from assistive tech.
-    expect(headline.querySelector('[data-slot="skeleton-text"]')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
-    expect(headline.querySelector('[data-figure]')).toBeNull();
     expect(queryByTestId('account-tiles')).toBeNull();
-  });
-
-  // PP-L1V-cls-overview-0.865: the rows used to sit under the band until the producer and the
-  // account read landed, then got pushed down twice. Each block is held at its own size.
-  it('holds the figure row and the platforms table open while the producer reads, borderless', () => {
-    metricsState = { status: 'loading' };
-    adAccounts = [
-      ...adAccounts,
-      {
-        platform: 'google_ads',
-        account_id: '123',
-        name: 'Easy Fit Google',
-        status: 'active',
-        currency: 'MXN',
-      },
-    ];
-    const { getByTestId, getAllByTestId, queryByTestId } = mount();
-    const tiles = getByTestId('account-tiles-skeleton');
-    expect(getAllByTestId('tile-skeleton')).toHaveLength(5);
-    expect(getByTestId('platform-comparison-skeleton').textContent).toContain(
-      'Platforms side by side',
-    );
-    expect(
-      getByTestId('overview-subline').querySelectorAll('[data-slot="skeleton-text"]').length,
-    ).toBeGreaterThan(0);
-    const rows = getByTestId('portfolio-rows');
-    expect(follows(tiles, rows)).toBe(true);
-    for (const block of [tiles, getByTestId('platform-comparison-skeleton')]) {
-      expect(
-        block.getAttribute('aria-hidden') ?? block.querySelector('[aria-hidden]'),
-      ).toBeTruthy();
-      expect(block.outerHTML).not.toMatch(/(^|\s|")(border|rounded-lg border|bg-card)(\s|")/);
-    }
-    expect(queryByTestId('account-tiles')).toBeNull();
-  });
-
-  it('collapses the platforms placeholder to its Show line for a viewer who hid the table', () => {
-    metricsState = { status: 'loading' };
-    window.localStorage.setItem('continuum:optimizer:overview:platform-comparison', 'hidden');
-    adAccounts = [
-      ...adAccounts,
-      { platform: 'google_ads', account_id: '1', name: null, status: 'active', currency: 'MXN' },
-    ];
-    const { getByTestId } = mount();
-    expect(getByTestId('platform-comparison-skeleton').textContent).toBe(
-      'Show platforms side by side',
-    );
-  });
-
-  it('reserves no platforms table for a brand on one platform', () => {
-    metricsState = { status: 'loading' };
-    const { queryByTestId, getByTestId } = mount();
-    expect(getByTestId('account-tiles-skeleton')).toBeTruthy();
-    expect(queryByTestId('platform-comparison-skeleton')).toBeNull();
-  });
-
-  it('holds the recommendations open while the account read loads, and drops it once read', () => {
-    accountReadLoading = true;
-    const first = mount();
-    const held = first.getByTestId('overview-recommendations-skeleton');
-    expect(held.querySelector('[data-testid="account-card"]')).toBeNull();
-    // Nothing is painted under cards that have not opened yet, so nothing is pushed.
-    expect(first.queryByTestId('portfolio-rows')).toBeNull();
-    cleanup();
-    accountReadLoading = false;
-    const second = mount();
-    expect(second.queryByTestId('overview-recommendations-skeleton')).toBeNull();
-    expect(second.queryByTestId('account-tiles-skeleton')).toBeNull();
-    expect(second.getByTestId('portfolio-rows')).toBeTruthy();
-  });
-
-  it('paints the portfolio rows once, in their sorted order, after the cycles land', () => {
-    efficiency = { series: [], pending: true, failed: 0, retryFailed };
-    const first = mount();
-    expect(first.queryByTestId('portfolio-rows')).toBeNull();
-    cleanup();
-    efficiency = { series: EASY_FIT_SERIES, pending: false, failed: 0, retryFailed };
-    expect(mount().getByTestId('portfolio-rows')).toBeTruthy();
-  });
-
-  // PP-L1V-cls-overview-0.865 residual (768: 0.117–0.216, measured on the dev tree). Three
-  // late arrivals still moved the rows: the read's freshness fact wrapped the meta line onto a
-  // second line (+18px), the real card's title wrapped beside its footer column while the
-  // placeholder ran full width on one line (+21px), and the spend tile's platform split wrapped
-  // to two lines (+14px). Each placeholder now takes the shape the arrival will.
-  it("holds the meta line's freshness fact while the account read loads", () => {
-    accountReadLoading = true;
-    const { getByTestId } = mount();
-    const held = getByTestId('account-read-freshness-skeleton');
-    expect(held.getAttribute('aria-hidden')).toBe('true');
-    expect(getByTestId('overview-subline').contains(held)).toBe(true);
-  });
-
-  it('lays the recommendation placeholder out as the card: the title column beside its footer', () => {
-    accountReadLoading = true;
-    const { getByTestId } = mount();
-    const held = getByTestId('overview-recommendations-skeleton');
-    const grid = held.querySelector('.grid');
-    expect(grid?.className).toContain('@2xl/recs:grid-cols-[minmax(0,1fr)_auto]');
-    expect(held.querySelector('.\\@container\\/recs')).toBeTruthy();
-    expect(grid?.querySelector('[data-testid="recommendation-footer-skeleton"]')).toBeTruthy();
-    // The title is a sentence: it wraps where a title does, not one unbreakable bar.
-    const title = grid?.querySelector('p [data-slot="skeleton-text"]');
-    expect(title?.className).toContain('box-decoration-clone');
-    expect(held.outerHTML).not.toMatch(/(^|\s|")(border|bg-card|bg-primary\/5|bg-muted\/50)(\s|")/);
-  });
-
-  // The bench's own brand reads Meta only: the two-platform placeholders (a top-spend fact, a
-  // platform split, "across two platforms") wrapped onto lines the real page never has, and
-  // everything below moved UP 47px when the producer landed (768 CLS 0.267).
-  it('shapes the placeholders for one platform when only one is connected', () => {
-    metricsState = { status: 'loading' };
-    const { getByTestId, getAllByTestId } = mount();
-    expect(getByTestId('overview-headline').textContent).toContain('on Meta');
-    expect(getByTestId('overview-headline').textContent).not.toContain('two platforms');
-    expect(getByTestId('overview-subline').textContent).not.toMatch(/takes \d+% of the spend/);
-    expect(getAllByTestId('tile-skeleton')[0].textContent).not.toMatch(/Meta \d+% · Google/);
-  });
-
-  it("writes the spend placeholder's line as the platforms split it, so it wraps where it will", () => {
-    metricsState = { status: 'loading' };
-    adAccounts = [
-      ...adAccounts,
-      { platform: 'google_ads', account_id: '1', name: null, status: 'active', currency: 'MXN' },
-    ];
-    const { getAllByTestId, getByTestId } = mount();
-    expect(getByTestId('overview-subline').textContent).toMatch(/takes \d+% of the spend/);
-    const spend = getAllByTestId('tile-skeleton')[0];
-    expect(spend.textContent).toMatch(/Meta \d+% · Google \d+%/);
-    const sub = spend.querySelector('p.mt-1 [data-slot="skeleton-text"]');
-    expect(sub?.className).toContain('box-decoration-clone');
   });
 
   it('names a failed read and falls back to the Meta figures', () => {
@@ -1266,7 +1077,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     const { getByTestId } = mount();
     expect(getByTestId('multiplatform-error').textContent).toContain('The figures below are Meta');
     expect(getByTestId('overview-headline').textContent).toStartWith(
-      'The account spent $23,911 MXN',
+      'The account spent 23,911 MXN',
     );
   });
 
@@ -1287,7 +1098,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
     metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
     const { getByTestId, queryByTestId } = mount();
-    expect(getByTestId('platform-headline').textContent).toStartWith('Google spent $11,200 MXN');
+    expect(getByTestId('platform-headline').textContent).toStartWith('Google spent 11,200 MXN');
     expect(getByTestId('platform-tiles-google_ads').textContent).toContain('118');
     // The edge read is the breakdown here, not a second headline.
     expect(queryByTestId('google-headline')).toBeNull();
@@ -1329,7 +1140,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
       "The live figures below come straight from Google. The Optimizer's own reading of Google starts once a portfolio holds Google campaigns.",
     );
     // Google's own read stands in full beneath it, over the producer's window.
-    expect(getByTestId('google-headline').textContent).toStartWith('Google spent $55,205 MXN');
+    expect(getByTestId('google-headline').textContent).toStartWith('Google spent 55,205 MXN');
     expect(googleAsked.at(-1)?.[1]).toEqual({ since: '2026-09-21', until: '2026-09-27' });
     expect(getByTestId('platform-reading-note').querySelector('button')?.textContent).toBe(
       'Create a portfolio',
@@ -1349,7 +1160,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
     const connected = mount();
     expect(connected.getByTestId('platform-headline').textContent).toStartWith(
-      'TikTok spent $3,300 MXN',
+      'TikTok spent 3,300 MXN',
     );
     expect(connected.queryByTestId('tiktok-empty')).toBeNull();
     connected.unmount();
@@ -1377,9 +1188,9 @@ describe('OptimizerOverview — the TikTok tab reads its snapshots (feature 06)'
     const { getByTestId, getAllByTestId, queryByTestId } = mount();
     expect(tiktokAsked).toContain('7000000000000000001');
     expect(getByTestId('tiktok-read').getAttribute('data-source')).toBe('tiktok-snapshots');
-    expect(getByTestId('tiktok-tile-spend').textContent).toContain('$8,542 MXN');
+    expect(getByTestId('tiktok-tile-spend').textContent).toContain('8,542 MXN');
     expect(getByTestId('tiktok-tile-results').textContent).toContain('101');
-    expect(getByTestId('tiktok-tile-cost').textContent).toContain('$64.83 MXN');
+    expect(getByTestId('tiktok-tile-cost').textContent).toContain('64.83 MXN');
     expect(getAllByTestId('tiktok-adgroup-row')).toHaveLength(3);
     expect(queryByTestId('tiktok-empty')).toBeNull();
   });

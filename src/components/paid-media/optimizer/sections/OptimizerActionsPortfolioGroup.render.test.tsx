@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
   SyntaxError;
 
 import {
-  type AccountEnrollment,
   type ApplyAdsetStatusResponse,
   ApplyAdsetStatusResponseSchema,
   type ApplyRunResponse,
@@ -175,15 +174,8 @@ const applyAdsetStatusMutate = mock(
 // Spread the real module: `mock.module` replaces it for the whole PROCESS and bun runs
 // every test file in one, so a partial replacement here reaches the next file in the run.
 const realOptimizerData = await import('../useOptimizerData');
-const { currentMoves } = await import('./portfolioStaleness');
-// The roster and membership map the moves split reads; null = not loaded, nothing withdrawn.
-let activeRoster: Set<string> | null = null;
-let activeEnrollments: AccountEnrollment[] = [];
 mock.module('../useOptimizerData', () => ({
   ...realOptimizerData,
-  // The real split, over the roster this test installs (the real hook reads two queries).
-  useCurrentMoves: (p: PortfolioListItem, _brand: string, _account: string, items: CycleItemRow[]) =>
-    currentMoves(items, p, activeRoster, activeEnrollments),
   useOptimizerPerformance: () => ({ data: activeReport, isLoading: false }),
   useOptimizerActions: () => ({ data: recentActions }),
   useOptimizerEnrolledAdsets: () => ({ data: [] }),
@@ -288,8 +280,6 @@ const {
   buildActionQueue,
   buildMoveQueue,
   isSelectableRow,
-  queueSentence,
-  recRowLine,
   selectionLabel,
 } = await import('./OptimizerActionsPortfolioGroup');
 const { moveRec, feedRow, MOVE_ID } = await import('./crossPlatformMove/moveFixtures');
@@ -306,8 +296,6 @@ afterEach(() => {
   activeReport = report;
   activeProposals = [];
   recentActions = [];
-  activeRoster = null;
-  activeEnrollments = [];
 });
 
 const portfolio = (over: Partial<PortfolioListItem> = {}): PortfolioListItem =>
@@ -411,40 +399,6 @@ describe('buildActionQueue — pure inclusion + selectability', () => {
     const hidden = rows.find((row) => row.route === 'hidden');
     expect(hidden).toBeDefined();
     expect(isSelectableRow(hidden as never)).toBe(false);
-  });
-});
-
-describe('OptimizerActionsPortfolioGroup — withdrawn moves', () => {
-  it('a withdrawn cycle offers no budget move and says why above its moves', () => {
-    renderGroup({
-      last_cycle_current: false,
-      withdrawn_reason: 'missed_cycles',
-      last_actual_cycle_at: '2026-07-20T12:00:00Z',
-    });
-    expect(screen.getByTestId('reallocation-withdrawn').textContent).toBe(
-      'Last proposal, Jul 20 — withdrawn: no cycle has run since',
-    );
-    expect(screen.queryByLabelText('Select budget move for Budget Set')).toBeNull();
-    // The recommendations are not the cycle's moves: they stay decidable.
-    expect(screen.getByLabelText(/^Select .* for Pause Set$/)).toBeDefined();
-  });
-
-  it('a move whose ad set left the portfolio is withdrawn and names its new holder', () => {
-    activeRoster = new Set(['as-pause', 'as-creative']);
-    activeEnrollments = [
-      {
-        adset_id: 'as-budget',
-        portfolio_id: '99999999-9999-4999-8999-999999999999',
-        portfolio_name: 'Conversaciones Whatsapp',
-        same_brand: true,
-        can_release: true,
-      },
-    ];
-    renderGroup();
-    expect(screen.getByTestId('reallocation-row-withdrawn').textContent).toBe(
-      'Withdrawn — now in Conversaciones Whatsapp',
-    );
-    expect(screen.queryByLabelText('Select budget move for Budget Set')).toBeNull();
   });
 });
 
@@ -719,11 +673,11 @@ describe('a conserved rebalance reads as ONE decision without losing per-ad-set 
     const { container } = renderGroup();
 
     fireEvent.click(screen.getByLabelText('Select budget move for Retarget 30d'));
-    expect(container.textContent).toContain('Net +$15.00 USD/day');
+    expect(container.textContent).toContain('Net +$15.00/day');
 
     fireEvent.click(screen.getByLabelText('Select budget move for Cold Lookalike'));
     expect(container.textContent).toContain('Spend stays flat');
-    expect(container.textContent).not.toContain('Net +$15.00 USD/day');
+    expect(container.textContent).not.toContain('Net +$15.00/day');
   });
 
   it('selects the whole group from the header checkbox, then clears it', () => {
@@ -778,9 +732,9 @@ describe('a conserved rebalance reads as ONE decision without losing per-ad-set 
     activeReport = rebalanceReport;
     const { container } = renderGroup();
     fireEvent.click(screen.getAllByLabelText('Show detail')[1]);
-    expect(container.textContent).toContain('Before → after: $50.00 USD → $65.00 USD');
+    expect(container.textContent).toContain('Before → after: $50.00 → $65.00');
     // The row's own detail carries no why; the story above may still explain the donor.
-    const detail = screen.getByText(/Before → after/).closest('[data-testid="queue-row-detail"]');
+    const detail = screen.getByText(/Before → after/).closest('.rounded-md');
     expect(detail?.textContent ?? '').not.toContain('Why:');
   });
 
@@ -1061,7 +1015,7 @@ describe('the portfolio Activity tab reads at the optimizer type scale', () => {
     expect(container.innerHTML).not.toMatch(MICRO);
   });
 
-  it('reads the Recently applied row at body size with its time as a caption, and the lookback buttons', () => {
+  it('lifts the Recently applied row title and timestamp, and the lookback buttons', () => {
     recentActions = [
       {
         id: RECENT_AUDIT_ID,
@@ -1078,21 +1032,16 @@ describe('the portfolio Activity tab reads at the optimizer type scale', () => {
     ];
     const { container } = renderGroup();
     const recent = screen.getByText('Recently applied').parentElement as HTMLElement;
-    const row = recent.querySelector('li[data-action-id]') as HTMLElement;
-    const title = row.querySelector('span.font-semibold') as HTMLElement;
-    expect((title.parentElement as HTMLElement).className).toContain('text-sm');
-    expect((row.querySelector('time')?.parentElement as HTMLElement).className).toContain(
-      'text-xs',
-    );
+    const header = recent.querySelector('li span.truncate') as HTMLElement;
+    expect(header.className).toContain('text-base');
+    expect(header.className).toContain('font-semibold');
+    expect((header.nextElementSibling as HTMLElement).className).toContain('text-sm');
     for (const days of ['3d', '7d', '14d']) {
       const toggle = screen.getByText(days, { selector: 'button' });
       expect(toggle.className).toContain('h-7');
       expect(toggle.className).toContain('text-xs');
     }
-    // One hairline row per action: no card padding, no border of its own.
-    const queueRow = container.querySelector('li[data-row-key]') as HTMLElement;
-    expect(queueRow.className).toContain('py-3');
-    expect(queueRow.className).not.toMatch(/\bborder\b|rounded-lg/);
+    expect(container.querySelector('li[data-row-key]')?.className).toContain('py-3.5');
   });
 });
 
@@ -1399,148 +1348,5 @@ describe('a cross-platform budget move in the queue', () => {
     // Undo both itself is covered by MoveDecisionCard.render.test (this suite mocks the dialog).
     expect(screen.getByTestId('move-state').textContent).toBe('applied');
     expect(screen.queryByRole('button', { name: 'Revert' })).toBeNull();
-  });
-});
-
-// Round 2 (Ramiro's review of live beta, 2026-10-12): the queue is a tray — one hairline row
-// per action with its own Approve / Dismiss, a sentence instead of pill chips, a dark bar for
-// the selection, and never an emoji or a raw id where a person reads the subject.
-describe('the Actions tray', () => {
-  it('approves one row from its own button through the same batch path', () => {
-    renderGroup();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve pause ad set for Pause Set' }));
-    expect(setStatusesMutate).toHaveBeenCalledTimes(1);
-    const [payload] = setStatusesMutate.mock.calls[0] as [{ rec_ids: string[]; status: string }];
-    expect(payload).toEqual({ rec_ids: [PAUSE_ID], status: 'approved' });
-  });
-
-  it('dismisses one recommendation as a rejected decision, never a budget move', () => {
-    renderGroup();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss pause ad set for Pause Set' }));
-    expect(setStatusMutate).toHaveBeenCalledTimes(1);
-    const [payload] = setStatusMutate.mock.calls[0] as [
-      { recommendation_id: string; status: string },
-    ];
-    expect(payload).toEqual({ recommendation_id: PAUSE_ID, status: 'rejected' });
-    expect(screen.queryByRole('button', { name: /^Dismiss budget move/ })).toBeNull();
-    // The ad-level row cannot be acted on, so it offers neither button.
-    expect(screen.queryByRole('button', { name: /pause this ad/i })).toBeNull();
-  });
-
-  it('shows the dark selection bar only while something is selected', () => {
-    renderGroup();
-    expect(screen.queryByTestId('queue-selection-bar')).toBeNull();
-    expect(screen.getByRole('button', { name: /approve all/i })).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Select pause ad set for Pause Set'));
-    const bar = screen.getByTestId('queue-selection-bar');
-    expect(bar.textContent).toContain('1 selected');
-    // One Approve all on screen at a time: the bar carries it once something is selected.
-    expect(screen.getAllByRole('button', { name: /approve all/i })).toHaveLength(1);
-    expect(bar.contains(screen.getByRole('button', { name: /approve selected/i }))).toBe(true);
-  });
-
-  it('names each row by its ad set with the id on hover, and prints no emoji glyph', () => {
-    const { container } = renderGroup();
-    const row = container.querySelector(`li[data-row-key="rec:${PAUSE_ID}"]`) as HTMLElement;
-    const name = Array.from(row.querySelectorAll('span[title="as-pause"]'));
-    expect(name.map((node) => node.textContent)).toContain('Pause Set');
-    expect(row.textContent).not.toContain('as-pause');
-    const hidden = container.querySelector(`li[data-row-key="rec:${HIDDEN_ID}"]`) as HTMLElement;
-    expect(hidden.textContent).not.toMatch(/[⏸🎨👥⚙✦⚗📡•]/u);
-    expect(hidden.querySelector('[data-kind-tone="pause"]')?.textContent).toBe('Pause');
-  });
-
-  it('puts the header lead before the portfolio name', () => {
-    render(
-      <OptimizerActionsPortfolioGroup
-        adAccountId="act_1"
-        brandId="b1"
-        headerLead={<span data-testid="lead">Meta</span>}
-        portfolio={portfolio()}
-      />,
-    );
-    const lead = screen.getByTestId('lead');
-    const heading = screen.getByRole('heading', { name: 'Prospecting' });
-    expect(lead.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-});
-
-describe('queueSentence', () => {
-  const group = (over: Record<string, unknown>) => ({
-    kind: 'creative_refresh',
-    trigger: 'F1_creative_fatigue',
-    label: 'Refresh creative',
-    count: 3,
-    impactPerDay: 224,
-    ...over,
-  });
-  const text = (parts: ReturnType<typeof queueSentence>) =>
-    (parts ?? []).map((part) => part.text).join('');
-
-  it('says nothing when nothing waits', () => {
-    expect(queueSentence(0, [], 'MXN')).toBeNull();
-  });
-
-  it('says only how many wait when the queue has one reason', () => {
-    expect(text(queueSentence(3, [group({})], 'MXN'))).toBe('3 waiting on a decision.');
-  });
-
-  it('names each reason with its count and its money, figures as mono parts', () => {
-    const parts = queueSentence(
-      9,
-      [
-        group({}),
-        group({
-          kind: 'restore_delivery',
-          trigger: 'D1_off_meta',
-          label: 'Not being delivered',
-          count: 4,
-          impactPerDay: 0,
-        }),
-      ],
-      'MXN',
-    );
-    expect(text(parts)).toBe(
-      '9 waiting on a decision: 3 refresh creative for creative fatigue, $224 MXN/day at stake; 4 not being delivered for off meta.',
-    );
-    const figures = (parts ?? []).filter((part) => part.figure).map((part) => part.text);
-    expect(figures).toEqual(['9', '3', '$224 MXN/day', '4']);
-    expect((parts ?? []).find((part) => part.figureKey)?.figureKey).toBe(
-      'queue.summary.creative_refresh:F1_creative_fatigue.impact',
-    );
-  });
-});
-
-describe('recRowLine', () => {
-  const rec = (evidence: Record<string, unknown>) =>
-    ({ id: 'r1', kind: 'restore_delivery', evidence }) as unknown as RecommendationRow;
-
-  it('says a delivery finding in words, never its engine vocabulary', () => {
-    const line = recRowLine(
-      rec({
-        metric: 'days_absent',
-        value: 1,
-        comparator: 'not ACTIVE on Meta since 2026-10-09',
-        window: 'd7',
-      }),
-      'MXN',
-    );
-    expect(line).toBe('Not active since Oct 9 · 1 day');
-    expect(line).not.toMatch(/days_absent|ACTIVE|2026-10-09/);
-  });
-
-  it('keeps the span when the comparator carries no date', () => {
-    expect(
-      recRowLine(rec({ metric: 'days_absent', value: 3, comparator: 'off', window: 'd7' }), null),
-    ).toBe('Not active for 3 days');
-  });
-
-  it('falls back to the shared evidence line for every other metric', () => {
-    expect(
-      recRowLine(
-        rec({ metric: 'ctr', value: 0.0027, comparator: 'down 56% vs 14d', window: 'd3' }),
-        null,
-      ),
-    ).toBe('CTR 0.27% down 56% vs 14d · 3d');
   });
 });

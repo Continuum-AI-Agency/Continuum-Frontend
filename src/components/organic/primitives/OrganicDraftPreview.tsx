@@ -845,24 +845,9 @@ export function OrganicDraftPreview({
     if (!next) {
       setCreativeOpen(false);
       setHashtagsOpen(false);
-      setMediaSelectOpen(false);
-      replaceTargetRef.current = null;
     }
     setIsEditing(next);
   }, [isEditing, setIsEditing]);
-  // The library picker is anchored on the editable media area, which only mounts in
-  // edit mode on the Post tab. Every "pick media" control routes through here so one
-  // reachable from the read-only preview (the lightbox Replace, #402) or the Publish
-  // tab opens a picker that exists instead of flipping state on nothing.
-  const openMediaPicker = React.useCallback(
-    (replacePosition: number | null = null) => {
-      replaceTargetRef.current = replacePosition;
-      setPanelTab('post');
-      setIsEditing(true);
-      setMediaSelectOpen(true);
-    },
-    [setIsEditing],
-  );
   // Enlarge-and-act lightbox target: a blueprint concept frame or a realized slide.
   const [lightbox, setLightbox] = React.useState<{
     kind: 'blueprint' | 'slide';
@@ -1126,8 +1111,8 @@ export function OrganicDraftPreview({
       handleGenerateMedia();
       return;
     }
-    openMediaPicker();
-  }, [canGenerate, handleGenerateMedia, openMediaPicker]);
+    setMediaSelectOpen(true);
+  }, [canGenerate, handleGenerateMedia]);
 
   const ladder = useDraftEnrichmentLadder(draft, { brandProfileId, onMediaStep: handleMediaStep });
 
@@ -1136,7 +1121,6 @@ export function OrganicDraftPreview({
   const interactiveMediaNode =
     !isHyperframeFormat && brandProfileId ? (
       <MediaSelectPopover
-        format={publishFormat}
         brandProfileId={brandProfileId}
         open={mediaSelectOpen}
         onOpenChange={(open) => {
@@ -1159,16 +1143,22 @@ export function OrganicDraftPreview({
             alt={resolveDraftMediaAltText(draftForPreview)}
             aspectRatio={mediaAspectRatio}
             slotId={`preview-media-${draft.id}`}
-            onActivate={() => openMediaPicker()}
-            onSelectLibrary={() => openMediaPicker()}
+            onActivate={() => setMediaSelectOpen(true)}
+            onSelectLibrary={() => setMediaSelectOpen(true)}
             onFilesChosen={handleUploadFiles}
             isUploading={isUploading}
             activeIndex={activeSlidePosition}
             onSelectSlide={selectSlide}
             onStepSlide={stepSlide}
             placement={placement}
-            onAddSlideRequest={() => openMediaPicker()}
-            onReplaceSlideRequest={(position) => openMediaPicker(position)}
+            onAddSlideRequest={() => {
+              replaceTargetRef.current = null;
+              setMediaSelectOpen(true);
+            }}
+            onReplaceSlideRequest={(position) => {
+              replaceTargetRef.current = position;
+              setMediaSelectOpen(true);
+            }}
             onGenerate={handleGenerateMedia}
             canGenerate={canGenerate}
             isGenerating={isGenerating}
@@ -1259,8 +1249,9 @@ export function OrganicDraftPreview({
               <button
                 type="button"
                 onClick={() => {
+                  replaceTargetRef.current = null;
                   setLightbox(null);
-                  openMediaPicker();
+                  setMediaSelectOpen(true);
                 }}
                 className="flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
               >
@@ -1273,8 +1264,9 @@ export function OrganicDraftPreview({
               <button
                 type="button"
                 onClick={() => {
+                  replaceTargetRef.current = isCarouselFormat ? lightbox.index : null;
                   setLightbox(null);
-                  openMediaPicker(isCarouselFormat ? lightbox.index : null);
+                  setMediaSelectOpen(true);
                 }}
                 className="flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
               >
@@ -1488,7 +1480,7 @@ export function OrganicDraftPreview({
               <EnrichmentLadder ladder={ladder} />
               <MediaEnrichmentSummary
                 draft={draft}
-                onReuseLibrary={() => openMediaPicker()}
+                onReuseLibrary={() => setMediaSelectOpen(true)}
                 onRealize={handleGenerateMedia}
                 canRealize={canGenerate}
               />
@@ -1699,9 +1691,7 @@ export function OrganicDraftPreview({
                 ) : (
                   <>
                     <Send className="h-4 w-4" />
-                    {isMultiPlatform
-                      ? 'Publish now'
-                      : `Publish to ${publishPlatformLabel(publishPlatform)}`}
+                    Publish to {publishPlatformLabel(publishPlatform)}
                   </>
                 )}
               </button>

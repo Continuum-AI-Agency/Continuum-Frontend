@@ -18,6 +18,7 @@ import { ArrowRightIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { StatusChip, type StatusTone } from '../components/StatusChip';
 import { DeliveryPill } from '../DeliveryPill';
 import { formatCpa, formatCurrency } from '../format';
 import { HeldPill } from '../HeldPill';
@@ -29,10 +30,10 @@ import {
   type StoryRow,
 } from './reallocationStoryModel';
 
-const STANDING_TEXT: Record<StoryRow['standing'], string> = {
-  below: 'text-success',
-  above: 'text-destructive',
-  unknown: 'text-muted-foreground',
+const STANDING_TONE: Record<StoryRow['standing'], StatusTone> = {
+  below: 'success',
+  above: 'danger',
+  unknown: 'muted',
 };
 
 const STANDING_DOT: Record<StoryRow['standing'], string> = {
@@ -43,9 +44,8 @@ const STANDING_DOT: Record<StoryRow['standing'], string> = {
 
 const FIGURE_TOKEN = /^([(]*)(.*?\d.*?)([.,;:)]*)$/;
 
-/** The summary sentence with its figures in mono, so "how much, from how many, to how many"
- *  reads at a glance at the sentence's own weight. Splits on whitespace only — the words and
- *  their order are the model's. */
+/** The summary sentence with its figures in bold, so "how much, from how many, to how many"
+ *  reads at a glance. Splits on whitespace only — the words and their order are the model's. */
 function SummaryWithFigures({ text }: { text: string }) {
   return (
     <>
@@ -57,7 +57,7 @@ function SummaryWithFigures({ text }: { text: string }) {
           // biome-ignore lint/suspicious/noArrayIndexKey: tokens of one fixed sentence, never reordered
           <span key={index}>
             {lead}
-            <span className="font-mono tabular-nums">{figure}</span>
+            <span className="font-semibold">{figure}</span>
             {trail}
           </span>
         );
@@ -87,7 +87,7 @@ function CostCell({
   if (row.held) {
     return (
       <div className="flex items-center gap-2 text-muted-foreground text-xs">
-        <HeldPill reason={row.freezeReason} entity={row.entity} />
+        <HeldPill reason={row.freezeReason} />
       </div>
     );
   }
@@ -131,7 +131,7 @@ function CostCell({
       </div>
       <span
         className={cn(
-          'w-20 shrink-0 text-right font-mono font-semibold text-sm tabular-nums',
+          'w-20 shrink-0 text-right font-semibold text-sm tabular-nums',
           row.standing === 'above' && 'text-destructive',
           row.standing === 'below' && 'text-success',
         )}
@@ -189,7 +189,7 @@ function BudgetCell({
           style={{ left: `${to}%` }}
         />
       </div>
-      <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-sm tabular-nums">
+      <span className="shrink-0 whitespace-nowrap font-semibold text-sm tabular-nums">
         <span className="text-muted-foreground">{formatCurrency(row.current, currency)}</span>
         <ArrowRightIcon aria-hidden className="mx-1 inline size-3 text-muted-foreground" />
         <span
@@ -201,7 +201,7 @@ function BudgetCell({
         >
           {formatCurrency(row.proposed, currency)}
         </span>
-        <span className="font-normal font-sans text-muted-foreground text-xs">{pctLabel}</span>
+        <span className="font-normal text-muted-foreground text-xs">{pctLabel}</span>
       </span>
     </div>
   );
@@ -219,11 +219,6 @@ type ReallocationStoryProps = {
   /** Rows shown before "show all"; held rows always count last. */
   collapsedRows?: number;
   className?: string;
-  /** "Last proposal, Oct 12 — withdrawn: …" once the cycle no longer stands: the moves are
-   *  then history, said above them. */
-  withdrawn?: string | null;
-  /** adset_id → why that one move is withdrawn ("now in …"). */
-  withdrawnNotes?: ReadonlyMap<string, string> | null;
 };
 
 export function ReallocationStory({
@@ -236,8 +231,6 @@ export function ReallocationStory({
   defaultLookback = 7,
   collapsedRows = 8,
   className,
-  withdrawn = null,
-  withdrawnNotes = null,
 }: ReallocationStoryProps) {
   const [lookback, setLookback] = useState<StoryLookback>(defaultLookback);
   const [showAll, setShowAll] = useState(false);
@@ -255,14 +248,6 @@ export function ReallocationStory({
 
   return (
     <div className={cn('space-y-3', className)}>
-      {withdrawn ? (
-        <p
-          className="rounded-lg bg-muted/40 px-3 py-2 font-medium text-muted-foreground text-xs"
-          data-testid="reallocation-withdrawn"
-        >
-          {withdrawn}
-        </p>
-      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm text-foreground leading-relaxed">
           <SummaryWithFigures text={story.summary} />
@@ -281,58 +266,40 @@ export function ReallocationStory({
         <span>Daily budget · now → proposed</span>
       </div>
 
-      <ul
-        className={cn(
-          'divide-y divide-border/60 border-border/60 border-y',
-          withdrawn && 'opacity-60',
-        )}
-      >
-        {rows.map((row) => {
-          const withdrawnNote = withdrawnNotes?.get(row.adsetId) ?? null;
-          return (
-            <li
-              className={cn(
-                'grid grid-cols-1 gap-x-4 gap-y-2 px-1 py-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1.4fr)] sm:items-center',
-                withdrawnNote && 'opacity-60',
-              )}
-              key={row.adsetId}
-            >
-              <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate font-semibold text-sm" title={row.name}>
-                    {row.name}
-                  </span>
-                  {withdrawnNote ? (
-                    <span
-                      className="shrink-0 text-muted-foreground text-xs"
-                      data-testid="reallocation-row-withdrawn"
-                    >
-                      Withdrawn — {withdrawnNote}
-                    </span>
-                  ) : row.standing !== 'unknown' && !row.held ? (
-                    <span className={cn('shrink-0 text-xs', STANDING_TEXT[row.standing])}>
-                      {row.standing === 'below' ? 'Below target' : 'Above target'}
-                    </span>
-                  ) : null}
-                  <DeliveryPill state={row.deliveryState} />
-                </div>
-                {row.reason ? (
-                  <p className="mt-1 line-clamp-2 text-muted-foreground text-xs" title={row.reason}>
-                    {row.reason}
-                  </p>
+      <ul className="space-y-2">
+        {rows.map((row) => (
+          <li
+            className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-card px-4 py-3.5 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1.4fr)] sm:items-center"
+            key={row.adsetId}
+          >
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-semibold text-sm" title={row.name}>
+                  {row.name}
+                </span>
+                {row.standing !== 'unknown' && !row.held ? (
+                  <StatusChip tone={STANDING_TONE[row.standing]}>
+                    {row.standing === 'below' ? 'Below target' : 'Above target'}
+                  </StatusChip>
                 ) : null}
+                <DeliveryPill state={row.deliveryState} />
               </div>
-              <CostCell
-                costMax={story.costMax}
-                currency={currency}
-                metric={metric}
-                row={row}
-                target={story.target}
-              />
-              <BudgetCell budgetMax={story.budgetMax} currency={currency} row={row} />
-            </li>
-          );
-        })}
+              {row.reason ? (
+                <p className="mt-1 line-clamp-2 text-muted-foreground text-xs" title={row.reason}>
+                  {row.reason}
+                </p>
+              ) : null}
+            </div>
+            <CostCell
+              costMax={story.costMax}
+              currency={currency}
+              metric={metric}
+              row={row}
+              target={story.target}
+            />
+            <BudgetCell budgetMax={story.budgetMax} currency={currency} row={row} />
+          </li>
+        ))}
       </ul>
 
       {hidden > 0 || showAll ? (

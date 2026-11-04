@@ -34,7 +34,6 @@ const AnimatedShaderBackground = dynamic(
 
 import type {
   AgentSessionListFilters,
-  BillingPaymentRequired,
   JainaPublicationMode,
   JainaToolApprovalRequiredPayload,
   JainaUIMessage,
@@ -62,7 +61,6 @@ import {
   QueueSectionTrigger,
 } from '@/components/ai-elements/queue';
 import { AutomationSheets } from '@/components/automations/AutomationSheets';
-import { PaymentRequiredNotice } from '@/components/billing/PaymentRequiredNotice';
 import { AgentDataScopePicker } from '@/components/chat/AgentDataScopePicker';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
 import {
@@ -102,10 +100,8 @@ import type {
   AgentMentionReference,
   AgentMentionSuggestion,
 } from '@/lib/agent-references';
-import { isSessionStreaming, useAgentRunStore } from '@/lib/agents/runStore';
+import { isSessionStreaming, selectRunForSession, useAgentRunStore } from '@/lib/agents/runStore';
 import { http } from '@/lib/api/http';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
-import { READ_TIMEOUT_MS } from '@/lib/api/timeout';
 import {
   campaignCanvasActionsEnvelopeSchema,
   extractCampaignCanvasActionsEnvelope,
@@ -114,7 +110,7 @@ import {
   buildCampaignCanvasProposalBlock,
   type CampaignCanvasPayload,
 } from '@/lib/campaign-canvas/payload';
-import { cancelJainaRun, clearJainaMemory, stopJainaSession } from '@/lib/jaina/chatControls';
+import { cancelJainaRun, clearJainaMemory } from '@/lib/jaina/chatControls';
 import { useJainaConversationSidebarStore } from '@/lib/jaina/conversation-sidebar-store';
 import {
   createConversationSessionResponseSchema,
@@ -125,7 +121,6 @@ import {
   jainaConversationRunsHydrationResponseSchema,
   jainaConversationUiListResponseSchema,
   mapConversationCreateResponse,
-  sessionActivityAt,
 } from '@/lib/jaina/conversations';
 import {
   type OperatorActionOutcome,
@@ -181,8 +176,6 @@ import {
   updateQueuedMessageContent,
 } from './queueing';
 import type { JainaChatMessage } from './types';
-
-const HISTORY_TIMEOUT_MS = READ_TIMEOUT_MS * 3;
 
 export { parsePersistedResultWrapper } from '@/lib/jaina/unwrapping';
 
@@ -273,9 +266,6 @@ type JainaChatSurfaceProps = {
    */
   onOpenAccountRead?: (readId: string) => void;
   goalsAccessEnabled?: boolean;
-  /** False where the host already shows the brand and ad account (the Scale page's header
-   *  chip); the canvas panel has no such chip and keeps them in the chat header. */
-  showAccountScope?: boolean;
   className?: string;
 };
 
@@ -700,20 +690,13 @@ const hasGateState = (message: JainaChatMessage): boolean =>
   (message.pendingToolApprovals?.length ?? 0) > 0 ||
   Object.keys(message.resolvedApprovals ?? {}).length > 0;
 
-// A session whose last_message_at was lost still has an update time; sort on the same
-// fallback the sidebar prints, so the list order and the shown time never disagree.
-function activityTime(session: JainaConversationSession): number {
-  const at = sessionActivityAt(session);
-  return at ? new Date(at).getTime() : 0;
-}
-
 function sortConversationSessions(
   sessions: JainaConversationSession[],
 ): JainaConversationSession[] {
   const sorted = [...sessions];
   sorted.sort((a, b) => {
-    const aLast = activityTime(a);
-    const bLast = activityTime(b);
+    const aLast = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+    const bLast = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
     if (aLast !== bLast) return bLast - aLast;
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
@@ -759,7 +742,6 @@ export function JainaChatSurface({
   onAutoSendConsumed,
   onOpenAccountRead,
   goalsAccessEnabled = process.env.NODE_ENV !== 'production',
-  showAccountScope = true,
   className,
 }: JainaChatSurfaceProps) {
   const { show } = useToast();
@@ -846,16 +828,6 @@ export function JainaChatSurface({
     messages: JainaUIMessage[];
   } | null>(null);
 
-  // The Backend's billing gate refused the last turn (402). Rendered in the transcript with the
-  // control that unblocks it, and cleared the moment a new turn is sent or the context changes;
-  // the ref is what the dispatch-failure toast reads synchronously so the refusal is said once.
-  const [paymentRequired, setPaymentRequired] = React.useState<BillingPaymentRequired | null>(null);
-  const paymentRequiredRef = React.useRef<BillingPaymentRequired | null>(null);
-  const handlePaymentRequired = React.useCallback((body: BillingPaymentRequired) => {
-    paymentRequiredRef.current = body;
-    setPaymentRequired(body);
-  }, []);
-
   const {
     messages: uiMessages,
     status: chatStatus,
@@ -863,24 +835,11 @@ export function JainaChatSurface({
     sendTurn,
     stop: stopChat,
     setMessages: setUiMessages,
-    resumeStream,
-    clearError: clearChatError,
   } = useJainaChat({
     sessionId,
     initialMessages: chatSeed?.sessionId === sessionId ? chatSeed.messages : undefined,
     onNotice: handleStreamNotice,
-    onPaymentRequired: handlePaymentRequired,
   });
-
-  React.useEffect(() => {
-    if (chatStatus !== 'submitted') return;
-    paymentRequiredRef.current = null;
-    setPaymentRequired(null);
-  }, [chatStatus]);
-  React.useEffect(() => {
-    paymentRequiredRef.current = null;
-    setPaymentRequired(null);
-  }, [sessionId, adAccountId]);
   // The CURRENT chat's setter, for async loads. `setMessages` is bound to one chat and changes
   // identity with it, so an effect that depends on it re-runs on every conversation switch — the
   // bootstrap did, and re-running it navigated straight back to the most recent conversation.
@@ -942,10 +901,6 @@ export function JainaChatSurface({
   );
   const [shaderReady, setShaderReady] = React.useState(false);
   const [isHistoryLoading, setIsHistoryLoading] = React.useState(false);
-  // Why the last history read failed, as a sentence for the sidebar; Retry bumps the attempt.
-  const [historyError, setHistoryError] = React.useState<string | null>(null);
-  const [historyAttempt, setHistoryAttempt] = React.useState(0);
-  const retryHistory = React.useCallback(() => setHistoryAttempt((count) => count + 1), []);
   const [isConversationSwitching, setIsConversationSwitching] = React.useState(false);
   // True once the first history load has settled on its thread. `isHistoryLoading` cannot say
   // this: it starts false and flips true inside the same effect flush a mount-time send reads it.
@@ -1284,18 +1239,12 @@ export function JainaChatSurface({
         {
           method: 'GET',
           cache: 'no-store',
-          // The one read every Jaina visit waits on. Bounded so a hung Backend becomes the
-          // sidebar's named state with Retry, not "Loading conversations…" for good. Wider
-          // than the 10 s read bound: history is a big read and the Backend has taken 20–45 s.
-          signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS),
         },
       );
 
       if (!response.ok) {
-        const detail = await response.text().catch(() => '');
-        throw Object.assign(new Error(detail || `${response.status} ${response.statusText}`), {
-          status: response.status,
-        });
+        const detail = await response.text().catch(() => 'Failed to load conversation history.');
+        throw new Error(detail || 'Failed to load conversation history.');
       }
 
       const payload = await response.json().catch(() => null);
@@ -1785,7 +1734,6 @@ export function JainaChatSurface({
       processedReportArtifactJobIdsRef.current.clear();
       persistedAssistantResponseIdsRef.current.clear();
       setIsHistoryLoading(true);
-      setHistoryError(null);
 
       try {
         const cachedSessions = getFreshConversationSessionsFromCache();
@@ -1841,10 +1789,13 @@ export function JainaChatSurface({
         setShaderState(conversationPayload.uiMessages.length > 0 ? 'hidden' : 'visible');
       } catch (error) {
         if (cancelled) return;
-        console.error('[jaina] conversation history failed', error);
-        // Said once, where it happened: the sidebar names the failure and offers Retry. A toast
-        // repeating it sat over the composer's controls for its whole life.
-        setHistoryError(loadFailureMessage('conversations', error));
+        const message =
+          error instanceof Error ? error.message : 'Unable to load conversation history.';
+        show({
+          title: 'History unavailable',
+          description: message,
+          variant: 'error',
+        });
         // History failing is no reason to drop a question the reader already asked: the queued
         // turn drains into the session this surface mounted with once loading ends.
         setShaderState('visible');
@@ -1868,7 +1819,7 @@ export function JainaChatSurface({
     setConversationSessionsWithCache,
     setEarlierCursor,
     showConversation,
-    historyAttempt,
+    show,
   ]);
 
   React.useEffect(() => {
@@ -2079,10 +2030,7 @@ export function JainaChatSurface({
           if (input.forceReportArtifact) {
             setPendingReportArtifactResponseId(null);
           }
-          // A billing refusal is already on screen as the notice with its control.
-          if (!paymentRequiredRef.current) {
-            show({ title: 'Request failed', description: message, variant: 'error' });
-          }
+          show({ title: 'Request failed', description: message, variant: 'error' });
           input.onDispatchError?.(message);
         },
       });
@@ -2329,12 +2277,14 @@ export function JainaChatSurface({
   );
 
   // Stop the run on screen even when this reader doesn't own it — the detached run you returned
-  // to — and every run the store still binds to this session, so nothing reads in flight after.
+  // to. Resolve its id from the store when the local reader isn't the owner.
   const handleStop = React.useCallback(() => {
+    const ownedRunId = liveChatMessage?.runId;
+    const detachedRunId = selectRunForSession(sessionId)(useAgentRunStore.getState())?.run.runId;
     // Detach this reader AND end the run. `stop()` alone would leave the turn executing, which
     // is right on navigation and wrong when a reader presses Stop.
     stopChat();
-    void stopJainaSession({ sessionId, ownedRunId: liveChatMessage?.runId });
+    void cancelJainaRun(ownedRunId ?? detachedRunId);
   }, [liveChatMessage?.runId, sessionId, stopChat]);
 
   const handleDeleteConversation = React.useCallback(
@@ -2909,7 +2859,6 @@ export function JainaChatSurface({
         <JainaHeader
           brandName={brandName}
           adAccountId={adAccountId}
-          showAccountScope={showAccountScope}
           campaignId={campaignId}
           onClearMemory={handleClearMemory}
           onClearConversation={handleClearConversation}
@@ -2937,8 +2886,6 @@ export function JainaChatSurface({
               sessionTitleById={sessionTitleById}
               generatingSessionIds={generatingSessionIdsForSidebar}
               isLoading={isHistoryLoading}
-              loadError={historyError}
-              onRetryLoad={retryHistory}
               isInteractionDisabled={isConversationSwitching || Boolean(deletingSessionId)}
               deletingSessionId={deletingSessionId}
               brandId={brandProfileId}
@@ -2961,14 +2908,6 @@ export function JainaChatSurface({
                   onLoadEarlier={loadEarlier}
                 >
                   {isConversationSwitching ? <ConversationSkeleton /> : null}
-
-                  {paymentRequired ? (
-                    <PaymentRequiredNotice
-                      body={paymentRequired}
-                      className="mx-auto my-3 w-full max-w-3xl"
-                      from={`/scale?tab=jaina`}
-                    />
-                  ) : null}
 
                   {!isConversationSwitching && messages.length === 0 && (
                     <JainaEmptyState
@@ -3125,26 +3064,6 @@ export function JainaChatSurface({
                         </QueueSection>
                       </Queue>
                     </div>
-                  ) : null}
-
-                  {chatError && !isStreaming && !paymentRequired ? (
-                    <p
-                      className="mx-1 mb-2 flex flex-wrap items-center gap-x-2 text-destructive-ink text-xs"
-                      data-testid="jaina-chat-error"
-                      role="alert"
-                    >
-                      {loadFailureMessage("Jaina's answer", chatError)}
-                      <button
-                        className="font-medium underline underline-offset-4"
-                        onClick={() => {
-                          clearChatError();
-                          void resumeStream();
-                        }}
-                        type="button"
-                      >
-                        Try again
-                      </button>
-                    </p>
                   ) : null}
 
                   <div data-tour-id="paid-jaina-chat" className="w-full">

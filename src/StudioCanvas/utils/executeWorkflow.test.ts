@@ -2255,12 +2255,12 @@ describe('executeWorkflow', () => {
 describe('collectPublisherHandoffs', () => {
   it('reports a publisher sink fed by the run scope as a handoff', () => {
     const nodes: StudioNode[] = [
-      { id: 'draft', position: { x: 0, y: 0 }, data: {}, type: 'plannerDraft' },
-      { id: 'pub', position: { x: 0, y: 0 }, data: {}, type: 'organicPublish' },
+      { id: 'gen', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
+      { id: 'pub', position: { x: 0, y: 0 }, data: { format: 'image' }, type: 'plannerDraft' },
     ];
-    const edges: Edge[] = [{ id: 'e1', source: 'draft', sourceHandle: 'draft', target: 'pub', targetHandle: 'draft-in' }];
+    const edges: Edge[] = [{ id: 'e1', source: 'gen', target: 'pub', targetHandle: 'image-in' }];
 
-    const handoffs = collectPublisherHandoffs(nodes, edges, ['draft']);
+    const handoffs = collectPublisherHandoffs(nodes, edges, ['gen']);
     expect(handoffs).toEqual([
       { nodeId: 'pub', kind: 'organic', state: 'handoff — deliver via studio_deliver' },
     ]);
@@ -2278,20 +2278,20 @@ describe('collectPublisherHandoffs', () => {
   it('ignores a publisher not reachable from the run scope', () => {
     const nodes: StudioNode[] = [
       { id: 'gen', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
-      { id: 'orphan', position: { x: 0, y: 0 }, data: {}, type: 'organicPublish' },
+      { id: 'orphan', position: { x: 0, y: 0 }, data: {}, type: 'plannerDraft' },
     ];
     // No edge from gen → orphan, so a run of `gen` never feeds it.
     expect(collectPublisherHandoffs(nodes, [], ['gen'])).toEqual([]);
   });
 
-  it('returns publisher sinks without treating the runnable Planner draft as one', () => {
+  it('returns every publisher when no scope is given', () => {
     const nodes: StudioNode[] = [
       { id: 'a', position: { x: 0, y: 0 }, data: {}, type: 'plannerDraft' },
       { id: 'b', position: { x: 0, y: 0 }, data: {}, type: 'paidPublisher' },
       { id: 'c', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
       { id: 'd', position: { x: 0, y: 0 }, data: {}, type: 'organicPublish' },
     ];
-    expect(collectPublisherHandoffs(nodes, []).map((handoff) => handoff.nodeId)).toEqual(['b', 'd']);
+    expect(collectPublisherHandoffs(nodes, [])).toHaveLength(3);
   });
 });
 
@@ -2702,24 +2702,6 @@ describe('executeWorkflow — omniGen payload', () => {
     expect(payload.designSystemSections).toEqual(['color']);
     expect(payload.skillIds).toEqual(['skill-1']);
     expect(payload.brandBookPieces).toEqual(['tone']);
-  });
-
-  // Unset used to travel as `undefined`, which the Backend reads as the FULL book while
-  // the node's chip said Light — the one generator whose payload disagreed with its chip.
-  it('resolves an untouched node to the light canvas book, like every other generator', async () => {
-    const payload = await runOmni(
-      [
-        {
-          id: 'omni',
-          position: { x: 0, y: 0 },
-          type: 'omniGen',
-          data: { model: 'gemini-omni-flash', prompt: 'a marble on a track' },
-        } as unknown as StudioNode,
-      ],
-      [],
-    );
-
-    expect(payload.brandBookPieces).toEqual(['colors', 'typography', 'logo']);
   });
 
   it('defaults the resolution rather than letting the Backend pick silently', async () => {

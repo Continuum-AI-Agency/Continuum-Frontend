@@ -227,24 +227,9 @@ describe('PortfolioManagePanel — config form', () => {
   it('renders the editable objective section', () => {
     renderPanel();
     expect(screen.getByText('Objective')).toBeDefined();
-    // The panel is one sheet: hairline-separated sections, each reachable from the index.
-    expect(screen.getByRole('heading', { name: 'Identity' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Strategy' })).toBeDefined();
-    const index = screen.getByRole('navigation', { name: 'Manage sections' });
-    expect(within(index).getByRole('button', { name: 'Identity' })).toBeDefined();
-    expect(within(index).getByRole('button', { name: 'Daily limits' })).toBeDefined();
-  });
-
-  it('marks the section an index entry jumps to as the current one', () => {
-    renderPanel();
-    const index = screen.getByRole('navigation', { name: 'Manage sections' });
-    const plan = within(index).getByRole('button', { name: 'Plan' });
-    expect(plan.getAttribute('aria-current')).toBeNull();
-    fireEvent.click(plan);
-    expect(plan.getAttribute('aria-current')).toBe('location');
-    expect(
-      within(index).getByRole('button', { name: 'Identity' }).getAttribute('aria-current'),
-    ).toBeNull();
+    // The panel is organized into slot-in sections.
+    expect(screen.getByText('Identity')).toBeDefined();
+    expect(screen.getByText('Strategy')).toBeDefined();
   });
 
   it('keeps an enrolled paused ad set visible and lets the operator remove it', () => {
@@ -262,18 +247,6 @@ describe('every field shows what the portfolio is running — no keep-current se
     renderPanel();
     expect(input(/^Name$/).value).toBe('Prospecting');
     expect(input(/Daily budget/).value).toBe('4200');
-  });
-
-  it('names each closed select by its label, never the stored code', () => {
-    renderPanel({ objective: 'lead', mode: 'balanced' });
-    const trigger = (id: string) =>
-      document
-        .getElementById(`${id}-11111111-1111-4111-8111-111111111111`)
-        ?.querySelector('[data-slot="select-value"]')?.textContent;
-    expect(trigger('manage-objective')).toBe('Lead');
-    expect(trigger('manage-mode')).toBe('Balanced');
-    expect(trigger('manage-budget-source')).toMatch(/^(Match current spend|Fixed daily target)$/);
-    expect(trigger('manage-lookback')).not.toMatch(/^d\d+$/);
   });
 
   it('shows the autopilot caps an operator is about to arm behind, in typed units', () => {
@@ -494,14 +467,14 @@ describe('target metric, plan granularity and the scale plan', () => {
       period_budget: 240_000,
       budget_granularity: 'daily',
     });
-    const budget = () => screen.getByLabelText(/^Budget \(USD\)/) as HTMLInputElement;
+    const budget = () => screen.getByLabelText(/^Budget \(\$\)/) as HTMLInputElement;
     expect(budget().value).toBe('8000');
     fireEvent.click(screen.getByRole('button', { name: 'Whole flight' }));
     expect(budget().value).toBe('240000');
     fireEvent.click(screen.getByRole('button', { name: 'Per month' }));
     expect(budget().value).toBe('240000');
-    expect(document.body.textContent).toContain('= $240,000 USD for the flight');
-    expect(document.body.textContent).toContain('$8,000 USD/day');
+    expect(document.body.textContent).toContain('= $240,000 for the flight');
+    expect(document.body.textContent).toContain('$8,000/day');
   });
 
   it('creative analysis is a switch with its state in words', () => {
@@ -588,7 +561,7 @@ describe('the custom conversion an advertiser names', () => {
 describe('PortfolioManagePanel — Attribution', () => {
   it('shows the three source cards, the default in use, and no note on a Meta-only portfolio', () => {
     renderPanel();
-    expect(screen.getByRole('heading', { name: 'Attribution' })).toBeDefined();
+    expect(screen.getByText('Attribution')).toBeDefined();
     const cards = screen.getAllByTestId('attribution-card');
     expect(cards.map((card) => card.dataset.kind)).toEqual(['platform', 'ga4', 'spreadsheet']);
     expect(cards[0]?.dataset.inUse).toBe('true');

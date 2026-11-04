@@ -1,8 +1,3 @@
-import {
-  hasInstagramBrandContext,
-  type OnboardingSourceResponse,
-  onboardingSourceResponseSchema,
-} from '@continuum/contracts';
 import { generateBrandInsights } from '@/lib/api/brandInsights.client';
 import { runStrategicAnalysis } from '@/lib/api/strategicAnalyses.client';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
@@ -10,11 +5,11 @@ import { getOnboardingAgentBaseUrl } from '@/lib/onboarding/agentClient';
 import type { ScrapeResult } from '@/lib/onboarding/scrape';
 import { timing, trackOnboardingEvent } from '@/lib/onboarding/telemetry';
 
-export async function readOnboardingSource(
+export async function runScrape(
   brandId: string,
   url: string,
   signal: AbortSignal,
-): Promise<OnboardingSourceResponse> {
+): Promise<ScrapeResult> {
   const t = timing();
   trackOnboardingEvent('onboarding_scrape_started', { url });
   try {
@@ -31,10 +26,7 @@ export async function readOnboardingSource(
     });
     if (!response.ok) {
       const detail = await safeJson(response);
-      const reason = detail?.error ?? `Scrape failed (${response.status})`;
-      const message = reason.startsWith('instagram_')
-        ? 'We couldn’t read that Instagram profile. Add a business description or brand documents to continue.'
-        : reason;
+      const message = detail?.error ?? `Scrape failed (${response.status})`;
       trackOnboardingEvent('onboarding_scrape_failed', {
         url,
         duration_ms: t.sinceStart(),
@@ -43,16 +35,13 @@ export async function readOnboardingSource(
       });
       throw new Error(message);
     }
-    const result = onboardingSourceResponseSchema.parse(await response.json());
-    if (result.kind === 'instagram' && !hasInstagramBrandContext(result.instagram_profile))
-      throw new Error(
-        'That Instagram profile has no readable brand information. Add a business description or brand documents to continue.',
-      );
+    const body = (await response.json()) as { scrape: ScrapeResult };
+    const result = body.scrape;
     trackOnboardingEvent('onboarding_scrape_completed', {
       url,
       duration_ms: t.sinceStart(),
-      source_kind: result.kind,
-      colors: result.kind === 'web' ? result.scrape.colors.length : 0,
+      colors: result.colors?.length ?? 0,
+      has_logo: Boolean(result.logoUrl),
     });
     return result;
   } catch (error) {
@@ -66,16 +55,6 @@ export async function readOnboardingSource(
     }
     throw error;
   }
-}
-
-export async function runScrape(
-  brandId: string,
-  url: string,
-  signal: AbortSignal,
-): Promise<ScrapeResult> {
-  const source = await readOnboardingSource(brandId, url, signal);
-  if (source.kind !== 'web') throw new Error('Use social profile intake for that link.');
-  return source.scrape;
 }
 
 export async function runTrendsPrewarm(brandId: string): Promise<{ generationId: string | null }> {
@@ -94,10 +73,7 @@ export async function runStrategicPrewarm(brandId: string): Promise<{ runId: str
 
 async function safeJson(response: Response): Promise<{ error?: string } | null> {
   try {
-    const body: unknown = await response.json();
-    return body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
-      ? { error: body.error }
-      : null;
+    return (await response.json()) as { error?: string };
   } catch {
     return null;
   }

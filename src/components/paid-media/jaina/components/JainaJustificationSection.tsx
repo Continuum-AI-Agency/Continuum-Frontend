@@ -1,10 +1,9 @@
-import { sectionOfBlock } from '@continuum/contracts';
+import { sectionOfBlockCategory } from '@continuum/contracts';
 import { Fragment, type ReactNode, useId } from 'react';
 import type { CheckpointBlockV2 } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { type AnswerLanguage, SECTION_LABELS } from '../answerLanguage';
 import { BlockHeading } from '../blocks/BlockHeading';
-import { FLATTEN_NESTED_MODULE, JAINA_MODULE_GAP } from '../blocks/modules';
 import { narrativeThreeOf } from '../blocks/narrativeShape';
 import { JAINA_TYPE } from '../reading';
 
@@ -18,14 +17,13 @@ export type PartitionedReportBlocks = {
  *
  * A stable filter, never a sort: each section keeps the backend's reading order
  * (`selectBlocksForPresentation`), so the `data_scope` frame still opens the
- * justification it frames. The one block marked `answer_format` (the table, steps or
- * comparison the question asked for) is the answer whatever its category.
+ * justification it frames.
  */
 export function partitionReportBlocks(blocks: CheckpointBlockV2[]): PartitionedReportBlocks {
   const answer: CheckpointBlockV2[] = [];
   const justification: CheckpointBlockV2[] = [];
   for (const block of blocks) {
-    if (sectionOfBlock(block) === 'answer') answer.push(block);
+    if (sectionOfBlockCategory(block.category) === 'answer') answer.push(block);
     else justification.push(block);
   }
   return { answer, justification };
@@ -41,15 +39,12 @@ export function partitionReportBlocks(blocks: CheckpointBlockV2[]): PartitionedR
 export type AnswerStratum = 'answer' | 'why' | 'action';
 
 export function stratumOfBlock(block: CheckpointBlockV2): AnswerStratum {
-  // The format the question asked for IS the answer, under the sentence with no label over it.
-  if (block.answer_format === true) return 'answer';
   switch (block.category) {
     case 'answer_template':
     case 'data_scope':
     case 'metric_grid':
       return 'answer';
     case 'actions':
-    case 'steps':
       return 'action';
     case 'narrative':
       return narrativeThreeOf(block) ? 'answer' : 'why';
@@ -83,9 +78,6 @@ export function SectionLabel({ stratum, language, id }: SectionLabelProps) {
  * fold rather than printed twice. The first fold is open by default (J3's rule, adopted by
  * the recommendation: everything that is neither the answer nor its reading folds, and the
  * reader still sees the first table without a click); the rest open on demand.
- *
- * The fold IS the module: the neutral fill, no border. The block inside would draw its own
- * module, so its fill is flattened into the fold's rather than stacked on it.
  */
 function EvidenceFold({
   block,
@@ -98,11 +90,11 @@ function EvidenceFold({
 }) {
   return (
     <details
-      className="group rounded-xl bg-muted/40"
+      className="group rounded-lg border border-border/50"
       data-evidence-fold={block.block_id}
       open={open}
     >
-      <summary className="cursor-pointer list-none px-3 py-2.5 marker:content-none sm:px-4">
+      <summary className="cursor-pointer list-none px-3 py-2 marker:content-none">
         <BlockHeading
           title={block.title}
           provenance={block.provenance}
@@ -112,14 +104,7 @@ function EvidenceFold({
         />
       </summary>
       {/* The block draws this same heading for itself; inside the fold the summary is it. */}
-      <div
-        className={cn(
-          'px-3 pb-3 sm:px-4 sm:pb-4 [&_[data-block-heading]]:hidden',
-          FLATTEN_NESTED_MODULE,
-        )}
-      >
-        {children}
-      </div>
+      <div className="px-3 pb-3 [&_[data-block-heading]]:hidden">{children}</div>
     </details>
   );
 }
@@ -160,7 +145,7 @@ export function JainaJustificationSection({
     <section
       aria-labelledby={headingId}
       data-report-section="justification"
-      className={cn('flex flex-col', JAINA_MODULE_GAP, className)}
+      className={cn('space-y-3 border-t border-border/50 pt-4', className)}
     >
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h3
@@ -172,7 +157,7 @@ export function JainaJustificationSection({
         </h3>
         <p className="text-xs text-muted-foreground">{labels.evidenceDetail}</p>
       </header>
-      <div className={cn('flex flex-col', JAINA_MODULE_GAP)}>
+      <div className="space-y-3">
         {leading}
         {blocks.map((block, index) =>
           fold ? (

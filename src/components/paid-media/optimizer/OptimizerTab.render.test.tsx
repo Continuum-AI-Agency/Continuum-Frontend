@@ -17,24 +17,16 @@ type PortfoliosState = {
 
 let portfolios: PortfoliosState;
 let pendingSecondaryRead = false;
-let view = 'overview';
-let platformTab = 'all';
-const setView = mock((_next: string) => undefined);
-const setPlatform = mock((_next: string) => undefined);
-let overviewProps: Record<string, unknown> | null = null;
 const refetch = mock(async () => undefined);
-const openCreate = mock(() => undefined);
-/** The brand's portfolios on OTHER ad accounts: what the selected-account read hides. */
-let elsewhere: PortfolioListItem[] = [];
 
 mock.module('./useOptimizerData', () => ({
   ...realOptimizerData,
   useOptimizerPortfolios: () => ({
     ...portfolios,
     refetch,
-    brandPortfolios: [...portfolios.data, ...elsewhere],
-    brandPortfolioCount: portfolios.data.length + elsewhere.length,
-    otherAccountIds: [...new Set(elsewhere.map((p) => p.ad_account_id))],
+    brandPortfolios: portfolios.data,
+    brandPortfolioCount: portfolios.data.length,
+    otherAccountIds: [],
     droppedRowCount: 0,
   }),
   // Secondary reads: a pending one must never hold the surface.
@@ -47,9 +39,7 @@ mock.module('./useOptimizerData', () => ({
 
 mock.module('./useOptimizerUrlState', () => ({
   useOptimizerUrlState: () => ({
-    view,
-    platform: platformTab,
-    setPlatform,
+    view: 'overview',
     portfolioId: null,
     adsetId: null,
     metric: 'cpa',
@@ -57,25 +47,18 @@ mock.module('./useOptimizerUrlState', () => ({
     range: '30d',
     openPortfolio: () => undefined,
     closePortfolio: () => undefined,
-    openCreate,
+    openCreate: () => undefined,
     setAdset: () => undefined,
     setMetric: () => undefined,
     setRange: () => undefined,
     setSection: () => undefined,
-    setView,
+    setView: () => undefined,
   }),
-}));
-
-mock.module('./sections/platforms/useAccountPlatformMetrics', () => ({
-  useAccountPlatformMetrics: () => ({ status: 'loading' }),
 }));
 
 const stub = (testId: string) => () => <div data-testid={testId} />;
 mock.module('./sections/OptimizerOverview', () => ({
-  OptimizerOverview: (props: Record<string, unknown>) => {
-    overviewProps = props;
-    return <div data-testid="overview-section" />;
-  },
+  OptimizerOverview: stub('overview-section'),
 }));
 mock.module('./sections/account/AccountAutomations', () => ({
   AccountAutomations: stub('automations-section'),
@@ -130,33 +113,6 @@ function renderTab() {
 beforeEach(() => {
   portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [PORTFOLIO] };
   pendingSecondaryRead = false;
-  view = 'overview';
-  platformTab = 'all';
-  overviewProps = null;
-  elsewhere = [];
-  setView.mockClear();
-  setPlatform.mockClear();
-  openCreate.mockClear();
-});
-
-// PP-L1-other-account-notice-promises-create-with-no-control: an account whose brand owns
-// portfolios elsewhere never reached the onboarding, and the notice that replaced it promised
-// "or create a portfolio for this account" with nothing to click. The create path the copy
-// names is the same New portfolio control every other state of the surface carries.
-describe('OptimizerTab on an account with no portfolios while the brand has them elsewhere', () => {
-  beforeEach(() => {
-    portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [] };
-    elsewhere = [{ ...PORTFOLIO, id: '22222222-2222-4222-8222-222222222222', ad_account_id: 'act_2' }];
-  });
-
-  it('offers the New portfolio control the notice promises, and it opens the create view', () => {
-    renderTab();
-
-    expect(screen.getByRole('heading', { name: 'No portfolios on this ad account' })).toBeTruthy();
-    expect(screen.queryByTestId('onboarding-section')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'New portfolio' }));
-    expect(openCreate).toHaveBeenCalledTimes(1);
-  });
 });
 
 afterEach(() => {
@@ -201,59 +157,5 @@ describe('OptimizerTab loading behaviour', () => {
     expect(screen.queryByText('Loading optimizer')).toBeNull();
     expect(screen.getByTestId('overview-section')).toBeTruthy();
     expect(screen.queryByTestId('optimizer-refresh-failed')).toBeNull();
-  });
-});
-
-describe('OptimizerTab second bar', () => {
-  it('orders the sub-views Overview, Portfolios, Actions, Automations, Activity', () => {
-    renderTab();
-
-    const tabs = screen.getAllByRole('tab').filter((tab) => !tab.dataset.testid);
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Overview',
-      'Portfolios',
-      'Actions',
-      'Automations',
-      'Activity',
-    ]);
-    expect(screen.queryByText('Optimizer')).toBeNull();
-  });
-
-  it("draws the Overview's platform switch and actions in the bar, and tells the Overview so", () => {
-    portfolios = {
-      ...portfolios,
-      data: [{ ...PORTFOLIO, pending_recommendations: 3 } as PortfolioListItem],
-    };
-    renderTab();
-
-    expect(overviewProps?.chromeInShell).toBe(true);
-    expect(screen.getByTestId('platform-tabs')).toBeTruthy();
-    expect(screen.getByTestId('platform-tab-tiktok_ads').textContent).toContain('Connect');
-
-    fireEvent.click(screen.getByTestId('platform-tab-google_ads'));
-    expect(setPlatform).toHaveBeenCalledWith('google_ads');
-
-    fireEvent.click(screen.getByTestId('overview-review-pending'));
-    expect(setView).toHaveBeenCalledWith('actions');
-    expect(screen.getByTestId('overview-weekly-report').getAttribute('href')).toContain(
-      'tab=jaina',
-    );
-    expect(screen.getByRole('button', { name: 'New portfolio' })).toBeTruthy();
-  });
-
-  it('keeps the Overview actions off a platform the Overview does not manage', () => {
-    platformTab = 'google_ads';
-    renderTab();
-
-    expect(screen.getByTestId('platform-tabs')).toBeTruthy();
-    expect(screen.queryByTestId('overview-toolbar')).toBeNull();
-  });
-
-  it('shows neither the platform switch nor the Overview actions on another sub-view', () => {
-    view = 'portfolios';
-    renderTab();
-
-    expect(screen.queryByTestId('platform-tabs')).toBeNull();
-    expect(screen.queryByTestId('overview-toolbar')).toBeNull();
   });
 });

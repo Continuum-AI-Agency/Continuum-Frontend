@@ -3,9 +3,8 @@ import {
   fetchCampaignPerformanceRows,
 } from '@/lib/paid-media/campaign-performance-loader';
 import type { CampaignPerformanceRow } from '@/lib/paid-media/performance-types';
-import { lastCompleteDays } from '@/lib/paid-media/reportingWindow';
 
-export type CacheEntry = {
+type CacheEntry = {
   promise: Promise<unknown>;
   timestamp: number;
 };
@@ -20,26 +19,6 @@ function isStale(entry: CacheEntry): boolean {
 }
 
 /**
- * Stores a prefetch promise and owns its failure. A cached promise nobody has consumed yet has
- * no handler, so a 500 from the edge became an unhandled rejection on the Jaina tab
- * (PP-L1-jaina-tab-uncaught-campaign-prefetch-rejection). The entry is dropped so the next
- * consumer fetches afresh and sees the error on its own path; the cause goes to the log. The
- * stored promise is the original one: a consumer that picks it up still gets the rejection.
- */
-export function remember(
-  cache: Map<string, CacheEntry>,
-  key: string,
-  promise: Promise<unknown>,
-): void {
-  const entry: CacheEntry = { promise, timestamp: Date.now() };
-  cache.set(key, entry);
-  promise.catch((cause: unknown) => {
-    if (cache.get(key) === entry) cache.delete(key);
-    console.warn('[paid-media-cache] prefetch failed; dropped the cache entry', { key, cause });
-  });
-}
-
-/**
  * Prefetch paid media dashboard data (campaign list + campaign indexes) in the background.
  * Call this while the user is on the Jaina tab so data is warm when they switch to Dashboard.
  * Mirrors the pattern in src/lib/prefetch/organic-metrics-cache.ts.
@@ -50,28 +29,27 @@ export function prefetchPaidMediaDashboard(params: { brandId: string; adAccountI
     brandId,
     adAccountId,
     platform: 'meta',
-    // The Dashboard's default ask (toMetricsRange of last_7d): the cache key must be the same.
-    range: lastCompleteDays(7),
+    range: { preset: 'last_7d' },
   };
 
   const campaignsKey = buildCampaignsKey(campaignParams);
-  const cachedCampaigns = campaignsCache.get(campaignsKey);
-  if (!cachedCampaigns || isStale(cachedCampaigns)) {
-    remember(campaignsCache, campaignsKey, fetchCampaignPerformanceRows(campaignParams));
+  if (!campaignsCache.has(campaignsKey) || isStale(campaignsCache.get(campaignsKey)!)) {
+    campaignsCache.set(campaignsKey, {
+      promise: fetchCampaignPerformanceRows(campaignParams),
+      timestamp: Date.now(),
+    });
   }
 
   const indexesKey = buildIndexesKey(brandId, adAccountId);
-  const cachedIndexes = indexesCache.get(indexesKey);
-  if (!cachedIndexes || isStale(cachedIndexes)) {
+  if (!indexesCache.has(indexesKey) || isStale(indexesCache.get(indexesKey)!)) {
     const params = new URLSearchParams({
       brandId,
       metaAccountId: adAccountId,
     });
-    remember(
-      indexesCache,
-      indexesKey,
-      fetch(`/api/paid-media/campaign-indexes?${params.toString()}`).then((r) => r.json()),
-    );
+    indexesCache.set(indexesKey, {
+      promise: fetch(`/api/paid-media/campaign-indexes?${params.toString()}`).then((r) => r.json()),
+      timestamp: Date.now(),
+    });
   }
 }
 

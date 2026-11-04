@@ -14,7 +14,7 @@ const buildElement = (overrides: Partial<ElementRecord> = {}): ElementRecord => 
   brandId: 'brand-1',
   name: 'Aria',
   slug: 'aria',
-  category: 'general',
+  category: 'product',
   guidelines: null,
   rightsNote: null,
   members: [{ assetId: 'member-1', position: 0 }],
@@ -150,25 +150,6 @@ describe('ElementDetail', () => {
     expect(screen.getByTestId('element-history-strip').querySelectorAll('button')).toHaveLength(2);
   });
 
-  it('shows a person Element as its portrait character sheet, opened large on click', async () => {
-    renderDetail(
-      buildElement({
-        category: 'character',
-        rightsNote: 'own employee',
-        referenceHistory: ['sheet-1'],
-        defaultReferenceAssetId: 'sheet-1',
-      }),
-    );
-
-    const preview = await screen.findByAltText('Aria character sheet');
-    expect(preview.closest('.aspect-\\[3\\/4\\]')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate character sheet' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open the Aria character sheet' }));
-    const fullSize = await screen.findByRole('link', { name: 'Open full size' });
-    expect(fullSize.getAttribute('href')).toBe(signedUrlFor('sheet-1'));
-  });
-
   it('says a generation failed instead of just stopping the spinner', () => {
     renderDetail(buildElement({ referenceHistory: ['ref-1'], defaultReferenceAssetId: 'ref-1' }), {
       generateError: new Error('element_reference_generation_failed'),
@@ -207,39 +188,6 @@ describe('ElementDetail', () => {
     expect(
       (screen.getByLabelText('Review and approve reference 1') as HTMLButtonElement).disabled,
     ).toBe(true);
-  });
-
-  it('generates a product’s sheet as the paid product continuity sheet, framed portrait', async () => {
-    const props = renderDetail(
-      buildElement({
-        category: 'product',
-        referenceHistory: ['sheet-1'],
-        defaultReferenceAssetId: 'sheet-1',
-      }),
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Generate product sheet — two paid image calls' }),
-    );
-    expect(props.onGenerateReference).toHaveBeenCalled();
-    const preview = await screen.findByAltText('Aria product sheet');
-    expect(preview.closest('.aspect-\\[3\\/4\\]')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Generate candidate sheet/ })).toBeNull();
-  });
-
-  it('keeps the product-sheet wording for an object Element too', () => {
-    renderDetail(buildElement({ category: 'object' }));
-
-    expect(
-      screen.getByRole('button', { name: 'Generate product sheet — two paid image calls' }),
-    ).toBeTruthy();
-  });
-
-  it('mounts the reference board for the Element', () => {
-    renderDetail(buildElement());
-
-    expect(screen.getByTestId('element-board')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save board' })).toBeTruthy();
   });
 
   it('regenerates from the members', () => {
@@ -300,7 +248,7 @@ describe('ElementDetail', () => {
 
     expect(props.onSave).toHaveBeenCalledWith({
       name: 'Aria',
-      category: 'general',
+      category: 'product',
       guidelines: 'the matte finish, not the glossy one',
       rightsNote: null,
       facts: [],

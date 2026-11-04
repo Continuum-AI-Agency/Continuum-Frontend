@@ -7,28 +7,26 @@
 // Nothing here adds two currencies or two result kinds together; the model hands over the
 // rows already split, and every figure node carries its provenance for the digit gate.
 
-import type { AccountPlatformMetrics, KindAcrossPlatforms } from '@continuum/contracts';
-import { KpiDelta, KpiRow, KpiTile } from '../../components/KpiTile';
+import type { AccountPlatformMetrics } from '@continuum/contracts';
+import { KpiTile } from '../../components/KpiTile';
 import { figureProps, formatCurrency } from '../../format';
 import * as typeScale from '../../typeScale';
-import { HeadlineSentence } from '../account/HeadlineSentence';
 import {
-  accountSpendDeltaPct,
   accountsReadLabel,
-  allPlatformsHeadlineSegments,
   capitalise,
   connectedTotals,
   coverageNote,
   figureWindowOfMetrics,
   formatResults,
+  headlineKindClauses,
   kindPlatformSplit,
-  kindPriorMove,
   kindTileLabel,
   kindTileSub,
   kindWords,
   MAX_KIND_TILES,
   MIN_TILES,
   oneCurrency,
+  platformCountLabel,
   platformKindSub,
   platformKinds,
   platformSpendFigure,
@@ -44,19 +42,99 @@ import { PlatformChip } from './PlatformChip';
 import { PlatformReadingNote } from './PlatformReadingNote';
 import { type AdPlatform, PLATFORM_NAMES } from './platformTabsModel';
 
-export function AllPlatformsHeadline({
-  metrics,
-  pendingCount,
-}: {
-  metrics: AccountPlatformMetrics;
-  /** The actions queue the Review button opens; see `allPlatformsHeadlineSegments`. */
-  pendingCount: number;
-}) {
+function decisionsSentence(count: number): string {
+  if (count === 0) return 'No decisions waiting.';
+  return count === 1 ? '1 decision waiting.' : `${count} decisions waiting.`;
+}
+
+export function AllPlatformsHeadline({ metrics }: { metrics: AccountPlatformMetrics }) {
+  const window = figureWindowOfMetrics(metrics);
+  const clauses = headlineKindClauses(metrics);
   return (
-    <HeadlineSentence
-      segments={allPlatformsHeadlineSegments(metrics, pendingCount)}
-      source="account-platform-metrics"
-    />
+    <p
+      className={`${typeScale.bodyLg} font-semibold leading-snug text-foreground`}
+      data-source="account-platform-metrics"
+      data-testid="overview-headline"
+    >
+      The account spent{' '}
+      {metrics.spend_by_currency.map((row, index) => (
+        <span key={row.currency ?? 'none'}>
+          {index > 0 ? (index === metrics.spend_by_currency.length - 1 ? ' and ' : ', ') : ''}
+          <span
+            className="tabular-nums"
+            {...figureProps(
+              `overview.spend.${row.currency ?? 'none'}`,
+              row.spend,
+              row.currency,
+              window,
+            )}
+          >
+            {formatCurrency(row.spend, row.currency)}
+          </span>
+        </span>
+      ))}{' '}
+      in {windowDaysLabel(metrics)} {platformCountLabel(metrics)}
+      {clauses.length > 0 ? ': ' : '. '}
+      {clauses.map((clause, index) => (
+        <span key={`${clause.kind.kind}|${clause.kind.currency}`}>
+          {index > 0 ? (index === clauses.length - 1 ? ' and ' : ', ') : ''}
+          {clause.kind.cost_per_result == null ? (
+            <>
+              <span
+                className="tabular-nums"
+                {...figureProps(
+                  `overview.kind.${clause.kind.kind}.results`,
+                  clause.kind.results,
+                  null,
+                  window,
+                  'count',
+                )}
+              >
+                {formatResults(clause.kind.results)}
+              </span>{' '}
+              {clause.words.many}
+            </>
+          ) : (
+            <>
+              {clause.words.many} at{' '}
+              <span
+                className="tabular-nums"
+                {...figureProps(
+                  `overview.kind.${clause.kind.kind}.cost`,
+                  clause.kind.cost_per_result,
+                  clause.kind.currency,
+                  window,
+                )}
+              >
+                {formatCurrency(clause.kind.cost_per_result, clause.kind.currency)}
+              </span>
+              {clause.cheapest ? (
+                <>
+                  , cheapest on {PLATFORM_NAMES[clause.cheapest.platform]} at{' '}
+                  <span
+                    className="tabular-nums"
+                    {...figureProps(
+                      `overview.kind.${clause.kind.kind}.cheapest`,
+                      clause.cheapest.cost_per_result,
+                      clause.cheapest.currency,
+                      window,
+                    )}
+                  >
+                    {formatCurrency(clause.cheapest.cost_per_result, clause.cheapest.currency)}
+                  </span>
+                </>
+              ) : clause.only ? (
+                ` on ${PLATFORM_NAMES[clause.only]}`
+              ) : null}
+            </>
+          )}
+        </span>
+      ))}
+      {clauses.length > 0 ? '. ' : ''}
+      <span className="tabular-nums" data-testid="overview-decisions">
+        {decisionsSentence(metrics.decisions_waiting)}
+      </span>
+    </p>
   );
 }
 
@@ -80,93 +158,37 @@ export function AllPlatformsSubline({ metrics }: { metrics: AccountPlatformMetri
   );
 }
 
-/** The spend tile's line: the move against the prior window, then how the platforms split it. */
-function SpendSub({ metrics }: { metrics: AccountPlatformMetrics }) {
-  const delta = accountSpendDeltaPct(metrics);
-  const prior = metrics.prior_window;
-  return (
-    <>
-      {delta != null && prior ? (
-        <>
-          <KpiDelta
-            better="neutral"
-            pct={delta}
-            testId="spend-prior-delta"
-            title={`vs ${windowRangeLabel(prior.since, prior.until)}`}
-          />{' '}
-          vs prior {windowDaysLabel(metrics)} ·{' '}
-        </>
-      ) : null}
-      {spendSplitLabel(metrics)}
-    </>
-  );
-}
-
-/** A kind tile's line: its cost and target, then its cost's move against the prior window. */
-function KindSub({
-  metrics,
-  kind,
-}: {
-  metrics: AccountPlatformMetrics;
-  kind: KindAcrossPlatforms;
-}) {
-  const move = kindPriorMove(metrics, kind);
-  return (
-    <>
-      {kindTileSub(metrics, kind)}
-      {move ? (
-        <>
-          {' · '}
-          <KpiDelta
-            better="down"
-            pct={move.pct}
-            testId="cost-prior-delta"
-            title={`prev. ${windowDaysLabel(metrics)} ${formatCurrency(move.priorCostPerResult, kind.currency)}`}
-          />
-        </>
-      ) : null}
-    </>
-  );
-}
-
 export function AllPlatformsTiles({
   metrics,
-  pendingCount,
   onOpenActions,
 }: {
   metrics: AccountPlatformMetrics;
-  /** The decisions tile counts the actions queue its Review button opens (the portfolio
-   *  list's pending recommendations and budget moves), the one source for the count on this
-   *  screen; the producer's `decisions_waiting` is not read here. */
-  pendingCount: number;
   onOpenActions: () => void;
 }) {
   const window = figureWindowOfMetrics(metrics);
   const currency = oneCurrency(metrics);
-  // One spend row is one figure, whether or not the producer named its currency: the stamp
-  // carries the raw spend the tile prints, and `none` when the code is unknown. Only several
-  // currencies have no single total.
-  const total =
-    metrics.spend_by_currency.length === 1 ? (metrics.spend_by_currency[0]?.spend ?? null) : null;
+  const total = currency != null ? (metrics.spend_by_currency[0]?.spend ?? null) : null;
   const kinds = rankedKinds(metrics).slice(0, MAX_KIND_TILES);
   const connected = connectedTotals(metrics).length;
   const showPlatforms = 3 + kinds.length < MIN_TILES;
   return (
-    <KpiRow source="account-platform-metrics" testId="account-tiles">
+    <div
+      className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6"
+      data-source="account-platform-metrics"
+      data-testid="account-tiles"
+    >
       <KpiTile
-        emphasis="hero"
         figure={figureProps('tiles.spend', total, currency, window)}
         label={`Spend · ${windowDaysLabel(metrics)}`}
-        sub={<SpendSub metrics={metrics} />}
+        sub={spendSplitLabel(metrics)}
         testId="tile-spend"
         value={
           metrics.spend_by_currency.length > 1
             ? metrics.spend_by_currency
                 .map((row) => formatCurrency(row.spend, row.currency))
                 .join(' · ')
-            : formatCurrency(total, currency)
+            : formatCurrency(total ?? metrics.spend_by_currency[0]?.spend ?? 0, currency)
         }
-        variant="inline"
       />
       {kinds.map((kind) => (
         <KpiTile
@@ -174,33 +196,38 @@ export function AllPlatformsTiles({
           figure={figureProps(`tiles.kind.${kind.kind}`, kind.results, null, window, 'count')}
           key={`${kind.kind}|${kind.currency}`}
           label={kindTileLabel(metrics, kind)}
-          sub={<KindSub kind={kind} metrics={metrics} />}
+          sub={kindTileSub(metrics, kind)}
           testId={`tile-kind-${kind.kind}`}
           value={formatResults(kind.results)}
-          variant="inline"
         />
       ))}
       <KpiTile
         action={
-          pendingCount > 0 ? (
+          metrics.decisions_waiting > 0 ? (
             <button
-              className="hit-area font-semibold text-primary-ink text-xs hover:underline"
+              className="text-primary text-xs hover:underline"
               onClick={onOpenActions}
               type="button"
             >
-              Review →
+              Review
             </button>
           ) : null
         }
-        emphasis={pendingCount > 0 ? 'decision' : undefined}
-        figure={figureProps('tiles.decisions-waiting', pendingCount, null, 'none', 'count')}
+        figure={figureProps(
+          'tiles.decisions-waiting',
+          metrics.decisions_waiting,
+          null,
+          'none',
+          'count',
+        )}
         label="Decisions"
         sub={
-          pendingCount > 0 ? 'waiting across your portfolios' : 'nothing waits for your decision'
+          metrics.decisions_waiting > 0
+            ? 'waiting across your portfolios'
+            : 'nothing waits for your decision'
         }
         testId="tile-decisions"
-        value={String(pendingCount)}
-        variant="inline"
+        value={String(metrics.decisions_waiting)}
       />
       <KpiTile
         figure={figureProps('tiles.on-autopilot', metrics.autopilot.on, null, 'none', 'count')}
@@ -213,9 +240,7 @@ export function AllPlatformsTiles({
               : `${metrics.autopilot.total - metrics.autopilot.on} recommend, do not apply`
         }
         testId="tile-autopilot"
-        value={String(metrics.autopilot.on)}
-        valueSuffix={`/${metrics.autopilot.total}`}
-        variant="inline"
+        value={`${metrics.autopilot.on} of ${metrics.autopilot.total}`}
       />
       {showPlatforms ? (
         <KpiTile
@@ -224,10 +249,9 @@ export function AllPlatformsTiles({
           sub={connected === 3 ? 'Meta, Google and TikTok read' : 'connect the rest in Settings'}
           testId="tile-platforms"
           value={`${connected} of 3`}
-          variant="inline"
         />
       ) : null}
-    </KpiRow>
+    </div>
   );
 }
 

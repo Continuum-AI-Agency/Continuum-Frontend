@@ -45,34 +45,6 @@ import { graphFingerprint, useCampaignStore } from '../stores/useCampaignStore';
  */
 
 /**
- * The named state of a canvas with nothing on it, or null when there is something to show or
- * it is still loading. A brand with proposals used to land on a blank canvas with an empty
- * picker and two disabled buttons — nothing said what the page was for
- * (PP-L1-campaign-canvas-near-blank-landing).
- */
-export function recordBarEmptyState(params: {
-  /** null while the brand's proposals are still being read. */
-  scaffoldCount: number | null;
-  hydration: CanvasHydration | null;
-  nodeCount: number;
-  isLoadingGraph: boolean;
-}): string | null {
-  const { scaffoldCount, hydration, nodeCount, isLoadingGraph } = params;
-  if (scaffoldCount === null) return null;
-  if (scaffoldCount === 0) {
-    return 'No proposals yet — ask Jaina to propose a campaign and it will appear here.';
-  }
-  if (hydration || nodeCount > 0 || isLoadingGraph) return null;
-  return 'Nothing on the canvas yet. Pick a proposal to edit it here, or ask Jaina to propose a campaign.';
-}
-
-/** The picker's value: `''` is a value to the Select (an empty trigger, no placeholder), so
- *  "nothing chosen" is handed over as null. */
-export function pickerValue(selectedId: string): string | null {
-  return selectedId === '' ? null : selectedId;
-}
-
-/**
  * What stops Save and Deploy paused right now, each said in the words a person acts on. Pure,
  * so the rules are graded apart from the bar.
  */
@@ -158,17 +130,12 @@ export function ScaffoldRecordBar({
   const [selectedId, setSelectedId] = React.useState<string>('');
   const [isLoadingGraph, setIsLoadingGraph] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // Bumped by Retry: the brand read's effect re-ran only on a brand change, so a failed read
-  // left the bar with an error and no way back but a reload.
-  const [readAttempt, setReadAttempt] = React.useState(0);
   const readGeneration = React.useRef(0);
 
   React.useLayoutEffect(() => {
     // Invalidate before late promises can write into a different brand or selection.
     readGeneration.current++;
-    return () => {
-      readGeneration.current++;
-    };
+    return () => { readGeneration.current++; };
   }, [brandId, requestedScaffoldId]);
 
   const loadScaffold = React.useCallback(
@@ -191,9 +158,7 @@ export function ScaffoldRecordBar({
           setError(cause instanceof Error ? cause.message : 'Could not load that proposal.');
           return false;
         })
-        .finally(() => {
-          if (isCurrent()) setIsLoadingGraph(false);
-        });
+        .finally(() => { if (isCurrent()) setIsLoadingGraph(false); });
     },
     [brandId, loadHydratedGraph, onAdAccountChange],
   );
@@ -309,13 +274,13 @@ export function ScaffoldRecordBar({
       .catch((cause: unknown) => {
         if (cancelled) return;
         setScaffolds([]);
-        setError(cause instanceof Error ? cause.message : "Couldn't load this brand's proposals.");
+        setError(cause instanceof Error ? cause.message : 'Could not load this brand’s proposals.');
       });
     return () => {
       cancelled = true;
       readGeneration.current++;
     };
-  }, [brandId, onAdAccountChange, requestedScaffoldId, loadScaffold, readAttempt]);
+  }, [brandId, onAdAccountChange, requestedScaffoldId, loadScaffold]);
 
   const handleSelect = React.useCallback(
     (scaffoldId: string) => {
@@ -325,18 +290,8 @@ export function ScaffoldRecordBar({
     [loadScaffold, scaffolds],
   );
 
-  const emptyState = recordBarEmptyState({
-    scaffoldCount: scaffolds?.length ?? null,
-    hydration,
-    nodeCount,
-    isLoadingGraph,
-  });
-
-  const proposeBlockedBecause = isLoadingGraph
-    ? 'Wait for the selected proposal to finish loading.'
-    : nodeCount === 0
-      ? 'Load a proposal or add a node — there is nothing to propose yet.'
-      : null;
+  const proposeBlockedBecause =
+    isLoadingGraph ? 'Wait for the selected proposal to finish loading.' : nodeCount === 0 ? 'Load a proposal or add a node — there is nothing to propose yet.' : null;
 
   return (
     <div
@@ -345,8 +300,12 @@ export function ScaffoldRecordBar({
     >
       {scaffolds === null ? (
         <Skeleton className="h-9 w-[260px] rounded-md" />
-      ) : scaffolds.length === 0 ? null : (
-        <Select value={pickerValue(selectedId)} onValueChange={handleSelect}>
+      ) : scaffolds.length === 0 ? (
+        <span className="px-1 text-muted-foreground text-xs" data-testid="canvas-record-empty">
+          No proposals yet — ask Jaina to propose a campaign and it will appear here.
+        </span>
+      ) : (
+        <Select value={selectedId} onValueChange={handleSelect}>
           <SelectTrigger className="w-[260px]" data-testid="canvas-scaffold-picker">
             {/* Without `items` the closed trigger renders the raw uuid, not the name. */}
             <SelectValue
@@ -363,12 +322,6 @@ export function ScaffoldRecordBar({
           </SelectContent>
         </Select>
       )}
-
-      {emptyState ? (
-        <span className="px-1 text-muted-foreground text-xs" data-testid="canvas-record-empty">
-          {emptyState}
-        </span>
-      ) : null}
 
       {isLoadingGraph ? (
         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
@@ -397,22 +350,8 @@ export function ScaffoldRecordBar({
       ) : null}
 
       {error ? (
-        <span
-          className="flex items-center gap-1.5 text-destructive-ink text-xs"
-          data-testid="canvas-record-error"
-          role="alert"
-        >
+        <span className="text-destructive text-xs" data-testid="canvas-record-error" role="alert">
           {error}
-          <Button
-            className="h-6 px-1.5 text-xs"
-            data-testid="canvas-record-retry"
-            onClick={() => setReadAttempt((attempt) => attempt + 1)}
-            size="sm"
-            type="button"
-            variant="link"
-          >
-            Retry
-          </Button>
         </span>
       ) : null}
 

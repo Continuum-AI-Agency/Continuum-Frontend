@@ -16,25 +16,13 @@ const realOptimizerData = await import('../useOptimizerData');
 
 /** What today's account read found, per test. Empty by default: most cases are not about it. */
 let accountReadCandidates: unknown[] = [];
-let archivedPortfolios: unknown[] = [];
-/** Each portfolio's efficiency series, in the order the portfolios arrive. Empty = no cycle. */
-let efficiencySeries: unknown[][] = [];
-/** Each portfolio's latest-run pacing block, by id. Empty = nothing read. */
-let pacingById = new Map<string, unknown>();
 
 mock.module('../useOptimizerData', () => ({
   ...realOptimizerData,
-  useOptimizerArchivedPortfolios: () => ({ data: archivedPortfolios }),
-  useOptimizerPortfolioEfficiency: () => ({
-    series: efficiencySeries,
-    pending: false,
-    failed: 0,
-    retryFailed: () => {},
-  }),
+  useOptimizerArchivedPortfolios: () => ({ data: [] }),
   // The foot band's source. Stubbed rather than stripped, because the band is now part of
   // what this file renders — leaving the hook out is how "No QueryClient set" gets in.
   useOptimizerAccountRead: () => ({ data: { read: { candidates: accountReadCandidates } } }),
-  useOptimizerPortfolioPacing: () => pacingById,
   useOptimizerMutations: () => ({
     restore: { mutate: () => {}, isPending: false, isError: false, error: null },
   }),
@@ -87,9 +75,6 @@ function renderList(
 
 afterEach(() => {
   accountReadCandidates = [];
-  efficiencySeries = [];
-  archivedPortfolios = [];
-  pacingById = new Map();
   cleanup();
 });
 
@@ -156,114 +141,27 @@ describe('OptimizerPortfolios', () => {
     expect(onPrefetchPortfolio).toHaveBeenCalledWith('p1');
   });
 
-  // A finding must read the SAME way here as on the Overview, in the detector's own figure —
-  // not as money on one screen and a percentage on the other. Here it is ONE muted line.
-  it('carries today’s finding as one line under the name, led by the detector’s own figure', () => {
+  // The whole point of the band: a finding must read the SAME way here as on the Overview,
+  // in the detector's own figure — not as money on one screen and a percentage on the other.
+  it('carries today’s finding under the card, led by the detector’s own figure', () => {
     accountReadCandidates = [candidate()];
     const { getByTestId } = renderList();
 
-    const line = getByTestId('portfolio-lead');
-    expect(line.tagName).toBe('P');
-    expect(line.getAttribute('data-detector')).toBe('dead_tail');
-    expect(line.textContent).toBe('Spending on nothing · $69.75 USD a day buying nothing');
-    const figure = line.querySelector('[data-figure="portfolios.p1.lead.figure"]');
-    expect(figure?.getAttribute('data-figure-raw')).toBe('69.75');
+    const band = getByTestId('portfolio-lead');
+    expect(band.getAttribute('data-detector')).toBe('dead_tail');
+    expect(band.textContent).toContain('Spending on nothing');
+    expect(band.textContent).toContain('$69.75');
+    expect(band.textContent).toContain('a day buying nothing');
+    // Money drops to the support line, in both periods, and names what the account buys.
+    expect(band.textContent).toContain('$2,093/mo');
+    expect(band.textContent).toContain('leads');
   });
 
-  it('says what the portfolio buys under the name when today’s read says nothing about it', () => {
+  it('renders no band on a portfolio today’s read says nothing about', () => {
     accountReadCandidates = [candidate({ portfolio_ids: ['other'] })];
-    const { queryByTestId, getByRole } = renderList();
+    const { queryByTestId } = renderList();
 
     expect(queryByTestId('portfolio-lead')).toBeNull();
-    expect(getByRole('button', { name: 'Open Prospecting' }).textContent).toContain('Lead');
-  });
-
-  // PP-L3-identical-pacing-block-on-every-portfolio / PP-L3-pacing-noun-from-window-kind: the
-  // account_pacing candidate names EVERY flight on the account, so printing it as each row's
-  // lead put the same account verdict and the account's noun on a lead portfolio, a 0-ad-set
-  // purchase portfolio and the third one alike. A pacing row reads its OWN run's pacing and
-  // names its OWN result.
-  describe('under an account-wide pacing finding', () => {
-    const leadPortfolio = portfolio({
-      id: 'p1',
-      name: 'FORMULARIOS',
-      objective: 'lead',
-      period_start: '2026-10-01',
-      period_end: '2026-10-31',
-      period_budget: 31_000,
-    });
-    const purchasePortfolio = portfolio({
-      id: 'p2',
-      name: 'Tours',
-      objective: 'purchase',
-      period_start: '2026-10-01',
-      period_end: '2026-10-31',
-      period_budget: 15_000,
-    });
-    const accountPacing = candidate({
-      id: 'account_pacing:act_1',
-      detector: 'account_pacing',
-      portfolio_ids: ['p1', 'p2'],
-      impact_per_day: 2608,
-      result_label: 'purchases',
-      headline: {
-        kind: 'drift',
-        value: 166,
-        unit: 'percent',
-        label: 'over plan',
-        from: 78_252,
-        to: 46_000,
-      },
-    });
-    const run = (pacingRatio: number, status: string) => ({
-      dailyTotal: 1000,
-      idealCumulative: 12_000,
-      pacingRatio,
-      status,
-      note: '',
-      source: 'pacing',
-    });
-
-    it('prints each row’s own pacing and its own result noun, never the account’s', () => {
-      accountReadCandidates = [accountPacing];
-      pacingById = new Map([
-        ['p1', run(1.2, 'overpacing')],
-        ['p2', run(0.9, 'underpacing')],
-      ]);
-      const { getByRole } = renderList({ portfolios: [leadPortfolio, purchasePortfolio] });
-
-      const formularios = getByRole('button', { name: 'Open FORMULARIOS' });
-      const tours = getByRole('button', { name: 'Open Tours' });
-      const lineOf = (row: HTMLElement) =>
-        row.querySelector('[data-testid="portfolio-lead"]') as HTMLElement;
-
-      expect(lineOf(formularios).textContent).toBe(
-        'The month will not land · 20% over plan · leads',
-      );
-      expect(lineOf(tours).textContent).toBe(
-        'The month will not land · 10% under plan · purchases',
-      );
-      expect(formularios.textContent).not.toContain('purchases');
-      expect(formularios.textContent).not.toContain('166');
-
-      const figure = lineOf(formularios).querySelector(
-        '[data-figure="portfolios.p1.pacing.figure"]',
-      );
-      expect(figure?.textContent).toBe('20%');
-      expect(figure?.getAttribute('data-figure-raw')).toBe('20');
-      expect(figure?.getAttribute('data-figure-unit')).toBe('percent');
-    });
-
-    it('says what the portfolio buys when its own run holds no pacing verdict', () => {
-      accountReadCandidates = [accountPacing];
-      pacingById = new Map([['p1', run(1.2, 'overpacing')]]);
-      const { getByRole } = renderList({ portfolios: [leadPortfolio, purchasePortfolio] });
-
-      const tours = getByRole('button', { name: 'Open Tours' });
-      expect(tours.querySelectorAll('[data-testid="portfolio-lead"]')).toHaveLength(0);
-      expect(tours.textContent).toContain('Purchase');
-      expect(tours.textContent).not.toContain('166');
-    });
   });
 
   // The brand-wide scope is a navigation list across every ad account the brand owns, and an
@@ -367,97 +265,5 @@ describe('OptimizerPortfolios — a portfolio dead on Meta reads stale', () => {
       'last cycle 48 days ago',
     );
     expect(reporte.querySelector('[data-testid="roster-chip"]')).toBeNull();
-  });
-});
-
-describe('OptimizerPortfolios — a live table, one row per portfolio', () => {
-  // 2,000 over the window for 50 leads = 40 per lead.
-  const cycle = {
-    cycle_ts: '2026-09-27T06:00:00Z',
-    spend_d3: 900,
-    conv_d3: 20,
-    spend_d7: 2000,
-    conv_d7: 50,
-    spend_d14: 4200,
-    conv_d14: 100,
-    adsets: 2,
-  };
-
-  it('labels the columns once, above the rows', () => {
-    const { getByTestId } = renderList();
-    expect(getByTestId('portfolio-table-header').textContent).toBe(
-      'PortfolioCost vs targetPer dayAd setsPendingStatus',
-    );
-  });
-
-  it('draws no boxed card — rows are separated by hairlines', () => {
-    const { getByRole } = renderList();
-    const row = getByRole('button', { name: 'Open Prospecting' });
-    expect(row.className).not.toContain('border');
-    expect(row.className).not.toContain('bg-card');
-    expect(row.parentElement?.className).toContain('border-t');
-  });
-
-  it('quotes cost per result against its target, coloured by the verdict', () => {
-    efficiencySeries = [[cycle]];
-    const { container, getByRole } = renderList({
-      portfolios: [portfolio({ id: 'p1', name: 'Prospecting', cpa_target: 30 })],
-    });
-    const row = getByRole('button', { name: 'Open Prospecting' });
-    expect(row.getAttribute('data-state')).toBe('bad');
-    const cost = container.querySelector('[data-figure="portfolios.p1.cost"]');
-    expect(cost?.textContent).toBe('$40.00 USD');
-    expect(cost?.className).toContain('text-destructive');
-    expect(container.querySelector('[data-figure="portfolios.p1.target"]')?.textContent).toBe(
-      '$30.00 USD',
-    );
-    expect(container.querySelector('[data-testid="portfolio-cost-bar"]')).not.toBeNull();
-    expect(row.querySelector('[data-testid="portfolio-state-chip"]')?.textContent).toBe('33% over');
-  });
-
-  it('still names the target before the first cycle, and says no cycle has run', () => {
-    const { container, getByRole } = renderList({
-      portfolios: [portfolio({ id: 'p1', name: 'Prospecting', cpa_target: 30 })],
-    });
-    expect(container.querySelector('[data-figure="portfolios.p1.cost"]')?.textContent).toBe('—');
-    expect(container.querySelector('[data-figure="portfolios.p1.target"]')?.textContent).toBe(
-      '$30.00 USD',
-    );
-    const row = getByRole('button', { name: 'Open Prospecting' });
-    expect(row.querySelector('[data-testid="portfolio-state-chip"]')?.textContent).toBe(
-      'no cycle yet',
-    );
-  });
-
-  it('prints the daily budget with provenance and the pending count as a badge', () => {
-    const { container, getByTestId } = renderList({
-      portfolios: [
-        portfolio({
-          id: 'p1',
-          name: 'Prospecting',
-          pending_recommendations: 2,
-          pending_budget_moves: 1,
-        }),
-      ],
-    });
-    const daily = container.querySelector('[data-figure="portfolios.p1.daily"]');
-    expect(daily?.textContent).toBe('$500 USD');
-    expect(daily?.getAttribute('data-figure-raw')).toBe('500');
-    expect(getByTestId('portfolio-pending-count').textContent).toBe('3');
-  });
-
-  it('shows no pending badge when nothing waits', () => {
-    const { queryByTestId } = renderList();
-    expect(queryByTestId('portfolio-pending-count')).toBeNull();
-  });
-
-  it('keeps archived portfolios collapsed, then restores from a quiet row', () => {
-    archivedPortfolios = [portfolio({ id: 'a1', name: 'Old campaign', status: 'archived' })];
-    const { getByRole, queryByText, getByText } = renderList();
-    expect(queryByText('Old campaign')).toBeNull();
-    fireEvent.click(getByRole('button', { name: /Archived \(1\)/ }));
-    const row = getByText('Old campaign').closest('li');
-    expect(row?.className).not.toContain('border-dashed');
-    expect(row?.textContent).toContain('Restore');
   });
 });

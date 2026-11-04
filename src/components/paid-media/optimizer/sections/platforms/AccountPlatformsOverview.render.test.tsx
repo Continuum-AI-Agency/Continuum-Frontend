@@ -24,48 +24,11 @@ function tile(container: HTMLElement, testId: string): string {
 }
 
 describe('AllPlatformsHeadline', () => {
-  it('says the account spend, the window and the decisions in one sentence', () => {
-    const { getByTestId } = render(
-      <AllPlatformsHeadline metrics={EASY_FIT_MP1} pendingCount={6} />,
+  it('says the account spend, each kind with its cheapest platform, and decisions', () => {
+    const { getByTestId } = render(<AllPlatformsHeadline metrics={EASY_FIT_MP1} />);
+    expect(getByTestId('overview-headline').textContent).toBe(
+      'The account spent 38,411 MXN in 7 days across three platforms: conversations at 39.95 MXN on Meta, leads at 36.83 MXN, cheapest on Google at 31.40 MXN and 0 purchases. 6 decisions waiting.',
     );
-    const headline = getByTestId('overview-headline');
-    expect(headline.textContent).toBe(
-      'The account spent $38,411 MXN in 7 days across three platforms. 6 decisions waiting.',
-    );
-    // The figure sits in mono; the decisions clause takes the primary colour, its count mono.
-    expect(headline.querySelector('[data-figure="overview.spend.MXN"]')?.className).toContain(
-      'font-mono',
-    );
-    const decisions = getByTestId('overview-decisions');
-    expect(decisions.className).toContain('text-primary-ink');
-    expect(decisions.querySelector('.font-mono')?.textContent).toBe('6');
-  });
-
-  it('moves a cost against the prior window on its tile, cheaper in green', () => {
-    const { getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
-    );
-    const delta = getByTestId('tile-kind-conversations').querySelector(
-      '[data-testid="cost-prior-delta"]',
-    );
-    expect(delta?.textContent).toBe('▼ 3%');
-    expect(delta?.className).toContain('text-success');
-    expect(delta?.getAttribute('title')).toBe('prev. 7 days $41.34 MXN');
-    // Leads have no account-wide prior: no move is invented.
-    expect(
-      getByTestId('tile-kind-leads').querySelector('[data-testid="cost-prior-delta"]'),
-    ).toBeNull();
-  });
-
-  it('moves the spend against the prior window, neutral in colour', () => {
-    const { getByTestId } = render(
-      <AllPlatformsTiles metrics={META_ONLY} pendingCount={6} onOpenActions={() => {}} />,
-    );
-    const delta = getByTestId('spend-prior-delta');
-    expect(delta.textContent).toBe('▲ 9%');
-    expect(delta.className).not.toContain('text-success');
-    expect(delta.className).not.toContain('text-destructive');
-    expect(getByTestId('tile-spend').textContent).toContain('▲ 9% vs prior 7 days · Meta 100%');
   });
 
   it('names each currency on its own and no cross-currency total', () => {
@@ -78,10 +41,10 @@ describe('AllPlatformsHeadline', () => {
         accounts: [{ account_id: 'g', currency: 'USD', ingested: true }],
       },
     ]);
-    const { getByTestId } = render(<AllPlatformsHeadline metrics={frame} pendingCount={6} />);
+    const { getByTestId } = render(<AllPlatformsHeadline metrics={frame} />);
     const text = getByTestId('overview-headline').textContent ?? '';
     expect(text).toStartWith(
-      'The account spent $23,911 MXN and $11,200 USD in 7 days across two platforms.',
+      'The account spent 23,911 MXN and $11,200 in 7 days across two platforms.',
     );
     expect(text).not.toContain('35,111');
   });
@@ -97,42 +60,24 @@ describe('AllPlatformsTiles', () => {
   it('renders spend with shares, each kind, decisions and autopilot — six tiles', () => {
     const onOpenActions = mock(() => {});
     const { container, getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={onOpenActions} />,
+      <AllPlatformsTiles metrics={EASY_FIT_MP1} onOpenActions={onOpenActions} />,
     );
     const tiles = getByTestId('account-tiles');
     expect(tiles.getAttribute('data-source')).toBe('account-platform-metrics');
-    expect(tile(container, 'tile-spend')).toContain('$38,411 MXN');
+    expect(tile(container, 'tile-spend')).toContain('38,411 MXN');
     expect(tile(container, 'tile-spend')).toContain('Meta 62% · Google 29% · TikTok 9%');
     expect(tile(container, 'tile-kind-conversations')).toContain('Conversations · Meta');
     expect(tile(container, 'tile-kind-conversations')).toContain('516');
     expect(tile(container, 'tile-kind-leads')).toContain('Leads · 3 platforms');
     expect(tile(container, 'tile-kind-leads')).toContain('214');
-    expect(tile(container, 'tile-kind-leads')).toContain('Google cheapest at $31.40 MXN');
-    expect(tile(container, 'tile-kind-purchases')).toContain('$75.60 MXN spent, no results');
+    expect(tile(container, 'tile-kind-leads')).toContain('Google cheapest at 31.40 MXN');
+    expect(tile(container, 'tile-kind-purchases')).toContain('75.60 MXN spent, no results');
     expect(tile(container, 'tile-decisions')).toContain('6');
-    expect(tile(container, 'tile-autopilot')).toContain('4/5');
-    // The figure node carries the raw count alone; "/5" sits beside it, so the parity oracle
-    // reading the node's text gets exactly its data-figure-raw.
-    expect(container.querySelector('[data-figure="tiles.on-autopilot"]')?.textContent).toBe('4');
+    expect(tile(container, 'tile-autopilot')).toContain('4 of 5');
     expect(tile(container, 'tile-autopilot')).toContain('1 recommend, do not apply');
     expect(container.querySelector('[data-testid="tile-platforms"]')).toBeNull();
-    fireEvent.click(within(getByTestId('tile-decisions')).getByText('Review →'));
+    fireEvent.click(within(getByTestId('tile-decisions')).getByText('Review'));
     expect(onOpenActions).toHaveBeenCalledTimes(1);
-  });
-
-  it('counts the decisions from the actions queue the Review button opens, not the producer', () => {
-    // The producer frame says 6; the portfolio list's pending work (what Review opens) says 19.
-    const { container, getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={19} onOpenActions={() => {}} />,
-    );
-    const figure = container.querySelector('[data-figure="tiles.decisions-waiting"]');
-    expect(figure?.textContent).toBe('19');
-    expect(figure?.getAttribute('data-figure-raw')).toBe('19');
-    expect(getByTestId('tile-decisions').textContent).not.toContain('6');
-    const { getByTestId: headline } = render(
-      <AllPlatformsHeadline metrics={EASY_FIT_MP1} pendingCount={19} />,
-    );
-    expect(headline('overview-decisions').querySelector('.font-mono')?.textContent).toBe('19');
   });
 
   it('adds a platforms tile when fewer than four would show', () => {
@@ -140,9 +85,7 @@ describe('AllPlatformsTiles', () => {
       [{ ...META_TOTALS, share_of_spend: 1, results_by_kind: [], unclassified_spend: 23911 }],
       { decisions_waiting: 0, autopilot: { on: 0, total: 0 } },
     );
-    const { container } = render(
-      <AllPlatformsTiles metrics={empty} pendingCount={0} onOpenActions={() => {}} />,
-    );
+    const { container } = render(<AllPlatformsTiles metrics={empty} onOpenActions={() => {}} />);
     expect(tile(container, 'tile-platforms')).toContain('1 of 3');
     expect(tile(container, 'tile-decisions')).toContain('nothing waits for your decision');
     expect(tile(container, 'tile-autopilot')).toContain('no active portfolio');
@@ -158,23 +101,9 @@ describe('AllPlatformsTiles', () => {
         accounts: [{ account_id: 'g', currency: 'USD', ingested: true }],
       },
     ]);
-    const { container } = render(
-      <AllPlatformsTiles metrics={frame} pendingCount={6} onOpenActions={() => {}} />,
-    );
-    expect(tile(container, 'tile-spend')).toContain('$23,911 MXN · $11,200 USD');
+    const { container } = render(<AllPlatformsTiles metrics={frame} onOpenActions={() => {}} />);
+    expect(tile(container, 'tile-spend')).toContain('23,911 MXN · $11,200');
     expect(tile(container, 'tile-spend')).not.toContain('%');
-  });
-
-  it('stamps the raw spend it prints even when the producer names no currency', () => {
-    const frame = buildMetrics([{ ...META_TOTALS, share_of_spend: 1 }]);
-    frame.spend_by_currency = [{ currency: null, spend: 13890 }];
-    const { container } = render(
-      <AllPlatformsTiles metrics={frame} pendingCount={2} onOpenActions={() => {}} />,
-    );
-    const figure = container.querySelector('[data-figure="tiles.spend"]');
-    expect(figure?.textContent).toBe('13,890');
-    expect(figure?.getAttribute('data-figure-raw')).toBe('13890');
-    expect(figure?.getAttribute('data-figure-currency')).toBe('none');
   });
 });
 
@@ -185,7 +114,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('says a result tile has no target and keeps its per-platform line', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={EASY_FIT_MP1} onOpenActions={() => {}} />,
     );
     // The O1 e2e grades exactly this: a result tile without "target <n>" reads neutral and
     // says "no target" or "no results".
@@ -204,7 +133,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('splits a result bought on several platforms by platform, under the cost line', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={EASY_FIT_MP1} onOpenActions={() => {}} />,
     );
     expect(breakdownOf(container, 'tile-kind-leads')).toBe(
       'Meta · 78 · Google · 118 · TikTok · 18',
@@ -213,7 +142,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('omits the line when one platform alone bought the result', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={EASY_FIT_MP1} onOpenActions={() => {}} />,
     );
     expect(breakdownOf(container, 'tile-kind-conversations')).toBeNull();
     expect(breakdownOf(container, 'tile-kind-purchases')).toBeNull();
@@ -227,20 +156,18 @@ describe('PlatformMetricsSection', () => {
       <PlatformMetricsSection metrics={EASY_FIT_MP1} platform="google_ads" />,
     );
     expect(getByTestId('platform-headline').textContent).toBe(
-      'Google spent $11,200 MXN in 7 days (29% of the account): 118 leads at $31.40 MXN.',
+      'Google spent 11,200 MXN in 7 days (29% of the account): 118 leads at 31.40 MXN.',
     );
     expect(tile(container, 'platform-tile-spend')).toContain('29% of the account');
     expect(tile(container, 'platform-tile-kind-leads')).toContain('118');
-    expect(tile(container, 'platform-tile-kind-leads')).toContain('prev. $33.10 MXN');
-    expect(tile(container, 'platform-tile-unclassified')).toContain('$7,495 MXN');
+    expect(tile(container, 'platform-tile-kind-leads')).toContain('prev. 33.10 MXN');
+    expect(tile(container, 'platform-tile-unclassified')).toContain('7,495 MXN');
     expect(container.textContent).toContain('every campaign of the connected accounts');
   });
 
   it("renders TikTok's tiles, and Meta's coverage as its portfolios", () => {
     const tiktok = render(<PlatformMetricsSection metrics={EASY_FIT_MP1} platform="tiktok_ads" />);
-    expect(tiktok.getByTestId('platform-headline').textContent).toContain(
-      'TikTok spent $3,300 MXN',
-    );
+    expect(tiktok.getByTestId('platform-headline').textContent).toContain('TikTok spent 3,300 MXN');
     expect(tile(tiktok.container, 'platform-tile-spend')).toContain('+10% on the period before');
     cleanup();
     const meta = render(<PlatformMetricsSection metrics={EASY_FIT_MP1} platform="meta" />);

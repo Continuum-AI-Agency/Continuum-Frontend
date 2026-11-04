@@ -5,7 +5,6 @@ import {
   templateFamilyForLibraryFormat,
   templateFontPushResponseSchema,
   templateFontStatuses,
-  templateMaskSourceGeometrySchema,
   templateParseFontFamilies,
   templateParseRatios,
   templateParseSchema,
@@ -129,23 +128,6 @@ describe('templateParseSchema', () => {
     expect(parsed.appVersion).toBe('26.3x87');
     expect(parsed.comps.filter((comp) => comp.isDelivery)).toHaveLength(1);
     expect(templateParseSchema.parse({ ...REAL_PARSE, projectCount: 2 }).projectCount).toBe(2);
-  });
-
-  // The outer schema strips unknown keys, so `controls` must be declared or every Essential
-  // Graphics knob the forge read is dropped before it reaches the stored parse.
-  it('keeps the forge controls, tolerating a kind it has not seen and an older parse without any', () => {
-    const control = {
-      key: 'control__team-colour',
-      name: 'team-colour',
-      kind: 'gradient-map',
-      property: 'ADBE Color Control-0001',
-      comps: [1],
-      instances: [{ compId: 1, comp: 'Main', layerId: 7, layerName: 'Controls', active: false }],
-      default: [1, 0, 0, 1],
-    };
-    const parsed = templateParseSchema.parse({ ...REAL_PARSE, controls: [control] });
-    expect(parsed.controls).toEqual([control]);
-    expect(templateParseSchema.parse(REAL_PARSE).controls).toBeUndefined();
   });
 
   // The rational trap: AEP stores frame rate as a dividend/divisor pair, and reading the
@@ -317,26 +299,10 @@ describe('templateFontPushResponseSchema', () => {
   });
 });
 
-describe('templateMaskSourceGeometrySchema', () => {
-  it('accepts signed path-local bounds only with an exact pin and verified affine', () => {
-    const geometry = {
-      status: 'verified', coordinateSpace: 'layer-source-pixels', sourceKind: 'shape-path',
-      sourceRef: { kind: 'native-path', id: null, name: 'Path 1' },
-      bounds: { x: -243.27, y: -4, width: 80, height: 90 }, anchor: [0, 0, 0],
-      position: [540, 960, 0], scale: [100, 100, 100], rotation: 0,
-      localToComp: { matrix: [1, 0, 0, 1, 540, 960], corners: [[-243.27, -4], [-163.27, -4], [-163.27, 86], [-243.27, 86]], verifiedWithPyAep: true },
-      measurement: 'py-aep-native', packageSha256: 'a'.repeat(64), sourceAepSha256: 'b'.repeat(64), compId: 4, layerUid: 91,
-    };
-    expect(templateMaskSourceGeometrySchema.parse(geometry)).toEqual(geometry);
-    expect(() => templateMaskSourceGeometrySchema.parse({ ...geometry, localToComp: { ...geometry.localToComp, verifiedWithPyAep: false } })).toThrow();
-  });
-});
-
 describe('templateFamilyForLibraryFormat', () => {
   it('claims only the families something can actually read', () => {
     expect(templateFamilyForLibraryFormat('after_effects')).toBe('after_effects');
     expect(templateFamilyForLibraryFormat('after_effects_package')).toBe('after_effects_package');
-    expect(templateFamilyForLibraryFormat('blender')).toBe('blender');
     // A PSD is a project file, but nothing parses one yet. A permanently-pending template
     // card reads as broken, not as not-yet-built.
     expect(templateFamilyForLibraryFormat('design_source')).toBeNull();

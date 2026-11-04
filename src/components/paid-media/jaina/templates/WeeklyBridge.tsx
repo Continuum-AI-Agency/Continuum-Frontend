@@ -89,7 +89,7 @@ function barsOf(
 
 const BAR_TONE: Record<BarKind, string> = {
   start: 'text-muted-foreground/50',
-  end: 'text-primary-ink',
+  end: 'text-primary',
   up: JUDGEMENT_TEXT.positive,
   down: JUDGEMENT_TEXT.risk,
   flat: JUDGEMENT_TEXT.unjudged,
@@ -206,7 +206,11 @@ function StepRow({
   open: boolean;
 }) {
   return (
-    <details open={open} data-step={item.id} className="group rounded-xl bg-muted/40">
+    <details
+      open={open}
+      data-step={item.id}
+      className="group rounded-md border border-border/50 bg-card/40 open:bg-muted/20"
+    >
       <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2">
         <span className="min-w-0 flex-1">
           <span

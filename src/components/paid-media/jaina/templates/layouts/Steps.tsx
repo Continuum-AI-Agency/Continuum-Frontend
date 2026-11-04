@@ -51,7 +51,7 @@ export function Steps({ block, SectionBody, narrated = false }: StepsProps) {
           <span
             aria-hidden="true"
             className={cn(
-              'grid size-6 place-items-center rounded-full bg-muted text-primary-ink',
+              'grid size-6 place-items-center rounded-full bg-muted text-primary',
               JAINA_TYPE.label,
             )}
           >

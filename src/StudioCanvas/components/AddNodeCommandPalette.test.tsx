@@ -317,7 +317,7 @@ describe('AddNodeCommandPalette', () => {
         'Planner Draft',
         'Post to Platform',
         'Paid Ad',
-        'Forge Render',
+        'API Render',
       ]);
       fireEvent.click(
         implementation.querySelector('[data-slot="context-menu-item"]') as HTMLElement,

@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   CalendarClock,
   CircleDot,
-  Cpu,
   Download,
   ExternalLink,
   FileDigit,
@@ -30,7 +29,6 @@ import {
 import { LibraryStateLine, useLibraryState } from '@/components/forge/libraryState';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import { RatioGlyph } from '@/components/forge/RatioGlyph';
-import { RenderFileSpecs } from '@/components/forge/RenderFileSpecs';
 import { templateVersionOf, templateVersionTitle } from '@/components/forge/templateVersion';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
@@ -154,29 +152,6 @@ export function RenderModePill({ test }: { test: boolean }) {
       Final
     </Pill>
   );
-}
-
-/**
- * Which renderer a job ran on, only when the Experimental Renderer was asked: it rendered the job
- * itself, or handed it to After Effects and the reason it named rides on the pill. Nothing for an
- * ordinary After Effects job.
- */
-export function RenderEnginePill({
-  job,
-}: {
-  job: Partial<Pick<ApiRenderJob, 'engine' | 'engineFallback'>>;
-}) {
-  if (job.engineFallback)
-    return (
-      <Pill variant="muted" title={`Sent to After Effects: ${job.engineFallback}`}>
-        Experimental → After Effects
-      </Pill>
-    );
-  return job.engine === 'micro' ? (
-    <Pill variant="muted" title="Rendered by the Experimental Renderer on Google Cloud.">
-      Experimental
-    </Pill>
-  ) : null;
 }
 
 /** "Rev 2 · Sep 10", the short digest when the revision was not read back, else "Unrecorded". */
@@ -394,18 +369,15 @@ export function RenderJobDetail({
   const missingMasters = (['mov', 'mxf'] as const).filter(
     (format) => !current.some((file) => extOf(file.fileName) === format),
   );
-  const existingMxf = current.find((file) => extOf(file.fileName) === 'mxf');
-  const prepareDownload = async (format: 'mov' | 'mxf', remaster = false) => {
-    const selected = remaster ? existingMxf : source;
-    if (!selected || preparing) return;
+  const prepareDownload = async (format: 'mov' | 'mxf') => {
+    if (!source || preparing) return;
     setPreparing(format);
     setDownloadError(null);
     try {
       const { path } = await apiRendersApi.prepareMasterDownload(job.id, {
         brandId: job.brandId,
-        outputId: selected.id,
+        outputId: source.id,
         format,
-        ...(remaster ? { remaster: true } : {}),
       });
       const deadline = Date.now() + 11 * 60_000;
       while (mounted.current && Date.now() < deadline) {
@@ -519,23 +491,6 @@ export function RenderJobDetail({
                 </a>
               );
             })}
-            {job.status === 'finished' && existingMxf ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-auto px-0 py-0 text-xs text-primary"
-                disabled={preparing !== null}
-                onClick={() => void prepareDownload('mxf', true)}
-              >
-                {preparing === 'mxf' ? (
-                  <Loader2 className="size-3 animate-spin" aria-hidden />
-                ) : (
-                  <Download className="size-3" aria-hidden />
-                )}
-                Remake broadcast MXF
-              </Button>
-            ) : null}
             {job.status === 'finished' &&
               source &&
               missingMasters.map((format) => (
@@ -568,24 +523,6 @@ export function RenderJobDetail({
               </a>
             ) : null}
           </div>
-          {job.status === 'finished'
-            ? current
-                .filter((file) => file.kind === 'video')
-                .map((output) => (
-                  <RenderFileSpecs
-                    key={output.id}
-                    brandId={job.brandId}
-                    jobId={job.id}
-                    output={output}
-                  />
-                ))
-            : null}
-          {job.status === 'finished' && existingMxf ? (
-            <p className="m-0 text-xs text-muted-foreground">
-              Remake preserves the picture and rebuilds audio as CH1/2 L/R repeated on CH3/4. The
-              original stays available.
-            </p>
-          ) : null}
           {job.status === 'finished' && source && missingMasters.length > 0 ? (
             <p className="m-0 text-2xs text-muted-foreground">
               Generated files are converted from the existing video.
@@ -629,27 +566,9 @@ export function RenderJobDetail({
                       ? ` ${job.progressPct}%`
                       : ''}
                     <RenderModePill test={job.test} />
-                    <RenderEnginePill job={job} />
                   </span>
                 ),
               },
-              // Never hidden: most jobs that ask for the Experimental Renderer fall back today.
-              ...(job.engineFallback
-                ? [
-                    {
-                      icon: Cpu,
-                      label: 'Renderer',
-                      value: (
-                        <span className="break-words">
-                          After Effects{' '}
-                          <span className="text-muted-foreground">
-                            · the Experimental Renderer handed it over: {job.engineFallback}
-                          </span>
-                        </span>
-                      ),
-                    },
-                  ]
-                : []),
               {
                 icon: CalendarClock,
                 label: 'Requested',

@@ -404,7 +404,7 @@ function Rates({
               />
             ) : null}
             <polyline
-              className="text-primary-ink"
+              className="text-primary"
               fill="none"
               points={line((point) => point.a)}
               stroke="currentColor"

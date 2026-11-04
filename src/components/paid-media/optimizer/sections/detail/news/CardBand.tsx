@@ -1,12 +1,12 @@
 'use client';
 
-// The band: a finding's own evidence, drawn — tinted faintly in the finding's tone, with the
-// figure in its top-left corner so the number and its proof read as one object. It opens under
-// a finding in "What the Optimizer found" (./NewsCard, ./InsightCard) at one fixed height.
+// The band: the middle of every news card, tinted in the card's tone, growing (`flex-1`) to
+// take whatever height the row gives the card. The card's own evidence fills it and the figure
+// sits in its top-left corner, so the number and its proof read as one object.
 //
 // Every visual is drawn in a 100 × 100 box stretched to the band (`preserveAspectRatio=none`,
 // strokes kept crisp by `vector-effect`), and every label is positioned in % inside it. The
-// area is sized by the band, never by the chart. Shapes stay in the lower part of the box so
+// area is sized by the card, never by the chart. Shapes stay in the lower part of the box so
 // the top-left corner is free for the figure. Which visual a card draws, and why, is decided
 // in ./cardVisual; this file only draws it.
 
@@ -18,10 +18,10 @@ import type { CardFigure, CardTone, CardVisual } from './cardVisual';
 import { resultNoun } from './cardVisual';
 
 const BAND_TONE: Record<CardTone, string> = {
-  bad: 'bg-destructive/5',
-  primary: 'bg-primary/5',
-  warn: 'bg-warning/5',
-  neutral: 'bg-muted/40',
+  bad: 'bg-destructive/5 border-destructive/15',
+  primary: 'bg-primary/5 border-primary/15',
+  warn: 'bg-warning/5 border-warning/15',
+  neutral: 'bg-muted/40 border-border/60',
 };
 
 type Align = 'start' | 'middle' | 'end';
@@ -41,7 +41,7 @@ const ANCHOR: Record<Anchor, string> = {
 const TEXT_TONE = {
   muted: 'text-muted-foreground',
   bad: 'text-destructive',
-  // `text-primary-ink` is this app's foreground utility, not the brand colour.
+  // `text-primary` is this app's foreground utility, not the brand colour.
   primary: 'text-(--primary)',
   warn: 'text-warning',
   good: 'text-success',
@@ -74,9 +74,6 @@ function Label({
   testId?: string;
   children: React.ReactNode;
 }) {
-  // A label hung below a point near the floor leaves the band and lands on whatever sits under
-  // it (the ranking table's header, at 768). Past 85% of the box it hangs above its point.
-  const resolvedAnchor: Anchor = anchor === 'below' && y >= 85 ? 'above' : anchor;
   return (
     <span
       className={cn(
@@ -85,7 +82,7 @@ function Label({
         strong ? 'font-semibold text-sm' : 'text-xs',
         TEXT_TONE[tone],
         ALIGN[align],
-        ANCHOR[resolvedAnchor],
+        ANCHOR[anchor],
       )}
       data-testid={testId}
       style={{ left: pct(x), top: pct(y) }}
@@ -717,7 +714,7 @@ export type CardBandProps = {
 export function CardBand({ id, visual, figure, tone, currency, resultLabel }: CardBandProps) {
   return (
     <div
-      className={cn('relative h-36 w-full rounded-md', BAND_TONE[tone])}
+      className={cn('-mx-4 relative mt-1.5 mb-1 min-h-32 flex-1 border-y', BAND_TONE[tone])}
       data-testid="news-band"
       data-tone={tone}
       data-visual={visual.kind}
