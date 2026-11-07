@@ -80,9 +80,11 @@ export async function draftSaved(minRevision = 1) {
   return state.draft!.revision;
 }
 
-/** The background stage reached ready-to-publish evidence: compile, prepare and native render ran. */
-export async function stageSettledVerified() {
+/** The background stage reached ready-to-publish evidence: compile (for `revision`, when given),
+ *  prepare and native render ran. */
+export async function stageSettledVerified(revision?: number) {
   await waitFor(() => expect(spies.compile).toHaveBeenCalled(), WAIT);
+  if (revision !== undefined) await waitFor(() => expect(state.compiled?.draftRevision).toBe(revision), WAIT);
   await waitFor(() => expect(spies.prepare).toHaveBeenCalled(), WAIT);
   await waitFor(() => expect(spies.nativeRenders).toHaveBeenCalled(), WAIT);
   await waitFor(() => expect(spies.artifactReads).toHaveBeenCalled(), WAIT);

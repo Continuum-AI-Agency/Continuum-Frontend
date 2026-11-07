@@ -15,6 +15,8 @@ import {
   checkAgentCarriesSelection, checkDiscardConfirms, checkDownloadEdited, checkDownloadOriginal, checkDownloadsWriteNothing,
   checkEditedFileName, checkEditedPreparing, checkNamesOriginal, checkNamesVariant, checkOriginalStaysUnchanged,
   checkPublishedRowsDownload, checkReplaceImageAnySize, checkStageStatus, T,
+  checkAgentExplainsChanges, checkAgentNamesSelection, checkAgentTurnUndo, checkChangeList, checkEditedNotStaleAfterTurn,
+  checkUndoOneChange, runAgentTurn,
 } from './claims';
 import { checkEditAsNewVariant, openEditLayersTab, pageSource, renderTemplatePage } from './detail';
 import { draftReady, draftSaved, editorMounted, editPositionX, editText, renderEditor, settle, stageSettledVerified, WAIT } from './editor';
@@ -146,7 +148,7 @@ async function applyEdit(j: Journey) {
 }
 
 /** Renders the editor and brings it to the case's state. Returns the draft revision. */
-async function arriveInEditor(j: Journey) {
+export async function arriveInEditor(j: Journey) {
   const family = arrange(j);
   renderEditor();
   await draftReady();
@@ -157,7 +159,7 @@ async function arriveInEditor(j: Journey) {
   }
   await applyEdit(j);
   const revision = await draftSaved(savedRevision(j) + 1);
-  if (j.progress === 'ready') await stageSettledVerified();
+  if (j.progress === 'ready') await stageSettledVerified(revision);
   else {
     await waitFor(() => expect(spies.compile.mock.calls.some(([, request]) => request.expectedRevision === revision)).toBe(true), WAIT);
     await settle(500);
@@ -214,7 +216,7 @@ async function stageJourney(j: Journey) {
 }
 
 /** Selects a layer by its row in the Layers list (editor.selectLayer expects the unedited text layer). */
-async function selectLayer(name: string) {
+export async function selectLayer(name: string) {
   const list = await screen.findByRole('list', { name: 'Layers' }, WAIT);
   let row: HTMLElement | undefined;
   await waitFor(() => {
@@ -251,6 +253,37 @@ export function journey(j: Journey) {
   test(name('dump', 'editor main screen once the state settles'), async () => {
     await arriveInEditor(j);
     writeDump(j.id);
+  }, T);
+  // Rubric v3: one agent turn on the case's agent layer (backend.tsx: move, then opacity).
+  const agentTurn = async () => {
+    const arrived = await arriveInEditor(j);
+    await selectLayer(j.agent.layer);
+    await runAgentTurn();
+    return arrived;
+  };
+  test(name('dump-agent', 'editor screen after one agent turn'), async () => {
+    await agentTurn();
+    writeDump(`${j.id}.agent`);
+  }, T);
+  test(name('A1', 'the agent pane says in plain words what the turn changed'), async () => {
+    await agentTurn();
+    await checkAgentExplainsChanges(j.agent.layer);
+  }, T);
+  test(name('A2', 'one control reverts the whole agent turn'), async () => {
+    await checkAgentTurnUndo(async () => { await agentTurn(); });
+  }, 90_000);
+  test(name('A3', 'the agent input names the selected layer'), async () => {
+    await arriveInEditor(j);
+    await selectLayer(j.agent.layer);
+    await checkAgentNamesSelection(j.agent.layer);
+  }, T);
+  test(name('A4', 'after a turn, Download edited… never serves the pre-turn file'), async () => {
+    await agentTurn();
+    await checkEditedNotStaleAfterTurn();
+  }, T);
+  test(name('V1', 'one click lists the draft’s changes against its starting revision'), async () => {
+    await arriveInEditor(j);
+    await checkChangeList();
   }, T);
 
   test(name('C1', 'Download original… downloads the golden source'), async () => {
@@ -292,6 +325,10 @@ export function journey(j: Journey) {
     }, T);
 
   if (edited) {
+    test(name('V2', 'the change list undoes one layer’s changes and keeps the rest'), async () => {
+      await agentTurn();
+      await checkUndoOneChange(j.agent);
+    }, T);
     test(name('C10', 'discard asks first, then writes an empty draft at the current revision'), async () => {
       await checkDiscardConfirms(async () => { await arriveInEditor(j); });
     }, 90_000);

@@ -5,7 +5,8 @@
 import { expect } from 'bun:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { BRAND, resetHarness, spies, state, writeSpies } from './backend';
-import { isDisabled, mainButtons, mainStatuses, mainTextMatching, nameOf, nearbyText, visibleText } from './screen';
+import { projectTemplateAuthoringCommands } from '../../templateAuthoringProjection';
+import { isDisabled, isHidden, mainButtons, mainStatuses, mainTextMatching, nameOf, nearbyText, onMainScreen, visibleText } from './screen';
 
 /** Per-test budget. Individual waits stay ≤ 3000 ms. */
 export const T = 30_000;
@@ -255,16 +256,7 @@ export async function checkStageStatus(points: Array<{ stage: keyof typeof STAGE
 
 /** C12: the agent request carries the selected layer's node id. */
 export async function checkAgentCarriesSelection(nodeIds: string[]) {
-  const toggle = screen.queryAllByRole('button', { name: /agent/i })[0] ?? fail('no Agent button');
-  if (toggle.getAttribute('aria-pressed') !== 'true') fireEvent.click(toggle);
-  const prompt = await screen.findByRole('textbox', { name: /agent|ask/i }, WAIT);
-  fireEvent.change(prompt, { target: { value: 'Make this layer stand out more.' } });
-  // The Send button beside the prompt (layer rows have "Send <layer> backward" buttons too).
-  let send: HTMLElement | undefined;
-  for (let scope = prompt.parentElement, level = 0; scope && !send && level < 4; scope = scope.parentElement, level++)
-    send = within(scope).queryAllByRole('button', { name: /^send$/i }).find((button) => !isDisabled(button));
-  if (send) fireEvent.click(send);
-  else fireEvent.keyDown(prompt, { key: 'Enter' });
+  await sendAgentPrompt('Make this layer stand out more.');
   let body = '';
   await waitFor(() => {
     const agentFetch = state.fetches.find((item) => /\/agent\b/.test(item.url));
@@ -273,6 +265,23 @@ export async function checkAgentCarriesSelection(nodeIds: string[]) {
     body = JSON.stringify(request);
   }, WAIT);
   for (const nodeId of nodeIds) expect(body).toContain(nodeId);
+}
+
+/** Opens the agent pane (if closed) and returns its prompt box. */
+async function openAgent() {
+  const toggle = screen.queryAllByRole('button', { name: /agent/i })[0] ?? fail('no Agent button');
+  if (toggle.getAttribute('aria-pressed') !== 'true') fireEvent.click(toggle);
+  return screen.findByRole('textbox', { name: /agent|ask/i }, WAIT);
+}
+async function sendAgentPrompt(text: string) {
+  const prompt = await openAgent();
+  fireEvent.change(prompt, { target: { value: text } });
+  // The Send button beside the prompt (layer rows have "Send <layer> backward" buttons too).
+  let send: HTMLElement | undefined;
+  for (let scope = prompt.parentElement, level = 0; scope && !send && level < 4; scope = scope.parentElement, level++)
+    send = within(scope).queryAllByRole('button', { name: /^send$/i }).find((button) => !isDisabled(button));
+  if (send) fireEvent.click(send);
+  else fireEvent.keyDown(prompt, { key: 'Enter' });
 }
 
 /** C13: "Replace image" takes a differently sized Library image and records a draft command. */
@@ -286,4 +295,208 @@ export async function checkReplaceImageAnySize({ pick, assetId }: { pick: string
     if (!recorded) fail(`no draft write recorded a command for the picked image; page says: ${visibleText().slice(0, 300)}`);
   }, WAIT);
   expect(visibleText()).not.toMatch(/exact\s+\d+\s*[×x]\s*\d+|exact (format and )?dimensions/i);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rubric v3: AI native (A1–A4) and version control (V1–V2). The fake agent (backend.tsx) moves the
+// selected layer and then changes its opacity: two apply_commands calls, two draft revisions.
+// ---------------------------------------------------------------------------------------------
+/** Plain words for what a layer edit changed (A1, V1). A field name alone ("y") is not one. */
+const PLAIN: Record<string, RegExp> = {
+  text: /\b(text|wording|copy|reads?)\b/i,
+  x: /\b(position|moved?|moves)\b/i,
+  y: /\b(position|moved?|moves)\b/i,
+  opacity: /\b(opacity|transparen\w*|fade[sd]?)\b/i,
+  visible: /\b(hid(den|e)|show(n|s)?|visib\w*)\b/i,
+  fillColor: /\b(colou?r\w*|fill)\b/i,
+  font: /\bfont\b/i,
+  fontSize: /\b(size|font)\b/i,
+  width: /\b(size|resiz\w*|width)\b/i,
+  height: /\b(size|resiz\w*|height)\b/i,
+  scale: /\b(scale\w*|size|resiz\w*)\b/i,
+  rotation: /\brotat\w*/i,
+};
+const REFERENCE_FIELDS = new Set(['compId', 'layerId', 'designLayerId', 'artboardId']);
+const nodeOf = (command: { nodeId?: string }) => command.nodeId ?? '';
+const layerName = (nodeId: string) =>
+  state.document.nodes.find((node) => node.nodeId === nodeId)?.name
+  ?? state.draft?.projectedDocument?.nodes?.find((node) => node.nodeId === nodeId)?.name
+  ?? nodeId;
+/** Each layer the commands change, by name, with the plain words for each kind of change. */
+export function draftChanges(commands: Array<{ type: string; nodeId?: string; edit?: Record<string, unknown> }>) {
+  const byNode = new Map<string, Set<RegExp>>();
+  for (const command of commands) {
+    const nodeId = nodeOf(command);
+    if (!nodeId) continue;
+    const words = byNode.get(nodeId) ?? new Set<RegExp>();
+    if (command.type === 'layer.edit' && command.edit)
+      for (const field of Object.keys(command.edit)) if (!REFERENCE_FIELDS.has(field) && PLAIN[field]) words.add(PLAIN[field]);
+    byNode.set(nodeId, words);
+  }
+  return [...byNode].map(([nodeId, words]) => ({ nodeId, name: layerName(nodeId), words: [...words] }));
+}
+const projection = (commands: unknown[]) => JSON.stringify(projectTemplateAuthoringCommands(state.document, commands as never));
+const agentPane = () =>
+  (document.querySelector('[aria-label="Template agent"]') as HTMLElement | null) ?? fail('no agent pane (aria-label "Template agent")');
+
+/** Runs one agent turn on the selected layer and waits until the editor has taken its drafts. */
+export async function runAgentTurn() {
+  const before = state.agentTurnsDone;
+  await sendAgentPrompt('Make this layer stand out more.');
+  await waitFor(() => { if (state.agentTurnsDone <= before) fail('the agent turn did not finish'); }, WAIT);
+  await waitFor(() => {
+    if (screen.queryAllByRole('button', { name: /stop the agent/i }).length) fail('the agent is still running');
+  }, WAIT);
+  await settle(800);
+}
+
+/** A1: the agent pane names the changed layer and says, in plain words, that it moved and changed opacity. */
+export async function checkAgentExplainsChanges(layer: string) {
+  const text = visibleText(agentPane());
+  if (!text.includes(layer)) fail(`the agent pane never names ${layer}; it says: ${text.slice(0, 400)}`);
+  for (const [what, words] of [['that the layer moved', PLAIN.y], ['that its opacity changed', PLAIN.opacity]] as const)
+    if (!words.test(text)) fail(`the agent pane does not say ${what} in plain words; it says: ${text.slice(0, 400)}`);
+}
+
+/**
+ * A2: one control reverts the whole turn — one click (and a confirmation, if asked) writes a draft
+ * that projects to the same document as the pre-turn commands, and nothing is published. Each
+ * candidate (undo/revert buttons in the agent pane, then the editor's Undo) gets a fresh turn.
+ */
+export async function checkAgentTurnUndo(setup: () => Promise<void>) {
+  const candidates = () => [
+    ...[...agentPane().querySelectorAll<HTMLElement>('button,[role="button"]')]
+      .filter((button) => !isHidden(button) && !isDisabled(button) && /\b(undo|revert)\b/i.test(nameOf(button))),
+    ...mainButtons(/^undo\b/i).filter((button) => !isDisabled(button) && !agentPane().contains(button)),
+  ];
+  await setup();
+  const total = candidates().length;
+  if (!total) fail('after the turn there is no enabled undo or revert control');
+  const reasons: string[] = [];
+  for (let index = 0; index < total; index++) {
+    if (index) {
+      cleanup();
+      resetHarness();
+      await setup();
+    }
+    const button = candidates()[index];
+    if (!button) {
+      reasons.push(`candidate ${index} vanished on re-render`);
+      continue;
+    }
+    const target = projection(state.preTurnCommands);
+    const puts = spies.draftPuts.mock.calls.length;
+    fireEvent.click(button);
+    await settle(200);
+    const dialog = screen.queryAllByRole('alertdialog')[0] ?? screen.queryAllByRole('dialog')[0];
+    if (dialog) {
+      const confirm = within(dialog).queryAllByRole('button')
+        .find((item) => /^(undo|revert|confirm|yes)/i.test(nameOf(item)) && !/cancel|keep|back|close/i.test(nameOf(item)));
+      if (confirm) fireEvent.click(confirm);
+    }
+    try {
+      await waitFor(() => {
+        if (!spies.draftPuts.mock.calls.slice(puts).some(([, request]) => projection(request.commands) === target))
+          fail('no draft write equal to the pre-turn draft');
+      }, WAIT);
+    } catch {
+      reasons.push(`${nameOf(button)}: one click did not restore the pre-turn draft`);
+      continue;
+    }
+    await settle(300);
+    if (spies.saveLayerVariant.mock.calls.length || spies.commit.mock.calls.length) {
+      reasons.push(`${nameOf(button)}: saved a variant or committed`);
+      continue;
+    }
+    return;
+  }
+  fail(`no single control reverts the whole agent turn: ${reasons.join(' | ')}`);
+}
+
+/** A3: with a layer selected, the agent's prompt box (or the text right around it) names that layer. */
+export async function checkAgentNamesSelection(layer: string) {
+  const prompt = await openAgent();
+  const said = [prompt.getAttribute('placeholder') ?? '', nearbyText(prompt, 2)].join(' ');
+  if (!said.includes(layer)) fail(`the agent's input does not name ${layer}; around it: ${said.replace(/\s+/g, ' ').slice(0, 300)}`);
+}
+
+/** A4: after a turn, "Download edited…" is disabled or serves the post-turn revision's package. */
+export async function checkEditedNotStaleAfterTurn() {
+  const revision = state.draft?.revision;
+  const button = mainButtons(DOWNLOAD_EDITED)[0] ?? fail('no Download edited… button');
+  if (isDisabled(button)) return;
+  const fetches = spies.packageFetches.mock.calls.length;
+  fireEvent.click(button);
+  await waitFor(() => { if (spies.packageFetches.mock.calls.length <= fetches) fail('the enabled Download edited… fetched nothing'); }, WAIT);
+  const [, artifact] = spies.packageFetches.mock.calls.at(-1)!;
+  if (artifact.draftRevision !== revision) fail(`Download edited… served revision ${artifact.draftRevision}'s file after the turn saved revision ${revision}`);
+}
+
+const CHANGES = /changes|compare|what changed|history/i;
+/**
+ * Opens the change list: clicks main-screen buttons named CHANGES in turn until the elements that
+ * appear name every changed layer with plain words for its change (or say there are none), the
+ * editor still mounted. Returns the elements that appeared.
+ */
+async function openChangeList(): Promise<Element[]> {
+  const editor = () => screen.queryByRole('region', { name: 'Template layer editor' });
+  const buttons = mainButtons(CHANGES).filter((button) => !isDisabled(button));
+  if (!buttons.length) fail(`no main-screen button named ${CHANGES}`);
+  const expected = draftChanges(state.draft?.commands ?? []);
+  const reasons: string[] = [];
+  for (const button of buttons) {
+    const before = new Set(document.querySelectorAll('*'));
+    fireEvent.click(button);
+    let appeared: Element[] = [];
+    try {
+      await waitFor(() => {
+        if (!editor()) fail('clicking it left the editor');
+        appeared = [...document.querySelectorAll('*')].filter((element) => !before.has(element) && onMainScreen(element));
+        const texts = appeared.map((element) => visibleText(element)).filter((text) => text && text.length < 400);
+        if (!expected.length) {
+          if (!texts.some((text) => /\bno (changes|edits)\b|nothing (has )?changed|\bunchanged\b/i.test(text)))
+            fail('with no edits it does not say there are none');
+          return;
+        }
+        for (const change of expected)
+          if (!texts.some((text) => text.includes(change.name) && change.words.every((word) => word.test(text))))
+            fail(`it does not name ${change.name} with plain words for what changed`);
+      }, WAIT);
+      return appeared;
+    } catch (error) {
+      reasons.push(`${nameOf(button)}: ${(error as Error).message}`);
+    }
+  }
+  return fail(`no change list: ${reasons.join(' | ')}`);
+}
+
+/** V1: one click from the main screen lists the draft's changes against its starting revision. */
+export async function checkChangeList() {
+  await openChangeList();
+}
+
+/** V2: in the change list, the agent layer's own undo control drops only that layer's commands. */
+export async function checkUndoOneChange(agent: { layer: string; nodeId: string }) {
+  const appeared = await openChangeList();
+  const keep = (state.draft?.commands ?? []).filter((command) => nodeOf(command) !== agent.nodeId);
+  const row = appeared
+    .filter((element) => visibleText(element).includes(agent.layer) && visibleText(element).length < 400)
+    .sort((a, b) => visibleText(a).length - visibleText(b).length)
+    .find((element) => [...element.querySelectorAll('button,[role="button"]')].some((button) => /^(undo|revert|discard|remove)\b/i.test(nameOf(button))));
+  const button = row && [...row.querySelectorAll<HTMLElement>('button,[role="button"]')].find((item) => /^(undo|revert|discard|remove)\b/i.test(nameOf(item)) && !isDisabled(item));
+  if (!button) fail(`the change list has no undo control on the ${agent.layer} row`);
+  const puts = spies.draftPuts.mock.calls.length;
+  fireEvent.click(button!);
+  await settle(200);
+  const dialog = screen.queryAllByRole('alertdialog')[0] ?? screen.queryAllByRole('dialog')[0];
+  if (dialog) {
+    const confirm = within(dialog).queryAllByRole('button')
+      .find((item) => /^(undo|revert|discard|remove|confirm|yes)/i.test(nameOf(item)) && !/cancel|keep|back|close/i.test(nameOf(item)));
+    if (confirm) fireEvent.click(confirm);
+  }
+  const target = projection(keep);
+  await waitFor(() => {
+    if (!spies.draftPuts.mock.calls.slice(puts).some(([, request]) => projection(request.commands) === target))
+      fail(`undoing ${agent.layer} did not write a draft that keeps every other change`);
+  }, WAIT);
 }

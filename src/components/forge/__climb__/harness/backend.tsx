@@ -322,6 +322,9 @@ const freshState = () => ({
   fonts: [] as unknown[],
   templateVariants: [] as unknown[],
   agentRequests: [] as unknown[],
+  /** Agent turns the fake has finished, and the draft commands each one started from. */
+  agentTurnsDone: 0,
+  preTurnCommands: [] as TemplateAuthoringCommand[],
   anchorClicks: [] as Array<{ download: string; href: string }>,
   objectUrls: [] as Blob[],
   fetches: [] as Array<{ url: string; method: string; body: unknown }>,
@@ -505,23 +508,7 @@ export const spies = {
     state.draft?.scope.baseVersionId === baseVersionId ? structuredClone(state.draft) : null),
   draftPuts: mock(async (_assetId: string, request: TemplateAuthoringDraftPut) => {
     await gate('draftPut');
-    state.draft = {
-      ...(state.draft?.seed ? { seed: state.draft.seed } : {}),
-      scope: { ...authoringScope, baseVersionId: request.baseVersionId, ...(request.workingCopyId ? { workingCopyId: request.workingCopyId } : {}) },
-      sourceChecksum: authoringChecksum,
-      requiresReconciliation: false,
-      currentSource: {
-        templateSourceVersionId: request.baseVersionId,
-        templateSourceChecksum: authoringChecksum,
-        assetHeadVersionId: request.baseVersionId,
-        assetHeadChecksum: authoringChecksum,
-      },
-      revision: request.expectedRevision + 1,
-      commands: structuredClone(request.commands) as TemplateAuthoringCommand[],
-      projectedDocument: projectTemplateAuthoringCommands(state.document, request.commands),
-      updatedAt: '2026-10-11T00:00:00.000Z',
-    } as TemplateAuthoringDraft;
-    return structuredClone(state.draft);
+    return storeDraft(request);
   }),
   historyWrites: mock(async (_userId: string, _assetId: string, _brandId: string, _events: TemplateOperationInput[]) => {}),
   compile: mock(async (_assetId: string, request: TemplateAuthoringCompileRequest) => {
@@ -614,8 +601,41 @@ export const spies = {
     };
   }),
   downloads: mock(async (_request: { brandId: string; assetId: string; fileName: string; versionId?: string }) => {}),
-  agent: mock(async ({ request }: { assetId: string; request: unknown; onFrame: (frame: unknown) => void; signal?: AbortSignal }) => {
+  /**
+   * The template agent, as the Backend streams it (contracts streaming/forge-agent.ts): with one
+   * native layer selected it makes two apply_commands calls (move the layer, then change its
+   * opacity). Each saves a draft revision and reports a describeDiff-style summary.
+   */
+  agent: mock(async ({ request, onFrame }: { assetId: string; request: { baseVersionId: string; workingCopyId?: string; baseDraftRevision: number; selection?: { nodeIds: string[] } }; onFrame: (frame: unknown) => void; signal?: AbortSignal }) => {
     state.agentRequests.push(structuredClone(request));
+    let seq = 0;
+    const emit = (type: string, data: unknown) =>
+      onFrame({ eventId: `climb-agent-${state.agentTurnsDone}-${seq}`, seq: seq++, ts: '2026-11-07T00:00:00.000Z', type, data });
+    const base = state.draft?.revision ?? request.baseDraftRevision;
+    state.preTurnCommands = structuredClone(state.draft?.commands ?? []);
+    emit('turn_start', { turnId: `climb-turn-${state.agentTurnsDone}`, baseDraftRevision: base });
+    const nodeId = request.selection?.nodeIds?.[0];
+    const node = state.document.nodes.find((item) => item.nodeId === nodeId);
+    if (nodeId?.startsWith('aep:') && node) {
+      const [, compId, layerId] = nodeId.split(':').map(Number);
+      for (const [index, [field, value]] of ([['y', 240], ['opacity', 60]] as const).entries()) {
+        const toolCallId = `climb-call-${index}`;
+        emit('tool_start', { toolCallId, tool: 'apply_commands' });
+        storeDraft({
+          baseVersionId: request.baseVersionId,
+          ...(request.workingCopyId ? { workingCopyId: request.workingCopyId } : {}),
+          expectedRevision: state.draft?.revision ?? 0,
+          commands: [...(state.draft?.commands ?? []), { type: 'layer.edit', nodeId, edit: { compId, layerId, [field]: value } } as TemplateAuthoringCommand],
+        });
+        emit('tool_result', { toolCallId, tool: 'apply_commands', ok: true, summary: `${node.name ?? nodeId} (${field})` });
+        emit('draft', { revision: state.draft!.revision, changedNodeIds: [nodeId], createdNodeIds: [], deletedNodeIds: [] });
+        // A real turn spends model time between tool calls; the editor takes each draft in turn.
+        await new Promise((done) => setTimeout(done, 400));
+      }
+    }
+    emit('text_delta', { text: 'Done.' });
+    emit('done', { turnId: `climb-turn-${state.agentTurnsDone}`, baseDraftRevision: base, finalDraftRevision: state.draft?.revision ?? base, steps: 3, inputTokens: null, outputTokens: null });
+    state.agentTurnsDone += 1;
   }),
 };
 
@@ -629,6 +649,27 @@ export const writeSpies = () => ({
   layerVariantSave: spies.saveLayerVariant,
   branch: spies.branches,
 });
+
+/** What the server does with a draft write (the person's put or the agent's apply_commands). */
+function storeDraft(request: Pick<TemplateAuthoringDraftPut, 'baseVersionId' | 'workingCopyId' | 'expectedRevision' | 'commands'>) {
+  state.draft = {
+    ...(state.draft?.seed ? { seed: state.draft.seed } : {}),
+    scope: { ...authoringScope, baseVersionId: request.baseVersionId, ...(request.workingCopyId ? { workingCopyId: request.workingCopyId } : {}) },
+    sourceChecksum: authoringChecksum,
+    requiresReconciliation: false,
+    currentSource: {
+      templateSourceVersionId: request.baseVersionId,
+      templateSourceChecksum: authoringChecksum,
+      assetHeadVersionId: request.baseVersionId,
+      assetHeadChecksum: authoringChecksum,
+    },
+    revision: request.expectedRevision + 1,
+    commands: structuredClone(request.commands) as TemplateAuthoringCommand[],
+    projectedDocument: projectTemplateAuthoringCommands(state.document, request.commands),
+    updatedAt: '2026-10-11T00:00:00.000Z',
+  } as TemplateAuthoringDraft;
+  return structuredClone(state.draft);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Module mocks
