@@ -325,6 +325,8 @@ const freshState = () => ({
   /** Agent turns the fake has finished, and the draft commands each one started from. */
   agentTurnsDone: 0,
   preTurnCommands: [] as TemplateAuthoringCommand[],
+  /** The layer fields the last agent turn changed, in order. */
+  agentFields: [] as string[],
   anchorClicks: [] as Array<{ download: string; href: string }>,
   objectUrls: [] as Blob[],
   fetches: [] as Array<{ url: string; method: string; body: unknown }>,
@@ -603,8 +605,9 @@ export const spies = {
   downloads: mock(async (_request: { brandId: string; assetId: string; fileName: string; versionId?: string }) => {}),
   /**
    * The template agent, as the Backend streams it (contracts streaming/forge-agent.ts): with one
-   * native layer selected it makes two apply_commands calls (move the layer, then change its
-   * opacity). Each saves a draft revision and reports a describeDiff-style summary.
+   * native layer selected it makes two apply_commands calls, each a property the layer does not
+   * lock (move it, or rotate it when its position is locked; then its opacity), as the real agent
+   * reads locks before editing. Each saves a draft revision and reports a describeDiff-style summary.
    */
   agent: mock(async ({ request, onFrame }: { assetId: string; request: { baseVersionId: string; workingCopyId?: string; baseDraftRevision: number; selection?: { nodeIds: string[] } }; onFrame: (frame: unknown) => void; signal?: AbortSignal }) => {
     state.agentRequests.push(structuredClone(request));
@@ -618,7 +621,11 @@ export const spies = {
     const node = state.document.nodes.find((item) => item.nodeId === nodeId);
     if (nodeId?.startsWith('aep:') && node) {
       const [, compId, layerId] = nodeId.split(':').map(Number);
-      for (const [index, [field, value]] of ([['y', 240], ['opacity', 60]] as const).entries()) {
+      const locks = (node as { transformLocks?: Record<string, unknown> }).transformLocks ?? {};
+      const edits = ([['y', 240, 'position'], ['rotation', 15, 'rotation'], ['opacity', 60, 'opacity']] as const)
+        .filter(([, , lock]) => !locks[lock]).slice(0, 2);
+      state.agentFields = edits.map(([field]) => field);
+      for (const [index, [field, value]] of edits.entries()) {
         const toolCallId = `climb-call-${index}`;
         emit('tool_start', { toolCallId, tool: 'apply_commands' });
         storeDraft({

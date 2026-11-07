@@ -350,12 +350,13 @@ export async function runAgentTurn() {
   await settle(800);
 }
 
-/** A1: the agent pane names the changed layer and says, in plain words, that it moved and changed opacity. */
+/** A1: the agent pane names the changed layer and says, in plain words, each kind of change the turn made. */
 export async function checkAgentExplainsChanges(layer: string) {
   const text = visibleText(agentPane());
   if (!text.includes(layer)) fail(`the agent pane never names ${layer}; it says: ${text.slice(0, 400)}`);
-  for (const [what, words] of [['that the layer moved', PLAIN.y], ['that its opacity changed', PLAIN.opacity]] as const)
-    if (!words.test(text)) fail(`the agent pane does not say ${what} in plain words; it says: ${text.slice(0, 400)}`);
+  if (!state.agentFields.length) fail('the agent turn changed nothing');
+  for (const field of state.agentFields)
+    if (!PLAIN[field].test(text)) fail(`the agent pane does not say in plain words that ${field} changed; it says: ${text.slice(0, 400)}`);
 }
 
 /**
