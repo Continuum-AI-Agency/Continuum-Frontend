@@ -16,7 +16,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 
 // A list to pick from, plus the typed text as its own option: the Backend hands the value to the
-// copywriter, and 'Spanish (Argentina, voseo)' is an instruction no fixed list can hold.
+// copywriter, and 'Spanish (Argentina, voseo)' is an instruction no fixed list can hold. A listed
+// language is stored by its English name, so the brand's value does not depend on the UI
+// language of whoever saved it, and each reader sees it named in their own.
 const LANGUAGE_CODES = [
   'es-CO',
   'es-MX',
@@ -46,16 +48,24 @@ const LANGUAGE_CODES = [
   'hi',
 ];
 
-export function contentLanguageOptions(locale: string): string[] {
+export type ContentLanguageOption = { value: string; label: string };
+
+function languageNames(locale: string): (code: string) => string {
   try {
     const names = new Intl.DisplayNames([locale], { type: 'language' });
-    return LANGUAGE_CODES.map((code) => {
+    return (code) => {
       const name = names.of(code) ?? code;
       return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-    });
+    };
   } catch {
-    return LANGUAGE_CODES;
+    return (code) => code;
   }
+}
+
+export function contentLanguageOptions(locale: string): ContentLanguageOption[] {
+  const stored = languageNames('en');
+  const shown = languageNames(locale);
+  return LANGUAGE_CODES.map((code) => ({ value: stored(code), label: shown(code) }));
 }
 
 type ContentLanguageComboboxProps = {
@@ -77,7 +87,11 @@ export function ContentLanguageCombobox({
   const options = useMemo(() => contentLanguageOptions(locale), [locale]);
   const typed = search.trim();
   const offerTyped =
-    typed.length > 0 && !options.some((option) => option.toLowerCase() === typed.toLowerCase());
+    typed.length > 0 &&
+    !options.some((option) =>
+      [option.label, option.value].some((name) => name.toLowerCase() === typed.toLowerCase()),
+    );
+  const shownValue = options.find((option) => option.value === value)?.label ?? value;
 
   const pick = (language: string) => {
     onChange(language);
@@ -98,7 +112,7 @@ export function ContentLanguageCombobox({
             disabled={disabled}
             className="w-full justify-between font-normal"
           >
-            <span className="truncate">{value || tUi('contentLanguageAuto')}</span>
+            <span className="truncate">{shownValue || tUi('contentLanguageAuto')}</span>
             <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         }
@@ -127,11 +141,19 @@ export function ContentLanguageCombobox({
                 {tUi('contentLanguageAuto')}
               </CommandItem>
               {options.map((option) => (
-                <CommandItem key={option} value={option} onSelect={() => pick(option)}>
+                <CommandItem
+                  key={option.value}
+                  value={option.value}
+                  keywords={[option.label]}
+                  onSelect={() => pick(option.value)}
+                >
                   <CheckIcon
-                    className={cn('mr-2 size-4', option === value ? 'opacity-100' : 'opacity-0')}
+                    className={cn(
+                      'mr-2 size-4',
+                      option.value === value ? 'opacity-100' : 'opacity-0',
+                    )}
                   />
-                  {option}
+                  {option.label}
                 </CommandItem>
               ))}
             </CommandGroup>

@@ -10,6 +10,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 
 import { useEffect, useMemo, useState } from 'react';
 import { ExternalEmailChipsInput } from '@/components/automations/AutomationBuilder/ExternalEmailChipsInput';
+import { TimezoneCombobox } from '@/components/automations/AutomationBuilder/TimezoneCombobox';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -336,13 +337,8 @@ export function SendContinuumReportDialog({
               </Select>
             </div>
             <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="report-timezone">{uiText('timezone_4ceca1d')}</Label>
-              <Input
-                id="report-timezone"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                placeholder={uiText('m_bdfd4d8d69')}
-              />
+              <Label>{uiText('timezone_4ceca1d')}</Label>
+              <TimezoneCombobox value={timezone} onChange={setTimezone} />
             </div>
           </div>
         )}

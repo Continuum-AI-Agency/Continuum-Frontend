@@ -461,7 +461,7 @@
   "m_9dc8357635": "Idioma do conteúdo",
   "m_7903c85743": "Todas as legendas, títulos e slides desta marca são escritos neste idioma. Deixe vazio para detectar o idioma nas publicações existentes da marca.",
   "brandTimezoneLabel": "Fuso horário",
-  "brandTimezoneHelp": "As publicações agendadas, o planejador, os relatórios semanais e as execuções agendadas de agentes desta marca usam este horário.",
+  "brandTimezoneHelp": "O planejador, os agentes da Continuum e as datas do relatório semanal usam este horário para esta marca. As publicações já agendadas mantêm o momento exato e aparecem no novo horário. Cada automação mantém o fuso horário definido na própria programação.",
   "brandTimezoneSave": "Salvar fuso horário",
   "brandTimezoneSaved": "Fuso horário salvo",
   "brandTimezoneSavedDescription": "Esta marca agora usa {timezone}.",

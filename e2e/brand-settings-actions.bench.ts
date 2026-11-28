@@ -200,10 +200,10 @@ async function main(): Promise<never> {
     );
 
     // 5 — content language: a named language lands, junk does not.
-    const language = await updateBrandContentLanguageAction(BRAND_ID, 'Español (Colombia)');
+    const language = await updateBrandContentLanguageAction(BRAND_ID, 'Spanish (Colombia)');
     check(
       'language — a named language is saved and reads back',
-      language.ok && (await brandRow())?.content_language === 'Español (Colombia)',
+      language.ok && (await brandRow())?.content_language === 'Spanish (Colombia)',
       `${JSON.stringify(language)}; content_language = ${(await brandRow())?.content_language}`,
     );
     const junk = await updateBrandContentLanguageAction(BRAND_ID, '123');
@@ -211,7 +211,7 @@ async function main(): Promise<never> {
       'language — junk is refused as invalid_language and not stored',
       !junk.ok &&
         junk.reason === 'invalid_language' &&
-        (await brandRow())?.content_language === 'Español (Colombia)',
+        (await brandRow())?.content_language === 'Spanish (Colombia)',
       JSON.stringify(junk),
     );
   } finally {

@@ -81,16 +81,25 @@ describe('brand settings actions', () => {
     expect(writes).toHaveLength(2);
   });
 
-  it('accepts every language the picker offers, in every UI locale', async () => {
+  it('accepts every language the picker offers', async () => {
     const { contentLanguageOptions } = await import(
       '@/components/settings/brand/ContentLanguageCombobox'
     );
-    for (const locale of ['en', 'es', 'pt-BR']) {
-      for (const option of contentLanguageOptions(locale)) {
-        await expect(updateBrandContentLanguageAction('brand-1', option)).resolves.toEqual({
-          ok: true,
-        });
-      }
+    for (const option of contentLanguageOptions('en')) {
+      await expect(updateBrandContentLanguageAction('brand-1', option.value)).resolves.toEqual({
+        ok: true,
+      });
     }
+  });
+
+  // The stored value goes to the copywriter: it must not change with the saver's UI language.
+  it('stores a picked language by its English name whatever the UI language', async () => {
+    const { contentLanguageOptions } = await import(
+      '@/components/settings/brand/ContentLanguageCombobox'
+    );
+    const colombia = (locale: string) => contentLanguageOptions(locale)[0];
+    expect(colombia('es')).toEqual({ value: 'Spanish (Colombia)', label: 'Español (Colombia)' });
+    expect(colombia('pt-BR').value).toBe('Spanish (Colombia)');
+    expect(colombia('en')).toEqual({ value: 'Spanish (Colombia)', label: 'Spanish (Colombia)' });
   });
 });
