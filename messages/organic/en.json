@@ -1313,7 +1313,7 @@
   "approveUnsupported": "Posts for this platform can't be auto-published yet.",
   "approveUnavailable": "This platform could not be approved.",
   "approveDraftUnavailable": "The draft could not be approved.",
-  "postStillScheduled": "The post is still scheduled and will publish at its scheduled time.",
+  "postStillScheduled": "The post is still scheduled and will publish at its scheduled time. Try again in a moment.",
   "postStrandedUnscheduled": "{platforms} could not be re-scheduled and will not publish.",
   "memberRemovalNetwork": "Network error. Nothing changed; try again.",
   "memberRemovalScheduled": "{platform} is scheduled. Move it back to draft before removing it.",

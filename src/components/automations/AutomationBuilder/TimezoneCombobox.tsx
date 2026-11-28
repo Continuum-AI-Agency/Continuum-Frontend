@@ -76,9 +76,9 @@ export function TimezoneCombobox({ value, onChange, disabled = false }: Timezone
                       timezone.id === selected ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{timezone.label}</span>
-                    <span className="truncate text-xs text-muted-foreground">{timezone.id}</span>
+                  {/* The id stays searchable (it is the item's value) and on hover, not on show. */}
+                  <span className="truncate" title={timezone.id}>
+                    {timezone.label}
                   </span>
                 </CommandItem>
               ))}

@@ -117,11 +117,11 @@ const DayHeader = React.memo(function DayHeader({
   isToday: boolean;
   onCreatePost: (options: CreatePostOptions) => void;
 }) {
-  const dayNumber = dateLabel.split(' ').at(-1) ?? dateLabel;
   const locale = usePlannerLocale();
-  const weekday = /^\d{4}-\d{2}-\d{2}$/.test(dayId)
-    ? formatCalendarDate(dayId, locale, { weekday: 'short' })
-    : label;
+  const isDayId = /^\d{4}-\d{2}-\d{2}$/.test(dayId);
+  // From the id, not the label: a Spanish label is "23 nov", so its last word is the month.
+  const dayNumber = isDayId ? String(Number(dayId.slice(8))) : (dateLabel.split(' ').at(-1) ?? dateLabel);
+  const weekday = isDayId ? formatCalendarDate(dayId, locale, { weekday: 'short' }) : label;
 
   return (
     // Right-clicking the day column header offers the day's create actions with no

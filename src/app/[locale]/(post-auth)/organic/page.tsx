@@ -107,7 +107,10 @@ async function OrganicContent({
         .select('timezone')
         .eq('id', activeBrandId)
         .single();
-      return data?.timezone;
+      // 'UTC' is the column default, "never set": the planner then uses the browser's zone, as
+      // the agents do, until Settings or the first chat gives the brand one. A chosen UTC is
+      // stored as 'Etc/UTC'.
+      return data?.timezone === 'UTC' ? undefined : data?.timezone;
     })(),
   ]);
 

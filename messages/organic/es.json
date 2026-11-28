@@ -1313,7 +1313,7 @@
   "approveUnsupported": "Aún no se puede publicar automáticamente en esta plataforma.",
   "approveUnavailable": "No se pudo aprobar esta plataforma.",
   "approveDraftUnavailable": "No se pudo aprobar el borrador.",
-  "postStillScheduled": "La publicación sigue programada y se publicará a la hora prevista.",
+  "postStillScheduled": "La publicación sigue programada y se publicará a la hora prevista. Inténtalo de nuevo en un momento.",
   "postStrandedUnscheduled": "No se pudo reprogramar {platforms}; la publicación no se realizará.",
   "memberRemovalNetwork": "Error de red. No cambió nada; inténtalo de nuevo.",
   "memberRemovalScheduled": "{platform} está programado. Devuelve la publicación a borrador antes de eliminarlo.",
