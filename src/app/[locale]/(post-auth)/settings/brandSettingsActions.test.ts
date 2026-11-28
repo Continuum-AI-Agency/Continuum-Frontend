@@ -62,4 +62,35 @@ describe('brand settings actions', () => {
       reason: 'not_allowed',
     });
   });
+
+  it('keeps a language name with its nuance and refuses anything that is not one', async () => {
+    await expect(
+      updateBrandContentLanguageAction('brand-1', 'Spanish (Argentina, voseo)'),
+    ).resolves.toEqual({ ok: true });
+    await expect(updateBrandContentLanguageAction('brand-1', '')).resolves.toEqual({ ok: true });
+    expect(writes).toEqual([
+      { content_language: 'Spanish (Argentina, voseo)' },
+      { content_language: null },
+    ]);
+    for (const junk of ['123', '<b>es</b>', 'Spanish 2024', 'x']) {
+      await expect(updateBrandContentLanguageAction('brand-1', junk)).resolves.toEqual({
+        ok: false,
+        reason: 'invalid_language',
+      });
+    }
+    expect(writes).toHaveLength(2);
+  });
+
+  it('accepts every language the picker offers, in every UI locale', async () => {
+    const { contentLanguageOptions } = await import(
+      '@/components/settings/brand/ContentLanguageCombobox'
+    );
+    for (const locale of ['en', 'es', 'pt-BR']) {
+      for (const option of contentLanguageOptions(locale)) {
+        await expect(updateBrandContentLanguageAction('brand-1', option)).resolves.toEqual({
+          ok: true,
+        });
+      }
+    }
+  });
 });

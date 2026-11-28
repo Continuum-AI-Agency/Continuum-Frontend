@@ -129,8 +129,9 @@ describe('useUnscheduleDraft', () => {
     );
   });
 
-  // The Backend's coded refusals carry an English sentence; the reader's copy replaces it.
-  it('words a coded refusal from the UI copy, not the Backend’s English sentence', async () => {
+  // A 404 is a deleted row: it will not publish, so "still scheduled" would be false, and the
+  // Backend's English "Draft not found" is not the reader's language.
+  it('says a deleted post will not publish instead of calling it unavailable and still scheduled', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -143,9 +144,32 @@ describe('useUnscheduleDraft', () => {
       await result.current.unschedule(scheduledDraft);
     });
 
-    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
-    expect(shown.description).toContain('Instagram: This item is no longer available.');
+    const shown = showMock.mock.calls.at(-1)?.[0] as { title: string; description: string };
+    expect(shown.title).toBe('This post was deleted');
+    expect(shown.description).toContain(
+      'Instagram: the post no longer exists, so it will not publish.',
+    );
+    expect(shown.description).not.toContain('still scheduled');
     expect(shown.description).not.toContain('Draft not found');
+    expect(shown.description).not.toContain('no longer available');
+  });
+
+  it('words a coded refusal from the UI copy, not the Backend’s English sentence', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(403, { error: 'permission_denied', message: 'Forbidden' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => useUnscheduleDraft());
+    await act(async () => {
+      await result.current.unschedule(scheduledDraft);
+    });
+
+    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
+    expect(shown.description).not.toContain('Forbidden');
+    expect(shown.description).toContain('still scheduled');
   });
 
   it('does not flip local state on a network error — the post may still be scheduled', async () => {

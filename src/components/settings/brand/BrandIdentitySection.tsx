@@ -1,7 +1,8 @@
 'use client';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import {
+  type BrandSettingFailure,
   renameBrandProfileAction,
   updateBrandContentLanguageAction,
   updateBrandTimezoneAction,
@@ -15,6 +16,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { SettingsLogoUploader } from '../SettingsLogoUploader';
+import { ContentLanguageCombobox } from './ContentLanguageCombobox';
 
 type BrandProfileMeta = {
   id: string;
@@ -43,8 +45,6 @@ export function BrandIdentitySection({
   timezone: initialTimezone = 'UTC',
 }: BrandIdentitySectionProps) {
   const uiLocale = useLocale();
-  const languageListId = useId();
-  const languageSuggestions = useMemo(() => contentLanguageSuggestions(uiLocale), [uiLocale]);
 
   const uiErrorMessage = useUiErrorMessage();
 
@@ -74,12 +74,14 @@ export function BrandIdentitySection({
     setTimezone(initialTimezone);
   }, [initialTimezone]);
 
-  const brandSettingFailure = (reason: 'not_allowed' | 'unknown_timezone' | 'failed') =>
+  const brandSettingFailure = (reason: BrandSettingFailure) =>
     reason === 'not_allowed'
       ? tUi('m_953ebfa711')
       : reason === 'unknown_timezone'
         ? tUi('brandTimezoneUnknown')
-        : tUi('m_78f9b86ec5');
+        : reason === 'invalid_language'
+          ? tUi('contentLanguageInvalid')
+          : tUi('m_78f9b86ec5');
 
   const handleTimezoneSave = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -162,6 +164,11 @@ export function BrandIdentitySection({
 
   return (
     <div className="flex flex-col gap-8">
+      {!canEdit ? (
+        <Alert className="border-warning/30 bg-warning/10">
+          <AlertDescription className="text-warning">{tUi('m_953ebfa711')}</AlertDescription>
+        </Alert>
+      ) : null}
       <form onSubmit={handleRename}>
         <div className="flex flex-wrap items-start gap-8">
           <SettingsLogoUploader
@@ -200,19 +207,13 @@ export function BrandIdentitySection({
             <p className="text-xs text-muted-foreground">{tUi('m_7903c85743')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Input
-              value={contentLanguage}
-              onChange={(event) => setContentLanguage(event.target.value)}
-              placeholder={tUi('m_a2fd122ff6')}
-              className="min-w-[260px]"
-              disabled={!canEdit}
-              list={languageListId}
-            />
-            <datalist id={languageListId}>
-              {languageSuggestions.map((language) => (
-                <option key={language} value={language} />
-              ))}
-            </datalist>
+            <div className="min-w-[260px]">
+              <ContentLanguageCombobox
+                value={contentLanguage}
+                onChange={setContentLanguage}
+                disabled={!canEdit}
+              />
+            </div>
             <Button type="submit" variant="outline" disabled={isPending || !canEdit}>
               {tUi('m_af5a1075cf')}
             </Button>
@@ -240,11 +241,6 @@ export function BrandIdentitySection({
         </div>
       </form>
 
-      {!canEdit ? (
-        <Alert className="border-warning/30 bg-warning/10">
-          <AlertDescription className="text-warning">{tUi('m_953ebfa711')}</AlertDescription>
-        </Alert>
-      ) : null}
     </div>
   );
 }
@@ -256,28 +252,4 @@ function Detail({ label, value }: { label: string; value: string }) {
       <span className="text-sm">{value}</span>
     </div>
   );
-}
-
-// Suggestions, not a closed list: the field is free text because 'Spanish (Colombia)' and
-// 'Spanish (Argentina, voseo)' are different instructions to the copywriter.
-const SUGGESTED_CONTENT_LANGUAGES = [
-  'es-CO',
-  'es-MX',
-  'es',
-  'en-US',
-  'en-GB',
-  'pt-BR',
-  'pt-PT',
-  'fr',
-  'de',
-  'it',
-];
-
-function contentLanguageSuggestions(uiLocale: string): string[] {
-  try {
-    const names = new Intl.DisplayNames([uiLocale], { type: 'language' });
-    return SUGGESTED_CONTENT_LANGUAGES.map((code) => names.of(code) ?? code);
-  } catch {
-    return SUGGESTED_CONTENT_LANGUAGES;
-  }
 }

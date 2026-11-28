@@ -1164,7 +1164,7 @@
   "deletePublishedTitle": "Delete this post from {platform}?",
   "deletePublishedDescription": "It is removed from your {platform} Page for everyone, and this cannot be undone. If it came from a draft, the draft returns to the planner.",
   "deletedFromPlatform": "Deleted from {platform}",
-  "postDeletedDescription": "The post is no longer on your {platform} Page.",
+  "postDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule.",
   "deleteFromPlatformFailed": "Could not delete from {platform}",
   "postDeleteFailedDescription": "Something went wrong. The post is still on {platform}.",
   "continuumUnreachable": "Could not reach Continuum",
@@ -1558,5 +1558,6 @@
   "generate_with_ai_0dbd840": "Generate with AI",
   "last_publish_failed_a078eb3": "Last publish failed",
   "linkedin_personal_profile": "{name} — personal profile",
-  "plannerTimezoneChange": "Change the brand’s time zone in Settings"
+  "plannerTimezoneChange": "Change the brand’s time zone in Settings",
+  "postDeletedTitle": "This post was deleted"
 }

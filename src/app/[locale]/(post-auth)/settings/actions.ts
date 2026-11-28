@@ -41,8 +41,14 @@ export async function updateBrandContentLanguageAction(
   language: string | null,
 ): Promise<BrandSettingResult> {
   const trimmed = language?.trim() ?? '';
+  if (trimmed && !LANGUAGE_NAME.test(trimmed)) return { ok: false, reason: 'invalid_language' };
   return writeBrandSetting(brandId, { content_language: trimmed.length > 0 ? trimmed : null });
 }
+
+// A language as a person names it: 'Español (Colombia)', 'Spanish (Argentina, voseo)', 'pt-BR'.
+// Letters, spaces and light punctuation only, so digits, markup or a pasted paragraph never
+// reach the copywriter as an instruction.
+const LANGUAGE_NAME = /^[\p{L}\p{M}][\p{L}\p{M} ()'’,.-]{1,59}$/u;
 
 /**
  * The zone a brand's posting times, reports and headless agent runs read their clock in.
@@ -65,9 +71,12 @@ export async function updateBrandTimezoneAction(
  * Why a brand setting did not save, as a code the form words in the reader's language. A thrown
  * error would not do: production replaces a Server Action's error message with a generic one.
  */
-export type BrandSettingResult =
-  | { ok: true }
-  | { ok: false; reason: 'not_allowed' | 'unknown_timezone' | 'failed' };
+export type BrandSettingFailure =
+  | 'not_allowed'
+  | 'unknown_timezone'
+  | 'invalid_language'
+  | 'failed';
+export type BrandSettingResult = { ok: true } | { ok: false; reason: BrandSettingFailure };
 
 async function writeBrandSetting(
   brandId: string,

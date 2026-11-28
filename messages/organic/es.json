@@ -1164,7 +1164,7 @@
   "deletePublishedTitle": "¿Eliminar esta publicación de {platform}?",
   "deletePublishedDescription": "Se eliminará de tu página de {platform} para todos y no se podrá deshacer. Si provino de un borrador, el borrador volverá al planificador.",
   "deletedFromPlatform": "Eliminado de {platform}",
-  "postDeletedDescription": "La publicación ya no está en tu página de {platform}.",
+  "postDeletedDescription": "{platform}: la publicación ya no existe, así que no se publicará. Actualiza el planificador para ver la programación actual.",
   "deleteFromPlatformFailed": "No se pudo eliminar de {platform}",
   "postDeleteFailedDescription": "Algo salió mal. La publicación sigue en {platform}.",
   "continuumUnreachable": "No se pudo acceder a Continuum",
@@ -1558,5 +1558,6 @@
   "generate_with_ai_0dbd840": "Generar con IA",
   "last_publish_failed_a078eb3": "Falló la última publicación",
   "linkedin_personal_profile": "{name} — perfil personal",
-  "plannerTimezoneChange": "Cambia la zona horaria de la marca en Configuración"
+  "plannerTimezoneChange": "Cambia la zona horaria de la marca en Configuración",
+  "postDeletedTitle": "Esta publicación fue eliminada"
 }

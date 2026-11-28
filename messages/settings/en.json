@@ -1165,5 +1165,10 @@
   "displayNameSaved": "Name saved",
   "displayNameSaveFailed": "Could not save your name",
   "brandTimezoneNotSet": "Not set yet: this brand is still on the UTC default. Pick the zone your audience lives in.",
-  "brandTimezoneUnknown": "Pick a time zone from the list."
+  "brandTimezoneUnknown": "Pick a time zone from the list.",
+  "contentLanguageAuto": "Detect from the brand’s posts",
+  "contentLanguageSearch": "Search or type a language…",
+  "contentLanguageNoMatch": "No language found.",
+  "contentLanguageCustom": "Use “{value}”",
+  "contentLanguageInvalid": "Use a language name, such as Spanish (Colombia)."
 }

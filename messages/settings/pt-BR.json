@@ -1165,5 +1165,10 @@
   "displayNameSaved": "Nome salvo",
   "displayNameSaveFailed": "Não foi possível salvar seu nome",
   "brandTimezoneNotSet": "Ainda não configurado: esta marca continua no padrão UTC. Escolha o fuso horário do seu público.",
-  "brandTimezoneUnknown": "Escolha um fuso horário da lista."
+  "brandTimezoneUnknown": "Escolha um fuso horário da lista.",
+  "contentLanguageAuto": "Detectar nas publicações da marca",
+  "contentLanguageSearch": "Pesquise ou digite um idioma…",
+  "contentLanguageNoMatch": "Nenhum idioma encontrado.",
+  "contentLanguageCustom": "Usar “{value}”",
+  "contentLanguageInvalid": "Use o nome de um idioma, por exemplo Português (Brasil)."
 }

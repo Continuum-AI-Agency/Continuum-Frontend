@@ -26,13 +26,16 @@ import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform } from '@/lib/organic/publish-utils';
 import { useCalendarStore } from '@/lib/organic/store';
 
+/** Why a PATCH did not land: the sentence to show, and the HTTP status (0 when none came back). */
+export type DraftPatchFailure = { message: string; status: number };
+
 /** PATCH one row's status. Null when it landed, else why not. */
 export async function patchDraftStatus(
   backendDraftId: string,
   status: 'draft' | 'scheduled',
   headers: Record<string, string>,
   formatError?: (error: unknown) => string,
-): Promise<string | null> {
+): Promise<DraftPatchFailure | null> {
   try {
     const response = await fetch(
       `${getApiBaseUrl()}/api/organic/calendar/drafts/${backendDraftId}`,
@@ -50,12 +53,12 @@ export async function patchDraftStatus(
     };
     // A known code is worded in the reader's language; otherwise the Backend's own sentence is
     // shown whole, and only a bare status gets the generic copy.
-    if (formatError) {
-      return formatError(new ApiError(payload.message ?? '', response.status, payload.code, payload));
-    }
-    return payload.message ?? `The server refused the change (${response.status}).`;
+    const message = formatError
+      ? formatError(new ApiError(payload.message ?? '', response.status, payload.code, payload))
+      : (payload.message ?? `The server refused the change (${response.status}).`);
+    return { message, status: response.status };
   } catch {
-    return formatError?.(new Error('Network error')) ?? 'Network error.';
+    return { message: formatError?.(new Error('Network error')) ?? 'Network error.', status: 0 };
   }
 }
 
@@ -139,11 +142,16 @@ export function useUnscheduleDraft(): UseUnscheduleDraftResult {
             for (const done of stranded) {
               updateDraft(done.id, (d) => ({ ...d, status: 'draft' as const }));
             }
+            // A 404 is a row someone deleted: nothing is left to publish, so "still scheduled"
+            // would be false. Say so, and where to look.
+            const gone = failure.status === 404;
             show({
-              title: uiText('could_not_move_back_to_draft_4f447ea'),
+              title: uiText(gone ? 'postDeletedTitle' : 'could_not_move_back_to_draft_4f447ea'),
               description: [
-                `${platformLabel(member)}: ${failure}`,
-                uiText('postStillScheduled'),
+                gone
+                  ? uiText('postDeletedDescription', { platform: platformLabel(member) })
+                  : `${platformLabel(member)}: ${failure.message}`,
+                gone ? '' : uiText('postStillScheduled'),
                 stranded.length > 0
                   ? uiText('postStrandedUnscheduled', {
                       platforms: stranded.map(platformLabel).join(', '),
