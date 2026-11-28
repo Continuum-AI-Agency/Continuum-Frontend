@@ -31,6 +31,8 @@ export function TimezoneCombobox({ value, onChange, disabled = false }: Timezone
     () => listTimezones().map((id) => ({ id, label: timezoneLabel(id, locale) })),
     [locale],
   );
+  // Brand Settings stores a chosen UTC as 'Etc/UTC' (bare 'UTC' is the unset default).
+  const selected = value === 'Etc/UTC' ? 'UTC' : value;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -71,7 +73,7 @@ export function TimezoneCombobox({ value, onChange, disabled = false }: Timezone
                   <CheckIcon
                     className={cn(
                       'mr-2 size-4',
-                      timezone.id === value ? 'opacity-100' : 'opacity-0',
+                      timezone.id === selected ? 'opacity-100' : 'opacity-0',
                     )}
                   />
                   <span className="flex min-w-0 flex-col">

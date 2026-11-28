@@ -10,6 +10,11 @@ describe('timezoneLabel', () => {
     );
   });
 
+  it('names UTC, chosen or stored as Etc/UTC, instead of GMT+00:00', () => {
+    expect(timezoneLabel('UTC', 'es')).toBe('tiempo universal coordinado');
+    expect(timezoneLabel('Etc/UTC', 'en')).toBe('Coordinated Universal Time');
+  });
+
   it('falls back to the id for a zone the runtime cannot format', () => {
     expect(timezoneLabel('America/Cali', 'es')).toBe('America/Cali');
   });

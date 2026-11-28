@@ -149,7 +149,7 @@ export function useUnscheduleDraft(): UseUnscheduleDraftResult {
               title: uiText(gone ? 'postDeletedTitle' : 'could_not_move_back_to_draft_4f447ea'),
               description: [
                 gone
-                  ? uiText('postDeletedDescription', { platform: platformLabel(member) })
+                  ? uiText('draftDeletedDescription', { platform: platformLabel(member) })
                   : `${platformLabel(member)}: ${failure.message}`,
                 gone ? '' : uiText('postStillScheduled'),
                 stranded.length > 0

@@ -154,12 +154,9 @@ describe('useUnscheduleDraft', () => {
     expect(shown.description).not.toContain('no longer available');
   });
 
-  it('words a coded refusal from the UI copy, not the Backend’s English sentence', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse(403, { error: 'permission_denied', message: 'Forbidden' }),
-      );
+  // The route's real refusal body (organic/runtime/routes.ts readAccessibleDraft).
+  it('words a 403 from the UI copy, not the Backend’s English "Forbidden"', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(403, { error: 'Forbidden' }));
     vi.stubGlobal('fetch', fetchMock);
 
     const { result } = renderHook(() => useUnscheduleDraft());

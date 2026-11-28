@@ -4,6 +4,18 @@
  * the city stays because many zones share one name (every US East city is "Eastern Time").
  */
 export function timezoneLabel(timeZone: string, locale: string): string {
+  // UTC has no generic name ('GMT+00:00') and no city; its long name is the readable one.
+  if (timeZone === 'UTC' || timeZone === 'Etc/UTC') {
+    try {
+      return (
+        new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'long' })
+          .formatToParts(new Date())
+          .find((part) => part.type === 'timeZoneName')?.value ?? 'UTC'
+      );
+    } catch {
+      return 'UTC';
+    }
+  }
   const city = timeZone.split('/').pop()?.replaceAll('_', ' ') ?? timeZone;
   try {
     const name = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'longGeneric' })

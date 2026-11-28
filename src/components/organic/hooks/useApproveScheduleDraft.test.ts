@@ -301,6 +301,27 @@ describe('useApproveScheduleDraft', () => {
     );
   });
 
+  it('says a post deleted before it could be scheduled will not publish', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(approved([['draft-1', 'instagram']]))
+      .mockResolvedValueOnce(
+        jsonResponse(404, { error: 'draft_not_found', message: 'Draft not found' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = render();
+    await act(async () => {
+      await result.current.approveAndSchedule(draft);
+    });
+
+    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
+    expect(shown.description).toContain(
+      'Instagram: the post no longer exists, so it will not publish.',
+    );
+    expect(shown.description).not.toContain('no longer available');
+  });
+
   // A mid-loop failure used to leave the members before it scheduled: the poller then
   // published the post on some of its platforms while the user read "Scheduling failed".
   it('returns already-scheduled members to draft and says nothing was scheduled when one fails', async () => {

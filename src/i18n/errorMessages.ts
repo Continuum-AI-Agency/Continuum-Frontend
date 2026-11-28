@@ -74,12 +74,18 @@ export function uiErrorKey(error: unknown): UiErrorKey {
 // A gateway, or Fastify closing during a deploy, answers 5xx with a phrase in `error`
 // ("Service Unavailable"); a bare snake_case value there is a code, not a sentence.
 const BACKEND_CODE = /^[a-z][a-z0-9_]*$/;
+// `{ error: 'Forbidden' }` names the status in English; the status's own copy says it in the
+// reader's language.
+const HTTP_REASON = /^(bad request|unauthorized|forbidden|not found|conflict|too many requests)$/i;
 
 /** What the Backend itself said: its `message`, or a 4xx's legacy `{ error: "<sentence>" }`. */
 function backendSentence(error: ApiError): string {
   const { message, error: said } = error.payload ?? {};
   if (isPlainSentence(message)) return message.trim();
-  return isPlainSentence(said) && error.status < 500 && !BACKEND_CODE.test(said.trim())
+  return isPlainSentence(said) &&
+    error.status < 500 &&
+    !BACKEND_CODE.test(said.trim()) &&
+    !HTTP_REASON.test(said.trim())
     ? said.trim()
     : '';
 }
