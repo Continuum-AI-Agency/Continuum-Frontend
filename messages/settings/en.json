@@ -461,7 +461,7 @@
   "m_9dc8357635": "Content language",
   "m_7903c85743": "Every caption, headline and slide for this brand is written in this language. Leave it empty to have it detected from the brand’s existing posts.",
   "brandTimezoneLabel": "Time zone",
-  "brandTimezoneHelp": "The planner, Continuum’s agents and the weekly report’s dates use this clock for this brand. Posts already scheduled keep their exact moment and show in the new time. Each automation keeps the time zone set on its own schedule.",
+  "brandTimezoneHelp": "The planner and Continuum’s agents use this clock for this brand. Posts already scheduled keep their exact moment and show in the new time. Automations and reports keep the time zone set on their own schedule.",
   "brandTimezoneSave": "Save time zone",
   "brandTimezoneSaved": "Time zone saved",
   "brandTimezoneSavedDescription": "This brand now runs on {timezone}.",
@@ -785,7 +785,7 @@
   "m_b9d3621863": "Activation",
   "m_a0f6d1a356": "The setup that makes Continuum work for your brand, in one place. Finish these to unlock plans, insights, and competitor intelligence.",
   "m_4b1efd53a2": "Brand identity",
-  "m_6a1ca7f0a2": "Logo, name, and workspace metadata.",
+  "m_6a1ca7f0a2": "Logo, name, content language and time zone.",
   "m_1cb449c112": "Members",
   "m_944da61507": "Manage who can access this brand profile. Owners cannot be removed.",
   "m_b1730daf81": "Continuum Pulse",
@@ -1169,6 +1169,5 @@
   "contentLanguageAuto": "Detect from the brand’s posts",
   "contentLanguageSearch": "Search or type a language…",
   "contentLanguageNoMatch": "No language found.",
-  "contentLanguageCustom": "Use “{value}”",
   "contentLanguageInvalid": "Use a language name, such as Spanish (Colombia)."
 }

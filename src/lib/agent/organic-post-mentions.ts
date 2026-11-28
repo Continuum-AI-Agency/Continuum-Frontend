@@ -92,6 +92,7 @@ export async function fetchOrganicPostMentionSuggestions(input: {
       end: input.end,
       accountsByPlatform: accountsByPlatform(input.accountIds),
       includeExternal: false,
+      browserTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   });
   if (!response.ok) throw new Error('Unable to load published posts.');

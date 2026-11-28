@@ -1,4 +1,8 @@
-import { plannerInstantFromDayTime, resolvePlannerTimeZone } from '@continuum/contracts';
+import {
+  plannerInstantFromDayTime,
+  plannerTimeZoneSchema,
+  resolvePlannerTimeZone,
+} from '@continuum/contracts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { OrganicCalendarPostedContent } from '@/components/organic/primitives/types';
@@ -30,6 +34,8 @@ const calendarPostsRequestSchema = z.object({
   accountsByPlatform: calendarPostAccountsByPlatformSchema,
   includeExternal: z.boolean().optional(),
   forceRefreshExternal: z.boolean().optional(),
+  /** The reader's zone, used only while the brand is on the 'UTC' default, as the planner does. */
+  browserTimeZone: plannerTimeZoneSchema.optional(),
 });
 
 type TikTokVideo = {
@@ -180,7 +186,9 @@ export async function POST(request: Request) {
   if (brandError || !brand) {
     return NextResponse.json({ error: 'Brand unavailable' }, { status: 403 });
   }
-  const timeZone = resolvePlannerTimeZone(brand.timezone);
+  const timeZone = resolvePlannerTimeZone(
+    brand.timezone === 'UTC' ? (parsed.data.browserTimeZone ?? 'UTC') : brand.timezone,
+  );
   const { startIso, endIso } = toTimestampRange(parsed.data.start, parsed.data.end, timeZone);
   const organicSchema = supabase.schema('organic' as never) as unknown as {
     from: (table: 'organic_published_posts') => {

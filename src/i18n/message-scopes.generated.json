@@ -60576,7 +60576,6 @@
         "connectionPending",
         "connectionRevoked",
         "contentLanguageAuto",
-        "contentLanguageCustom",
         "contentLanguageInvalid",
         "contentLanguageNoMatch",
         "contentLanguageSearch",

@@ -461,7 +461,7 @@
   "m_9dc8357635": "Idioma do conteúdo",
   "m_7903c85743": "Todas as legendas, títulos e slides desta marca são escritos neste idioma. Deixe vazio para detectar o idioma nas publicações existentes da marca.",
   "brandTimezoneLabel": "Fuso horário",
-  "brandTimezoneHelp": "O planejador, os agentes da Continuum e as datas do relatório semanal usam este horário para esta marca. As publicações já agendadas mantêm o momento exato e aparecem no novo horário. Cada automação mantém o fuso horário definido na própria programação.",
+  "brandTimezoneHelp": "O planejador e os agentes da Continuum usam este horário para esta marca. As publicações já agendadas mantêm o momento exato e aparecem no novo horário. Automações e relatórios mantêm o fuso horário definido na própria programação.",
   "brandTimezoneSave": "Salvar fuso horário",
   "brandTimezoneSaved": "Fuso horário salvo",
   "brandTimezoneSavedDescription": "Esta marca agora usa {timezone}.",
@@ -785,7 +785,7 @@
   "m_b9d3621863": "Ativação",
   "m_a0f6d1a356": "A configuração que faz o Continuum trabalhar para sua marca, em um só lugar. Conclua estas etapas para desbloquear planos, insights e inteligência da concorrência.",
   "m_4b1efd53a2": "Identidade da marca",
-  "m_6a1ca7f0a2": "Logotipo, nome e metadados do espaço de trabalho.",
+  "m_6a1ca7f0a2": "Logotipo, nome, idioma do conteúdo e fuso horário.",
   "m_1cb449c112": "Membros",
   "m_944da61507": "Gerencie quem pode acessar este perfil de marca. Os proprietários não podem ser removidos.",
   "m_b1730daf81": "Continuum Pulse",
@@ -1169,6 +1169,5 @@
   "contentLanguageAuto": "Detectar nas publicações da marca",
   "contentLanguageSearch": "Pesquise ou digite um idioma…",
   "contentLanguageNoMatch": "Nenhum idioma encontrado.",
-  "contentLanguageCustom": "Usar “{value}”",
   "contentLanguageInvalid": "Use o nome de um idioma, por exemplo Português (Brasil)."
 }

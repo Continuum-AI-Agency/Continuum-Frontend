@@ -59,6 +59,15 @@ function readFreshCache(key: string): OrganicCalendarPostedContent[] | null {
   return cached.posts;
 }
 
+/** A brand still on the 'UTC' default buckets days in the reader's zone, as the planner does. */
+export function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchCalendarPosts(body: {
   brandId: string;
   start: string;
@@ -70,7 +79,7 @@ async function fetchCalendarPosts(body: {
   const response = await fetch('/api/organic/calendar-posts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, browserTimeZone: browserTimeZone() }),
   });
   if (!response.ok) throw new Error(LOAD_ERROR);
   return calendarPostsResponseSchema.parse(await response.json()).posts;

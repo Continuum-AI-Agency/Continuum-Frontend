@@ -6,6 +6,7 @@ import { getClaimsIdentity } from '@/lib/auth/claims';
 import { isValidTimezone } from '@/lib/automations/schedule';
 import { AD_NAMING_SCHEMAS_TABLE } from '@/lib/brands/adNaming';
 import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
+import { isContentLanguage } from '@/lib/brands/contentLanguages';
 import { tags } from '@/lib/cache/tags';
 import type { BrandRole } from '@/lib/onboarding/state';
 import { getPostHogClient } from '@/lib/posthog-server';
@@ -41,14 +42,10 @@ export async function updateBrandContentLanguageAction(
   language: string | null,
 ): Promise<BrandSettingResult> {
   const trimmed = language?.trim() ?? '';
-  if (trimmed && !LANGUAGE_NAME.test(trimmed)) return { ok: false, reason: 'invalid_language' };
+  // Only a listed language: the value reaches the copywriter as an instruction.
+  if (trimmed && !isContentLanguage(trimmed)) return { ok: false, reason: 'invalid_language' };
   return writeBrandSetting(brandId, { content_language: trimmed.length > 0 ? trimmed : null });
 }
-
-// A language as a person names it: 'Español (Colombia)', 'Spanish (Argentina, voseo)', 'pt-BR'.
-// Letters, spaces and light punctuation only, so digits, markup or a pasted paragraph never
-// reach the copywriter as an instruction.
-const LANGUAGE_NAME = /^[\p{L}\p{M}][\p{L}\p{M} ()'’,.-]{1,59}$/u;
 
 /**
  * The zone a brand's posting times, reports and headless agent runs read their clock in.
