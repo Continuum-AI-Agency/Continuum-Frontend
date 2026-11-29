@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { GlassPanel } from '@/components/ui/GlassPanel';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 type SettingsSectionProps = {
@@ -18,17 +25,15 @@ export function SettingsSection({
   children,
 }: SettingsSectionProps) {
   return (
-    <GlassPanel className={cn('@container/settings-section p-[var(--card-pad)]', className)}>
-      <header className="mb-3 flex flex-col items-stretch justify-between gap-3 @[32rem]/settings-section:flex-row @[32rem]/settings-section:items-start">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
-          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-        </div>
-        {action ? (
-          <div className="shrink-0 @[32rem]/settings-section:text-right">{action}</div>
-        ) : null}
-      </header>
-      <div className="space-y-3">{children}</div>
-    </GlassPanel>
+    <Card className={cn('@container/settings-section', className)}>
+      <CardHeader>
+        <CardTitle className="text-sm tracking-tight">
+          <h2>{title}</h2>
+        </CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
+        {action ? <CardAction>{action}</CardAction> : null}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">{children}</CardContent>
+    </Card>
   );
 }

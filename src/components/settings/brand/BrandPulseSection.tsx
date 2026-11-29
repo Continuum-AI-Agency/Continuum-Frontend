@@ -3,13 +3,22 @@
 import { useRouter } from 'next/navigation';
 
 import { useTranslations } from 'next-intl';
-import { useTransition } from 'react';
+import { Fragment, useTransition } from 'react';
 import {
   setPulseRecipientAction,
   updatePulseOptInAction,
 } from '@/app/[locale]/(post-auth)/settings/actions';
 import { SendPulseButton } from '@/components/dashboard/SendPulseButton';
 import { Pill } from '@/components/kibo-ui/pill';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+  ItemTitle,
+} from '@/components/ui/item';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -34,6 +43,13 @@ export function BrandPulseSection({
   const uiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('settings');
+
+  const roleLabels: Record<string, string> = {
+    owner: tUi('roleOwner'),
+    admin: tUi('roleAdmin'),
+    operator: tUi('roleOperator'),
+    viewer: tUi('roleViewer'),
+  };
 
   const router = useRouter();
   const { show } = useToast();
@@ -83,42 +99,55 @@ export function BrandPulseSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/20 p-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{tUi('m_a90b2b59f2')}</p>
-          <p className="text-xs text-muted-foreground">{tUi('m_00c1ac8dfd')}</p>
-        </div>
-        <Switch checked={optIn} disabled={!canEdit || isPending} onCheckedChange={handleOptIn} />
-      </div>
+      <Item variant="outline">
+        <ItemContent>
+          <ItemTitle>{tUi('m_a90b2b59f2')}</ItemTitle>
+          <ItemDescription>{tUi('m_00c1ac8dfd')}</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <Switch
+            checked={optIn}
+            disabled={!canEdit || isPending}
+            onCheckedChange={handleOptIn}
+            aria-label={tUi('m_a90b2b59f2')}
+          />
+        </ItemActions>
+      </Item>
 
       <div className={optIn ? undefined : 'pointer-events-none opacity-50'}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{tUi('m_12bd59381e')}</p>
           <SendPulseButton brandId={brandId} />
         </div>
-        <div className="space-y-2">
-          {recipients.map((member) => {
+        <ItemGroup className="gap-0 rounded-lg border">
+          {recipients.map((member, index) => {
             const isOwner = ownerUserId ? member.userId === ownerUserId : member.role === 'owner';
             const checked = isOwner || member.receivesEmailReport;
+            const email = formatMemberEmail(member.email);
             return (
-              <div
-                key={member.userId}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/10 p-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate">{formatMemberEmail(member.email)}</span>
-                  <Pill>{member.role}</Pill>
-                  {isOwner ? <Pill variant="muted">{tUi('m_6656018ac9')}</Pill> : null}
-                </div>
-                <Switch
-                  checked={checked}
-                  disabled={!canEdit || isOwner || isPending}
-                  onCheckedChange={(next) => handleRecipient(member.userId, member.email, next)}
-                />
-              </div>
+              <Fragment key={member.userId}>
+                {index > 0 ? <ItemSeparator className="my-0" /> : null}
+                <Item>
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="w-full min-w-0">
+                      <span className="truncate">{email}</span>
+                      <Pill>{roleLabels[member.role] ?? tUi('roleUnknown')}</Pill>
+                      {isOwner ? <Pill variant="muted">{tUi('m_6656018ac9')}</Pill> : null}
+                    </ItemTitle>
+                  </ItemContent>
+                  <ItemActions>
+                    <Switch
+                      checked={checked}
+                      disabled={!canEdit || isOwner || isPending}
+                      onCheckedChange={(next) => handleRecipient(member.userId, member.email, next)}
+                      aria-label={email}
+                    />
+                  </ItemActions>
+                </Item>
+              </Fragment>
             );
           })}
-        </div>
+        </ItemGroup>
       </div>
     </div>
   );

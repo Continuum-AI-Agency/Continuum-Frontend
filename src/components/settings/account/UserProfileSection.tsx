@@ -152,9 +152,9 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="flex flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm">{value}</span>
+      <span className="text-sm break-all">{value}</span>
     </div>
   );
 }

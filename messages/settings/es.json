@@ -461,6 +461,8 @@
   "m_9dc8357635": "Idioma del contenido",
   "m_7903c85743": "Todos los textos, titulares y diapositivas de esta marca se escriben en este idioma. Déjalo vacío para detectarlo en las publicaciones existentes de la marca.",
   "brandTimezoneLabel": "Zona horaria",
+  "pendingInvitesHeading": "Invitaciones enviadas",
+  "brandCreatedUpdated": "Creada el {created} · Actualizada el {updated}",
   "brandTimezoneHelp": "El planificador y los agentes de Continuum usan este horario para esta marca. Las publicaciones ya programadas conservan su momento exacto y se muestran en el nuevo horario. Las automatizaciones y los reportes conservan la zona horaria de su propia programación.",
   "brandTimezoneSave": "Guardar zona horaria",
   "brandTimezoneSaved": "Zona horaria guardada",
