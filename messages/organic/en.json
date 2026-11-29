@@ -1202,7 +1202,7 @@
   "plannerLookaheadDayAria": "Plan a post for {date} · {count, plural, one {# planned} other {# planned}} · open: {platforms}",
   "plannerNoDate": "No date",
   "plannerNoPlatforms": "none",
-  "plannerWeekSubtitle": "{range} • {channels, plural, one {# scheduling channel} other {# scheduling channels}} • {timezone}",
+  "plannerWeekSubtitle": "{range} • {channels, plural, one {# scheduling channel} other {# scheduling channels}} • <zone>{timezone}</zone>",
   "dropChangePlatforms": "Change its platforms with \"Change platforms\" on the post",
   "dropStoriesInstagram": "Stories only post to Instagram",
   "dropYoutubeVideo": "YouTube takes video reels only",
@@ -1313,7 +1313,7 @@
   "approveUnsupported": "Posts for this platform can't be auto-published yet.",
   "approveUnavailable": "This platform could not be approved.",
   "approveDraftUnavailable": "The draft could not be approved.",
-  "postStillScheduled": "The post is still scheduled and will publish at its scheduled time.",
+  "postStillScheduled": "The post is still scheduled and will publish at its scheduled time. Try again in a moment.",
   "postStrandedUnscheduled": "{platforms} could not be re-scheduled and will not publish.",
   "memberRemovalNetwork": "Network error. Nothing changed; try again.",
   "memberRemovalScheduled": "{platform} is scheduled. Move it back to draft before removing it.",
@@ -1557,5 +1557,8 @@
   "generate_copy_e0f96b1": "Generate copy",
   "generate_with_ai_0dbd840": "Generate with AI",
   "last_publish_failed_a078eb3": "Last publish failed",
-  "linkedin_personal_profile": "{name} — personal profile"
+  "linkedin_personal_profile": "{name} — personal profile",
+  "plannerTimezoneChange": "Change the brand’s time zone in Settings",
+  "postDeletedTitle": "This post was deleted",
+  "draftDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule."
 }

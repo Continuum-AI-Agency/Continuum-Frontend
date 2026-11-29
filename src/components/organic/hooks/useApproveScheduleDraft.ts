@@ -167,7 +167,10 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
             for (const done of stuck) {
               updateDraft(done.id, (d) => ({ ...d, status: 'scheduled' as const }));
             }
-            const reason = `${platformLabel(member)}: ${failure}`;
+            const reason =
+              failure.status === 404
+                ? uiText('draftDeletedDescription', { platform: platformLabel(member) })
+                : `${platformLabel(member)}: ${failure.message}`;
             return fail(
               uiText('scheduling_failed_b738a69'),
               stuck.length === 0

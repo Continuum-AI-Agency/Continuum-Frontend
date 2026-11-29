@@ -80,4 +80,8 @@ describe('isValidTimezone', () => {
   it('accepts every zone the picker offers', () => {
     expect(listTimezones().every(isValidTimezone)).toBe(true);
   });
+
+  it('offers UTC even on engines whose zone list leaves it out', () => {
+    expect(listTimezones()).toContain('UTC');
+  });
 });

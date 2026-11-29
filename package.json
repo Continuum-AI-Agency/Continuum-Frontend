@@ -39,6 +39,7 @@
     "client-report:tab:e2e:bench": "playwright test --config playwright.client-reports.config.ts --workers=1",
     "calendar-plan:e2e:bench": "bun --no-env-file --env-file=../Continuum-Backend/.env e2e/calendar-plan.bench.ts",
     "canvas-media:e2e:bench": "playwright test --config playwright.canvas-media.config.ts --workers=1",
+    "brand:settings:bench": "bun --no-env-file --env-file=../Continuum-Backend/.env e2e/brand-settings-actions.bench.ts",
     "canvas:library-pointer:bench": "API_URL=${CANVAS_POINTER_BENCH_API_URL:-https://api.trycontinuum.ai} bun --no-env-file --env-file=../Continuum-Backend/.env e2e/canvas-library-pointer.bench.ts",
     "studio:config-controls:bench": "bun run e2e/studio-config-controls.bench.ts",
     "styles:ui:bench": "bun run e2e/styles-ui.bench.ts",

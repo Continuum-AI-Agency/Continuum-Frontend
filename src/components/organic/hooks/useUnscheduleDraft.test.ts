@@ -129,6 +129,46 @@ describe('useUnscheduleDraft', () => {
     );
   });
 
+  // A 404 is a deleted row: it will not publish, so "still scheduled" would be false, and the
+  // Backend's English "Draft not found" is not the reader's language.
+  it('says a deleted post will not publish instead of calling it unavailable and still scheduled', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(404, { error: 'draft_not_found', message: 'Draft not found' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => useUnscheduleDraft());
+    await act(async () => {
+      await result.current.unschedule(scheduledDraft);
+    });
+
+    const shown = showMock.mock.calls.at(-1)?.[0] as { title: string; description: string };
+    expect(shown.title).toBe('This post was deleted');
+    expect(shown.description).toContain(
+      'Instagram: the post no longer exists, so it will not publish.',
+    );
+    expect(shown.description).not.toContain('still scheduled');
+    expect(shown.description).not.toContain('Draft not found');
+    expect(shown.description).not.toContain('no longer available');
+  });
+
+  // The route's real refusal body (organic/runtime/routes.ts readAccessibleDraft).
+  it('words a 403 from the UI copy, not the Backend’s English "Forbidden"', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(403, { error: 'Forbidden' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => useUnscheduleDraft());
+    await act(async () => {
+      await result.current.unschedule(scheduledDraft);
+    });
+
+    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
+    expect(shown.description).not.toContain('Forbidden');
+    expect(shown.description).toContain('still scheduled');
+  });
+
   it('does not flip local state on a network error — the post may still be scheduled', async () => {
     const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
     vi.stubGlobal('fetch', fetchMock);

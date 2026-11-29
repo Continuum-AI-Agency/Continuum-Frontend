@@ -1202,7 +1202,7 @@
   "plannerLookaheadDayAria": "Planejar publicação para {date} · {count, plural, one {# planejada} other {# planejadas}} · disponíveis: {platforms}",
   "plannerNoDate": "Sem data",
   "plannerNoPlatforms": "nenhuma",
-  "plannerWeekSubtitle": "{range} • {channels, plural, one {# canal de agendamento} other {# canais de agendamento}} • {timezone}",
+  "plannerWeekSubtitle": "{range} • {channels, plural, one {# canal de agendamento} other {# canais de agendamento}} • <zone>{timezone}</zone>",
   "dropChangePlatforms": "Altere as plataformas em “Alterar plataformas” na publicação",
   "dropStoriesInstagram": "Stories só podem ser publicados no Instagram",
   "dropYoutubeVideo": "O YouTube aceita apenas reels em vídeo",
@@ -1313,7 +1313,7 @@
   "approveUnsupported": "Ainda não é possível publicar automaticamente nesta plataforma.",
   "approveUnavailable": "Não foi possível aprovar esta plataforma.",
   "approveDraftUnavailable": "Não foi possível aprovar o rascunho.",
-  "postStillScheduled": "A publicação continua agendada e será publicada no horário previsto.",
+  "postStillScheduled": "A publicação continua agendada e será publicada no horário previsto. Tente novamente em instantes.",
   "postStrandedUnscheduled": "Não foi possível reagendar {platforms}; a publicação não ocorrerá.",
   "memberRemovalNetwork": "Erro de rede. Nada foi alterado; tente novamente.",
   "memberRemovalScheduled": "{platform} está agendado. Volte a publicação para rascunho antes de remover.",
@@ -1557,5 +1557,8 @@
   "generate_copy_e0f96b1": "Gerar texto",
   "generate_with_ai_0dbd840": "Gerar com IA",
   "last_publish_failed_a078eb3": "A última publicação falhou",
-  "linkedin_personal_profile": "{name} — perfil pessoal"
+  "linkedin_personal_profile": "{name} — perfil pessoal",
+  "plannerTimezoneChange": "Altere o fuso horário da marca nas Configurações",
+  "postDeletedTitle": "Esta publicação foi excluída",
+  "draftDeletedDescription": "{platform}: a publicação não existe mais, então não será publicada. Atualize o planejador para ver a programação atual."
 }

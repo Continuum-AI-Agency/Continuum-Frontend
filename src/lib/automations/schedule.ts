@@ -135,9 +135,11 @@ let cachedTimezones: string[] | null = null;
 
 export function listTimezones(): string[] {
   if (cachedTimezones) return cachedTimezones;
-  cachedTimezones =
+  const zones =
     typeof Intl.supportedValuesOf === 'function'
       ? Intl.supportedValuesOf('timeZone')
       : FALLBACK_TIMEZONES;
+  // V8 lists no UTC at all, so a brand or schedule that genuinely runs on it could not be picked.
+  cachedTimezones = zones.includes('UTC') ? zones : ['UTC', ...zones];
   return cachedTimezones;
 }

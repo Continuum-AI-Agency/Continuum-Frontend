@@ -275,3 +275,14 @@ describe('groupDraftsByCell', () => {
     expect([...cells.keys()]).toEqual(['2026-08-03::facebook']);
   });
 });
+
+describe('PlannerMatrix day header', () => {
+  // A Spanish label is "3 ago": the header used to take its last word and print "ago" as the day.
+  it('takes the day number from the day id, not the last word of a localized label', () => {
+    const spanishLabel = { ...day('2026-08-03', []), label: 'lun', dateLabel: '3 ago' };
+    const { container } = render(matrix(null, [], null, [spanishLabel]));
+    const header = container.textContent ?? '';
+    expect(header).toContain('3');
+    expect(header).not.toContain('ago');
+  });
+});

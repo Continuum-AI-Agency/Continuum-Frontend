@@ -63,6 +63,9 @@ describe('localized UI errors', () => {
     expect(uiErrorSentence(new ApiError('internal', 403), t)).toBe(
       'No tienes permiso para realizar esta acción.',
     );
+    expect(
+      uiErrorSentence(new ApiError('', 403, undefined, { error: 'Forbidden' }), t),
+    ).toBe('No tienes permiso para realizar esta acción.');
     expect(uiErrorSentence(new Error(' '), t, 'Indexing failed')).toBe('Indexing failed');
     expect(uiErrorSentence(null, t)).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.');
   });
