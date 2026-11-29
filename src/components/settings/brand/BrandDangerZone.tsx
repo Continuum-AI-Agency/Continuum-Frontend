@@ -80,7 +80,7 @@ export function BrandDangerZone({ brandName, hasProfile, canDelete }: BrandDange
         <ItemTitle>
           <h3>{tUi('m_fa8272a4d7')}</h3>
         </ItemTitle>
-        <ItemDescription>{tUi('m_034d87e50b')}</ItemDescription>
+        <ItemDescription className="line-clamp-none">{tUi('m_034d87e50b')}</ItemDescription>
       </ItemContent>
       <ItemActions>
         <Dialog open={open} onOpenChange={setOpen}>

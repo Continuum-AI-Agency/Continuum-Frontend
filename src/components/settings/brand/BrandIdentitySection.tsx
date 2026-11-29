@@ -196,14 +196,14 @@ export function BrandIdentitySection({
           initialLogoPath={logoPath}
           disabled={!canEdit}
         />
-        <Field className="min-w-0 flex-1">
+        <Field className="min-w-0 flex-1 basis-64">
           <FieldLabel htmlFor="settings-brand-name">{tUi('m_6b4b8b5df0')}</FieldLabel>
           <div className="flex flex-wrap items-center gap-3">
             <Input
               id="settings-brand-name"
               value={brandName}
               onChange={(event) => setBrandName(event.target.value)}
-              className="min-w-[16rem] max-w-sm flex-1"
+              className="min-w-0 flex-1 sm:max-w-sm"
               disabled={!canEdit}
             />
             <Button
