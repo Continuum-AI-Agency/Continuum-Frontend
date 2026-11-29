@@ -124,30 +124,28 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                 </div>
                 {!canEdit || isOwnerRow ? <Pill>{roleLabel(member.role)}</Pill> : null}
               </div>
-              {canEdit ? (
+              {canEdit && !isOwnerRow ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {!isOwnerRow ? (
-                    <Select
-                      value={member.role}
-                      disabled={isPending}
-                      onValueChange={(next) => {
-                        if (next === member.role) return;
-                        handleRoleChange(member.id, member.email, next);
-                      }}
-                    >
-                      <SelectTrigger className="min-h-10 min-w-32">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="admin">{tUi('m_d033e22ae3')}</SelectItem>
-                        <SelectItem value="operator">{tUi('m_fe96dd3975')}</SelectItem>
-                        <SelectItem value="viewer">{tUi('m_40b4f25b1f')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  ) : null}
+                  <Select
+                    value={member.role}
+                    disabled={isPending}
+                    onValueChange={(next) => {
+                      if (next === member.role) return;
+                      handleRoleChange(member.id, member.email, next);
+                    }}
+                  >
+                    <SelectTrigger className="min-h-10 min-w-32">
+                      <SelectValue items={roleLabels} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admin">{tUi('m_d033e22ae3')}</SelectItem>
+                      <SelectItem value="operator">{tUi('m_fe96dd3975')}</SelectItem>
+                      <SelectItem value="viewer">{tUi('m_40b4f25b1f')}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Button
                     variant="ghost"
-                    disabled={isOwnerRow || isPending}
+                    disabled={isPending}
                     onClick={() => handleRemove(member.id, member.email)}
                     className="min-h-10 text-destructive hover:text-destructive"
                   >
@@ -192,7 +190,7 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                         }}
                       >
                         <SelectTrigger size="sm">
-                          <SelectValue />
+                          <SelectValue items={roleLabels} />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="admin">{tUi('m_d033e22ae3')}</SelectItem>
@@ -205,11 +203,11 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {canEdit && (
+                    {canEdit && !isOwnerRow && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={isOwnerRow || isPending}
+                        disabled={isPending}
                         onClick={() => handleRemove(member.id, member.email)}
                         className="text-destructive hover:text-destructive"
                       >

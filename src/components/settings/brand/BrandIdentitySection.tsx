@@ -11,6 +11,14 @@ import { TimezoneCombobox } from '@/components/automations/AutomationBuilder/Tim
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+  FieldTitle,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -56,6 +64,12 @@ export function BrandIdentitySection({
   const [brandName, setBrandName] = useState(initialName);
   const [contentLanguage, setContentLanguage] = useState(initialLanguage ?? '');
   const [timezone, setTimezone] = useState(initialTimezone);
+  // What the server holds, so each Save is enabled only for a change it would make.
+  const [saved, setSaved] = useState({
+    name: initialName,
+    language: initialLanguage ?? '',
+    timezone: initialTimezone,
+  });
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -64,14 +78,17 @@ export function BrandIdentitySection({
 
   useEffect(() => {
     setBrandName(initialName);
+    setSaved((current) => ({ ...current, name: initialName }));
   }, [initialName]);
 
   useEffect(() => {
     setContentLanguage(initialLanguage ?? '');
+    setSaved((current) => ({ ...current, language: initialLanguage ?? '' }));
   }, [initialLanguage]);
 
   useEffect(() => {
     setTimezone(initialTimezone);
+    setSaved((current) => ({ ...current, timezone: initialTimezone }));
   }, [initialTimezone]);
 
   const brandSettingFailure = (reason: BrandSettingFailure) =>
@@ -90,6 +107,7 @@ export function BrandIdentitySection({
         () => ({ ok: false, reason: 'failed' }) as const,
       );
       if (result.ok) {
+        setSaved((current) => ({ ...current, timezone }));
         show({
           title: tUi('brandTimezoneSaved'),
           description: tUi('brandTimezoneSavedDescription', {
@@ -114,6 +132,7 @@ export function BrandIdentitySection({
         () => ({ ok: false, reason: 'failed' }) as const,
       );
       if (result.ok) {
+        setSaved((current) => ({ ...current, language: contentLanguage }));
         show({
           title: tUi('m_9953412879'),
           description: contentLanguage.trim()
@@ -134,8 +153,8 @@ export function BrandIdentitySection({
   const dates = useMemo(() => {
     if (!profile || !mounted) return null;
     return {
-      createdAt: new Date(profile.createdAt).toLocaleString(uiLocale),
-      updatedAt: new Date(profile.updatedAt).toLocaleString(uiLocale),
+      createdAt: new Date(profile.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }),
+      updatedAt: new Date(profile.updatedAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }),
     };
   }, [profile, mounted, uiLocale]);
 
@@ -150,6 +169,7 @@ export function BrandIdentitySection({
       try {
         await renameBrandProfileAction(activeBrandId, trimmed);
         setBrandName(trimmed);
+        setSaved((current) => ({ ...current, name: trimmed }));
         updateBrandName(activeBrandId, trimmed);
         show({ title: tUi('m_269b76042f'), description: tUi('m_1617199c0d'), variant: 'success' });
       } catch (error) {
@@ -163,93 +183,93 @@ export function BrandIdentitySection({
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <FieldGroup>
       {!canEdit ? (
         <Alert className="border-warning/30 bg-warning/10">
           <AlertDescription className="text-warning">{tUi('m_953ebfa711')}</AlertDescription>
         </Alert>
       ) : null}
-      <form onSubmit={handleRename}>
-        <div className="flex flex-wrap items-start gap-8">
-          <SettingsLogoUploader
-            brandId={activeBrandId}
-            brandName={brandName}
-            initialLogoPath={logoPath}
-            disabled={!canEdit}
-          />
-          <div className="flex flex-1 flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Input
-                value={brandName}
-                onChange={(event) => setBrandName(event.target.value)}
-                placeholder={tUi('m_6b4b8b5df0')}
-                className="min-w-[260px]"
-                disabled={!canEdit}
-              />
-              <Button type="submit" disabled={isPending || !canEdit}>
-                {tUi('m_8ce686405a')}
-              </Button>
-            </div>
-            {profile ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Detail label={tUi('m_accf40c89b')} value={dates?.createdAt ?? '—'} />
-                <Detail label={tUi('m_583c9e2357')} value={dates?.updatedAt ?? '—'} />
-              </div>
-            ) : null}
+      <form onSubmit={handleRename} className="flex flex-wrap items-start gap-6">
+        <SettingsLogoUploader
+          brandId={activeBrandId}
+          brandName={brandName}
+          initialLogoPath={logoPath}
+          disabled={!canEdit}
+        />
+        <Field className="min-w-0 flex-1">
+          <FieldLabel htmlFor="settings-brand-name">{tUi('m_6b4b8b5df0')}</FieldLabel>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input
+              id="settings-brand-name"
+              value={brandName}
+              onChange={(event) => setBrandName(event.target.value)}
+              className="min-w-[16rem] max-w-sm flex-1"
+              disabled={!canEdit}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isPending || !canEdit || brandName.trim() === saved.name}
+            >
+              {tUi('m_8ce686405a')}
+            </Button>
           </div>
-        </div>
+          {dates ? (
+            <FieldDescription>
+              {tUi('brandCreatedUpdated', { created: dates.createdAt, updated: dates.updatedAt })}
+            </FieldDescription>
+          ) : null}
+        </Field>
       </form>
 
+      <FieldSeparator />
+
       <form onSubmit={handleLanguageSave}>
-        <div className="flex flex-col gap-2">
-          <div>
-            <span className="text-sm font-medium">{tUi('m_9dc8357635')}</span>
-            <p className="text-xs text-muted-foreground">{tUi('m_7903c85743')}</p>
-          </div>
+        <Field>
+          <FieldTitle>{tUi('m_9dc8357635')}</FieldTitle>
+          <FieldDescription className="max-w-prose">{tUi('m_7903c85743')}</FieldDescription>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[260px]">
+            <div className="w-full max-w-sm">
               <ContentLanguageCombobox
                 value={contentLanguage}
                 onChange={setContentLanguage}
                 disabled={!canEdit}
               />
             </div>
-            <Button type="submit" variant="outline" disabled={isPending || !canEdit}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isPending || !canEdit || contentLanguage === saved.language}
+            >
               {tUi('m_af5a1075cf')}
             </Button>
           </div>
-        </div>
+        </Field>
       </form>
 
+      <FieldSeparator />
+
       <form onSubmit={handleTimezoneSave}>
-        <div className="flex flex-col gap-2">
-          <div>
-            <span className="text-sm font-medium">{tUi('brandTimezoneLabel')}</span>
-            <p className="text-xs text-muted-foreground">{tUi('brandTimezoneHelp')}</p>
-            {initialTimezone === 'UTC' ? (
-              <p className="text-xs text-warning">{tUi('brandTimezoneNotSet')}</p>
-            ) : null}
-          </div>
+        <Field>
+          <FieldTitle>{tUi('brandTimezoneLabel')}</FieldTitle>
+          <FieldDescription className="max-w-prose">{tUi('brandTimezoneHelp')}</FieldDescription>
+          {saved.timezone === 'UTC' ? (
+            <p className="text-sm text-warning">{tUi('brandTimezoneNotSet')}</p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[260px]">
+            <div className="w-full max-w-sm">
               <TimezoneCombobox value={timezone} onChange={setTimezone} disabled={!canEdit} />
             </div>
-            <Button type="submit" variant="outline" disabled={isPending || !canEdit}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isPending || !canEdit || timezone === saved.timezone}
+            >
               {tUi('brandTimezoneSave')}
             </Button>
           </div>
-        </div>
+        </Field>
       </form>
-
-    </div>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm">{value}</span>
-    </div>
+    </FieldGroup>
   );
 }

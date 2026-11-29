@@ -195,7 +195,12 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
                   onValueChange={(value) => setInviteRole(value as BrandRole)}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={tUi('m_c3f104d136')} />
+                    <SelectValue
+                      placeholder={tUi('m_c3f104d136')}
+                      items={Object.fromEntries(
+                        INVITE_ROLES.map((role) => [role, tUi(ROLE_LABEL[role])]),
+                      )}
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {INVITE_ROLES.map((role) => (
@@ -225,7 +230,7 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
       ) : null}
 
       <div>
-        <h3 className="mb-2 text-base font-semibold">{tUi('m_9b69a35ab5')}</h3>
+        <h3 className="mb-2 text-sm font-medium">{tUi('pendingInvitesHeading')}</h3>
         {invites.length === 0 ? (
           <p className="text-sm text-muted-foreground">{tUi('m_485c403a62')}</p>
         ) : (

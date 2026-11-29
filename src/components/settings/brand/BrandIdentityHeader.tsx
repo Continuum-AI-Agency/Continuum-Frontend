@@ -34,9 +34,7 @@ export function BrandIdentityHeader({ brandId, name, logoUrl }: BrandIdentityHea
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-foreground">{name}</p>
         <div className="flex min-w-0 items-center gap-1">
-          <p className="truncate font-mono text-2xs uppercase tracking-wider text-muted-foreground">
-            {brandId}
-          </p>
+          <p className="truncate font-mono text-2xs text-muted-foreground">{brandId}</p>
           <CopyBrandIdButton brandId={brandId} />
         </div>
       </div>
