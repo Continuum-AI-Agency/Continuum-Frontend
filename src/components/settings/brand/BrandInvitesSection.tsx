@@ -211,7 +211,7 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
                   </SelectContent>
                 </Select>
               </div>
-              <Button type="submit" disabled={isPending} className="min-h-10 w-full md:w-auto">
+              <Button type="submit" disabled={isPending} className="min-h-10 w-full md:w-auto md:justify-self-start">
                 {tUi('m_a0eab943bb')}
               </Button>
             </div>
