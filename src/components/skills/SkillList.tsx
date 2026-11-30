@@ -5,6 +5,7 @@ import { Archive, Lock, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Item } from '@/components/ui/item';
 
 type Props = {
   skills: Skill[];
@@ -72,9 +73,11 @@ export function SkillList({
           <p className="px-0.5 text-sm text-muted-foreground">{uiText('m_ca8f24a268')}</p>
         ) : (
           skills.map((skill) => (
-            <div
+            <Item
               key={skill.id}
-              className="group flex items-start justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+              variant="outline"
+              size="xs"
+              className="flex-nowrap items-start justify-between"
             >
               <button
                 type="button"
@@ -110,7 +113,7 @@ export function SkillList({
                   <Archive className="h-3.5 w-3.5" />
                 </button>
               </div>
-            </div>
+            </Item>
           ))
         )}
       </div>
@@ -119,11 +122,12 @@ export function SkillList({
         <div className="flex flex-col gap-1.5">
           <SectionLabel>{uiText('library_dc20b3d')}</SectionLabel>
           {templates.map((skill) => (
-            <button
+            <Item
               key={skill.id}
-              type="button"
-              onClick={() => onEditAction(skill)}
-              className="flex items-start justify-between gap-2 rounded-md border border-dashed border-border/60 px-2.5 py-1.5 text-left"
+              render={<button type="button" onClick={() => onEditAction(skill)} />}
+              variant="outline"
+              size="xs"
+              className="flex-nowrap items-start justify-between border-dashed text-left"
             >
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
@@ -137,7 +141,7 @@ export function SkillList({
                 )}
               </span>
               <Lock className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/70" />
-            </button>
+            </Item>
           ))}
         </div>
       )}

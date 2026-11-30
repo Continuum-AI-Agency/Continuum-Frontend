@@ -5,6 +5,7 @@ import { Archive, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Item } from '@/components/ui/item';
 
 type Props = {
   prompts: Prompt[];
@@ -44,9 +45,11 @@ export function PromptList({ prompts, onNewAction, onEditAction, onArchiveAction
           <p className="px-0.5 text-sm text-muted-foreground">{tUi('m_1570ea1831')}</p>
         ) : (
           prompts.map((prompt) => (
-            <div
+            <Item
               key={prompt.id}
-              className="group flex items-start justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+              variant="outline"
+              size="xs"
+              className="flex-nowrap items-start justify-between"
             >
               <button
                 type="button"
@@ -77,7 +80,7 @@ export function PromptList({ prompts, onNewAction, onEditAction, onArchiveAction
                   <Archive className="h-3.5 w-3.5" />
                 </button>
               </div>
-            </div>
+            </Item>
           ))
         )}
       </div>

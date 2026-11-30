@@ -10,6 +10,7 @@ import {
 } from '@/app/[locale]/(post-auth)/settings/actions';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
+import { Item } from '@/components/ui/item';
 import {
   Select,
   SelectContent,
@@ -112,7 +113,11 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
         {members.map((member) => {
           const isOwnerRow = member.role === 'owner';
           return (
-            <div key={member.id} className="rounded-lg border border-border/60 bg-card/20 p-3">
+            <Item
+              key={member.id}
+              variant="outline"
+              className="flex-col flex-nowrap items-stretch gap-0 bg-card/20 p-3"
+            >
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-all text-sm font-medium">{formatMemberEmail(member.email)}</p>
@@ -153,7 +158,7 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                   </Button>
                 </div>
               ) : null}
-            </div>
+            </Item>
           );
         })}
       </div>
