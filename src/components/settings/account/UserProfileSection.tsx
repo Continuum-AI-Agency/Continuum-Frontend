@@ -1,6 +1,6 @@
 'use client';
-import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useRef, useState } from 'react';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { Button } from '@/components/ui/button';
@@ -14,12 +14,9 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 type UserProfileSectionProps = {
   email: string;
   name: string | null;
-  lastSignIn: string | null;
 };
 
-export function UserProfileSection({ email, name, lastSignIn }: UserProfileSectionProps) {
-  const uiLocale = useLocale();
-
+export function UserProfileSection({ email, name }: UserProfileSectionProps) {
   const uiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('settings');
@@ -29,16 +26,11 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { user, avatarUrl, initials, refresh } = useCurrentUserAvatar();
   const [isUploading, setIsUploading] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const router = useRouter();
   const [displayName, setDisplayName] = useState(name ?? '');
   const [savedName, setSavedName] = useState(name ?? '');
   const [isSavingName, setIsSavingName] = useState(false);
   const trimmedName = displayName.trim();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleUploadAvatar = async (file?: File | null) => {
     if (!file || !user) return;
@@ -95,9 +87,6 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
     }
   };
 
-  const formattedLastSignIn =
-    mounted && lastSignIn ? new Date(lastSignIn).toLocaleString(uiLocale) : '—';
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
@@ -147,10 +136,7 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
         />
       </form>
       <LanguageSelector scope="account" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Detail label={tUi('m_84add5b295')} value={email} />
-        <Detail label={tUi('m_a21f88b1fd')} value={formattedLastSignIn} />
-      </div>
+      <Detail label={tUi('m_84add5b295')} value={email} />
     </div>
   );
 }
