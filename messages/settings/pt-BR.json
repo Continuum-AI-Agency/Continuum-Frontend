@@ -1167,5 +1167,7 @@
   "contentLanguageAuto": "Detectar nas publicações da marca",
   "contentLanguageSearch": "Pesquise ou digite um idioma…",
   "contentLanguageNoMatch": "Nenhum idioma encontrado.",
-  "contentLanguageInvalid": "Use o nome de um idioma, por exemplo Português (Brasil)."
+  "contentLanguageInvalid": "Use o nome de um idioma, por exemplo Português (Brasil).",
+  "settingsSearchPlaceholder": "Pesquisar configurações",
+  "settingsSearchEmpty": "Nenhuma configuração corresponde."
 }

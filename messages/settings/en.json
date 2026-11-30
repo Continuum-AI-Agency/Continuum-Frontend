@@ -1167,5 +1167,7 @@
   "contentLanguageAuto": "Detect from the brand’s posts",
   "contentLanguageSearch": "Search or type a language…",
   "contentLanguageNoMatch": "No language found.",
-  "contentLanguageInvalid": "Use a language name, such as Spanish (Colombia)."
+  "contentLanguageInvalid": "Use a language name, such as Spanish (Colombia).",
+  "settingsSearchPlaceholder": "Search settings",
+  "settingsSearchEmpty": "No settings match."
 }

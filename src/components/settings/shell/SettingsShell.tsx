@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SettingsNav } from './SettingsNav';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
+import { findSettingsLabel } from './settingsSearchIndex';
 
 type SettingsShellProps = {
   activeSection: SectionKey;
@@ -31,6 +32,8 @@ export function SettingsShell({
   const params = useSearchParams();
   const [section, setSection] = useState<SectionKey>(activeSection);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // A search pick: the label to scroll to once its section has rendered.
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
 
   useEffect(() => {
     setSection(activeSection);
@@ -53,6 +56,34 @@ export function SettingsShell({
     },
     [params, router, section],
   );
+
+  const handleSearchPick = useCallback(
+    (next: SectionKey, label: string) => {
+      setMobileOpen(false);
+      setPendingLabel(label);
+      handleChange(next);
+    },
+    [handleChange],
+  );
+
+  useEffect(() => {
+    if (!pendingLabel || section !== activeSection) return;
+    // The section's server content and its lazy client parts arrive after navigation.
+    const started = performance.now();
+    let frame = requestAnimationFrame(function seek() {
+      const panel = document.querySelector('[role="tabpanel"]');
+      const target = panel ? findSettingsLabel(panel, pendingLabel) : null;
+      if (target) {
+        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        setPendingLabel(null);
+      } else if (performance.now() - started < 5000) {
+        frame = requestAnimationFrame(seek);
+      } else {
+        setPendingLabel(null);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingLabel, section, activeSection]);
 
   return (
     <div className="@container/settings">
@@ -78,14 +109,22 @@ export function SettingsShell({
               className="w-[min(var(--shell-secondary-w),calc(100vw-1rem))] px-3 py-6"
             >
               <SheetTitle className="sr-only">{tUi('m_2e7109bda2')}</SheetTitle>
-              <SettingsNav brandPill={brandPill} accountPill={accountPill} />
+              <SettingsNav
+                brandPill={brandPill}
+                accountPill={accountPill}
+                onSearchPick={handleSearchPick}
+              />
             </SheetContent>
           </Sheet>
         </div>
 
         <aside className="hidden @[56rem]/settings:block">
           <div className="sticky top-4">
-            <SettingsNav brandPill={brandPill} accountPill={accountPill} />
+            <SettingsNav
+              brandPill={brandPill}
+              accountPill={accountPill}
+              onSearchPick={handleSearchPick}
+            />
           </div>
         </aside>
 

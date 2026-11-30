@@ -1,0 +1,77 @@
+import type { SectionKey } from './sections';
+
+/**
+ * What the Settings search can find. Each entry is a label the page renders (a section card's
+ * title or a field's label), so picking it opens the section and scrolls to that same text.
+ * `labelKey`/`descriptionKey` are `settings` messages; a provider's name is not translated.
+ */
+export type SettingsSearchEntry = {
+  section: SectionKey;
+  labelKey?: string;
+  label?: string;
+  descriptionKey?: string;
+};
+
+const PROVIDERS = [
+  'Instagram',
+  'Facebook',
+  'Meta Ads',
+  'TikTok',
+  'LinkedIn',
+  'YouTube',
+  'Google Ads',
+  'Google Analytics',
+  'Pinterest',
+  'Figma',
+  'Slack',
+];
+
+export const SETTINGS_SEARCH_ENTRIES = [
+  { section: 'activation', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
+  { section: 'general', labelKey: 'm_4b1efd53a2', descriptionKey: 'm_6a1ca7f0a2' },
+  { section: 'general', labelKey: 'm_6b4b8b5df0' },
+  { section: 'general', labelKey: 'm_9dc8357635', descriptionKey: 'm_7903c85743' },
+  { section: 'general', labelKey: 'brandTimezoneLabel', descriptionKey: 'brandTimezoneHelp' },
+  { section: 'general', labelKey: 'm_1cb449c112', descriptionKey: 'm_944da61507' },
+  { section: 'general', labelKey: 'm_b1730daf81', descriptionKey: 'm_7343c12bb1' },
+  { section: 'general', labelKey: 'm_9b69a35ab5', descriptionKey: 'm_39c50163d9' },
+  { section: 'general', labelKey: 'm_963a652eae', descriptionKey: 'm_bc3d6d79a9' },
+  { section: 'projects', labelKey: 'm_53e890d5f0', descriptionKey: 'm_62af1136e7' },
+  { section: 'brand-intelligence', labelKey: 'm_3c41409a2e', descriptionKey: 'm_887acf7fca' },
+  { section: 'skills', labelKey: 'm_8d39314955', descriptionKey: 'm_7104f736cb' },
+  { section: 'prompts', labelKey: 'm_f693e7340a', descriptionKey: 'm_78aaf9c185' },
+  { section: 'integrations', labelKey: 'm_b3d2a2c0b3', descriptionKey: 'm_85e84b359e' },
+  { section: 'integrations', labelKey: 'm_ed20ee5ffe', descriptionKey: 'm_3df65c88be' },
+  { section: 'integrations', labelKey: 'm_b0317efbf5', descriptionKey: 'm_c124d3fb89' },
+  { section: 'integrations', labelKey: 'm_600ba8d6dd', descriptionKey: 'm_1042ccfbfd' },
+  { section: 'integrations', labelKey: 'm_7b3ee90365', descriptionKey: 'm_b3fd19e480' },
+  ...PROVIDERS.map((label) => ({ section: 'integrations' as const, label })),
+  { section: 'knowledge', labelKey: 'm_dec1fccaba', descriptionKey: 'm_d4d6eb332b' },
+  { section: 'knowledge', labelKey: 'm_03693dc0e0', descriptionKey: 'm_cb4956899a' },
+  { section: 'billing', labelKey: 'm_1448f8b233', descriptionKey: 'm_051916a367' },
+  { section: 'profile', labelKey: 'm_c1c9cbe699', descriptionKey: 'm_f6ce988030' },
+  { section: 'profile', labelKey: 'm_709a23220f' },
+  { section: 'profile', labelKey: 'sessions_6fa3cbf' },
+  { section: 'connections', labelKey: 'm_0e0a6ba495', descriptionKey: 'm_f385058e96' },
+  { section: 'connections', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
+  { section: 'connections', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
+  { section: 'connections', labelKey: 'm_8f5e8efc6c' },
+  { section: 'activity', labelKey: 'm_f12eb2ef76' },
+  { section: 'brands', labelKey: 'm_4d9e35c63c', descriptionKey: 'm_03080d6fe4' },
+  { section: 'notifications', labelKey: 'm_753a22b2eb', descriptionKey: 'm_014e36fa40' },
+  { section: 'drive', labelKey: 'sectionDrive' },
+] as const satisfies readonly SettingsSearchEntry[];
+
+/** The rendered element whose own text is `label`, searched in document order. */
+export function findSettingsLabel(root: Element, label: string): HTMLElement | null {
+  const wanted = label.trim().toLowerCase();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let prefix: HTMLElement | null = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = (node.textContent ?? '').trim().toLowerCase();
+    if (!text || !node.parentElement) continue;
+    if (text === wanted) return node.parentElement;
+    if (!prefix && text.startsWith(wanted)) prefix = node.parentElement;
+  }
+  return prefix;
+}
