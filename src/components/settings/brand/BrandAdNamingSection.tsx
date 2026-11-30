@@ -46,6 +46,12 @@ export function BrandAdNamingSection({
 
   const cleanedFields = items.map((item) => item.value.trim()).filter((value) => value.length > 0);
   const preview = cleanedFields.join(` ${delimiter} `);
+  // A composite schema keeps one Save, live only once the schema differs from what is stored.
+  const [saved, setSaved] = useState(() => ({
+    delimiter: initial?.delimiter ?? '|',
+    fields: (initial?.fields ?? []).join('\n'),
+  }));
+  const dirty = delimiter.trim() !== saved.delimiter || cleanedFields.join('\n') !== saved.fields;
 
   const updateItem = (id: string, value: string) =>
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, value } : item)));
@@ -86,6 +92,7 @@ export function BrandAdNamingSection({
           delimiter: trimmedDelimiter,
           fields: cleanedFields,
         });
+        setSaved({ delimiter: trimmedDelimiter, fields: cleanedFields.join('\n') });
         show({
           title: tUi('m_2cf3538189'),
           description: tUi('m_fe3420b842'),
@@ -158,7 +165,7 @@ export function BrandAdNamingSection({
       </div>
 
       <div className="flex">
-        <Button type="button" onClick={handleSave} disabled={isPending || !canEdit}>
+        <Button type="button" onClick={handleSave} disabled={isPending || !canEdit || !dirty}>
           {tUi('m_8afb295dc1')}
         </Button>
       </div>

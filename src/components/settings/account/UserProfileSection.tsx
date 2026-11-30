@@ -32,6 +32,7 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
   const [mounted, setMounted] = useState(false);
   const router = useRouter();
   const [displayName, setDisplayName] = useState(name ?? '');
+  const [savedName, setSavedName] = useState(name ?? '');
   const [isSavingName, setIsSavingName] = useState(false);
   const trimmedName = displayName.trim();
 
@@ -67,17 +68,23 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
     }
   };
 
-  const handleSaveName = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!trimmedName || trimmedName === name) return;
+  // The name saves itself on Enter or when the field loses focus.
+  const saveName = async () => {
+    if (isSavingName || trimmedName === savedName) return;
+    if (!trimmedName) {
+      setDisplayName(savedName);
+      return;
+    }
     setIsSavingName(true);
     try {
       const { error } = await supabase.auth.updateUser({ data: { full_name: trimmedName } });
       if (error) throw error;
+      setSavedName(trimmedName);
       await refresh();
       router.refresh();
       show({ title: tUi('displayNameSaved'), variant: 'success' });
     } catch (error) {
+      setDisplayName(savedName);
       show({
         title: tUi('displayNameSaveFailed'),
         description: error instanceof Error ? uiErrorMessage(error) : undefined,
@@ -117,29 +124,27 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
           <span className="text-xs text-muted-foreground">{tUi('m_8437665d25')}</span>
         </div>
       </div>
-      <form onSubmit={handleSaveName} className="flex flex-col gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveName();
+        }}
+        className="flex flex-col gap-2"
+      >
         <label htmlFor="settings-display-name" className="text-sm font-medium">
           {tUi('m_709a23220f')}
         </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            id="settings-display-name"
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            placeholder={initials ?? undefined}
-            autoComplete="name"
-            maxLength={120}
-            className="min-w-[260px] max-w-sm"
-            disabled={!user || isSavingName}
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!user || isSavingName || !trimmedName || trimmedName === name}
-          >
-            {tUi('displayNameSave')}
-          </Button>
-        </div>
+        <Input
+          id="settings-display-name"
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          onBlur={() => void saveName()}
+          placeholder={initials ?? undefined}
+          autoComplete="name"
+          maxLength={120}
+          className="max-w-sm"
+          disabled={!user}
+        />
       </form>
       <LanguageSelector scope="account" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
