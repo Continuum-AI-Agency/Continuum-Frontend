@@ -328,7 +328,11 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
   '/settings': [
     { label: 'Generate Brand Book', href: '/settings?section=brand-book', icon: BookOpen },
     { label: 'Connect Meta', href: '/settings?section=integrations', icon: Plug },
-    { label: 'Manage knowledge base', href: '/settings?section=knowledge', icon: BookOpen },
+    {
+      label: 'Manage knowledge base',
+      href: '/settings?section=brand-intelligence#knowledge',
+      icon: BookOpen,
+    },
   ],
   '/competitor-spy': [
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },

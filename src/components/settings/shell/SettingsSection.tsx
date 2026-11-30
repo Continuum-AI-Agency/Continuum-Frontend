@@ -12,6 +12,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { cn } from '@/lib/utils';
 
 type SettingsSectionProps = {
+  /** Anchor for links that land on this card, as in `?section=skills#prompts`. */
+  id?: string;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
@@ -22,6 +24,7 @@ type SettingsSectionProps = {
 };
 
 export function SettingsSection({
+  id,
   title,
   description,
   action,
@@ -55,14 +58,16 @@ export function SettingsSection({
 
   if (!collapsible) {
     return (
-      <Card className={cn('@container/settings-section', className)}>
+      <Card id={id} className={cn('@container/settings-section scroll-mt-4', className)}>
         {header}
         {content}
       </Card>
     );
   }
   return (
-    <Collapsible render={<Card className={cn('@container/settings-section', className)} />}>
+    <Collapsible
+      render={<Card id={id} className={cn('@container/settings-section scroll-mt-4', className)} />}
+    >
       {header}
       <CollapsibleContent>{content}</CollapsibleContent>
     </Collapsible>

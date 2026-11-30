@@ -623,7 +623,7 @@ function SourcesTab({
     >
       <div className="flex flex-wrap gap-2">
         <Link
-          href="/settings?section=knowledge"
+          href="/settings?section=brand-intelligence#knowledge"
           className={buttonVariants({ variant: 'secondary', size: 'sm' })}
         >
           {tUi('brandDnaManageDocuments')}

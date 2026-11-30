@@ -39,7 +39,7 @@ function getActivationTargets(tUi: ReturnType<typeof useTranslations<'settings'>
       icon: BookOpen,
       title: tUi('m_dec1fccaba'),
       description: tUi('m_86bf540bdc'),
-      href: '/settings?section=knowledge',
+      href: '/settings?section=brand-intelligence#knowledge',
       cta: tUi('m_24e9e92419'),
     },
     {

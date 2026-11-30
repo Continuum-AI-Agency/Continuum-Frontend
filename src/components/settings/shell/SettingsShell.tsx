@@ -75,6 +75,9 @@ export function SettingsShell({
       const target = panel ? findSettingsLabel(panel, pendingLabel) : null;
       if (target) {
         target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        target
+          .closest<HTMLElement>('[data-slot="collapsible-trigger"][aria-expanded="false"]')
+          ?.click();
         setPendingLabel(null);
       } else if (performance.now() - started < 5000) {
         frame = requestAnimationFrame(seek);

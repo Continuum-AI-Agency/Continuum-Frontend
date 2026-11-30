@@ -103,7 +103,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </SettingsSection>
       </>
     );
-  } else if (initialSection === 'general') {
+  } else if (initialSection === 'general' || initialSection === 'members') {
     const repo = createBrandProfileRepository();
     const [brandProfile, members, invites, pulseRecipients] = await Promise.all([
       // The only fetch here that rejects rather than returning empty — deliberately, and
@@ -124,50 +124,54 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     const canEdit = currentUserRole === 'owner' || currentUserRole === 'admin';
     const canDelete = canEdit;
 
-    activeSectionSlot = (
-      <>
-        <SettingsSection title={tUi('m_4b1efd53a2')} description={tUi('m_6a1ca7f0a2')}>
-          <BrandIdentitySection
-            key={activeBrandId}
-            brandName={brandName}
-            logoPath={brandProfile?.logoPath ?? null}
-            profile={brandProfile ?? undefined}
-            canEdit={canEdit}
-            contentLanguage={brandProfile?.contentLanguage ?? null}
-            timezone={brandProfile?.timezone ?? 'UTC'}
-          />
-        </SettingsSection>
-        <SettingsSection title={tUi('m_1cb449c112')} description={tUi('m_944da61507')}>
-          <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
-          <RoleCapabilityLegend />
-        </SettingsSection>
-        <SettingsSection title={tUi('m_b1730daf81')} description={tUi('m_7343c12bb1')}>
-          <BrandPulseSection
-            brandId={activeBrandId}
-            optIn={brandProfile?.emailReportOptIn ?? true}
-            recipients={pulseRecipients}
-            ownerUserId={brandProfile?.createdBy ?? null}
-            canEdit={canEdit}
-          />
-        </SettingsSection>
-        <SettingsSection title={tUi('m_9b69a35ab5')} description={tUi('m_39c50163d9')}>
-          <BrandInvitesSection invites={invites} canEdit={canEdit} />
-        </SettingsSection>
-        {canDelete ? (
-          <SettingsSection
-            collapsible
-            title={tUi('m_963a652eae')}
-            description={tUi('m_bc3d6d79a9')}
-          >
-            <BrandDangerZone
-              brandName={brandName}
-              hasProfile={Boolean(brandProfile)}
-              canDelete={canDelete}
+    activeSectionSlot =
+      initialSection === 'members' ? (
+        <>
+          <SettingsSection title={tUi('m_1cb449c112')} description={tUi('m_944da61507')}>
+            <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
+            <RoleCapabilityLegend />
+          </SettingsSection>
+          <SettingsSection title={tUi('m_b1730daf81')} description={tUi('m_7343c12bb1')}>
+            <BrandPulseSection
+              brandId={activeBrandId}
+              optIn={brandProfile?.emailReportOptIn ?? true}
+              recipients={pulseRecipients}
+              ownerUserId={brandProfile?.createdBy ?? null}
+              canEdit={canEdit}
             />
           </SettingsSection>
-        ) : null}
-      </>
-    );
+          <SettingsSection title={tUi('m_9b69a35ab5')} description={tUi('m_39c50163d9')}>
+            <BrandInvitesSection invites={invites} canEdit={canEdit} />
+          </SettingsSection>
+        </>
+      ) : (
+        <>
+          <SettingsSection title={tUi('m_4b1efd53a2')} description={tUi('m_6a1ca7f0a2')}>
+            <BrandIdentitySection
+              key={activeBrandId}
+              brandName={brandName}
+              logoPath={brandProfile?.logoPath ?? null}
+              profile={brandProfile ?? undefined}
+              canEdit={canEdit}
+              contentLanguage={brandProfile?.contentLanguage ?? null}
+              timezone={brandProfile?.timezone ?? 'UTC'}
+            />
+          </SettingsSection>
+          {canDelete ? (
+            <SettingsSection
+              collapsible
+              title={tUi('m_963a652eae')}
+              description={tUi('m_bc3d6d79a9')}
+            >
+              <BrandDangerZone
+                brandName={brandName}
+                hasProfile={Boolean(brandProfile)}
+                canDelete={canDelete}
+              />
+            </SettingsSection>
+          ) : null}
+        </>
+      );
   } else if (initialSection === 'projects') {
     activeSectionSlot = (
       <>
@@ -182,21 +186,17 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('m_8d39314955')} description={tUi('m_7104f736cb')}>
           <SkillsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
-      </>
-    );
-  } else if (initialSection === 'prompts') {
-    activeSectionSlot = (
-      <>
-        <SettingsSection title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
+        <SettingsSection id="prompts" title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
           <PromptsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
       </>
     );
   } else if (initialSection === 'brand-intelligence') {
-    const [brandBook, brandIntelligence, members] = await Promise.all([
+    const [brandBook, brandIntelligence, members, documents] = await Promise.all([
       fetchBrandBook(activeBrandId),
       fetchBrandIntelligenceOverview(activeBrandId),
       createBrandProfileRepository().fetchMembers(activeBrandId),
+      fetchBrandDocuments(activeBrandId),
     ]);
     const memberRole =
       members.find((m) => m.id === user?.id || m.email === user?.email)?.role ?? null;
@@ -255,6 +255,17 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               <DesignSystemSection brandId={activeBrandId} />
             </div>
           ) : null}
+        </SettingsSection>
+        <SettingsSection
+          id="knowledge"
+          title={tUi('m_dec1fccaba')}
+          description={tUi('m_d4d6eb332b')}
+          action={<RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />}
+        >
+          <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
+        </SettingsSection>
+        <SettingsSection title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
+          <BrandGuidelineSection brandId={activeBrandId} />
         </SettingsSection>
       </>
     );
@@ -316,23 +327,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </SettingsSection>
       </>
     );
-  } else if (initialSection === 'knowledge') {
-    const documents = await fetchBrandDocuments(activeBrandId);
-
-    activeSectionSlot = (
-      <>
-        <SettingsSection
-          title={tUi('m_dec1fccaba')}
-          description={tUi('m_d4d6eb332b')}
-          action={<RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />}
-        >
-          <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
-        </SettingsSection>
-        <SettingsSection title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
-          <BrandGuidelineSection brandId={activeBrandId} />
-        </SettingsSection>
-      </>
-    );
   } else if (initialSection === 'billing') {
     activeSectionSlot = (
       <>
@@ -355,6 +349,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </SettingsSection>
         <SettingsSection title={tUi('sessions_6fa3cbf')}>
           <SignOutEverywhereSection impersonating={impersonating} />
+        </SettingsSection>
+        <SettingsSection title={tUi('m_753a22b2eb')} description={tUi('m_014e36fa40')}>
+          <NotificationPreferences />
         </SettingsSection>
       </>
     );
@@ -395,30 +392,23 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           <McpConnectionsSection />
         </SettingsSection>
+        <SettingsSection
+          collapsible
+          id="activity"
+          title={tUi('m_f12eb2ef76')}
+          description={
+            <>
+              {tUi('m_25eb052cce')} <GlossaryTooltip termKey="mcp">MCP</GlossaryTooltip>
+              {tUi('m_5281630551')}
+            </>
+          }
+        >
+          <McpActivityTable />
+        </SettingsSection>
       </>
     );
   } else if (initialSection === 'drive') {
     activeSectionSlot = <DriveSettings email={userEmail} />;
-  } else if (initialSection === 'notifications') {
-    activeSectionSlot = (
-      <SettingsSection title={tUi('m_753a22b2eb')} description={tUi('m_014e36fa40')}>
-        <NotificationPreferences />
-      </SettingsSection>
-    );
-  } else if (initialSection === 'activity') {
-    activeSectionSlot = (
-      <SettingsSection
-        title={tUi('m_f12eb2ef76')}
-        description={
-          <>
-            {tUi('m_25eb052cce')} <GlossaryTooltip termKey="mcp">MCP</GlossaryTooltip>
-            {tUi('m_5281630551')}
-          </>
-        }
-      >
-        <McpActivityTable />
-      </SettingsSection>
-    );
   } else {
     activeSectionSlot = (
       <SettingsSection title={tUi('m_4d9e35c63c')} description={tUi('m_03080d6fe4')}>
