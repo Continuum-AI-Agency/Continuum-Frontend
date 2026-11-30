@@ -978,6 +978,7 @@
   "inviteEmailed": "E-mail enviado",
   "inviteNoSend": "Nenhum envio registrado",
   "sectionActivation": "Ativação",
+  "membersReadOnly": "Apenas proprietários ou administradores da marca podem gerenciar membros, convites e Pulse.",
   "sectionMembers": "Membros",
   "sectionGeneral": "Geral",
   "sectionProjects": "Projetos",

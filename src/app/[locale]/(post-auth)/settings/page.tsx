@@ -41,6 +41,7 @@ import { SettingsSection } from '@/components/settings/shell/SettingsSection';
 import { SettingsShell } from '@/components/settings/shell/SettingsShell';
 import { resolveSection } from '@/components/settings/shell/sections';
 import { GlossaryTooltip } from '@/components/shared/glossary';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { isImpersonationMarked } from '@/lib/auth/impersonation';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandAdNamingSchema } from '@/lib/brands/adNaming';
@@ -127,6 +128,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     activeSectionSlot =
       initialSection === 'members' ? (
         <>
+          {canEdit ? null : (
+            <Alert className="border-warning/30 bg-warning/10">
+              <AlertDescription className="text-warning">{tUi('membersReadOnly')}</AlertDescription>
+            </Alert>
+          )}
           <SettingsSection title={tUi('m_1cb449c112')} description={tUi('m_944da61507')}>
             <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
             <RoleCapabilityLegend />
@@ -257,6 +263,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           ) : null}
         </SettingsSection>
         <SettingsSection
+          collapsible
           id="knowledge"
           title={tUi('m_dec1fccaba')}
           description={tUi('m_d4d6eb332b')}
@@ -264,7 +271,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
         </SettingsSection>
-        <SettingsSection title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
+        <SettingsSection collapsible title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
           <BrandGuidelineSection brandId={activeBrandId} />
         </SettingsSection>
       </>

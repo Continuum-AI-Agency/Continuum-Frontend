@@ -37,6 +37,13 @@ export function SettingsShell({
 
   useEffect(() => {
     setSection(activeSection);
+    // A link to a folded card, as in `?section=brand-intelligence#knowledge`, opens it.
+    const card = window.location.hash
+      ? document.getElementById(window.location.hash.slice(1))
+      : null;
+    card
+      ?.querySelector<HTMLElement>('[data-slot="collapsible-trigger"][aria-expanded="false"]')
+      ?.click();
   }, [activeSection]);
 
   const handleChange = useCallback(

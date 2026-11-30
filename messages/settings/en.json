@@ -978,6 +978,7 @@
   "inviteEmailed": "Emailed",
   "inviteNoSend": "No send recorded",
   "sectionActivation": "Activation",
+  "membersReadOnly": "Only brand owners or admins can manage members, invitations and Pulse.",
   "sectionMembers": "Members",
   "sectionGeneral": "General",
   "sectionProjects": "Projects",
