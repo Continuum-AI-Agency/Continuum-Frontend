@@ -216,11 +216,7 @@ function PanelRow({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function PanelRowTitle({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h3>
-  );
+  return <h3 className="text-xs font-semibold text-muted-foreground">{children}</h3>;
 }
 
 const HIGHLIGHT_MS = 2_400;

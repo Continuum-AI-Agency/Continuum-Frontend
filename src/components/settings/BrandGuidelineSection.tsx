@@ -111,9 +111,7 @@ export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionPr
 function GuidelineCard({ heading, body }: { heading: string; body: string }) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-3">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {heading}
-      </div>
+      <div className="text-xs font-medium text-muted-foreground">{heading}</div>
       <p className="mt-1 text-sm text-foreground whitespace-pre-line line-clamp-6">{body}</p>
     </div>
   );

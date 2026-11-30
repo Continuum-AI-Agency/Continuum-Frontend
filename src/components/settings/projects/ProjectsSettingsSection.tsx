@@ -202,9 +202,7 @@ function ProjectRows({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {heading}
-      </p>
+      <p className="px-0.5 text-xs font-medium text-muted-foreground">{heading}</p>
       {projects.length === 0 ? (
         <p className="px-0.5 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (

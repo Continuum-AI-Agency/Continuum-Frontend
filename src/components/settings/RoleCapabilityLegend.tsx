@@ -51,9 +51,7 @@ export function RoleCapabilityLegend() {
     <TooltipProvider delay={150}>
       <div className="rounded-lg border border-border/60 bg-card/20 p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {tUi('m_679a25426e')}
-          </h3>
+          <h3 className="text-xs font-semibold text-muted-foreground">{tUi('m_679a25426e')}</h3>
           <Link
             href="/settings?section=activity"
             className="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
