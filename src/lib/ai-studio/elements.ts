@@ -311,6 +311,12 @@ export const signedAssetUrlQueryKey = (brandId: string | undefined, assetId: str
   assetId,
 ];
 
+export class AssetSignError extends Error {
+  constructor(readonly status: number) {
+    super(`Failed to sign asset: ${status}`);
+  }
+}
+
 export async function signLibraryAsset(
   brandId: string,
   assetId: string,
@@ -321,10 +327,27 @@ export async function signLibraryAsset(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ brandId, assetId, ...(versionId ? { versionId } : {}) }),
   });
-  if (!response.ok) throw new Error(`Failed to sign asset: ${response.status}`);
+  if (!response.ok) throw new AssetSignError(response.status);
   const data = (await response.json()) as { signedUrl?: string };
   if (!data.signedUrl) throw new Error('Failed to sign asset');
   return data.signedUrl;
+}
+
+/**
+ * A preview's URL, or null when the asset's file is gone (404). The null is cached like a URL,
+ * so a card with a missing file keeps its placeholder instead of asking again on every mount;
+ * an errored query would be re-run each time. Other failures still throw.
+ */
+export async function signLibraryAssetPreview(
+  brandId: string,
+  assetId: string,
+): Promise<string | null> {
+  try {
+    return await signLibraryAsset(brandId, assetId);
+  } catch (error) {
+    if (error instanceof AssetSignError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export function useSignedAssetUrls(
@@ -335,7 +358,7 @@ export function useSignedAssetUrls(
   const results = useQueries({
     queries: unique.map((assetId) => ({
       queryKey: signedAssetUrlQueryKey(brandId, assetId),
-      queryFn: () => signLibraryAsset(brandId as string, assetId),
+      queryFn: () => signLibraryAssetPreview(brandId as string, assetId),
       enabled: Boolean(brandId),
       staleTime: 30 * 60_000,
       retry: false,
@@ -344,7 +367,7 @@ export function useSignedAssetUrls(
 
   const urls: Record<string, string | undefined> = {};
   unique.forEach((assetId, index) => {
-    urls[assetId] = results[index]?.data;
+    urls[assetId] = results[index]?.data ?? undefined;
   });
   return urls;
 }

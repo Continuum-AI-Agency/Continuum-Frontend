@@ -145,30 +145,108 @@ async function mintGcsSignedUrl(
 }
 
 /**
- * `download` names the saved file; a GCS URL has to be signed with it. `version` is the row's
- * `updated_at`, so a poster replaced at the same path gets a new URL rather than the reused one.
+ * The key as storage holds it. A leading slash or the bucket name repeated in front of the key
+ * makes storage look for an object that is not there. Never URL-decoded: a stored key can hold a
+ * literal `%`, and decoding it would point at a different object.
  */
+export function normaliseStoragePath(path: string, bucket: string): string {
+  const key = path.replace(/^\/+/, '');
+  return key.startsWith(`${bucket}/`) ? key.slice(bucket.length + 1) : key;
+}
+
+export type SignFailure = 'not_found' | 'forbidden' | 'other';
+export type SignResult = { url: string } | { failure: SignFailure };
+
+/**
+ * Storage answers a missing object with HTTP 400 and `statusCode: '404'`. An object the
+ * caller's storage RLS hides reads the same way, so `not_found` means "not visible to this
+ * caller", which is still a placeholder for the UI.
+ */
+export function classifyStorageError(error: unknown): SignFailure {
+  const { status, statusCode, message } = (error ?? {}) as {
+    status?: unknown;
+    statusCode?: unknown;
+    message?: unknown;
+  };
+  const code = String(statusCode ?? status ?? '');
+  const text = typeof message === 'string' ? message : '';
+  if (code === '404' || /not found|does not exist/i.test(text)) return 'not_found';
+  if (
+    code === '401' ||
+    code === '403' ||
+    /row-level security|unauthori[sz]ed|forbidden|denied/i.test(text)
+  )
+    return 'forbidden';
+  return 'other';
+}
+
+// The same missing object is asked for on every page load, so it warns once an hour per person.
+// ponytail: per-instance memo, capped like the URL memo; a shared store if instances multiply it.
+const NOT_FOUND_WARN_MS = 60 * 60 * 1000;
+const NOT_FOUND_WARN_LIMIT = 5_000;
+const warnedNotFound = new Map<string, number>();
+
+function warnNotFoundOncePerHour(userId: string | undefined, bucket: string, storagePath: string) {
+  const key = `${userId ?? ''}\n${bucket}\n${storagePath}`;
+  const last = warnedNotFound.get(key);
+  if (last !== undefined && Date.now() - last < NOT_FOUND_WARN_MS) return;
+  warnedNotFound.delete(key);
+  warnedNotFound.set(key, Date.now());
+  if (warnedNotFound.size > NOT_FOUND_WARN_LIMIT)
+    warnedNotFound.delete(warnedNotFound.keys().next().value as string);
+  console.warn('[media/signed-urls] Object not found', { bucket, storagePath });
+}
+
+/**
+ * One object signed, or why not. `download` names the saved file; a GCS URL has to be signed
+ * with it. `version` is the row's `updated_at`, so a poster replaced at the same path gets a new
+ * URL rather than the reused one.
+ */
+export async function signStorageObject(
+  storagePath: string,
+  bucket: string,
+  download?: string,
+  version?: string | null,
+): Promise<SignResult> {
+  const client = await createSupabaseServerClient();
+  if (isGcsPointer(bucket)) {
+    const url = await mintGcsSignedUrl(client, storagePath, bucket, download);
+    return url ? { url } : { failure: 'other' };
+  }
+  const path = normaliseStoragePath(storagePath, bucket);
+  const userId = (await claimsIdentityOf(client))?.id;
+  const key = reuseKey(userId, { path, bucket, version });
+  const reused = key ? reusableSignedUrl(key) : undefined;
+  if (reused) return { url: reused };
+  const { data, error } = await client.storage
+    .from(bucket)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) {
+    const failure = error ? classifyStorageError(error) : 'other';
+    if (failure === 'not_found') warnNotFoundOncePerHour(userId, bucket, path);
+    else
+      console.error('[media/signed-urls] Failed to sign URL', {
+        bucket,
+        storagePath,
+        failure,
+        error,
+      });
+    return { failure };
+  }
+  const url = toBrowserReachableStorageUrl(data.signedUrl, process.env.NEXT_PUBLIC_SUPABASE_URL);
+  if (key) rememberSignedUrl(key, url, SIGNED_URL_TTL_SECONDS);
+  return { url };
+}
+
+/** signStorageObject for callers that only need the URL. */
 export async function mintSignedUrl(
   storagePath: string,
   bucket: string,
   download?: string,
   version?: string | null,
 ): Promise<string | null> {
-  const client = await createSupabaseServerClient();
-  if (isGcsPointer(bucket)) return mintGcsSignedUrl(client, storagePath, bucket, download);
-  const key = reuseKey((await claimsIdentityOf(client))?.id, { path: storagePath, bucket, version });
-  const reused = key ? reusableSignedUrl(key) : undefined;
-  if (reused) return reused;
-  const { data, error } = await client.storage
-    .from(bucket)
-    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-  if (error || !data?.signedUrl) {
-    console.error('[media/signed-urls] Failed to sign URL', { bucket, storagePath, error });
-    return null;
-  }
-  const url = toBrowserReachableStorageUrl(data.signedUrl, process.env.NEXT_PUBLIC_SUPABASE_URL);
-  if (key) rememberSignedUrl(key, url, SIGNED_URL_TTL_SECONDS);
-  return url;
+  const result = await signStorageObject(storagePath, bucket, download, version);
+  return 'url' in result ? result.url : null;
 }
 
 // Signs a batch of paths that may span multiple buckets. Returns a Map keyed by
@@ -207,21 +285,25 @@ export async function mintSignedUrls(items: SignablePath[]): Promise<Map<string,
       }
       return;
     }
+    // Signed under the normalised key, handed back under the caller's own path.
+    const callerPath = new Map(paths.map((path) => [normaliseStoragePath(path, bucket), path]));
     const { data, error } = await client.storage
       .from(bucket)
-      .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+      .createSignedUrls([...callerPath.keys()], SIGNED_URL_TTL_SECONDS);
     if (error || !data) {
       console.error('[media/signed-urls] Batch sign failed', { bucket, error });
       return;
     }
+    // A missing object comes back as its own entry with no URL; it is skipped, the rest sign.
     for (const item of data) {
-      if (item.signedUrl && item.path) {
+      const path = item.path ? callerPath.get(item.path) : undefined;
+      if (item.signedUrl && path) {
         const url = toBrowserReachableStorageUrl(
           item.signedUrl,
           process.env.NEXT_PUBLIC_SUPABASE_URL,
         );
-        map.set(item.path, url);
-        const key = pending.get(item.path);
+        map.set(path, url);
+        const key = pending.get(path);
         if (key) rememberSignedUrl(key, url, SIGNED_URL_TTL_SECONDS);
       }
     }
@@ -242,7 +324,7 @@ export async function mintSignedUrls(items: SignablePath[]): Promise<Map<string,
       }
       const { data, error } = await client.storage
         .from(bucket)
-        .createSignedUrl(path, SIGNED_URL_TTL_SECONDS, {
+        .createSignedUrl(normaliseStoragePath(path, bucket), SIGNED_URL_TTL_SECONDS, {
           transform: {
             width: item.edge ?? CANVAS_MEDIA_PREVIEW_MAX_EDGE,
             height: item.edge ?? CANVAS_MEDIA_PREVIEW_MAX_EDGE,
@@ -250,7 +332,10 @@ export async function mintSignedUrls(items: SignablePath[]): Promise<Map<string,
           },
         });
       if (error || !data?.signedUrl) return;
-      const url = toBrowserReachableStorageUrl(data.signedUrl, process.env.NEXT_PUBLIC_SUPABASE_URL);
+      const url = toBrowserReachableStorageUrl(
+        data.signedUrl,
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+      );
       map.set(displayDerivativeKey(path), url);
       if (key) rememberSignedUrl(key, url, SIGNED_URL_TTL_SECONDS);
     });
