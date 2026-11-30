@@ -2523,5 +2523,8 @@
   "could_not_save_the_technique_try_again_cd3ad75": "Não foi possível salvar a técnica. Tente novamente.",
   "apply_response_payload_is_invalid_0f89180": "A resposta da aplicação é inválida.",
   "unable_to_apply_output_to_planner_c6f8a69": "Não foi possível aplicar o resultado ao Planejador.",
-  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — este nó executa um único modelo."
+  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — este nó executa um único modelo.",
+  "renderStepPrepareFailed": "Não foi possível carregar os clipes e o áudio desta renderização. {reason}",
+  "renderStepRenderFailed": "A renderização parou neste navegador. {reason}",
+  "renderStepTimedOut": "Sem resposta após uma nova tentativa automática."
 }

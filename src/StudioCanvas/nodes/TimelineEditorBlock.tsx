@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Library,
   Play,
+  RotateCcw,
   SquarePen,
   Trash2,
   Video,
@@ -607,6 +608,20 @@ export function TimelineEditorBlock({
                       data-testid="studio-timeline-render-error"
                     >
                       {workflowNodeError(data, translateUi)}
+                      {!data.videoProjectId && !renderDisabled ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="nodrag mt-1.5 h-6 text-2xs"
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void render();
+                          }}
+                        >
+                          <RotateCcw data-icon="inline-start" /> {translateUi('retry_942087cc')}
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
 
