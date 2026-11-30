@@ -22,11 +22,12 @@ import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
 import { loadProdSupabaseEnv } from './support/prodEnv';
 
-const RUBRIC = 'v1';
+const RUBRIC = 'v2';
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const SECTIONS = [
   'activation',
   'general',
+  'members',
   'projects',
   'brand-intelligence',
   'skills',
@@ -48,15 +49,34 @@ const VIEWPORTS = {
   phone: { width: 390, height: 844 },
 } as const;
 const ROLES = { admin: 'en', viewer: 'es' } as const;
-// Find-the-setting tasks: the control's label must be on screen within one scroll of opening
-// its section at 1440×900, as an admin.
-const FIND_TASKS = [
-  { id: 'find-timezone', section: 'general', key: 'brandTimezoneLabel' },
-  { id: 'find-content-language', section: 'general', key: 'm_9dc8357635' },
-  { id: 'find-invite', section: 'general', key: 'm_9b69a35ab5' },
-  { id: 'find-pulse', section: 'general', key: 'm_b1730daf81' },
-  { id: 'find-instagram', section: 'integrations', text: 'Instagram' },
-  { id: 'find-top-up', section: 'billing', key: 'm_41bf14bea2' },
+// Search tasks (v2): from Settings, type a plain query into the Settings search and press Enter.
+// Passes when the target label is on screen within 15 s. A build with no search scores 0. Each
+// runs as the admin in English and the viewer in Spanish, at 1440x900.
+const SEARCH_TASKS = [
+  {
+    id: 'search-timezone',
+    section: 'general',
+    key: 'brandTimezoneLabel',
+    en: 'time zone',
+    es: 'zona horaria',
+  },
+  {
+    id: 'search-content-language',
+    section: 'general',
+    key: 'm_9dc8357635',
+    en: 'language',
+    es: 'idioma',
+  },
+  { id: 'search-invite', section: 'members', key: 'm_9b69a35ab5', en: 'invite', es: 'invitar' },
+  { id: 'search-pulse', section: 'members', key: 'm_b1730daf81', en: 'pulse', es: 'pulse' },
+  {
+    id: 'search-instagram',
+    section: 'integrations',
+    text: 'Instagram',
+    en: 'instagram',
+    es: 'instagram',
+  },
+  { id: 'search-credits', section: 'billing', key: 'm_1448f8b233', en: 'credits', es: 'créditos' },
 ] as const;
 
 type Claims = Record<string, boolean | null>;
@@ -166,6 +186,7 @@ async function teardown() {
 function measure(input: {
   viewport: 'desktop' | 'phone';
   role: 'admin' | 'viewer';
+  loadedHeight: number;
   englishOnly: string[];
   readOnlyNotice: string[];
 }): { claims: Claims; evidence: Record<string, unknown> } | { infra: string } {
@@ -227,7 +248,7 @@ function measure(input: {
   });
 
   const controls = all.filter((el) => el.matches(CONTROL));
-  const height = root.scrollHeight;
+  const height = input.loadedHeight;
 
   const saveWords = /^(save|guardar|salvar)\b/i;
   const enabledSaves = controls.filter(
@@ -410,7 +431,21 @@ try {
         try {
           await page.goto(`${base}/settings?section=${section}`, { waitUntil: 'domcontentloaded' });
           await settle(page);
+          const loadedHeight = await page.evaluate(
+            () => document.querySelector('[role="tabpanel"]')?.scrollHeight ?? 0,
+          );
+          const closed = page.locator(
+            '[role="tabpanel"] [data-slot="collapsible-trigger"][aria-expanded="false"], [role="tabpanel"] [data-slot="accordion-trigger"][aria-expanded="false"]',
+          );
+          for (let opened = 0; opened < 40 && (await closed.count()) > 0; opened += 1) {
+            await closed
+              .first()
+              .click({ timeout: 2_000 })
+              .catch(() => undefined);
+          }
+          await page.waitForTimeout(400);
           const measured = await page.evaluate(measure, {
+            loadedHeight,
             viewport,
             role,
             englishOnly,
@@ -424,35 +459,57 @@ try {
           details[caseId] = measured;
           if (shots)
             await page.screenshot({ path: path.join(shots, `${caseId}.png`), fullPage: false });
-          if (viewport === 'desktop' && role === 'admin') {
-            for (const task of FIND_TASKS.filter((entry) => entry.section === section)) {
-              const label = 'key' in task ? settingsEn[task.key] : task.text;
-              const top = await page.evaluate((text) => {
-                const root = document.querySelector('[role="tabpanel"]');
-                const walker = document.createTreeWalker(
-                  root ?? document.body,
-                  NodeFilter.SHOW_TEXT,
-                );
-                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-                  if ((node.textContent ?? '').trim().startsWith(text) && node.parentElement) {
-                    const scrollRoot =
-                      root?.closest('.overflow-y-auto') ?? document.scrollingElement;
-                    return (
-                      node.parentElement.getBoundingClientRect().top + (scrollRoot?.scrollTop ?? 0)
-                    );
-                  }
-                }
-                return null;
-              }, label);
-              const found = top !== null && top < VIEWPORTS.desktop.height * 2;
-              results[task.id] = found ? 1 : 0;
-              details[task.id] = { label, top };
-            }
-          }
         } catch (error) {
           notes.push(
             `${caseId}: infra (${error instanceof Error ? error.message.split('\n')[0] : error}), excluded`,
           );
+        }
+      }
+      if (viewport === 'desktop') {
+        for (const task of SEARCH_TASKS) {
+          const caseId = `${task.id}@${role}`;
+          const messages = role === 'admin' ? settingsEn : settingsEs;
+          const label = 'key' in task ? messages[task.key] : task.text;
+          try {
+            await page.goto(`${base}/settings`, { waitUntil: 'domcontentloaded' });
+            await settle(page);
+            const input = page.locator('[data-settings-search] input').first();
+            if ((await input.count()) === 0) {
+              results[caseId] = 0;
+              details[caseId] = { label, found: false, reason: 'no settings search' };
+              continue;
+            }
+            await input.fill(task[ROLES[role]]);
+            await input.press('Enter');
+            const found = await page
+              .waitForFunction(
+                (text) => {
+                  const panel = document.querySelector('[role="tabpanel"]');
+                  if (!panel) return false;
+                  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+                  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    if (
+                      !(node.textContent ?? '').trim().toLowerCase().startsWith(text.toLowerCase())
+                    )
+                      continue;
+                    const rect = node.parentElement?.getBoundingClientRect();
+                    if (rect && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight)
+                      return true;
+                  }
+                  return false;
+                },
+                label,
+                { timeout: 15_000 },
+              )
+              .then(() => true)
+              .catch(() => false);
+            results[caseId] = found ? 1 : 0;
+            details[caseId] = { label, query: task[ROLES[role]], found };
+          } catch (error) {
+            notes.push(
+              `${caseId}: infra (${error instanceof Error ? error.message.split('\n')[0] : error}), excluded`,
+            );
+          }
         }
       }
       await context.close();
@@ -464,7 +521,7 @@ try {
 }
 
 const sectionOf = (caseId: string) =>
-  FIND_TASKS.find((task) => task.id === caseId)?.section ?? caseId.split('@')[0];
+  SEARCH_TASKS.find((task) => caseId.startsWith(`${task.id}@`))?.section ?? caseId.split('@')[0];
 const previous = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : null;
 const scoreFile = previous?.rubric === RUBRIC ? previous : { rubric: RUBRIC, train: {}, test: {} };
 for (const [caseId, value] of Object.entries(results)) {
