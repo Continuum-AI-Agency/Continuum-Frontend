@@ -99,13 +99,13 @@ export default function TermsPage() {
               <li>{uiText('develop_new_products_and_services_f74d894')}</li>
             </ul>
             <p className="leading-relaxed mb-6">
-              {uiText('aggregated_or_de_identified_means_data_combi_767fa3b')}
+              {uiText('aggregated_or_de_identified_means_data_combi_870f1b2')}
             </p>
             <p className="leading-relaxed mb-6">
               {uiText('data_we_receive_from_third_party_accounts_you_7763220')}
             </p>
             <p className="leading-relaxed mb-6">
-              {uiText('we_will_not_sell_your_content_we_will_not_dis_388c061')}
+              {uiText('we_will_not_disclose_your_content_in_a_form_t_b0e7893')}
             </p>
             <p className="leading-relaxed mb-6">
               {uiText('we_own_all_rights_in_aggregated_or_de_identif_836bce3')}
