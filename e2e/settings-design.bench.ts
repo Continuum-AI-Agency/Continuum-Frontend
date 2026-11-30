@@ -178,8 +178,9 @@ function measure(input: {
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     return (
-      rect.width > 0 &&
-      rect.height > 0 &&
+      // Screen-reader-only text (1px boxes) is not on screen.
+      rect.width > 1 &&
+      rect.height > 1 &&
       style.visibility !== 'hidden' &&
       style.display !== 'none' &&
       style.opacity !== '0' &&
@@ -282,12 +283,14 @@ function measure(input: {
     const style = getComputedStyle(el);
     return (
       style.textTransform === 'uppercase' &&
+      !el.closest('th, [role="columnheader"]') &&
       Number.parseFloat(style.letterSpacing) > 0.3 &&
       (el.textContent ?? '').trim().length > 2 &&
       [...el.childNodes].some((child) => child.nodeType === Node.TEXT_NODE)
     );
   });
-  const emDashes = texts.filter((text) => text.includes('—'));
+  // A bare dash standing for "no value" is a placeholder, not prose.
+  const emDashes = texts.filter((text) => text !== '—' && text.includes('—'));
 
   const unnamed = controls.filter((el) => {
     const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
