@@ -1,10 +1,11 @@
 'use client';
 
 import type { Skill } from '@continuum/contracts';
-import { Archive, Lock, Pencil, Plus } from 'lucide-react';
+import { Archive, ChevronRight, Lock, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Item } from '@/components/ui/item';
 
 type Props = {
@@ -119,31 +120,42 @@ export function SkillList({
       </div>
 
       {templates.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <SectionLabel>{uiText('library_dc20b3d')}</SectionLabel>
-          {templates.map((skill) => (
-            <Item
-              key={skill.id}
-              render={<button type="button" onClick={() => onEditAction(skill)} />}
-              variant="outline"
-              size="xs"
-              className="flex-nowrap items-start justify-between border-dashed text-left"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">{skill.name}</span>
-                  <SurfaceBadge surface={skill.surface} />
-                </span>
-                {skill.description && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {skill.description}
+        // The library is long and read-only, so it starts folded under its count.
+        <Collapsible className="flex flex-col gap-1.5">
+          <CollapsibleTrigger className="group/library flex items-center gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRight
+              aria-hidden
+              className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/library:rotate-90"
+            />
+            <span className="text-xs font-medium text-muted-foreground">
+              {uiText('library_dc20b3d')} ({templates.length})
+            </span>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-1.5">
+            {templates.map((skill) => (
+              <Item
+                key={skill.id}
+                render={<button type="button" onClick={() => onEditAction(skill)} />}
+                variant="outline"
+                size="xs"
+                className="flex-nowrap items-start justify-between border-dashed text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-medium">{skill.name}</span>
+                    <SurfaceBadge surface={skill.surface} />
                   </span>
-                )}
-              </span>
-              <Lock className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/70" />
-            </Item>
-          ))}
-        </div>
+                  {skill.description && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {skill.description}
+                    </span>
+                  )}
+                </span>
+                <Lock className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/70" />
+              </Item>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </div>
   );

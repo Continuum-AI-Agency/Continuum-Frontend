@@ -154,7 +154,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           <BrandInvitesSection invites={invites} canEdit={canEdit} />
         </SettingsSection>
         {canDelete ? (
-          <SettingsSection title={tUi('m_963a652eae')} description={tUi('m_bc3d6d79a9')}>
+          <SettingsSection
+            collapsible
+            title={tUi('m_963a652eae')}
+            description={tUi('m_bc3d6d79a9')}
+          >
             <BrandDangerZone
               brandName={brandName}
               hasProfile={Boolean(brandProfile)}
@@ -282,17 +286,17 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             currentUserId={user?.id ?? ''}
           />
         </SettingsSection>
-        <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
+        <SettingsSection collapsible title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
           <BrandGrantsSection brandProfileId={activeBrandId} />
         </SettingsSection>
-        <SettingsSection title={tUi('m_b0317efbf5')} description={tUi('m_c124d3fb89')}>
+        <SettingsSection collapsible title={tUi('m_b0317efbf5')} description={tUi('m_c124d3fb89')}>
           <BrandSlackWorkspacesSection
             key={activeBrandId}
             brandId={activeBrandId}
             canManage={namingRole === 'owner' || namingRole === 'admin'}
           />
         </SettingsSection>
-        <SettingsSection title={tUi('m_600ba8d6dd')} description={tUi('m_1042ccfbfd')}>
+        <SettingsSection collapsible title={tUi('m_600ba8d6dd')} description={tUi('m_1042ccfbfd')}>
           {/* Operator-gated, unlike connecting a workspace above — an operator runs the
               day-to-day delivery without owning the install. */}
           <BrandSlackRoomsSection
@@ -301,7 +305,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             canManage={canManageSlackRooms}
           />
         </SettingsSection>
-        <SettingsSection title={tUi('m_7b3ee90365')} description={tUi('m_b3fd19e480')}>
+        <SettingsSection collapsible title={tUi('m_7b3ee90365')} description={tUi('m_b3fd19e480')}>
           <BrandAdNamingSection
             key={activeBrandId}
             brandId={activeBrandId}
@@ -373,13 +377,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           />
         </SettingsSection>
         {user?.id ? <MyConnectionsSharingSection userId={user.id} /> : null}
-        <SettingsSection title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
+        <SettingsSection collapsible title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
           <ChatConnectionsSection brandId={activeBrandId} brandName={defaultBrandName} />
         </SettingsSection>
-        <SettingsSection title={tUi('m_fc3d3059eb')} description={tUi('m_5723bb19c6')}>
+        <SettingsSection collapsible title={tUi('m_fc3d3059eb')} description={tUi('m_5723bb19c6')}>
           <OptimizerNotificationsSection brandId={activeBrandId} brandName={defaultBrandName} />
         </SettingsSection>
         <SettingsSection
+          collapsible
           title={tUi('m_8f5e8efc6c')}
           description={
             <>
