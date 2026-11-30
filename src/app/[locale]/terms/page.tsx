@@ -96,19 +96,20 @@ export default function TermsPage() {
               <li>{uiText('operate_maintain_secure_and_support_the_servi_cb647fb')}</li>
               <li>{uiText('analyze_usage_performance_and_reliability_8559353')}</li>
               <li>{uiText('build_train_test_and_improve_our_products_fea_6dbb3eb')}</li>
-              <li>{uiText('develop_new_products_and_services_f74d894')}</li>
+              <li>{uiText('develop_new_products_and_services_1a169e7')}</li>
+              <li>{uiText('use_it_in_packaged_data_products_231c441')}</li>
             </ul>
             <p className="leading-relaxed mb-6">
-              {uiText('aggregated_or_de_identified_means_data_combi_767fa3b')}
+              {uiText('aggregated_or_de_identified_means_data_combi_870f1b2')}
             </p>
             <p className="leading-relaxed mb-6">
               {uiText('data_we_receive_from_third_party_accounts_you_7763220')}
             </p>
             <p className="leading-relaxed mb-6">
-              {uiText('we_will_not_sell_your_content_we_will_not_dis_388c061')}
+              {uiText('any_training_we_do_uses_only_aggregated_or_de_44d2302')}
             </p>
             <p className="leading-relaxed mb-6">
-              {uiText('we_own_all_rights_in_aggregated_or_de_identif_836bce3')}
+              {uiText('we_own_all_rights_in_aggregated_or_de_identif_8a0c256')}
             </p>
 
             <h2 className="text-2xl font-bold text-foreground mt-8 mb-4">
