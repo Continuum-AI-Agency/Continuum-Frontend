@@ -68,4 +68,37 @@ describe('needsGoogleAnalyticsReconsent', () => {
       needsGoogleAnalyticsReconsent({ ga4_enrichment: { ok: false, error: 'backend error' } }, 2),
     ).toBe(false);
   });
+
+  it('never nags a YouTube-only connect to reconnect for Analytics it did not ask for', () => {
+    const youtubeOnly = ['https://www.googleapis.com/auth/youtube.readonly', 'openid'];
+    expect(
+      needsGoogleAnalyticsReconsent(
+        {
+          scopes: youtubeOnly,
+          requested_scopes: youtubeOnly,
+          ga4_enrichment: { ok: false, error: 'scope_not_granted' },
+        },
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it('still nags when Analytics was asked for and Google did not grant it', () => {
+    expect(
+      needsGoogleAnalyticsReconsent(
+        { scopes: [OTHER_SCOPE], requested_scopes: [OTHER_SCOPE, GOOGLE_ANALYTICS_SCOPE] },
+        0,
+      ),
+    ).toBe(true);
+  });
+
+  it('leaves an existing combined-scope connection alone (no forced reconnect)', () => {
+    // Connections made before per-product connects carry no requested_scopes.
+    expect(
+      needsGoogleAnalyticsReconsent(
+        { scopes: [OTHER_SCOPE, GOOGLE_ANALYTICS_SCOPE], ga4_enrichment: { ok: true } },
+        0,
+      ),
+    ).toBe(false);
+  });
 });

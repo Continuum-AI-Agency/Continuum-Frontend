@@ -75,6 +75,12 @@ export async function startMetaSync(
   });
 }
 
+/**
+ * One Google product per consent. Omitted = every product (Ads, YouTube, DV360, Analytics)
+ * in one screen, which is what turns Google's unverified-app warning into a wall of boxes.
+ */
+export type GoogleProduct = 'youtube' | 'ads' | 'dv360' | 'analytics';
+
 type StartGoogleSyncOptions = {
   /**
    * Forces Google's account chooser (`prompt=select_account consent`)
@@ -84,6 +90,7 @@ type StartGoogleSyncOptions = {
    * signed-in account without ever showing a chooser.
    */
   forceAccountChooser?: boolean;
+  product?: GoogleProduct;
 };
 
 export async function startGoogleSync(
@@ -93,6 +100,9 @@ export async function startGoogleSync(
   const params: Record<string, string> = { callback_url: callbackUrl };
   if (options?.forceAccountChooser) {
     params.force_account_chooser = 'true';
+  }
+  if (options?.product) {
+    params.product = options.product;
   }
   return http.request({
     path: buildSyncPath('/integrations/google/sync', params),
