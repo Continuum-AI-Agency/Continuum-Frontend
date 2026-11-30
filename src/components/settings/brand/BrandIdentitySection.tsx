@@ -25,6 +25,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { SettingsLogoUploader } from '../SettingsLogoUploader';
 import { ContentLanguageCombobox } from './ContentLanguageCombobox';
+import { CopyBrandIdButton } from './CopyBrandIdButton';
 
 type BrandProfileMeta = {
   id: string;
@@ -214,11 +215,15 @@ export function BrandIdentitySection({
               {tUi('m_8ce686405a')}
             </Button>
           </div>
-          {dates ? (
-            <FieldDescription>
-              {tUi('brandCreatedUpdated', { created: dates.createdAt, updated: dates.updatedAt })}
-            </FieldDescription>
-          ) : null}
+          <FieldDescription className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="truncate font-mono">{activeBrandId}</span>
+            <CopyBrandIdButton brandId={activeBrandId} />
+            {dates ? (
+              <span>
+                {tUi('brandCreatedUpdated', { created: dates.createdAt, updated: dates.updatedAt })}
+              </span>
+            ) : null}
+          </FieldDescription>
         </Field>
       </form>
 

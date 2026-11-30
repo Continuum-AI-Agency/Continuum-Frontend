@@ -6,7 +6,6 @@ import { MyConnectionsSharingSection } from '@/components/integrations/MyConnect
 import { BrandGuidelineSection } from '@/components/settings/BrandGuidelineSection';
 import { BrandActivationSection } from '@/components/settings/brand/BrandActivationSection';
 import { BrandBookSection } from '@/components/settings/brand/BrandBookSection';
-import { BrandIdentityHeader } from '@/components/settings/brand/BrandIdentityHeader';
 import { BrandIntegrationsSwitcher } from '@/components/settings/brand/BrandIntegrationsSwitcher';
 import {
   BrandAdNamingSection,
@@ -94,16 +93,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const brandLogoUrl = activeBrand?.logoUrl ?? null;
   const userEmail = user?.email ?? 'Unknown';
 
-  const createBrandHeader = (name: string) => (
-    <BrandIdentityHeader brandId={activeBrandId} name={name} logoUrl={brandLogoUrl} />
-  );
-
   let activeSectionSlot: React.ReactNode;
 
   if (initialSection === 'activation') {
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_b9d3621863')} description={tUi('m_a0f6d1a356')}>
           <BrandActivationSection />
         </SettingsSection>
@@ -132,7 +126,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
     activeSectionSlot = (
       <>
-        {createBrandHeader(brandName)}
         <SettingsSection title={tUi('m_4b1efd53a2')} description={tUi('m_6a1ca7f0a2')}>
           <BrandIdentitySection
             key={activeBrandId}
@@ -174,7 +167,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   } else if (initialSection === 'projects') {
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_53e890d5f0')} description={tUi('m_62af1136e7')}>
           <ProjectsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
@@ -183,7 +175,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   } else if (initialSection === 'skills') {
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_8d39314955')} description={tUi('m_7104f736cb')}>
           <SkillsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
@@ -192,7 +183,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   } else if (initialSection === 'prompts') {
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
           <PromptsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
@@ -232,7 +222,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_3c41409a2e')} description={tUi('m_887acf7fca')}>
           <BrandIntelligenceWorkspace
             brandId={activeBrandId}
@@ -286,7 +275,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_b3d2a2c0b3')} description={tUi('m_85e84b359e')}>
           <BrandIntegrationsSwitcher
             initialSummary={integrationSummary}
@@ -329,7 +317,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection
           title={tUi('m_dec1fccaba')}
           description={tUi('m_d4d6eb332b')}
@@ -345,7 +332,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   } else if (initialSection === 'billing') {
     activeSectionSlot = (
       <>
-        {createBrandHeader(defaultBrandName)}
         <SettingsSection title={tUi('m_1448f8b233')} description={tUi('m_051916a367')}>
           <BrandBillingPanel billingLive={brandAccess.billingLive} />
         </SettingsSection>
