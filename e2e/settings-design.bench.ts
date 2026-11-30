@@ -1,0 +1,490 @@
+#!/usr/bin/env bun
+/**
+ * settings:design:bench — the grader for the Settings design hillclimb
+ * (docs/hillclimb/settings-page.md at the monorepo root). A real Chrome opens every Settings
+ * section of a deployed build as two throwaway members of the bench brand: an English admin and
+ * a Spanish viewer, at 1440×900 and 390×844. Each case is scored against binary claims read off
+ * the rendered DOM; the score file is what `hillclimb/gate.mjs` compares.
+ *
+ * Run: `bun run settings:design:bench -- --url https://<preview>.vercel.app --out <score.json>
+ *       [--details <details.json>] [--shots <dir>] [--sections general,profile]`
+ * A second run with the same --out appends a repeat. Both users are deleted when the run ends.
+ *
+ * Chrome runs with web security off: Vercel previews are outside the Backend's CORS allowlist,
+ * and without it every Backend-fed section would grade its own error state.
+ */
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { createClient } from '@supabase/supabase-js';
+import { chromium, type Page } from 'playwright';
+import { mintSessionBundleForEmail } from './support/auth';
+import { createBenchRecorder } from './support/benchRecorder';
+import { loadProdSupabaseEnv } from './support/prodEnv';
+
+const RUBRIC = 'v1';
+const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
+const SECTIONS = [
+  'activation',
+  'general',
+  'projects',
+  'brand-intelligence',
+  'skills',
+  'prompts',
+  'integrations',
+  'knowledge',
+  'billing',
+  'profile',
+  'connections',
+  'activity',
+  'brands',
+  'notifications',
+  'drive',
+] as const;
+// Split by section, seed 7, drawn once: a patch has to help sections the climb never looked at.
+const TEST_SECTIONS = new Set(['projects', 'skills', 'billing', 'connections', 'drive']);
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+} as const;
+const ROLES = { admin: 'en', viewer: 'es' } as const;
+// Find-the-setting tasks: the control's label must be on screen within one scroll of opening
+// its section at 1440×900, as an admin.
+const FIND_TASKS = [
+  { id: 'find-timezone', section: 'general', key: 'brandTimezoneLabel' },
+  { id: 'find-content-language', section: 'general', key: 'm_9dc8357635' },
+  { id: 'find-invite', section: 'general', key: 'm_9b69a35ab5' },
+  { id: 'find-pulse', section: 'general', key: 'm_b1730daf81' },
+  { id: 'find-instagram', section: 'integrations', text: 'Instagram' },
+  { id: 'find-top-up', section: 'billing', key: 'm_41bf14bea2' },
+] as const;
+
+type Claims = Record<string, boolean | null>;
+const WEIGHTS: Record<string, number> = {
+  C1: 2,
+  C2: 2,
+  C3: 2,
+  C4: 1,
+  C5: 1,
+  C6: 2,
+  C7: 1,
+  C8: 1,
+  C9: 1,
+  C10: 1,
+};
+
+function arg(name: string): string | undefined {
+  const index = process.argv.indexOf(`--${name}`);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function flatten(value: unknown, prefix = '', out: Record<string, string> = {}) {
+  if (typeof value === 'string') out[prefix] = value;
+  else if (value && typeof value === 'object')
+    for (const [key, child] of Object.entries(value))
+      flatten(child, prefix ? `${prefix}.${key}` : key, out);
+  return out;
+}
+
+function loadMessages(locale: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const namespace of readdirSync('messages')) {
+    const file = path.join('messages', namespace, `${locale}.json`);
+    if (existsSync(file)) flatten(JSON.parse(readFileSync(file, 'utf8')), namespace, out);
+  }
+  return out;
+}
+
+const base = arg('url')?.replace(/\/$/, '');
+const outFile = arg('out');
+if (!base || !outFile) {
+  console.error('usage: settings:design:bench -- --url <deployment> --out <score.json>');
+  process.exit(2);
+}
+const sections = arg('sections')?.split(',') ?? [...SECTIONS];
+const shots = arg('shots');
+if (shots) mkdirSync(shots, { recursive: true });
+
+const env = loadProdSupabaseEnv({
+  frontend: process.env.SETTINGS_BENCH_FE_ENV,
+  backend: process.env.SETTINGS_BENCH_BE_ENV,
+});
+process.env.NEXT_PUBLIC_SUPABASE_URL = env.url;
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY = env.publishableKey;
+process.env.SUPABASE_SERVICE_ROLE_KEY = env.serviceRoleKey;
+process.env.PLAYWRIGHT_BASE_URL = base;
+const admin = createClient(env.url, env.serviceRoleKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+const en = loadMessages('en');
+const es = loadMessages('es');
+const settingsEn = flatten(JSON.parse(readFileSync('messages/settings/en.json', 'utf8')));
+const settingsEs = flatten(JSON.parse(readFileSync('messages/settings/es.json', 'utf8')));
+// English strings a Spanish page must not show: long enough not to be a shared word or a name.
+const englishOnly = Object.entries(en)
+  .filter(
+    ([key, value]) => value.length >= 12 && es[key] && es[key] !== value && !/[{<]/.test(value),
+  )
+  .map(([, value]) => value);
+
+const notes: string[] = [];
+const recorder = createBenchRecorder('settings:design:bench', notes);
+const users: string[] = [];
+
+async function createMember(role: keyof typeof ROLES) {
+  const email = `bench+settings-design-${role}-${randomUUID().slice(0, 8)}@trycontinuum.ai`;
+  const created = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { full_name: `Bench ${role}`, ui_locale: ROLES[role] },
+  });
+  if (created.error) throw created.error;
+  users.push(created.data.user.id);
+  const granted = await admin
+    .schema('brand_profiles')
+    .from('permissions')
+    .insert({ brand_profile_id: BENCH_BRAND, user_id: created.data.user.id, role, email });
+  if (granted.error) throw granted.error;
+  return email;
+}
+
+async function teardown() {
+  for (const userId of users) {
+    await admin
+      .schema('brand_profiles')
+      .from('permissions')
+      .delete()
+      .eq('brand_profile_id', BENCH_BRAND)
+      .eq('user_id', userId);
+    const deleted = await admin.auth.admin.deleteUser(userId);
+    recorder.record(`teardown ${userId}`, deleted.error ? 'FAIL' : 'PASS', deleted.error?.message);
+  }
+}
+
+/** Runs in the page. Every claim reads the rendered section; null means "not applicable". */
+function measure(input: {
+  viewport: 'desktop' | 'phone';
+  role: 'admin' | 'viewer';
+  englishOnly: string[];
+  readOnlyNotice: string[];
+}): { claims: Claims; evidence: Record<string, unknown> } | { infra: string } {
+  const root = document.querySelector<HTMLElement>('[role="tabpanel"]');
+  if (!root) return { infra: 'no tab panel' };
+  if (/something went wrong|algo salió mal/i.test(root.innerText.slice(0, 400)))
+    return { infra: 'error boundary' };
+
+  const visible = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      style.visibility !== 'hidden' &&
+      style.display !== 'none' &&
+      style.opacity !== '0' &&
+      !el.closest('[aria-hidden="true"]')
+    );
+  };
+  const all = [...root.querySelectorAll<HTMLElement>('*')].filter(visible);
+  const CONTROL =
+    'button, input:not([type="hidden"]), select, textarea, a[href], [role="switch"], [role="combobox"], [role="checkbox"], [role="radio"], [role="tab"], [role="slider"]';
+  const isControlish = (el: Element) =>
+    el.matches(`${CONTROL}, label, svg, img, [data-slot="badge"], [data-slot^="avatar"]`);
+  const alpha = (color: string) => {
+    const match = color.match(/rgba?\(([^)]+)\)/);
+    if (!match) return color === 'transparent' ? 0 : 1;
+    const parts = match[1].split(/[ ,/]+/).filter(Boolean);
+    return parts.length > 3 ? Number(parts[3]) : 1;
+  };
+  const bordered = (el: HTMLElement) => {
+    const style = getComputedStyle(el);
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(
+      (side) =>
+        Number.parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
+        alpha(style.getPropertyValue(`border-${side.toLowerCase()}-color`)) > 0.05,
+    );
+    return sides.length >= 3;
+  };
+  const filled = (el: HTMLElement) => alpha(getComputedStyle(el).backgroundColor) > 0.04;
+  const boxSized = (el: HTMLElement) => el.offsetWidth >= 64 && el.offsetHeight >= 32;
+  // A surface: a box-sized bordered or filled block that is not itself a control.
+  const surfaces = all.filter(
+    (el) =>
+      boxSized(el) && !isControlish(el) && !el.closest(CONTROL) && (bordered(el) || filled(el)),
+  );
+  const handRolled = surfaces.filter((el) => !el.hasAttribute('data-slot'));
+  const boxes = surfaces.filter(bordered);
+  const nested = boxes.filter((el) => {
+    let parent = el.parentElement;
+    while (parent && parent !== root) {
+      if (boxes.includes(parent) && parent.getAttribute('data-slot') !== 'card') return true;
+      if (parent.getAttribute('data-slot') === 'card') return false;
+      parent = parent.parentElement;
+    }
+    return false;
+  });
+
+  const controls = all.filter((el) => el.matches(CONTROL));
+  const height = root.scrollHeight;
+
+  const saveWords = /^(save|guardar|salvar)\b/i;
+  const enabledSaves = controls.filter(
+    (el) =>
+      el.tagName === 'BUTTON' &&
+      !(el as HTMLButtonElement).disabled &&
+      el.getAttribute('aria-disabled') !== 'true' &&
+      saveWords.test((el.textContent ?? '').trim()),
+  );
+
+  const prose = all.filter(
+    (el) =>
+      el.matches('p, [data-slot$="description"]') &&
+      (el.textContent ?? '').trim().length > 0 &&
+      !el.closest('table, [role="dialog"]'),
+  );
+  // Measured on the text, not the block: a short line in a full-width paragraph is fine.
+  const longProse = prose.filter((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+    const lines = new Set(rects.map((rect) => Math.round(rect.top))).size;
+    return lines > 2 || Math.max(0, ...rects.map((rect) => rect.width)) > 720;
+  });
+
+  const scroller = (el: HTMLElement | null) => {
+    for (
+      let node = el?.parentElement ?? null;
+      node && node !== document.body;
+      node = node.parentElement
+    ) {
+      if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(node).overflowX)) return true;
+    }
+    return false;
+  };
+  const overflowing = all.filter(
+    (el) => el.getBoundingClientRect().right > innerWidth + 1 && !scroller(el),
+  );
+
+  const texts: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = (node.textContent ?? '').trim();
+    if (text && node.parentElement && visible(node.parentElement)) texts.push(text);
+  }
+  const rawEnums = texts.filter((text) =>
+    /^(owner|admin|operator|viewer|editor|pending|accepted|expired|revoked)$/.test(text),
+  );
+  const english =
+    input.role === 'viewer' ? texts.filter((text) => input.englishOnly.includes(text)) : [];
+
+  const eyebrows = all.filter((el) => {
+    const style = getComputedStyle(el);
+    return (
+      style.textTransform === 'uppercase' &&
+      Number.parseFloat(style.letterSpacing) > 0.3 &&
+      (el.textContent ?? '').trim().length > 2 &&
+      [...el.childNodes].some((child) => child.nodeType === Node.TEXT_NODE)
+    );
+  });
+  const emDashes = texts.filter((text) => text.includes('—'));
+
+  const unnamed = controls.filter((el) => {
+    const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    const id = el.getAttribute('id');
+    const name =
+      el.getAttribute('aria-label') ||
+      labelledBy ||
+      (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent) ||
+      el.closest('label')?.textContent ||
+      el.getAttribute('title') ||
+      el.getAttribute('placeholder') ||
+      (el.matches('a, button, [role="tab"], [role="combobox"], [role="switch"]')
+        ? el.textContent
+        : '');
+    return !(name ?? '').trim();
+  });
+
+  const disabledControls = controls.filter(
+    (el) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true',
+  );
+  const explained =
+    root.querySelector('[data-slot="alert"], [role="alert"]') !== null ||
+    texts.some((text) => input.readOnlyNotice.some((notice) => text.includes(notice)));
+
+  const desktop = input.viewport === 'desktop';
+  const sample = (els: Element[]) =>
+    els.slice(0, 6).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`);
+  return {
+    claims: {
+      C1: handRolled.length === 0,
+      C2: nested.length === 0,
+      // Compressed: the whole section fits in about a screen and a quarter at 1440x900.
+      C3: desktop ? height <= 1100 : null,
+      C4: input.role === 'admin' ? enabledSaves.length === 0 : null,
+      C5: desktop ? longProse.length === 0 : null,
+      C6: desktop ? null : overflowing.length === 0,
+      C7:
+        input.role === 'viewer'
+          ? rawEnums.length === 0 && english.length === 0
+          : rawEnums.length === 0,
+      C8: eyebrows.length === 0 && emDashes.length === 0,
+      C9: unnamed.length === 0,
+      C10: input.role === 'viewer' ? disabledControls.length <= 1 || explained : null,
+    },
+    evidence: {
+      height,
+      controls: controls.length,
+      handRolled: [handRolled.length, sample(handRolled)],
+      nested: [nested.length, sample(nested)],
+      enabledSaves: enabledSaves.length,
+      longProse: [
+        longProse.length,
+        longProse.slice(0, 4).map((el) => (el.textContent ?? '').slice(0, 60)),
+      ],
+      overflowing: [overflowing.length, sample(overflowing)],
+      rawEnums: rawEnums.slice(0, 6),
+      english: english.slice(0, 6),
+      eyebrows: [
+        eyebrows.length,
+        eyebrows.slice(0, 4).map((el) => (el.textContent ?? '').slice(0, 30)),
+      ],
+      emDashes: emDashes.slice(0, 4).map((text) => text.slice(0, 60)),
+      unnamed: [unnamed.length, sample(unnamed)],
+      disabled: disabledControls.length,
+    },
+  };
+}
+
+async function settle(page: Page) {
+  await page.waitForSelector('[role="tabpanel"]', { timeout: 45_000 });
+  const deadline = Date.now() + 25_000;
+  while (Date.now() < deadline) {
+    const loading = await page.evaluate(
+      () =>
+        document.querySelectorAll(
+          '[role="tabpanel"] [data-slot="skeleton"], [role="tabpanel"] .animate-pulse',
+        ).length,
+    );
+    if (loading === 0) break;
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(800);
+}
+
+function score(claims: Claims) {
+  let earned = 0;
+  let total = 0;
+  for (const [claim, passed] of Object.entries(claims)) {
+    if (passed === null) continue;
+    total += WEIGHTS[claim];
+    if (passed) earned += WEIGHTS[claim];
+  }
+  return total ? Number((earned / total).toFixed(4)) : 0;
+}
+
+const results: Record<string, number> = {};
+const details: Record<string, unknown> = {};
+const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-web-security'] });
+try {
+  for (const role of Object.keys(ROLES) as (keyof typeof ROLES)[]) {
+    const email = await recorder.step(`create ${role}`, () => createMember(role));
+    const session = await mintSessionBundleForEmail(email);
+    const readOnlyNotice = [settingsEn.m_953ebfa711, settingsEs.m_953ebfa711].filter(Boolean);
+    for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+      const context = await browser.newContext({
+        viewport: VIEWPORTS[viewport],
+        storageState: session.state,
+        locale: ROLES[role],
+      });
+      await context.addCookies([{ name: 'NEXT_LOCALE', value: ROLES[role], url: base }]);
+      const page = await context.newPage();
+      for (const section of sections) {
+        const caseId = `${section}@${viewport}@${role}`;
+        try {
+          await page.goto(`${base}/settings?section=${section}`, { waitUntil: 'domcontentloaded' });
+          await settle(page);
+          const measured = await page.evaluate(measure, {
+            viewport,
+            role,
+            englishOnly,
+            readOnlyNotice,
+          });
+          if ('infra' in measured) {
+            notes.push(`${caseId}: infra (${measured.infra}), excluded`);
+            continue;
+          }
+          results[caseId] = score(measured.claims);
+          details[caseId] = measured;
+          if (shots)
+            await page.screenshot({ path: path.join(shots, `${caseId}.png`), fullPage: false });
+          if (viewport === 'desktop' && role === 'admin') {
+            for (const task of FIND_TASKS.filter((entry) => entry.section === section)) {
+              const label = 'key' in task ? settingsEn[task.key] : task.text;
+              const top = await page.evaluate((text) => {
+                const root = document.querySelector('[role="tabpanel"]');
+                const walker = document.createTreeWalker(
+                  root ?? document.body,
+                  NodeFilter.SHOW_TEXT,
+                );
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                  if ((node.textContent ?? '').trim().startsWith(text) && node.parentElement) {
+                    const scrollRoot =
+                      root?.closest('.overflow-y-auto') ?? document.scrollingElement;
+                    return (
+                      node.parentElement.getBoundingClientRect().top + (scrollRoot?.scrollTop ?? 0)
+                    );
+                  }
+                }
+                return null;
+              }, label);
+              const found = top !== null && top < VIEWPORTS.desktop.height * 2;
+              results[task.id] = found ? 1 : 0;
+              details[task.id] = { label, top };
+            }
+          }
+        } catch (error) {
+          notes.push(
+            `${caseId}: infra (${error instanceof Error ? error.message.split('\n')[0] : error}), excluded`,
+          );
+        }
+      }
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+  await teardown();
+}
+
+const sectionOf = (caseId: string) =>
+  FIND_TASKS.find((task) => task.id === caseId)?.section ?? caseId.split('@')[0];
+const previous = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : null;
+const scoreFile = previous?.rubric === RUBRIC ? previous : { rubric: RUBRIC, train: {}, test: {} };
+for (const [caseId, value] of Object.entries(results)) {
+  const split = TEST_SECTIONS.has(sectionOf(caseId)) ? 'test' : 'train';
+  scoreFile[split][caseId] = [...(scoreFile[split][caseId] ?? []), value];
+}
+writeFileSync(outFile, `${JSON.stringify(scoreFile, null, 2)}\n`);
+const detailsFile = arg('details');
+if (detailsFile) writeFileSync(detailsFile, `${JSON.stringify(details, null, 2)}\n`);
+
+const mean = (split: 'train' | 'test') => {
+  const values = Object.entries(results)
+    .filter(([caseId]) => (split === 'test') === TEST_SECTIONS.has(sectionOf(caseId)))
+    .map(([, value]) => value);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+};
+recorder.record(
+  'cases scored',
+  Object.keys(results).length > 0 ? 'PASS' : 'FAIL',
+  String(Object.keys(results).length),
+);
+notes.push(
+  `train mean ${mean('train').toFixed(3)} · test mean ${mean('test').toFixed(3)} · url ${base}`,
+);
+recorder.print();
+process.exit(recorder.failed() ? 1 : 0);
