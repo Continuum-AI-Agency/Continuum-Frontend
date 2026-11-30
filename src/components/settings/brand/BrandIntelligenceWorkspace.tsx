@@ -43,9 +43,13 @@ export function scoreBandColor(band: BrandIntelligenceScore['band']): string {
 
 function ScoreCard({
   score,
+  label,
+  explanation,
   icon: Icon,
 }: {
   score: BrandIntelligenceScore;
+  label: string;
+  explanation: string;
   icon: typeof Activity;
 }) {
   const color = scoreBandColor(score.band);
@@ -59,10 +63,8 @@ function ScoreCard({
           </span>
         </div>
         <div>
-          <CardTitle className="text-sm">{score.label}</CardTitle>
-          <CardDescription className="mt-1 text-xs leading-relaxed">
-            {score.explanation}
-          </CardDescription>
+          <CardTitle className="text-sm">{label}</CardTitle>
+          <CardDescription className="mt-1 text-xs leading-relaxed">{explanation}</CardDescription>
         </div>
       </CardHeader>
     </Card>
@@ -70,6 +72,7 @@ function ScoreCard({
 }
 
 function Lifecycle({ overview }: { overview: BrandIntelligenceOverview }) {
+  const tUi = useTranslations('settings');
   const active =
     overview.enrichment.status === 'queued' || overview.enrichment.status === 'running';
   return (
@@ -86,10 +89,12 @@ function Lifecycle({ overview }: { overview: BrandIntelligenceOverview }) {
               className={cn('size-3.5 text-muted-foreground', active && 'animate-spin')}
             />
           )}
-          <span className="min-w-0 flex-1 truncate text-xs capitalize">
-            {section.replaceAll('_', ' ')}
+          <span className="min-w-0 flex-1 truncate text-xs">
+            {tUi('brandIntelSection', { section })}
           </span>
-          <span className="font-mono text-2xs uppercase text-muted-foreground">{status}</span>
+          <span className="font-mono text-2xs uppercase text-muted-foreground">
+            {tUi('brandIntelStatus', { status })}
+          </span>
         </div>
       ))}
     </div>
@@ -112,10 +117,12 @@ function EvidenceOverview({ overview }: { overview: BrandIntelligenceOverview })
               key={item.section}
               className="flex flex-wrap items-center gap-2 border-b border-white/8 pb-3 last:border-0 last:pb-0"
             >
-              <span className="flex-1 text-sm capitalize">{item.section.replaceAll('_', ' ')}</span>
-              <Badge variant="outline">{item.mode}</Badge>
+              <span className="flex-1 text-sm">
+                {tUi('brandIntelSection', { section: item.section })}
+              </span>
+              <Badge variant="outline">{tUi('brandIntelMode', { mode: item.mode })}</Badge>
               <Badge variant={item.status === 'available' ? 'secondary' : 'outline'}>
-                {item.status}
+                {tUi('brandIntelStatus', { status: item.status })}
               </Badge>
             </div>
           ))}
@@ -130,7 +137,9 @@ function EvidenceOverview({ overview }: { overview: BrandIntelligenceOverview })
           {overview.opportunities.slice(0, 4).map((opportunity) => (
             <div key={opportunity.id} className="space-y-1">
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{opportunity.priority}</Badge>
+                <Badge variant="outline">
+                  {tUi('brandIntelPriority', { priority: opportunity.priority })}
+                </Badge>
                 <p className="text-sm font-medium">{opportunity.title}</p>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -219,7 +228,9 @@ export function BrandIntelligenceWorkspace({
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={active ? 'secondary' : 'outline'}>
-              {active ? tUi('m_4d07a54743') : overview.enrichment.status}
+              {active
+                ? tUi('m_4d07a54743')
+                : tUi('brandIntelStatus', { status: overview.enrichment.status })}
             </Badge>
             <Button
               variant="outline"
@@ -247,10 +258,41 @@ export function BrandIntelligenceWorkspace({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <ScoreCard score={overview.scorecard.identityReadiness} icon={ShieldCheck} />
-        <ScoreCard score={overview.scorecard.evidenceCoverage} icon={Activity} />
-        <ScoreCard score={overview.scorecard.competitorCoverage} icon={Users} />
-        <ScoreCard score={overview.scorecard.observedVisibility} icon={Eye} />
+        <ScoreCard
+          score={overview.scorecard.identityReadiness}
+          label={tUi('brandIntelIdentityLabel')}
+          explanation={
+            overview.scorecard.identityReadiness.value === null
+              ? tUi('brandIntelIdentityUnmeasured')
+              : tUi('brandIntelIdentityExplanation')
+          }
+          icon={ShieldCheck}
+        />
+        <ScoreCard
+          score={overview.scorecard.evidenceCoverage}
+          label={tUi('brandIntelEvidenceLabel')}
+          explanation={tUi('brandIntelEvidenceExplanation', {
+            available: overview.coverage.filter((item) => item.status === 'available').length,
+            total: overview.coverage.length,
+          })}
+          icon={Activity}
+        />
+        <ScoreCard
+          score={overview.scorecard.competitorCoverage}
+          label={tUi('brandIntelCompetitorLabel')}
+          explanation={
+            overview.scorecard.competitorCoverage.value === null
+              ? tUi('brandIntelCompetitorUnmeasured')
+              : tUi('brandIntelCompetitorExplanation')
+          }
+          icon={Users}
+        />
+        <ScoreCard
+          score={overview.scorecard.observedVisibility}
+          label={tUi('brandIntelVisibilityLabel')}
+          explanation={tUi('brandIntelVisibilityExplanation')}
+          icon={Eye}
+        />
       </div>
 
       <Tabs defaultValue="overview" className="gap-4">
@@ -286,7 +328,7 @@ export function BrandIntelligenceWorkspace({
                     <Badge
                       variant={competitor.approvalStatus === 'approved' ? 'secondary' : 'outline'}
                     >
-                      {competitor.approvalStatus}
+                      {tUi('brandIntelApproval', { approval: competitor.approvalStatus })}
                     </Badge>
                   </div>
                   <CardDescription>
@@ -316,9 +358,12 @@ export function BrandIntelligenceWorkspace({
               <CardDescription>{tUi('m_cb7dde5378')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
-              {overview.answerVisibility.methodology.limitations.map((limitation) => (
-                <p key={limitation}>{limitation}</p>
-              ))}
+              {overview.answerVisibility.methodology.mode === 'simulated' ? (
+                <p>{tUi('brandIntelSimulatedLimitation')}</p>
+              ) : null}
+              {overview.answerVisibility.methodology.citationsVerified ? null : (
+                <p>{tUi('brandIntelCitationsLimitation')}</p>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -342,7 +387,7 @@ export function BrandIntelligenceWorkspace({
             <CardContent className="space-y-2">
               {Object.entries(overview.sourceVersions).map(([source, version]) => (
                 <div key={source} className="flex justify-between gap-4 text-xs">
-                  <span className="capitalize">{source.replaceAll('_', ' ')}</span>
+                  <span>{tUi('brandIntelSource', { source })}</span>
                   <span className="font-mono text-muted-foreground">
                     {version ?? tUi('m_5f23912208')}
                   </span>
