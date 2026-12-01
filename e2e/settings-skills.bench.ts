@@ -228,7 +228,7 @@ try {
     if ((await row(panel, skillName).getAttribute('aria-current')) !== 'true') {
       await row(panel, skillName).click();
     }
-    await panel.getByRole('button', { name: 'Archive', exact: true }).click();
+    await panel.getByRole('button', { name: `Archive ${skillName}`, exact: true }).click();
     if ((await skillRow())?.status !== 'active') throw new Error('archived before confirm');
     await shot(page, 'skills-archive-confirm');
     await confirmArchive(page);
@@ -254,7 +254,7 @@ try {
       await panel.getByLabel('Prompt text').fill('Write three hooks for this week.');
       await panel.getByRole('button', { name: 'Create prompt' }).click();
       await row(panel, promptName).click();
-      await panel.getByRole('button', { name: 'Archive', exact: true }).click();
+      await panel.getByRole('button', { name: `Archive ${promptName}`, exact: true }).click();
       await confirmArchive(page as Page);
       await row(panel, promptName).waitFor({ state: 'detached' });
     });

@@ -405,6 +405,7 @@ export function ArchiveButton({
           <Button
             variant="ghost"
             size="sm"
+            aria-label={uiText('m_d1d13bc9f9', { v0: name })}
             className="mr-auto text-muted-foreground hover:text-destructive"
           >
             <Archive aria-hidden />

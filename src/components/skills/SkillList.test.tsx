@@ -164,7 +164,7 @@ describe('SkillList beside its pane', () => {
     renderList();
     fireEvent.click(entry('Studio Light'));
     await waitFor(() => expect(pane().textContent).toContain('Studio Light directives'));
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Studio Light' }));
     expect(onArchive).not.toHaveBeenCalled();
 
     await confirmArchive();
@@ -179,7 +179,7 @@ describe('SkillList beside its pane', () => {
     renderList();
     fireEvent.click(entry('Studio Light'));
     await waitFor(() => expect(pane().textContent).toContain('Studio Light directives'));
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Studio Light' }));
     await confirmArchive();
 
     await waitFor(() => expect(show.mock.calls.at(-1)?.[0].variant).toBe('error'));
