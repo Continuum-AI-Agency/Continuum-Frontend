@@ -52,6 +52,7 @@ import { fetchBrandInviteLedger } from '@/lib/brands/members';
 import { fetchBrandProfileDetails } from '@/lib/brands/profile';
 import { fetchPulseRecipients } from '@/lib/brands/pulseRecipients';
 import { fetchBrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import {
   createEmptyUserIntegrationSummary,
   fetchFigmaAccountNames,
@@ -267,10 +268,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     );
   } else if (initialSection === 'integrations') {
     const repo = createBrandProfileRepository();
-    const [integrationSummary, members, adNamingSchema] = await Promise.all([
+    const [integrationSummary, members, adNamingSchema, ownedConnections] = await Promise.all([
       fetchBrandIntegrationSummary(activeBrandId),
       repo.fetchMembers(activeBrandId),
       fetchBrandAdNamingSchema(activeBrandId, 'meta'),
+      user ? fetchOwnedConnections(user.id) : [],
     ]);
     await ensureOnboardingState(activeBrandId);
     const namingRole =
@@ -292,6 +294,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             initialSummary={integrationSummary}
             members={members}
             currentUserId={user?.id ?? ''}
+            ownedConnections={ownedConnections}
           />
         </SettingsSection>
         <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>

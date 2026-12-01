@@ -108,4 +108,48 @@ describe('BrandIntegrationsSwitcher', () => {
     expect(screen.getByRole('button', { name: 'Assign accounts' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('warns that the caller’s Meta connection is not shared and opens the assign flow', () => {
+    integrations = undefined;
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={undefined}
+        members={[]}
+        currentUserId="user-1"
+        ownedConnections={[
+          {
+            id: 'integration-new',
+            provider: 'meta',
+            status: 'active',
+            createdAt: null,
+            identity: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Your Meta connection isn’t shared with this brand yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Share and pick accounts' }));
+    expect(screen.getByRole('dialog').getAttribute('data-brand-id')).toBe('brand-1');
+  });
+
+  it('shows no share warning when the brand already links through the caller’s connection', () => {
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+        ownedConnections={[
+          {
+            id: 'integration-1',
+            provider: 'meta',
+            status: 'active',
+            createdAt: null,
+            identity: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText('Your Meta connection isn’t shared with this brand yet')).toBeNull();
+  });
 });
