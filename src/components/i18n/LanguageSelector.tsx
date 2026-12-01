@@ -9,7 +9,14 @@ import { useRouter } from '@/i18n/navigation';
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' };
 
-export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
+export function LanguageSelector({
+  scope,
+  label,
+}: {
+  scope: 'account' | 'browser';
+  /** Settings names it apart from a brand's content language. */
+  label?: string;
+}) {
   const locale = useLocale();
   const t = useTranslations('common');
   const router = useRouter();
@@ -37,7 +44,7 @@ export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
   return (
     <div className="flex flex-col gap-2">
       <span id={id} className="text-xs text-muted-foreground">
-        {t('language')}
+        {label ?? t('language')}
       </span>
       <RadioGroup
         value={locale}

@@ -138,7 +138,7 @@ export function UserProfileSection({ email, name }: UserProfileSectionProps) {
           disabled={!user}
         />
       </form>
-      <LanguageSelector scope="account" />
+      <LanguageSelector scope="account" label={tUi('uiLanguageLabel')} />
       <Detail label={tUi('m_84add5b295')} value={email} />
     </div>
   );
