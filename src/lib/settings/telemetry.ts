@@ -40,7 +40,8 @@ export type SettingsChange =
   | 'signed_out_everywhere'
   | 'plan_changed'
   | 'notification_preference_changed'
-  | 'profile_saved';
+  | 'profile_saved'
+  | 'interface_language_changed';
 
 let actor: { userId: string | null; brandId: string | null } = { userId: null, brandId: null };
 

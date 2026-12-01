@@ -72,7 +72,7 @@ export type InvoiceRowView = {
   href: string | null;
 };
 
-/** The owner's "Auto-bill overage to card" switch. */
+/** The owner's "Auto-refill: bill overage to card" switch. */
 export type AutoBillingView = {
   /** The live subscription carries the metered overage price (`overview.overageEnabled`). */
   enabled: boolean;

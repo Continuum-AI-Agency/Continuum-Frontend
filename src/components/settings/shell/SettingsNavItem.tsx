@@ -23,7 +23,7 @@ export function SettingsNavItem({ value, label, icon: Icon, compact }: SettingsN
       {...intentProps(() => warmSection(value))}
       className={cn(
         'group relative flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium',
-        compact ? 'shrink-0 whitespace-nowrap border border-border/60' : 'w-full',
+        compact ? 'gap-1.5 whitespace-nowrap border border-border/60 px-2.5 py-1 text-xs' : 'w-full',
         'text-muted-foreground transition-colors duration-150',
         'hover:bg-muted/40 hover:text-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
@@ -39,7 +39,7 @@ export function SettingsNavItem({ value, label, icon: Icon, compact }: SettingsN
           compact ? 'hidden' : 'group-data-active:opacity-100',
         )}
       />
-      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      <Icon className={cn(compact ? 'size-3.5' : 'h-4 w-4', 'shrink-0')} aria-hidden />
       <span>{label}</span>
     </Tabs.Tab>
   );

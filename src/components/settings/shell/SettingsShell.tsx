@@ -122,7 +122,7 @@ export function SettingsShell({
         <SwitchingIndicator />
         <div className="min-w-0 space-y-2 @[56rem]/settings:hidden">
           <SettingsSearch onPick={handleSearchPick}>{null}</SettingsSearch>
-          <SettingsNavStrip section={section} />
+          <SettingsNavStrip />
         </div>
 
         <aside className="hidden @[56rem]/settings:block">

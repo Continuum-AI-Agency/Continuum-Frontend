@@ -2,7 +2,7 @@
 
 import { Tabs } from '@base-ui/react/tabs';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { SettingsNavItem } from './SettingsNavItem';
 import { SettingsSearch } from './SettingsSearch';
 import { ACCOUNT_SECTIONS, BRAND_SECTIONS, type SectionKey, sectionMessageKeys } from './sections';
@@ -10,7 +10,7 @@ import { ACCOUNT_SECTIONS, BRAND_SECTIONS, type SectionKey, sectionMessageKeys }
 type SettingsNavProps = {
   brandPill: ReactNode;
   accountPill: ReactNode;
-  /** Without it the nav renders alone; on phone the search sits beside the Sections button. */
+  /** Without it the nav renders alone, as the phone strip does under its own search. */
   onSearchPick?: (section: SectionKey, label: string) => void;
 };
 
@@ -62,23 +62,11 @@ function NavGroup({ label, pill, children }: NavGroupProps) {
   );
 }
 
-/** Phone: every section one tap away, in a strip that scrolls sideways inside itself. */
-export function SettingsNavStrip({ section }: { section: SectionKey }) {
+/** Phone: every section in view and one tap away, wrapping instead of scrolling sideways. */
+export function SettingsNavStrip() {
   const tUi = useTranslations('settings');
-  const ref = useRef<HTMLDivElement>(null);
-  // A section opened from search or a link may sit past the strip's edge: bring it into view.
-  useEffect(() => {
-    ref.current
-      ?.querySelector<HTMLElement>(`[data-section="${section}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [section]);
-
   return (
-    <Tabs.List
-      ref={ref}
-      aria-label={tUi('m_2e7109bda2')}
-      className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
-    >
+    <Tabs.List aria-label={tUi('m_2e7109bda2')} className="flex flex-wrap gap-1.5">
       {[...BRAND_SECTIONS, ...ACCOUNT_SECTIONS].map((item) => (
         <SettingsNavItem
           key={item.key}

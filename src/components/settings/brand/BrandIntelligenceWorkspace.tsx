@@ -22,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/components/ui/ToastProvider';
+import { useUiErrorMessage } from '@/i18n/errors';
 import {
   getBrandIntelligenceOverview,
   refreshBrandIntelligence,
@@ -167,6 +169,8 @@ export function BrandIntelligenceWorkspace({
   const tUi = useTranslations('settings');
 
   const queryClient = useQueryClient();
+  const { show } = useToast();
+  const uiErrorMessage = useUiErrorMessage();
   const overviewQuery = useQuery({
     queryKey: queryKey(brandId),
     queryFn: () => getBrandIntelligenceOverview(brandId),
@@ -181,6 +185,12 @@ export function BrandIntelligenceWorkspace({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKey(brandId) });
     },
+    onError: (error) =>
+      show({
+        title: tUi('brandDnaRefreshFailed'),
+        description: uiErrorMessage(error),
+        variant: 'error',
+      }),
   });
   const overview = overviewQuery.data;
 
@@ -191,12 +201,14 @@ export function BrandIntelligenceWorkspace({
           <CardTitle>{tUi('m_6201085235')}</CardTitle>
           <CardDescription>{tUi('m_1de91e5757')}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-            <RefreshCw className={cn('size-4', refresh.isPending && 'animate-spin')} />
-            {tUi('m_49f32ce031')}
-          </Button>
-        </CardContent>
+        {canEdit ? (
+          <CardContent>
+            <Button onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+              <RefreshCw className={cn('size-4', refresh.isPending && 'animate-spin')} />
+              {tUi('m_49f32ce031')}
+            </Button>
+          </CardContent>
+        ) : null}
       </Card>
     );
   }
@@ -219,16 +231,19 @@ export function BrandIntelligenceWorkspace({
             <Badge variant={active ? 'secondary' : 'outline'}>
               {active ? tUi('m_4d07a54743') : overview.enrichment.status}
             </Badge>
-            <Button
-              variant="outline"
-              onClick={() => refresh.mutate()}
-              disabled={refresh.isPending || active}
-            >
-              <RefreshCw
-                className={cn('size-4', (refresh.isPending || active) && 'animate-spin')}
-              />
-              {tUi('m_56e3badc4e')}
-            </Button>
+            {/* The Backend refuses a refresh from anyone who cannot edit the brand. */}
+            {canEdit ? (
+              <Button
+                variant="outline"
+                onClick={() => refresh.mutate()}
+                disabled={refresh.isPending || active}
+              >
+                <RefreshCw
+                  className={cn('size-4', (refresh.isPending || active) && 'animate-spin')}
+                />
+                {tUi('m_56e3badc4e')}
+              </Button>
+            ) : null}
           </div>
         </div>
         <div className="mt-5">

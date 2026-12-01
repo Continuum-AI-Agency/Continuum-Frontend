@@ -33,9 +33,12 @@ import { useBrandMdDirtyOptional } from './BrandMdDirtyContext';
 export function BrandBookActions({
   brandBook,
   brandName,
+  canEdit,
 }: {
   brandBook: BrandBookResponse;
   brandName: string;
+  /** Deepening rewrites the brand book; exporting it is open to anyone who can read it. */
+  canEdit: boolean;
 }) {
   const uiErrorMessage = useUiErrorMessage();
 
@@ -165,9 +168,11 @@ export function BrandBookActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button onClick={handleDeepen} disabled={isPending} variant="secondary">
-        {isPending ? tUi('m_e5f58095ac') : tUi('m_50a4dfae79')}
-      </Button>
+      {canEdit ? (
+        <Button onClick={handleDeepen} disabled={isPending} variant="secondary">
+          {isPending ? tUi('m_e5f58095ac') : tUi('m_50a4dfae79')}
+        </Button>
+      ) : null}
     </div>
   );
 }

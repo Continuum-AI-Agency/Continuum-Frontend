@@ -48,7 +48,7 @@ describe('SettingsNavStrip', () => {
   it('puts every section one tap away on phone', () => {
     const { container } = render(
       <Tabs.Root orientation="vertical" value="members">
-        <SettingsNavStrip section="members" />
+        <SettingsNavStrip />
       </Tabs.Root>,
     );
     const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];

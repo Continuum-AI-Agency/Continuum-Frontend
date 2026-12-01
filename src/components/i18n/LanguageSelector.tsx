@@ -6,6 +6,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { setUiLocaleAction } from '@/i18n/actions';
 import { isUiLocale, uiLocales } from '@/i18n/config';
 import { useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' };
 
@@ -34,6 +35,7 @@ export function LanguageSelector({
           setError(result.error);
           return;
         }
+        trackSettingsChange('interface_language_changed', { locale: value, scope });
         router.refresh();
       } catch {
         setError(t('languageSaveFailed'));

@@ -319,7 +319,7 @@ async function expectHoverOpensPreview(page: Page): Promise<void> {
 const billingSettingsPath = '/settings?section=billing';
 const purchaseButtons = /^(Choose|Add|Remove) .*Plus$|^Buy credits$/;
 const autoBillingSwitch = (page: Page) =>
-  page.getByRole('switch', { name: 'Auto-bill overage to card' });
+  page.getByRole('switch', { name: 'Auto-refill: bill overage to card' });
 
 test.describe.configure({ mode: 'serial' });
 

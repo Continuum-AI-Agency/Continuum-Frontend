@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BrandIntelligenceOverview } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import { render } from '@/i18n/__tests__/render';
 import { BrandIntelligenceWorkspace, scoreBandColor } from './BrandIntelligenceWorkspace';
 
@@ -58,19 +59,49 @@ const overview = {
   sourceVersions: { brandBook: '2026-07-27T12:00:00.000Z' },
 } as unknown as BrandIntelligenceOverview;
 
+function renderWorkspace(canEdit: boolean) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY, retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <BrandIntelligenceWorkspace
+          brandId="6db1f6b3-e2ed-47e3-a5a8-0a76c93ddfe6"
+          brandName="Acme"
+          brandBook={null}
+          initialOverview={overview}
+          canEdit={canEdit}
+        />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
 describe('BrandIntelligenceWorkspace', () => {
+  test('offers Refresh only to someone the Backend lets refresh', () => {
+    const viewer = renderWorkspace(false);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    viewer.unmount();
+
+    renderWorkspace(true);
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  });
+
   test('renders explainable scores and keeps simulated visibility unmeasured', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY, retry: false } },
     });
     render(
       <QueryClientProvider client={queryClient}>
-        <BrandIntelligenceWorkspace
-          brandId="6db1f6b3-e2ed-47e3-a5a8-0a76c93ddfe6"
-          brandName="Acme"
-          brandBook={null}
-          initialOverview={overview}
-        />
+        <ToastProvider>
+          <BrandIntelligenceWorkspace
+            brandId="6db1f6b3-e2ed-47e3-a5a8-0a76c93ddfe6"
+            brandName="Acme"
+            brandBook={null}
+            initialOverview={overview}
+          />
+        </ToastProvider>
       </QueryClientProvider>,
     );
 

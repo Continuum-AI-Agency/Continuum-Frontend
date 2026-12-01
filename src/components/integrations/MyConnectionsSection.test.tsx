@@ -49,19 +49,22 @@ mock.module('@/components/integrations/RemoveConnectionButton', () => ({
   RemoveConnectionButton: () => <button type="button">Remove</button>,
 }));
 
-import { MyConnectionsSharingSection } from './MyConnectionsSharingSection';
+import { MyConnectionsSection } from './MyConnectionsSection';
 
 afterEach(cleanup);
 
-const renderSection = async () =>
-  render(await MyConnectionsSharingSection({ userId: '00000000-0000-4000-8000-0000000000ff' }));
+// The card starts folded, as every secondary card does; open it the way a person would.
+const renderSection = async () => {
+  render(await MyConnectionsSection({ userId: '00000000-0000-4000-8000-0000000000ff' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove a connection' }));
+};
 
 const row = (id: string) =>
   screen
     .getByTestId('connection-sharing-list')
     .querySelector(`[data-connection-id="${id}"]`) as HTMLElement;
 
-describe('MyConnectionsSharingSection', () => {
+describe('MyConnectionsSection', () => {
   it('shows status, reach and connect date for each connection at a glance', async () => {
     await renderSection();
 

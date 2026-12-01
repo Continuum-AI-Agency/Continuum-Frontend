@@ -914,7 +914,7 @@
   "m_8761d26fb8": "cancelado",
   "m_d91d2edc90": "Activando",
   "m_b1e8e75fdc": "Error de pago",
-  "m_df0311de41": "Cobrar el excedente automáticamente a la tarjeta",
+  "m_df0311de41": "Recarga automática: cobrar el excedente a la tarjeta",
   "m_f6ff73157c": "¿Activar la facturación automática?",
   "m_0e11fea82d": "uso de Canvas",
   "m_2c5661e1ad": "la generación se pausa",
@@ -1196,5 +1196,6 @@
   "sharingOpenIntegrations": "Compartir en Integraciones",
   "searchKeywordsSessions": "cerrar sesión, salir, dispositivos",
   "searchKeywordsUiLanguage": "idioma de la interfaz, idioma de la app, inglés, español, portugués",
-  "uiLanguageLabel": "Idioma de la interfaz"
+  "uiLanguageLabel": "Idioma de la interfaz",
+  "brandDnaRefreshFailed": "No se pudo actualizar el ADN de marca"
 }

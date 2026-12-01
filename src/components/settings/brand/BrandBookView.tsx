@@ -713,7 +713,7 @@ export function BrandBookView({
               </div>
               <div className="flex items-center gap-2">
                 {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-                <BrandBookActions brandBook={brandBook} brandName={brandName} />
+                <BrandBookActions brandBook={brandBook} brandName={brandName} canEdit={canEdit} />
               </div>
             </div>
           </CardHeader>

@@ -84,11 +84,11 @@ function SharedWithSummary({ grants }: { grants: Grant[] }) {
   );
 }
 
-type MyConnectionsSharingSectionProps = {
+type MyConnectionsSectionProps = {
   userId: string;
 };
 
-export async function MyConnectionsSharingSection({ userId }: MyConnectionsSharingSectionProps) {
+export async function MyConnectionsSection({ userId }: MyConnectionsSectionProps) {
   const uiLocale = await getLocale();
   const tUi = await getTranslations('common');
   const tSettings = await getTranslations('settings');
@@ -109,6 +109,7 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
 
   return (
     <SettingsSection
+      collapsible
       id="sharing"
       title={tSettings('sharingTitle')}
       description={tSettings('sharingDescription')}

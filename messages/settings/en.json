@@ -885,7 +885,7 @@
   "m_8761d26fb8": "cancelled",
   "m_d91d2edc90": "Activating",
   "m_b1e8e75fdc": "Payment failed",
-  "m_df0311de41": "Auto-bill overage to card",
+  "m_df0311de41": "Auto-refill: bill overage to card",
   "m_f6ff73157c": "Turn on auto-billing?",
   "m_0e11fea82d": "Canvas usage",
   "m_2c5661e1ad": "generation pauses",
@@ -1196,5 +1196,6 @@
   "sharingOpenIntegrations": "Share on Integrations",
   "searchKeywordsSessions": "sign out, log out, logout, devices",
   "searchKeywordsUiLanguage": "interface language, app language, English, Spanish, Portuguese",
-  "uiLanguageLabel": "Interface language"
+  "uiLanguageLabel": "Interface language",
+  "brandDnaRefreshFailed": "Couldn't refresh Brand DNA"
 }

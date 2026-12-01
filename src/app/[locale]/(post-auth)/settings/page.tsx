@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { BrandGrantsSection } from '@/components/integrations/BrandGrantsSection';
-import { MyConnectionsSharingSection } from '@/components/integrations/MyConnectionsSharingSection';
+import { MyConnectionsSection } from '@/components/integrations/MyConnectionsSection';
 import { BrandGuidelineSection } from '@/components/settings/BrandGuidelineSection';
 import { BrandActivationSection } from '@/components/settings/brand/BrandActivationSection';
 import { BrandBookSection } from '@/components/settings/brand/BrandBookSection';
@@ -412,7 +412,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             figmaAccounts={figmaAccounts}
           />
         </SettingsSection>
-        {user?.id ? <MyConnectionsSharingSection userId={user.id} /> : null}
+        {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
         <SettingsSection collapsible title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
           <ChatConnectionsSection brandId={activeBrandId} brandName={defaultBrandName} />
         </SettingsSection>
