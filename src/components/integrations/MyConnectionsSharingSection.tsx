@@ -89,6 +89,7 @@ type MyConnectionsSharingSectionProps = {
 export async function MyConnectionsSharingSection({ userId }: MyConnectionsSharingSectionProps) {
   const uiLocale = await getLocale();
   const tUi = await getTranslations('common');
+  const tSettings = await getTranslations('settings');
 
   const [connections, grants] = await Promise.all([
     fetchOwnedConnections(userId),
@@ -105,8 +106,8 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
   return (
     <SettingsSection
       id="sharing"
-      title={tUi('m_f06b5ed4e7')}
-      description={tUi('m_f73d438bc8')}
+      title={tSettings('sharingTitle')}
+      description={tSettings('sharingDescription')}
       action={
         <SettingsInfoHint label={tUi('m_8fdd0c484c')}>
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">

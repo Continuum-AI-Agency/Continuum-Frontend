@@ -21,13 +21,14 @@ export type SectionDef = {
   scope: 'brand' | 'account';
 };
 
-// Ordered by how often each is changed (90 days of prod writes, 2026-12-01): documents,
-// accounts and members lead; skills and projects are rare; activation is a one-time setup.
+// General leads as the landing page; the rest follow 90 days of prod changes (2026-12-01):
+// documents and design systems ~900, accounts ~400, members ~320, billing ~280, then the rare
+// skills and projects, and activation, a one-time setup.
 export const BRAND_SECTIONS = [
   { key: 'general', label: 'General', icon: IdCard, scope: 'brand' },
-  { key: 'members', label: 'Members', icon: Users, scope: 'brand' },
-  { key: 'brand-intelligence', label: 'Brand Intelligence', icon: Library, scope: 'brand' },
+  { key: 'brand-intelligence', label: 'Documents & Brand Kit', icon: Library, scope: 'brand' },
   { key: 'integrations', label: 'Integrations', icon: Plug, scope: 'brand' },
+  { key: 'members', label: 'Members', icon: Users, scope: 'brand' },
   { key: 'billing', label: 'Billing', icon: CreditCard, scope: 'brand' },
   { key: 'skills', label: 'Skills', icon: Sparkles, scope: 'brand' },
   { key: 'projects', label: 'Projects', icon: FolderKanban, scope: 'brand' },

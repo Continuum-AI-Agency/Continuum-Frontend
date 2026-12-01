@@ -4,7 +4,7 @@
 // here — that's `UserConnectionsSwitcher`'s job.
 'use client';
 
-import { Plug, Plus } from 'lucide-react';
+import { Lock, Plug, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
@@ -29,6 +29,8 @@ type BrandIntegrationsSwitcherProps = {
   initialSummary?: BrandIntegrationSummary;
   members: BrandMember[];
   currentUserId: string;
+  /** Viewers see the brand's accounts but assign none (the role legend calls them read-only). */
+  canAssign: boolean;
 };
 
 function statusFor(status: string | null): IntegrationSwitcherItemStatus {
@@ -52,6 +54,7 @@ export function BrandIntegrationsSwitcher({
   initialSummary,
   members,
   currentUserId,
+  canAssign,
 }: BrandIntegrationsSwitcherProps) {
   const tUi = useTranslations('settings');
 
@@ -109,7 +112,7 @@ export function BrandIntegrationsSwitcher({
 
   const openAssignments = () => setAssignmentsOpen(true);
 
-  const assignButton = (
+  const assignButton = canAssign ? (
     <Button
       variant="outline"
       size="sm"
@@ -120,6 +123,11 @@ export function BrandIntegrationsSwitcher({
       <Plus className="h-4 w-4" />
       {tUi('m_4abf45a49c')}
     </Button>
+  ) : (
+    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Lock aria-hidden className="size-3" />
+      {tUi('integrationsViewerReadOnly')}
+    </span>
   );
 
   return (
@@ -144,7 +152,7 @@ export function BrandIntegrationsSwitcher({
         </div>
       )}
 
-      {activeBrandId ? (
+      {activeBrandId && canAssign ? (
         <AssignmentsDialog
           open={assignmentsOpen}
           onOpenChange={setAssignmentsOpen}

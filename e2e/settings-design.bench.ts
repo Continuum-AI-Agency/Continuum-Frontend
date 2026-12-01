@@ -152,12 +152,12 @@ const notes: string[] = [];
 const recorder = createBenchRecorder('settings:design:bench', notes);
 const users: string[] = [];
 
-async function createMember(role: keyof typeof ROLES) {
+async function createMember(role: keyof typeof ROLES | 'owner') {
   const email = `bench+settings-design-${role}-${randomUUID().slice(0, 8)}@trycontinuum.ai`;
   const created = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
-    user_metadata: { full_name: `Bench ${role}`, ui_locale: ROLES[role] },
+    user_metadata: { full_name: `Bench ${role}`, ui_locale: role === 'owner' ? 'en' : ROLES[role] },
   });
   if (created.error) throw created.error;
   users.push(created.data.user.id);
@@ -399,6 +399,62 @@ async function settle(page: Page) {
   await page.waitForTimeout(800);
 }
 
+/** Billing is owner-only, so the scored roles never see its panel; an owner shot shows it. */
+async function captureOwnerBilling() {
+  const email = await recorder.step('create owner', () => createMember('owner'));
+  const session = await mintSessionBundleForEmail(email);
+  for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[viewport],
+      storageState: session.state,
+      locale: 'en',
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/settings?section=billing`, { waitUntil: 'domcontentloaded' });
+    await settle(page);
+    await page.screenshot({ path: path.join(shots as string, `billing@${viewport}@owner.png`) });
+    await context.close();
+  }
+}
+
+/** The nav walks by arrow keys and Enter opens a section; Enter opens a folded card. */
+async function checkKeyboard(page: Page) {
+  await page.goto(`${base}/settings?section=members`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  const tabs = page.locator('[role="tablist"] [role="tab"]');
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowDown');
+  const second = (await tabs.nth(1).textContent())?.trim() ?? '';
+  const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  await page.keyboard.press('Enter');
+  const opened = await page
+    .waitForFunction(
+      (label) =>
+        document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() === label,
+      second,
+      { timeout: 15_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  recorder.record(
+    'keyboard: arrow keys walk the nav, Enter opens a section',
+    focused === second && opened ? 'PASS' : 'FAIL',
+    `focused "${focused}", wanted "${second}", opened ${opened}`,
+  );
+
+  await page.goto(`${base}/settings?section=members`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  const fold = page.locator('[role="tabpanel"] [data-slot="collapsible-trigger"]').first();
+  await fold.focus();
+  await page.keyboard.press('Enter');
+  const expanded = await fold.getAttribute('aria-expanded');
+  recorder.record(
+    'keyboard: Enter opens a folded card',
+    expanded === 'true' ? 'PASS' : 'FAIL',
+    `aria-expanded ${expanded}`,
+  );
+}
+
 function score(claims: Claims) {
   let earned = 0;
   let total = 0;
@@ -512,9 +568,11 @@ try {
           }
         }
       }
+      if (viewport === 'desktop' && role === 'admin') await checkKeyboard(page);
       await context.close();
     }
   }
+  if (shots) await captureOwnerBilling();
 } finally {
   await browser.close();
   await teardown();

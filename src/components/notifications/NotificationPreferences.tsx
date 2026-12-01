@@ -195,9 +195,9 @@ export function NotificationPreferences() {
   );
 }
 
-// Push needs a service worker and the VAPID public key the Backend signs with.
-// Either missing means push cannot work here, and the section says so instead of
-// offering a button that silently fails.
+// Push needs a service worker and the VAPID public key the Backend signs with. A deployment
+// with no key has no push at all, so the row is left out; a browser without service workers
+// is told so instead of offering a button that silently fails.
 function PushOnThisBrowser() {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -237,6 +237,8 @@ function PushOnThisBrowser() {
     }
   };
 
+  if (!publicKey) return null;
+
   return (
     <Item variant="outline" size="sm">
       <ItemContent>
@@ -244,11 +246,9 @@ function PushOnThisBrowser() {
         <ItemDescription className="text-xs">
           {!supported
             ? tUi('m_612e6c577c')
-            : !publicKey
-              ? tUi('m_3d310887e0')
-              : state === 'on'
-                ? tUi('m_fe517537ae')
-                : tUi('m_e016f292f1')}
+            : state === 'on'
+              ? tUi('m_fe517537ae')
+              : tUi('m_e016f292f1')}
         </ItemDescription>
       </ItemContent>
       <ItemActions>
@@ -256,7 +256,7 @@ function PushOnThisBrowser() {
           type="button"
           size="sm"
           variant="outline"
-          disabled={!supported || !publicKey || state !== 'idle'}
+          disabled={!supported || state !== 'idle'}
           onClick={() => void enable()}
         >
           {state === 'working' ? (

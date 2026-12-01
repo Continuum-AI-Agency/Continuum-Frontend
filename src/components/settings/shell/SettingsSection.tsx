@@ -32,24 +32,28 @@ export function SettingsSection({
   collapsible = false,
   children,
 }: SettingsSectionProps) {
+  // A folded card follows the WAI accordion pattern: the button sits inside the heading, so the
+  // heading outline survives and the button's name is the title.
   const heading = (
     <CardTitle className="text-sm tracking-tight">
-      <h2>{title}</h2>
+      <h2>
+        {collapsible ? (
+          <CollapsibleTrigger className="group/section flex items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRight
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/section:rotate-90"
+            />
+            {title}
+          </CollapsibleTrigger>
+        ) : (
+          title
+        )}
+      </h2>
     </CardTitle>
   );
   const header = (
     <CardHeader>
-      {collapsible ? (
-        <CollapsibleTrigger className="group/section flex items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <ChevronRight
-            aria-hidden
-            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/section:rotate-90"
-          />
-          {heading}
-        </CollapsibleTrigger>
-      ) : (
-        heading
-      )}
+      {heading}
       {description ? <CardDescription>{description}</CardDescription> : null}
       {action ? <CardAction>{action}</CardAction> : null}
     </CardHeader>

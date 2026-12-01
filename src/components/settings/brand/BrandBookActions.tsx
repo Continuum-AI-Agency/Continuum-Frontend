@@ -20,6 +20,7 @@ import {
   downloadBrandBookPdf,
   downloadBrandSystemArchive,
 } from '@/lib/brands/brand-system-export';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useBrandMdDirtyOptional } from './BrandMdDirtyContext';
 
@@ -80,6 +81,7 @@ export function BrandBookActions({
     startTransition(async () => {
       try {
         const res = await deepenBrandBook(brandId);
+        trackSettingsChange('brand_book_deepened', { status: res.status });
         show({
           title: res.status === 'already_running' ? tUi('m_3dcb164c2b') : tUi('m_c4f979950c'),
           description: tUi('m_932084657f'),

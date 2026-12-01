@@ -26,6 +26,7 @@ import {
   type PlanCardView,
 } from '@/lib/billing/billingViewModel';
 import { billingOverviewKey, billingReturnUrl } from '@/lib/billing/useBilling';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 // The two self-serve plans side by side. With no live subscription a plan opens Stripe
 // Checkout (card + promo codes are entered on Stripe's page); with one, plans are added to or
@@ -232,6 +233,7 @@ function PlanChangeButton({
       changePlan(brandId, direction === 'add' ? { add: plan.planCode } : { remove: plan.planCode }),
     onSuccess: () => {
       setOpen(false);
+      trackSettingsChange('plan_changed', { direction, plan: plan.planCode });
       onPlanChanged({
         kind: direction === 'add' ? 'plan_added' : 'plan_removed',
         plan: plan.planCode,

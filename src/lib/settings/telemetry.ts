@@ -18,6 +18,9 @@ export type SettingsChange =
   | 'project_saved'
   | 'document_uploaded'
   | 'design_system_changed'
+  | 'brand_md_saved'
+  | 'brand_book_deepened'
+  | 'guideline_regenerated'
   | 'skill_saved'
   | 'skill_archived'
   | 'prompt_saved'
@@ -29,6 +32,7 @@ export type SettingsChange =
   | 'active_brand_switched'
   | 'ad_naming_saved'
   | 'auto_refill_changed'
+  | 'plan_changed'
   | 'notification_preference_changed'
   | 'profile_saved';
 

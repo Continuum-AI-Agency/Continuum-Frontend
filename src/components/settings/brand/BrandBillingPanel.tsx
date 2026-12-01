@@ -314,8 +314,16 @@ function SelfServeBilling({
           <p className="text-sm text-muted-foreground">{tUi('m_fce4f51a5a')}</p>
         )}
         {view.outOfCredits ? <OutOfCreditsNotice canAutoBill={view.hasLiveSubscription} /> : null}
+        {/* Auto-refill is the change subscribers come back for; a one-off pack follows it. */}
+        <div className="border-t border-border pt-4">
+          <AutoBillingControl
+            brandId={brandId}
+            autoBilling={view.autoBilling}
+            onChanged={onPlanChanged}
+          />
+        </div>
         {view.canBuyCredits ? (
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-border pt-4">
             <div>
               <p className="text-sm font-medium text-foreground">{tUi('m_41bf14bea2')}</p>
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -331,13 +339,6 @@ function SelfServeBilling({
             />
           </div>
         ) : null}
-        <div className="border-t border-border pt-4">
-          <AutoBillingControl
-            brandId={brandId}
-            autoBilling={view.autoBilling}
-            onChanged={onPlanChanged}
-          />
-        </div>
       </CreditsRow>
       {plansFirst ? null : plansRow}
       {view.x ? (

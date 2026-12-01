@@ -8,6 +8,7 @@ import { regenerateBrandGuidelineAction } from '@/app/[locale]/(post-auth)/setti
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type RegenerateGuidelineButtonProps = {
   brandId: string;
@@ -32,6 +33,7 @@ export function RegenerateGuidelineButton({
     startTransition(async () => {
       try {
         const result = await regenerateBrandGuidelineAction(brandId);
+        trackSettingsChange('guideline_regenerated', { skipped: Boolean(result.skipped) });
         if (result.skipped) {
           show({
             title: tUi('m_832c03df3e'),

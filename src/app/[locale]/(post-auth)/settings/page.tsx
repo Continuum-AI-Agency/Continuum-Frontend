@@ -151,7 +151,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           >
             <BrandInvitesSection invites={invites} canEdit={canEdit} />
           </SettingsSection>
-          <SettingsSection title={tUi('m_b1730daf81')} description={tUi('m_7343c12bb1')}>
+          <SettingsSection
+            collapsible
+            title={tUi('m_b1730daf81')}
+            description={tUi('m_7343c12bb1')}
+          >
             <BrandPulseSection
               brandId={activeBrandId}
               optIn={brandProfile?.emailReportOptIn ?? true}
@@ -320,6 +324,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             initialSummary={integrationSummary}
             members={members}
             currentUserId={user?.id ?? ''}
+            canAssign={canEditBrand}
           />
         </SettingsSection>
         <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
