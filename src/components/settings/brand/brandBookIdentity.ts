@@ -51,8 +51,9 @@ export function resolveFontTokens(
 
 // What a user's brand.md edit says about strategy, voice and audience, so the Strategy cards
 // show what agents read: positioning, pillars and the Voice section's Do / Don't / Avoid themes
-// lines from the body, tone and audience from the front matter. A key is present only when the
-// edit has that fact; an emptied section clears it. Same facts the Backend's getBrandDna overlays.
+// lines from the body, tone, audience and banned words from the front matter. A key is present
+// only when the edit has that fact; an emptied section clears it. Same facts the Backend's
+// getBrandDna overlays.
 export type EditedStrategy = {
   positioning?: string | null;
   pillars?: string[];
@@ -61,6 +62,7 @@ export type EditedStrategy = {
   dos?: string[];
   donts?: string[];
   avoidThemes?: string[];
+  bannedWords?: string[];
 };
 
 export function resolveEditedStrategy(brandMd: string | null, isEdited: boolean): EditedStrategy {
@@ -74,20 +76,24 @@ export function resolveEditedStrategy(brandMd: string | null, isEdited: boolean)
     ...(pillars ? { pillars: pillars.map((line) => line.replace(/^-\s*/, '')) } : {}),
     ...(tokens?.voice?.tone ? { tone: tokens.voice.tone } : {}),
     ...(tokens?.audience?.primary_summary ? { audience: tokens.audience.primary_summary } : {}),
-    ...(facts?.dos ? { dos: facts.dos } : {}),
-    ...(facts?.donts ? { donts: facts.donts } : {}),
+    // The Brand Brain drops an emptied Do / Don't line, and the generated Voice section always
+    // carries the report's rules, so a Brand Book edit without the line cleared them.
+    ...(facts ? { dos: facts.dos ?? [], donts: facts.donts ?? [] } : {}),
+    // Only `Avoid themes:` predates some stored docs, so its absence can mean "never shown".
     ...(facts?.avoid_themes ? { avoidThemes: facts.avoid_themes } : {}),
+    // An edit's banned-word list replaces the report's, exactly as getBrandDna serves it.
+    ...(tokens ? { bannedWords: tokens.voice?.banned_words ?? [] } : {}),
   };
 }
 
-// The report's guidelines with the edited Do / Don't / Avoid themes lists in place. An edit
-// that adds rules to a report without guidelines still gets a card.
+// The report's guidelines with the edited Do / Don't / Avoid themes / banned-word lists in
+// place. An edit that adds rules to a report without guidelines still gets a card.
 export function withEditedGuidelines(
   guidelines: BrandGuidelines | null | undefined,
   edited: EditedStrategy,
 ): BrandGuidelines | null {
-  const { dos, donts, avoidThemes } = edited;
-  if (!dos && !donts && !avoidThemes) return guidelines ?? null;
+  const { dos, donts, avoidThemes, bannedWords } = edited;
+  if (!dos && !donts && !avoidThemes && !bannedWords) return guidelines ?? null;
   const base =
     guidelines ?? brandGuidelinesSchema.parse({ voice_rules: {}, messaging_guardrails: {} });
   return {
@@ -99,6 +105,7 @@ export function withEditedGuidelines(
     messaging_guardrails: {
       ...base.messaging_guardrails,
       avoid_themes: avoidThemes ?? base.messaging_guardrails.avoid_themes,
+      banned_words: bannedWords ?? base.messaging_guardrails.banned_words,
     },
   };
 }
