@@ -22,3 +22,31 @@ const fold = (text: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+
+// Splits text around the query's matches, found the way matchesQuery finds them, so the
+// highlight lands on "Diseño" for the query "diseno".
+export function highlightParts(text: string, query: string): { text: string; match: boolean }[] {
+  const needle = fold(query.trim());
+  if (!needle) return [{ text, match: false }];
+  const chars = [...text];
+  // Each source character folds on its own, so a folded offset maps back to a character.
+  const owner: number[] = [];
+  let folded = '';
+  chars.forEach((char, i) => {
+    for (const unit of fold(char)) {
+      folded += unit;
+      owner.push(i);
+    }
+  });
+  const parts: { text: string; match: boolean }[] = [];
+  let from = 0;
+  for (let at = folded.indexOf(needle); at !== -1; at = folded.indexOf(needle, at + needle.length)) {
+    const start = owner[at];
+    const end = owner[at + needle.length - 1] + 1;
+    if (start > from) parts.push({ text: chars.slice(from, start).join(''), match: false });
+    parts.push({ text: chars.slice(start, end).join(''), match: true });
+    from = end;
+  }
+  if (from < chars.length) parts.push({ text: chars.slice(from).join(''), match: false });
+  return parts;
+}

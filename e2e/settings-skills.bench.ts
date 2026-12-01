@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 /**
  * settings:skills:e2e:bench — Settings → Skills on a deployed build, as a throwaway admin of the
- * bench brand in a real Chrome. It browses (the library starts folded; a search opens it; a row
- * opens in place), copies a library skill into a brand skill, edits it in place, archives it
- * through the confirm dialog, then creates and archives a prompt. Each write is checked against
- * its database row. The rows it made and the user are deleted when the run ends.
+ * bench brand in a real Chrome. It browses (the library starts folded, a search opens it, a
+ * picked row shows in the pane, arrow keys walk the list), copies a library skill into a brand
+ * skill, edits it in the pane, archives it through the confirm dialog, then creates and
+ * archives a prompt. Each write is checked against its database row. The rows it made and the
+ * user are deleted when the run ends.
  *
  * Run: `bun run settings:skills:e2e:bench -- --url https://<preview>.vercel.app [--shots <dir>]`
  *
@@ -115,7 +116,7 @@ const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
 };
 const row = (scope: Locator, name: string) =>
-  scope.locator('[data-slot="collapsible-trigger"]', { hasText: name }).first();
+  scope.locator('[data-browser-entry]', { hasText: name }).first();
 async function waitFor(check: () => Promise<boolean>, what: string, ms = 20_000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -172,10 +173,19 @@ try {
     await shot(page, 'skills-search');
   });
 
-  await recorder.step('a row opens in place to show its directives', async () => {
+  await recorder.step('picking a row shows its directives in the pane', async () => {
     await row(panel, LIBRARY_SKILL).click();
-    await panel.locator('pre').first().waitFor();
+    await panel.locator('article', { hasText: LIBRARY_SKILL }).locator('pre').waitFor();
     await shot(page, 'skills-row-open');
+  });
+
+  await recorder.step('arrow keys walk the list', async () => {
+    const first = panel.locator('[data-browser-entry]').first();
+    await first.focus();
+    const before = await first.getAttribute('data-browser-entry');
+    await page.keyboard.press('ArrowDown');
+    const current = panel.locator('[data-browser-entry][aria-current="true"]').first();
+    await waitFor(async () => (await current.getAttribute('data-browser-entry')) !== before, 'walk');
   });
 
   await recorder.step('a library skill copies into a brand skill row', async () => {
@@ -192,7 +202,7 @@ try {
     if (!stored.directives) throw new Error('directives did not copy');
   });
 
-  await recorder.step('a brand skill edits in place', async () => {
+  await recorder.step('a brand skill edits in the pane', async () => {
     await row(panel, skillName).click();
     await panel.getByRole('button', { name: 'Edit', exact: true }).click();
     await panel.getByLabel('Skill description').fill(`edited ${tag}`);
@@ -202,7 +212,7 @@ try {
   });
 
   await recorder.step('archive asks first, then archives', async () => {
-    if ((await row(panel, skillName).getAttribute('aria-expanded')) !== 'true') {
+    if ((await row(panel, skillName).getAttribute('aria-current')) !== 'true') {
       await row(panel, skillName).click();
     }
     await panel.getByRole('button', { name: 'Archive', exact: true }).click();

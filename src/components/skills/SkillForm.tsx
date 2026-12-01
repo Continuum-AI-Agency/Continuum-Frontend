@@ -18,7 +18,7 @@ type Props = {
   // Prefills a new skill, e.g. from a library skill the brand wants to adapt.
   seed?: Pick<Skill, 'name' | 'surface' | 'description' | 'directives' | 'tags'> | null;
   onCancelAction: () => void;
-  onSavedAction: () => void;
+  onSavedAction: (skill: Skill) => void;
 };
 
 const parseTags = (raw: string): string[] =>
@@ -57,12 +57,11 @@ export function SkillForm({ brandId, initial, seed, onCancelAction, onSavedActio
       tags: parseTags(tags),
     };
     try {
-      if (initial) {
-        await updateBrandSkill(initial.id, fields);
-      } else {
-        await createBrandSkill({ brandId, kind: 'creative_direction', ...fields });
-      }
-      onSavedAction();
+      onSavedAction(
+        initial
+          ? await updateBrandSkill(initial.id, fields)
+          : await createBrandSkill({ brandId, kind: 'creative_direction', ...fields }),
+      );
     } catch {
       setError(uiText('m_c8ae308dca'));
     } finally {

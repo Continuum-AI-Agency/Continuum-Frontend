@@ -16,16 +16,23 @@ export function SkillsSettingsSection({ brandId }: { brandId: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex max-w-3xl flex-col gap-3" aria-busy>
+      <div className="flex flex-col gap-3" aria-busy>
         <span className="sr-only">{tUi('m_c1c3862f6b')}</span>
-        <Skeleton className="h-8 w-full bg-muted/70" />
-        <Skeleton className="h-28 w-full bg-muted/70" />
+        <Skeleton className="h-9 w-full bg-muted/70" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-10 w-full bg-muted/70" />
+            ))}
+          </div>
+          <Skeleton className="hidden h-48 w-full bg-muted/70 lg:block" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <SkillList
         brandId={brandId}
         skills={skills}

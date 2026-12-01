@@ -15,7 +15,7 @@ export function PromptsSettingsSection({ brandId }: { brandId: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex max-w-3xl flex-col gap-3" aria-busy>
+      <div className="flex flex-col gap-3" aria-busy>
         <span className="sr-only">{tUi('m_415af8d5e4')}</span>
         <Skeleton className="h-8 w-full bg-muted/70" />
         <Skeleton className="h-16 w-full bg-muted/70" />
@@ -24,7 +24,7 @@ export function PromptsSettingsSection({ brandId }: { brandId: string }) {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <PromptList
         brandId={brandId}
         prompts={prompts}

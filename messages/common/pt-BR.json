@@ -1458,5 +1458,7 @@
   "skillArchiveConfirm": "Os agentes e o canvas deixam de aplicá-la.",
   "skillArchiveFailed": "Não foi possível arquivar a habilidade. Tente novamente.",
   "promptArchiveConfirm": "Ele sai do seletor de prompts do compositor.",
-  "promptArchiveFailed": "Não foi possível arquivar o prompt. Tente novamente."
+  "promptArchiveFailed": "Não foi possível arquivar o prompt. Tente novamente.",
+  "skillsPickOne": "Escolha uma habilidade para ler suas diretrizes.",
+  "promptsPickOne": "Escolha um prompt para lê-lo."
 }

@@ -15,7 +15,7 @@ type Props = {
   // null/undefined -> create a new prompt; a Prompt -> edit it in place.
   initial?: Prompt | null;
   onCancelAction: () => void;
-  onSavedAction: () => void;
+  onSavedAction: (prompt: Prompt) => void;
 };
 
 const parseTags = (raw: string): string[] =>
@@ -53,12 +53,11 @@ export function PromptForm({ brandId, initial, onCancelAction, onSavedAction }: 
       tags: parseTags(tags),
     };
     try {
-      if (initial) {
-        await updateBrandPrompt(initial.id, payload);
-      } else {
-        await createBrandPrompt({ brandId, ...payload });
-      }
-      onSavedAction();
+      onSavedAction(
+        initial
+          ? await updateBrandPrompt(initial.id, payload)
+          : await createBrandPrompt({ brandId, ...payload }),
+      );
     } catch (err) {
       // The backend answers a duplicate name with a real 409, so say the useful thing
       // rather than a generic failure.

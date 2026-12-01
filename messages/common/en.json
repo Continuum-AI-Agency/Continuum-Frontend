@@ -1458,5 +1458,7 @@
   "skillArchiveConfirm": "Agents and the canvas stop applying it.",
   "skillArchiveFailed": "Couldn't archive the skill. Try again.",
   "promptArchiveConfirm": "It leaves the composer's prompt picker.",
-  "promptArchiveFailed": "Couldn't archive the prompt. Try again."
+  "promptArchiveFailed": "Couldn't archive the prompt. Try again.",
+  "skillsPickOne": "Pick a skill to read its directives.",
+  "promptsPickOne": "Pick a prompt to read it."
 }

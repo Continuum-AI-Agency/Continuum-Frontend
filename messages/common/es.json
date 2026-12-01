@@ -1458,5 +1458,7 @@
   "skillArchiveConfirm": "Los agentes y el lienzo dejarán de aplicarla.",
   "skillArchiveFailed": "No se pudo archivar la habilidad. Vuelve a intentarlo.",
   "promptArchiveConfirm": "Desaparece del selector de prompts del editor.",
-  "promptArchiveFailed": "No se pudo archivar el prompt. Vuelve a intentarlo."
+  "promptArchiveFailed": "No se pudo archivar el prompt. Vuelve a intentarlo.",
+  "skillsPickOne": "Elige una habilidad para leer sus directrices.",
+  "promptsPickOne": "Elige un prompt para leerlo."
 }

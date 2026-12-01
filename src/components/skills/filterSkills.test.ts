@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Skill } from '@continuum/contracts';
-import { filterSkills } from './filterSkills';
+import { filterSkills, highlightParts } from './filterSkills';
 
 const skill = (name: string, surface: Skill['surface'], extra: Partial<Skill> = {}): Skill => ({
   id: name,
@@ -51,5 +51,25 @@ describe('filterSkills', () => {
   it('applies the query and the surface together', () => {
     expect(names(filterSkills(skills, 'brand', 'copy'))).toEqual(['Brand Book Adherence']);
     expect(filterSkills(skills, 'hook', 'visual')).toEqual([]);
+  });
+});
+
+describe('highlightParts', () => {
+  const marked = (text: string, query: string) =>
+    highlightParts(text, query)
+      .map((p) => (p.match ? `[${p.text}]` : p.text))
+      .join('');
+
+  it('marks every match and keeps the rest', () => {
+    expect(marked('Hook Patterns for hooks', 'hook')).toBe('[Hook] Patterns for [hook]s');
+  });
+
+  it('maps an accent-free query back onto accented text', () => {
+    expect(marked('Diseño limpio', 'diseno')).toBe('[Diseño] limpio');
+  });
+
+  it('leaves text alone with a blank or missing query', () => {
+    expect(highlightParts('Hook', ' ')).toEqual([{ text: 'Hook', match: false }]);
+    expect(marked('Hook', 'zzz')).toBe('Hook');
   });
 });
