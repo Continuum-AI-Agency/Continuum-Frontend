@@ -118,7 +118,9 @@ export const SETTINGS_SEARCH_ENTRIES = [
     keywordsKey: 'searchKeywordsProfile',
   },
   { section: 'profile', labelKey: 'm_709a23220f' },
-  { section: 'profile', labelKey: 'sessions_6fa3cbf' },
+  { section: 'profile', labelKey: 'sessions_6fa3cbf', keywordsKey: 'searchKeywordsSessions' },
+  // The interface language picker on Profile, apart from the brand's content language.
+  { section: 'profile', labelKey: 'uiLanguageLabel', keywordsKey: 'searchKeywordsUiLanguage' },
   {
     section: 'connections',
     labelKey: 'm_0e0a6ba495',

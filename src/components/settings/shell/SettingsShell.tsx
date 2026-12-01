@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { setSettingsTelemetryActor, trackSettingsSectionViewed } from '@/lib/settings/telemetry';
 import { SettingsNav } from './SettingsNav';
+import { SettingsSearch } from './SettingsSearch';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
 import { findSettingsLabel } from './settingsSearchIndex';
@@ -121,7 +122,7 @@ export function SettingsShell({
         className="grid grid-cols-1 gap-[var(--shell-stack-gap)] @[56rem]/settings:grid-cols-[minmax(var(--shell-secondary-w-min),18%)_minmax(0,1fr)] @[56rem]/settings:gap-[var(--page-section-gap)]"
       >
         <SwitchingIndicator />
-        <div className="flex items-center justify-between @[56rem]/settings:hidden">
+        <div className="flex items-start gap-2 @[56rem]/settings:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
               render={
@@ -136,13 +137,12 @@ export function SettingsShell({
               className="w-[min(var(--shell-secondary-w),calc(100vw-1rem))] px-3 py-6"
             >
               <SheetTitle className="sr-only">{tUi('m_2e7109bda2')}</SheetTitle>
-              <SettingsNav
-                brandPill={brandPill}
-                accountPill={accountPill}
-                onSearchPick={handleSearchPick}
-              />
+              <SettingsNav brandPill={brandPill} accountPill={accountPill} />
             </SheetContent>
           </Sheet>
+          <div className="min-w-0 flex-1">
+            <SettingsSearch onPick={handleSearchPick}>{null}</SettingsSearch>
+          </div>
         </div>
 
         <aside className="hidden @[56rem]/settings:block">

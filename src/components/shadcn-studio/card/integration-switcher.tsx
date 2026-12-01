@@ -460,7 +460,12 @@ function IntegrationItemList({
 }) {
   const reduceMotion = useReducedMotion();
   const showEmpty = items.length === 0 && emptyState;
-  const heightStyle = typeof maxHeight === 'number' ? Math.max(164, maxHeight) : maxHeight;
+  // A numeric maxHeight is a cap: the list grows with its rows, so one account does not reserve
+  // a full list's height above the cards that follow.
+  const heightStyle =
+    typeof maxHeight === 'number'
+      ? Math.max(164, Math.min(maxHeight, items.length * 56 + 48))
+      : maxHeight;
   const isSyncing = syncingTabIds?.has(activeIntegration) ?? false;
 
   return (

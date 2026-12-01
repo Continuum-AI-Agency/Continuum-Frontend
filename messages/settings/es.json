@@ -812,10 +812,10 @@
   "m_f6ce988030": "Identidad vinculada a tu cuenta en todas las marcas a las que perteneces.",
   "m_0e0a6ba495": "Conexiones personales",
   "m_f385058e96": "Proveedores OAuth vinculados a tu cuenta. Compártelos con una marca desde su página de Integraciones.",
-  "m_6c017c7903": "Entrega de solicitudes de chat",
-  "m_fcf432b361": "Identidades de Slack y Microsoft Teams que pueden recibir preguntas de objetivos. Elige la ruta preferida para esta marca.",
-  "m_fc3d3059eb": "Notificaciones del optimizador",
-  "m_5723bb19c6": "Define si Continuum te enviará mensajes en Slack cuando mueva los presupuestos de conjuntos de anuncios de esta marca y dónde.",
+  "m_6c017c7903": "Tu Slack o Teams para preguntas de objetivos",
+  "m_fcf432b361": "Las cuentas de Slack y Microsoft Teams donde tú recibes preguntas de objetivos, y cuál las recibe para esta marca. Los canales de Slack de la marca están en Integraciones.",
+  "m_fc3d3059eb": "Tus alertas del optimizador",
+  "m_5723bb19c6": "Define si Continuum te enviará mensajes en Slack cuando mueva los presupuestos de conjuntos de anuncios de esta marca y dónde. Solo tú los recibes.",
   "m_8f5e8efc6c": "Aplicaciones conectadas",
   "m_6b83e2ea1c": " que autorizaste con tu cuenta de Continuum, como Claude. Revoca los que ya no uses.",
   "m_f12eb2ef76": "Actividad MCP",
@@ -1193,5 +1193,8 @@
   "memberRemoveConfirmBody": "Pierde el acceso a esta marca de inmediato. Puedes invitarle de nuevo más adelante.",
   "promptsLoadFailed": "No se cargaron los prompts.",
   "settingsSearchNotShown": "\"{label}\" no aparece en esta página para ti.",
-  "sharingOpenIntegrations": "Compartir en Integraciones"
+  "sharingOpenIntegrations": "Compartir en Integraciones",
+  "searchKeywordsSessions": "cerrar sesión, salir, dispositivos",
+  "searchKeywordsUiLanguage": "idioma de la interfaz, idioma de la app, inglés, español, portugués",
+  "uiLanguageLabel": "Idioma"
 }

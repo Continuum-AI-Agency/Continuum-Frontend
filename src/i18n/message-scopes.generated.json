@@ -61554,9 +61554,11 @@
         "searchKeywordsProfile",
         "searchKeywordsProjects",
         "searchKeywordsPulse",
+        "searchKeywordsSessions",
         "searchKeywordsShared",
         "searchKeywordsSharing",
         "searchKeywordsSkills",
+        "searchKeywordsUiLanguage",
         "sectionBilling",
         "sectionBrandIntelligence",
         "sectionBrands",
@@ -61581,7 +61583,8 @@
         "signing_out_08c6bd3",
         "slackRoomCount",
         "statusOk",
-        "tableTool"
+        "tableTool",
+        "uiLanguageLabel"
       ],
       "studio": [
         "brand_logo_e458e2b5",

@@ -812,10 +812,10 @@
   "m_f6ce988030": "Identity tied to your login across every brand you join.",
   "m_0e0a6ba495": "Personal connections",
   "m_f385058e96": "OAuth providers tied to your account. Share them with a brand from its Integrations page.",
-  "m_6c017c7903": "Chat request delivery",
-  "m_fcf432b361": "Slack and Microsoft Teams identities that can receive Goal questions. Choose the preferred route for this brand.",
-  "m_fc3d3059eb": "Optimizer notifications",
-  "m_5723bb19c6": "Whether Continuum messages you in Slack when it moves this brand's ad set budgets, and where.",
+  "m_6c017c7903": "Your Slack or Teams for Goal questions",
+  "m_fcf432b361": "The Slack and Microsoft Teams accounts where you personally get Goal questions, and which one gets them for this brand. The brand's own Slack channels are under Integrations.",
+  "m_fc3d3059eb": "Your optimizer alerts",
+  "m_5723bb19c6": "Whether Continuum messages you in Slack when it moves this brand's ad set budgets, and where. Only you get these.",
   "m_8f5e8efc6c": "Connected apps",
   "m_6b83e2ea1c": " connectors (like Claude) you have authorized with your Continuum login. Revoke any you no longer use.",
   "m_f12eb2ef76": "MCP activity",
@@ -1193,5 +1193,8 @@
   "memberRemoveConfirmBody": "They lose access to this brand right away. You can invite them again later.",
   "promptsLoadFailed": "Prompts didn't load.",
   "settingsSearchNotShown": "\"{label}\" is not shown on this page for you.",
-  "sharingOpenIntegrations": "Share on Integrations"
+  "sharingOpenIntegrations": "Share on Integrations",
+  "searchKeywordsSessions": "sign out, log out, logout, devices",
+  "searchKeywordsUiLanguage": "interface language, app language, English, Spanish, Portuguese",
+  "uiLanguageLabel": "Language"
 }

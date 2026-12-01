@@ -10,15 +10,15 @@ import { ACCOUNT_SECTIONS, BRAND_SECTIONS, type SectionKey, sectionMessageKeys }
 type SettingsNavProps = {
   brandPill: ReactNode;
   accountPill: ReactNode;
-  onSearchPick: (section: SectionKey, label: string) => void;
+  /** Without it the nav renders alone; on phone the search sits beside the Sections button. */
+  onSearchPick?: (section: SectionKey, label: string) => void;
 };
 
 export function SettingsNav({ brandPill, accountPill, onSearchPick }: SettingsNavProps) {
   const tUi = useTranslations('settings');
 
-  return (
-    <SettingsSearch onPick={onSearchPick}>
-      <Tabs.List aria-label={tUi('m_2e7109bda2')} className="flex flex-col gap-6">
+  const nav = (
+    <Tabs.List aria-label={tUi('m_2e7109bda2')} className="flex flex-col gap-6">
         <NavGroup label={tUi('m_62b4aa574f')} pill={brandPill}>
           {BRAND_SECTIONS.map((section) => (
             <SettingsNavItem
@@ -40,8 +40,8 @@ export function SettingsNav({ brandPill, accountPill, onSearchPick }: SettingsNa
           ))}
         </NavGroup>
       </Tabs.List>
-    </SettingsSearch>
   );
+  return onSearchPick ? <SettingsSearch onPick={onSearchPick}>{nav}</SettingsSearch> : nav;
 }
 
 type NavGroupProps = {

@@ -305,6 +305,7 @@ export function DocumentManager({
             />
             <ItemPanel
               hasItems={hasItems}
+              rowCount={visibleDocuments.length + mutations.uploads.length}
               maxHeight={compact ? 280 : 480}
               reduceMotion={reduceMotion ?? false}
               emptyState={
@@ -468,21 +469,31 @@ function CategoryFilterSelect({
   );
 }
 
+// A two-line row with its padding is about 60px; the panel grows with its rows up to maxHeight, so one
+// document does not reserve a full list's height above what follows it.
+const ROW_HEIGHT = 60;
+const MIN_PANEL_HEIGHT = 200;
+
 function ItemPanel({
   hasItems,
+  rowCount,
   maxHeight,
   reduceMotion,
   emptyState,
   children,
 }: {
   hasItems: boolean;
+  rowCount: number;
   maxHeight: number;
   reduceMotion: boolean;
   emptyState: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative overflow-hidden" style={{ height: maxHeight, minHeight: 200 }}>
+    <div
+      className="relative overflow-hidden"
+      style={{ height: Math.min(maxHeight, Math.max(MIN_PANEL_HEIGHT, rowCount * ROW_HEIGHT + 16)) }}
+    >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={hasItems ? 'list' : 'empty'}

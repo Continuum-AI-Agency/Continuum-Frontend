@@ -422,31 +422,85 @@ async function settle(page: Page) {
 }
 
 /** Billing is owner-only, so the scored roles never see its panel; an owner shot shows it. */
+/**
+ * The bench brand is billed by contract, so its owner sees the managed state. The self-serve
+ * view (plans, credits, auto-refill) is captured as `subscriber`: the same owner's real overview
+ * response with the brand marked a Stripe subscriber on Organic Plus. Only that one read is a
+ * fixture; it is never scored.
+ */
+function asSubscriber(overview: Record<string, unknown>) {
+  const entitlements = overview.entitlements as Record<string, unknown>;
+  const products = new Set([...((entitlements.products as string[]) ?? []), 'studio', 'organic_agent']);
+  const now = Date.now();
+  return {
+    ...overview,
+    entitlements: {
+      ...entitlements,
+      billingModel: 'stripe',
+      status: 'active',
+      planCode: 'organic_studio',
+      plans: ['organic_studio'],
+      products: [...products],
+    },
+    hasPaymentMethod: true,
+    overageCapUsd: 100,
+    subscription: {
+      id: 'sub_bench_fixture',
+      status: 'active',
+      plans: ['organic_studio'],
+      cancelAtPeriodEnd: false,
+      currentPeriodStart: new Date(now - 10 * 86_400_000).toISOString(),
+      currentPeriodEnd: new Date(now + 20 * 86_400_000).toISOString(),
+    },
+  };
+}
+
 async function captureOwnerBilling() {
   const email = await recorder.step('create owner', () => createMember('owner'));
   const session = await mintSessionBundleForEmail(email);
-  for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
-    const context = await browser.newContext({
-      viewport: VIEWPORTS[viewport],
-      storageState: session.state,
-      locale: 'en',
-    });
-    const page = await context.newPage();
-    const overview = page
-      .waitForResponse((response) => response.url().includes('/overview'), { timeout: 60_000 })
-      .then((response) => String(response.status()))
-      .catch(() => 'no response in 60 s');
-    await page.goto(`${base}/settings?section=billing`, { waitUntil: 'domcontentloaded' });
-    const status = await overview;
-    await settle(page);
-    const loading = await page.locator('[role="tabpanel"] [data-slot="skeleton"]').count();
-    recorder.record(
-      `owner billing renders (${viewport})`,
-      loading === 0 ? 'PASS' : 'FAIL',
-      `overview ${status}, ${loading} skeleton bars left`,
-    );
-    await page.screenshot({ path: path.join(shots as string, `billing@${viewport}@owner.png`) });
-    await context.close();
+  for (const variant of ['owner', 'subscriber'] as const) {
+    for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]) {
+      const context = await browser.newContext({
+        viewport: VIEWPORTS[viewport],
+        storageState: session.state,
+        locale: 'en',
+      });
+      const page = await context.newPage();
+      if (variant === 'subscriber') {
+        await page.route('**/overview*', async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({ response, json: asSubscriber(await response.json()) });
+        });
+      }
+      const overview = page
+        .waitForResponse((response) => response.url().includes('/overview'), { timeout: 60_000 })
+        .then((response) => String(response.status()))
+        .catch(() => 'no response in 60 s');
+      await page.goto(`${base}/settings?section=billing`, { waitUntil: 'domcontentloaded' });
+      const status = await overview;
+      await settle(page);
+      const loading = await page.locator('[role="tabpanel"] [data-slot="skeleton"]').count();
+      if (variant === 'owner') {
+        recorder.record(
+          `owner billing renders (${viewport})`,
+          loading === 0 ? 'PASS' : 'FAIL',
+          `overview ${status}, ${loading} skeleton bars left`,
+        );
+      } else {
+        const toggle = page.locator('[data-testid="auto-billing"] [role="switch"]').first();
+        const box = (await toggle.count()) ? await toggle.boundingBox() : null;
+        const height = VIEWPORTS[viewport].height;
+        recorder.record(
+          `subscriber billing: auto-refill above the fold (${viewport}, fixture overview)`,
+          box && box.y + box.height <= height ? 'PASS' : 'FAIL',
+          box ? `switch at y=${Math.round(box.y)} of ${height}` : 'no auto-refill switch',
+        );
+      }
+      await page.screenshot({
+        path: path.join(shots as string, `billing@${viewport}@${variant}.png`),
+      });
+      await context.close();
+    }
   }
 }
 
@@ -584,7 +638,7 @@ try {
           try {
             await page.goto(`${base}/settings`, { waitUntil: 'domcontentloaded' });
             await settle(page);
-            const input = page.locator('[data-settings-search] input').first();
+            const input = page.locator('[data-settings-search] input:visible').first();
             if ((await input.count()) === 0) {
               results[caseId] = 0;
               details[caseId] = { label, found: false, reason: 'no settings search' };
