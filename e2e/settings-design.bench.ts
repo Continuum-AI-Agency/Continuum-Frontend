@@ -446,12 +446,26 @@ async function checkKeyboard(page: Page) {
   await settle(page);
   const fold = page.locator('[role="tabpanel"] [data-slot="collapsible-trigger"]').first();
   await fold.focus();
+  const focusedFold = await fold.evaluate((element) => element === document.activeElement);
   await page.keyboard.press('Enter');
-  const expanded = await fold.getAttribute('aria-expanded');
+  const expanded = await fold
+    .evaluate(
+      (element) =>
+        new Promise<string | null>((resolve) => {
+          const deadline = Date.now() + 5_000;
+          const poll = () => {
+            const value = element.getAttribute('aria-expanded');
+            if (value === 'true' || Date.now() > deadline) resolve(value);
+            else setTimeout(poll, 100);
+          };
+          poll();
+        }),
+    )
+    .catch(() => null);
   recorder.record(
     'keyboard: Enter opens a folded card',
     expanded === 'true' ? 'PASS' : 'FAIL',
-    `aria-expanded ${expanded}`,
+    `focused ${focusedFold}, aria-expanded ${expanded}`,
   );
 }
 
