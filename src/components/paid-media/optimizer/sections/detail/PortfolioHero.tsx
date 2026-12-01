@@ -61,11 +61,11 @@ const MODULE = 'flex flex-col gap-5';
 
 const tileVariants: Variants = {
   hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut' } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: 'easeOut' } },
 };
 const heroVariants: Variants = {
   hidden: { opacity: 0, y: 12, scale: 0.98 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.45, ease: EASE } },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.3, ease: EASE } },
 };
 const groupVariants: Variants = {
   hidden: {},

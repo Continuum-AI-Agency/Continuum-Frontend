@@ -57,7 +57,7 @@ export interface ReferenceAreaProps {
   className?: string;
 }
 
-const ENTER_FADE_MS = 420;
+const ENTER_FADE_MS = 300;
 
 function clampFadeLength(length: number): number {
   return Math.min(45, Math.max(0, length));

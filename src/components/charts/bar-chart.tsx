@@ -15,7 +15,7 @@ import {
   useState,
 } from 'react';
 import { cn } from '@/lib/utils';
-import { DEFAULT_ANIMATION_EASING } from './animation';
+import { DEFAULT_ANIMATION_DURATION_MS, DEFAULT_ANIMATION_EASING } from './animation';
 import type { BarProps } from './bar';
 import { topSquareCenterY } from './bar-squares-layout';
 import {
@@ -632,7 +632,7 @@ export function BarChart({
   data,
   xDataKey = 'name',
   margin: marginProp,
-  animationDuration = 1100,
+  animationDuration = DEFAULT_ANIMATION_DURATION_MS,
   animationEasing = DEFAULT_ANIMATION_EASING,
   enterTransition,
   revealSignature,

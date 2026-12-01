@@ -53,7 +53,7 @@ function BarXAxisLabel({ label, x, crosshairX, isHovering, tickerHalfWidth }: Ba
         animate={{ opacity }}
         className={cn('whitespace-nowrap text-chart-label text-xs')}
         initial={{ opacity: 1 }}
-        transition={{ duration: 0.4, ease: 'easeInOut' }}
+        transition={{ duration: 0.3, ease: 'easeInOut' }}
       >
         {label}
       </motion.span>

@@ -32,7 +32,7 @@ const GRID: Variants = {
 
 const SLOT: Variants = {
   hidden: { opacity: 0, y: 14 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE_OUT } },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.3, ease: EASE_OUT } },
 };
 
 /** The board's grid, shared by the board and its placeholder so both hold the same footprint. */

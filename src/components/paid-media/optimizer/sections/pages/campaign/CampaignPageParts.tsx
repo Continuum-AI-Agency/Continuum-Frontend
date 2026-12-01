@@ -110,7 +110,7 @@ export function CampaignKpiTiles({ tiles }: { tiles: readonly KpiTile[] }) {
           data-kpi={tile.key}
           initial={reduce ? false : { opacity: 0, y: 6 }}
           key={tile.key}
-          transition={{ duration: 0.4, ease: EASE_OUT, delay: index * 0.04 }}
+          transition={{ duration: 0.3, ease: EASE_OUT, delay: index * 0.04 }}
         >
           <dt className="text-muted-foreground text-xs">{tile.label}</dt>
           <dd className="truncate">
@@ -150,7 +150,7 @@ export function AuctionShareBar({ slices }: { slices: readonly AuctionSlice[] })
               background: slice.color,
               opacity: slice.key === 'unread' ? 0.5 : 1,
             }}
-            transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.1 + index * 0.06 }}
+            transition={{ duration: 0.3, ease: EASE_OUT, delay: 0.1 + index * 0.06 }}
           />
         ))}
       </div>

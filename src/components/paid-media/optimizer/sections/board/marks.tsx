@@ -112,7 +112,7 @@ export function RingMark({
             stroke={color}
             strokeLinecap="round"
             strokeWidth="10"
-            transition={{ duration: 1, ease: EASE_OUT, delay: 0.1 }}
+            transition={{ duration: 0.3, ease: EASE_OUT, delay: 0.1 }}
           />
         ) : null}
       </svg>
@@ -189,7 +189,7 @@ export function TrendLine({
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeWidth={2}
-              transition={{ duration: 0.9, ease: [0.33, 1, 0.68, 1] }}
+              transition={{ duration: 0.3, ease: [0.33, 1, 0.68, 1] }}
               vectorEffect="non-scaling-stroke"
             />
           ) : null}

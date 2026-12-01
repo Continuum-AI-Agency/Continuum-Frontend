@@ -16,6 +16,7 @@ import React, {
   useState,
 } from 'react';
 import { cn } from '@/lib/utils';
+import { DEFAULT_ANIMATION_DURATION_MS } from '../animation';
 import {
   type ChoroplethFeature,
   type ChoroplethFeatureProperties,
@@ -450,7 +451,7 @@ function ChoroplethChartInner({
 export function ChoroplethChart({
   data,
   margin: marginProp,
-  animationDuration = 800,
+  animationDuration = DEFAULT_ANIMATION_DURATION_MS,
   enterTransition,
   revealSignature,
   aspectRatio = '16 / 9',
