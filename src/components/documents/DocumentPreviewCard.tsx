@@ -32,7 +32,7 @@ type DocumentPreviewCardProps = {
   onPinnedChange: (pinned: boolean) => void;
   onOpenInline: (storagePath: string) => void;
   onDownload: (storagePath: string) => void;
-  onRemove: (documentId: string) => void;
+  onRemove?: (documentId: string) => void;
   /** Single element: it becomes the hover-card trigger via Base UI `render`. */
   children: React.ReactElement;
 };
@@ -177,7 +177,7 @@ function PinnedBody({
   onClose: () => void;
   onOpenInline: (storagePath: string) => void;
   onDownload: (storagePath: string) => void;
-  onRemove: (documentId: string) => void;
+  onRemove?: (documentId: string) => void;
 }) {
   const uiText = useTranslations('common');
   const uiLocale = useLocale();
@@ -227,13 +227,15 @@ function PinnedBody({
             onClick={() => onDownload(storagePath)}
           />
         ) : null}
-        <ActionButton
-          icon={Trash2}
-          label={uiText('remove_c3812fc')}
-          tone="danger"
-          className="ml-auto"
-          onClick={() => onRemove(doc.id)}
-        />
+        {onRemove ? (
+          <ActionButton
+            icon={Trash2}
+            label={uiText('remove_c3812fc')}
+            tone="danger"
+            className="ml-auto"
+            onClick={() => onRemove(doc.id)}
+          />
+        ) : null}
       </footer>
     </>
   );

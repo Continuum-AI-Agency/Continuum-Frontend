@@ -29,24 +29,36 @@ import {
   saveRigorOverride,
 } from '@/lib/brands/designSystem.client';
 import { downloadDesignSystemBundle } from '@/lib/brands/designSystemExport';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { BrandEnginePanels } from './BrandEnginePanels';
 
 export interface DesignSystemSectionProps {
   brandId: string;
+  /** The Backend's edit roles; a viewer reads the system without import, rigor or section edits. */
+  canEdit: boolean;
 }
 
-export function DesignSystemSection({ brandId }: DesignSystemSectionProps) {
+export function DesignSystemSection({ brandId, canEdit }: DesignSystemSectionProps) {
   const state = useDesignSystem(brandId);
   const snapshot = state.snapshot;
 
   return (
     <div className="space-y-6">
-      <DesignSystemCard brandId={brandId} variant="settings" />
+      <DesignSystemCard
+        brandId={brandId}
+        variant="settings"
+        readOnly={!canEdit}
+        onImported={() => trackSettingsChange('design_system_changed', { field: 'import' })}
+      />
 
       {snapshot ? (
         <>
-          <ConflictBar brandId={brandId} snapshot={snapshot} onResolved={state.refresh} />
-          <RigorControl brandId={brandId} snapshot={snapshot} onChanged={state.refresh} />
+          {canEdit ? (
+            <>
+              <ConflictBar brandId={brandId} snapshot={snapshot} onResolved={state.refresh} />
+              <RigorControl brandId={brandId} snapshot={snapshot} onChanged={state.refresh} />
+            </>
+          ) : null}
           {/* Read before edit. The panels are what the engine will actually do with this
               system; the cards below are where it is corrected. */}
           <BrandEnginePanels snapshot={snapshot} fontsInStore={state.fontsInStore} />
@@ -56,6 +68,7 @@ export function DesignSystemSection({ brandId }: DesignSystemSectionProps) {
                 key={section.section}
                 brandId={brandId}
                 section={section}
+                canEdit={canEdit}
                 onSaved={state.refresh}
               />
             ))}
@@ -115,6 +128,7 @@ function ConflictBar({
             size="sm"
             onClick={async () => {
               await acknowledgeConflict(brandId, index);
+              trackSettingsChange('design_system_changed', { field: 'conflict' });
               await onResolved();
             }}
           >
@@ -184,6 +198,7 @@ function RigorControl({
                   // it, so a later re-import that changes the evidence is still free to
                   // move the tier.
                   await saveRigorOverride(brandId, tier === snapshot.rigor.tier ? null : tier);
+                  trackSettingsChange('design_system_changed', { field: 'rigor' });
                   await onChanged();
                 } finally {
                   setSaving(false);
@@ -204,10 +219,12 @@ type SectionData = DesignSystemSnapshot['sections'][number];
 function SectionCard({
   brandId,
   section,
+  canEdit,
   onSaved,
 }: {
   brandId: string;
   section: SectionData;
+  canEdit: boolean;
   onSaved: () => Promise<void>;
 }) {
   const tUi = useTranslations('settings');
@@ -236,6 +253,7 @@ function SectionCard({
           sourceRef: section.rules[index]?.sourceRef ?? null,
         })),
       });
+      trackSettingsChange('design_system_changed', { field: 'section_rules' });
       await onSaved();
       setEditing(false);
     } finally {
@@ -267,6 +285,7 @@ function SectionCard({
         <div className="flex items-center gap-2">
           <Switch
             checked={section.enabled}
+            disabled={!canEdit}
             aria-label={tUi('m_dbc7474bc6', { v0: String(section.title) })}
             onCheckedChange={async (checked) => {
               await saveDesignSection({
@@ -274,19 +293,22 @@ function SectionCard({
                 section: section.section as DesignSection,
                 enabled: checked,
               });
+              trackSettingsChange('design_system_changed', { field: 'section_enabled' });
               await onSaved();
             }}
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={
-              editing ? tUi('m_26bbc04fc4') : tUi('m_a9abc6a7cc', { v0: String(section.title) })
-            }
-            onClick={() => setEditing((current) => !current)}
-          >
-            {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
-          </Button>
+          {canEdit ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={
+                editing ? tUi('m_26bbc04fc4') : tUi('m_a9abc6a7cc', { v0: String(section.title) })
+              }
+              onClick={() => setEditing((current) => !current)}
+            >
+              {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
+            </Button>
+          ) : null}
         </div>
       </div>
 

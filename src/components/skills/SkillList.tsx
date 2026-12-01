@@ -17,6 +17,8 @@ type Props = {
   templates: Skill[];
   onChangedAction: () => void;
   onArchiveAction: (skill: Skill) => Promise<void>;
+  /** The Backend's edit roles. A viewer browses and reads; nothing here changes for them. */
+  canEdit?: boolean;
 };
 
 type Editor = { kind: 'new'; seed: Skill | null } | { kind: 'edit'; id: string } | null;
@@ -26,7 +28,14 @@ const SURFACE_ICON = { copy: <Type />, visual: <Image />, both: <Layers /> };
 // The skills browser: search and a surface filter over the brand's own skills and the
 // read-only first-party library, one list beside a detail pane. The brand's skills edit in
 // the pane; a library skill copies into an editable brand skill.
-export function SkillList({ brandId, skills, templates, onChangedAction, onArchiveAction }: Props) {
+export function SkillList({
+  brandId,
+  skills,
+  templates,
+  onChangedAction,
+  onArchiveAction,
+  canEdit = true,
+}: Props) {
   const uiText = useTranslations('common');
   const split = useMediaQuery('(min-width: 1024px)');
   const [query, setQuery] = useState('');
@@ -108,7 +117,12 @@ export function SkillList({ brandId, skills, templates, onChangedAction, onArchi
         body={selected.directives}
         tags={selected.tags}
         actions={
-          selected.isTemplate ? (
+          !canEdit ? (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lock aria-hidden className="size-3" />
+              {uiText('skillsViewerReadOnly')}
+            </span>
+          ) : selected.isTemplate ? (
             <>
               <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Lock aria-hidden className="size-3" />
@@ -169,14 +183,16 @@ export function SkillList({ brandId, skills, templates, onChangedAction, onArchi
               {surfaceLabel.visual}
             </ToggleGroupItem>
           </ToggleGroup>
-          <Button
-            size="sm"
-            disabled={editor?.kind === 'new'}
-            onClick={() => setEditor({ kind: 'new', seed: null })}
-          >
-            <Plus aria-hidden />
-            {uiText('m_a7b4904c57')}
-          </Button>
+          {canEdit ? (
+            <Button
+              size="sm"
+              disabled={editor?.kind === 'new'}
+              onClick={() => setEditor({ kind: 'new', seed: null })}
+            >
+              <Plus aria-hidden />
+              {uiText('m_a7b4904c57')}
+            </Button>
+          ) : null}
         </>
       }
       intro={newForm}

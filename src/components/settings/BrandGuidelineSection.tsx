@@ -6,6 +6,8 @@ import { RegenerateGuidelineButton } from './RegenerateGuidelineButton';
 
 interface BrandGuidelineSectionProps {
   brandId: string;
+  /** A viewer reads the guideline; regenerating it is an edit. */
+  canEdit: boolean;
 }
 
 type GuidelineRow = {
@@ -23,7 +25,7 @@ type GuidelineRow = {
   updated_at: string;
 };
 
-export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionProps) {
+export async function BrandGuidelineSection({ brandId, canEdit }: BrandGuidelineSectionProps) {
   const uiLocale = useLocale();
 
   const tUi = await getTranslations('settings');
@@ -81,11 +83,13 @@ export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionPr
               : tUi('m_48e9f7eef1')}
           </p>
         </div>
-        <RegenerateGuidelineButton
-          brandId={brandId}
-          disabled={!!blockReason}
-          blockReason={blockReason}
-        />
+        {canEdit ? (
+          <RegenerateGuidelineButton
+            brandId={brandId}
+            disabled={!!blockReason}
+            blockReason={blockReason}
+          />
+        ) : null}
       </div>
       {guideline ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

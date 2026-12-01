@@ -1,3 +1,5 @@
+import { Share2 } from 'lucide-react';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
 import { GlassPanel } from '@/components/ui/GlassPanel';
@@ -20,6 +22,19 @@ const PROVIDER_LABEL: Record<string, string> = {
   googleAnalytics: 'Google Analytics',
 };
 
+// Sharing happens from the account that owns the connection, so this card points there.
+function ShareYourOwnLink({ label }: { label: string }) {
+  return (
+    <Link
+      href="/settings?section=connections#sharing"
+      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <Share2 className="size-3" aria-hidden />
+      {label}
+    </Link>
+  );
+}
+
 function formatProvider(provider: string): string {
   return (
     PROVIDER_LABEL[provider] ?? provider.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -40,11 +55,9 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
 
   if (grants.length === 0) {
     return (
-      <GlassPanel className="p-[var(--card-pad)]">
-        <div className="mb-2">
-          <h3 className="text-base font-semibold text-foreground">{tUi('m_6c08cd20d5')}</h3>
-        </div>
+      <GlassPanel className="flex flex-wrap items-center justify-between gap-3 p-[var(--card-pad)]">
         <p className="text-sm text-muted-foreground">{tUi('m_985ab5985b')}</p>
+        <ShareYourOwnLink label={tUi('grantsShareYourOwn')} />
       </GlassPanel>
     );
   }
@@ -56,9 +69,9 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
 
   return (
     <GlassPanel className="p-[var(--card-pad)]">
-      <div className="mb-4">
-        <h3 className="text-base font-semibold text-foreground">{tUi('m_6c08cd20d5')}</h3>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{tUi('m_f3b464a3d3')}</p>
+        <ShareYourOwnLink label={tUi('grantsShareYourOwn')} />
       </div>
 
       <ul className="flex flex-col gap-2">

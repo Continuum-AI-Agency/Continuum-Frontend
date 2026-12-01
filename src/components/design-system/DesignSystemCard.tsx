@@ -53,6 +53,10 @@ export interface DesignSystemCardProps {
   /** Told whether the card is mid-import, so onboarding can hold its Continue. */
   onBusyChange?: (busy: boolean) => void;
   className?: string;
+  /** A viewer sees the system and its status but cannot import over it. */
+  readOnly?: boolean;
+  /** After an import lands. */
+  onImported?: () => void;
 }
 
 export function DesignSystemCard({
@@ -60,6 +64,8 @@ export function DesignSystemCard({
   variant = 'settings',
   onBusyChange,
   className,
+  readOnly = false,
+  onImported,
 }: DesignSystemCardProps) {
   const uiText = useTranslations('common');
   const STEP_LABELS = getSTEP_LABELS(uiText);
@@ -92,13 +98,14 @@ export function DesignSystemCard({
           onProgress: (stage) => setUploadStage(stage),
         });
         await state.refresh();
+        onImported?.();
       } catch (error) {
         setUploadError((error as Error).message);
       } finally {
         setUploadStage(null);
       }
     },
-    [brandId, state],
+    [brandId, state, onImported],
   );
 
   const snapshot = state.snapshot;
@@ -145,7 +152,7 @@ export function DesignSystemCard({
 
       {snapshot ? <SystemSummary snapshot={snapshot} version={state.version} /> : null}
 
-      {!busy ? (
+      {!busy && !readOnly ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => folderInputRef.current?.click()}>
             <FolderUp className="size-4" aria-hidden />

@@ -17,11 +17,16 @@ export type SettingsChange =
   | 'pulse_changed'
   | 'project_saved'
   | 'document_uploaded'
+  | 'design_system_changed'
   | 'skill_saved'
   | 'skill_archived'
   | 'prompt_saved'
   | 'prompt_archived'
   | 'integration_assigned'
+  | 'connection_shared'
+  | 'connection_unshared'
+  | 'connection_started'
+  | 'active_brand_switched'
   | 'ad_naming_saved'
   | 'auto_refill_changed'
   | 'notification_preference_changed'
@@ -36,7 +41,11 @@ export function setSettingsTelemetryActor(next: typeof actor): void {
 
 export function trackSettingsChange(change: SettingsChange, props?: EventProps): void {
   if (typeof window === 'undefined') return;
-  const section = new URLSearchParams(window.location.search).get('section') ?? 'general';
+  // A shared control (grant, revoke, connect) also runs outside Settings: name its page then.
+  const { pathname, search } = window.location;
+  const section = pathname.includes('/settings')
+    ? (new URLSearchParams(search).get('section') ?? 'general')
+    : pathname;
   void import('posthog-js')
     .then(({ default: posthog }) =>
       posthog.capture('settings_changed', {

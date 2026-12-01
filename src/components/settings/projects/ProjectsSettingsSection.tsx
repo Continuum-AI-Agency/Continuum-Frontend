@@ -17,11 +17,18 @@ import { Item } from '@/components/ui/item';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useProjectMutations, useProjects } from '@/lib/projects/hooks';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { cn } from '@/lib/utils';
 import { ProjectForm } from './ProjectForm';
 
 type Screen = { kind: 'list' } | { kind: 'form'; project: Project | null };
 
-export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
+export function ProjectsSettingsSection({
+  brandId,
+  canEdit,
+}: {
+  brandId: string;
+  canEdit: boolean;
+}) {
   const tUi = useTranslations('settings');
 
   // Reusing the existing session hook rather than adding a second way to ask who is signed
@@ -99,15 +106,17 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-3">
-      <Button
-        variant="default"
-        size="sm"
-        className="w-full justify-center"
-        onClick={() => setScreen({ kind: 'form', project: null })}
-      >
-        <Plus className="h-3.5 w-3.5" />
-        {tUi('m_e5bcbe241f')}
-      </Button>
+      {canEdit ? (
+        <Button
+          variant="default"
+          size="sm"
+          className="w-full justify-center"
+          onClick={() => setScreen({ kind: 'form', project: null })}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {tUi('m_e5bcbe241f')}
+        </Button>
+      ) : null}
 
       {isLoading ? (
         <p className="px-0.5 text-sm text-muted-foreground">{tUi('m_b8f7bb7e49')}</p>
@@ -117,6 +126,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
         <>
           {mine.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               heading={tUi('m_daf262b7ed')}
               projects={mine}
               emptyLabel=""
@@ -131,6 +141,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
               rendering "Other projects" over an empty body is a heading pointing at nothing. */}
           {mine.length === 0 || theirs.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               // Only worth a second heading once there is something to contrast it with.
               heading={mine.length > 0 ? tUi('m_193c99c12e') : tUi('m_53e890d5f0')}
               projects={theirs}
@@ -144,6 +155,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
           ) : null}
           {archived.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               heading={tUi('m_eddc813f35')}
               projects={archived}
               emptyLabel=""
@@ -182,6 +194,7 @@ function ProjectWindowBadge({ project }: { project: Project }) {
 }
 
 function ProjectRows({
+  readOnly,
   heading,
   projects,
   emptyLabel,
@@ -199,6 +212,8 @@ function ProjectRows({
   onEditAction: (project: Project) => void;
   onStatusAction: (project: Project) => void;
   onLeadAction?: (project: Project, lead: string | null) => void;
+  /** A viewer sees the projects; editing, leading and archiving are not theirs to do. */
+  readOnly: boolean;
 }) {
   const tUi = useTranslations('settings');
 
@@ -219,6 +234,7 @@ function ProjectRows({
           >
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onEditAction(project)}
               className="min-w-0 flex-1 text-left"
             >
@@ -238,7 +254,7 @@ function ProjectRows({
                   })}
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className={cn('flex shrink-0 items-center gap-0.5', readOnly && 'hidden')}>
               {onLeadAction && currentUserId && !archivedGroup ? (
                 <button
                   type="button"

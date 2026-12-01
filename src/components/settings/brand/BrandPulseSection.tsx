@@ -120,7 +120,7 @@ export function BrandPulseSection({
       <div className={optIn ? undefined : 'pointer-events-none opacity-50'}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{tUi('m_12bd59381e')}</p>
-          <SendPulseButton brandId={brandId} />
+          {canEdit ? <SendPulseButton brandId={brandId} /> : null}
         </div>
         <ItemGroup className="gap-0 rounded-lg border">
           {recipients.map((member, index) => {

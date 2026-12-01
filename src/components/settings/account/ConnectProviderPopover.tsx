@@ -27,6 +27,7 @@ import type {
 } from '@/lib/integrations/userIntegrations';
 import { beginFigmaConnection } from '@/lib/library/figma';
 import { openCenteredPopup, waitForOAuthCompletion } from '@/lib/popup';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { cn } from '@/lib/utils';
 import {
   isProviderComingSoon,
@@ -97,6 +98,8 @@ export function ConnectProviderPopover({
     },
   ) => {
     if (isProviderComingSoon(provider)) return;
+    // The OAuth round trip leaves the page, so the start is what this page can record.
+    trackSettingsChange('connection_started', { provider });
     // OpenAI Ads is the one provider with no consent screen: the credential is a partner
     // API key the user pastes. Everything below this line is OAuth popup machinery it has
     // no use for.

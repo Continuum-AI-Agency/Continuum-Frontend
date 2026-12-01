@@ -153,6 +153,7 @@ export function DocumentRow({
   onRemove,
   onCategoryChange,
   brandId,
+  readOnly = false,
 }: {
   doc: DocumentView;
   isPinned: boolean;
@@ -162,10 +163,12 @@ export function DocumentRow({
   onPinnedChange: (pinned: boolean) => void;
   onOpenInline: (storagePath: string) => void;
   onDownload: (storagePath: string) => Promise<void>;
-  onRemove: (documentId: string) => void;
+  onRemove?: (documentId: string) => void;
   onCategoryChange?: (documentId: string, category: DocumentCategory) => void;
   /** Absent in onboarding, where no brand exists yet — the project submenu hides itself. */
   brandId?: string;
+  /** A viewer's list: open and download only. */
+  readOnly?: boolean;
 }) {
   const uiLocale = useLocale();
 
@@ -236,9 +239,7 @@ export function DocumentRow({
               {uploadedLabel ? (
                 <>
                   {' · '}
-                  <time dateTime={doc.createdAt}>
-                    {uploadedLabel}
-                  </time>
+                  <time dateTime={doc.createdAt}>{uploadedLabel}</time>
                 </>
               ) : null}
             </span>
@@ -268,7 +269,7 @@ export function DocumentRow({
         {/* Save is the one action that must not be buried: a temporary document is
             about to disappear, and it appears on few rows. Everything else lives in
             the overflow menu. */}
-        {isEphemeral(doc) && !isArchived(doc) ? (
+        {isEphemeral(doc) && !isArchived(doc) && !readOnly ? (
           <button
             type="button"
             onClick={() => void actions.onSavePermanently(doc)}
@@ -286,7 +287,7 @@ export function DocumentRow({
               : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
           )}
         >
-          <DocumentRowActions doc={doc} actions={actions} brandId={brandId} />
+          <DocumentRowActions doc={doc} actions={actions} brandId={brandId} readOnly={readOnly} />
         </div>
         {/* Ingestion status badge — independent of preview */}
         <StatusBadge tone={statusTone} icon={statusIcon} spin={label.tone === 'progress'} />

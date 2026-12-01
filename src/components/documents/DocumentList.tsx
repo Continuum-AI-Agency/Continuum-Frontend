@@ -77,6 +77,8 @@ type DocumentManagerProps = {
   onInitialFilesTaken?: () => void;
   /** After a pick or drop lands, with how many files made it. */
   onUploadedAction?: (count: number) => void;
+  /** A viewer's list: browse, open and download; no upload, drop, category or removal. */
+  readOnly?: boolean;
 };
 
 export function DocumentManager({
@@ -89,6 +91,7 @@ export function DocumentManager({
   initialFiles,
   onInitialFilesTaken,
   onUploadedAction,
+  readOnly = false,
 }: DocumentManagerProps) {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -253,6 +256,7 @@ export function DocumentManager({
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
+    if (readOnly) return;
     const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length > 0) await handleFiles(files);
   };
@@ -297,6 +301,7 @@ export function DocumentManager({
               scope={scope}
               onScopeChange={setScope}
               showScope={!compact}
+              canUpload={!readOnly}
             />
             <ItemPanel
               hasItems={hasItems}
@@ -306,7 +311,7 @@ export function DocumentManager({
                 <EmptyState
                   hint={emptyHint}
                   dragActive={dragActive}
-                  onBrowse={() => inputRef.current?.click()}
+                  onBrowse={readOnly ? undefined : () => inputRef.current?.click()}
                 />
               }
             >
@@ -331,8 +336,13 @@ export function DocumentManager({
                       onOpenInline={(storagePath) => void handleOpenInline(storagePath)}
                       onDownload={handleDownload}
                       brandId={brandId}
-                      onRemove={(id) => void handleRemove(id)}
-                      onCategoryChange={(id, category) => void handleCategoryChange(id, category)}
+                      onRemove={readOnly ? undefined : (id) => void handleRemove(id)}
+                      onCategoryChange={
+                        readOnly
+                          ? undefined
+                          : (id, category) => void handleCategoryChange(id, category)
+                      }
+                      readOnly={readOnly}
                     />
                   ))}
                 </AnimatePresence>
@@ -367,6 +377,7 @@ function SyncBar({
   scope,
   onScopeChange,
   showScope,
+  canUpload,
 }: {
   onUploadClick: () => void;
   uploading: boolean;
@@ -381,6 +392,7 @@ function SyncBar({
   onScopeChange: (scope: DocumentScope) => void;
   /** Hidden in the compact onboarding surface, whose uploads are always permanent. */
   showScope: boolean;
+  canUpload: boolean;
 }) {
   const uiText = useTranslations('common');
   const summary =
@@ -394,30 +406,32 @@ function SyncBar({
         <CategoryFilterSelect value={categoryFilter} onChange={onCategoryFilterChange} />
         <span className="truncate text-xs text-muted-foreground">{summary}</span>
       </div>
-      <div className="flex items-center gap-2">
-        <DocumentCategorySelect
-          value={uploadCategory}
-          onChange={onUploadCategoryChange}
-          ariaLabel={uiText('documentNewUploadCategory')}
-        />
-        <button
-          type="button"
-          onClick={onUploadClick}
-          disabled={uploading}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-sm outline-none transition-colors',
-            'hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
-            uploading && 'cursor-wait opacity-70',
-          )}
-        >
-          {uploading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Plus className="h-3.5 w-3.5" />
-          )}
-          {uploading ? uiText('uploading_5ce44dd') : uiText('m_73183a7050')}
-        </button>
-      </div>
+      {canUpload ? (
+        <div className="flex items-center gap-2">
+          <DocumentCategorySelect
+            value={uploadCategory}
+            onChange={onUploadCategoryChange}
+            ariaLabel={uiText('documentNewUploadCategory')}
+          />
+          <button
+            type="button"
+            onClick={onUploadClick}
+            disabled={uploading}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-sm outline-none transition-colors',
+              'hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+              uploading && 'cursor-wait opacity-70',
+            )}
+          >
+            {uploading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
+            {uploading ? uiText('uploading_5ce44dd') : uiText('m_73183a7050')}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -498,7 +512,8 @@ function EmptyState({
 }: {
   hint: string;
   dragActive: boolean;
-  onBrowse: () => void;
+  /** Absent for a viewer, who can read the list but not add to it. */
+  onBrowse?: () => void;
 }) {
   const tUi = useTranslations('common');
 
@@ -516,15 +531,19 @@ function EmptyState({
         <p className="text-sm font-medium text-foreground">{tUi('m_1837bb9991')}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
-      <button
-        type="button"
-        onClick={onBrowse}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Upload className="h-3.5 w-3.5" />
-        {tUi('m_524932e050')}
-      </button>
-      <p className="text-xs text-muted-foreground">{tUi('m_ad4c78b7ee')}</p>
+      {onBrowse ? (
+        <>
+          <button
+            type="button"
+            onClick={onBrowse}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {tUi('m_524932e050')}
+          </button>
+          <p className="text-xs text-muted-foreground">{tUi('m_ad4c78b7ee')}</p>
+        </>
+      ) : null}
     </div>
   );
 }

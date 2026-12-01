@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandSkill, useBrandSkills } from '@/lib/organic/skills';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
 
-export function SkillsSettingsSection({ brandId }: { brandId: string }) {
+export function SkillsSettingsSection({ brandId, canEdit }: { brandId: string; canEdit: boolean }) {
   const tUi = useTranslations('settings');
   const { skills, templates, isLoading, refresh } = useBrandSkills(brandId);
 
@@ -36,6 +36,7 @@ export function SkillsSettingsSection({ brandId }: { brandId: string }) {
     <div>
       <SkillList
         brandId={brandId}
+        canEdit={canEdit}
         skills={skills}
         templates={templates}
         onChangedAction={() => {

@@ -20,7 +20,6 @@ mock.module('@/components/ui/SafeMarkdownLazy', () => ({
 
 const { SkillList } = await import('./SkillList');
 
-
 const skill = (name: string, surface: Skill['surface'], extra: Partial<Skill> = {}): Skill => ({
   id: name,
   brandId: 'brand-a',
@@ -125,7 +124,9 @@ describe('SkillList beside its pane', () => {
   it('edits a brand skill in the pane and saves only through the form', async () => {
     renderList();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(await screen.findByLabelText('Skill name'), { target: { value: 'Launch Voice 2' } });
+    fireEvent.change(await screen.findByLabelText('Skill name'), {
+      target: { value: 'Launch Voice 2' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateBrandSkill).toHaveBeenCalledTimes(1));
@@ -143,7 +144,9 @@ describe('SkillList beside its pane', () => {
     fireEvent.change(search(), { target: { value: 'hook' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Copy to your skills' }));
 
-    expect(((await screen.findByLabelText('Skill name')) as HTMLInputElement).value).toBe('Hook Patterns');
+    expect(((await screen.findByLabelText('Skill name')) as HTMLInputElement).value).toBe(
+      'Hook Patterns',
+    );
     expect((screen.getByLabelText('Skill name') as HTMLInputElement).value).toBe('Hook Patterns');
     fireEvent.click(screen.getByRole('button', { name: 'Create skill' }));
 
@@ -194,6 +197,29 @@ describe('SkillList below lg', () => {
 
     await waitFor(() => expect(pane().textContent).toContain('Studio Light directives'));
     expect(entry('Studio Light').closest('li')?.contains(pane())).toBe(true);
+  });
+});
+
+describe('SkillList for a viewer', () => {
+  beforeEach(() => viewport(true));
+  afterEach(cleanup);
+
+  it('reads skills but offers no edit, archive, copy or new skill', () => {
+    render(
+      <SkillList
+        brandId="brand-a"
+        skills={own}
+        templates={library}
+        canEdit={false}
+        onChangedAction={onChanged}
+        onArchiveAction={onArchive}
+      />,
+    );
+    expect(pane().textContent).toContain('Launch Voice directives');
+    expect(pane().textContent).toContain('Viewers can read skills.');
+    for (const name of ['Edit', 'Archive', 'Copy to your skills', 'New skill']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });
 

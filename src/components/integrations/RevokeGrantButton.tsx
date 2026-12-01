@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type RevokeGrantButtonProps = {
   grantId: string;
@@ -32,6 +33,7 @@ export function RevokeGrantButton({
     setIsPending(true);
     try {
       await revokeIntegrationFromBrandAction(grantId, brandProfileId);
+      trackSettingsChange('connection_unshared');
       show({
         title: uiText('m_7d420ec72f'),
         description: uiText('m_8f2143c002', { v0: String(integrationLabel) }),

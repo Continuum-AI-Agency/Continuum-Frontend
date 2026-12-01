@@ -9,9 +9,10 @@ import { trackSettingsChange } from '@/lib/settings/telemetry';
 interface BrandDocumentsSectionProps {
   brandId: string;
   documents: OnboardingDocument[];
+  canEdit: boolean;
 }
 
-export function BrandDocumentsSection({ brandId, documents }: BrandDocumentsSectionProps) {
+export function BrandDocumentsSection({ brandId, documents, canEdit }: BrandDocumentsSectionProps) {
   const router = useRouter();
   const uiText = useTranslations('common');
   return (
@@ -22,6 +23,7 @@ export function BrandDocumentsSection({ brandId, documents }: BrandDocumentsSect
       onStateChange={() => router.refresh()}
       onUploadedAction={(count) => trackSettingsChange('document_uploaded', { count })}
       emptyHint={uiText('brandDocumentsHint')}
+      readOnly={!canEdit}
     />
   );
 }

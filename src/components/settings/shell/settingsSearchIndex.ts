@@ -29,7 +29,6 @@ const PROVIDERS = [
 ];
 
 export const SETTINGS_SEARCH_ENTRIES = [
-  { section: 'activation', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
   {
     section: 'general',
     labelKey: 'm_4b1efd53a2',
@@ -121,7 +120,6 @@ export const SETTINGS_SEARCH_ENTRIES = [
     keywordsKey: 'searchKeywordsConnections',
   },
   { section: 'connections', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
-  { section: 'connections', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
   { section: 'connections', labelKey: 'm_8f5e8efc6c' },
   { section: 'connections', labelKey: 'm_f12eb2ef76' },
   { section: 'brands', labelKey: 'm_4d9e35c63c', descriptionKey: 'm_03080d6fe4' },
@@ -131,6 +129,8 @@ export const SETTINGS_SEARCH_ENTRIES = [
     descriptionKey: 'm_014e36fa40',
     keywordsKey: 'searchKeywordsNotifications',
   },
+  { section: 'profile', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
+  { section: 'activation', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
   { section: 'drive', labelKey: 'sectionDrive' },
 ] as const satisfies readonly SettingsSearchEntry[];
 

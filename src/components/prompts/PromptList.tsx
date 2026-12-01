@@ -20,13 +20,21 @@ type Props = {
   prompts: Prompt[];
   onChangedAction: () => void;
   onArchiveAction: (prompt: Prompt) => Promise<void>;
+  /** The Backend's edit roles. A viewer browses and reads; nothing here changes for them. */
+  canEdit?: boolean;
 };
 
 type Editor = { kind: 'new' } | { kind: 'edit'; id: string } | null;
 
 // The prompt browser, built like the skills browser. Unlike skills there is no
 // first-party template tier: a prompt is whatever this brand decided is worth typing twice.
-export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction }: Props) {
+export function PromptList({
+  brandId,
+  prompts,
+  onChangedAction,
+  onArchiveAction,
+  canEdit = true,
+}: Props) {
   const uiText = useTranslations('common');
   const split = useMediaQuery('(min-width: 1024px)');
   const [query, setQuery] = useState('');
@@ -52,7 +60,9 @@ export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction 
   const newForm =
     editor?.kind === 'new' ? (
       <div className="flex flex-col gap-3">
-        <h3 className="text-xl leading-tight font-semibold tracking-tight">{uiText('m_65fbfed212')}</h3>
+        <h3 className="text-xl leading-tight font-semibold tracking-tight">
+          {uiText('m_65fbfed212')}
+        </h3>
         <PromptForm brandId={brandId} onCancelAction={closeEditor} onSavedAction={saved} />
       </div>
     ) : null;
@@ -82,22 +92,24 @@ export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction 
         body={selected.body}
         tags={selected.tags}
         actions={
-          <>
-            <ArchiveButton
-              name={selected.name}
-              description={uiText('promptArchiveConfirm')}
-              failure={uiText('promptArchiveFailed')}
-              onArchiveAction={() => onArchiveAction(selected)}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEditor({ kind: 'edit', id: selected.id })}
-            >
-              <Pencil aria-hidden />
-              {uiText('edit')}
-            </Button>
-          </>
+          !canEdit ? null : (
+            <>
+              <ArchiveButton
+                name={selected.name}
+                description={uiText('promptArchiveConfirm')}
+                failure={uiText('promptArchiveFailed')}
+                onArchiveAction={() => onArchiveAction(selected)}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditor({ kind: 'edit', id: selected.id })}
+              >
+                <Pencil aria-hidden />
+                {uiText('edit')}
+              </Button>
+            </>
+          )
         }
       />
     );
@@ -110,15 +122,17 @@ export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction 
           {prompts.length > 0 && (
             <LibrarySearch value={query} onChange={setQuery} label={uiText('promptsSearch')} />
           )}
-          <Button
-            size="sm"
-            className="ml-auto"
-            disabled={editor?.kind === 'new'}
-            onClick={() => setEditor({ kind: 'new' })}
-          >
-            <Plus aria-hidden />
-            {uiText('m_65fbfed212')}
-          </Button>
+          {canEdit ? (
+            <Button
+              size="sm"
+              className="ml-auto"
+              disabled={editor?.kind === 'new'}
+              onClick={() => setEditor({ kind: 'new' })}
+            >
+              <Plus aria-hidden />
+              {uiText('m_65fbfed212')}
+            </Button>
+          ) : null}
         </>
       }
       intro={newForm}

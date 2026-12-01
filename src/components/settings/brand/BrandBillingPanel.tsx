@@ -287,20 +287,26 @@ function SelfServeBilling({
   const uiLocale = useLocale();
 
   const tUi = useTranslations('settings');
+  // A subscriber comes back for credits and auto-refill, so those lead; a brand with no
+  // plan yet, or one a gate sent here to upgrade, comes to pick a plan.
+  const plansFirst = !view.hasLiveSubscription || needLabel !== null;
+  const plansRow = (
+    <PanelRow title={tUi('m_cf2e5f26fe')}>
+      <BillingPlans
+        brandId={brandId}
+        plans={view.plans}
+        onPlanChanged={onPlanChanged}
+        needLabel={needLabel}
+      />
+    </PanelRow>
+  );
 
   return (
     <div className="divide-y divide-border" aria-busy={waitingOnStripe}>
       {view.paymentFailed ? (
         <PaymentFailedNotice brandId={brandId} state={view.paymentFailed} />
       ) : null}
-      <PanelRow title={tUi('m_cf2e5f26fe')}>
-        <BillingPlans
-          brandId={brandId}
-          plans={view.plans}
-          onPlanChanged={onPlanChanged}
-          needLabel={needLabel}
-        />
-      </PanelRow>
+      {plansFirst ? plansRow : null}
       <CreditsRow>
         {view.canBuyCredits || view.credits.availableCredits > 0 ? (
           <CanvasCreditsMeter credits={view.credits} />
@@ -333,6 +339,7 @@ function SelfServeBilling({
           />
         </div>
       </CreditsRow>
+      {plansFirst ? null : plansRow}
       {view.x ? (
         <CreditsRow anchor={X_CREDITS_ANCHOR} title={tUi('m_cf13da279f')}>
           <XCreditsMeter x={view.x} />

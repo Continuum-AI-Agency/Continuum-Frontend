@@ -104,6 +104,7 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
 
   return (
     <SettingsSection
+      id="sharing"
       title={tUi('m_f06b5ed4e7')}
       description={tUi('m_f73d438bc8')}
       action={

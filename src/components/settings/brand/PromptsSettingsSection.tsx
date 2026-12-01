@@ -14,7 +14,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandPrompt, useBrandPrompts } from '@/lib/organic/prompts-api';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
 
-export function PromptsSettingsSection({ brandId }: { brandId: string }) {
+export function PromptsSettingsSection({
+  brandId,
+  canEdit,
+}: {
+  brandId: string;
+  canEdit: boolean;
+}) {
   const tUi = useTranslations('settings');
   const uiText = useTranslations('common');
   const { prompts, isLoading, isError, isUnavailable, refresh } = useBrandPrompts(brandId);
@@ -45,6 +51,7 @@ export function PromptsSettingsSection({ brandId }: { brandId: string }) {
     body = (
       <PromptList
         brandId={brandId}
+        canEdit={canEdit}
         prompts={prompts}
         onChangedAction={() => {
           trackSettingsChange('prompt_saved');

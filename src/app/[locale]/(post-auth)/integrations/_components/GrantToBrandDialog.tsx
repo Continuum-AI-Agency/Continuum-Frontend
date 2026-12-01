@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type GrantToBrandDialogProps = {
   open: boolean;
@@ -97,6 +98,9 @@ export function GrantToBrandDialog({
     );
 
     setIsSubmitting(false);
+    if (failures.length < ids.length) {
+      trackSettingsChange('connection_shared', { brands: ids.length - failures.length });
+    }
 
     if (failures.length === 0) {
       show({

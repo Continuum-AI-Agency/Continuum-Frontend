@@ -21,15 +21,17 @@ export type SectionDef = {
   scope: 'brand' | 'account';
 };
 
+// Ordered by how often each is changed (90 days of prod writes, 2026-12-01): documents,
+// accounts and members lead; skills and projects are rare; activation is a one-time setup.
 export const BRAND_SECTIONS = [
-  { key: 'activation', label: 'Activation', icon: Rocket, scope: 'brand' },
   { key: 'general', label: 'General', icon: IdCard, scope: 'brand' },
   { key: 'members', label: 'Members', icon: Users, scope: 'brand' },
-  { key: 'projects', label: 'Projects', icon: FolderKanban, scope: 'brand' },
   { key: 'brand-intelligence', label: 'Brand Intelligence', icon: Library, scope: 'brand' },
-  { key: 'skills', label: 'Skills', icon: Sparkles, scope: 'brand' },
   { key: 'integrations', label: 'Integrations', icon: Plug, scope: 'brand' },
   { key: 'billing', label: 'Billing', icon: CreditCard, scope: 'brand' },
+  { key: 'skills', label: 'Skills', icon: Sparkles, scope: 'brand' },
+  { key: 'projects', label: 'Projects', icon: FolderKanban, scope: 'brand' },
+  { key: 'activation', label: 'Activation', icon: Rocket, scope: 'brand' },
 ] as const satisfies readonly SectionDef[];
 
 export const ACCOUNT_SECTIONS = [

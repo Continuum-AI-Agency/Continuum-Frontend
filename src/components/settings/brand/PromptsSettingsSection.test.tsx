@@ -23,13 +23,13 @@ afterEach(cleanup);
 describe('PromptsSettingsSection', () => {
   it('renders nothing at all when the Backend has no prompt library', () => {
     state = { prompts: [], isLoading: false, isError: true, isUnavailable: true };
-    const { container } = render(<PromptsSettingsSection brandId="brand-a" />);
+    const { container } = render(<PromptsSettingsSection brandId="brand-a" canEdit />);
     expect(container.textContent).toBe('');
   });
 
   it('says a failed load failed and offers a retry', () => {
     state = { prompts: [], isLoading: false, isError: true, isUnavailable: false };
-    render(<PromptsSettingsSection brandId="brand-a" />);
+    render(<PromptsSettingsSection brandId="brand-a" canEdit />);
     expect(screen.getByText("Prompts didn't load.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -37,7 +37,7 @@ describe('PromptsSettingsSection', () => {
 
   it('shows the library under its own heading once prompts load', () => {
     state = { prompts: [], isLoading: false, isError: false, isUnavailable: false };
-    render(<PromptsSettingsSection brandId="brand-a" />);
+    render(<PromptsSettingsSection brandId="brand-a" canEdit />);
     expect(screen.getByRole('heading', { name: 'Prompt library' })).toBeTruthy();
     expect(screen.getByText('prompt list')).toBeTruthy();
   });

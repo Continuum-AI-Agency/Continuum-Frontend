@@ -94,6 +94,10 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const defaultBrandName = activeBrand?.name ?? tUi('m_8b8c5b2bb7');
   const brandLogoUrl = activeBrand?.logoUrl ?? null;
   const userEmail = user?.email ?? 'Unknown';
+  // The Backend's brand-edit roles (brandAccess EDIT_ROLES); `editor` is a legacy operator alias.
+  // A viewer reads skills, prompts, projects and the brand kit but changes none of them.
+  const myRole = permissions.find((p) => p.brand_profile_id === activeBrandId)?.role ?? '';
+  const canEditBrand = ['owner', 'admin', 'operator', 'editor'].includes(myRole);
 
   let activeSectionSlot: React.ReactNode;
 
@@ -189,7 +193,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     activeSectionSlot = (
       <>
         <SettingsSection title={tUi('m_53e890d5f0')} description={tUi('m_62af1136e7')}>
-          <ProjectsSettingsSection brandId={activeBrandId} />
+          <ProjectsSettingsSection brandId={activeBrandId} canEdit={canEditBrand} />
         </SettingsSection>
       </>
     );
@@ -197,9 +201,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     activeSectionSlot = (
       <>
         <SettingsSection title={tUi('m_8d39314955')} description={tUi('m_7104f736cb')}>
-          <SkillsSettingsSection brandId={activeBrandId} />
+          <SkillsSettingsSection brandId={activeBrandId} canEdit={canEditBrand} />
         </SettingsSection>
-        <PromptsSettingsSection brandId={activeBrandId} />
+        <PromptsSettingsSection brandId={activeBrandId} canEdit={canEditBrand} />
       </>
     );
   } else if (initialSection === 'brand-intelligence') {
@@ -242,11 +246,27 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           id="knowledge"
           title={tUi('m_dec1fccaba')}
           description={tUi('m_d4d6eb332b')}
-          action={<RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />}
+          action={
+            canEditBrandDna ? (
+              <RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />
+            ) : null
+          }
         >
-          <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
+          <BrandDocumentsSection
+            brandId={activeBrandId}
+            documents={documents}
+            canEdit={canEditBrandDna}
+          />
         </SettingsSection>
         <SettingsSection title={tUi('m_3c41409a2e')} description={tUi('m_887acf7fca')}>
+          {/* The approved Brand Book and Design System are the source layer; derived
+              intelligence can guide them but does not silently rewrite them. Importing a
+              design system is the second most frequent change here, so it leads the card. */}
+          {activeBrandId ? (
+            <div className="mb-6 border-b border-white/10 pb-6">
+              <DesignSystemSection brandId={activeBrandId} canEdit={canEditBrandDna} />
+            </div>
+          ) : null}
           <BrandIntelligenceWorkspace
             brandId={activeBrandId}
             brandName={defaultBrandName}
@@ -268,16 +288,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               />
             </div>
           ) : null}
-          {/* The approved Brand Book and Design System are the source layer; derived
-              intelligence can guide them but does not silently rewrite them. */}
-          {activeBrandId ? (
-            <div className="mt-6 border-t border-white/10 pt-6">
-              <DesignSystemSection brandId={activeBrandId} />
-            </div>
-          ) : null}
         </SettingsSection>
         <SettingsSection collapsible title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
-          <BrandGuidelineSection brandId={activeBrandId} />
+          <BrandGuidelineSection brandId={activeBrandId} canEdit={canEditBrandDna} />
         </SettingsSection>
       </>
     );
@@ -366,6 +379,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           <NotificationPreferences />
         </SettingsSection>
+        <SettingsSection collapsible title={tUi('m_fc3d3059eb')} description={tUi('m_5723bb19c6')}>
+          <OptimizerNotificationsSection brandId={activeBrandId} brandName={defaultBrandName} />
+        </SettingsSection>
       </>
     );
   } else if (initialSection === 'connections') {
@@ -389,9 +405,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         {user?.id ? <MyConnectionsSharingSection userId={user.id} /> : null}
         <SettingsSection collapsible title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
           <ChatConnectionsSection brandId={activeBrandId} brandName={defaultBrandName} />
-        </SettingsSection>
-        <SettingsSection collapsible title={tUi('m_fc3d3059eb')} description={tUi('m_5723bb19c6')}>
-          <OptimizerNotificationsSection brandId={activeBrandId} brandName={defaultBrandName} />
         </SettingsSection>
         <SettingsSection
           collapsible

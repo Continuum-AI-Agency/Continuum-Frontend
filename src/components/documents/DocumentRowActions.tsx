@@ -50,9 +50,12 @@ export function DocumentRowActions({
   actions,
   brandId,
   className,
+  readOnly = false,
 }: {
   doc: DocumentView;
   actions: DocumentRowActionHandlers;
+  /** A viewer's menu: open and download, nothing that changes the document. */
+  readOnly?: boolean;
   /** Needed for the project submenu; absent on the onboarding variant, which has no brand yet. */
   brandId?: string;
   className?: string;
@@ -121,14 +124,14 @@ export function DocumentRowActions({
             </>
           ) : null}
 
-          {!archived && brandId ? (
+          {!archived && brandId && !readOnly ? (
             <>
               <DropdownMenuSeparator />
               <DocumentProjectSubmenu brandId={brandId} doc={doc} />
             </>
           ) : null}
 
-          {!archived ? (
+          {!archived && !readOnly ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
@@ -142,7 +145,7 @@ export function DocumentRowActions({
             </>
           ) : null}
 
-          {ephemeral && !archived ? (
+          {ephemeral && !archived && !readOnly ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => void actions.onSavePermanently(doc)}>
@@ -152,8 +155,8 @@ export function DocumentRowActions({
             </>
           ) : null}
 
-          <DropdownMenuSeparator />
-          {archived ? (
+          {readOnly ? null : <DropdownMenuSeparator />}
+          {readOnly ? null : archived ? (
             <>
               <DropdownMenuItem onSelect={() => void actions.onRestore(doc)}>
                 <ArchiveRestore className="mr-2 h-3.5 w-3.5" />
