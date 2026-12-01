@@ -8,7 +8,7 @@ const keys = {
     'm_42db83697a',
   "Connected, but some Meta accounts may be missing. We'll keep trying to load them.":
     'm_efee455b09',
-  'Connected, but Meta did not grant permission to publish. Reconnect with Facebook and keep every permission switched on to publish posts.':
+  'Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.':
     'm_c10696156e',
   "Connected, but this LinkedIn profile isn't an admin of any Company Page. Ask a Page admin to make it a Super admin, then reconnect.":
     'm_a64de6406e',

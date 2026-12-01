@@ -554,7 +554,7 @@
   "m_3a9ab0f245": "No Google Ads accounts were found for this account. They may live under a different Google identity.",
   "m_b64e03cc36": "Couldn't read your Google Analytics properties. Everything else connected fine.",
   "m_de111cb4b5": "Some Meta accounts may not have loaded. We'll keep trying — reopen this step in a moment if any are missing.",
-  "m_c10696156e": "Connected, but Meta did not grant permission to publish. Reconnect with Facebook and keep every permission switched on to publish posts.",
+  "m_c10696156e": "Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.",
   "m_dc1cabb877": "Connected {v0}",
   "m_2c6c98dffd": "{v0, plural, one {# account found.} other {# accounts found.}}",
   "m_83908f6700": "{v0} sync complete",

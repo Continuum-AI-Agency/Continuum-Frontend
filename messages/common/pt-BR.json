@@ -568,7 +568,7 @@
   "m_3a9ab0f245": "Nenhuma conta do Google Ads foi encontrada para esta conta. Elas podem estar em outra identidade do Google.",
   "m_b64e03cc36": "Não foi possível ler suas propriedades do Google Analytics. As demais conexões funcionaram.",
   "m_de111cb4b5": "Algumas contas Meta podem não ter carregado. Continuaremos tentando — reabra esta etapa em instantes se alguma estiver faltando.",
-  "m_c10696156e": "Conectado, mas a Meta não concedeu permissão para publicar. Reconecte com o Facebook e mantenha todas as permissões ativadas para publicar.",
+  "m_c10696156e": "Conectado, mas esta conexão não pode publicar. Para publicar, reconecte com o Facebook, escolha a página vinculada à sua conta comercial do Instagram e mantenha todas as permissões ativadas.",
   "m_dc1cabb877": "{v0} conectado",
   "m_2c6c98dffd": "{v0, plural, one {# conta encontrada.} other {# contas encontradas.}}",
   "m_83908f6700": "Sincronização de {v0} concluída",

@@ -1117,7 +1117,7 @@
   "m_8640a406f4": "Connected, but no YouTube channel is owned by this Google account. If your channel is a Brand Account, reconnect and pick it at the Google account chooser.",
   "m_42db83697a": "Connected, but we could not load your YouTube channels. We'll retry on the next sync.",
   "m_efee455b09": "Connected, but some Meta accounts may be missing. We'll keep trying to load them.",
-  "m_c10696156e": "Connected, but Meta did not grant permission to publish. Reconnect with Facebook and keep every permission switched on to publish posts.",
+  "m_c10696156e": "Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.",
   "m_a64de6406e": "Connected, but this LinkedIn profile isn't an admin of any Company Page. Ask a Page admin to make it a Super admin, then reconnect.",
   "m_2a491fc94f": "Integration connected.",
   "m_ef41547622": "You cancelled the connection.",

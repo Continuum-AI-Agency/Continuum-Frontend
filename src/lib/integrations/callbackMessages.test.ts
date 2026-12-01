@@ -21,17 +21,18 @@ describe('successMessage', () => {
     );
   });
 
-  // Meta connects even when the user switches off the publish permissions; nothing can post.
-  it('tells a Meta user who declined publishing to reconnect with Facebook', () => {
+  // A connection that cannot publish: an Instagram Login connection (Instagram publishes through
+  // Facebook Login only), or a Meta user who switched off the publish permissions.
+  it('tells a Meta user whose connection cannot publish to reconnect with Facebook', () => {
     const message = successMessage('meta_missing_publish_permission');
-    expect(message).toContain('permission to publish');
-    expect(message).toContain('Reconnect with Facebook');
+    expect(message).toContain('cannot publish');
+    expect(message).toContain('reconnect with Facebook');
   });
 
   it('presents the declined-publishing warning through the translated copy', () => {
     const present = (source: string) => `translated:${source}`;
     expect(successMessage('meta_missing_publish_permission', present)).toStartWith(
-      'translated:Connected, but Meta did not grant permission to publish.',
+      'translated:Connected, but this connection cannot publish.',
     );
   });
 });

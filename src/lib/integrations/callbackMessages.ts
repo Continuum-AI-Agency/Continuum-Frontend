@@ -32,7 +32,7 @@ export function successMessage(reason?: string | null, present?: PresentCallback
   // connection works for reading, but every publish would fail.
   if (reason === 'meta_missing_publish_permission') {
     return presentMessage(
-      'Connected, but Meta did not grant permission to publish. Reconnect with Facebook and keep every permission switched on to publish posts.',
+      'Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.',
       present,
     );
   }
