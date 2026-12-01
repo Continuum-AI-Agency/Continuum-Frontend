@@ -42,7 +42,7 @@ export function RadarLabels({
             key={`label-${metric.key}`}
             transition={{
               opacity: {
-                duration: 0.5,
+                duration: 0.3,
                 delay: animate ? labelDelay + i * 0.08 : 0,
               },
               x: { type: 'spring', stiffness: 80, damping: 15 },

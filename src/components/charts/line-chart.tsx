@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { cn } from '@/lib/utils';
+import { DEFAULT_ANIMATION_DURATION_MS } from './animation';
 import type { LineConfig, Margin } from './chart-context';
 import { ChartLoadingLabel } from './chart-loading-label';
 import {
@@ -209,7 +210,7 @@ export function LineChart({
   data,
   xDataKey = 'date',
   margin: marginProp,
-  animationDuration = 1100,
+  animationDuration = DEFAULT_ANIMATION_DURATION_MS,
   animationEasing,
   enterTransition,
   revealSignature,

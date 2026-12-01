@@ -118,7 +118,7 @@ const stagger = {
 
 const item = {
   hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] as const } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] as const } },
 };
 
 function countAssetsForGroup(assets: UserIntegrationAssetRow[], group: ProviderGroup): number {
