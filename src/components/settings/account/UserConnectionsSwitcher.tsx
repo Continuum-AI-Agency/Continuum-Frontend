@@ -7,12 +7,12 @@ import type { PlatformKey } from '@/components/onboarding/platforms';
 import {
   IntegrationSwitcher,
   type IntegrationSwitcherData,
-  type IntegrationSwitcherItem,
   type IntegrationSwitcherItemStatus,
   type IntegrationSwitcherTab,
 } from '@/components/shadcn-studio/card/integration-switcher';
 import { Button } from '@/components/ui/button';
 import { formatGoogleCustomerId } from '@/lib/integrations/assetLabel';
+import { integrationTabKey } from '@/lib/integrations/platform';
 import type {
   ProviderReconnectPrompt,
   UserIntegrationSummary,
@@ -42,16 +42,16 @@ export function UserConnectionsSwitcher({
     const data: IntegrationSwitcherData = {};
 
     (Object.keys(integrations) as PlatformKey[]).forEach((platformKey) => {
-      const accounts = integrations[platformKey]?.accounts ?? [];
-      if (accounts.length === 0) return;
-
-      tabs.push({
-        id: platformKey,
-        name: PLATFORM_LABELS[platformKey] ?? platformKey,
-        icon: PLATFORM_ICONS[platformKey] ?? Plug,
-      });
-
-      data[platformKey] = accounts.map<IntegrationSwitcherItem>((account) => {
+      for (const account of integrations[platformKey]?.accounts ?? []) {
+        const tabKey = integrationTabKey(platformKey, account.type);
+        if (!data[tabKey]) {
+          data[tabKey] = [];
+          tabs.push({
+            id: tabKey,
+            name: PLATFORM_LABELS[tabKey] ?? tabKey,
+            icon: PLATFORM_ICONS[tabKey] ?? Plug,
+          });
+        }
         const externalId = account.externalAccountId;
         // The row already prints the external id in its own column, so a name
         // that fell back to that id would render twice. Google Ads customers
@@ -60,7 +60,7 @@ export function UserConnectionsSwitcher({
           !account.name ||
           (!!externalId &&
             (account.name === externalId || account.name === formatGoogleCustomerId(externalId)));
-        return {
+        data[tabKey].push({
           id: account.id,
           code: externalId
             ? platformKey === 'googleAds'
@@ -68,10 +68,10 @@ export function UserConnectionsSwitcher({
               : externalId
             : account.id.slice(0, 6),
           title: isFallbackName ? tUi('m_5c0de372dc') : account.name,
-          icon: PLATFORM_ICONS[platformKey] ?? Plug,
+          icon: PLATFORM_ICONS[tabKey] ?? Plug,
           status: statusFor(account.status),
-        };
-      });
+        });
+      }
     });
 
     return { tabs, data, hasAny: tabs.length > 0 };
