@@ -64,7 +64,7 @@ export function BrandIdentitySection({
   const [brandName, setBrandName] = useState(initialName);
   const [contentLanguage, setContentLanguage] = useState(initialLanguage ?? '');
   const [timezone, setTimezone] = useState(initialTimezone);
-  // What the server holds, so each Save is enabled only for a change it would make.
+  // What the server holds: a setting saves only a change, and a failed save restores it.
   const [saved, setSaved] = useState({
     name: initialName,
     language: initialLanguage ?? '',
