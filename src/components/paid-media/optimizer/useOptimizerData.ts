@@ -392,19 +392,22 @@ async function fetchAdAccounts(brandId: string): Promise<AdAccount[]> {
     .filter((account) => !isAdsManagerAccount(account));
 }
 
-async function fetchPerformance(portfolioId: string): Promise<CycleRunReport | null> {
-  const { data, error } = await getClient().functions.invoke('optimizer-status', {
-    body: { portfolio_id: portfolioId },
+/** The optimizer read RPCs are SECURITY DEFINER and call _assert_brand, so the browser calls
+ *  them directly under the user's JWT; the optimizer-status edge added only a cold start. */
+export async function fetchPerformance(portfolioId: string): Promise<CycleRunReport | null> {
+  const { data, error } = await getClient().rpc('optimizer_get_portfolio_performance', {
+    p_portfolio_id: portfolioId,
+    p_limit: 10,
   });
-  if (error) throw new Error('optimizer-status unreachable');
+  if (error) throw new Error('optimizer_get_portfolio_performance unreachable');
   const parsed = CycleRunReportSchema.safeParse(data);
   // Returning null on a shape mismatch used to be silent, and the Performance tab reads a
   // null report as "no cycle has run yet" — so schema drift presented as "Scoring your
   // first cycle…" forever on a portfolio with five months of runs. Throw: React Query
   // owns the error and the surface renders a retry.
   if (!parsed.success) {
-    console.error('optimizer-status: unexpected report shape', parsed.error.issues);
-    throw new Error('optimizer-status returned an unexpected report shape');
+    console.error('optimizer_get_portfolio_performance: unexpected report shape', parsed.error.issues);
+    throw new Error('optimizer_get_portfolio_performance returned an unexpected report shape');
   }
   return parsed.data;
 }
@@ -452,10 +455,11 @@ export const OPTIMIZER_FEED_PAGE_SIZE = 50;
 const OptimizerActionFeedRowSchema = OptimizerActionRowSchema.extend({ op: z.string() });
 export type OptimizerActionFeedRow = z.infer<typeof OptimizerActionFeedRowSchema>;
 
-export const OptimizerActionFeedPageSchema = z.object({
-  actions: z.array(OptimizerActionFeedRowSchema),
-  next_before: z.string().nullable().optional(),
-});
+/** The feed window's lower bound: archive reads rows older than 30 days, hot reads the
+ *  selected 7/14/30. */
+function feedSinceIso(windowDays: OptimizerFeedWindowDays, archive = false): string {
+  return new Date(Date.now() - (archive ? 30 : windowDays) * 86_400_000).toISOString();
+}
 
 async function fetchLogsPage(
   brandId: string,
@@ -463,29 +467,24 @@ async function fetchLogsPage(
   windowDays: OptimizerFeedWindowDays,
   archive: boolean,
 ): Promise<FeedPage<OptimizerLogRow>> {
-  const { data, error } = await getClient().functions.invoke('optimizer-status', {
-    body: {
-      view: 'logs',
-      brand_id: brandId,
-      limit: OPTIMIZER_FEED_PAGE_SIZE,
-      before,
-      window_days: windowDays,
-      archive,
-    },
+  const { data, error } = await getClient().rpc('optimizer_list_logs', {
+    p_brand_id: brandId,
+    p_limit: OPTIMIZER_FEED_PAGE_SIZE,
+    p_before: before,
+    p_since: feedSinceIso(windowDays, archive),
+    p_archive: archive,
   });
-  if (error) throw new Error('optimizer-status logs unreachable');
-  const parsed = OptimizerLogsResponseSchema.safeParse(data);
+  if (error) throw new Error('optimizer_list_logs unreachable');
+  const parsed = OptimizerLogsResponseSchema.safeParse({ logs: data ?? [] });
   // Same reason as fetchPerformance: an empty array is indistinguishable from "this brand
   // has never run a cycle", so a malformed response has to be an error, not a blank feed.
   if (!parsed.success) {
-    console.error('optimizer-status logs: unexpected shape', parsed.error.issues);
-    throw new Error('optimizer-status returned an unexpected logs shape');
+    console.error('optimizer_list_logs: unexpected shape', parsed.error.issues);
+    throw new Error('optimizer_list_logs returned an unexpected logs shape');
   }
-  // The logs view of the edge returns `{ logs }` and nothing else — its response shape is
-  // load-bearing for already-deployed clients — so the cursor is derived here instead of
-  // being served. optimizer_list_logs filters with a STRICT `ts <`, so the trailing tie
-  // group has to be dropped and re-fetched or every row sharing the boundary timestamp
-  // becomes permanently unreachable (the same rule the actions view applies server-side).
+  // optimizer_list_logs filters with a STRICT `ts <`, so the trailing tie group has to be
+  // dropped and re-fetched or every row sharing the boundary timestamp becomes permanently
+  // unreachable.
   return pageOnTimestamp(parsed.data.logs, OPTIMIZER_FEED_PAGE_SIZE);
 }
 
@@ -494,24 +493,20 @@ async function fetchActionsPage(
   before: string | null,
   windowDays: OptimizerFeedWindowDays,
 ): Promise<FeedPage<OptimizerActionFeedRow>> {
-  const { data, error } = await getClient().functions.invoke('optimizer-status', {
-    body: {
-      view: 'actions',
-      brand_id: brandId,
-      limit: OPTIMIZER_FEED_PAGE_SIZE,
-      before,
-      window_days: windowDays,
-    },
+  const { data, error } = await getClient().rpc('optimizer_list_actions', {
+    p_brand_id: brandId,
+    p_limit: OPTIMIZER_FEED_PAGE_SIZE,
+    p_before: before,
+    p_since: feedSinceIso(windowDays),
   });
-  if (error) throw new Error('optimizer-status actions unreachable');
-  const parsed = OptimizerActionFeedPageSchema.safeParse(data);
+  if (error) throw new Error('optimizer_list_actions unreachable');
+  const parsed = z.array(OptimizerActionFeedRowSchema).safeParse(data ?? []);
   if (!parsed.success) {
-    console.error('optimizer-status actions: unexpected shape', parsed.error.issues);
-    throw new Error('optimizer-status returned an unexpected actions shape');
+    console.error('optimizer_list_actions: unexpected shape', parsed.error.issues);
+    throw new Error('optimizer_list_actions returned an unexpected actions shape');
   }
-  // The actions view DOES serve its cursor (and owns the tie handling), so it is taken
-  // as given rather than recomputed.
-  return { rows: parsed.data.actions, nextBefore: parsed.data.next_before ?? null };
+  // Strict `ts <` here too: the same tie trimming as the logs feed.
+  return pageOnTimestamp(parsed.data, OPTIMIZER_FEED_PAGE_SIZE);
 }
 
 async function fetchSuggestions(
