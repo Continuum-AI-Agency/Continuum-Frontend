@@ -262,23 +262,13 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             canEdit={canEditBrandDna}
           />
         </SettingsSection>
-        <SettingsSection title={tUi('m_3c41409a2e')} description={tUi('m_887acf7fca')}>
-          {/* The approved Brand Book and Design System are the source layer; derived
-              intelligence can guide them but does not silently rewrite them. Importing a
-              design system is the second most frequent change here, so it leads the card. */}
+        {/* The approved Brand Book and Design System are the source layer; derived
+            intelligence can guide them but does not silently rewrite them. Importing a design
+            system is the second most frequent change here; the read-mostly intelligence folds. */}
+        <SettingsSection title={tUi('m_3c41409a2e')} description={tUi('brandKitDescription')}>
           {activeBrandId ? (
-            <div className="mb-6 border-b border-white/10 pb-6">
-              <DesignSystemSection brandId={activeBrandId} canEdit={canEditBrandDna} />
-            </div>
+            <DesignSystemSection brandId={activeBrandId} canEdit={canEditBrandDna} />
           ) : null}
-          <BrandIntelligenceWorkspace
-            brandId={activeBrandId}
-            brandName={defaultBrandName}
-            brandBook={brandBook}
-            initialOverview={brandIntelligence}
-            canEdit={canEditBrandDna}
-            reanalysisPayload={generationPayload}
-          />
           {!brandBook?.present && generationPayload ? (
             <div className="mt-6 border-t border-white/10 pt-6">
               <BrandBookSection
@@ -292,6 +282,21 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               />
             </div>
           ) : null}
+        </SettingsSection>
+        <SettingsSection
+          collapsible
+          id="brand-dna"
+          title={tUi('brandDnaTitle')}
+          description={tUi('m_887acf7fca')}
+        >
+          <BrandIntelligenceWorkspace
+            brandId={activeBrandId}
+            brandName={defaultBrandName}
+            brandBook={brandBook}
+            initialOverview={brandIntelligence}
+            canEdit={canEditBrandDna}
+            reanalysisPayload={generationPayload}
+          />
         </SettingsSection>
         <SettingsSection collapsible title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
           <BrandGuidelineSection brandId={activeBrandId} canEdit={canEditBrandDna} />

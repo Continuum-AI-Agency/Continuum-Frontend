@@ -40,6 +40,7 @@ import {
   type ChatPlatform,
   orderChatConnections,
 } from '@/lib/chat/connections';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -93,6 +94,7 @@ export function ChatConnectionsSection({ brandId, brandName }: ChatConnectionsSe
     setMutatingId(connection.id);
     try {
       await setPreferredChatConnection(brandId, connection.id);
+      trackSettingsChange('chat_route_changed', { action: 'preferred' });
       await load();
       show({
         title: tUi('m_4fe3233066'),
@@ -117,6 +119,7 @@ export function ChatConnectionsSection({ brandId, brandName }: ChatConnectionsSe
     setMutatingId(connection.id);
     try {
       await revokeChatConnection(connection.id);
+      trackSettingsChange('chat_route_changed', { action: 'revoked' });
       await load();
       show({
         title: tUi('m_a8c8b8bc08'),

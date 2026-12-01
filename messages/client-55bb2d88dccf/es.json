@@ -3058,7 +3058,6 @@
     "we_re_pulling_the_latest_campaigns_and_spend__d212f63": "Estamos obteniendo las campañas y los gastos más recientes."
   },
   "settings": {
-    "billingContractReason": "Las marcas con contrato se facturan según su acuerdo, sin cobro por uso.",
     "billingIncludedCredits": "{count, number} créditos de Canvas incluidos al mes",
     "billingListening": "Escucha de marca: menciones de tu marca y competidores",
     "billingMcp": "Conexiones MCP",

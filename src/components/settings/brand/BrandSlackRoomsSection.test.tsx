@@ -204,7 +204,7 @@ describe('BrandSlackRoomsSection', () => {
     expect(getByRole('list', { name: 'Slack rooms' }).textContent).toContain('approvers unknown');
     // It must not claim a readiness it could not read.
     expect(getByRole('status').textContent).toBe(
-      'Renders can reach Slack. Who may approve there could not be read — retry to check.',
+      'Renders can reach Slack. Who may approve there could not be read; retry to check.',
     );
   });
 

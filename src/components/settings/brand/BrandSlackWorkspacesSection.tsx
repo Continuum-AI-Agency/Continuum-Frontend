@@ -26,6 +26,7 @@ import {
   listBrandSlackWorkspaces,
   slackInstallStartHref,
 } from '@/lib/api/slackWorkspaces.client';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 // The Slack workspaces a brand posts to. Forge channels, deliveries and optimizer pings are all
 // scoped to these, each sent with that workspace's own install. Connecting and disconnecting is
@@ -62,6 +63,7 @@ export function BrandSlackWorkspacesSection({
     mutationFn: (workspace: BrandSlackWorkspace) =>
       disconnectBrandSlackWorkspace(brandId, workspace.installationId),
     onSuccess: (_result, workspace) => {
+      trackSettingsChange('slack_changed', { action: 'workspace_disconnected' });
       void queryClient.invalidateQueries({ queryKey: brandSlackWorkspacesKey(brandId) });
       show({
         title: tUi('m_dd1720223c'),

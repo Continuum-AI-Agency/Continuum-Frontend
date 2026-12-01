@@ -17,3 +17,20 @@ export function getMemberDisplayName(
   const handle = member.email.split('@')[0];
   return handle || member.email;
 }
+
+const ROLE_LABEL_KEY = {
+  owner: 'roleOwner',
+  admin: 'roleAdmin',
+  operator: 'roleOperator',
+  editor: 'roleOperator',
+  viewer: 'roleViewer',
+} as const;
+
+/** The `settings` message key for a brand role; `editor` is the legacy operator alias. */
+export function roleLabelKey(
+  role: string,
+): (typeof ROLE_LABEL_KEY)[keyof typeof ROLE_LABEL_KEY] | 'roleUnknown' {
+  return Object.hasOwn(ROLE_LABEL_KEY, role)
+    ? ROLE_LABEL_KEY[role as keyof typeof ROLE_LABEL_KEY]
+    : 'roleUnknown';
+}

@@ -319,7 +319,6 @@
     "value0_selected_975acbfe": "{count, plural, one {# selecionado} other {# selecionados}}"
   },
   "settings": {
-    "billingContractReason": "Marcas com contrato são cobradas conforme o acordo, sem cobrança por uso.",
     "billingIncludedCredits": "{count, number} créditos do Canvas incluídos por mês",
     "billingListening": "Monitoramento: menções à sua marca e aos concorrentes",
     "billingMcp": "Conexões MCP",

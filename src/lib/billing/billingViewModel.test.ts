@@ -5,7 +5,6 @@ import settingsMessages from '../../../messages/settings/en.json';
 import portugueseSettingsMessages from '../../../messages/settings/pt-BR.json';
 import { BillingApiRequestError, promoErrorMessage, withCheckoutSessionId } from './billingApi';
 import {
-  AUTO_BILLING_CONTRACT,
   AUTO_BILLING_NEEDS_PLAN,
   AUTO_BILLING_PLAN_GRANTED,
   toBillingView as buildBillingView,
@@ -132,7 +131,6 @@ describe('toBillingView — states', () => {
         'Jaina, Forge ad creation, approvals and optimizer',
         'Brand listening: mentions of your brand and competitors',
       ],
-      autoBilling: { enabled: false, capUsd: null, disabledReason: AUTO_BILLING_CONTRACT },
     });
   });
 

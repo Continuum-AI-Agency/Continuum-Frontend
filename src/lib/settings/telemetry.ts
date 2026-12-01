@@ -32,6 +32,11 @@ export type SettingsChange =
   | 'active_brand_switched'
   | 'ad_naming_saved'
   | 'auto_refill_changed'
+  | 'slack_changed'
+  | 'chat_route_changed'
+  | 'mcp_connection_revoked'
+  | 'optimizer_notifications_changed'
+  | 'signed_out_everywhere'
   | 'plan_changed'
   | 'notification_preference_changed'
   | 'profile_saved';
@@ -44,6 +49,15 @@ export function setSettingsTelemetryActor(next: typeof actor): void {
 }
 
 export function trackSettingsChange(change: SettingsChange, props?: EventProps): void {
+  capture('settings_changed', { change, ...props });
+}
+
+/** Which sections people open, so cold paths can be ranked by visits as well as changes. */
+export function trackSettingsSectionViewed(section: string): void {
+  capture('settings_section_viewed', { section });
+}
+
+function capture(event: string, props?: EventProps): void {
   if (typeof window === 'undefined') return;
   // A shared control (grant, revoke, connect) also runs outside Settings: name its page then.
   const { pathname, search } = window.location;
@@ -52,13 +66,12 @@ export function trackSettingsChange(change: SettingsChange, props?: EventProps):
     : pathname;
   void import('posthog-js')
     .then(({ default: posthog }) =>
-      posthog.capture('settings_changed', {
-        change,
+      posthog.capture(event, {
         section,
         user_id: actor.userId,
         brand_id: actor.brandId,
         ...props,
       }),
     )
-    .catch((error: unknown) => console.warn('[settings-telemetry] capture failed', change, error));
+    .catch((error: unknown) => console.warn('[settings-telemetry] capture failed', event, error));
 }

@@ -187,12 +187,7 @@ function OwnerBillingPanel({ brandId, brandName }: { brandId: string; brandName:
     t: tUi,
   });
   if (view.kind === 'contract') {
-    return withReceipt(
-      <div className="space-y-6">
-        <BillingContractState features={view.features} />
-        <AutoBillingControl brandId={brandId} autoBilling={view.autoBilling} onChanged={track} />
-      </div>,
-    );
+    return withReceipt(<BillingContractState features={view.features} />);
   }
 
   return withReceipt(

@@ -1,10 +1,12 @@
-import { Share2 } from 'lucide-react';
+import { Plug } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
+import { ShareWithThisBrand } from '@/components/integrations/ShareWithThisBrand';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandIntegrationGrants } from '@/lib/integrations/grants';
+import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -22,14 +24,15 @@ const PROVIDER_LABEL: Record<string, string> = {
   googleAnalytics: 'Google Analytics',
 };
 
-// Sharing happens from the account that owns the connection, so this card points there.
-function ShareYourOwnLink({ label }: { label: string }) {
+// The grant RPC takes owners and admins of the brand, each sharing a connection they own, so
+// they share in place; with nothing left to share they are pointed at Connections to add one.
+function ConnectFirstLink({ label }: { label: string }) {
   return (
     <Link
-      href="/settings?section=connections#sharing"
+      href="/settings?section=connections"
       className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
-      <Share2 className="size-3" aria-hidden />
+      <Plug className="size-3" aria-hidden />
       {label}
     </Link>
   );
@@ -47,31 +50,50 @@ type BrandGrantsSectionProps = {
 
 export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionProps) {
   const tUi = await getTranslations('common');
+  const tSettings = await getTranslations('settings');
 
   const [{ user, permissions }, grants] = await Promise.all([
     getActiveBrandContext(),
     fetchBrandIntegrationGrants(brandProfileId),
   ]);
 
+  const callerId = user?.id ?? null;
+  const myRole = (permissions ?? []).find((p) => p.brand_profile_id === brandProfileId)?.role;
+  const isOwner = myRole === 'owner';
+  const canShare = myRole === 'owner' || myRole === 'admin';
+
+  const granted = new Set(grants.map((grant) => grant.integrationId));
+  const shareable =
+    canShare && callerId
+      ? (await fetchOwnedConnections(callerId))
+          .filter((connection) => !granted.has(connection.id))
+          .map((connection) => ({
+            id: connection.id,
+            label: connection.identity
+              ? `${formatProvider(connection.provider)} · ${connection.identity}`
+              : formatProvider(connection.provider),
+          }))
+      : [];
+  const shareControl = !canShare ? null : shareable.length > 0 ? (
+    <ShareWithThisBrand brandProfileId={brandProfileId} connections={shareable} />
+  ) : (
+    <ConnectFirstLink label={tSettings('grantsConnectFirst')} />
+  );
+
   if (grants.length === 0) {
     return (
       <GlassPanel className="flex flex-wrap items-center justify-between gap-3 p-[var(--card-pad)]">
         <p className="text-sm text-muted-foreground">{tUi('m_985ab5985b')}</p>
-        <ShareYourOwnLink label={tUi('grantsShareYourOwn')} />
+        {shareControl}
       </GlassPanel>
     );
   }
-
-  const callerId = user?.id ?? null;
-  const isOwner = (permissions ?? []).some(
-    (p) => p.brand_profile_id === brandProfileId && p.role === 'owner',
-  );
 
   return (
     <GlassPanel className="p-[var(--card-pad)]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{tUi('m_f3b464a3d3')}</p>
-        <ShareYourOwnLink label={tUi('grantsShareYourOwn')} />
+        {shareControl}
       </div>
 
       <ul className="flex flex-col gap-2">

@@ -29,6 +29,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { http } from '@/lib/api/http';
 import { billingHref } from '@/lib/billing/productAccess';
+import { roleLabelKey } from '@/lib/brands/memberDisplay';
 import { cn } from '@/lib/utils';
 import { CopyButton, DriveConnectSteps } from './DriveSections';
 
@@ -113,7 +114,7 @@ function DriveBrandRow({ brand, onUpgrade }: { brand: DriveBrand; onUpgrade: () 
     <SettingsRow
       data-brand-id={brand.brandId}
       title={brand.folder}
-      subtitle={<span className="capitalize">{brand.role}</span>}
+      subtitle={tUi(roleLabelKey(brand.role))}
       cells={[
         quota.data ? (
           <StorageQuotaMeterView key="storage" quota={quota.data} onUpgrade={onUpgrade} />

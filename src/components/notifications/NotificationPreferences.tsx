@@ -36,6 +36,7 @@ import {
 import { toast } from '@/components/ui/toast-imperative';
 import { subscribeThisBrowser } from '@/lib/notifications/pushSubscribe';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { cn } from '@/lib/utils';
 
 const getKINDS = (
   tUi: ReturnType<typeof useTranslations<'common'>>,
@@ -133,62 +134,81 @@ export function NotificationPreferences() {
     );
   }
 
+  const frequencySelect = (
+    row: (typeof KINDS)[number],
+    column: (typeof CHANNELS)[number],
+    triggerClassName: string,
+  ) => {
+    const value =
+      grid.get(cellKey(row.kind, column.channel)) ?? DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
+    return (
+      <Select
+        value={value}
+        onValueChange={(next) => void save(row.kind, column.channel, next as NotificationFrequency)}
+      >
+        <SelectTrigger
+          size="sm"
+          className={cn('h-8 text-xs', triggerClassName)}
+          aria-label={tUi('m_063bf82872', {
+            v0: String(row.label),
+            v1: String(column.label),
+          })}
+        >
+          <SelectValue items={FREQUENCY_LABEL} />
+        </SelectTrigger>
+        <SelectContent>
+          {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map((frequency) => (
+            <SelectItem key={frequency} value={frequency} className="text-xs">
+              {FREQUENCY_LABEL[frequency]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
+
+  // A narrow card stacks each update over its channels; the matrix needs about 40rem.
   return (
     <div className="space-y-6">
-      <Table className="min-w-[640px]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="text-xs">{tUi('m_fb91e24fa5')}</TableHead>
-            {CHANNELS.map((column) => (
-              <TableHead key={column.channel} className="text-xs">
-                {column.label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {KINDS.map((row) => (
-            <TableRow key={row.kind}>
-              <TableCell className="text-xs font-medium">{row.label}</TableCell>
-              {CHANNELS.map((column) => {
-                const value =
-                  grid.get(cellKey(row.kind, column.channel)) ??
-                  DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
-                return (
-                  <TableCell key={column.channel}>
-                    <Select
-                      value={value}
-                      onValueChange={(next) =>
-                        void save(row.kind, column.channel, next as NotificationFrequency)
-                      }
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="h-8 w-36 text-xs"
-                        aria-label={tUi('m_063bf82872', {
-                          v0: String(row.label),
-                          v1: String(column.label),
-                        })}
-                      >
-                        <SelectValue items={FREQUENCY_LABEL} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map(
-                          (frequency) => (
-                            <SelectItem key={frequency} value={frequency} className="text-xs">
-                              {FREQUENCY_LABEL[frequency]}
-                            </SelectItem>
-                          ),
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                );
-              })}
+      <ul className="space-y-4 @[40rem]/settings-section:hidden">
+        {KINDS.map((row) => (
+          <li key={row.kind} className="space-y-2">
+            <p className="text-xs font-medium">{row.label}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {CHANNELS.map((column) => (
+                <div key={column.channel} className="space-y-1">
+                  <p className="text-2xs text-muted-foreground">{column.label}</p>
+                  {frequencySelect(row, column, 'w-full')}
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden @[40rem]/settings-section:block">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-xs">{tUi('m_fb91e24fa5')}</TableHead>
+              {CHANNELS.map((column) => (
+                <TableHead key={column.channel} className="text-xs">
+                  {column.label}
+                </TableHead>
+              ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {KINDS.map((row) => (
+              <TableRow key={row.kind}>
+                <TableCell className="text-xs font-medium">{row.label}</TableCell>
+                {CHANNELS.map((column) => (
+                  <TableCell key={column.channel}>{frequencySelect(row, column, 'w-36')}</TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       <p className="text-xs text-muted-foreground">{tUi('m_ef2bf56c6c')}</p>
       <PushOnThisBrowser />
     </div>

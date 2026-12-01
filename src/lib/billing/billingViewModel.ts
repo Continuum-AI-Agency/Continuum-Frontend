@@ -83,11 +83,9 @@ export type AutoBillingView = {
 };
 
 export const AUTO_BILLING_NEEDS_PLAN =
-  'Choose a plan first — auto-billing charges overage to the card on your subscription.';
+  'Choose a plan first. Auto-billing charges overage to the card on your subscription.';
 export const AUTO_BILLING_PLAN_GRANTED =
   'Continuum activated your plan, so there is no card subscription to bill overage to. Buy credit packs to keep generating.';
-export const AUTO_BILLING_CONTRACT =
-  'Contract brands are billed through their agreement and never metered.';
 
 /** The prepaid X API wallet: what X publishing and X analytics draw from. */
 export type XWalletView = {
@@ -130,10 +128,10 @@ export type SelfServeBillingView = {
   invoices: InvoiceRowView[];
 };
 
+/** Billed through an agreement and never metered, so there is nothing to buy or auto-bill. */
 export type ContractBillingView = {
   kind: 'contract';
   features: string[];
-  autoBilling: AutoBillingView;
 };
 
 export type BillingView = SelfServeBillingView | ContractBillingView;
@@ -247,7 +245,6 @@ export function toBillingView(
     return {
       kind: 'contract',
       features: featuresFor(entitlements.products, 0, t),
-      autoBilling: { enabled: false, capUsd: null, disabledReason: t('billingContractReason') },
     };
   }
 

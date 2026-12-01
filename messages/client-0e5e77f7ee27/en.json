@@ -752,7 +752,6 @@
     "search": "Search"
   },
   "settings": {
-    "billingContractReason": "Contract brands are billed through their agreement and never metered.",
     "billingIncludedCredits": "{count, number} Canvas credits included every month",
     "billingListening": "Brand listening: mentions of your brand and competitors",
     "billingMcp": "MCP connections",

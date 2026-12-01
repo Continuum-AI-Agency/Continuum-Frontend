@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
-import { setSettingsTelemetryActor } from '@/lib/settings/telemetry';
+import { setSettingsTelemetryActor, trackSettingsSectionViewed } from '@/lib/settings/telemetry';
 import { SettingsNav } from './SettingsNav';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
@@ -41,6 +41,7 @@ export function SettingsShell({
   const router = useRouter();
   const params = useSearchParams();
   const [section, setSection] = useState<SectionKey>(activeSection);
+  useEffect(() => trackSettingsSectionViewed(section), [section]);
   const [mobileOpen, setMobileOpen] = useState(false);
   // A search pick: the label to scroll to once its section has rendered.
   const [pendingLabel, setPendingLabel] = useState<string | null>(null);

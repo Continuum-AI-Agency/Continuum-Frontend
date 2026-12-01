@@ -527,8 +527,16 @@ try {
           }
           results[caseId] = score(measured.claims);
           details[caseId] = measured;
-          if (shots)
+          if (shots) {
+            // Opening folds scrolls the page; the shot shows the section as it first appears.
+            await page.evaluate(() => {
+              window.scrollTo(0, 0);
+              for (const element of document.querySelectorAll<HTMLElement>('*')) {
+                if (element.scrollTop > 0) element.scrollTop = 0;
+              }
+            });
             await page.screenshot({ path: path.join(shots, `${caseId}.png`), fullPage: false });
+          }
         } catch (error) {
           notes.push(
             `${caseId}: infra (${error instanceof Error ? error.message.split('\n')[0] : error}), excluded`,

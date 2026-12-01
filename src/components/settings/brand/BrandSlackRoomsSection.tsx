@@ -35,6 +35,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
 import { slackInstallStartHref } from '@/lib/api/slackWorkspaces.client';
 import { fetchApprovalDestinations } from '@/lib/library/renderApprovals';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { cn } from '@/lib/utils';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 import { settingsSlackCopy } from './settingsSlackCopy';
@@ -126,6 +127,7 @@ export function BrandSlackRoomsSection({ brandId, canManage }: BrandSlackRoomsSe
     mutationFn: (room: ApiRenderDeliveryDestination) =>
       apiRendersApi.retireDeliveryDestination(room.id),
     onSuccess: (_result, room) => {
+      trackSettingsChange('slack_changed', { action: 'room_retired' });
       setRetiring(null);
       setRefusal(null);
       refreshRooms();
@@ -350,6 +352,7 @@ export function BrandSlackRoomsSection({ brandId, canManage }: BrandSlackRoomsSe
           onCancel={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);
+            trackSettingsChange('slack_changed', { action: 'room_added' });
             refreshRooms();
             show({ title: tUi('m_f0c468b783'), variant: 'success' });
           }}

@@ -3344,7 +3344,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -6369,7 +6368,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -10152,7 +10150,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -13189,7 +13186,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -16713,7 +16709,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -22622,7 +22617,6 @@
         "your_role_on_this_brand_can_t_read_google_ads_f65f2ba"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -25845,7 +25839,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -29325,7 +29318,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -32349,7 +32341,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -35383,7 +35374,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -39252,7 +39242,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -45076,7 +45065,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -48337,7 +48325,6 @@
         "winter_launch_evergreen_brand_book_etc_2bb60f7"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -56871,7 +56858,6 @@
         "zoom_to_content_9d7bcbf"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -60477,6 +60463,9 @@
         "readinessScoredCriteria",
         "readinessThinSources",
         "readinessUnreadSources",
+        "roleAdmin",
+        "roleOperator",
+        "roleViewer",
         "sourceAbout",
         "sourceBrandBook",
         "sourceCustomers",
@@ -60488,6 +60477,11 @@
       "organic": [
         "metricEngagements",
         "metricImpressions"
+      ],
+      "public": [
+        "roleAdmin",
+        "roleOwner",
+        "roleViewer"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -60534,7 +60528,6 @@
         "autoBillingMonthlyCap",
         "autoBillingOff",
         "autoBillingOn",
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -60585,9 +60578,11 @@
         "brandDnaReanalyzeVoiceLabel",
         "brandDnaSourcesDescription",
         "brandDnaSourcesTitle",
+        "brandDnaTitle",
         "brandFactsMissingSourcesNote",
         "brandFactsSourcesNote",
         "brandFontInventoryNote",
+        "brandKitDescription",
         "brandLayoutFractionNote",
         "brandLayoutMeasuredNote",
         "brandMdConflict",
@@ -60624,6 +60619,9 @@
         "generationStrategy",
         "generationVoice",
         "generationWebsite",
+        "grantsPickConnection",
+        "grantsShareFailed",
+        "grantsShareWithBrand",
         "integrationsViewerReadOnly",
         "inviteAccepted",
         "inviteDeliveryFailed",
@@ -61551,6 +61549,7 @@
         "roleViewer",
         "searchKeywordsAccounts",
         "searchKeywordsBilling",
+        "searchKeywordsBrandDna",
         "searchKeywordsBrandKit",
         "searchKeywordsConnections",
         "searchKeywordsIdentity",
@@ -64684,7 +64683,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -65790,7 +65788,6 @@
         "validationFailed"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -65921,7 +65918,6 @@
         "verifiedAfterSignIn"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -65998,7 +65994,6 @@
         "this_window_will_close_automatically_05b09c1"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -66821,7 +66816,6 @@
         "signing_secret_e7ee22e"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -67179,7 +67173,6 @@
         "your_name_optional_bd01226"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -67231,7 +67224,6 @@
         "this_tab_is_running_an_older_version_c391508"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -70326,7 +70318,6 @@
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -72530,7 +72521,6 @@
         "value0_selected_975acbfe"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",
@@ -73299,7 +73289,6 @@
         "search"
       ],
       "settings": [
-        "billingContractReason",
         "billingIncludedCredits",
         "billingListening",
         "billingMcp",

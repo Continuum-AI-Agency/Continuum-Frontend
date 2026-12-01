@@ -66,8 +66,14 @@ export const SETTINGS_SEARCH_ENTRIES = [
   {
     section: 'brand-intelligence',
     labelKey: 'm_3c41409a2e',
-    descriptionKey: 'm_887acf7fca',
+    descriptionKey: 'brandKitDescription',
     keywordsKey: 'searchKeywordsBrandKit',
+  },
+  {
+    section: 'brand-intelligence',
+    labelKey: 'brandDnaTitle',
+    descriptionKey: 'm_887acf7fca',
+    keywordsKey: 'searchKeywordsBrandDna',
   },
   {
     section: 'skills',

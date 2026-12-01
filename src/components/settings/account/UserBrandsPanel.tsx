@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type UserBrandListItem, useInfiniteUserBrands } from '@/hooks/useInfiniteUserBrands';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
+import { roleLabelKey } from '@/lib/brands/memberDisplay';
 import { fuzzyMatches } from '@/lib/search/fuzzy';
 
 type UserBrandsPanelProps = {
@@ -201,7 +202,7 @@ function BrandRow({
             </Badge>
           ) : null}
         </div>
-        {role ? <p className="text-xs capitalize text-muted-foreground">{role}</p> : null}
+        {role ? <p className="text-xs text-muted-foreground">{tUi(roleLabelKey(role))}</p> : null}
       </div>
       {isActive ? (
         <span className="text-xs text-muted-foreground">{tUi('m_4fc0e2bc80')}</span>
