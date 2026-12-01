@@ -337,10 +337,11 @@ export function ProviderConnectMenu({
                   </Button>
                 ) : group === 'facebook' ? (
                   // Instagram only = Business Login for Instagram, for an Instagram
-                  // professional account with no Facebook Page behind it.
+                  // professional account with no Facebook Page behind it. It cannot
+                  // publish, so Facebook is the primary path.
                   <div className="flex items-center gap-1">
                     <Button
-                      variant="outline"
+                      variant="default"
                       size="sm"
                       className="h-7 gap-1 px-2 text-xs"
                       onClick={() => onConnect(group)}
@@ -357,7 +358,7 @@ export function ProviderConnectMenu({
                       variant="outline"
                       size="sm"
                       className="h-7 gap-1 px-2 text-xs"
-                      title={uiText('connect_an_instagram_account_that_has_no_face_240b55a')}
+                      title={uiText('m_cad8dacc5a')}
                       onClick={() => onConnect(group, { metaMode: 'instagram' })}
                       disabled={syncing}
                     >
@@ -733,6 +734,12 @@ export function BrandAssetAssigner({
           show({
             title: uiText('connected_with_a_note_9b4378e'),
             description: uiText('m_b64e03cc36'),
+            variant: 'info',
+          });
+        } else if (result.warning === 'meta_missing_publish_permission') {
+          show({
+            title: uiText('connected_with_a_note_9b4378e'),
+            description: uiText('m_c10696156e'),
             variant: 'info',
           });
         } else if (result.warning === 'meta_partial_sync') {

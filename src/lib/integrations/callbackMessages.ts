@@ -28,6 +28,14 @@ export function successMessage(reason?: string | null, present?: PresentCallback
       present,
     );
   }
+  // The user switched off Meta's publish permissions on the consent screen: the
+  // connection works for reading, but every publish would fail.
+  if (reason === 'meta_missing_publish_permission') {
+    return presentMessage(
+      'Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.',
+      present,
+    );
+  }
   if (reason === 'meta_partial_sync') {
     return presentMessage(
       "Connected, but some Meta accounts may be missing. We'll keep trying to load them.",
