@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { Info, ScrollText } from 'lucide-react';
 import Link from 'next/link';
 
+import { Item } from '@/components/ui/item';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type RoleCapability = {
@@ -49,8 +50,8 @@ export function RoleCapabilityLegend() {
 
   return (
     <TooltipProvider delay={150}>
-      <div className="rounded-lg border border-border/60 bg-card/20 p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
+      <Item variant="outline" className="flex-col flex-nowrap items-stretch gap-2 bg-card/20 p-3">
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-muted-foreground">{tUi('m_679a25426e')}</h3>
           <Link
             href="/settings?section=connections#activity"
@@ -60,11 +61,11 @@ export function RoleCapabilityLegend() {
             {tUi('m_a5b388965c')}
           </Link>
         </div>
-        <dl className="space-y-2">
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
           {ROLE_CAPABILITIES.map((capability) => (
-            <div key={capability.role} className="flex items-start gap-2 text-xs">
-              <dt className="w-16 shrink-0 font-medium text-foreground">{capability.role}</dt>
-              <dd className="flex min-w-0 flex-1 items-start gap-1 text-muted-foreground">
+            <div key={capability.role} className="contents">
+              <dt className="font-medium text-foreground">{capability.role}</dt>
+              <dd className="flex min-w-0 items-start gap-1 text-muted-foreground">
                 <span className="min-w-0">{capability.summary}</span>
                 <Tooltip>
                   <TooltipTrigger
@@ -86,7 +87,7 @@ export function RoleCapabilityLegend() {
             </div>
           ))}
         </dl>
-      </div>
+      </Item>
     </TooltipProvider>
   );
 }
