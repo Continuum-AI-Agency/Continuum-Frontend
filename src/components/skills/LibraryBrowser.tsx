@@ -75,7 +75,10 @@ export function LibraryBrowser({
   detail: ReactNode;
   emptyDetail: ReactNode;
 }) {
-  const split = useMediaQuery('(min-width: 1024px)');
+  // With nothing to list and nothing open, the pane would only repeat the empty message.
+  const split =
+    useMediaQuery('(min-width: 1024px)') &&
+    (detailKey !== null || groups.some((group) => group.entries.length > 0));
   const marker = useId();
 
   // Up/Down/Home/End move through every visible entry, across groups.

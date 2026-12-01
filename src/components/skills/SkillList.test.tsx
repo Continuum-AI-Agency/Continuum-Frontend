@@ -192,3 +192,23 @@ describe('SkillList below lg', () => {
     expect(entry('Studio Light').closest('li')?.contains(pane())).toBe(true);
   });
 });
+
+describe('SkillList with nothing to list', () => {
+  beforeEach(() => viewport(true));
+  afterEach(cleanup);
+
+  it('says it is empty once, without an empty pane beside it', () => {
+    render(
+      <SkillList
+        brandId="brand-a"
+        skills={[]}
+        templates={[]}
+        onChangedAction={onChanged}
+        onArchiveAction={onArchive}
+      />,
+    );
+    expect(screen.getAllByText(/^No skills yet/)).toHaveLength(1);
+    expect(screen.queryByText('Pick a skill to read its directives.')).toBeNull();
+    expect(screen.queryByText('Nothing matches your search.')).toBeNull();
+  });
+});
