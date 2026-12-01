@@ -67,7 +67,7 @@ export function PromptsSettingsSection({
   }
 
   return (
-    <SettingsSection id="prompts" title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
+    <SettingsSection collapsible id="prompts" title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
       {body}
     </SettingsSection>
   );

@@ -32,9 +32,8 @@ describe('SettingsNav', () => {
       'Skills',
       'Projects',
       'Profile',
-      'Connections',
+      'Your accounts',
       'Brands',
-      'Drive',
     ]);
   });
 
@@ -52,7 +51,7 @@ describe('SettingsNavStrip', () => {
       </Tabs.Root>,
     );
     const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs).toHaveLength(11);
+    expect(tabs).toHaveLength(10);
     expect(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent).toBe(
       'Members',
     );

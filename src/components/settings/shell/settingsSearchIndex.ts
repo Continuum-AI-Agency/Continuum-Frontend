@@ -145,7 +145,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
   },
   { section: 'profile', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
   { section: 'general', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
-  { section: 'drive', labelKey: 'sectionDrive' },
+  { section: 'connections', labelKey: 'sectionDrive', keywordsKey: 'searchKeywordsDrive' },
 ] as const satisfies readonly SettingsSearchEntry[];
 
 /** The rendered element whose own text is `label`, searched in document order. */

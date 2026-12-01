@@ -30,15 +30,17 @@ describe('PromptsSettingsSection', () => {
   it('says a failed load failed and offers a retry', () => {
     state = { prompts: [], isLoading: false, isError: true, isUnavailable: false };
     render(<PromptsSettingsSection brandId="brand-a" canEdit />);
+    fireEvent.click(screen.getByRole('button', { name: 'Prompt library' }));
     expect(screen.getByText("Prompts didn't load.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the library under its own heading once prompts load', () => {
+  it('folds the library under its own heading once prompts load', () => {
     state = { prompts: [], isLoading: false, isError: false, isUnavailable: false };
     render(<PromptsSettingsSection brandId="brand-a" canEdit />);
     expect(screen.getByRole('heading', { name: 'Prompt library' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Prompt library' }));
     expect(screen.getByText('prompt list')).toBeTruthy();
   });
 });

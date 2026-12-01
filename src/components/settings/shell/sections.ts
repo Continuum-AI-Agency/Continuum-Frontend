@@ -2,7 +2,6 @@ import {
   Building2,
   CreditCard,
   FolderKanban,
-  HardDrive,
   IdCard,
   Library,
   Link2,
@@ -35,9 +34,8 @@ export const BRAND_SECTIONS = [
 
 export const ACCOUNT_SECTIONS = [
   { key: 'profile', label: 'Profile', icon: User, scope: 'account' },
-  { key: 'connections', label: 'Connections', icon: Link2, scope: 'account' },
+  { key: 'connections', label: 'Your accounts', icon: Link2, scope: 'account' },
   { key: 'brands', label: 'Brands', icon: Building2, scope: 'account' },
-  { key: 'drive', label: 'Drive', icon: HardDrive, scope: 'account' },
 ] as const satisfies readonly SectionDef[];
 
 export const ALL_SECTION_KEYS = [
@@ -51,7 +49,6 @@ export const ALL_SECTION_KEYS = [
   'profile',
   'connections',
   'brands',
-  'drive',
 ] as const;
 
 export type SectionKey = (typeof ALL_SECTION_KEYS)[number];
@@ -69,6 +66,7 @@ const MERGED_SECTIONS = {
   knowledge: 'brand-intelligence',
   prompts: 'skills',
   activity: 'connections',
+  drive: 'connections',
   notifications: 'profile',
   activation: 'general',
 } as const satisfies Record<string, SectionKey>;
@@ -92,5 +90,4 @@ export const sectionMessageKeys = {
   profile: 'sectionProfile',
   connections: 'sectionConnections',
   brands: 'sectionBrands',
-  drive: 'sectionDrive',
 } as const satisfies Record<SectionKey, string>;

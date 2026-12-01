@@ -239,7 +239,9 @@ try {
   const promptStep = 'a prompt creates and archives in the same browser';
   const newPrompt = panel.getByRole('button', { name: 'New prompt' });
   await waitFor(
-    async () => promptRouteMissing || (await newPrompt.isVisible()),
+    async () =>
+      promptRouteMissing ||
+      (await panel.getByRole('button', { name: 'Prompt library' }).isVisible()),
     'the prompt library or its 404',
   ).catch(() => {});
   if (promptRouteMissing) {
@@ -249,6 +251,8 @@ try {
     recorder.record(promptStep, 'SKIP', 'live Backend has no /api/organic/prompts route');
   } else {
     await recorder.step(promptStep, async () => {
+      // Rarely used, so the card starts folded.
+      await panel.getByRole('button', { name: 'Prompt library' }).click();
       await newPrompt.click();
       await panel.getByLabel('Prompt name').fill(promptName);
       await panel.getByLabel('Prompt text').fill('Write three hooks for this week.');

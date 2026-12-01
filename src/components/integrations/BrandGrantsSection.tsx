@@ -2,13 +2,12 @@ import { Plug } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
 import { ShareWithThisBrand } from '@/components/integrations/ShareWithThisBrand';
-import { ConnectProviderPopover } from '@/components/settings/account/ConnectProviderPopover';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { GlassPanel } from '@/components/ui/GlassPanel';
+import { Link } from '@/i18n/navigation';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandIntegrationGrants } from '@/lib/integrations/grants';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
-import { fetchUserIntegrationSummary } from '@/lib/integrations/userIntegrations';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -27,8 +26,8 @@ const PROVIDER_LABEL: Record<string, string> = {
 };
 
 // The grant RPC takes owners and admins of the brand, each sharing a connection they own, so
-// they share in place. With nothing left to share, they connect one here: the popup's return
-// refreshes this card, and the new connection is offered to share.
+// they share in place. Connecting an account has one home, Your accounts, so with nothing left
+// to share this card links there.
 function formatProvider(provider: string): string {
   return (
     PROVIDER_LABEL[provider] ?? provider.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -67,14 +66,15 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
       : [];
   const shareControl = !canShare ? null : shareable.length > 0 ? (
     <ShareWithThisBrand brandProfileId={brandProfileId} connections={shareable} />
-  ) : callerId ? (
-    <ConnectProviderPopover integrations={await fetchUserIntegrationSummary(callerId)}>
-      <Button variant="outline" size="sm" className="gap-1.5">
-        <Plug className="size-3.5" aria-hidden />
-        {tSettings('grantsConnectFirst')}
-      </Button>
-    </ConnectProviderPopover>
-  ) : null;
+  ) : (
+    <Link
+      href="/settings?section=connections"
+      className={buttonVariants({ variant: 'outline', size: 'sm', className: 'gap-1.5' })}
+    >
+      <Plug className="size-3.5" aria-hidden />
+      {tSettings('grantsConnectFirst')}
+    </Link>
+  );
 
   if (grants.length === 0) {
     return (

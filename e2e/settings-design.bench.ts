@@ -39,10 +39,9 @@ const SECTIONS = [
   'activity',
   'brands',
   'notifications',
-  'drive',
 ] as const;
 // Split by section, seed 7, drawn once: a patch has to help sections the climb never looked at.
-const TEST_SECTIONS = new Set(['projects', 'skills', 'billing', 'connections', 'drive']);
+const TEST_SECTIONS = new Set(['projects', 'skills', 'billing', 'connections']);
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
