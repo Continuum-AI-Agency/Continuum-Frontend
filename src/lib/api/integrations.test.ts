@@ -113,6 +113,15 @@ describe('startGoogleSync', () => {
     const [{ path }] = httpRequestMock.mock.calls[0] as [HttpRequestArgs];
     expect(path).toContain('force_account_chooser=true');
   });
+
+  it('names the product so the Backend asks Google for that product only', async () => {
+    await startGoogleSync('https://app.test/integrations/callback', { product: 'youtube' });
+    await startGoogleSync('https://app.test/integrations/callback');
+
+    const [[youtube], [legacy]] = httpRequestMock.mock.calls as [HttpRequestArgs][];
+    expect(new URL(youtube.path, 'https://x.test').searchParams.get('product')).toBe('youtube');
+    expect(legacy.path).not.toContain('product=');
+  });
 });
 
 describe('Google Workspace report export', () => {

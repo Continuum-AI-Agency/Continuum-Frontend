@@ -45,6 +45,7 @@ import { useBrandAssignedAccountIds } from '@/hooks/useBrandAssignedAccountIds';
 import { useMetaAutoResync } from '@/hooks/useMetaAutoResync';
 import {
   assignBrandIntegrationAccount,
+  type GoogleProduct,
   type LinkedInSyncMode,
   type MetaSyncMode,
   startGoogleSync,
@@ -95,7 +96,20 @@ const PROVIDER_GROUP_BY_ID: Record<string, ProviderGroup> = {
 const META_PLATFORMS: ReadonlySet<PlatformKey> = new Set(['facebook', 'instagram', 'threads']);
 const META_TAB_ID = 'meta';
 
-type SyncOptions = { linkedinMode?: LinkedInSyncMode; metaMode?: MetaSyncMode };
+// A Google tab's own "Sync more" asks Google for that product alone; the Google button in the
+// connect menu has no tab behind it and keeps the all-products consent.
+const GOOGLE_PRODUCT_BY_TAB: Partial<Record<string, GoogleProduct>> = {
+  youtube: 'youtube',
+  googleAds: 'ads',
+  dv360: 'dv360',
+  googleAnalytics: 'analytics',
+};
+
+type SyncOptions = {
+  linkedinMode?: LinkedInSyncMode;
+  metaMode?: MetaSyncMode;
+  googleProduct?: GoogleProduct;
+};
 
 const stagger = {
   hidden: { opacity: 0 },
@@ -253,7 +267,7 @@ function buildMetaItems(
 // control that can, and it has to hang off the populated tab row as well as the
 // empty state — otherwise a user with a single Meta connection is stuck with
 // Meta forever.
-function ProviderConnectMenu({
+export function ProviderConnectMenu({
   onConnect,
   syncingGroups,
   children,
@@ -295,7 +309,7 @@ function ProviderConnectMenu({
               <div
                 key={group}
                 className={cn(
-                  'flex items-center gap-3 rounded-md px-2 py-2',
+                  'flex flex-wrap items-center gap-3 rounded-md px-2 py-2',
                   comingSoon ? 'opacity-60' : 'hover:bg-muted/40',
                 )}
               >
@@ -350,6 +364,34 @@ function ProviderConnectMenu({
                       {uiText('instagram_only_b525f98')}
                     </Button>
                   </div>
+                ) : group === 'google' ? (
+                  // YouTube only = a consent for YouTube alone. The Google button keeps every
+                  // product (Ads, YouTube, DV360, Analytics) in one consent.
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      onClick={() => onConnect(group)}
+                      disabled={syncing}
+                    >
+                      {syncing ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Plus className="h-3 w-3" />
+                      )}
+                      Google
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      onClick={() => onConnect(group, { googleProduct: 'youtube' })}
+                      disabled={syncing}
+                    >
+                      {uiText('youtube_only_connect')}
+                    </Button>
+                  </div>
                 ) : group === 'linkedin' ? (
                   // LinkedIn Ads and LinkedIn Organic are separate OAuth apps
                   // with separate scopes, so neither can stand in for the other.
@@ -390,6 +432,13 @@ function ProviderConnectMenu({
                     {syncing ? uiText('m_fd3e796994') : uiText('connect_1a2303e')}
                   </Button>
                 )}
+                {group === 'google' && !comingSoon ? (
+                  // Google has not verified the app yet, so its consent opens on a warning.
+                  // Said before the popup opens, the warning reads as expected, not as a hack.
+                  <p className="basis-full pl-11 text-xs text-muted-foreground">
+                    {uiText('youtube_unverified_app_hint')}
+                  </p>
+                ) : null}
               </div>
             );
           })}
@@ -596,7 +645,9 @@ export function BrandAssetAssigner({
                 ? await startLinkedInSync(callbackUrl, { mode: linkedinMode })
                 : group === 'x'
                   ? await startXSync(callbackUrl)
-                  : await startGoogleSync(callbackUrl);
+                  : await startGoogleSync(callbackUrl, {
+                      product: options?.googleProduct ?? GOOGLE_PRODUCT_BY_TAB[tabId],
+                    });
         const expectedState = 'state' in syncResponse ? syncResponse.state : null;
 
         onTrack?.('oauth_started', { provider: group });
