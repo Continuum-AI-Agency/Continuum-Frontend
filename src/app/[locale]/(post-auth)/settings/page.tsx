@@ -378,7 +378,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('m_c1c9cbe699')} description={tUi('m_f6ce988030')}>
           <UserProfileSection email={userEmail} name={user?.user_metadata?.full_name ?? null} />
         </SettingsSection>
-        <SettingsSection title={tUi('sessions_6fa3cbf')}>
+        <SettingsSection collapsible title={tUi('sessions_6fa3cbf')}>
           <SignOutEverywhereSection impersonating={impersonating} />
         </SettingsSection>
         <SettingsSection

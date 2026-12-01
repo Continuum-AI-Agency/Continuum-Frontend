@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { Tabs } from '@base-ui/react/tabs';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { SettingsNav } from './SettingsNav';
+import { SettingsNav, SettingsNavStrip } from './SettingsNav';
 import { SettingsSection } from './SettingsSection';
 
 // The Settings nav lists sections in change-volume order under a labelled search, and a folded
@@ -41,6 +41,21 @@ describe('SettingsNav', () => {
   it('labels the search box', () => {
     renderNav();
     expect(screen.getByLabelText('Search settings').tagName).toBe('INPUT');
+  });
+});
+
+describe('SettingsNavStrip', () => {
+  it('puts every section one tap away on phone', () => {
+    const { container } = render(
+      <Tabs.Root orientation="vertical" value="members">
+        <SettingsNavStrip section="members" />
+      </Tabs.Root>,
+    );
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs).toHaveLength(11);
+    expect(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent).toBe(
+      'Members',
+    );
   });
 });
 

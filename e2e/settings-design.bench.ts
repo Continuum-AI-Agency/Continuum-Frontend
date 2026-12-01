@@ -508,7 +508,7 @@ async function captureOwnerBilling() {
 async function checkKeyboard(page: Page) {
   await page.goto(`${base}/settings?section=members`, { waitUntil: 'domcontentloaded' });
   await settle(page);
-  const tabs = page.locator('[role="tablist"] [role="tab"]');
+  const tabs = page.locator('[role="tablist"]:visible [role="tab"]');
   await tabs.first().focus();
   await page.keyboard.press('ArrowDown');
   const second = (await tabs.nth(1).textContent())?.trim() ?? '';

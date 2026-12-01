@@ -1,12 +1,14 @@
 import { Plug } from 'lucide-react';
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
 import { ShareWithThisBrand } from '@/components/integrations/ShareWithThisBrand';
+import { ConnectProviderPopover } from '@/components/settings/account/ConnectProviderPopover';
+import { Button } from '@/components/ui/button';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandIntegrationGrants } from '@/lib/integrations/grants';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
+import { fetchUserIntegrationSummary } from '@/lib/integrations/userIntegrations';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -25,19 +27,8 @@ const PROVIDER_LABEL: Record<string, string> = {
 };
 
 // The grant RPC takes owners and admins of the brand, each sharing a connection they own, so
-// they share in place; with nothing left to share they are pointed at Connections to add one.
-function ConnectFirstLink({ label }: { label: string }) {
-  return (
-    <Link
-      href="/settings?section=connections"
-      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-    >
-      <Plug className="size-3" aria-hidden />
-      {label}
-    </Link>
-  );
-}
-
+// they share in place. With nothing left to share, they connect one here: the popup's return
+// refreshes this card, and the new connection is offered to share.
 function formatProvider(provider: string): string {
   return (
     PROVIDER_LABEL[provider] ?? provider.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -76,9 +67,14 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
       : [];
   const shareControl = !canShare ? null : shareable.length > 0 ? (
     <ShareWithThisBrand brandProfileId={brandProfileId} connections={shareable} />
-  ) : (
-    <ConnectFirstLink label={tSettings('grantsConnectFirst')} />
-  );
+  ) : callerId ? (
+    <ConnectProviderPopover integrations={await fetchUserIntegrationSummary(callerId)}>
+      <Button variant="outline" size="sm" className="gap-1.5">
+        <Plug className="size-3.5" aria-hidden />
+        {tSettings('grantsConnectFirst')}
+      </Button>
+    </ConnectProviderPopover>
+  ) : null;
 
   if (grants.length === 0) {
     return (

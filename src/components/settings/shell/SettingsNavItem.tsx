@@ -11,15 +11,19 @@ type SettingsNavItemProps = {
   value: SectionKey;
   label: string;
   icon: LucideIcon;
+  /** A pill in the phone strip instead of a full-width row. */
+  compact?: boolean;
 };
 
-export function SettingsNavItem({ value, label, icon: Icon }: SettingsNavItemProps) {
+export function SettingsNavItem({ value, label, icon: Icon, compact }: SettingsNavItemProps) {
   return (
     <Tabs.Tab
       value={value}
+      data-section={value}
       {...intentProps(() => warmSection(value))}
       className={cn(
-        'group relative flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium',
+        'group relative flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium',
+        compact ? 'shrink-0 whitespace-nowrap border border-border/60' : 'w-full',
         'text-muted-foreground transition-colors duration-150',
         'hover:bg-muted/40 hover:text-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
@@ -32,7 +36,7 @@ export function SettingsNavItem({ value, label, icon: Icon }: SettingsNavItemPro
         className={cn(
           'absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-r-full bg-primary',
           'opacity-0 transition-opacity duration-150',
-          'group-data-active:opacity-100',
+          compact ? 'hidden' : 'group-data-active:opacity-100',
         )}
       />
       <Icon className="h-4 w-4 shrink-0" aria-hidden />

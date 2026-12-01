@@ -1,16 +1,13 @@
 'use client';
 
 import { Tabs } from '@base-ui/react/tabs';
-import { Menu } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { setSettingsTelemetryActor, trackSettingsSectionViewed } from '@/lib/settings/telemetry';
-import { SettingsNav } from './SettingsNav';
+import { SettingsNav, SettingsNavStrip } from './SettingsNav';
 import { SettingsSearch } from './SettingsSearch';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
@@ -37,13 +34,16 @@ export function SettingsShell({
   const tUi = useTranslations('settings');
   const { show } = useToast();
 
-  useEffect(() => setSettingsTelemetryActor({ userId, brandId }), [userId, brandId]);
+  // Cleared on leave, so a shared control used elsewhere does not report the last Settings brand.
+  useEffect(() => {
+    setSettingsTelemetryActor({ userId, brandId });
+    return () => setSettingsTelemetryActor({ userId: null, brandId: null });
+  }, [userId, brandId]);
 
   const router = useRouter();
   const params = useSearchParams();
   const [section, setSection] = useState<SectionKey>(activeSection);
   useEffect(() => trackSettingsSectionViewed(section), [section]);
-  const [mobileOpen, setMobileOpen] = useState(false);
   // A search pick: the label to scroll to once its section has rendered.
   const [pendingLabel, setPendingLabel] = useState<string | null>(null);
 
@@ -66,7 +66,6 @@ export function SettingsShell({
       const next = resolveSection(value);
       if (next === section) return;
       setSection(next);
-      setMobileOpen(false);
       const search = new URLSearchParams(params?.toString() ?? '');
       if (next === 'general') {
         search.delete('section');
@@ -81,7 +80,6 @@ export function SettingsShell({
 
   const handleSearchPick = useCallback(
     (next: SectionKey, label: string) => {
-      setMobileOpen(false);
       setPendingLabel(label);
       handleChange(next);
     },
@@ -122,27 +120,9 @@ export function SettingsShell({
         className="grid grid-cols-1 gap-[var(--shell-stack-gap)] @[56rem]/settings:grid-cols-[minmax(var(--shell-secondary-w-min),18%)_minmax(0,1fr)] @[56rem]/settings:gap-[var(--page-section-gap)]"
       >
         <SwitchingIndicator />
-        <div className="flex items-start gap-2 @[56rem]/settings:hidden">
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger
-              render={
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Menu className="h-4 w-4" />
-                  {tUi('m_7ff5a6dafd')}
-                </Button>
-              }
-            />
-            <SheetContent
-              side="left"
-              className="w-[min(var(--shell-secondary-w),calc(100vw-1rem))] px-3 py-6"
-            >
-              <SheetTitle className="sr-only">{tUi('m_2e7109bda2')}</SheetTitle>
-              <SettingsNav brandPill={brandPill} accountPill={accountPill} />
-            </SheetContent>
-          </Sheet>
-          <div className="min-w-0 flex-1">
-            <SettingsSearch onPick={handleSearchPick}>{null}</SettingsSearch>
-          </div>
+        <div className="min-w-0 space-y-2 @[56rem]/settings:hidden">
+          <SettingsSearch onPick={handleSearchPick}>{null}</SettingsSearch>
+          <SettingsNavStrip section={section} />
         </div>
 
         <aside className="hidden @[56rem]/settings:block">
