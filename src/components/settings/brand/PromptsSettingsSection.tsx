@@ -1,64 +1,39 @@
 'use client';
-import { useTranslations } from 'next-intl';
 
-// The prompt browser for Settings → Prompts — the one place prompts are authored.
+// The prompt browser for Settings → Skills, the one place prompts are authored.
 // The composer only *applies* a prompt (picking one types its text into the box) and
 // deep-links here to manage them, exactly as skills do.
 
-import type { Prompt } from '@continuum/contracts';
-import { ChevronLeft } from 'lucide-react';
-import { useState } from 'react';
-import { PromptForm } from '@/components/prompts/PromptForm';
+import { useTranslations } from 'next-intl';
 import { PromptList } from '@/components/prompts/PromptList';
+import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandPrompt, useBrandPrompts } from '@/lib/organic/prompts-api';
-
-type Screen = { kind: 'list' } | { kind: 'form'; prompt: Prompt | null };
 
 export function PromptsSettingsSection({ brandId }: { brandId: string }) {
   const tUi = useTranslations('settings');
-
   const { prompts, isLoading, refresh } = useBrandPrompts(brandId);
-  const [screen, setScreen] = useState<Screen>({ kind: 'list' });
+
+  if (isLoading) {
+    return (
+      <div className="flex max-w-3xl flex-col gap-3" aria-busy>
+        <span className="sr-only">{tUi('m_415af8d5e4')}</span>
+        <Skeleton className="h-8 w-full bg-muted/70" />
+        <Skeleton className="h-16 w-full bg-muted/70" />
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-2xl">
-      {screen.kind !== 'list' && (
-        <button
-          type="button"
-          onClick={() => setScreen({ kind: 'list' })}
-          className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          {tUi('m_c340b5be1c')}
-        </button>
-      )}
-
-      {screen.kind === 'list' &&
-        (isLoading ? (
-          <p className="text-sm text-muted-foreground">{tUi('m_415af8d5e4')}</p>
-        ) : (
-          <PromptList
-            prompts={prompts}
-            onNewAction={() => setScreen({ kind: 'form', prompt: null })}
-            onEditAction={(prompt) => setScreen({ kind: 'form', prompt })}
-            onArchiveAction={async (prompt) => {
-              await archiveBrandPrompt(prompt.id);
-              refresh();
-            }}
-          />
-        ))}
-
-      {screen.kind === 'form' && (
-        <PromptForm
-          brandId={brandId}
-          initial={screen.prompt}
-          onCancelAction={() => setScreen({ kind: 'list' })}
-          onSavedAction={() => {
-            refresh();
-            setScreen({ kind: 'list' });
-          }}
-        />
-      )}
+    <div className="max-w-3xl">
+      <PromptList
+        brandId={brandId}
+        prompts={prompts}
+        onChangedAction={refresh}
+        onArchiveAction={async (prompt) => {
+          await archiveBrandPrompt(prompt.id);
+          await refresh();
+        }}
+      />
     </div>
   );
 }

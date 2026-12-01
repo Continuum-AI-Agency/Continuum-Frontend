@@ -3,28 +3,23 @@
 import type { Skill, SkillSurface } from '@continuum/contracts';
 import { Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { createBrandSkill, updateBrandSkill } from '@/lib/organic/skills';
-import { cn } from '@/lib/utils';
 
 type Props = {
   brandId: string;
-  // null/undefined -> create a new skill; a Skill -> edit it in place.
+  // A Skill -> edit it in place; null/undefined -> create a new one.
   initial?: Skill | null;
+  // Prefills a new skill, e.g. from a library skill the brand wants to adapt.
+  seed?: Pick<Skill, 'name' | 'surface' | 'description' | 'directives' | 'tags'> | null;
   onCancelAction: () => void;
   onSavedAction: () => void;
 };
-
-// Which generator the skill steers. Copy skills surface in the organic composer;
-// visual skills surface on the AI Studio canvas; both appear in each.
-const getSURFACES = (
-  tUi: ReturnType<typeof useTranslations<'common'>>,
-): { value: SkillSurface; label: string }[] => [
-  { value: 'copy', label: tUi('copy_e21f935') },
-  { value: 'visual', label: tUi('m_770d690e6d') },
-  { value: 'both', label: tUi('m_1f46983828') },
-];
 
 const parseTags = (raw: string): string[] =>
   raw
@@ -34,15 +29,17 @@ const parseTags = (raw: string): string[] =>
     .slice(0, 20);
 
 // Create/edit form for a brand skill. Saves straight to the database via the
-// brand-skill endpoints; library templates are never edited here.
-export function SkillForm({ brandId, initial, onCancelAction, onSavedAction }: Props) {
+// brand-skill endpoints; library templates are never edited here, only copied.
+// Ctrl/Cmd+Enter saves and Escape cancels.
+export function SkillForm({ brandId, initial, seed, onCancelAction, onSavedAction }: Props) {
   const uiText = useTranslations('common');
-  const SURFACES = getSURFACES(uiText);
-  const [name, setName] = useState(initial?.name ?? '');
-  const [surface, setSurface] = useState<SkillSurface>(initial?.surface ?? 'both');
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [directives, setDirectives] = useState(initial?.directives ?? '');
-  const [tags, setTags] = useState((initial?.tags ?? []).join(', '));
+  const id = useId();
+  const start = initial ?? seed;
+  const [name, setName] = useState(start?.name ?? '');
+  const [surface, setSurface] = useState<SkillSurface>(start?.surface ?? 'both');
+  const [description, setDescription] = useState(start?.description ?? '');
+  const [directives, setDirectives] = useState(start?.directives ?? '');
+  const [tags, setTags] = useState((start?.tags ?? []).join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,25 +49,18 @@ export function SkillForm({ brandId, initial, onCancelAction, onSavedAction }: P
     if (!canSave) return;
     setSaving(true);
     setError(null);
+    const fields = {
+      name: name.trim(),
+      surface,
+      description: description.trim() || null,
+      directives: directives.trim(),
+      tags: parseTags(tags),
+    };
     try {
       if (initial) {
-        await updateBrandSkill(initial.id, {
-          name: name.trim(),
-          surface,
-          description: description.trim() || null,
-          directives: directives.trim(),
-          tags: parseTags(tags),
-        });
+        await updateBrandSkill(initial.id, fields);
       } else {
-        await createBrandSkill({
-          brandId,
-          name: name.trim(),
-          kind: 'creative_direction',
-          surface,
-          description: description.trim() || null,
-          directives: directives.trim(),
-          tags: parseTags(tags),
-        });
+        await createBrandSkill({ brandId, kind: 'creative_direction', ...fields });
       }
       onSavedAction();
     } catch {
@@ -81,78 +71,89 @@ export function SkillForm({ brandId, initial, onCancelAction, onSavedAction }: P
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder={uiText('skill_name_0fbb6f4')}
-        maxLength={120}
-        aria-label={uiText('skill_name_0fbb6f4')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm font-medium"
-      />
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onCancelAction();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save();
+      }}
+    >
+      <FieldGroup className="gap-3">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>{uiText('skill_name_0fbb6f4')}</FieldLabel>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={120}
+              autoFocus
+            />
+          </Field>
+          <Field>
+            <FieldLabel id={`${id}-surface`}>{uiText('skillSurface')}</FieldLabel>
+            <ToggleGroup
+              aria-labelledby={`${id}-surface`}
+              variant="outline"
+              spacing={0}
+              value={surface}
+              onValueChange={(next) => next && setSurface(next as SkillSurface)}
+            >
+              <ToggleGroupItem value="copy">{uiText('copy_e21f935')}</ToggleGroupItem>
+              <ToggleGroupItem value="visual">{uiText('m_770d690e6d')}</ToggleGroupItem>
+              <ToggleGroupItem value="both">{uiText('m_1f46983828')}</ToggleGroupItem>
+            </ToggleGroup>
+          </Field>
+        </div>
 
-      <div className="flex gap-1.5">
-        {SURFACES.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            onClick={() => setSurface(s.value)}
-            aria-pressed={surface === s.value}
-            className={cn(
-              'flex-1 rounded-md border px-2 py-1 text-sm font-medium transition-colors',
-              surface === s.value
-                ? 'border-transparent bg-primary/10 text-foreground'
-                : 'border-border text-muted-foreground hover:bg-muted/60',
-            )}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+        <Field>
+          <FieldLabel htmlFor={`${id}-description`}>{uiText('m_3a8b3a62e7')}</FieldLabel>
+          <Input
+            id={`${id}-description`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={uiText('m_b468afcf87')}
+            maxLength={500}
+          />
+        </Field>
 
-      <input
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder={uiText('m_b468afcf87')}
-        maxLength={500}
-        aria-label={uiText('m_3a8b3a62e7')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-      />
+        <Field>
+          <FieldLabel htmlFor={`${id}-directives`}>{uiText('skill_directives_39e7b80')}</FieldLabel>
+          <Textarea
+            id={`${id}-directives`}
+            value={directives}
+            onChange={(e) => setDirectives(e.target.value)}
+            className="max-h-96 min-h-32 leading-relaxed"
+          />
+          <FieldDescription>{uiText('m_65cb8a1c46')}</FieldDescription>
+        </Field>
 
-      <textarea
-        value={directives}
-        onChange={(e) => setDirectives(e.target.value)}
-        rows={6}
-        placeholder={uiText('m_65cb8a1c46')}
-        aria-label={uiText('skill_directives_39e7b80')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm leading-relaxed"
-      />
+        <Field>
+          <FieldLabel htmlFor={`${id}-tags`}>{uiText('m_3e2d447dae')}</FieldLabel>
+          <Input
+            id={`${id}-tags`}
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder={uiText('m_8c7e01ee22')}
+          />
+        </Field>
+      </FieldGroup>
 
-      <input
-        value={tags}
-        onChange={(e) => setTags(e.target.value)}
-        placeholder={uiText('m_8c7e01ee22')}
-        aria-label={uiText('m_3e2d447dae')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-      />
+      {error && <FieldError>{error}</FieldError>}
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
-
-      <div className="mt-0.5 flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancelAction}>
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancelAction}>
           {uiText('cancel_19766ed')}
         </Button>
-        <Button
-          variant="default"
-          size="sm"
-          disabled={!canSave}
-          aria-busy={saving || undefined}
-          onClick={save}
-        >
+        <Button type="submit" size="sm" disabled={!canSave} aria-busy={saving || undefined}>
           {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {initial ? uiText('save_changes_dd0ae7a') : uiText('m_f7fc4f0889')}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

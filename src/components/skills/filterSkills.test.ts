@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'bun:test';
+import type { Skill } from '@continuum/contracts';
+import { filterSkills } from './filterSkills';
+
+const skill = (name: string, surface: Skill['surface'], extra: Partial<Skill> = {}): Skill => ({
+  id: name,
+  brandId: 'brand-a',
+  isTemplate: false,
+  name,
+  kind: 'creative_direction',
+  surface,
+  directives: 'do the thing',
+  tags: [],
+  status: 'active',
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-01T00:00:00Z',
+  ...extra,
+});
+
+const skills = [
+  skill('Hook Patterns', 'copy', { description: 'Opening lines that stop the scroll' }),
+  skill('Carousel Sets', 'visual', { tags: ['instagram'] }),
+  skill('Brand Book Adherence', 'both'),
+  skill('Diseño limpio', 'visual'),
+];
+const names = (list: Skill[]) => list.map((s) => s.name);
+
+describe('filterSkills', () => {
+  it('keeps everything with no query and no surface', () => {
+    expect(names(filterSkills(skills, '  ', 'all'))).toEqual(names(skills));
+  });
+
+  it('keeps skills for either generator under a surface filter', () => {
+    expect(names(filterSkills(skills, '', 'copy'))).toEqual([
+      'Hook Patterns',
+      'Brand Book Adherence',
+    ]);
+    expect(names(filterSkills(skills, '', 'visual'))).toEqual([
+      'Carousel Sets',
+      'Brand Book Adherence',
+      'Diseño limpio',
+    ]);
+  });
+
+  it('matches name, description and tags without case or accents', () => {
+    expect(names(filterSkills(skills, 'SCROLL', 'all'))).toEqual(['Hook Patterns']);
+    expect(names(filterSkills(skills, 'instagram', 'all'))).toEqual(['Carousel Sets']);
+    expect(names(filterSkills(skills, 'diseno', 'all'))).toEqual(['Diseño limpio']);
+  });
+
+  it('applies the query and the surface together', () => {
+    expect(names(filterSkills(skills, 'brand', 'copy'))).toEqual(['Brand Book Adherence']);
+    expect(filterSkills(skills, 'hook', 'visual')).toEqual([]);
+  });
+});

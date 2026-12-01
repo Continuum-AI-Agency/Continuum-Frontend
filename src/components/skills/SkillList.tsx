@@ -1,159 +1,186 @@
 'use client';
 
 import type { Skill } from '@continuum/contracts';
-import { Archive, ChevronRight, Lock, Pencil, Plus } from 'lucide-react';
+import { ChevronRight, CopyPlus, Lock, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Item } from '@/components/ui/item';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { filterSkills, type SurfaceFilter } from './filterSkills';
+import {
+  ArchiveButton,
+  LibraryPreview,
+  LibraryRow,
+  LibraryRows,
+  LibrarySearch,
+} from './LibraryBrowser';
+import { SkillForm } from './SkillForm';
 
 type Props = {
+  brandId: string;
   skills: Skill[];
   templates: Skill[];
-  onNewAction: () => void;
-  onEditAction: (skill: Skill) => void;
-  onArchiveAction: (skill: Skill) => Promise<void> | void;
+  onChangedAction: () => void;
+  onArchiveAction: (skill: Skill) => Promise<void>;
 };
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-      {children}
-    </p>
-  );
-}
+type Editor = { kind: 'new'; seed: Skill | null } | { kind: 'edit'; id: string } | null;
 
-function SurfaceBadge({ surface }: { surface: Skill['surface'] }) {
-  const tUi = useTranslations('common');
-
-  const label =
-    surface === 'visual'
-      ? tUi('m_770d690e6d')
-      : surface === 'both'
-        ? tUi('m_1f46983828')
-        : tUi('copy_e21f935');
-  return (
-    <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-      {label}
-    </span>
-  );
-}
-
-// Browse list for the skills browser: the brand's own skills (editable /
-// archivable) and the read-only first-party library.
-export function SkillList({
-  skills,
-  templates,
-  onNewAction,
-  onEditAction,
-  onArchiveAction,
-}: Props) {
+// The skills browser: search and a surface filter over the brand's own skills and the
+// read-only first-party library. A row opens in place to show its directives; the
+// brand's own skills edit in place, and a library skill can be copied into an
+// editable brand skill. One row is open at a time.
+export function SkillList({ brandId, skills, templates, onChangedAction, onArchiveAction }: Props) {
   const uiText = useTranslations('common');
-  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [surface, setSurface] = useState<SurfaceFilter>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<Editor>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
-  async function archive(skill: Skill) {
-    setArchivingId(skill.id);
-    try {
-      await onArchiveAction(skill);
-    } finally {
-      setArchivingId(null);
-    }
-  }
+  const filtering = query.trim() !== '' || surface !== 'all';
+  const ownShown = filterSkills(skills, query, surface);
+  const libraryShown = filterSkills(templates, query, surface);
+  const count = (shown: number, total: number) => (filtering ? `${shown}/${total}` : `${total}`);
+  const surfaceLabel = {
+    copy: uiText('copy_e21f935'),
+    visual: uiText('m_770d690e6d'),
+    both: uiText('m_1f46983828'),
+  };
+  const closeEditor = () => setEditor(null);
+  const saved = () => {
+    closeEditor();
+    onChangedAction();
+  };
+  const startNew = (seed: Skill | null) => {
+    setOpenId(null);
+    setEditor({ kind: 'new', seed });
+  };
+
+  const row = (skill: Skill) => (
+    <LibraryRow
+      key={skill.id}
+      title={skill.name}
+      badge={surfaceLabel[skill.surface]}
+      summary={skill.description}
+      open={openId === skill.id}
+      onOpenChange={(open) => {
+        setOpenId(open ? skill.id : null);
+        if (editor?.kind === 'edit') closeEditor();
+      }}
+    >
+      {editor?.kind === 'edit' && editor.id === skill.id ? (
+        <SkillForm
+          brandId={brandId}
+          initial={skill}
+          onCancelAction={closeEditor}
+          onSavedAction={saved}
+        />
+      ) : (
+        <LibraryPreview description={skill.description} body={skill.directives} tags={skill.tags}>
+          {skill.isTemplate ? (
+            <>
+              <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock aria-hidden className="size-3" />
+                {uiText('skillLibraryReadOnly')}
+              </span>
+              <Button variant="outline" size="sm" onClick={() => startNew(skill)}>
+                <CopyPlus aria-hidden />
+                {uiText('skillCopyToYours')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <ArchiveButton
+                name={skill.name}
+                description={uiText('skillArchiveConfirm')}
+                failure={uiText('skillArchiveFailed')}
+                onArchiveAction={() => onArchiveAction(skill)}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditor({ kind: 'edit', id: skill.id })}
+              >
+                <Pencil aria-hidden />
+                {uiText('edit')}
+              </Button>
+            </>
+          )}
+        </LibraryPreview>
+      )}
+    </LibraryRow>
+  );
 
   return (
-    <div className="flex flex-col gap-3">
-      <Button variant="default" size="sm" className="w-full justify-center" onClick={onNewAction}>
-        <Plus className="h-3.5 w-3.5" />
-        {uiText('m_a7b4904c57')}
-      </Button>
-
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel>{uiText('m_541f836df7')}</SectionLabel>
-        {skills.length === 0 ? (
-          <p className="px-0.5 text-sm text-muted-foreground">{uiText('m_ca8f24a268')}</p>
-        ) : (
-          skills.map((skill) => (
-            <Item
-              key={skill.id}
-              variant="outline"
-              size="xs"
-              className="flex-nowrap items-start justify-between"
-            >
-              <button
-                type="button"
-                onClick={() => onEditAction(skill)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">{skill.name}</span>
-                  <SurfaceBadge surface={skill.surface} />
-                </span>
-                {skill.description && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {skill.description}
-                  </span>
-                )}
-              </button>
-              <div className="flex shrink-0 items-center gap-0.5">
-                <button
-                  type="button"
-                  aria-label={uiText('m_a9abc6a7cc', { v0: String(skill.name) })}
-                  onClick={() => onEditAction(skill)}
-                  className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={uiText('m_d1d13bc9f9', { v0: String(skill.name) })}
-                  disabled={archivingId === skill.id}
-                  onClick={() => archive(skill)}
-                  className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground disabled:opacity-40"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </Item>
-          ))
-        )}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <LibrarySearch value={query} onChange={setQuery} label={uiText('skillsSearch')} />
+        <ToggleGroup
+          aria-label={uiText('skillSurface')}
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={surface}
+          onValueChange={(next) => setSurface((next || 'all') as SurfaceFilter)}
+        >
+          <ToggleGroupItem value="all">{uiText('all_a52ace4')}</ToggleGroupItem>
+          <ToggleGroupItem value="copy">{surfaceLabel.copy}</ToggleGroupItem>
+          <ToggleGroupItem value="visual">{surfaceLabel.visual}</ToggleGroupItem>
+        </ToggleGroup>
+        <Button size="sm" disabled={editor?.kind === 'new'} onClick={() => startNew(null)}>
+          <Plus aria-hidden />
+          {uiText('m_a7b4904c57')}
+        </Button>
       </div>
 
+      {editor?.kind === 'new' && (
+        <Item variant="outline" className="block p-4">
+          <SkillForm
+            key={editor.seed?.id ?? 'blank'}
+            brandId={brandId}
+            seed={editor.seed}
+            onCancelAction={closeEditor}
+            onSavedAction={saved}
+          />
+        </Item>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h3 className="text-xs font-medium text-muted-foreground">
+          {uiText('m_541f836df7')} ({count(ownShown.length, skills.length)})
+        </h3>
+        {ownShown.length > 0 ? (
+          <LibraryRows>{ownShown.map(row)}</LibraryRows>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {filtering ? uiText('libraryNoMatch') : uiText('m_ca8f24a268')}
+          </p>
+        )}
+      </section>
+
       {templates.length > 0 && (
-        // The library is long and read-only, so it starts folded under its count.
-        <Collapsible className="flex flex-col gap-1.5">
-          <CollapsibleTrigger className="group/library flex items-center gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        // The library is long and read-only, so it starts folded; a search with hits opens it.
+        <Collapsible
+          open={libraryOpen || (filtering && libraryShown.length > 0)}
+          onOpenChange={setLibraryOpen}
+          className="flex flex-col gap-2"
+        >
+          <CollapsibleTrigger className="group/library flex w-fit items-center gap-1 rounded-md text-left text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronRight
               aria-hidden
-              className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/library:rotate-90"
+              className="size-3.5 transition-transform group-data-[panel-open]/library:rotate-90"
             />
-            <span className="text-xs font-medium text-muted-foreground">
-              {uiText('library_dc20b3d')} ({templates.length})
-            </span>
+            {uiText('library_dc20b3d')} ({count(libraryShown.length, templates.length)})
           </CollapsibleTrigger>
-          <CollapsibleContent className="flex flex-col gap-1.5">
-            {templates.map((skill) => (
-              <Item
-                key={skill.id}
-                render={<button type="button" onClick={() => onEditAction(skill)} />}
-                variant="outline"
-                size="xs"
-                className="flex-nowrap items-start justify-between border-dashed text-left"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-medium">{skill.name}</span>
-                    <SurfaceBadge surface={skill.surface} />
-                  </span>
-                  {skill.description && (
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {skill.description}
-                    </span>
-                  )}
-                </span>
-                <Lock className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/70" />
-              </Item>
-            ))}
+          <CollapsibleContent>
+            {libraryShown.length > 0 ? (
+              <LibraryRows>{libraryShown.map(row)}</LibraryRows>
+            ) : (
+              <p className="text-sm text-muted-foreground">{uiText('libraryNoMatch')}</p>
+            )}
           </CollapsibleContent>
         </Collapsible>
       )}
