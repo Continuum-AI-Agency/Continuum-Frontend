@@ -31,7 +31,6 @@ describe('SettingsNav', () => {
       'Billing',
       'Skills',
       'Projects',
-      'Activation',
       'Profile',
       'Connections',
       'Brands',

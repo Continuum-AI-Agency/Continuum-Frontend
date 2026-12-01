@@ -217,6 +217,9 @@ export function ConnectProviderPopover({
         }
         cleanup();
         router.refresh();
+        if (result.type === 'oauth:success') {
+          trackSettingsChange('connection_completed', { provider, warning: result.warning });
+        }
         if (result.warning === 'no_ads_accounts' || result.warning === 'ads_enrichment_failed') {
           // Distinct from a hard failure: the token connected fine, but no
           // Google Ads accounts were found under this identity (see #151).

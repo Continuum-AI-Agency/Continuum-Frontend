@@ -142,7 +142,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
     keywordsKey: 'searchKeywordsNotifications',
   },
   { section: 'profile', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
-  { section: 'activation', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
+  { section: 'general', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
   { section: 'drive', labelKey: 'sectionDrive' },
 ] as const satisfies readonly SettingsSearchEntry[];
 

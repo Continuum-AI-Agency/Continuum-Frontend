@@ -611,11 +611,11 @@
   "m_63acf68c4f": "marca",
   "m_87101ba214": "marcas",
   "m_8fdd0c484c": "Como funciona o compartilhamento",
-  "m_c92fbe4c1c": "Compartilhe uma conexão com qualquer marca que você possua ou administre.",
+  "m_c92fbe4c1c": "Compartilhe uma conexão na página de Integrações de qualquer marca que você possua ou administre.",
   "m_9941f8981c": "Remover exclui totalmente uma conexão da sua conta, retirando-a de todas as marcas de uma vez. Você vê o que cada marca perde antes de confirmar.",
   "m_1c1dc720b6": "Precisa reconectar significa que o acesso ao provedor expirou. Reconecte-o em Conexões pessoais acima.",
   "m_9171278656": "Ainda não há conexões na sua conta. Conecte uma em Conexões pessoais acima.",
-  "m_5601a8d8e2": "Ainda não compartilhado com nenhuma marca. Use Compartilhar para dar acesso a uma marca.",
+  "m_5601a8d8e2": "Ainda não compartilhada com nenhuma marca. Compartilhe-a na página de Integrações de uma marca.",
   "m_6203f44916": "Compartilhado com",
   "m_32332d2e56": "desde ",
   "m_144e7d8a58": "Conexão removida",
@@ -1457,5 +1457,8 @@
   "promptArchiveConfirm": "Ele sai do seletor de prompts do compositor.",
   "promptArchiveFailed": "Não foi possível arquivar o prompt. Tente novamente.",
   "skillsPickOne": "Escolha uma habilidade para ler suas diretrizes.",
-  "promptsPickOne": "Escolha um prompt para lê-lo."
+  "promptsPickOne": "Escolha um prompt para lê-lo.",
+  "revokeGrantTitle": "Parar de compartilhar {label} com esta marca?",
+  "revokeGrantBody": "Todos na marca perdem as contas dela de uma vez. Você pode compartilhá-la de novo nesta página.",
+  "revokeGrantKeep": "Continuar compartilhando"
 }

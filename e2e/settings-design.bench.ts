@@ -25,7 +25,6 @@ import { loadProdSupabaseEnv } from './support/prodEnv';
 const RUBRIC = 'v2';
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const SECTIONS = [
-  'activation',
   'general',
   'members',
   'projects',
@@ -77,6 +76,29 @@ const SEARCH_TASKS = [
     es: 'instagram',
   },
   { id: 'search-credits', section: 'billing', key: 'm_1448f8b233', en: 'credits', es: 'créditos' },
+  // The hot paths from 90 days of prod changes, searched the way people word them.
+  {
+    id: 'search-upload',
+    section: 'brand-intelligence',
+    key: 'm_dec1fccaba',
+    en: 'upload',
+    es: 'subir',
+  },
+  { id: 'search-role', section: 'members', key: 'm_1cb449c112', en: 'role', es: 'rol' },
+  {
+    id: 'search-auto-refill',
+    section: 'billing',
+    key: 'm_1448f8b233',
+    en: 'auto-refill',
+    es: 'recarga automática',
+  },
+  {
+    id: 'search-share',
+    section: 'integrations',
+    key: 'm_ed20ee5ffe',
+    en: 'share',
+    es: 'compartir',
+  },
 ] as const;
 
 type Claims = Record<string, boolean | null>;
@@ -410,8 +432,19 @@ async function captureOwnerBilling() {
       locale: 'en',
     });
     const page = await context.newPage();
+    const overview = page
+      .waitForResponse((response) => response.url().includes('/overview'), { timeout: 60_000 })
+      .then((response) => String(response.status()))
+      .catch(() => 'no response in 60 s');
     await page.goto(`${base}/settings?section=billing`, { waitUntil: 'domcontentloaded' });
+    const status = await overview;
     await settle(page);
+    const loading = await page.locator('[role="tabpanel"] [data-slot="skeleton"]').count();
+    recorder.record(
+      `owner billing renders (${viewport})`,
+      loading === 0 ? 'PASS' : 'FAIL',
+      `overview ${status}, ${loading} skeleton bars left`,
+    );
     await page.screenshot({ path: path.join(shots as string, `billing@${viewport}@owner.png`) });
     await context.close();
   }

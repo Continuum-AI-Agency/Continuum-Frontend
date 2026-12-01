@@ -101,15 +101,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
   let activeSectionSlot: React.ReactNode;
 
-  if (initialSection === 'activation') {
-    activeSectionSlot = (
-      <>
-        <SettingsSection title={tUi('m_b9d3621863')} description={tUi('m_a0f6d1a356')}>
-          <BrandActivationSection />
-        </SettingsSection>
-      </>
-    );
-  } else if (initialSection === 'general' || initialSection === 'members') {
+  if (initialSection === 'general' || initialSection === 'members') {
     const repo = createBrandProfileRepository();
     const [brandProfile, members, invites, pulseRecipients] = await Promise.all([
       // The only fetch here that rejects rather than returning empty — deliberately, and
@@ -177,6 +169,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               contentLanguage={brandProfile?.contentLanguage ?? null}
               timezone={brandProfile?.timezone ?? 'UTC'}
             />
+          </SettingsSection>
+          <SettingsSection
+            collapsible
+            id="setup"
+            title={tUi('m_b9d3621863')}
+            description={tUi('m_a0f6d1a356')}
+          >
+            <BrandActivationSection />
           </SettingsSection>
           {canDelete ? (
             <SettingsSection

@@ -598,11 +598,11 @@
   "m_63acf68c4f": "brand",
   "m_87101ba214": "brands",
   "m_8fdd0c484c": "How sharing works",
-  "m_c92fbe4c1c": "Share a connection with any brand you own or administer.",
+  "m_c92fbe4c1c": "Share a connection from the Integrations page of any brand you own or administer.",
   "m_9941f8981c": "Remove takes a connection off your account entirely, which pulls it from every brand at once. You see what each brand loses before you confirm.",
   "m_1c1dc720b6": "Needs reconnect means the provider sign-in has lapsed. Reconnect it under Personal connections above.",
   "m_9171278656": "No connections on your account yet. Connect one under Personal connections above.",
-  "m_5601a8d8e2": "Not shared with any brand yet. Use Share to give a brand access.",
+  "m_5601a8d8e2": "Not shared with any brand yet. Share it from a brand's Integrations page.",
   "m_6203f44916": "Shared with",
   "m_32332d2e56": "since ",
   "m_144e7d8a58": "Connection removed",
@@ -1457,5 +1457,8 @@
   "promptArchiveConfirm": "It leaves the composer's prompt picker.",
   "promptArchiveFailed": "Couldn't archive the prompt. Try again.",
   "skillsPickOne": "Pick a skill to read its directives.",
-  "promptsPickOne": "Pick a prompt to read it."
+  "promptsPickOne": "Pick a prompt to read it.",
+  "revokeGrantTitle": "Stop sharing {label} with this brand?",
+  "revokeGrantBody": "Everyone on the brand loses its accounts at once. You can share it again from this page.",
+  "revokeGrantKeep": "Keep sharing"
 }

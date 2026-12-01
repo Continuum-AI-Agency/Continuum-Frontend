@@ -8,7 +8,6 @@ import {
   Link2,
   type LucideIcon,
   Plug,
-  Rocket,
   Sparkles,
   User,
   Users,
@@ -23,7 +22,7 @@ export type SectionDef = {
 
 // General leads as the landing page; the rest follow 90 days of prod changes (2026-12-01):
 // documents and design systems ~900, accounts ~400, members ~320, billing ~280, then the rare
-// skills and projects, and activation, a one-time setup.
+// skills and projects. Activation, a one-time setup checklist, is a folded card on General.
 export const BRAND_SECTIONS = [
   { key: 'general', label: 'General', icon: IdCard, scope: 'brand' },
   { key: 'brand-intelligence', label: 'Documents & Brand Kit', icon: Library, scope: 'brand' },
@@ -32,7 +31,6 @@ export const BRAND_SECTIONS = [
   { key: 'billing', label: 'Billing', icon: CreditCard, scope: 'brand' },
   { key: 'skills', label: 'Skills', icon: Sparkles, scope: 'brand' },
   { key: 'projects', label: 'Projects', icon: FolderKanban, scope: 'brand' },
-  { key: 'activation', label: 'Activation', icon: Rocket, scope: 'brand' },
 ] as const satisfies readonly SectionDef[];
 
 export const ACCOUNT_SECTIONS = [
@@ -43,7 +41,6 @@ export const ACCOUNT_SECTIONS = [
 ] as const satisfies readonly SectionDef[];
 
 export const ALL_SECTION_KEYS = [
-  'activation',
   'general',
   'members',
   'projects',
@@ -73,6 +70,7 @@ const MERGED_SECTIONS = {
   prompts: 'skills',
   activity: 'connections',
   notifications: 'profile',
+  activation: 'general',
 } as const satisfies Record<string, SectionKey>;
 
 export function resolveSection(value: string | string[] | undefined | null): SectionKey {
@@ -84,7 +82,6 @@ export function resolveSection(value: string | string[] | undefined | null): Sec
 }
 
 export const sectionMessageKeys = {
-  activation: 'sectionActivation',
   general: 'sectionGeneral',
   members: 'sectionMembers',
   projects: 'sectionProjects',

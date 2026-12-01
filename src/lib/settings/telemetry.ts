@@ -29,6 +29,7 @@ export type SettingsChange =
   | 'connection_shared'
   | 'connection_unshared'
   | 'connection_started'
+  | 'connection_completed'
   | 'active_brand_switched'
   | 'ad_naming_saved'
   | 'auto_refill_changed'

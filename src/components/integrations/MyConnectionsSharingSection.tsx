@@ -1,14 +1,15 @@
 import { useTranslations } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { RemoveConnectionButton } from '@/components/integrations/RemoveConnectionButton';
-import { ShareConnectionButton } from '@/components/integrations/ShareConnectionButton';
 import { Pill } from '@/components/kibo-ui/pill';
+import { buttonVariants } from '@/components/ui/button';
 import {
   SettingsInfoHint,
   SettingsRow,
   SettingsRowList,
 } from '@/components/settings/shell/SettingsRowList';
 import { SettingsSection } from '@/components/settings/shell/SettingsSection';
+import { Link } from '@/i18n/navigation';
 import { fetchMyConnectionGrants } from '@/lib/integrations/grants';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
@@ -28,7 +29,8 @@ const PROVIDER_LABEL: Record<string, string> = {
   googleAnalytics: 'Google Analytics',
 };
 
-// Connection · status · brands it reaches · when it was connected · share/remove.
+// Connection · status · brands it reaches · when it was connected · remove. Sharing itself lives
+// on each brand's Integrations page, so this card only shows the reach.
 const CONNECTION_COLUMNS = ['Connection', 'Status', 'Shared with', 'Connected', ''] as const;
 const CONNECTION_GRID =
   'grid-cols-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_13rem]';
@@ -103,25 +105,32 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
     grantsByIntegration.set(grant.integrationId, list);
   }
 
+  if (connections.length === 0) return null;
+
   return (
     <SettingsSection
       id="sharing"
       title={tSettings('sharingTitle')}
       description={tSettings('sharingDescription')}
       action={
-        <SettingsInfoHint label={tUi('m_8fdd0c484c')}>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-            <li>{tUi('m_c92fbe4c1c')}</li>
-            <li>{tUi('m_9941f8981c')}</li>
-            <li>{tUi('m_1c1dc720b6')}</li>
-          </ul>
-        </SettingsInfoHint>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/settings?section=integrations"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {tSettings('sharingOpenIntegrations')}
+          </Link>
+          <SettingsInfoHint label={tUi('m_8fdd0c484c')}>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+              <li>{tUi('m_c92fbe4c1c')}</li>
+              <li>{tUi('m_9941f8981c')}</li>
+              <li>{tUi('m_1c1dc720b6')}</li>
+            </ul>
+          </SettingsInfoHint>
+        </div>
       }
     >
-      {connections.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{tUi('m_9171278656')}</p>
-      ) : (
-        <SettingsRowList
+      <SettingsRowList
           data-testid="connection-sharing-list"
           grid={CONNECTION_GRID}
           columns={CONNECTION_COLUMNS}
@@ -146,17 +155,7 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
                   </p>,
                 ]}
                 actions={
-                  <>
-                    <ShareConnectionButton
-                      integrationId={connection.id}
-                      integrationLabel={label}
-                      alreadyGrantedBrandIds={grantedTo.map((g) => g.brandProfileId)}
-                    />
-                    <RemoveConnectionButton
-                      integrationId={connection.id}
-                      integrationLabel={label}
-                    />
-                  </>
+                  <RemoveConnectionButton integrationId={connection.id} integrationLabel={label} />
                 }
                 detail={
                   grantedTo.length === 0 ? (
@@ -184,8 +183,7 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
               />
             );
           })}
-        </SettingsRowList>
-      )}
+      </SettingsRowList>
     </SettingsSection>
   );
 }

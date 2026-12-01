@@ -611,11 +611,11 @@
   "m_63acf68c4f": "marca",
   "m_87101ba214": "marcas",
   "m_8fdd0c484c": "Cómo funciona compartir",
-  "m_c92fbe4c1c": "Comparte una conexión con cualquier marca que te pertenezca o que administres.",
+  "m_c92fbe4c1c": "Comparte una conexión desde la página de Integraciones de cualquier marca que te pertenezca o que administres.",
   "m_9941f8981c": "Eliminar quita una conexión de tu cuenta por completo y la retira de todas las marcas a la vez. Puedes ver qué pierde cada marca antes de confirmar.",
   "m_1c1dc720b6": "Requiere reconexión significa que el acceso al proveedor venció. Vuelve a conectarlo en Conexiones personales arriba.",
   "m_9171278656": "Aún no hay conexiones en tu cuenta. Conecta una en Conexiones personales arriba.",
-  "m_5601a8d8e2": "Aún no se comparte con ninguna marca. Usa Compartir para dar acceso a una marca.",
+  "m_5601a8d8e2": "Aún no se comparte con ninguna marca. Compártela desde la página de Integraciones de una marca.",
   "m_6203f44916": "Compartido con",
   "m_32332d2e56": "desde ",
   "m_144e7d8a58": "Conexión eliminada",
@@ -1457,5 +1457,8 @@
   "promptArchiveConfirm": "Desaparece del selector de prompts del editor.",
   "promptArchiveFailed": "No se pudo archivar el prompt. Vuelve a intentarlo.",
   "skillsPickOne": "Elige una habilidad para leer sus directrices.",
-  "promptsPickOne": "Elige un prompt para leerlo."
+  "promptsPickOne": "Elige un prompt para leerlo.",
+  "revokeGrantTitle": "¿Dejar de compartir {label} con esta marca?",
+  "revokeGrantBody": "Todos en la marca pierden sus cuentas a la vez. Puedes volver a compartirla desde esta página.",
+  "revokeGrantKeep": "Seguir compartiendo"
 }

@@ -3,8 +3,8 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { createTranslator } from 'next-intl';
 import { englishMessages, render } from '@/i18n/__tests__/render';
 
-// The section's real grouping and row rendering run; the server-only reads and the two
-// dialog buttons (router + toast) are replaced.
+// The section's real grouping and row rendering run; the server-only reads and the remove
+// dialog (router + toast) are replaced. Sharing itself lives on a brand's Integrations page.
 
 const META = '00000000-0000-4000-8000-0000000000a1';
 const GOOGLE = '00000000-0000-4000-8000-0000000000a2';
@@ -45,13 +45,6 @@ mock.module('@/lib/integrations/grants', () => ({
       grantedAt: '2026-09-10T12:00:00.000Z',
     })),
 }));
-mock.module('@/components/integrations/ShareConnectionButton', () => ({
-  ShareConnectionButton: ({ alreadyGrantedBrandIds }: { alreadyGrantedBrandIds: string[] }) => (
-    <button type="button" data-granted={alreadyGrantedBrandIds.length}>
-      Share
-    </button>
-  ),
-}));
 mock.module('@/components/integrations/RemoveConnectionButton', () => ({
   RemoveConnectionButton: () => <button type="button">Remove</button>,
 }));
@@ -79,12 +72,19 @@ describe('MyConnectionsSharingSection', () => {
     expect(meta.textContent).toContain('3 brands');
     expect(meta.textContent).toContain('Acme, Pizza Test +1');
     expect(meta.textContent).toContain('Sep 2, 2026');
-    expect(within(meta).getByText('Share').getAttribute('data-granted')).toBe('3');
 
     const google = row(GOOGLE);
     expect(google.textContent).toContain('Google Ads');
     expect(google.textContent).toContain('Needs reconnect');
     expect(google.textContent).toContain('Not shared');
+  });
+
+  it('sends sharing to the brand page instead of offering it here', async () => {
+    await renderSection();
+    expect(screen.queryByRole('button', { name: /^share/i })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Share on Integrations' }).getAttribute('href'),
+    ).toContain('section=integrations');
   });
 
   it('opens a connection to every brand it is shared with', async () => {
