@@ -54,7 +54,7 @@ function CheckboxList({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="px-0.5 text-xs font-medium text-muted-foreground">
         {label}
         {selected.length > 0 ? tUi('m_b8c3c2c817', { v0: selected.length }) : ''}
       </p>
@@ -162,9 +162,7 @@ export function ProjectForm({ brandId, initial, onCancelAction, onSavedAction }:
       />
 
       <div className="flex flex-col gap-1.5">
-        <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {tUi('m_f28563a477')}
-        </p>
+        <p className="px-0.5 text-xs font-medium text-muted-foreground">{tUi('m_f28563a477')}</p>
         <div className="flex flex-wrap gap-2">
           {PROJECT_COLOR_PRESETS.map((preset) => (
             <button

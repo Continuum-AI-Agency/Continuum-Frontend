@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 
@@ -74,12 +75,14 @@ export function BrandDangerZone({ brandName, hasProfile, canDelete }: BrandDange
   };
 
   return (
-    <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold">{tUi('m_fa8272a4d7')}</h3>
-          <p className="text-sm text-destructive">{tUi('m_034d87e50b')}</p>
-        </div>
+    <Item variant="outline" className="border-destructive/40">
+      <ItemContent>
+        <ItemTitle>
+          <h3>{tUi('m_fa8272a4d7')}</h3>
+        </ItemTitle>
+        <ItemDescription className="line-clamp-none">{tUi('m_034d87e50b')}</ItemDescription>
+      </ItemContent>
+      <ItemActions>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger
             render={
@@ -109,7 +112,7 @@ export function BrandDangerZone({ brandName, hasProfile, canDelete }: BrandDange
             </div>
           </DialogContent>
         </Dialog>
-      </div>
-    </div>
+      </ItemActions>
+    </Item>
   );
 }

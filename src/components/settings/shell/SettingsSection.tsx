@@ -1,34 +1,75 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { GlassPanel } from '@/components/ui/GlassPanel';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 
 type SettingsSectionProps = {
+  /** Anchor for links that land on this card, as in `?section=skills#prompts`. */
+  id?: string;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** Secondary settings start folded: the title row opens them. */
+  collapsible?: boolean;
   children: ReactNode;
 };
 
 export function SettingsSection({
+  id,
   title,
   description,
   action,
   className,
+  collapsible = false,
   children,
 }: SettingsSectionProps) {
+  const heading = (
+    <CardTitle className="text-sm tracking-tight">
+      <h2>{title}</h2>
+    </CardTitle>
+  );
+  const header = (
+    <CardHeader>
+      {collapsible ? (
+        <CollapsibleTrigger className="group/section flex items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/section:rotate-90"
+          />
+          {heading}
+        </CollapsibleTrigger>
+      ) : (
+        heading
+      )}
+      {description ? <CardDescription>{description}</CardDescription> : null}
+      {action ? <CardAction>{action}</CardAction> : null}
+    </CardHeader>
+  );
+  const content = <CardContent className="flex flex-col gap-3">{children}</CardContent>;
+
+  if (!collapsible) {
+    return (
+      <Card id={id} className={cn('@container/settings-section scroll-mt-4', className)}>
+        {header}
+        {content}
+      </Card>
+    );
+  }
   return (
-    <GlassPanel className={cn('@container/settings-section p-[var(--card-pad)]', className)}>
-      <header className="mb-3 flex flex-col items-stretch justify-between gap-3 @[32rem]/settings-section:flex-row @[32rem]/settings-section:items-start">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
-          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-        </div>
-        {action ? (
-          <div className="shrink-0 @[32rem]/settings-section:text-right">{action}</div>
-        ) : null}
-      </header>
-      <div className="space-y-3">{children}</div>
-    </GlassPanel>
+    <Collapsible
+      render={<Card id={id} className={cn('@container/settings-section scroll-mt-4', className)} />}
+    >
+      {header}
+      <CollapsibleContent>{content}</CollapsibleContent>
+    </Collapsible>
   );
 }

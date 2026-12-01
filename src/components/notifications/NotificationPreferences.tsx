@@ -17,6 +17,7 @@ import {
 import { BellRing, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import {
   Select,
   SelectContent,
@@ -24,6 +25,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { toast } from '@/components/ui/toast-imperative';
 import { subscribeThisBrowser } from '@/lib/notifications/pushSubscribe';
 
@@ -114,7 +123,7 @@ export function NotificationPreferences() {
 
   if (!grid) {
     return (
-      <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         {tUi('m_e41958acfe')}
       </div>
@@ -122,63 +131,61 @@ export function NotificationPreferences() {
   }
 
   return (
-    <div className="mt-6 space-y-8">
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2 font-medium">{tUi('m_fb91e24fa5')}</th>
-              {CHANNELS.map((column) => (
-                <th key={column.channel} className="px-3 py-2 font-medium">
-                  {column.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {KINDS.map((row) => (
-              <tr key={row.kind} className="border-b border-border/60 last:border-0">
-                <td className="px-3 py-2 text-xs font-medium">{row.label}</td>
-                {CHANNELS.map((column) => {
-                  const value =
-                    grid.get(cellKey(row.kind, column.channel)) ??
-                    DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
-                  return (
-                    <td key={column.channel} className="px-3 py-1.5">
-                      <Select
-                        value={value}
-                        onValueChange={(next) =>
-                          void save(row.kind, column.channel, next as NotificationFrequency)
-                        }
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          className="h-8 w-36 text-xs"
-                          aria-label={tUi('m_063bf82872', {
-                            v0: String(row.label),
-                            v1: String(column.label),
-                          })}
-                        >
-                          <SelectValue items={FREQUENCY_LABEL} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map(
-                            (frequency) => (
-                              <SelectItem key={frequency} value={frequency} className="text-xs">
-                                {FREQUENCY_LABEL[frequency]}
-                              </SelectItem>
-                            ),
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </td>
-                  );
-                })}
-              </tr>
+    <div className="space-y-6">
+      <Table className="min-w-[640px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-xs">{tUi('m_fb91e24fa5')}</TableHead>
+            {CHANNELS.map((column) => (
+              <TableHead key={column.channel} className="text-xs">
+                {column.label}
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {KINDS.map((row) => (
+            <TableRow key={row.kind}>
+              <TableCell className="text-xs font-medium">{row.label}</TableCell>
+              {CHANNELS.map((column) => {
+                const value =
+                  grid.get(cellKey(row.kind, column.channel)) ??
+                  DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
+                return (
+                  <TableCell key={column.channel}>
+                    <Select
+                      value={value}
+                      onValueChange={(next) =>
+                        void save(row.kind, column.channel, next as NotificationFrequency)
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="h-8 w-36 text-xs"
+                        aria-label={tUi('m_063bf82872', {
+                          v0: String(row.label),
+                          v1: String(column.label),
+                        })}
+                      >
+                        <SelectValue items={FREQUENCY_LABEL} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map(
+                          (frequency) => (
+                            <SelectItem key={frequency} value={frequency} className="text-xs">
+                              {FREQUENCY_LABEL[frequency]}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <p className="text-xs text-muted-foreground">{tUi('m_ef2bf56c6c')}</p>
       <PushOnThisBrowser />
     </div>
@@ -228,20 +235,20 @@ function PushOnThisBrowser() {
   };
 
   return (
-    <section className="rounded-lg border border-border p-3">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-medium">{tUi('m_ec73d164ea')}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {!supported
-              ? tUi('m_612e6c577c')
-              : !publicKey
-                ? tUi('m_3d310887e0')
-                : state === 'on'
-                  ? tUi('m_fe517537ae')
-                  : tUi('m_e016f292f1')}
-          </p>
-        </div>
+    <Item variant="outline" size="sm">
+      <ItemContent>
+        <ItemTitle>{tUi('m_ec73d164ea')}</ItemTitle>
+        <ItemDescription className="text-xs">
+          {!supported
+            ? tUi('m_612e6c577c')
+            : !publicKey
+              ? tUi('m_3d310887e0')
+              : state === 'on'
+                ? tUi('m_fe517537ae')
+                : tUi('m_e016f292f1')}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions>
         <Button
           type="button"
           size="sm"
@@ -256,7 +263,7 @@ function PushOnThisBrowser() {
           )}
           {state === 'on' ? tUi('m_e70a874e14') : tUi('m_e96e05ed3d')}
         </Button>
-      </div>
-    </section>
+      </ItemActions>
+    </Item>
   );
 }

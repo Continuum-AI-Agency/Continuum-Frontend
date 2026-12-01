@@ -125,7 +125,7 @@ test('a prompt authored in Settings persists, and picking it types its text into
   await page.getByRole('button', { name: 'Insert a saved prompt' }).click();
 
   const manageLink = page.getByRole('link', { name: 'Manage prompts' });
-  await expect(manageLink).toHaveAttribute('href', '/settings?section=prompts');
+  await expect(manageLink).toHaveAttribute('href', '/settings?section=skills#prompts');
 
   await page.getByRole('option', { name: new RegExp(PROMPT_NAME, 'i') }).click();
 

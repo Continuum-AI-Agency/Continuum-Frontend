@@ -1,86 +1,156 @@
 'use client';
 
 import type { Prompt } from '@continuum/contracts';
-import { Archive, Pencil, Plus } from 'lucide-react';
+import { MessageSquareText, MousePointerClick, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { matchesQuery } from '@/components/skills/filterSkills';
+import {
+  ArchiveButton,
+  LibraryBrowser,
+  LibraryDetail,
+  LibrarySearch,
+} from '@/components/skills/LibraryBrowser';
 import { Button } from '@/components/ui/button';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { PromptForm } from './PromptForm';
 
 type Props = {
+  brandId: string;
   prompts: Prompt[];
-  onNewAction: () => void;
-  onEditAction: (prompt: Prompt) => void;
-  onArchiveAction: (prompt: Prompt) => Promise<void> | void;
+  onChangedAction: () => void;
+  onArchiveAction: (prompt: Prompt) => Promise<void>;
 };
 
-// Browse list for the prompt library. Unlike skills there is no first-party template
-// tier — a prompt is whatever this brand decided is worth typing twice.
-export function PromptList({ prompts, onNewAction, onEditAction, onArchiveAction }: Props) {
-  const tUi = useTranslations('common');
+type Editor = { kind: 'new' } | { kind: 'edit'; id: string } | null;
 
-  const [archivingId, setArchivingId] = useState<string | null>(null);
+// The prompt browser, built like the skills browser. Unlike skills there is no
+// first-party template tier: a prompt is whatever this brand decided is worth typing twice.
+export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction }: Props) {
+  const uiText = useTranslations('common');
+  const split = useMediaQuery('(min-width: 1024px)');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<Editor>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
 
-  async function archive(prompt: Prompt) {
-    setArchivingId(prompt.id);
-    try {
-      await onArchiveAction(prompt);
-    } finally {
-      setArchivingId(null);
-    }
+  const shown = prompts.filter((p) =>
+    matchesQuery([p.name, p.description ?? '', p.category, p.body, ...p.tags], query),
+  );
+  const selected =
+    split && editor?.kind === 'new'
+      ? null
+      : (shown.find((p) => p.id === selectedId) ?? (split ? (shown[0] ?? null) : null));
+
+  const closeEditor = () => setEditor(null);
+  const saved = (prompt: Prompt) => {
+    setEditor(null);
+    setSelectedId(prompt.id);
+    setFlashId(prompt.id);
+    onChangedAction();
+  };
+  const newForm =
+    editor?.kind === 'new' ? (
+      <div className="flex flex-col gap-3">
+        <h3 className="text-base font-semibold tracking-tight">{uiText('m_65fbfed212')}</h3>
+        <PromptForm brandId={brandId} onCancelAction={closeEditor} onSavedAction={saved} />
+      </div>
+    ) : null;
+
+  let detailKey: string | null = selected?.id ?? null;
+  let detail = null;
+  if (editor?.kind === 'new' && split) {
+    detailKey = 'new';
+    detail = newForm;
+  } else if (editor?.kind === 'edit' && selected?.id === editor.id) {
+    detailKey = `edit:${selected.id}`;
+    detail = (
+      <PromptForm
+        brandId={brandId}
+        initial={selected}
+        onCancelAction={closeEditor}
+        onSavedAction={saved}
+      />
+    );
+  } else if (selected) {
+    detail = (
+      <LibraryDetail
+        icon={<MessageSquareText />}
+        title={selected.name}
+        badge={selected.category}
+        description={selected.description}
+        body={selected.body}
+        tags={selected.tags}
+        actions={
+          <>
+            <ArchiveButton
+              name={selected.name}
+              description={uiText('promptArchiveConfirm')}
+              failure={uiText('promptArchiveFailed')}
+              onArchiveAction={() => onArchiveAction(selected)}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditor({ kind: 'edit', id: selected.id })}
+            >
+              <Pencil aria-hidden />
+              {uiText('edit')}
+            </Button>
+          </>
+        }
+      />
+    );
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <Button variant="default" size="sm" className="w-full justify-center" onClick={onNewAction}>
-        <Plus className="h-3.5 w-3.5" />
-        {tUi('m_65fbfed212')}
-      </Button>
-
-      <div className="flex flex-col gap-1.5">
-        <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {tUi('m_ac149837ff')}
-        </p>
-        {prompts.length === 0 ? (
-          <p className="px-0.5 text-sm text-muted-foreground">{tUi('m_1570ea1831')}</p>
-        ) : (
-          prompts.map((prompt) => (
-            <div
-              key={prompt.id}
-              className="group flex items-start justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
-            >
-              <button
-                type="button"
-                onClick={() => onEditAction(prompt)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <span className="block truncate text-sm font-medium">{prompt.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {prompt.description ?? prompt.body}
-                </span>
-              </button>
-              <div className="flex shrink-0 items-center gap-0.5">
-                <button
-                  type="button"
-                  aria-label={tUi('m_a9abc6a7cc', { v0: String(prompt.name) })}
-                  onClick={() => onEditAction(prompt)}
-                  className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={tUi('m_d1d13bc9f9', { v0: String(prompt.name) })}
-                  disabled={archivingId === prompt.id}
-                  onClick={() => archive(prompt)}
-                  className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground disabled:opacity-40"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+    <LibraryBrowser
+      toolbar={
+        <>
+          {prompts.length > 0 && (
+            <LibrarySearch value={query} onChange={setQuery} label={uiText('promptsSearch')} />
+          )}
+          <Button
+            size="sm"
+            className="ml-auto"
+            disabled={editor?.kind === 'new'}
+            onClick={() => setEditor({ kind: 'new' })}
+          >
+            <Plus aria-hidden />
+            {uiText('m_65fbfed212')}
+          </Button>
+        </>
+      }
+      intro={newForm}
+      groups={[
+        {
+          id: 'prompts',
+          label: `${uiText('m_ac149837ff')} (${query.trim() ? `${shown.length}/${prompts.length}` : prompts.length})`,
+          entries: shown.map((prompt) => ({
+            id: prompt.id,
+            title: prompt.name,
+            badge: prompt.category,
+            summary: prompt.description ?? prompt.body,
+            icon: <MessageSquareText />,
+          })),
+          empty: prompts.length === 0 ? uiText('m_1570ea1831') : uiText('libraryNoMatch'),
+        },
+      ]}
+      query={query}
+      selectedId={selected?.id ?? null}
+      onSelect={(id) => {
+        setSelectedId(id);
+        closeEditor();
+      }}
+      flashId={flashId}
+      detailKey={detailKey}
+      detail={detail}
+      emptyDetail={
+        <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <MousePointerClick aria-hidden className="size-5" />
+          {prompts.length === 0 ? uiText('m_1570ea1831') : uiText('promptsPickOne')}
+        </div>
+      }
+    />
   );
 }

@@ -3,8 +3,11 @@
 import type { Prompt } from '@continuum/contracts';
 import { Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { createBrandPrompt, updateBrandPrompt } from '@/lib/organic/prompts-api';
 
 type Props = {
@@ -12,7 +15,7 @@ type Props = {
   // null/undefined -> create a new prompt; a Prompt -> edit it in place.
   initial?: Prompt | null;
   onCancelAction: () => void;
-  onSavedAction: () => void;
+  onSavedAction: (prompt: Prompt) => void;
 };
 
 const parseTags = (raw: string): string[] =>
@@ -23,9 +26,11 @@ const parseTags = (raw: string): string[] =>
     .slice(0, 20);
 
 // Create/edit form for a brand prompt. Saves straight to the database via the
-// brand-prompt endpoints — the same shape SkillForm uses, so the two feel identical.
+// brand-prompt endpoints, laid out like SkillForm so the two feel identical.
+// Ctrl/Cmd+Enter saves and Escape cancels.
 export function PromptForm({ brandId, initial, onCancelAction, onSavedAction }: Props) {
   const uiText = useTranslations('common');
+  const id = useId();
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [body, setBody] = useState(initial?.body ?? '');
@@ -48,12 +53,11 @@ export function PromptForm({ brandId, initial, onCancelAction, onSavedAction }: 
       tags: parseTags(tags),
     };
     try {
-      if (initial) {
-        await updateBrandPrompt(initial.id, payload);
-      } else {
-        await createBrandPrompt({ brandId, ...payload });
-      }
-      onSavedAction();
+      onSavedAction(
+        initial
+          ? await updateBrandPrompt(initial.id, payload)
+          : await createBrandPrompt({ brandId, ...payload }),
+      );
     } catch (err) {
       // The backend answers a duplicate name with a real 409, so say the useful thing
       // rather than a generic failure.
@@ -67,68 +71,85 @@ export function PromptForm({ brandId, initial, onCancelAction, onSavedAction }: 
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder={uiText('m_b180cb61ee')}
-        maxLength={120}
-        aria-label={uiText('m_b180cb61ee')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm font-medium"
-      />
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onCancelAction();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save();
+      }}
+    >
+      <FieldGroup className="gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>{uiText('m_b180cb61ee')}</FieldLabel>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={120}
+              autoFocus
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-category`}>{uiText('m_206c088461')}</FieldLabel>
+            <Input
+              id={`${id}-category`}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder={uiText('m_577f123ae4')}
+              maxLength={80}
+            />
+          </Field>
+        </div>
 
-      <input
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder={uiText('m_b468afcf87')}
-        maxLength={500}
-        aria-label={uiText('m_ce37cd809e')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-      />
+        <Field>
+          <FieldLabel htmlFor={`${id}-description`}>{uiText('m_ce37cd809e')}</FieldLabel>
+          <Input
+            id={`${id}-description`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={uiText('m_b468afcf87')}
+            maxLength={500}
+          />
+        </Field>
 
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        rows={6}
-        placeholder={uiText('m_14af6fa9c9')}
-        aria-label={uiText('m_c38029934e')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm leading-relaxed"
-      />
+        <Field>
+          <FieldLabel htmlFor={`${id}-body`}>{uiText('m_c38029934e')}</FieldLabel>
+          <Textarea
+            id={`${id}-body`}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            className="max-h-96 min-h-32 leading-relaxed"
+          />
+          <FieldDescription>{uiText('m_14af6fa9c9')}</FieldDescription>
+        </Field>
 
-      <input
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        placeholder={uiText('m_577f123ae4')}
-        maxLength={80}
-        aria-label={uiText('m_206c088461')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-      />
+        <Field>
+          <FieldLabel htmlFor={`${id}-tags`}>{uiText('m_a64d214977')}</FieldLabel>
+          <Input
+            id={`${id}-tags`}
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder={uiText('m_8c7e01ee22')}
+          />
+        </Field>
+      </FieldGroup>
 
-      <input
-        value={tags}
-        onChange={(e) => setTags(e.target.value)}
-        placeholder={uiText('m_8c7e01ee22')}
-        aria-label={uiText('m_a64d214977')}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-      />
+      {error && <FieldError>{error}</FieldError>}
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
-
-      <div className="mt-0.5 flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancelAction}>
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancelAction}>
           {uiText('cancel_19766ed')}
         </Button>
-        <Button
-          variant="default"
-          size="sm"
-          disabled={!canSave}
-          aria-busy={saving || undefined}
-          onClick={save}
-        >
+        <Button type="submit" size="sm" disabled={!canSave} aria-busy={saving || undefined}>
           {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {initial ? uiText('save_changes_dd0ae7a') : uiText('m_c2d17a8fdc')}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

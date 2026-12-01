@@ -126,30 +126,32 @@ export const UserProfileSection = dynamic(() =>
 
 // Activation and Drive render only server components: nothing to warm.
 const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
-  general: [
-    'BrandIdentitySection',
+  general: ['BrandIdentitySection', 'BrandDangerZone'],
+  members: [
     'BrandMembersSection',
     'RoleCapabilityLegend',
     'BrandPulseSection',
     'BrandInvitesSection',
-    'BrandDangerZone',
   ],
   projects: ['ProjectsSettingsSection'],
-  skills: ['SkillsSettingsSection'],
-  prompts: ['PromptsSettingsSection'],
-  'brand-intelligence': ['BrandIntelligenceWorkspace', 'BrandBookView', 'DesignSystemSection'],
+  skills: ['SkillsSettingsSection', 'PromptsSettingsSection'],
+  'brand-intelligence': [
+    'BrandIntelligenceWorkspace',
+    'BrandBookView',
+    'DesignSystemSection',
+    'RunStrategicAnalysisButton',
+    'BrandDocumentsSection',
+  ],
   integrations: ['BrandSlackWorkspacesSection', 'BrandSlackRoomsSection', 'BrandAdNamingSection'],
-  knowledge: ['RunStrategicAnalysisButton', 'BrandDocumentsSection'],
   billing: ['BrandBillingPanel'],
-  profile: ['UserProfileSection', 'SignOutEverywhereSection'],
+  profile: ['UserProfileSection', 'SignOutEverywhereSection', 'NotificationPreferences'],
   connections: [
     'UserConnectionsSwitcher',
     'ChatConnectionsSection',
     'OptimizerNotificationsSection',
     'McpConnectionsSection',
+    'McpActivityTable',
   ],
-  notifications: ['NotificationPreferences'],
-  activity: ['McpActivityTable'],
   brands: ['UserBrandsPanel'],
 };
 

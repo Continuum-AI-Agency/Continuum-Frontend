@@ -13,6 +13,7 @@ import { Archive, ArchiveRestore, ChevronLeft, Pencil, Plus } from 'lucide-react
 import { useState } from 'react';
 import { ProjectChip } from '@/components/projects';
 import { Button } from '@/components/ui/button';
+import { Item } from '@/components/ui/item';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useProjectMutations, useProjects } from '@/lib/projects/hooks';
 import { ProjectForm } from './ProjectForm';
@@ -202,16 +203,16 @@ function ProjectRows({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {heading}
-      </p>
+      <p className="px-0.5 text-xs font-medium text-muted-foreground">{heading}</p>
       {projects.length === 0 ? (
         <p className="px-0.5 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (
         projects.map((project) => (
-          <div
+          <Item
             key={project.id}
-            className="flex items-start justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+            variant="outline"
+            size="xs"
+            className="flex-nowrap items-start justify-between"
           >
             <button
               type="button"
@@ -280,7 +281,7 @@ function ProjectRows({
                 )}
               </button>
             </div>
-          </div>
+          </Item>
         ))
       )}
     </div>

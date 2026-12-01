@@ -17,6 +17,7 @@ import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvide
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Item } from '@/components/ui/item';
 import {
   Select,
   SelectContent,
@@ -195,7 +196,12 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
                   onValueChange={(value) => setInviteRole(value as BrandRole)}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={tUi('m_c3f104d136')} />
+                    <SelectValue
+                      placeholder={tUi('m_c3f104d136')}
+                      items={Object.fromEntries(
+                        INVITE_ROLES.map((role) => [role, tUi(ROLE_LABEL[role])]),
+                      )}
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {INVITE_ROLES.map((role) => (
@@ -206,7 +212,11 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
                   </SelectContent>
                 </Select>
               </div>
-              <Button type="submit" disabled={isPending} className="min-h-10 w-full md:w-auto">
+              <Button
+                type="submit"
+                disabled={isPending}
+                className="min-h-10 w-full md:w-auto md:justify-self-start"
+              >
                 {tUi('m_a0eab943bb')}
               </Button>
             </div>
@@ -225,14 +235,18 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
       ) : null}
 
       <div>
-        <h3 className="mb-2 text-base font-semibold">{tUi('m_9b69a35ab5')}</h3>
+        <h3 className="mb-2 text-sm font-medium">{tUi('pendingInvitesHeading')}</h3>
         {invites.length === 0 ? (
           <p className="text-sm text-muted-foreground">{tUi('m_485c403a62')}</p>
         ) : (
           <>
             <div className="space-y-2 md:hidden">
               {invites.map((invite) => (
-                <div key={invite.id} className="rounded-lg border border-border/60 bg-card/20 p-3">
+                <Item
+                  key={invite.id}
+                  variant="outline"
+                  className="flex-col flex-nowrap items-stretch gap-0 bg-card/20 p-3"
+                >
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="break-all text-sm font-medium">{invite.email}</p>
@@ -271,7 +285,7 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
                       ) : null}
                     </div>
                   ) : null}
-                </div>
+                </Item>
               ))}
             </div>
             <div className="hidden overflow-x-auto md:block">

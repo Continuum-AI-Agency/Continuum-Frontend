@@ -210,9 +210,7 @@ export function BrandIntelligenceWorkspace({
           <div className="max-w-2xl space-y-2">
             <div className="flex items-center gap-2">
               <Radar className="size-4 text-indigo-300" />
-              <span className="font-mono text-xs uppercase tracking-[0.18em] text-indigo-200">
-                {tUi('m_3c41409a2e')}
-              </span>
+              <span className="font-mono text-xs text-indigo-200">{tUi('m_3c41409a2e')}</span>
             </div>
             <h2 className="text-2xl font-semibold tracking-tight">{brandName}</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">{tUi('m_13f5dc3104')}</p>
