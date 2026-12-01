@@ -116,6 +116,14 @@ mock.module('@/components/ui/context-menu', () => ({
   ),
 }));
 
+mock.module('./DuplicateDayPicker', () => ({
+  DuplicateDayPicker: ({ onSelect }: { onSelect: (dayId: string) => void }) => (
+    <button type="button" onClick={() => onSelect('2026-10-05')}>
+      Pick Oct 5
+    </button>
+  ),
+}));
+
 afterAll(() => mock.restore());
 
 const { OrganicMonthlyCalendar } = await import('./OrganicMonthlyCalendar');
@@ -210,6 +218,19 @@ describe('OrganicMonthlyCalendar drag and drop', () => {
 
     const monthCellId = registeredDroppableIds.find((id) => id.includes(DAY_ID));
     expect(monthCellId?.split('::')).toHaveLength(2);
+  });
+
+  // Duplicate lived only on the week card's menu; the month chip's right-click had none.
+  it('duplicates a draft to the picked day from the chip context menu', async () => {
+    const duplicateDraft = mock((_id: string, _dayId?: string) => undefined);
+    storeState.duplicateDraft = duplicateDraft;
+    renderMonth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate...' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick Oct 5' }));
+
+    expect(duplicateDraft).toHaveBeenCalledWith('draft-1', '2026-10-05');
+    delete storeState.duplicateDraft;
   });
 
   it('selects the draft on a plain click', () => {
