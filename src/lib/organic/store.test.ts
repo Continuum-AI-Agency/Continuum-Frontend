@@ -229,6 +229,23 @@ describe('useCalendarStore', () => {
     expect(copy?.backendDraftId).toBeUndefined();
   });
 
+  // Duplicating into another month targets a day the store has not loaded. The copy
+  // must land on that day (the autosave only persists drafts it can find in the store).
+  it('materializes an unloaded target day when duplicating a draft into it', () => {
+    useCalendarStore.getState().addDraft('day-1', createDraft('d1'));
+
+    useCalendarStore.getState().duplicateDraft('d1', '2026-10-05');
+
+    const state = useCalendarStore.getState();
+    const target = state.days.find((day) => day.id === '2026-10-05');
+    expect(target?.slots).toHaveLength(1);
+    const copy = target?.slots[0];
+    expect(copy?.id).not.toBe('d1');
+    expect(copy?.origin).toBe('manual');
+    expect(copy?.dateLabel).toBe(`${target?.label}, ${target?.dateLabel}`);
+    expect(state.days.find((day) => day.id === 'day-1')?.slots.map((s) => s.id)).toEqual(['d1']);
+  });
+
   // The month grid renders days that are not in the loaded set; a "+" on one of them
   // must still land a draft on THAT day rather than silently doing nothing.
   it('materializes a day that is not loaded when a draft is added to it', () => {

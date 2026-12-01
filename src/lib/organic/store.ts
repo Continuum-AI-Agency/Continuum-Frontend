@@ -916,7 +916,10 @@ export const useCalendarStore = create<CalendarState>()(
           const resolvedTargetDayId = targetDayId ?? sourceDayId;
           if (!resolvedTargetDayId) return {};
 
-          const targetDay = state.days.find((d) => d.id === resolvedTargetDayId);
+          // The target may be a day not yet in the loaded set (duplicating into
+          // another month). Materialize it like moveDraft, or the copy has no home.
+          const loadedTargetDay = state.days.find((d) => d.id === resolvedTargetDayId);
+          const targetDay = loadedTargetDay ?? makeCalendarDay(resolvedTargetDayId);
           const clonedId = `draft-${crypto.randomUUID()}`;
           const cloned: OrganicCalendarDraft = {
             ...sourceDraft,
@@ -931,9 +934,7 @@ export const useCalendarStore = create<CalendarState>()(
               : `${sourceDraft.title} (copy)`,
             status: 'draft',
             timeLabel: newTimeLabel ?? sourceDraft.timeLabel,
-            dateLabel: targetDay
-              ? `${targetDay.label}, ${targetDay.dateLabel}`
-              : sourceDraft.dateLabel,
+            dateLabel: `${targetDay.label}, ${targetDay.dateLabel}`,
             seedTrendId: undefined,
             targetAccountId: undefined,
             // A copy is one new row on the card's own platform; the group's other rows stay theirs.
@@ -955,6 +956,10 @@ export const useCalendarStore = create<CalendarState>()(
             progress: undefined,
             generationStage: undefined,
           };
+
+          if (!loadedTargetDay) {
+            return { days: [...state.days, { ...targetDay, slots: [cloned] }] };
+          }
 
           return {
             days: state.days.map((day) => {
