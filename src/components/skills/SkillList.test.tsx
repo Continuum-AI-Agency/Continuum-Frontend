@@ -13,6 +13,10 @@ const show = mock((_toast: { variant?: string }) => {});
 
 mock.module('@/lib/organic/skills', () => ({ createBrandSkill, updateBrandSkill }));
 mock.module('@/components/ui/ToastProvider', () => ({ useToast: () => ({ show }) }));
+// The real renderer is a lazy Streamdown chunk; the text is what these tests read.
+mock.module('@/components/ui/SafeMarkdownLazy', () => ({
+  SafeMarkdown: ({ content }: { content: string }) => <div>{content}</div>,
+}));
 
 const { SkillList } = await import('./SkillList');
 
@@ -88,7 +92,7 @@ describe('SkillList beside its pane', () => {
     expect(pane().textContent).toContain('Launch Voice directives');
     expect(entry('Launch Voice').getAttribute('aria-current')).toBe('true');
     expect(screen.queryByRole('button', { name: /^Hook Patterns/ })).toBeNull();
-    expect(screen.getByText('Library (2)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Library\s*2$/ })).toBeTruthy();
   });
 
   it('narrows both groups, opens the library on hits and marks the match', async () => {
@@ -96,7 +100,7 @@ describe('SkillList beside its pane', () => {
     fireEvent.change(search(), { target: { value: 'hook' } });
 
     expect(screen.queryByRole('button', { name: /^Launch Voice/ })).toBeNull();
-    expect(screen.getByText('Your skills (0/2)')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Your skills\s*0\/2/ })).toBeTruthy();
     expect(entry('Hook Patterns').querySelector('mark')?.textContent).toBe('Hook');
     await waitFor(() => expect(pane().textContent).toContain('Hook Patterns directives'));
   });

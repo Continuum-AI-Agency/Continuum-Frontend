@@ -25,10 +25,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
-import { highlightParts } from './filterSkills';
+import { highlightParts, withoutRepeatedTitle } from './filterSkills';
 
 export type BrowserEntry = {
   id: string;
@@ -41,6 +42,8 @@ export type BrowserEntry = {
 export type BrowserGroup = {
   id: string;
   label: string;
+  // Set apart from the label in tabular figures, e.g. "3" or "2/25" while filtering.
+  count: string;
   entries: BrowserEntry[];
   empty: string;
   // A group that folds, like the read-only library. Omitted: always open.
@@ -48,6 +51,21 @@ export type BrowserGroup = {
 };
 
 const ease = { type: 'spring', bounce: 0, duration: 0.28 } as const;
+
+// Directives and prompt bodies are Markdown, set on the 15px reading step of the app's scale
+// (the Jaina body step). Streamdown's own headings run 30px down to 14px with 24px above
+// each, which shouts inside a pane: here they step down from 16px and sit close to their text.
+const READING_PROSE = [
+  'text-md leading-6 text-foreground',
+  '[&_h1]:mt-5 [&_h1]:mb-1.5 [&_h1]:text-base [&_h1]:tracking-tight',
+  '[&_h2]:mt-5 [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:tracking-tight',
+  '[&_h3]:mt-4 [&_h3]:mb-1 [&_h3]:text-md',
+  '[&_h4]:mt-4 [&_h4]:mb-1 [&_h4]:text-sm [&_h5]:text-sm [&_h6]:text-sm',
+  '[&_p]:my-2 [&_ul]:my-2 [&_ol]:my-2 [&_li]:my-0.5 [&_li]:pl-0.5',
+  '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:not-italic',
+  '[&_strong]:font-semibold [&_code]:font-mono [&_code]:text-sm',
+  '[&>*:first-child]:mt-0 [&>*:first-child>*:first-child]:mt-0',
+].join(' ');
 
 export function LibraryBrowser({
   toolbar,
@@ -166,7 +184,7 @@ export function LibraryBrowser({
                 </span>
                 <span className="relative flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-sm font-medium">
+                    <span className="truncate text-sm font-medium tracking-tight">
                       <Highlight text={entry.title} query={query} />
                     </span>
                     {entry.badge && (
@@ -174,7 +192,7 @@ export function LibraryBrowser({
                     )}
                   </span>
                   {entry.summary && (
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="truncate text-xs leading-5 text-muted-foreground">
                       <Highlight text={entry.summary} query={query} />
                     </span>
                   )}
@@ -210,7 +228,10 @@ export function LibraryBrowser({
               {groups.map((group) => {
                 const heading = (
                   <>
-                    {group.label}
+                    <span className="text-foreground">{group.label}</span>
+                    <span className="font-normal tabular-nums text-muted-foreground">
+                      {group.count}
+                    </span>
                     {group.entries.length === 0 && <span className="sr-only">: {group.empty}</span>}
                   </>
                 );
@@ -223,7 +244,9 @@ export function LibraryBrowser({
                 if (!group.fold) {
                   return (
                     <section key={group.id} className="flex flex-col gap-1">
-                      <h3 className="px-2 text-xs font-medium text-muted-foreground">{heading}</h3>
+                      <h3 className="flex items-baseline gap-1.5 px-2 text-xs font-semibold">
+                        {heading}
+                      </h3>
                       {body}
                     </section>
                   );
@@ -235,7 +258,7 @@ export function LibraryBrowser({
                     onOpenChange={group.fold.onOpenChange}
                     className="flex flex-col gap-1"
                   >
-                    <CollapsibleTrigger className="group/fold flex w-fit items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    <CollapsibleTrigger className="group/fold flex w-fit items-center gap-1.5 rounded-md px-2 text-left text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                       <ChevronRight
                         aria-hidden
                         className="size-3.5 transition-transform group-data-[panel-open]/fold:rotate-90"
@@ -322,15 +345,28 @@ export function LibraryDetail({
         <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-foreground [&_svg]:size-4">
           {icon}
         </span>
-        <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-tight">
+        <h3 className="flex flex-wrap items-center gap-2 text-xl leading-tight font-semibold tracking-tight text-balance">
           {title}
           {badge && <Pill className="px-1.5 text-muted-foreground">{badge}</Pill>}
         </h3>
       </header>
-      {description && <p className="max-w-[65ch] text-sm text-muted-foreground">{description}</p>}
-      <pre className="max-h-[22rem] overflow-auto whitespace-pre-wrap border-l-2 border-[var(--ring)]/30 pl-4 font-sans text-sm leading-relaxed">
-        {body}
-      </pre>
+      {description && (
+        <p className="max-w-[65ch] text-md leading-6 text-pretty text-muted-foreground">
+          {description}
+        </p>
+      )}
+      <div
+        data-directives
+        className="max-h-[24rem] overflow-auto border-l-2 border-[var(--ring)]/30 pl-4"
+      >
+        <div className="max-w-[68ch]">
+          <SafeMarkdown
+            content={withoutRepeatedTitle(body, title)}
+            mode="static"
+            className={READING_PROSE}
+          />
+        </div>
+      </div>
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {tags.map((tag) => (

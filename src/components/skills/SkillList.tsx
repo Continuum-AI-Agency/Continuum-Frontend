@@ -70,7 +70,7 @@ export function SkillList({ brandId, skills, templates, onChangedAction, onArchi
   const newForm =
     editor?.kind === 'new' ? (
       <div className="flex flex-col gap-3">
-        <h3 className="text-base font-semibold tracking-tight">
+        <h3 className="text-xl leading-tight font-semibold tracking-tight">
           {editor.seed ? uiText('skillCopyToYours') : uiText('m_a7b4904c57')}
         </h3>
         <SkillForm
@@ -183,7 +183,8 @@ export function SkillList({ brandId, skills, templates, onChangedAction, onArchi
       groups={[
         {
           id: 'own',
-          label: `${uiText('m_541f836df7')} (${count(ownShown.length, skills.length)})`,
+          label: uiText('m_541f836df7'),
+          count: count(ownShown.length, skills.length),
           entries: ownShown.map(entry),
           empty: filtering ? uiText('libraryNoMatch') : uiText('m_ca8f24a268'),
         },
@@ -191,7 +192,8 @@ export function SkillList({ brandId, skills, templates, onChangedAction, onArchi
           ? [
               {
                 id: 'library',
-                label: `${uiText('library_dc20b3d')} (${count(libraryShown.length, templates.length)})`,
+                label: uiText('library_dc20b3d'),
+                count: count(libraryShown.length, templates.length),
                 entries: libraryShown.map(entry),
                 empty: uiText('libraryNoMatch'),
                 fold: { open: showLibrary, onOpenChange: setLibraryOpen },

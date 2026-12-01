@@ -175,7 +175,7 @@ try {
 
   await recorder.step('picking a row shows its directives in the pane', async () => {
     await row(panel, LIBRARY_SKILL).click();
-    await panel.locator('article', { hasText: LIBRARY_SKILL }).locator('pre').waitFor();
+    await panel.locator('article', { hasText: LIBRARY_SKILL }).locator('[data-directives] p, [data-directives] li').first().waitFor();
     await shot(page, 'skills-row-open');
   });
 

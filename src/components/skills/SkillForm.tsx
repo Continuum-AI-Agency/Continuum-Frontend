@@ -126,7 +126,7 @@ export function SkillForm({ brandId, initial, seed, onCancelAction, onSavedActio
             id={`${id}-directives`}
             value={directives}
             onChange={(e) => setDirectives(e.target.value)}
-            className="max-h-96 min-h-32 leading-relaxed"
+            className="max-h-96 min-h-40 font-mono text-sm leading-6"
           />
           <FieldDescription>{uiText('m_65cb8a1c46')}</FieldDescription>
         </Field>

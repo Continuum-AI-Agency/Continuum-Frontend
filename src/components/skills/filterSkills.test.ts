@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Skill } from '@continuum/contracts';
-import { filterSkills, highlightParts } from './filterSkills';
+import { filterSkills, highlightParts, withoutRepeatedTitle } from './filterSkills';
 
 const skill = (name: string, surface: Skill['surface'], extra: Partial<Skill> = {}): Skill => ({
   id: name,
@@ -71,5 +71,22 @@ describe('highlightParts', () => {
   it('leaves text alone with a blank or missing query', () => {
     expect(highlightParts('Hook', ' ')).toEqual([{ text: 'Hook', match: false }]);
     expect(marked('Hook', 'zzz')).toBe('Hook');
+  });
+});
+
+describe('withoutRepeatedTitle', () => {
+  it('drops a first heading that only repeats the title', () => {
+    expect(withoutRepeatedTitle('\n## Carousel Sets\n\nMake N slides.', 'Carousel Sets')).toBe(
+      'Make N slides.',
+    );
+    expect(withoutRepeatedTitle('# diseño limpio #\nBody', 'Diseño Limpio')).toBe('Body');
+  });
+
+  it('keeps a first heading that says more than the title, and plain bodies', () => {
+    const body = '## Hook Patterns (Opening Line Formulas)\n\nThe hook is the first line.';
+    expect(withoutRepeatedTitle(body, 'Hook Patterns')).toBe(body);
+    expect(withoutRepeatedTitle('Carousel Sets are sets.', 'Carousel Sets')).toBe(
+      'Carousel Sets are sets.',
+    );
   });
 });

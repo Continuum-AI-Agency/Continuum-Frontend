@@ -52,7 +52,7 @@ export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction 
   const newForm =
     editor?.kind === 'new' ? (
       <div className="flex flex-col gap-3">
-        <h3 className="text-base font-semibold tracking-tight">{uiText('m_65fbfed212')}</h3>
+        <h3 className="text-xl leading-tight font-semibold tracking-tight">{uiText('m_65fbfed212')}</h3>
         <PromptForm brandId={brandId} onCancelAction={closeEditor} onSavedAction={saved} />
       </div>
     ) : null;
@@ -125,7 +125,8 @@ export function PromptList({ brandId, prompts, onChangedAction, onArchiveAction 
       groups={[
         {
           id: 'prompts',
-          label: `${uiText('m_ac149837ff')} (${query.trim() ? `${shown.length}/${prompts.length}` : prompts.length})`,
+          label: uiText('m_ac149837ff'),
+          count: query.trim() ? `${shown.length}/${prompts.length}` : `${prompts.length}`,
           entries: shown.map((prompt) => ({
             id: prompt.id,
             title: prompt.name,

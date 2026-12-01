@@ -123,7 +123,7 @@ export function PromptForm({ brandId, initial, onCancelAction, onSavedAction }: 
             id={`${id}-body`}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            className="max-h-96 min-h-32 leading-relaxed"
+            className="max-h-96 min-h-40 font-mono text-sm leading-6"
           />
           <FieldDescription>{uiText('m_14af6fa9c9')}</FieldDescription>
         </Field>
