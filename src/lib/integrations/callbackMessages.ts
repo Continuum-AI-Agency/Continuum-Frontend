@@ -28,6 +28,14 @@ export function successMessage(reason?: string | null, present?: PresentCallback
       present,
     );
   }
+  // The user switched off Meta's publish permissions on the consent screen: the
+  // connection works for reading, but every publish would fail.
+  if (reason === 'meta_missing_publish_permission') {
+    return presentMessage(
+      'Connected, but Meta did not grant permission to publish. Reconnect with Facebook and keep every permission switched on to publish posts.',
+      present,
+    );
+  }
   if (reason === 'meta_partial_sync') {
     return presentMessage(
       "Connected, but some Meta accounts may be missing. We'll keep trying to load them.",

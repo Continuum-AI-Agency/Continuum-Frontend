@@ -16,7 +16,23 @@ describe('successMessage', () => {
       'Connected, but no Google Ads accounts were found.',
     );
     expect(successMessage('meta_partial_sync')).toContain('some Meta accounts may be missing');
-    expect(successMessage('linkedin_no_admin_pages')).toContain("isn't an admin of any Company Page");
+    expect(successMessage('linkedin_no_admin_pages')).toContain(
+      "isn't an admin of any Company Page",
+    );
+  });
+
+  // Meta connects even when the user switches off the publish permissions; nothing can post.
+  it('tells a Meta user who declined publishing to reconnect with Facebook', () => {
+    const message = successMessage('meta_missing_publish_permission');
+    expect(message).toContain('permission to publish');
+    expect(message).toContain('Reconnect with Facebook');
+  });
+
+  it('presents the declined-publishing warning through the translated copy', () => {
+    const present = (source: string) => `translated:${source}`;
+    expect(successMessage('meta_missing_publish_permission', present)).toStartWith(
+      'translated:Connected, but Meta did not grant permission to publish.',
+    );
   });
 });
 

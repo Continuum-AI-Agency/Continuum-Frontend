@@ -243,6 +243,12 @@ export function ConnectProviderPopover({
             description: tUi('m_a64de6406e'),
             variant: 'info',
           });
+        } else if (result.warning === 'meta_missing_publish_permission') {
+          show({
+            title: tUi('m_2ab1a45715'),
+            description: tUi('m_c10696156e'),
+            variant: 'info',
+          });
         } else if (result.warning === 'meta_partial_sync') {
           // Meta connected, but one or more Graph edges came back degraded, so
           // some accounts may be missing (see #154). The asset picker retries a
@@ -380,7 +386,7 @@ export function ConnectProviderPopover({
                             variant="ghost"
                             size="sm"
                             className="h-7 px-2 text-xs"
-                            title={tUi('m_6188fb0fe4')}
+                            title={tUi('m_cad8dacc5a')}
                             onClick={() => handleConnect(providerId, { metaMode: 'instagram' })}
                             disabled={isPending}
                           >
@@ -406,7 +412,7 @@ export function ConnectProviderPopover({
                     ) : providerId === 'facebook' ? (
                       <div className="flex items-center gap-1">
                         <Button
-                          variant="outline"
+                          variant="default"
                           size="sm"
                           className="h-7 gap-1 px-2 text-xs"
                           onClick={() => handleConnect(providerId)}
@@ -419,7 +425,7 @@ export function ConnectProviderPopover({
                           variant="outline"
                           size="sm"
                           className="h-7 gap-1 px-2 text-xs"
-                          title={tUi('m_6188fb0fe4')}
+                          title={tUi('m_cad8dacc5a')}
                           onClick={() => handleConnect(providerId, { metaMode: 'instagram' })}
                           disabled={isPending}
                         >
