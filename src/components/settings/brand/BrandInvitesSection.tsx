@@ -16,15 +16,7 @@ import { Pill } from '@/components/kibo-ui/pill';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Item } from '@/components/ui/item';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useToast } from '@/components/ui/ToastProvider';
 import {
   Table,
@@ -36,14 +28,12 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useUiErrorMessage } from '@/i18n/errors';
-import type { BrandRole } from '@/lib/onboarding/state';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type BrandInvitesSectionProps = {
   invites: BrandInviteRecord[];
   canEdit: boolean;
 };
-
-const INVITE_ROLES: BrandRole[] = ['admin', 'operator', 'viewer'];
 
 const STATUS_LABEL = {
   pending: 'invitePending',
@@ -77,8 +67,6 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
   const { show } = useToast();
   const { activeBrandId } = useActiveBrandContext();
   const [isPending, startTransition] = useTransition();
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<BrandRole>('operator');
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -88,48 +76,6 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
 
   const formatDate = (value: string) => (mounted ? new Date(value).toLocaleString(uiLocale) : '—');
 
-  const handleCreateMagicLink = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = inviteEmail.trim();
-    if (!trimmed) {
-      show({
-        title: tUi('m_887c8dbb94'),
-        description: tUi('m_aff96da74c'),
-        variant: 'error',
-      });
-      return;
-    }
-    startTransition(async () => {
-      try {
-        const result = await createMagicLinkAction(activeBrandId, trimmed, inviteRole);
-        setGeneratedLink(result.link);
-        setInviteEmail('');
-        if (result.warning) {
-          show({ title: tUi('m_20cfec91c6'), description: result.warning, variant: 'warning' });
-        } else if (result.emailSent) {
-          show({
-            title: result.resent ? tUi('m_93e7e9c2ca') : tUi('m_8f84cd2826'),
-            description: tUi('m_b0d5fb7060', { v0: String(trimmed) }),
-            variant: 'success',
-          });
-        } else {
-          show({
-            title: tUi('m_20cfec91c6'),
-            description: tUi('m_81e47dbef8'),
-            variant: 'warning',
-          });
-        }
-        router.refresh();
-      } catch (error) {
-        show({
-          title: tUi('m_2e82bbd534'),
-          description: error instanceof Error ? uiErrorMessage(error) : tUi('m_b4a564578a'),
-          variant: 'error',
-        });
-      }
-    });
-  };
-
   const handleResend = (invite: BrandInviteRecord) => {
     startTransition(async () => {
       try {
@@ -137,6 +83,7 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
         // right here and exactly wrong on a first send.
         const result = await createMagicLinkAction(activeBrandId, invite.email, invite.role, true);
         setGeneratedLink(result.link);
+        trackSettingsChange('invite_resent', { email_sent: result.emailSent });
         show({
           title: result.emailSent ? tUi('m_20538e872d') : tUi('m_20cfec91c6'),
           description: result.emailSent
@@ -159,6 +106,7 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
     startTransition(async () => {
       try {
         await revokeInviteAction(activeBrandId, inviteId);
+        trackSettingsChange('invite_revoked');
         show({
           title: tUi('m_4e6cdd5580'),
           description: tUi('m_696514be63'),
@@ -177,61 +125,13 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
 
   return (
     <div className="flex flex-col gap-4">
-      {canEdit ? (
-        <form onSubmit={handleCreateMagicLink}>
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">{tUi('m_84add5b295')}</span>
-                <Input
-                  placeholder={tUi('m_f0d0fed59a')}
-                  value={inviteEmail}
-                  onChange={(event) => setInviteEmail(event.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">{tUi('m_c3f104d136')}</span>
-                <Select
-                  value={inviteRole}
-                  onValueChange={(value) => setInviteRole(value as BrandRole)}
-                >
-                  <SelectTrigger>
-                    <SelectValue
-                      placeholder={tUi('m_c3f104d136')}
-                      items={Object.fromEntries(
-                        INVITE_ROLES.map((role) => [role, tUi(ROLE_LABEL[role])]),
-                      )}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INVITE_ROLES.map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {tUi(ROLE_LABEL[role])}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                type="submit"
-                disabled={isPending}
-                className="min-h-10 w-full md:w-auto md:justify-self-start"
-              >
-                {tUi('m_a0eab943bb')}
-              </Button>
-            </div>
-            {generatedLink ? (
-              <div className="flex flex-col gap-2">
-                <Alert className="border-success/30 bg-success/10">
-                  <AlertDescription className="text-success">
-                    {tUi('m_bf6c953972')}
-                  </AlertDescription>
-                </Alert>
-                <Textarea readOnly value={generatedLink} className="font-mono text-sm" />
-              </div>
-            ) : null}
-          </div>
-        </form>
+      {generatedLink ? (
+        <div className="flex flex-col gap-2">
+          <Alert className="border-success/30 bg-success/10">
+            <AlertDescription className="text-success">{tUi('m_bf6c953972')}</AlertDescription>
+          </Alert>
+          <Textarea readOnly value={generatedLink} className="font-mono text-sm" />
+        </div>
       ) : null}
 
       <div>

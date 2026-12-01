@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { setBrandLogo, uploadRequestFor } from '@/lib/brands/brandLogo';
 import { createSignedAssetUrl } from '@/lib/creative-assets/storageClient';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type SettingsLogoUploaderProps = {
   brandId: string;
@@ -71,6 +72,7 @@ export function SettingsLogoUploader({
     try {
       const { logoPath: savedPath } = await setBrandLogo(await uploadRequestFor(brandId, file));
       setLogoPath(savedPath);
+      trackSettingsChange('brand_identity_saved', { field: 'logo' });
       show({ title: tUi('m_1a3b73c794'), description: tUi('m_56c798f5cd'), variant: 'success' });
       router.refresh();
     } catch (error) {

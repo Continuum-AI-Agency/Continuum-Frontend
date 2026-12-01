@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Item } from '@/components/ui/item';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useProjectMutations, useProjects } from '@/lib/projects/hooks';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { ProjectForm } from './ProjectForm';
 
 type Screen = { kind: 'list' } | { kind: 'form'; project: Project | null };
@@ -55,6 +56,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
     setBusyId(project.id);
     try {
       await update.mutateAsync({ projectId: project.id, leadUserId: lead });
+      trackSettingsChange('project_saved', { field: 'lead' });
     } finally {
       setBusyId(null);
     }
@@ -65,6 +67,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
     try {
       if (status === 'archived') {
         await archive.mutateAsync(project.id);
+        trackSettingsChange('project_saved', { field: 'archived' });
       } else {
         await update.mutateAsync({ projectId: project.id, status: 'active' });
       }

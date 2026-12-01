@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { SkillList } from '@/components/skills/SkillList';
 import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandSkill, useBrandSkills } from '@/lib/organic/skills';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 export function SkillsSettingsSection({ brandId }: { brandId: string }) {
   const tUi = useTranslations('settings');
@@ -37,9 +38,13 @@ export function SkillsSettingsSection({ brandId }: { brandId: string }) {
         brandId={brandId}
         skills={skills}
         templates={templates}
-        onChangedAction={refresh}
+        onChangedAction={() => {
+          trackSettingsChange('skill_saved');
+          void refresh();
+        }}
         onArchiveAction={async (skill) => {
           await archiveBrandSkill(skill.id);
+          trackSettingsChange('skill_archived');
           await refresh();
         }}
       />

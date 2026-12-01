@@ -35,6 +35,7 @@ export function SettingsSearch({ onPick, children }: SettingsSearchProps) {
           keywords: [
             sectionName,
             ...('descriptionKey' in entry ? [tUi(entry.descriptionKey)] : []),
+            ...('keywordsKey' in entry ? tUi(entry.keywordsKey).split(',') : []),
           ],
         };
       }),

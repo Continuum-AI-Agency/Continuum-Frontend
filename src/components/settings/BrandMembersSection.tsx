@@ -3,12 +3,23 @@
 import { useRouter } from 'next/navigation';
 
 import { useTranslations } from 'next-intl';
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import {
   changeMemberRoleAction,
   removeMemberAction,
 } from '@/app/[locale]/(post-auth)/settings/actions';
 import { Pill } from '@/components/kibo-ui/pill';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Item } from '@/components/ui/item';
 import {
@@ -30,6 +41,8 @@ import {
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatMemberEmail } from '@/lib/brands/memberDisplay';
 import type { BrandRole } from '@/lib/onboarding/state';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { cn } from '@/lib/utils';
 
 export type BrandMemberRow = {
   id: string;
@@ -68,6 +81,7 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
     startTransition(async () => {
       try {
         await changeMemberRoleAction(brandId, memberId, next as Exclude<BrandRole, 'owner'>);
+        trackSettingsChange('member_role_changed', { role: next });
         show({
           title: tUi('m_e6f6a17db7'),
           description: tUi('m_8b26439510', {
@@ -91,6 +105,7 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
     startTransition(async () => {
       try {
         await removeMemberAction(brandId, memberId, email ?? undefined);
+        trackSettingsChange('member_removed');
         show({
           title: tUi('m_1666974ad2'),
           description: tUi('m_840f3c6851', { v0: String(formatMemberEmail(email)) }),
@@ -148,14 +163,12 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                       <SelectItem value="viewer">{tUi('m_40b4f25b1f')}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button
-                    variant="ghost"
+                  <RemoveMemberButton
+                    email={formatMemberEmail(member.email)}
                     disabled={isPending}
-                    onClick={() => handleRemove(member.id, member.email)}
-                    className="min-h-10 text-destructive hover:text-destructive"
-                  >
-                    {tUi('m_e963907dac')}
-                  </Button>
+                    className="min-h-10"
+                    onConfirm={() => handleRemove(member.id, member.email)}
+                  />
                 </div>
               ) : null}
             </Item>
@@ -209,15 +222,12 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
                   </TableCell>
                   <TableCell className="text-right">
                     {canEdit && !isOwnerRow && (
-                      <Button
+                      <RemoveMemberButton
                         size="sm"
-                        variant="ghost"
+                        email={formatMemberEmail(member.email)}
                         disabled={isPending}
-                        onClick={() => handleRemove(member.id, member.email)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        {tUi('m_e963907dac')}
-                      </Button>
+                        onConfirm={() => handleRemove(member.id, member.email)}
+                      />
                     )}
                   </TableCell>
                 </TableRow>
@@ -230,5 +240,57 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
         <span className="text-xs text-warning">{tUi('m_de219726d5')}</span>
       )}
     </div>
+  );
+}
+
+// Removing someone cuts their access at once, so it asks first.
+function RemoveMemberButton({
+  email,
+  disabled,
+  size,
+  className,
+  onConfirm,
+}: {
+  email: string;
+  disabled: boolean;
+  size?: 'sm';
+  className?: string;
+  onConfirm: () => void;
+}) {
+  const tUi = useTranslations('settings');
+  const [open, setOpen] = useState(false);
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        render={
+          <Button
+            size={size}
+            variant="ghost"
+            disabled={disabled}
+            className={cn('text-destructive hover:text-destructive', className)}
+          >
+            {tUi('m_e963907dac')}
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{tUi('memberRemoveConfirmTitle', { email })}</AlertDialogTitle>
+          <AlertDialogDescription>{tUi('memberRemoveConfirmBody')}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tUi('m_77dfd2135f')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              setOpen(false);
+              onConfirm();
+            }}
+          >
+            {tUi('m_e963907dac')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

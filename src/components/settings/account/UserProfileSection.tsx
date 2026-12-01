@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 type UserProfileSectionProps = {
@@ -44,6 +45,7 @@ export function UserProfileSection({ email, name }: UserProfileSectionProps) {
       if (uploadError) throw uploadError;
       await supabase.auth.updateUser({ data: { avatar_url: path } });
       await refresh();
+      trackSettingsChange('profile_saved', { field: 'avatar' });
       show({
         title: tUi('m_46e014bb01'),
         description: tUi('m_12d6f0510d'),
@@ -74,6 +76,7 @@ export function UserProfileSection({ email, name }: UserProfileSectionProps) {
       setSavedName(trimmedName);
       await refresh();
       router.refresh();
+      trackSettingsChange('profile_saved', { field: 'name' });
       show({ title: tUi('displayNameSaved'), variant: 'success' });
     } catch (error) {
       setDisplayName(savedName);

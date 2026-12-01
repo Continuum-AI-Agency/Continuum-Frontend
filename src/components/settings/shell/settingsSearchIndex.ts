@@ -10,6 +10,8 @@ export type SettingsSearchEntry = {
   labelKey?: string;
   label?: string;
   descriptionKey?: string;
+  /** Comma-separated words people search with that the label and description do not use. */
+  keywordsKey?: string;
 };
 
 const PROVIDERS = [
@@ -28,37 +30,107 @@ const PROVIDERS = [
 
 export const SETTINGS_SEARCH_ENTRIES = [
   { section: 'activation', labelKey: 'm_b9d3621863', descriptionKey: 'm_a0f6d1a356' },
-  { section: 'general', labelKey: 'm_4b1efd53a2', descriptionKey: 'm_6a1ca7f0a2' },
+  {
+    section: 'general',
+    labelKey: 'm_4b1efd53a2',
+    descriptionKey: 'm_6a1ca7f0a2',
+    keywordsKey: 'searchKeywordsIdentity',
+  },
   { section: 'general', labelKey: 'm_6b4b8b5df0' },
   { section: 'general', labelKey: 'm_9dc8357635', descriptionKey: 'm_7903c85743' },
   { section: 'general', labelKey: 'brandTimezoneLabel', descriptionKey: 'brandTimezoneHelp' },
-  { section: 'members', labelKey: 'm_1cb449c112', descriptionKey: 'm_944da61507' },
-  { section: 'members', labelKey: 'm_b1730daf81', descriptionKey: 'm_7343c12bb1' },
-  { section: 'members', labelKey: 'm_9b69a35ab5', descriptionKey: 'm_39c50163d9' },
+  {
+    section: 'members',
+    labelKey: 'm_1cb449c112',
+    descriptionKey: 'm_944da61507',
+    keywordsKey: 'searchKeywordsMembers',
+  },
+  {
+    section: 'members',
+    labelKey: 'm_b1730daf81',
+    descriptionKey: 'm_7343c12bb1',
+    keywordsKey: 'searchKeywordsPulse',
+  },
+  {
+    section: 'members',
+    labelKey: 'm_9b69a35ab5',
+    descriptionKey: 'm_39c50163d9',
+    keywordsKey: 'searchKeywordsInvites',
+  },
   { section: 'general', labelKey: 'm_963a652eae', descriptionKey: 'm_bc3d6d79a9' },
-  { section: 'projects', labelKey: 'm_53e890d5f0', descriptionKey: 'm_62af1136e7' },
-  { section: 'brand-intelligence', labelKey: 'm_3c41409a2e', descriptionKey: 'm_887acf7fca' },
-  { section: 'skills', labelKey: 'm_8d39314955', descriptionKey: 'm_7104f736cb' },
+  {
+    section: 'projects',
+    labelKey: 'm_53e890d5f0',
+    descriptionKey: 'm_62af1136e7',
+    keywordsKey: 'searchKeywordsProjects',
+  },
+  {
+    section: 'brand-intelligence',
+    labelKey: 'm_3c41409a2e',
+    descriptionKey: 'm_887acf7fca',
+    keywordsKey: 'searchKeywordsBrandKit',
+  },
+  {
+    section: 'skills',
+    labelKey: 'm_8d39314955',
+    descriptionKey: 'm_7104f736cb',
+    keywordsKey: 'searchKeywordsSkills',
+  },
   { section: 'skills', labelKey: 'm_f693e7340a', descriptionKey: 'm_78aaf9c185' },
-  { section: 'integrations', labelKey: 'm_b3d2a2c0b3', descriptionKey: 'm_85e84b359e' },
-  { section: 'integrations', labelKey: 'm_ed20ee5ffe', descriptionKey: 'm_3df65c88be' },
+  {
+    section: 'integrations',
+    labelKey: 'm_b3d2a2c0b3',
+    descriptionKey: 'm_85e84b359e',
+    keywordsKey: 'searchKeywordsAccounts',
+  },
+  {
+    section: 'integrations',
+    labelKey: 'm_ed20ee5ffe',
+    descriptionKey: 'm_3df65c88be',
+    keywordsKey: 'searchKeywordsShared',
+  },
   { section: 'integrations', labelKey: 'm_b0317efbf5', descriptionKey: 'm_c124d3fb89' },
   { section: 'integrations', labelKey: 'm_600ba8d6dd', descriptionKey: 'm_1042ccfbfd' },
   { section: 'integrations', labelKey: 'm_7b3ee90365', descriptionKey: 'm_b3fd19e480' },
   ...PROVIDERS.map((label) => ({ section: 'integrations' as const, label })),
-  { section: 'brand-intelligence', labelKey: 'm_dec1fccaba', descriptionKey: 'm_d4d6eb332b' },
+  {
+    section: 'brand-intelligence',
+    labelKey: 'm_dec1fccaba',
+    descriptionKey: 'm_d4d6eb332b',
+    keywordsKey: 'searchKeywordsKnowledge',
+  },
   { section: 'brand-intelligence', labelKey: 'm_03693dc0e0', descriptionKey: 'm_cb4956899a' },
-  { section: 'billing', labelKey: 'm_1448f8b233', descriptionKey: 'm_051916a367' },
-  { section: 'profile', labelKey: 'm_c1c9cbe699', descriptionKey: 'm_f6ce988030' },
+  {
+    section: 'billing',
+    labelKey: 'm_1448f8b233',
+    descriptionKey: 'm_051916a367',
+    keywordsKey: 'searchKeywordsBilling',
+  },
+  {
+    section: 'profile',
+    labelKey: 'm_c1c9cbe699',
+    descriptionKey: 'm_f6ce988030',
+    keywordsKey: 'searchKeywordsProfile',
+  },
   { section: 'profile', labelKey: 'm_709a23220f' },
   { section: 'profile', labelKey: 'sessions_6fa3cbf' },
-  { section: 'connections', labelKey: 'm_0e0a6ba495', descriptionKey: 'm_f385058e96' },
+  {
+    section: 'connections',
+    labelKey: 'm_0e0a6ba495',
+    descriptionKey: 'm_f385058e96',
+    keywordsKey: 'searchKeywordsConnections',
+  },
   { section: 'connections', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
   { section: 'connections', labelKey: 'm_fc3d3059eb', descriptionKey: 'm_5723bb19c6' },
   { section: 'connections', labelKey: 'm_8f5e8efc6c' },
   { section: 'connections', labelKey: 'm_f12eb2ef76' },
   { section: 'brands', labelKey: 'm_4d9e35c63c', descriptionKey: 'm_03080d6fe4' },
-  { section: 'profile', labelKey: 'm_753a22b2eb', descriptionKey: 'm_014e36fa40' },
+  {
+    section: 'profile',
+    labelKey: 'm_753a22b2eb',
+    descriptionKey: 'm_014e36fa40',
+    keywordsKey: 'searchKeywordsNotifications',
+  },
   { section: 'drive', labelKey: 'sectionDrive' },
 ] as const satisfies readonly SettingsSearchEntry[];
 

@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatMemberEmail } from '@/lib/brands/memberDisplay';
 import type { PulseRecipient } from '@/lib/brands/pulseRecipients';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type BrandPulseSectionProps = {
   brandId: string;
@@ -59,6 +60,7 @@ export function BrandPulseSection({
     startTransition(async () => {
       try {
         await updatePulseOptInAction(brandId, next);
+        trackSettingsChange('pulse_changed', { field: 'opt_in' });
         show({
           title: next ? tUi('m_abb39b646a') : tUi('m_da4e737298'),
           description: next ? tUi('m_e50a976e14') : tUi('m_8239715cd0'),
@@ -79,6 +81,7 @@ export function BrandPulseSection({
     startTransition(async () => {
       try {
         await setPulseRecipientAction(brandId, userId, next);
+        trackSettingsChange('pulse_changed', { field: 'recipient' });
         show({
           title: next ? tUi('m_a938ff0b2b') : tUi('m_36b9490412'),
           description: tUi(next ? 'pulseRecipientAdded' : 'pulseRecipientRemoved', {

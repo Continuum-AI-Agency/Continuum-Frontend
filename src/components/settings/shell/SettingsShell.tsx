@@ -8,6 +8,8 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/ToastProvider';
+import { setSettingsTelemetryActor } from '@/lib/settings/telemetry';
 import { SettingsNav } from './SettingsNav';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
@@ -18,6 +20,9 @@ type SettingsShellProps = {
   brandPill: ReactNode;
   accountPill: ReactNode;
   activeSectionSlot: ReactNode;
+  /** Who is changing settings, for which brand: every `settings_changed` event names both. */
+  userId: string | null;
+  brandId: string;
 };
 
 export function SettingsShell({
@@ -25,8 +30,13 @@ export function SettingsShell({
   brandPill,
   accountPill,
   activeSectionSlot,
+  userId,
+  brandId,
 }: SettingsShellProps) {
   const tUi = useTranslations('settings');
+  const { show } = useToast();
+
+  useEffect(() => setSettingsTelemetryActor({ userId, brandId }), [userId, brandId]);
 
   const router = useRouter();
   const params = useSearchParams();
@@ -92,11 +102,14 @@ export function SettingsShell({
       } else if (performance.now() - started < 5000) {
         frame = requestAnimationFrame(seek);
       } else {
+        // The pick is not on this page for this person (a role hides it, or it is folded away
+        // inside a card): say so rather than land on the section without a word.
+        show({ title: tUi('settingsSearchNotShown', { label: pendingLabel }) });
         setPendingLabel(null);
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [pendingLabel, section, activeSection]);
+  }, [pendingLabel, section, activeSection, show, tUi]);
 
   return (
     <div className="@container/settings">

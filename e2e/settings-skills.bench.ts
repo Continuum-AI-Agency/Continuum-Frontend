@@ -53,8 +53,8 @@ const tag = randomUUID().slice(0, 8);
 const skillName = `bench-skills-browser-${tag}`;
 const promptName = `bench-prompt-browser-${tag}`;
 let userId: string | null = null;
-// The live Backend has had no prompts route since the prompt library shipped; the prompt step
-// says so instead of failing on it.
+// The live Backend has had no prompts route since the prompt library shipped: the card must then
+// step aside, and the create step says it was skipped instead of failing on it.
 let promptRouteMissing = false;
 
 async function createAdmin() {
@@ -147,9 +147,15 @@ try {
   // A failed write says why: keep the Backend's answer to each skill or prompt write.
   page.on('response', async (response) => {
     const request = response.request();
-    if (request.method() !== 'GET' && /\/api\/organic\/(skills|prompts)/.test(request.url())) {
+    if (request.method() === 'GET' && /\/api\/organic\/prompts/.test(request.url())) {
+      if (response.status() === 404) promptRouteMissing = true;
+      return;
+    }
+    if (/\/api\/organic\/(skills|prompts)/.test(request.url())) {
       const body = response.ok() ? '' : ` ${(await response.text().catch(() => '')).slice(0, 300)}`;
-      notes.push(`${request.method()} ${new URL(request.url()).pathname} ${response.status()}${body}`);
+      notes.push(
+        `${request.method()} ${new URL(request.url()).pathname} ${response.status()}${body}`,
+      );
       if (response.status() === 404 && /Route .*prompts not found/.test(body)) {
         promptRouteMissing = true;
       }
@@ -175,7 +181,11 @@ try {
 
   await recorder.step('picking a row shows its directives in the pane', async () => {
     await row(panel, LIBRARY_SKILL).click();
-    await panel.locator('article', { hasText: LIBRARY_SKILL }).locator('[data-directives] p, [data-directives] li').first().waitFor();
+    await panel
+      .locator('article', { hasText: LIBRARY_SKILL })
+      .locator('[data-directives] p, [data-directives] li')
+      .first()
+      .waitFor();
     await shot(page, 'skills-row-open');
   });
 
@@ -185,7 +195,10 @@ try {
     const before = await first.getAttribute('data-browser-entry');
     await page.keyboard.press('ArrowDown');
     const current = panel.locator('[data-browser-entry][aria-current="true"]').first();
-    await waitFor(async () => (await current.getAttribute('data-browser-entry')) !== before, 'walk');
+    await waitFor(
+      async () => (await current.getAttribute('data-browser-entry')) !== before,
+      'walk',
+    );
   });
 
   await recorder.step('a library skill copies into a brand skill row', async () => {
@@ -224,19 +237,22 @@ try {
   });
 
   const promptStep = 'a prompt creates and archives in the same browser';
-  await panel.getByRole('button', { name: 'New prompt' }).click();
-  await panel.getByLabel('Prompt name').fill(promptName);
-  await panel.getByLabel('Prompt text').fill('Write three hooks for this week.');
-  await panel.getByRole('button', { name: 'Create prompt' }).click();
+  const newPrompt = panel.getByRole('button', { name: 'New prompt' });
   await waitFor(
-    async () => promptRouteMissing || (await row(panel, promptName).isVisible()),
-    'the prompt row or the Backend answer',
+    async () => promptRouteMissing || (await newPrompt.isVisible()),
+    'the prompt library or its 404',
   ).catch(() => {});
   if (promptRouteMissing) {
-    recorder.record(promptStep, 'SKIP', 'live Backend has no POST /api/organic/prompts route');
-    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await recorder.step('a missing prompt library shows no card', async () => {
+      await panel.getByRole('heading', { name: 'Prompt library' }).waitFor({ state: 'detached' });
+    });
+    recorder.record(promptStep, 'SKIP', 'live Backend has no /api/organic/prompts route');
   } else {
     await recorder.step(promptStep, async () => {
+      await newPrompt.click();
+      await panel.getByLabel('Prompt name').fill(promptName);
+      await panel.getByLabel('Prompt text').fill('Write three hooks for this week.');
+      await panel.getByRole('button', { name: 'Create prompt' }).click();
       await row(panel, promptName).click();
       await panel.getByRole('button', { name: 'Archive', exact: true }).click();
       await confirmArchive(page as Page);

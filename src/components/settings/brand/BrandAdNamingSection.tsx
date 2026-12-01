@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type AdNamingPlatform = 'meta' | 'google' | 'all';
 
@@ -93,6 +94,7 @@ export function BrandAdNamingSection({
           fields: cleanedFields,
         });
         setSaved({ delimiter: trimmedDelimiter, fields: cleanedFields.join('\n') });
+        trackSettingsChange('ad_naming_saved');
         show({
           title: tUi('m_2cf3538189'),
           description: tUi('m_fe3420b842'),

@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useProjectMutations } from '@/lib/projects/hooks';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import {
   type AdAccountOption,
   useAdAccountOptions,
@@ -133,6 +134,7 @@ export function ProjectForm({ brandId, initial, onCancelAction, onSavedAction }:
       } else {
         await create.mutateAsync(payload);
       }
+      trackSettingsChange('project_saved', { created: !initial });
       onSavedAction();
     } catch (err) {
       // The route answers a duplicate name with a real 409 and the client surfaces its

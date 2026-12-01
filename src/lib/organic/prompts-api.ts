@@ -19,6 +19,7 @@ import {
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { ApiError } from '@/lib/api/errors';
 import { http } from '@/lib/api/http';
 
 export async function fetchBrandPrompts(brandId: string): Promise<Prompt[]> {
@@ -59,6 +60,8 @@ export async function archiveBrandPrompt(id: string): Promise<Prompt> {
   return result.prompt;
 }
 
+const isLibraryMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
+
 export const brandPromptsQueryKey = (brandId?: string) => ['brand-prompts', brandId] as const;
 
 export function useBrandPrompts(brandId?: string) {
@@ -68,6 +71,8 @@ export function useBrandPrompts(brandId?: string) {
     queryKey: brandPromptsQueryKey(brandId),
     queryFn: () => (brandId ? fetchBrandPrompts(brandId) : Promise.resolve([] as Prompt[])),
     enabled: Boolean(brandId),
+    // A 404 means this Backend has no prompt library yet; asking again will not change that.
+    retry: (failures, error) => !isLibraryMissing(error) && failures < 3,
   });
 
   const prompts = useMemo(() => query.data ?? [], [query.data]);
@@ -81,6 +86,8 @@ export function useBrandPrompts(brandId?: string) {
     prompts,
     isLoading: query.isLoading,
     isError: query.isError,
+    /** The Backend answered 404: the library is not deployed there, so there is nothing to show. */
+    isUnavailable: isLibraryMissing(query.error),
     refresh,
   };
 }

@@ -24,6 +24,7 @@ import {
   type PendingBillingChange,
 } from '@/lib/billing/billingViewModel';
 import { billingOverviewKey } from '@/lib/billing/useBilling';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 // Metered overage is opt-in: credit packs are the base way to top up, and only an owner who
 // turns this on has Canvas usage past their credits billed to the card (up to the plan's
@@ -102,6 +103,7 @@ export function AutoBillingControl({
     mutationFn: (enabled: boolean) => setOverageBilling(brandId, { enabled, meter }),
     onSuccess: (result) => {
       setConfirming(false);
+      trackSettingsChange('auto_refill_changed', { meter, enabled: result.overageEnabled });
       onChanged({
         kind: meter === 'x' ? 'x_overage_changed' : 'overage_changed',
         enabled: result.overageEnabled,

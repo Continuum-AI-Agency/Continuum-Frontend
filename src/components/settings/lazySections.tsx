@@ -31,6 +31,7 @@ const load = {
     import('@/components/settings/brand/BrandSlackWorkspacesSection'),
   ChatConnectionsSection: () => import('@/components/settings/account/ChatConnectionsSection'),
   DesignSystemSection: () => import('@/components/settings/brand/DesignSystemSection'),
+  InviteMemberForm: () => import('@/components/settings/brand/InviteMemberForm'),
   McpActivityTable: () => import('@/components/settings/account/McpActivityTable'),
   McpConnectionsSection: () => import('@/components/settings/account/McpConnectionsSection'),
   NotificationPreferences: () => import('@/components/notifications/NotificationPreferences'),
@@ -67,6 +68,9 @@ export const BrandIntelligenceWorkspace = dynamic(() =>
 );
 export const BrandInvitesSection = dynamic(() =>
   load.BrandInvitesSection().then((m) => m.BrandInvitesSection),
+);
+export const InviteMemberForm = dynamic(() =>
+  load.InviteMemberForm().then((m) => m.InviteMemberForm),
 );
 export const BrandMembersSection = dynamic(() =>
   load.BrandMembersSection().then((m) => m.BrandMembersSection),
@@ -128,10 +132,11 @@ export const UserProfileSection = dynamic(() =>
 const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
   general: ['BrandIdentitySection', 'BrandDangerZone'],
   members: [
+    'InviteMemberForm',
     'BrandMembersSection',
     'RoleCapabilityLegend',
-    'BrandPulseSection',
     'BrandInvitesSection',
+    'BrandPulseSection',
   ],
   projects: ['ProjectsSettingsSection'],
   skills: ['SkillsSettingsSection', 'PromptsSettingsSection'],

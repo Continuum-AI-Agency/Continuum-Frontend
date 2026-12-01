@@ -18,6 +18,30 @@ describe('settings search', () => {
     for (const entry of SETTINGS_SEARCH_ENTRIES) {
       if ('labelKey' in entry) expect(messages[entry.labelKey]).toBeString();
       if ('descriptionKey' in entry) expect(messages[entry.descriptionKey]).toBeString();
+      if ('keywordsKey' in entry) expect(messages[entry.keywordsKey]).toBeString();
+    }
+  });
+
+  test('the most-changed settings are findable by the words people use for them', () => {
+    const messages = settingsEn as Record<string, string>;
+    const findable = (word: string) =>
+      SETTINGS_SEARCH_ENTRIES.some((entry) =>
+        [
+          'labelKey' in entry ? messages[entry.labelKey] : entry.label,
+          'descriptionKey' in entry ? messages[entry.descriptionKey] : '',
+          'keywordsKey' in entry ? messages[entry.keywordsKey] : '',
+        ].some((text) => text?.toLowerCase().includes(word)),
+      );
+    for (const word of [
+      'upload',
+      'role',
+      'auto-refill',
+      'top up',
+      'assign',
+      'invite',
+      'documents',
+    ]) {
+      expect([word, findable(word)]).toEqual([word, true]);
     }
   });
 });

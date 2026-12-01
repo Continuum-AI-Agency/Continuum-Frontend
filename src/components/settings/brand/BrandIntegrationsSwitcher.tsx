@@ -22,6 +22,7 @@ import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import type { BrandMember } from '@/lib/onboarding/state';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { PLATFORM_ICONS, PLATFORM_LABELS } from '../shell/platformIcons';
 
 type BrandIntegrationsSwitcherProps = {
@@ -153,6 +154,7 @@ export function BrandIntegrationsSwitcher({
           members={members}
           currentUserId={currentUserId}
           onSaved={async () => {
+            trackSettingsChange('integration_assigned');
             await refresh();
           }}
         />

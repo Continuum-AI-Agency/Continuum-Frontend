@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/table';
 import { toast } from '@/components/ui/toast-imperative';
 import { subscribeThisBrowser } from '@/lib/notifications/pushSubscribe';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 const getKINDS = (
   tUi: ReturnType<typeof useTranslations<'common'>>,
@@ -118,7 +119,9 @@ export function NotificationPreferences() {
         return next;
       });
       toast.error(tUi('m_672128c9fc'));
+      return;
     }
+    trackSettingsChange('notification_preference_changed', { kind, channel, frequency });
   };
 
   if (!grid) {

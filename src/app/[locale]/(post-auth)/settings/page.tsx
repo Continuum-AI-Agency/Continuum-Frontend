@@ -21,6 +21,7 @@ import {
   BrandSlackWorkspacesSection,
   ChatConnectionsSection,
   DesignSystemSection,
+  InviteMemberForm,
   McpActivityTable,
   McpConnectionsSection,
   NotificationPreferences,
@@ -134,8 +135,17 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             </Alert>
           )}
           <SettingsSection title={tUi('m_1cb449c112')} description={tUi('m_944da61507')}>
+            {canEdit ? <InviteMemberForm /> : null}
             <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
             <RoleCapabilityLegend />
+          </SettingsSection>
+          <SettingsSection
+            collapsible
+            id="invites"
+            title={tUi('m_9b69a35ab5')}
+            description={tUi('m_39c50163d9')}
+          >
+            <BrandInvitesSection invites={invites} canEdit={canEdit} />
           </SettingsSection>
           <SettingsSection title={tUi('m_b1730daf81')} description={tUi('m_7343c12bb1')}>
             <BrandPulseSection
@@ -145,9 +155,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               ownerUserId={brandProfile?.createdBy ?? null}
               canEdit={canEdit}
             />
-          </SettingsSection>
-          <SettingsSection title={tUi('m_9b69a35ab5')} description={tUi('m_39c50163d9')}>
-            <BrandInvitesSection invites={invites} canEdit={canEdit} />
           </SettingsSection>
         </>
       ) : (
@@ -192,9 +199,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('m_8d39314955')} description={tUi('m_7104f736cb')}>
           <SkillsSettingsSection brandId={activeBrandId} />
         </SettingsSection>
-        <SettingsSection id="prompts" title={tUi('m_f693e7340a')} description={tUi('m_78aaf9c185')}>
-          <PromptsSettingsSection brandId={activeBrandId} />
-        </SettingsSection>
+        <PromptsSettingsSection brandId={activeBrandId} />
       </>
     );
   } else if (initialSection === 'brand-intelligence') {
@@ -232,6 +237,15 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
     activeSectionSlot = (
       <>
+        {/* Uploading a document is the most frequent change on this page, so Knowledge leads. */}
+        <SettingsSection
+          id="knowledge"
+          title={tUi('m_dec1fccaba')}
+          description={tUi('m_d4d6eb332b')}
+          action={<RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />}
+        >
+          <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
+        </SettingsSection>
         <SettingsSection title={tUi('m_3c41409a2e')} description={tUi('m_887acf7fca')}>
           <BrandIntelligenceWorkspace
             brandId={activeBrandId}
@@ -261,15 +275,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               <DesignSystemSection brandId={activeBrandId} />
             </div>
           ) : null}
-        </SettingsSection>
-        <SettingsSection
-          collapsible
-          id="knowledge"
-          title={tUi('m_dec1fccaba')}
-          description={tUi('m_d4d6eb332b')}
-          action={<RunStrategicAnalysisButton brandProfileId={activeBrandId} compact />}
-        >
-          <BrandDocumentsSection brandId={activeBrandId} documents={documents} />
         </SettingsSection>
         <SettingsSection collapsible title={tUi('m_03693dc0e0')} description={tUi('m_cb4956899a')}>
           <BrandGuidelineSection brandId={activeBrandId} />
@@ -304,7 +309,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             currentUserId={user?.id ?? ''}
           />
         </SettingsSection>
-        <SettingsSection collapsible title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
+        <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
           <BrandGrantsSection brandProfileId={activeBrandId} />
         </SettingsSection>
         <SettingsSection collapsible title={tUi('m_b0317efbf5')} description={tUi('m_c124d3fb89')}>
@@ -353,7 +358,12 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('sessions_6fa3cbf')}>
           <SignOutEverywhereSection impersonating={impersonating} />
         </SettingsSection>
-        <SettingsSection title={tUi('m_753a22b2eb')} description={tUi('m_014e36fa40')}>
+        <SettingsSection
+          collapsible
+          id="notifications"
+          title={tUi('m_753a22b2eb')}
+          description={tUi('m_014e36fa40')}
+        >
           <NotificationPreferences />
         </SettingsSection>
       </>
@@ -434,6 +444,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             brandPill={<BrandNavPill name={defaultBrandName} logoUrl={brandLogoUrl} />}
             accountPill={<AccountNavPill email={userEmail} />}
             activeSectionSlot={activeSectionSlot}
+            userId={user?.id ?? null}
+            brandId={activeBrandId}
           />
         </Suspense>
       </div>

@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { SettingsLogoUploader } from '../SettingsLogoUploader';
 import { ContentLanguageCombobox } from './ContentLanguageCombobox';
@@ -110,6 +111,7 @@ export function BrandIdentitySection({
       );
       if (result.ok) {
         setSaved((current) => ({ ...current, timezone: next }));
+        trackSettingsChange('brand_identity_saved', { field: 'timezone' });
         show({
           title: tUi('brandTimezoneSaved'),
           description: tUi('brandTimezoneSavedDescription', {
@@ -137,6 +139,7 @@ export function BrandIdentitySection({
       );
       if (result.ok) {
         setSaved((current) => ({ ...current, language: next }));
+        trackSettingsChange('brand_identity_saved', { field: 'content_language' });
         show({
           title: tUi('m_9953412879'),
           description: next.trim()
@@ -178,6 +181,7 @@ export function BrandIdentitySection({
         setBrandName(trimmed);
         setSaved((current) => ({ ...current, name: trimmed }));
         updateBrandName(activeBrandId, trimmed);
+        trackSettingsChange('brand_identity_saved', { field: 'name' });
         show({ title: tUi('m_269b76042f'), description: tUi('m_1617199c0d'), variant: 'success' });
       } catch (error) {
         setBrandName(saved.name);

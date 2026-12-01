@@ -75,6 +75,8 @@ type DocumentManagerProps = {
   /** Files picked before this list mounted (onboarding's first screen); uploaded once on mount. */
   initialFiles?: File[];
   onInitialFilesTaken?: () => void;
+  /** After a pick or drop lands, with how many files made it. */
+  onUploadedAction?: (count: number) => void;
 };
 
 export function DocumentManager({
@@ -86,6 +88,7 @@ export function DocumentManager({
   emptyHint: providedEmptyHint,
   initialFiles,
   onInitialFilesTaken,
+  onUploadedAction,
 }: DocumentManagerProps) {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -139,6 +142,7 @@ export function DocumentManager({
     if (files.length === 0) return;
     const result = await mutations.uploadFiles(files, onStateChange, uploadCategory);
     if (result.succeeded > 0) {
+      onUploadedAction?.(result.succeeded);
       show({
         title:
           result.succeeded === 1
