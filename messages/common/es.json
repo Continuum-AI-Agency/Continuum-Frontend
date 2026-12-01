@@ -1222,7 +1222,7 @@
   "m_f8644a8c95": " {count, plural, one {# publicación en cola volvió a borrador.} other {# publicaciones en cola volvieron a borrador.}}",
   "m_b1d4268c34": " Eliminado de {brands}.",
   "m_b05a4927a0": "Agrega archivos disponibles para esta marca.",
-  "m_aab232a7d4": "{ready} listos · {processing} procesando · {errors, plural, one {# error} other {# errores}}",
+  "m_aab232a7d4": "{ready, plural, one {# listo} other {# listos}} · {processing} procesando · {errors, plural, one {# error} other {# errores}}",
   "m_582dae82d3": "Categoría del documento",
   "m_df7193a589": "Eliminar {name}",
   "m_82a0378351": "Selector de modelo",

@@ -1222,7 +1222,7 @@
   "m_f8644a8c95": " {count, plural, one {# publicação da fila voltou para rascunho.} other {# publicações da fila voltaram para rascunho.}}",
   "m_b1d4268c34": " Removido de {brands}.",
   "m_b05a4927a0": "Adicione arquivos disponíveis para esta marca.",
-  "m_aab232a7d4": "{ready} prontos · {processing} processando · {errors, plural, one {# erro} other {# erros}}",
+  "m_aab232a7d4": "{ready, plural, one {# pronto} other {# prontos}} · {processing} processando · {errors, plural, one {# erro} other {# erros}}",
   "m_582dae82d3": "Categoria do documento",
   "m_df7193a589": "Remover {name}",
   "m_82a0378351": "Seletor de modelo",

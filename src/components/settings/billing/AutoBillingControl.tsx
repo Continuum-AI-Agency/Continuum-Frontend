@@ -104,6 +104,11 @@ export function AutoBillingControl({
     onSuccess: (result) => {
       setConfirming(false);
       trackSettingsChange('auto_refill_changed', { meter, enabled: result.overageEnabled });
+      show({
+        title: result.overageEnabled ? tUi('autoRefillOnToast') : tUi('autoRefillOffToast'),
+        description: result.overageEnabled && cap ? tUi('autoRefillOnToastCap', { cap }) : undefined,
+        variant: 'success',
+      });
       onChanged({
         kind: meter === 'x' ? 'x_overage_changed' : 'overage_changed',
         enabled: result.overageEnabled,

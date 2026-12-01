@@ -133,7 +133,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
     descriptionKey: 'sharingDescription',
     keywordsKey: 'searchKeywordsSharing',
   },
-  { section: 'connections', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
+  { section: 'integrations', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
   { section: 'connections', labelKey: 'm_8f5e8efc6c' },
   { section: 'connections', labelKey: 'm_f12eb2ef76' },
   { section: 'brands', labelKey: 'm_4d9e35c63c', descriptionKey: 'm_03080d6fe4' },

@@ -1197,5 +1197,8 @@
   "searchKeywordsSessions": "sign out, log out, logout, devices",
   "searchKeywordsUiLanguage": "interface language, app language, English, Spanish, Portuguese",
   "uiLanguageLabel": "Interface language",
-  "brandDnaRefreshFailed": "Couldn't refresh Brand DNA"
+  "brandDnaRefreshFailed": "Couldn't refresh Brand DNA",
+  "autoRefillOnToast": "Auto-refill is on",
+  "autoRefillOffToast": "Auto-refill is off",
+  "autoRefillOnToastCap": "Use past your credits bills to your card, up to {cap} a month."
 }

@@ -351,6 +351,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             canManage={canManageSlackRooms}
           />
         </SettingsSection>
+        <SettingsSection collapsible title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
+          <ChatConnectionsSection brandId={activeBrandId} brandName={defaultBrandName} />
+        </SettingsSection>
         <SettingsSection collapsible title={tUi('m_7b3ee90365')} description={tUi('m_b3fd19e480')}>
           <BrandAdNamingSection
             key={activeBrandId}
@@ -413,9 +416,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           />
         </SettingsSection>
         {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
-        <SettingsSection collapsible title={tUi('m_6c017c7903')} description={tUi('m_fcf432b361')}>
-          <ChatConnectionsSection brandId={activeBrandId} brandName={defaultBrandName} />
-        </SettingsSection>
         <SettingsSection
           collapsible
           title={tUi('m_8f5e8efc6c')}

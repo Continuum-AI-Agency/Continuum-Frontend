@@ -1197,5 +1197,8 @@
   "searchKeywordsSessions": "sair, encerrar sessão, logout, dispositivos",
   "searchKeywordsUiLanguage": "idioma da interface, idioma do app, inglês, espanhol, português",
   "uiLanguageLabel": "Idioma da interface",
-  "brandDnaRefreshFailed": "Não foi possível atualizar o DNA da marca"
+  "brandDnaRefreshFailed": "Não foi possível atualizar o DNA da marca",
+  "autoRefillOnToast": "A recarga automática está ativada",
+  "autoRefillOffToast": "A recarga automática está desativada",
+  "autoRefillOnToastCap": "O uso além dos seus créditos é cobrado no seu cartão, até {cap} por mês."
 }
