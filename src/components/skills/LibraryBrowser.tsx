@@ -317,20 +317,17 @@ export function LibraryDetail({
 }) {
   return (
     <article className="flex flex-col gap-4 py-1">
-      <header className="flex items-start gap-3">
+      {/* Below lg the detail sits under its own row, which already names it. */}
+      <header className="hidden items-center gap-3 lg:flex">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-foreground [&_svg]:size-4">
           {icon}
         </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-tight">
-            {title}
-            {badge && <Pill className="px-1.5 text-muted-foreground">{badge}</Pill>}
-          </h3>
-          {description && (
-            <p className="max-w-[65ch] text-sm text-muted-foreground">{description}</p>
-          )}
-        </div>
+        <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-tight">
+          {title}
+          {badge && <Pill className="px-1.5 text-muted-foreground">{badge}</Pill>}
+        </h3>
       </header>
+      {description && <p className="max-w-[65ch] text-sm text-muted-foreground">{description}</p>}
       <pre className="max-h-[22rem] overflow-auto whitespace-pre-wrap border-l-2 border-[var(--ring)]/30 pl-4 font-sans text-sm leading-relaxed">
         {body}
       </pre>
