@@ -42,7 +42,10 @@ export function SettingsShell({
       ? document.getElementById(window.location.hash.slice(1))
       : null;
     card
-      ?.querySelector<HTMLElement>('[data-slot="collapsible-trigger"][aria-expanded="false"]')
+      ?.querySelector<HTMLElement>(
+        // Only the card's own fold, not a folded row inside it.
+        ':scope > [data-slot="card-header"] [data-slot="collapsible-trigger"][aria-expanded="false"]',
+      )
       ?.click();
   }, [activeSection]);
 

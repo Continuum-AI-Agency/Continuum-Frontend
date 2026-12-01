@@ -110,7 +110,7 @@ export function LibraryPreview({
   return (
     <div className="flex flex-col gap-3">
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 font-sans text-sm leading-relaxed">
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">
         {body}
       </pre>
       {tags.length > 0 && (
