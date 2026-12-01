@@ -20,6 +20,8 @@ const state = {
   assetFilters: {} as Filters,
   versionFilters: null as Filters | null,
   signed: [] as Array<{ path: string; bucket: string }>,
+  // Paths storage refuses, and how.
+  failures: {} as Record<string, 'not_found' | 'forbidden' | 'other'>,
 };
 
 function makeQuery(table: string) {
@@ -70,10 +72,17 @@ mock.module('@/lib/media/brand-access.server', () => ({
   callerHasBrandAccess: async () => state.hasAccess,
 }));
 
+const sign = async (path: string, bucket: string) => {
+  state.signed.push({ path, bucket });
+  const failure = state.failures[path];
+  return failure ? { failure } : { url: `signed:${bucket}/${path}` };
+};
+
 mock.module('@/lib/media/signed-urls', () => ({
+  signStorageObject: sign,
   mintSignedUrl: async (path: string, bucket: string) => {
-    state.signed.push({ path, bucket });
-    return `signed:${bucket}/${path}`;
+    const result = await sign(path, bucket);
+    return 'url' in result ? result.url : null;
   },
 }));
 
@@ -106,6 +115,7 @@ beforeEach(() => {
   state.assetFilters = {};
   state.versionFilters = null;
   state.signed = [];
+  state.failures = {};
 });
 
 describe('POST /api/library/sign — the asset head (unchanged)', () => {
@@ -216,5 +226,42 @@ describe('POST /api/library/sign — authorization comes first', () => {
   test('a malformed versionId is rejected rather than ignored', async () => {
     const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID, versionId: 'not-a-uuid' });
     expect(response.status).toBe(422);
+  });
+});
+
+describe('POST /api/library/sign — storage refuses the file', () => {
+  const HEAD = `${BRAND_ID}/${ASSET_ID}/head.png`;
+  const POSTER = `${BRAND_ID}/${ASSET_ID}/head-thumb.jpg`;
+  const PINNED = `${BRAND_ID}/${ASSET_ID}/v3/render.png`;
+
+  test.each([
+    ['not_found', 404],
+    ['forbidden', 403],
+    ['other', 500],
+  ] as const)('a head that fails as %s answers %i, with the reason', async (failure, status) => {
+    state.failures[HEAD] = failure;
+    const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID });
+
+    expect(response.status).toBe(status);
+    expect((await response.json()).reason).toBe(failure);
+  });
+
+  test('a pinned version whose file is gone is 404, not a server fault', async () => {
+    state.failures[PINNED] = 'not_found';
+    const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID, versionId: VERSION_ID });
+
+    expect(response.status).toBe(404);
+    expect((await response.json()).reason).toBe('not_found');
+  });
+
+  test('a missing poster does not fail the head: the thumbnail is null', async () => {
+    state.failures[POSTER] = 'not_found';
+    const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      signedUrl: `signed:media-library/${HEAD}`,
+      thumbnailUrl: null,
+    });
   });
 });

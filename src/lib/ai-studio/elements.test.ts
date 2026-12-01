@@ -24,6 +24,7 @@ import {
   promoteElementToHeadless,
   setElementDefaultReference,
   signLibraryAsset,
+  signLibraryAssetPreview,
   updateElement,
 } from './elements';
 
@@ -227,6 +228,32 @@ describe('signLibraryAsset', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('signLibraryAssetPreview', () => {
+  const withStatus = async (status: number, run: () => Promise<void>) => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(() => Promise.resolve({ ok: false, status })) as never;
+    try {
+      await run();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  };
+
+  it('is null for a file that is gone, so the card keeps its placeholder', () =>
+    withStatus(404, async () => {
+      expect(await signLibraryAssetPreview('brand-1', 'asset-1')).toBeNull();
+    }));
+
+  it('still throws for a refusal or a server fault', async () => {
+    await withStatus(403, async () => {
+      await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('403');
+    });
+    await withStatus(500, async () => {
+      await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('500');
+    });
   });
 });
 

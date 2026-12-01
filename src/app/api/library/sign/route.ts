@@ -1,10 +1,22 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
-import { mintSignedUrl } from '@/lib/media/signed-urls';
+import { mintSignedUrl, type SignFailure, signStorageObject } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+// A row whose file is gone is a 404 the UI paints as a placeholder, not a server fault.
+const FAILURE_RESPONSE: Record<SignFailure, { error: string; status: number }> = {
+  not_found: { error: 'Asset file not found', status: 404 },
+  forbidden: { error: 'Forbidden', status: 403 },
+  other: { error: 'Sign failed', status: 500 },
+};
+
+const failed = (failure: SignFailure) => {
+  const { error, status } = FAILURE_RESPONSE[failure];
+  return NextResponse.json({ error, reason: failure }, { status });
+};
 
 const bodySchema = z.object({
   brandId: z.string().uuid(),
@@ -82,20 +94,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Asset version not found' }, { status: 404 });
     }
     const versionRow = version as { storage_path: string; bucket: string };
-    const versionUrl = await mintSignedUrl(versionRow.storage_path, versionRow.bucket, download);
-    if (!versionUrl) {
-      return NextResponse.json({ error: 'Sign failed' }, { status: 500 });
-    }
+    const pinned = await signStorageObject(versionRow.storage_path, versionRow.bucket, download);
+    if ('failure' in pinned) return failed(pinned.failure);
     // No poster. `thumbnail_path` lives on the asset HEAD and follows it forward, so
     // handing it back next to a pinned version's URL would describe two different sets
     // of bytes as one asset. A caller that asks for an exact version gets exactly it.
-    return NextResponse.json({ signedUrl: versionUrl, thumbnailUrl: null });
+    return NextResponse.json({ signedUrl: pinned.url, thumbnailUrl: null });
   }
 
-  const signedUrl = await mintSignedUrl(row.storage_path, row.bucket, download, row.updated_at);
-  if (!signedUrl) {
-    return NextResponse.json({ error: 'Sign failed' }, { status: 500 });
-  }
+  const head = await signStorageObject(row.storage_path, row.bucket, download, row.updated_at);
+  if ('failure' in head) return failed(head.failure);
 
   // The poster rides along because a VIDEO whose signed URL expired needs both back:
   // re-signing only the MP4 leaves ChatMediaThumb with no still to paint or to degrade
@@ -105,5 +113,5 @@ export async function POST(request: Request) {
     ? await mintSignedUrl(row.thumbnail_path, row.bucket, undefined, row.updated_at)
     : null;
 
-  return NextResponse.json({ signedUrl, thumbnailUrl, mimeType: row.mime_type });
+  return NextResponse.json({ signedUrl: head.url, thumbnailUrl, mimeType: row.mime_type });
 }
