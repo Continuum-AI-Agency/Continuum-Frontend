@@ -2523,5 +2523,8 @@
   "could_not_save_the_technique_try_again_cd3ad75": "Could not save the technique. Try again.",
   "apply_response_payload_is_invalid_0f89180": "Apply response payload is invalid.",
   "unable_to_apply_output_to_planner_c6f8a69": "Unable to apply output to Planner.",
-  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — this node runs one model."
+  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — this node runs one model.",
+  "renderStepPrepareFailed": "Couldn't load the clips and audio for this render. {reason}",
+  "renderStepRenderFailed": "Rendering stopped in this browser. {reason}",
+  "renderStepTimedOut": "No response after one automatic retry."
 }
