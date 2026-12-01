@@ -645,6 +645,14 @@ try {
               continue;
             }
             await input.fill(task[ROLES[role]]);
+            // A person presses Enter on the result they can see highlighted; pressing it while
+            // the list is still filtering picks whatever was first a moment earlier.
+            const highlighted = page
+              .locator('[data-settings-search] [cmdk-item][data-selected="true"]:visible')
+              .first();
+            await highlighted.waitFor({ timeout: 5_000 }).catch(() => {});
+            await page.waitForTimeout(150);
+            const picked = (await highlighted.textContent().catch(() => null))?.trim() ?? null;
             await input.press('Enter');
             const found = await page
               .waitForFunction(
@@ -669,7 +677,7 @@ try {
               .then(() => true)
               .catch(() => false);
             results[caseId] = found ? 1 : 0;
-            details[caseId] = { label, query: task[ROLES[role]], found };
+            details[caseId] = { label, query: task[ROLES[role]], picked, found };
           } catch (error) {
             notes.push(
               `${caseId}: infra (${error instanceof Error ? error.message.split('\n')[0] : error}), excluded`,
