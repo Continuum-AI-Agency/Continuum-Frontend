@@ -428,7 +428,11 @@ async function settle(page: Page) {
  */
 function asSubscriber(overview: Record<string, unknown>) {
   const entitlements = overview.entitlements as Record<string, unknown>;
-  const products = new Set([...((entitlements.products as string[]) ?? []), 'studio', 'organic_agent']);
+  const products = new Set([
+    ...((entitlements.products as string[]) ?? []),
+    'studio',
+    'organic_agent',
+  ]);
   const now = Date.now();
   return {
     ...overview,
@@ -620,6 +624,9 @@ try {
                 if (element.scrollTop > 0) element.scrollTop = 0;
               }
             });
+            // Let the scroll and any fold animation finish: a frame mid-scroll blends two
+            // positions, which no person sees at rest.
+            await page.waitForTimeout(500);
             await page.screenshot({ path: path.join(shots, `${caseId}.png`), fullPage: false });
           }
         } catch (error) {

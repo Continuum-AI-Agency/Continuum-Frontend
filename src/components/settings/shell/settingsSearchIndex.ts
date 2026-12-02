@@ -56,7 +56,12 @@ export const SETTINGS_SEARCH_ENTRIES = [
     descriptionKey: 'm_39c50163d9',
     keywordsKey: 'searchKeywordsInvites',
   },
-  { section: 'general', labelKey: 'm_963a652eae', descriptionKey: 'm_bc3d6d79a9' },
+  {
+    section: 'general',
+    labelKey: 'm_963a652eae',
+    descriptionKey: 'm_bc3d6d79a9',
+    keywordsKey: 'searchKeywordsDangerZone',
+  },
   {
     section: 'members',
     labelKey: 'm_53e890d5f0',

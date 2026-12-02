@@ -1171,7 +1171,7 @@
   "searchKeywordsBrandKit": "brand kit, design system, logo, fonts, colors, import",
   "searchKeywordsAccounts": "assign, ad account, accounts, connect, Meta, Google",
   "searchKeywordsShared": "who has access, shared accounts, grant, share, give access, revoke, unshare",
-  "searchKeywordsBilling": "credits, top up, auto-refill, overage, plan, invoice, subscription, payment",
+  "searchKeywordsBilling": "credits, top up, auto-refill, overage, plan, invoice, subscription, payment, cancel, cancel subscription, unsubscribe",
   "searchKeywordsNotifications": "alerts, email, push, digest",
   "searchKeywordsConnections": "connect, reconnect, connections, Instagram, Facebook, Google, TikTok, account",
   "searchKeywordsSkills": "creative direction, voice, style, templates, library",
@@ -1204,5 +1204,10 @@
   "searchKeywordsDrive": "drive, storage, files, mount, app token, CLI, command line",
   "searchKeywordsApps": "MCP, Claude, ChatGPT, AI apps, connectors, authorized apps",
   "savesOnBlur": "Saves when you press Enter or leave the field.",
-  "projectsEmptyViewer": "No projects yet. An owner, admin or operator can create one."
+  "projectsEmptyViewer": "No projects yet. An owner, admin or operator can create one.",
+  "connectionsColConnection": "Connection",
+  "connectionsColStatus": "Status",
+  "connectionsColSharedWith": "Shared with",
+  "connectionsColConnected": "Connected",
+  "searchKeywordsDangerZone": "delete brand, remove brand, close brand, danger"
 }

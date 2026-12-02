@@ -352,8 +352,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             reconnectPrompts={reconnectPrompts}
             figmaAccounts={figmaAccounts}
           />
+          {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
         </SettingsSection>
-        {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
         <SettingsSection collapsible title={tUi('m_b0317efbf5')} description={tUi('m_c124d3fb89')}>
           <BrandSlackWorkspacesSection
             key={activeBrandId}

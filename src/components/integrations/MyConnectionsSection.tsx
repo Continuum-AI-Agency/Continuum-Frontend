@@ -7,7 +7,6 @@ import {
   SettingsRow,
   SettingsRowList,
 } from '@/components/settings/shell/SettingsRowList';
-import { SettingsSection } from '@/components/settings/shell/SettingsSection';
 import { fetchMyConnectionGrants } from '@/lib/integrations/grants';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
@@ -28,8 +27,8 @@ const PROVIDER_LABEL: Record<string, string> = {
 };
 
 // Connection · status · brands it reaches · when it was connected · remove. Sharing itself is the
-// "Shared with this brand" card above it, so this card only shows the reach.
-const CONNECTION_COLUMNS = ['Connection', 'Status', 'Shared with', 'Connected', ''] as const;
+// "Shared with this brand" card above, so this list only shows the reach. It sits inside "Your
+// connected accounts", under the connect buttons, so each connection has one home.
 const CONNECTION_GRID =
   'grid-cols-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_13rem]';
 
@@ -105,78 +104,83 @@ export async function MyConnectionsSection({ userId }: MyConnectionsSectionProps
 
   if (connections.length === 0) return null;
 
+  const columns = [
+    tSettings('connectionsColConnection'),
+    tSettings('connectionsColStatus'),
+    tSettings('connectionsColSharedWith'),
+    tSettings('connectionsColConnected'),
+    '',
+  ];
+
   return (
-    <SettingsSection
-      collapsible
-      id="sharing"
-      title={tSettings('sharingTitle')}
-      description={tSettings('sharingDescription')}
-      action={
-        <div className="flex items-center gap-2">
-          <SettingsInfoHint label={tUi('m_8fdd0c484c')}>
-            <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-              <li>{tUi('m_c92fbe4c1c')}</li>
-              <li>{tUi('m_9941f8981c')}</li>
-              <li>{tUi('m_1c1dc720b6')}</li>
-            </ul>
-          </SettingsInfoHint>
+    <div id="sharing" className="scroll-mt-4 space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-sm font-medium">{tSettings('sharingTitle')}</h3>
+          <p className="text-xs text-muted-foreground">{tSettings('sharingDescription')}</p>
         </div>
-      }
-    >
+        <SettingsInfoHint label={tUi('m_8fdd0c484c')}>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{tUi('m_c92fbe4c1c')}</li>
+            <li>{tUi('m_9941f8981c')}</li>
+            <li>{tUi('m_1c1dc720b6')}</li>
+          </ul>
+        </SettingsInfoHint>
+      </div>
       <SettingsRowList
-          data-testid="connection-sharing-list"
-          grid={CONNECTION_GRID}
-          columns={CONNECTION_COLUMNS}
-        >
-          {connections.map((connection) => {
-            const providerLabel = formatProvider(connection.provider);
-            const label = connection.identity
-              ? `${providerLabel} — ${connection.identity}`
-              : providerLabel;
-            const grantedTo = grantsByIntegration.get(connection.id) ?? [];
-            return (
-              <SettingsRow
-                key={connection.id}
-                data-connection-id={connection.id}
-                title={providerLabel}
-                subtitle={connection.identity}
-                cells={[
-                  <ConnectionStatus key="status" status={connection.status} />,
-                  <SharedWithSummary key="shared" grants={grantedTo} />,
-                  <p key="connected" className="text-sm tabular-nums">
-                    {formatDate(connection.createdAt, uiLocale)}
-                  </p>,
-                ]}
-                actions={
-                  <RemoveConnectionButton integrationId={connection.id} integrationLabel={label} />
-                }
-                detail={
-                  grantedTo.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{tUi('m_5601a8d8e2')}</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <p className="text-xs text-muted-foreground">{tUi('m_6203f44916')}</p>
-                      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-                        {grantedTo.map((grant) => (
-                          <li
-                            key={grant.brandProfileId}
-                            className="flex items-baseline justify-between gap-3 text-sm"
-                          >
-                            <span className="truncate">{grant.brandName}</span>
-                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                              {tUi('m_32332d2e56')}
-                              {formatDate(grant.grantedAt, uiLocale)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )
-                }
-              />
-            );
-          })}
+        data-testid="connection-sharing-list"
+        grid={CONNECTION_GRID}
+        columns={columns}
+      >
+        {connections.map((connection) => {
+          const providerLabel = formatProvider(connection.provider);
+          const label = connection.identity
+            ? `${providerLabel} — ${connection.identity}`
+            : providerLabel;
+          const grantedTo = grantsByIntegration.get(connection.id) ?? [];
+          return (
+            <SettingsRow
+              key={connection.id}
+              data-connection-id={connection.id}
+              title={providerLabel}
+              subtitle={connection.identity}
+              cells={[
+                <ConnectionStatus key="status" status={connection.status} />,
+                <SharedWithSummary key="shared" grants={grantedTo} />,
+                <p key="connected" className="text-sm tabular-nums">
+                  {formatDate(connection.createdAt, uiLocale)}
+                </p>,
+              ]}
+              actions={
+                <RemoveConnectionButton integrationId={connection.id} integrationLabel={label} />
+              }
+              detail={
+                grantedTo.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{tUi('m_5601a8d8e2')}</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">{tUi('m_6203f44916')}</p>
+                    <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                      {grantedTo.map((grant) => (
+                        <li
+                          key={grant.brandProfileId}
+                          className="flex items-baseline justify-between gap-3 text-sm"
+                        >
+                          <span className="truncate">{grant.brandName}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                            {tUi('m_32332d2e56')}
+                            {formatDate(grant.grantedAt, uiLocale)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              }
+            />
+          );
+        })}
       </SettingsRowList>
-    </SettingsSection>
+    </div>
   );
 }

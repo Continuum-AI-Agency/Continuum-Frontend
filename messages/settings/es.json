@@ -1171,7 +1171,7 @@
   "searchKeywordsBrandKit": "kit de marca, sistema de diseño, logo, fuentes, colores, importar",
   "searchKeywordsAccounts": "asignar, cuenta publicitaria, cuentas, conectar, Meta, Google",
   "searchKeywordsShared": "quién tiene acceso, cuentas compartidas, conceder, compartir, dar acceso, revocar, dejar de compartir",
-  "searchKeywordsBilling": "créditos, recargar, recarga automática, excedente, plan, factura, suscripción, pago",
+  "searchKeywordsBilling": "créditos, recargar, recarga automática, excedente, plan, factura, suscripción, pago, cancelar, cancelar suscripción, darse de baja",
   "searchKeywordsNotifications": "alertas, correo, push, resumen",
   "searchKeywordsConnections": "conectar, reconectar, conexiones, Instagram, Facebook, Google, TikTok, cuenta",
   "searchKeywordsSkills": "dirección creativa, voz, estilo, plantillas, biblioteca",
@@ -1204,5 +1204,10 @@
   "searchKeywordsDrive": "drive, almacenamiento, archivos, montar, token de app, CLI, línea de comandos",
   "searchKeywordsApps": "MCP, Claude, ChatGPT, apps de IA, conectores, apps autorizadas",
   "savesOnBlur": "Se guarda al pulsar Enter o al salir del campo.",
-  "projectsEmptyViewer": "Todavía no hay proyectos. Un propietario, administrador u operador puede crear uno."
+  "projectsEmptyViewer": "Todavía no hay proyectos. Un propietario, administrador u operador puede crear uno.",
+  "connectionsColConnection": "Conexión",
+  "connectionsColStatus": "Estado",
+  "connectionsColSharedWith": "Compartida con",
+  "connectionsColConnected": "Conectada",
+  "searchKeywordsDangerZone": "eliminar marca, borrar marca, cerrar marca, peligro"
 }
