@@ -137,8 +137,8 @@ const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
     'RoleCapabilityLegend',
     'BrandInvitesSection',
     'BrandPulseSection',
+    'ProjectsSettingsSection',
   ],
-  projects: ['ProjectsSettingsSection'],
   skills: ['SkillsSettingsSection', 'PromptsSettingsSection'],
   'brand-intelligence': [
     'BrandIntelligenceWorkspace',
@@ -147,16 +147,21 @@ const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
     'RunStrategicAnalysisButton',
     'BrandDocumentsSection',
   ],
-  integrations: ['BrandSlackWorkspacesSection', 'BrandSlackRoomsSection', 'BrandAdNamingSection'],
-  billing: ['BrandBillingPanel'],
-  profile: ['UserProfileSection', 'SignOutEverywhereSection', 'NotificationPreferences'],
-  connections: [
+  integrations: [
     'UserConnectionsSwitcher',
+    'BrandSlackWorkspacesSection',
+    'BrandSlackRoomsSection',
     'ChatConnectionsSection',
-    'OptimizerNotificationsSection',
-    'McpConnectionsSection',
-    'McpActivityTable',
+    'BrandAdNamingSection',
   ],
+  billing: ['BrandBillingPanel'],
+  profile: [
+    'UserProfileSection',
+    'SignOutEverywhereSection',
+    'NotificationPreferences',
+    'OptimizerNotificationsSection',
+  ],
+  connections: ['McpConnectionsSection', 'McpActivityTable'],
   brands: ['UserBrandsPanel'],
 };
 
