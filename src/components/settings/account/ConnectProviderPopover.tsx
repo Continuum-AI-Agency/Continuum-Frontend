@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, RefreshCw, TriangleAlert, UserPlus } from 'lucide-react';
+import { Info, Plus, RefreshCw, TriangleAlert, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
@@ -477,6 +477,14 @@ export function ConnectProviderPopover({
                         </p>
                       </div>
                     </div>
+                  ) : null}
+                  {providerId === 'facebook' && !comingSoon ? (
+                    // Visible, not only a tooltip: touch has no hover, and the Instagram-only
+                    // button is one tap from a connection that can never publish.
+                    <p className="mx-2 mb-1 flex items-start gap-1.5 text-2xs leading-snug text-muted-foreground">
+                      <Info className="mt-px h-3 w-3 shrink-0" aria-hidden />
+                      {tUi('m_cad8dacc5a')}
+                    </p>
                   ) : null}
                 </div>
               );
