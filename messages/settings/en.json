@@ -94,7 +94,7 @@
   "m_78b1e9b6f2": "Connect LinkedIn Organic separately",
   "m_82f86eb9b4": "Organic",
   "m_cad8dacc5a": "Instagram-only connections can't publish. To publish to Instagram, connect with Facebook and link your Instagram business account to a Facebook Page.",
-  "m_c45285b1f3": "Instagram only",
+  "m_c45285b1f3": "Instagram only (can't publish, read-only)",
   "m_3ef08a456b": "Reconnect to refresh accounts",
   "m_13bad3d96f": "Ads",
   "m_b65463cb6a": "Connect",
@@ -1191,5 +1191,9 @@
   "brandIntelVisibilityLabel": "Observed visibility",
   "brandIntelVisibilityExplanation": "Not measured yet. Current answer visibility is a simulated estimate, not observed engine evidence.",
   "brandIntelSimulatedLimitation": "These answers are simulated by Continuum, not observed responses from live answer engines.",
-  "brandIntelCitationsLimitation": "Citation URLs are model-produced candidates and have not been independently verified."
+  "brandIntelCitationsLimitation": "Citation URLs are model-produced candidates and have not been independently verified.",
+  "metaPublishBlockedTitle": "This connection can't publish to Instagram",
+  "metaPublishBlockedBody": "Reconnect with Facebook and accept all permissions.",
+  "metaPublishMissingScopes": "Missing permission: {scopes}",
+  "metaPublishReconnectCta": "Reconnect with Facebook"
 }

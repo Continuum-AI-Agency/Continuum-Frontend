@@ -51,7 +51,10 @@ import { fetchBrandDocuments } from '@/lib/brands/documents';
 import { fetchBrandInviteLedger } from '@/lib/brands/members';
 import { fetchBrandProfileDetails } from '@/lib/brands/profile';
 import { fetchPulseRecipients } from '@/lib/brands/pulseRecipients';
-import { fetchBrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import {
+  fetchBrandIntegrationSummary,
+  fetchBrandMetaPublishIssue,
+} from '@/lib/integrations/brandProfile';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import {
   createEmptyUserIntegrationSummary,
@@ -274,7 +277,10 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       fetchBrandAdNamingSchema(activeBrandId, 'meta'),
       user ? fetchOwnedConnections(user.id) : [],
     ]);
-    await ensureOnboardingState(activeBrandId);
+    const [metaPublishIssue] = await Promise.all([
+      fetchBrandMetaPublishIssue(integrationSummary),
+      ensureOnboardingState(activeBrandId),
+    ]);
     const namingRole =
       members.find((m) => m.id === user?.id || m.email === user?.email)?.role ?? null;
     // Editors (owner/admin/operator) may set the naming convention — matches the
@@ -295,6 +301,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             members={members}
             currentUserId={user?.id ?? ''}
             ownedConnections={ownedConnections}
+            metaPublishIssue={metaPublishIssue}
           />
         </SettingsSection>
         <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
