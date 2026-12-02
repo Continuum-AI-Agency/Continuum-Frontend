@@ -145,7 +145,9 @@ export function ProjectsSettingsSection({
               // Only worth a second heading once there is something to contrast it with.
               heading={mine.length > 0 ? tUi('m_193c99c12e') : ''}
               projects={theirs}
-              emptyLabel={mine.length > 0 ? '' : tUi('m_cf726f2de3')}
+              emptyLabel={
+                mine.length > 0 ? '' : canEdit ? tUi('m_cf726f2de3') : tUi('projectsEmptyViewer')
+              }
               busyId={busyId}
               currentUserId={user?.id ?? null}
               onEditAction={(project) => setScreen({ kind: 'form', project })}

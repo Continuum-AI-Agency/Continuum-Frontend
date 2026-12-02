@@ -7,7 +7,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { setSettingsTelemetryActor, trackSettingsSectionViewed } from '@/lib/settings/telemetry';
-import { SettingsNav, SettingsNavStrip } from './SettingsNav';
+import { SettingsNav, SettingsNavSelect } from './SettingsNav';
 import { SettingsSearch } from './SettingsSearch';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { resolveSection, type SectionKey } from './sections';
@@ -122,7 +122,7 @@ export function SettingsShell({
         <SwitchingIndicator />
         <div className="min-w-0 space-y-2 @[56rem]/settings:hidden">
           <SettingsSearch onPick={handleSearchPick}>{null}</SettingsSearch>
-          <SettingsNavStrip />
+          <SettingsNavSelect value={section} onChange={handleChange} />
         </div>
 
         <aside className="hidden @[56rem]/settings:block">

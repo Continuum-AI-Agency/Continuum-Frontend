@@ -816,7 +816,7 @@
   "m_fcf432b361": "As contas do Slack e do Microsoft Teams onde você recebe perguntas de objetivos, e qual delas as recebe para esta marca. Os canais do Slack da marca ficam em Integrações.",
   "m_fc3d3059eb": "Seus alertas do otimizador",
   "m_5723bb19c6": "Define se o Continuum envia mensagens para você no Slack quando move os orçamentos de conjuntos de anúncios desta marca, e onde. Só você as recebe.",
-  "m_8f5e8efc6c": "Aplicativos conectados",
+  "m_8f5e8efc6c": "Apps de IA",
   "m_6b83e2ea1c": " que você autorizou com seu login do Continuum, como o Claude. Revogue os que não utiliza mais.",
   "m_f12eb2ef76": "Atividade MCP",
   "m_25eb052cce": "Cada chamada de ferramenta feita pelos seus aplicativos",
@@ -1178,7 +1178,7 @@
   "searchKeywordsProjects": "campanhas, líder do projeto, brief",
   "searchKeywordsProfile": "nome, avatar, foto, nome de exibição",
   "integrationsViewerReadOnly": "Leitores veem as contas da marca. Um proprietário, administrador ou operador as atribui.",
-  "sharingTitle": "Remover uma conexão",
+  "sharingTitle": "Desconectar uma conta",
   "sharingDescription": "Cada conexão da sua conta e as marcas que ela alcança. Remover uma a retira de todas as marcas de uma vez.",
   "searchKeywordsSharing": "alcance, quais marcas, remover conexão, desconectar",
   "grantsShareWithBrand": "Compartilhar com esta marca",
@@ -1202,5 +1202,7 @@
   "autoRefillOnToastCap": "O uso além dos seus créditos é cobrado no seu cartão, até {cap} por mês.",
   "driveCardDescription": "O armazenamento da marca no seu computador, com os tokens de app e a ferramenta de linha de comando.",
   "searchKeywordsDrive": "drive, armazenamento, arquivos, montar, token de app, CLI, linha de comando",
-  "searchKeywordsApps": "MCP, Claude, ChatGPT, apps de IA, conectores, apps autorizados"
+  "searchKeywordsApps": "MCP, Claude, ChatGPT, apps de IA, conectores, apps autorizados",
+  "savesOnBlur": "Salva ao pressionar Enter ou sair do campo.",
+  "projectsEmptyViewer": "Nenhum projeto ainda. Um proprietário, administrador ou operador pode criar um."
 }

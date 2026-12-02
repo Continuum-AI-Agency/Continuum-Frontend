@@ -136,7 +136,11 @@ export function UserProfileSection({ email, name }: UserProfileSectionProps) {
           maxLength={120}
           className="max-w-sm"
           disabled={!user}
+          aria-describedby="settings-display-name-hint"
         />
+        <p id="settings-display-name-hint" className="text-xs text-muted-foreground">
+          {tUi('savesOnBlur')}
+        </p>
       </form>
       <LanguageSelector scope="account" label={tUi('uiLanguageLabel')} />
       <Detail label={tUi('m_84add5b295')} value={email} />

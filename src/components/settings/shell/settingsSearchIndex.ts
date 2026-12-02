@@ -58,7 +58,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
   },
   { section: 'general', labelKey: 'm_963a652eae', descriptionKey: 'm_bc3d6d79a9' },
   {
-    section: 'projects',
+    section: 'members',
     labelKey: 'm_53e890d5f0',
     descriptionKey: 'm_62af1136e7',
     keywordsKey: 'searchKeywordsProjects',

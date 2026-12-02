@@ -224,6 +224,7 @@ export function BrandIdentitySection({
             className="min-w-0 sm:max-w-sm"
             disabled={!canEdit}
           />
+          {canEdit ? <FieldDescription>{tUi('savesOnBlur')}</FieldDescription> : null}
           <FieldDescription className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-mono">{activeBrandId}</span>
             <CopyBrandIdButton brandId={activeBrandId} />

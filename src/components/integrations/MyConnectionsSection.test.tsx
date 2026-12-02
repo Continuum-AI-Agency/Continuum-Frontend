@@ -56,7 +56,7 @@ afterEach(cleanup);
 // The card starts folded, as every secondary card does; open it the way a person would.
 const renderSection = async () => {
   render(await MyConnectionsSection({ userId: '00000000-0000-4000-8000-0000000000ff' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Remove a connection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect an account' }));
 };
 
 const row = (id: string) =>

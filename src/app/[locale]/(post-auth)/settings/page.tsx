@@ -156,6 +156,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               canEdit={canEdit}
             />
           </SettingsSection>
+          <SettingsSection
+            collapsible
+            id="projects"
+            title={tUi('m_53e890d5f0')}
+            description={tUi('m_62af1136e7')}
+          >
+            <ProjectsSettingsSection brandId={activeBrandId} canEdit={canEditBrand} />
+          </SettingsSection>
         </>
       ) : (
         <>
@@ -193,14 +201,6 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           ) : null}
         </>
       );
-  } else if (initialSection === 'projects') {
-    activeSectionSlot = (
-      <>
-        <SettingsSection title={tUi('m_53e890d5f0')} description={tUi('m_62af1136e7')}>
-          <ProjectsSettingsSection brandId={activeBrandId} canEdit={canEditBrand} />
-        </SettingsSection>
-      </>
-    );
   } else if (initialSection === 'skills') {
     activeSectionSlot = (
       <>

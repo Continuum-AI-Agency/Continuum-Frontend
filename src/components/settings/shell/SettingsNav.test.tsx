@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { Tabs } from '@base-ui/react/tabs';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { SettingsNav, SettingsNavStrip } from './SettingsNav';
+import { SettingsNav, SettingsNavSelect } from './SettingsNav';
 import { SettingsSection } from './SettingsSection';
 
 // The Settings nav lists sections in change-volume order under a labelled search, and a folded
@@ -30,7 +30,6 @@ describe('SettingsNav', () => {
       'Members',
       'Billing',
       'Skills',
-      'Projects',
       'Profile',
       'Apps & Drive',
       'Brands',
@@ -43,18 +42,11 @@ describe('SettingsNav', () => {
   });
 });
 
-describe('SettingsNavStrip', () => {
-  it('puts every section one tap away on phone', () => {
-    const { container } = render(
-      <Tabs.Root orientation="vertical" value="members">
-        <SettingsNavStrip />
-      </Tabs.Root>,
-    );
-    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs).toHaveLength(10);
-    expect(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent).toBe(
-      'Members',
-    );
+describe('SettingsNavSelect', () => {
+  it('names the open section in one labelled control on phone', () => {
+    render(<SettingsNavSelect value="members" onChange={() => {}} />);
+    const trigger = screen.getByRole('combobox', { name: 'Settings sections' });
+    expect(trigger.textContent).toContain('Members');
   });
 });
 

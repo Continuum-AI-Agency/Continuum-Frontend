@@ -27,7 +27,6 @@ const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const SECTIONS = [
   'general',
   'members',
-  'projects',
   'brand-intelligence',
   'skills',
   'prompts',
@@ -41,7 +40,7 @@ const SECTIONS = [
   'notifications',
 ] as const;
 // Split by section, seed 7, drawn once: a patch has to help sections the climb never looked at.
-const TEST_SECTIONS = new Set(['projects', 'skills', 'billing', 'connections']);
+const TEST_SECTIONS = new Set(['members', 'skills', 'billing', 'connections']);
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },

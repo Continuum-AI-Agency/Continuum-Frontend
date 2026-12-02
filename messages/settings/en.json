@@ -816,7 +816,7 @@
   "m_fcf432b361": "The Slack and Microsoft Teams accounts where you personally get Goal questions, and which one gets them for this brand. The brand's own Slack channels are under Integrations.",
   "m_fc3d3059eb": "Your optimizer alerts",
   "m_5723bb19c6": "Whether Continuum messages you in Slack when it moves this brand's ad set budgets, and where. Only you get these.",
-  "m_8f5e8efc6c": "Connected apps",
+  "m_8f5e8efc6c": "AI apps",
   "m_6b83e2ea1c": " connectors (like Claude) you have authorized with your Continuum login. Revoke any you no longer use.",
   "m_f12eb2ef76": "MCP activity",
   "m_25eb052cce": "Every tool call made through your connected",
@@ -1178,7 +1178,7 @@
   "searchKeywordsProjects": "campaigns, project lead, brief",
   "searchKeywordsProfile": "name, avatar, photo, display name",
   "integrationsViewerReadOnly": "Viewers see the brand's accounts. An owner, admin or operator assigns them.",
-  "sharingTitle": "Remove a connection",
+  "sharingTitle": "Disconnect an account",
   "sharingDescription": "Each connection on your account and the brands it reaches. Removing one takes it from every brand at once.",
   "searchKeywordsSharing": "reach, which brands, remove connection, disconnect",
   "grantsShareWithBrand": "Share with this brand",
@@ -1202,5 +1202,7 @@
   "autoRefillOnToastCap": "Use past your credits bills to your card, up to {cap} a month.",
   "driveCardDescription": "Brand storage on your computer, with its app tokens and command-line tool.",
   "searchKeywordsDrive": "drive, storage, files, mount, app token, CLI, command line",
-  "searchKeywordsApps": "MCP, Claude, ChatGPT, AI apps, connectors, authorized apps"
+  "searchKeywordsApps": "MCP, Claude, ChatGPT, AI apps, connectors, authorized apps",
+  "savesOnBlur": "Saves when you press Enter or leave the field.",
+  "projectsEmptyViewer": "No projects yet. An owner, admin or operator can create one."
 }

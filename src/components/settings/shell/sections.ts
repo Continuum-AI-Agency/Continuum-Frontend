@@ -1,7 +1,6 @@
 import {
   Building2,
   CreditCard,
-  FolderKanban,
   IdCard,
   Library,
   Link2,
@@ -21,7 +20,8 @@ export type SectionDef = {
 
 // General leads as the landing page; the rest follow 90 days of prod changes (2026-12-01):
 // documents and design systems ~900, accounts ~400, members ~320, billing ~280, then the rare
-// skills and projects. Activation, a one-time setup checklist, is a folded card on General.
+// skills. Activation, a one-time setup checklist, is a folded card on General; Projects (9 created
+// in 90 days) is a folded card on Members, beside the people who lead them.
 export const BRAND_SECTIONS = [
   { key: 'general', label: 'General', icon: IdCard, scope: 'brand' },
   { key: 'brand-intelligence', label: 'Documents & Brand Kit', icon: Library, scope: 'brand' },
@@ -29,7 +29,6 @@ export const BRAND_SECTIONS = [
   { key: 'members', label: 'Members', icon: Users, scope: 'brand' },
   { key: 'billing', label: 'Billing', icon: CreditCard, scope: 'brand' },
   { key: 'skills', label: 'Skills', icon: Sparkles, scope: 'brand' },
-  { key: 'projects', label: 'Projects', icon: FolderKanban, scope: 'brand' },
 ] as const satisfies readonly SectionDef[];
 
 export const ACCOUNT_SECTIONS = [
@@ -41,7 +40,6 @@ export const ACCOUNT_SECTIONS = [
 export const ALL_SECTION_KEYS = [
   'general',
   'members',
-  'projects',
   'brand-intelligence',
   'skills',
   'integrations',
@@ -69,6 +67,7 @@ const MERGED_SECTIONS = {
   drive: 'connections',
   notifications: 'profile',
   activation: 'general',
+  projects: 'members',
 } as const satisfies Record<string, SectionKey>;
 
 export function resolveSection(value: string | string[] | undefined | null): SectionKey {
@@ -82,7 +81,6 @@ export function resolveSection(value: string | string[] | undefined | null): Sec
 export const sectionMessageKeys = {
   general: 'sectionGeneral',
   members: 'sectionMembers',
-  projects: 'sectionProjects',
   'brand-intelligence': 'sectionBrandIntelligence',
   skills: 'sectionSkills',
   integrations: 'sectionIntegrations',

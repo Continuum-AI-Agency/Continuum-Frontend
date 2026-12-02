@@ -29,6 +29,12 @@ mock.module('@/hooks/useCurrentUserAvatar', () => ({
 const { ProjectsSettingsSection } = await import('./ProjectsSettingsSection');
 
 describe('ProjectsSettingsSection', () => {
+  it('does not tell a viewer to create a project', () => {
+    projects = [];
+    render(<ProjectsSettingsSection brandId="brand-a" canEdit={false} />);
+    expect(screen.getByText(/An owner, admin or operator can create one/)).toBeTruthy();
+  });
+
   it('offers Restore, not Archive, on an archived project', () => {
     projects = [project('00000000-0000-4000-8000-000000000001', 'Spring', 'archived')];
     render(<ProjectsSettingsSection brandId="brand-a" canEdit />);
