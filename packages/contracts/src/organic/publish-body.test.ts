@@ -365,11 +365,13 @@ describe('mixed carousel selections', () => {
 });
 
 describe('tiktokCommercialDisclosureText', () => {
-  it('says nothing when both disclosures are off', () => {
-    expect(
-      tiktokCommercialDisclosureText({ brandOrganic: false, brandedContent: false }),
-    ).toBeNull();
-    expect(tiktokCommercialDisclosureText(undefined)).toBeNull();
+  // TikTok requires the Music Usage Confirmation before the post button on every post.
+  it('states the Music Usage Confirmation alone when both disclosures are off', () => {
+    const declaration = "By posting, you agree to TikTok's Music Usage Confirmation.";
+    expect(tiktokCommercialDisclosureText({ brandOrganic: false, brandedContent: false })).toBe(
+      declaration,
+    );
+    expect(tiktokCommercialDisclosureText(undefined)).toBe(declaration);
   });
 
   it("names TikTok's label and policy for each disclosure", () => {

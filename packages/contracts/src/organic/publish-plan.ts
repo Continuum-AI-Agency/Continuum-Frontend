@@ -1116,9 +1116,10 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     });
     notices.push({
       code: 'platform_defaults',
-      message: disclosure
-        ? `Posts to TikTok publicly. ${disclosure}`
-        : 'Posts to TikTok publicly, not marked as branded content',
+      message:
+        tiktok.isBrandOrganic || tiktok.isBrandedContent
+          ? `Posts to TikTok publicly. ${disclosure}`
+          : `Posts to TikTok publicly, not marked as branded content. ${disclosure}`,
       target: 'options',
     });
   }

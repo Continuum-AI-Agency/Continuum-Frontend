@@ -38,16 +38,21 @@ export const commercialContentSchema = z
   .strict();
 export type CommercialContent = z.infer<typeof commercialContentSchema>;
 
-/** The sentence TikTok requires beside the post button when either disclosure is on. */
+/**
+ * TikTok's required wording before the post button (Content Sharing Guidelines, sections 3 and 4):
+ * the label a disclosure adds, then the policies posting agrees to. Every TikTok post carries the
+ * Music Usage Confirmation, disclosed or not; Paid partnership adds the Branded Content Policy.
+ */
 export function tiktokCommercialDisclosureText(
   content: CommercialContent | null | undefined,
-): string | null {
-  if (!content || (!content.brandOrganic && !content.brandedContent)) return null;
-  const label = content.brandedContent ? 'Paid partnership' : 'Promotional content';
-  const policy = content.brandedContent
+): string {
+  const branded = content?.brandedContent === true;
+  const label = branded ? 'Paid partnership' : content?.brandOrganic ? 'Promotional content' : null;
+  const policy = branded
     ? "TikTok's Branded Content Policy and Music Usage Confirmation"
     : "TikTok's Music Usage Confirmation";
-  return `Your post will be labeled "${label}". By posting, you agree to ${policy}.`;
+  const agreement = `By posting, you agree to ${policy}.`;
+  return label ? `Your post will be labeled "${label}". ${agreement}` : agreement;
 }
 
 export const publishOptionsSchema = z

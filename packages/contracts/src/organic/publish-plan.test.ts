@@ -742,7 +742,7 @@ describe('resolvePublishPlan — options', () => {
       const p = plan(reelDraft(), 'tiktok');
       expect(p.options.tiktok).toMatchObject({ isBrandOrganic: false, isBrandedContent: false });
       expect(p.notices.map((n) => n.message)).toContain(
-        'Posts to TikTok publicly, not marked as branded content',
+        "Posts to TikTok publicly, not marked as branded content. By posting, you agree to TikTok's Music Usage Confirmation.",
       );
     });
 

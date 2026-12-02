@@ -1565,6 +1565,8 @@
   "tiktokCommercialContentDescription": "Turn on if this post promotes a brand, product or service.",
   "tiktokBrandOrganic": "Promotes your own brand",
   "tiktokBrandedContent": "Paid partnership",
-  "tiktokDisclosurePromotional": "Your post will be labeled \"Promotional content\". By posting, you agree to TikTok's Music Usage Confirmation.",
-  "tiktokDisclosurePaidPartnership": "Your post will be labeled \"Paid partnership\". By posting, you agree to TikTok's Branded Content Policy and Music Usage Confirmation."
+  "tiktokDisclosurePromotional": "Your post will be labeled \"Promotional content\".",
+  "tiktokDisclosurePaidPartnership": "Your post will be labeled \"Paid partnership\".",
+  "tiktokDeclarationMusic": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
+  "tiktokDeclarationBranded": "By posting, you agree to TikTok's <policy>Branded Content Policy</policy> and <music>Music Usage Confirmation</music>."
 }

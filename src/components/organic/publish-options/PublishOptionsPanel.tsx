@@ -362,6 +362,37 @@ function CommercialContentToggles({
   );
 }
 
+const TIKTOK_MUSIC_USAGE_URL =
+  'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
+const TIKTOK_BRANDED_CONTENT_URL = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
+
+/**
+ * TikTok's required consent line before the post button, on every TikTok post: the Music Usage
+ * Confirmation, plus the Branded Content Policy once the post is a Paid partnership.
+ */
+export function TikTokPostingDeclaration({
+  commercialContent,
+}: {
+  commercialContent: CommercialContent | undefined;
+}) {
+  const uiText = useTranslations('organic');
+  const link = (href: string) => (chunks: React.ReactNode) => (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      {chunks}
+    </a>
+  );
+  return (
+    <p data-tiktok-declaration="" className="text-xs text-muted-foreground">
+      {commercialContent?.brandedContent
+        ? uiText.rich('tiktokDeclarationBranded', {
+            policy: link(TIKTOK_BRANDED_CONTENT_URL),
+            music: link(TIKTOK_MUSIC_USAGE_URL),
+          })
+        : uiText.rich('tiktokDeclarationMusic', { music: link(TIKTOK_MUSIC_USAGE_URL) })}
+    </p>
+  );
+}
+
 function CoverPicker({
   draft,
   saved,

@@ -1565,6 +1565,8 @@
   "tiktokCommercialContentDescription": "Ative se esta publicação promove uma marca, um produto ou um serviço.",
   "tiktokBrandOrganic": "Promove sua própria marca",
   "tiktokBrandedContent": "Parceria paga",
-  "tiktokDisclosurePromotional": "Sua publicação será rotulada como \"Conteúdo promocional\". Ao publicar, você concorda com a Confirmação de uso de música do TikTok.",
-  "tiktokDisclosurePaidPartnership": "Sua publicação será rotulada como \"Parceria paga\". Ao publicar, você concorda com a Política de conteúdo de marca e a Confirmação de uso de música do TikTok."
+  "tiktokDisclosurePromotional": "Sua publicação será rotulada como \"Conteúdo promocional\".",
+  "tiktokDisclosurePaidPartnership": "Sua publicação será rotulada como \"Parceria paga\".",
+  "tiktokDeclarationMusic": "Ao publicar, você concorda com a <music>Confirmação de uso de música</music> do TikTok.",
+  "tiktokDeclarationBranded": "Ao publicar, você concorda com a <policy>Política de conteúdo de marca</policy> e a <music>Confirmação de uso de música</music> do TikTok."
 }
