@@ -20,6 +20,7 @@ import {
 } from '../media/instagram-caption';
 import {
   matchPublishFormat,
+  normalizeFormatSpelling,
   type PublishOptions,
   savedPublishOptions,
   unsupportedPublishOptions,
@@ -326,6 +327,8 @@ export const publishPlanSchema = z.object({
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
   unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed'])),
+  /** The draft's format spelling when it names no format we know. It blocks: never a silent feed post. */
+  unresolvedFormat: z.string().nullable().optional(),
 });
 export type PublishPlan = z.infer<typeof publishPlanSchema>;
 
@@ -882,24 +885,37 @@ export function resolvePublishPlanAccount(
   return { ...described, status: 'resolved', message: null };
 }
 
+/** The generator's placeholder when it degraded the format; it names nothing, so it blocks nothing. */
+const NEUTRAL_FORMAT_SPELLINGS = new Set(['', 'text']);
+
 function resolveFormat(formats: ReadonlyArray<string | null | undefined>): {
   format: PublishFormat;
   isHyperframe: boolean;
+  unresolved: string | null;
 } {
   for (const candidate of formats) {
     const format = matchPublishFormat(candidate);
     if (format) {
-      return { format, isHyperframe: (candidate ?? '').toLowerCase().includes('hyperframe') };
+      return {
+        format,
+        isHyperframe: (candidate ?? '').toLowerCase().includes('hyperframe'),
+        unresolved: null,
+      };
     }
   }
-  return { format: 'POST', isHyperframe: false };
+  // A spelling that names no format we know ("estado", a typo) could be a story: refuse it
+  // rather than send it to the feed. A draft that names nothing at all stays a post.
+  const unresolved = formats.find(
+    (candidate) => !NEUTRAL_FORMAT_SPELLINGS.has(normalizeFormatSpelling(candidate)),
+  );
+  return { format: 'POST', isHyperframe: false, unresolved: unresolved?.trim() ?? null };
 }
 
 /** Exactly what `input.platform` will receive for `input.draft`. Pure. */
 export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const { draft, platform } = input;
   const capability = PLATFORM_CAPABILITIES[platform];
-  const { format, isHyperframe } = resolveFormat(draft.formats);
+  const { format, isHyperframe, unresolved } = resolveFormat(draft.formats);
   const notices: PublishPlanNotice[] = [];
   const ms = draft.mediaSuggestion;
   const ctx: MediaContext = {
@@ -1150,6 +1166,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     },
     notices,
     unsupportedOptions,
+    unresolvedFormat: unresolved,
   };
 }
 
@@ -1174,6 +1191,14 @@ function unclampedCaptionLength(caption: PublishPlan['caption']): number {
 export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
   const blockers: PublishPlanIssue[] = [];
   const platform = label(plan.platform);
+
+  if (plan.unresolvedFormat) {
+    blockers.push({
+      reason: 'unsupported_format',
+      message: `"${plan.unresolvedFormat}" is not a format we can publish. Pick Story, Reel, Carousel or Post, then publish`,
+      fix: 'format',
+    });
+  }
 
   if (!supportsFormat(plan.platform, plan.format)) {
     blockers.push({

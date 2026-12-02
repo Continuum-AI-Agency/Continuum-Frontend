@@ -726,13 +726,15 @@ function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
 }
 
 function toPublishFormat(format: string): PostFormatOption {
-  const f = format.toLowerCase();
-  // Legacy 'hyperframe' drafts display as Reel — HyperFrames is a production
-  // method whose rendered MP4 publishes as a reel, not a selectable post type.
-  if (f === 'hyperframe' || f === 'reel' || f === 'video') return 'Reel';
-  if (f === 'carousel') return 'Carousel';
-  if (f === 'story') return 'Story';
-  return 'Post';
+  // Legacy 'hyperframe' drafts display as Reel: the publisher sends their MP4 as a reel.
+  const resolved = resolvePublishFormat(format);
+  return resolved === 'REEL'
+    ? 'Reel'
+    : resolved === 'CAROUSEL'
+      ? 'Carousel'
+      : resolved === 'STORY'
+        ? 'Story'
+        : 'Post';
 }
 
 function HashtagInput({ onAdd }: { onAdd: (tag: string) => void }) {

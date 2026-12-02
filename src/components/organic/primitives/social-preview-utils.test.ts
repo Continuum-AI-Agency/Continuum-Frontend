@@ -128,6 +128,11 @@ describe('previewFormat', () => {
     expect(previewFormat('Hyperframe')).toBe('reel');
     expect(previewFormat('Instagram stories')).toBe('story');
   });
+
+  it('previews a Spanish "historia" and a "story video" as a story, as the publisher sends them', () => {
+    expect(previewFormat('Historia')).toBe('story');
+    expect(previewFormat('story video')).toBe('story');
+  });
 });
 
 describe('loadedMediaSize', () => {

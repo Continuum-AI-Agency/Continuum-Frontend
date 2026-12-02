@@ -144,6 +144,24 @@ describe('resolvePublishPlan — format walk', () => {
     expect(plan(draft({ formats: [] })).format).toBe('POST');
     expect(plan(draft({ formats: ['hyperframe'] })).format).toBe('REEL');
   });
+
+  it('plans a Spanish "historia" as a story, and a "story video" as a story, not a reel', () => {
+    expect(plan(draft({ formats: ['Historia'] })).verb).toBe('story');
+    expect(plan(draft({ formats: ['story video'] })).verb).toBe('story');
+  });
+
+  it('blocks a spelling that names no format instead of sending it to the feed', () => {
+    const p = plan(draft({ formats: ['Text', 'estado'] }));
+    expect(p.unresolvedFormat).toBe('estado');
+    const blocker = checkPublishability(p).blockers.find((b) => b.fix === 'format');
+    expect(blocker?.message).toContain('"estado" is not a format we can publish');
+  });
+
+  it('keeps a draft that names no format at all a post, unblocked by format', () => {
+    const p = plan(draft({ formats: ['Text', null, ''] }));
+    expect(p.unresolvedFormat).toBeNull();
+    expect(checkPublishability(p).blockers.filter((b) => b.fix === 'format')).toEqual([]);
+  });
 });
 
 describe('resolvePublishPlan — carousel', () => {
@@ -717,6 +735,33 @@ describe('resolvePublishPlan — cover', () => {
 
 describe('resolvePublishPlan — options', () => {
   const video = asset('clip.mp4', { kind: 'video' });
+
+  it('defaults to the feed and preserves a saved Reels-only choice for scheduled publishing', () => {
+    const reel = draft({ formats: ['reel'], publishingAssets: [video] });
+    expect(plan(reel).options.shareToFeed).toBe(true);
+    const saved = { ...reel, savedPublishOptions: { instagram: { shareToFeed: false } } };
+    expect(plan(saved).options.shareToFeed).toBe(false);
+    expect(
+      plan(saved, 'instagram', { publishOptions: { shareToFeed: true } }).options.shareToFeed,
+    ).toBe(true);
+    expect(plan(reel, 'facebook').options.shareToFeed).toBeNull();
+  });
+
+  it('refuses feed placement on another platform or format', () => {
+    for (const p of [
+      plan(draft({ formats: ['post'], publishingAssets: images(1) }), 'instagram', {
+        publishOptions: { shareToFeed: false },
+      }),
+      plan(draft({ formats: ['reel'], publishingAssets: [video] }), 'tiktok', {
+        publishOptions: { shareToFeed: false },
+      }),
+    ]) {
+      expect(p.unsupportedOptions).toEqual(['shareToFeed']);
+      expect(checkPublishability(p).blockers).toContainEqual(
+        expect.objectContaining({ reason: 'unsupported_format', fix: 'options' }),
+      );
+    }
+  });
 
   it('fills the YouTube defaults with the first caption line as the title', () => {
     const p = plan(
