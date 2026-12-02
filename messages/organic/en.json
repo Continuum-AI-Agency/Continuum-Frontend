@@ -1560,5 +1560,19 @@
   "linkedin_personal_profile": "{name} — personal profile",
   "plannerTimezoneChange": "Change the brand’s time zone in Settings",
   "postDeletedTitle": "This post was deleted",
-  "draftDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule."
+  "draftDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule.",
+  "publishFailureMetaPermissionReason": "Instagram permission missing",
+  "publishFailureMetaPermissionNext": "Reconnect with Facebook and accept all permissions.",
+  "publishFailureTokenExpiredReason": "Connection expired",
+  "publishFailureTokenExpiredNext": "Reconnect the account, then publish again.",
+  "publishFailureTiktokFormatReason": "TikTok rejected the file format",
+  "publishFailureTiktokFormatNext": "Check the post on TikTok before retrying (it may have published).",
+  "publishFailureLinkedinAdsOnlyReason": "This LinkedIn connection is Ads-only",
+  "publishFailureLinkedinAdsOnlyNext": "Connect LinkedIn from the organic side with a Page Super admin.",
+  "publishFailureUnknownReason": "The platform refused this post",
+  "publishFailureUnknownNext": "Contact support if it keeps failing.",
+  "publishFailureActionReconnectFacebook": "Reconnect with Facebook",
+  "publishFailureActionReconnect": "Reconnect",
+  "publishFailureActionIntegrations": "Open Integrations",
+  "publishFailureActionSupport": "Contact support"
 }

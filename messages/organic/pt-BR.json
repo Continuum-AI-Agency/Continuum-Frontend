@@ -1560,5 +1560,19 @@
   "linkedin_personal_profile": "{name} — perfil pessoal",
   "plannerTimezoneChange": "Altere o fuso horário da marca nas Configurações",
   "postDeletedTitle": "Esta publicação foi excluída",
-  "draftDeletedDescription": "{platform}: a publicação não existe mais, então não será publicada. Atualize o planejador para ver a programação atual."
+  "draftDeletedDescription": "{platform}: a publicação não existe mais, então não será publicada. Atualize o planejador para ver a programação atual.",
+  "publishFailureMetaPermissionReason": "Falta a permissão do Instagram",
+  "publishFailureMetaPermissionNext": "Reconecte com o Facebook e aceite todas as permissões.",
+  "publishFailureTokenExpiredReason": "A conexão expirou",
+  "publishFailureTokenExpiredNext": "Reconecte a conta e publique novamente.",
+  "publishFailureTiktokFormatReason": "O TikTok recusou o formato do arquivo",
+  "publishFailureTiktokFormatNext": "Confira a publicação no TikTok antes de tentar de novo (ela pode ter sido publicada).",
+  "publishFailureLinkedinAdsOnlyReason": "Esta conexão do LinkedIn é só de anúncios",
+  "publishFailureLinkedinAdsOnlyNext": "Conecte o LinkedIn pelo lado orgânico com um Superadministrador da página.",
+  "publishFailureUnknownReason": "A plataforma recusou esta publicação",
+  "publishFailureUnknownNext": "Fale com o suporte se continuar falhando.",
+  "publishFailureActionReconnectFacebook": "Reconectar com o Facebook",
+  "publishFailureActionReconnect": "Reconectar",
+  "publishFailureActionIntegrations": "Abrir Integrações",
+  "publishFailureActionSupport": "Falar com o suporte"
 }
