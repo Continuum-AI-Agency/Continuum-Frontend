@@ -443,14 +443,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           <McpActivityTable />
         </SettingsSection>
-        <SettingsSection
-          collapsible
-          id="drive"
-          title={tUi('sectionDrive')}
-          description={tUi('driveCardDescription')}
-        >
-          <DriveSettings email={userEmail} />
-        </SettingsSection>
+        <DriveSettings email={userEmail} />
       </>
     );
   } else {
