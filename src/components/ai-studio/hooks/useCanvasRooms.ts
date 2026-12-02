@@ -42,6 +42,9 @@ export const canvasRoomsQueryKey = (brandProfileId: string) =>
 /** Module-level so an unloaded brand's rooms keep one identity across renders. */
 const NO_ROOMS: CanvasRoom[] = [];
 
+/** Mirrors the cap in `brand_profiles.create_canvas_workspace`; the server is the authority. */
+const MAX_GENERAL_WORKSPACES = 10;
+
 /**
  * The brand's canvas workspaces.
  *
@@ -152,8 +155,8 @@ export function useCanvasRooms(brandProfileId: string) {
 
   const createRoom = async (name: string) => {
     const generalRooms = rooms.filter((room) => room.kind !== 'planner');
-    if (generalRooms.length >= 3) {
-      toast.error(translateUi('maximum_3_workspaces_allowed_dc6830b4'));
+    if (generalRooms.length >= MAX_GENERAL_WORKSPACES) {
+      toast.error(translateUi('maximum_10_workspaces_allowed_0c760f80'));
       return null;
     }
 
