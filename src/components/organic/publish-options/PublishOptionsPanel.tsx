@@ -4,11 +4,12 @@ import { useLocale, useTranslations } from 'next-intl';
 
 // The planner's Publish tab: what one destination platform does with this post beyond the
 // caption — the account's first comment, the video cover, Instagram Reel placement, and TikTok's
-// AI-generated label.
+// AI-generated label and commercial content disclosure.
 // Every control is gated by PLATFORM_CAPABILITIES, the same table the publisher refuses on,
 // so the UI never offers an option the publish would reject.
 
 import {
+  type CommercialContent,
   PLATFORM_CAPABILITIES,
   type PublishFormat,
   type PublishOptions,
@@ -208,6 +209,14 @@ export function PublishOptionsPanel({
           }
         />
       ) : null}
+
+      {platform === 'tiktok' ? (
+        <CommercialContentToggles
+          value={saved.commercialContent}
+          disabled={disabled}
+          onChange={(commercialContent) => save({ ...saved, commercialContent }, 'discrete')}
+        />
+      ) : null}
     </div>
   );
 }
@@ -299,6 +308,56 @@ function AiLabelToggle({
           onCheckedChange={onCheckedChange}
         />
       </div>
+    </Section>
+  );
+}
+
+/**
+ * TikTok's commercial content disclosure. Both off stores no key, so the brand default (or off)
+ * applies; either on shows the label TikTok will put on the post.
+ */
+function CommercialContentToggles({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: CommercialContent | undefined;
+  disabled?: boolean;
+  onChange: (next: CommercialContent | undefined) => void;
+}) {
+  const uiText = useTranslations('organic');
+  const current = value ?? { brandOrganic: false, brandedContent: false };
+  const set = (patch: Partial<CommercialContent>) => {
+    const next = { ...current, ...patch };
+    onChange(next.brandOrganic || next.brandedContent ? next : undefined);
+  };
+  const toggles = [
+    ['brandOrganic', uiText('tiktokBrandOrganic')],
+    ['brandedContent', uiText('tiktokBrandedContent')],
+  ] as const;
+  return (
+    <Section title={uiText('tiktokCommercialContent')}>
+      <p className="text-xs text-muted-foreground">
+        {uiText('tiktokCommercialContentDescription')}
+      </p>
+      {toggles.map(([key, name]) => (
+        <div key={key} className="flex items-center justify-between gap-3">
+          <span className="text-xs text-foreground">{name}</span>
+          <Switch
+            aria-label={name}
+            checked={current[key]}
+            disabled={disabled}
+            onCheckedChange={(checked) => set({ [key]: checked })}
+          />
+        </div>
+      ))}
+      {current.brandOrganic || current.brandedContent ? (
+        <p role="note" className="rounded-md bg-muted px-2.5 py-2 text-xs text-foreground">
+          {current.brandedContent
+            ? uiText('tiktokDisclosurePaidPartnership')
+            : uiText('tiktokDisclosurePromotional')}
+        </p>
+      ) : null}
     </Section>
   );
 }

@@ -354,6 +354,77 @@ describe('PublishOptionsPanel', () => {
     expect(screen.queryByRole('switch', { name: 'AI-generated content' })).toBeNull();
   });
 
+  it('offers TikTok commercial content toggles off by default, and nowhere else', () => {
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={mock()}
+      />,
+    );
+    for (const name of ['Promotes your own brand', 'Paid partnership']) {
+      expect(screen.getByRole('switch', { name }).getAttribute('aria-checked')).toBe('false');
+    }
+    expect(screen.queryByRole('note')).toBeNull();
+    cleanup();
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft()}
+        platform="instagram"
+        format="POST"
+        onChange={mock()}
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: 'Paid partnership' })).toBeNull();
+  });
+
+  it('saves a commercial content toggle into the TikTok block', () => {
+    const onChange = mock();
+    render(
+      <PublishOptionsPanel
+        publishOptions={{ tiktok: { aiGenerated: true } }}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Promotes your own brand' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      {
+        tiktok: {
+          aiGenerated: true,
+          commercialContent: { brandOrganic: true, brandedContent: false },
+        },
+      },
+      'discrete',
+    );
+  });
+
+  it("shows TikTok's disclosure when a toggle is on, and clears the key when both go off", () => {
+    const onChange = mock();
+    render(
+      <PublishOptionsPanel
+        publishOptions={{
+          tiktok: { commercialContent: { brandOrganic: false, brandedContent: true } },
+        }}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByRole('note').textContent).toContain('labeled "Paid partnership"');
+    fireEvent.click(screen.getByRole('switch', { name: 'Paid partnership' }));
+    expect(onChange).toHaveBeenCalledWith({}, 'discrete');
+  });
+
   it('saves an Instagram reel as a MANUAL trial, and offers a trial nowhere else', () => {
     const onChange = mock();
     render(

@@ -6,6 +6,7 @@ import {
   type PublishableDraft,
   resolvePublishFormat,
   savedPublishOptions,
+  tiktokCommercialDisclosureText,
   unsupportedPublishOptions,
 } from './publish-body';
 
@@ -360,5 +361,23 @@ describe('mixed carousel selections', () => {
       { imageUrl: 'https://cdn.example/one.jpg' },
       { videoUrl: 'https://cdn.example/two.mp4' },
     ]);
+  });
+});
+
+describe('tiktokCommercialDisclosureText', () => {
+  it('says nothing when both disclosures are off', () => {
+    expect(
+      tiktokCommercialDisclosureText({ brandOrganic: false, brandedContent: false }),
+    ).toBeNull();
+    expect(tiktokCommercialDisclosureText(undefined)).toBeNull();
+  });
+
+  it("names TikTok's label and policy for each disclosure", () => {
+    expect(tiktokCommercialDisclosureText({ brandOrganic: true, brandedContent: false })).toBe(
+      'Your post will be labeled "Promotional content". By posting, you agree to TikTok\'s Music Usage Confirmation.',
+    );
+    expect(tiktokCommercialDisclosureText({ brandOrganic: true, brandedContent: true })).toContain(
+      'Branded Content Policy',
+    );
   });
 });

@@ -1560,5 +1560,11 @@
   "linkedin_personal_profile": "{name} — perfil pessoal",
   "plannerTimezoneChange": "Altere o fuso horário da marca nas Configurações",
   "postDeletedTitle": "Esta publicação foi excluída",
-  "draftDeletedDescription": "{platform}: a publicação não existe mais, então não será publicada. Atualize o planejador para ver a programação atual."
+  "draftDeletedDescription": "{platform}: a publicação não existe mais, então não será publicada. Atualize o planejador para ver a programação atual.",
+  "tiktokCommercialContent": "Conteúdo comercial",
+  "tiktokCommercialContentDescription": "Ative se esta publicação promove uma marca, um produto ou um serviço.",
+  "tiktokBrandOrganic": "Promove sua própria marca",
+  "tiktokBrandedContent": "Parceria paga",
+  "tiktokDisclosurePromotional": "Sua publicação será rotulada como \"Conteúdo promocional\". Ao publicar, você concorda com a Confirmação de uso de música do TikTok.",
+  "tiktokDisclosurePaidPartnership": "Sua publicação será rotulada como \"Parceria paga\". Ao publicar, você concorda com a Política de conteúdo de marca e a Confirmação de uso de música do TikTok."
 }

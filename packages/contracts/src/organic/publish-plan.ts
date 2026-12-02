@@ -19,9 +19,11 @@ import {
   type HashtagTiers,
 } from '../media/instagram-caption';
 import {
+  type CommercialContent,
   matchPublishFormat,
   type PublishOptions,
   savedPublishOptions,
+  tiktokCommercialDisclosureText,
   unsupportedPublishOptions,
 } from './publish-body';
 import {
@@ -195,6 +197,8 @@ export interface PublishPlanInput {
   mediaGenerated: boolean | null;
   /** Backend inline path only. */
   requestMedia?: PublishPlanRequestMedia | null;
+  /** The brand's TikTok disclosure default, used when the post sets none. Absent = off. */
+  brandCommercialContent?: CommercialContent | null;
 }
 
 // ── Output ────────────────────────────────────────────────────────────────────
@@ -317,8 +321,8 @@ export const publishPlanSchema = z.object({
          * restricts posts at the widest level it permits (`resolvePrivacyLevel`).
          */
         privacyLevel: z.literal('PUBLIC_TO_EVERYONE').nullable(),
-        isBrandOrganic: z.literal(false),
-        isBrandedContent: z.literal(false),
+        isBrandOrganic: z.boolean(),
+        isBrandedContent: z.boolean(),
       })
       .nullable(),
   }),
@@ -1088,12 +1092,14 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
           selfDeclaredMadeForKids: false as const,
         }
       : null;
+  // The post's own choice, else the brand's default; both off unless someone turned one on.
+  const commercial = options?.commercialContent ?? input.brandCommercialContent ?? null;
   const tiktok =
     platform === 'tiktok'
       ? {
           privacyLevel: isReel ? null : ('PUBLIC_TO_EVERYONE' as const),
-          isBrandOrganic: false as const,
-          isBrandedContent: false as const,
+          isBrandOrganic: commercial?.brandOrganic ?? false,
+          isBrandedContent: commercial?.brandedContent ?? false,
         }
       : null;
   if (youtube) {
@@ -1104,9 +1110,15 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     });
   }
   if (tiktok) {
+    const disclosure = tiktokCommercialDisclosureText({
+      brandOrganic: tiktok.isBrandOrganic,
+      brandedContent: tiktok.isBrandedContent,
+    });
     notices.push({
       code: 'platform_defaults',
-      message: 'Posts to TikTok publicly, not marked as branded content',
+      message: disclosure
+        ? `Posts to TikTok publicly. ${disclosure}`
+        : 'Posts to TikTok publicly, not marked as branded content',
       target: 'options',
     });
   }
