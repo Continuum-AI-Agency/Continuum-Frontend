@@ -24,7 +24,7 @@ export async function fetchLibrarySavedViews(
     .select('id, brand_id, name, query, is_shared, created_by, created_at, updated_at')
     .eq('brand_id', brandId)
     .order('name', { ascending: true });
-  if (error) throw new Error(`Library saved views failed: ${error.message}`);
+  if (error) throw new Error(`Library saved views failed: ${error.message}`, { cause: error });
 
   return ((data ?? []) as unknown as SavedViewRow[]).flatMap((row) => {
     const parsed = librarySavedViewSchema.safeParse({
