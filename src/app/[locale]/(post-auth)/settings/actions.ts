@@ -5,8 +5,8 @@ import { redirect } from 'next/navigation';
 import { getClaimsIdentity } from '@/lib/auth/claims';
 import { isValidTimezone } from '@/lib/automations/schedule';
 import { AD_NAMING_SCHEMAS_TABLE } from '@/lib/brands/adNaming';
-import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
 import { isContentLanguage } from '@/lib/brands/contentLanguages';
+import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
 import { tags } from '@/lib/cache/tags';
 import type { BrandRole } from '@/lib/onboarding/state';
 import { getPostHogClient } from '@/lib/posthog-server';
@@ -243,9 +243,11 @@ export async function createMagicLinkAction(
   role: BrandRole,
   forceResend = false,
 ): Promise<{
-  link: string;
+  /** Null when the email already belongs to a member: nothing was created or sent. */
+  link: string | null;
   inviteId: string | null;
   emailSent: boolean;
+  alreadyMember?: boolean;
   warning?: string;
   info?: string;
   code?: string;
@@ -263,9 +265,10 @@ export async function createMagicLinkAction(
   } = await supabase.auth.getSession();
 
   const { data, error } = await supabase.functions.invoke<{
-    link: string;
+    link: string | null;
     inviteId: string | null;
     emailSent: boolean;
+    alreadyMember?: boolean;
     warning?: string;
     info?: string;
     code?: string;
@@ -283,6 +286,11 @@ export async function createMagicLinkAction(
       ? { Authorization: `Bearer ${session.access_token}` }
       : undefined,
   });
+
+  // The edge function answers 200 for an email that is already a member: the caller's goal holds.
+  if (!error && data?.alreadyMember) {
+    return { link: null, inviteId: null, emailSent: false, alreadyMember: true };
+  }
 
   if (error || !data?.link) {
     const message = await getFunctionsInvokeErrorMessage(error);

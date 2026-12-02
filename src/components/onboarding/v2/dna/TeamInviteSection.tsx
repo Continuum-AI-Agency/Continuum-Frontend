@@ -94,6 +94,11 @@ export function TeamInviteSection() {
     setSubmitting(true);
     try {
       const result = await createMagicLinkAction(brandId, trimmed, role);
+      if (result.alreadyMember) {
+        show({ title: tUi('alreadyMemberTitle', { email: trimmed }), variant: 'success' });
+        setEmail('');
+        return;
+      }
       trackOnboardingEvent('onboarding_member_invited', {
         role,
         email_sent: result.emailSent,
@@ -105,7 +110,7 @@ export function TeamInviteSection() {
           id: result.inviteId,
           email: trimmed,
           role,
-          token: result.link.split('/').pop() ?? result.inviteId,
+          token: result.link?.split('/').pop() ?? result.inviteId,
           createdAt: new Date().toISOString(),
           expiresAt: null,
         };
