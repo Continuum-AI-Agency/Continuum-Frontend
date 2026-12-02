@@ -122,19 +122,19 @@ export const SETTINGS_SEARCH_ENTRIES = [
   // The interface language picker on Profile, apart from the brand's content language.
   { section: 'profile', labelKey: 'uiLanguageLabel', keywordsKey: 'searchKeywordsUiLanguage' },
   {
-    section: 'connections',
+    section: 'integrations',
     labelKey: 'm_0e0a6ba495',
     descriptionKey: 'm_f385058e96',
     keywordsKey: 'searchKeywordsConnections',
   },
   {
-    section: 'connections',
+    section: 'integrations',
     labelKey: 'sharingTitle',
     descriptionKey: 'sharingDescription',
     keywordsKey: 'searchKeywordsSharing',
   },
   { section: 'integrations', labelKey: 'm_6c017c7903', descriptionKey: 'm_fcf432b361' },
-  { section: 'connections', labelKey: 'm_8f5e8efc6c' },
+  { section: 'connections', labelKey: 'm_8f5e8efc6c', keywordsKey: 'searchKeywordsApps' },
   { section: 'connections', labelKey: 'm_f12eb2ef76' },
   { section: 'brands', labelKey: 'm_4d9e35c63c', descriptionKey: 'm_03080d6fe4' },
   {

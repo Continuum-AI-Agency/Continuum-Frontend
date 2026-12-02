@@ -304,6 +304,13 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       </>
     );
   } else if (initialSection === 'integrations') {
+    const userIntegrationSummary = user
+      ? await fetchUserIntegrationSummary(user.id)
+      : createEmptyUserIntegrationSummary();
+    const reconnectPrompts = user
+      ? await fetchProviderReconnectPrompts(user.id, userIntegrationSummary)
+      : [];
+    const figmaAccounts = user ? await fetchFigmaAccountNames(user.id) : [];
     const repo = createBrandProfileRepository();
     const [integrationSummary, members, adNamingSchema] = await Promise.all([
       fetchBrandIntegrationSummary(activeBrandId),
@@ -335,6 +342,18 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('m_ed20ee5ffe')} description={tUi('m_3df65c88be')}>
           <BrandGrantsSection brandProfileId={activeBrandId} />
         </SettingsSection>
+        <SettingsSection
+          id="connected-accounts"
+          title={tUi('m_0e0a6ba495')}
+          description={tUi('m_f385058e96')}
+        >
+          <UserConnectionsSwitcher
+            integrations={userIntegrationSummary}
+            reconnectPrompts={reconnectPrompts}
+            figmaAccounts={figmaAccounts}
+          />
+        </SettingsSection>
+        {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
         <SettingsSection collapsible title={tUi('m_b0317efbf5')} description={tUi('m_c124d3fb89')}>
           <BrandSlackWorkspacesSection
             key={activeBrandId}
@@ -398,26 +417,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       </>
     );
   } else if (initialSection === 'connections') {
-    const userIntegrationSummary = user
-      ? await fetchUserIntegrationSummary(user.id)
-      : createEmptyUserIntegrationSummary();
-    const reconnectPrompts = user
-      ? await fetchProviderReconnectPrompts(user.id, userIntegrationSummary)
-      : [];
-    const figmaAccounts = user ? await fetchFigmaAccountNames(user.id) : [];
-
     activeSectionSlot = (
       <>
-        <SettingsSection title={tUi('m_0e0a6ba495')} description={tUi('m_f385058e96')}>
-          <UserConnectionsSwitcher
-            integrations={userIntegrationSummary}
-            reconnectPrompts={reconnectPrompts}
-            figmaAccounts={figmaAccounts}
-          />
-        </SettingsSection>
-        {user?.id ? <MyConnectionsSection userId={user.id} /> : null}
         <SettingsSection
-          collapsible
           title={tUi('m_8f5e8efc6c')}
           description={
             <>

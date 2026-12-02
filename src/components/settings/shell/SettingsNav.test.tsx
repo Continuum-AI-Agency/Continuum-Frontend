@@ -32,7 +32,7 @@ describe('SettingsNav', () => {
       'Skills',
       'Projects',
       'Profile',
-      'Your accounts',
+      'Apps & Drive',
       'Brands',
     ]);
   });

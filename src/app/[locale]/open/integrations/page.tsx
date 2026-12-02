@@ -24,5 +24,5 @@ export default async function IntegrationsHandoffPage({
   if (!brandId || !accessible) notFound();
 
   await setActiveBrandPreference(brandId);
-  redirect('/settings?section=connections');
+  redirect('/settings?section=integrations');
 }

@@ -72,7 +72,7 @@ function ConnectionsCard() {
           <GlossaryTooltip termKey="mcp">MCP</GlossaryTooltip> {tUi('m_c64b5c36a0')}
         </>
       }
-      href="/settings?section=connections"
+      href="/settings?section=integrations"
       cta={tUi('m_223fb7fa49')}
     />
   );

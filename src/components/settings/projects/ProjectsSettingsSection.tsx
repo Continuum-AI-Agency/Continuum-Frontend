@@ -143,7 +143,7 @@ export function ProjectsSettingsSection({
             <ProjectRows
               readOnly={!canEdit}
               // Only worth a second heading once there is something to contrast it with.
-              heading={mine.length > 0 ? tUi('m_193c99c12e') : tUi('m_53e890d5f0')}
+              heading={mine.length > 0 ? tUi('m_193c99c12e') : ''}
               projects={theirs}
               emptyLabel={mine.length > 0 ? '' : tUi('m_cf726f2de3')}
               busyId={busyId}
@@ -157,6 +157,7 @@ export function ProjectsSettingsSection({
             <ProjectRows
               readOnly={!canEdit}
               heading={tUi('m_eddc813f35')}
+              archived
               projects={archived}
               emptyLabel=""
               busyId={busyId}
@@ -196,6 +197,7 @@ function ProjectWindowBadge({ project }: { project: Project }) {
 function ProjectRows({
   readOnly,
   heading,
+  archived: archivedGroup = false,
   projects,
   emptyLabel,
   busyId,
@@ -204,7 +206,10 @@ function ProjectRows({
   onStatusAction,
   onLeadAction,
 }: {
+  /** Empty when the section title already names the list. */
   heading: string;
+  /** Archived rows offer Restore instead of Archive and Lead. */
+  archived?: boolean;
   projects: Project[];
   emptyLabel: string;
   busyId: string | null;
@@ -216,12 +221,13 @@ function ProjectRows({
   readOnly: boolean;
 }) {
   const tUi = useTranslations('settings');
-
-  const archivedGroup = heading === 'Archived';
+  const tCommon = useTranslations('common');
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="px-0.5 text-xs font-medium text-muted-foreground">{heading}</p>
+      {heading ? (
+        <p className="px-0.5 text-xs font-medium text-muted-foreground">{heading}</p>
+      ) : null}
       {projects.length === 0 ? (
         <p className="px-0.5 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (
@@ -286,7 +292,7 @@ function ProjectRows({
               <button
                 type="button"
                 aria-label={tUi('m_a79fb214ea', {
-                  v0: String(archivedGroup ? 'Restore' : 'Archive'),
+                  v0: archivedGroup ? tCommon('m_3cbe6d6b9a') : tCommon('archive'),
                   v1: String(project.name),
                 })}
                 disabled={busyId === project.id}

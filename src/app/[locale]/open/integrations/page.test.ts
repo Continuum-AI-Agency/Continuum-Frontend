@@ -41,8 +41,8 @@ describe('/open/integrations', () => {
     setActiveBrandPreference.mockClear();
   });
 
-  it('switches to the brand, then lands on the connections settings', async () => {
-    await expect(open(BRAND)).rejects.toThrow(new Redirect('/settings?section=connections'));
+  it('switches to the brand, then lands on the brand Integrations settings', async () => {
+    await expect(open(BRAND)).rejects.toThrow(new Redirect('/settings?section=integrations'));
     expect(setActiveBrandPreference).toHaveBeenCalledWith(BRAND);
   });
 

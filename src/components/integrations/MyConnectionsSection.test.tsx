@@ -82,12 +82,9 @@ describe('MyConnectionsSection', () => {
     expect(google.textContent).toContain('Not shared');
   });
 
-  it('sends sharing to the brand page instead of offering it here', async () => {
+  it('leaves sharing to the Shared with this brand card', async () => {
     await renderSection();
     expect(screen.queryByRole('button', { name: /^share/i })).toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Share on Integrations' }).getAttribute('href'),
-    ).toContain('section=integrations');
   });
 
   it('opens a connection to every brand it is shared with', async () => {

@@ -34,7 +34,7 @@ export const BRAND_SECTIONS = [
 
 export const ACCOUNT_SECTIONS = [
   { key: 'profile', label: 'Profile', icon: User, scope: 'account' },
-  { key: 'connections', label: 'Your accounts', icon: Link2, scope: 'account' },
+  { key: 'connections', label: 'Apps & Drive', icon: Link2, scope: 'account' },
   { key: 'brands', label: 'Brands', icon: Building2, scope: 'account' },
 ] as const satisfies readonly SectionDef[];
 
