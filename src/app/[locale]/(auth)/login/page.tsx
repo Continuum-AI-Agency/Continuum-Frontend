@@ -24,6 +24,7 @@ type LoginPageProps = {
 const ERROR_MESSAGES = {
   auth_callback_failed: 'callbackFailed',
   link_used: 'linkUsed',
+  link_other_browser: 'linkOtherBrowser',
   unexpected_error: 'unexpectedError',
 } as const;
 
