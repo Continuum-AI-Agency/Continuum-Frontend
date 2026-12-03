@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Run a heavy check through the monorepo's machine-wide slot (scripts/factory/slots.mjs), which
+// queues it behind other agents' checks and, on the devbox, caps it in app-validate.slice.
+// Unslotted, agents' tsc runs pile up: three at once held the devbox's memory cap for 49 minutes.
+// A checkout without the monorepo around it (CI, Vercel, a standalone clone) runs the command directly.
+//   node scripts/slotted.mjs <slot-kind> <command> [args...]
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+const [kind, ...command] = process.argv.slice(2);
+let slots;
+try {
+  // The main checkout sits inside the monorepo; worktrees reach it through the shared git dir.
+  const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+  slots = path.resolve(gitDir, '../../scripts/factory/slots.mjs');
+} catch {}
+const [cmd, ...args] =
+  slots && existsSync(slots) ? [process.execPath, slots, kind, '--', ...command] : command;
+process.exit(spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1);
