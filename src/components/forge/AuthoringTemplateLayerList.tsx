@@ -5,6 +5,7 @@
 // keyboard (space, arrows, space). The list owns no order: it reports the new front-first order and
 // the caller keeps it.
 
+import type { TemplateOperationOrigin } from '@continuum/contracts';
 import {
   closestCenter,
   DndContext,
@@ -65,8 +66,8 @@ export function TemplateLayerList({
   selectedId?: number | string | null;
   onSelect?: (id: number | string) => void;
   /** Omit to show the stack read-only. Receives the whole new order, front first. */
-  onReorder?: (order: Array<number | string>) => void;
-  onToggleVisible?: (id: number | string) => void;
+  onReorder?: (order: Array<number | string>, origin: TemplateOperationOrigin) => void;
+  onToggleVisible?: (id: number | string, origin: TemplateOperationOrigin) => void;
   groupSelectionIds?: readonly (number | string)[];
   onToggleGroupSelection?: (id: number | string) => void;
 }) {
@@ -75,12 +76,16 @@ export function TemplateLayerList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const ids = rows.map((row) => row.id);
-  const move = (from: number, to: number) => {
-    if (onReorder && from !== to && to >= 0 && to < ids.length) onReorder(arrayMove(ids, from, to));
+  const move = (from: number, to: number, origin: TemplateOperationOrigin) => {
+    if (onReorder && from !== to && to >= 0 && to < ids.length)
+      onReorder(arrayMove(ids, from, to), origin);
   };
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const onDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
     if (over)
-      move(ids.indexOf(active.id as number | string), ids.indexOf(over.id as number | string));
+      move(ids.indexOf(active.id as number | string), ids.indexOf(over.id as number | string), {
+        tool: 'Forge layer list',
+        gesture: activatorEvent.type === 'keydown' ? 'Keyboard layer reorder' : 'Reorder layers',
+      });
   };
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -95,7 +100,12 @@ export function TemplateLayerList({
               selected={row.id === selectedId}
               movable={!!onReorder}
               onSelect={onSelect}
-              onStep={(step) => move(index, index + step)}
+              onStep={(step) =>
+                move(index, index + step, {
+                  tool: 'Forge layer list',
+                  button: step < 0 ? 'Bring layer forward' : 'Send layer backward',
+                })
+              }
               onToggleVisible={onToggleVisible}
               groupSelected={groupSelectionIds?.includes(row.id) ?? false}
               onToggleGroupSelection={onToggleGroupSelection}
@@ -126,7 +136,7 @@ function LayerRow({
   movable: boolean;
   onSelect?: (id: number | string) => void;
   onStep: (step: 1 | -1) => void;
-  onToggleVisible?: (id: number | string) => void;
+  onToggleVisible?: (id: number | string, origin: TemplateOperationOrigin) => void;
   groupSelected: boolean;
   onToggleGroupSelection?: (id: number | string) => void;
 }) {
@@ -241,7 +251,12 @@ function LayerRow({
               ? translateUi('show_value0_bf682fa5', { value0: String(row.label) })
               : translateUi('hide_value0_e1ddf57b', { value0: String(row.label) })
           }
-          onClick={() => onToggleVisible(row.id)}
+          onClick={() =>
+            onToggleVisible(row.id, {
+              tool: 'Forge layer list',
+              button: row.hidden ? 'Show layer' : 'Hide layer',
+            })
+          }
         >
           {row.hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         </Button>

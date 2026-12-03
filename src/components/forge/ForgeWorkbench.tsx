@@ -3,6 +3,7 @@
 import {
   type FigmaImportedAsset,
   isWebTemplateKey,
+  type TemplateRevision,
   type TemplateSourceSummary,
   templateDisplayName,
   type WorkspaceTemplate,
@@ -154,6 +155,7 @@ export function ForgeWorkbench({
 
   const exitGuard = useForgeExitGuard();
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedRevision, setSelectedRevision] = useState<TemplateRevision | null>(null);
   const [detailTab, setDetailTab] = useState<string | undefined>();
   // The composition to land on in Edit layers — an output row's Edit names its own.
   const [detailComp, setDetailComp] = useState<string | undefined>();
@@ -419,6 +421,7 @@ export function ForgeWorkbench({
         setDetailTab(tab);
         setDetailComp(comp);
         setSelected(assetId);
+        setSelectedRevision(null);
       }),
     );
   const openShared = (template: SharedTemplate | null) =>
@@ -465,7 +468,22 @@ export function ForgeWorkbench({
     open(templateIntent.assetId, templateIntent.tab ?? 'layers');
   }, [templateIntent]);
 
-  const current = sources.find((source) => source.assetId === selected) ?? null;
+  const current =
+    selectedRevision?.source ?? sources.find((source) => source.assetId === selected) ?? null;
+  const openRevision = async (
+    revision: TemplateRevision,
+    tab = 'variants',
+    comp?: string,
+  ): Promise<void> => {
+    await exitGuard.runPreserving(() =>
+      morph(() => {
+        setSelected(revision.sourceAssetId);
+        setSelectedRevision(revision);
+        setDetailTab(tab);
+        setDetailComp(comp);
+      }),
+    );
+  };
   const currentShared = current
     ? null
     : (shared.find((template) => sharedTemplateId(template) === selectedShared) ?? null);
@@ -712,19 +730,22 @@ export function ForgeWorkbench({
         />
       ) : current?.family === 'hyperframes' ? (
         <NativeHyperframesEditor
-          key={`${brandId}:${current.assetId}`}
+          key={`${brandId}:${current.assetId}:${selectedRevision?.id ?? 'head'}`}
           brandId={brandId}
           assetId={current.assetId}
           name={sourceDisplayName(current)}
+          initialRevisionId={selectedRevision?.id}
           onBack={() => open(null)}
           onDraftChange={exitGuard.onDraftChange}
         />
       ) : current?.family === 'blender' ? (
         // A .blend is fields and cameras, not comps and slots: none of the After Effects sheet applies.
         <SceneTemplateDetail
-          key={current.assetId}
+          key={`${current.assetId}:${selectedRevision?.id ?? 'head'}`}
           brandId={brandId}
           source={current}
+          revisionId={selectedRevision?.id}
+          onOpenRevision={openRevision}
           onBack={() => open(null)}
           onRename={(title) => void rename(current.assetId, title)}
           onRemove={() => setRemoving(current)}
@@ -741,11 +762,13 @@ export function ForgeWorkbench({
         />
       ) : current ? (
         <TemplateDetail
-          key={current.assetId}
+          key={`${current.assetId}:${selectedRevision?.id ?? 'head'}`}
           brandId={brandId}
           source={current}
           initialTab={detailTab}
           initialComp={detailComp}
+          revisionId={selectedRevision?.id}
+          onOpenRevision={openRevision}
           onBack={() => open(null)}
           onDraftChange={exitGuard.onDraftChange}
           hyperframesRevisionId={authoringHandoff?.error ? undefined : authoringHandoff?.revisionId}
@@ -790,6 +813,7 @@ export function ForgeWorkbench({
             shared={shared}
             adopting={adopting}
             onOpen={open}
+            onOpenRevision={openRevision}
             onOpenShared={openShared}
             onRename={(assetId, title) => void rename(assetId, title)}
             onToggleShared={(template) => void toggleShared(template)}

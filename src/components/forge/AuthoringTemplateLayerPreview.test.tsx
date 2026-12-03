@@ -887,7 +887,11 @@ describe('template preview interactions', () => {
     );
     fireEvent.pointerUp(canvas, { pointerId: 28, clientX: 170, clientY: 87 });
     expect(onAuthoredGestureCommit).toHaveBeenCalledTimes(1);
-    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([groupId, { position: [20, 20] }]);
+    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([
+      groupId,
+      { position: [20, 20] },
+      { tool: 'Forge canvas', gesture: 'move layer' },
+    ]);
     expect(onEdit).not.toHaveBeenCalled();
     expect(container.querySelector('[data-layer-id="1"]')?.getAttribute('transform')).toBe(
       firstTransform,
@@ -960,7 +964,11 @@ describe('template preview interactions', () => {
     expect(firstElement.getAttribute('transform')).toBe(`translate(3 5) ${firstTransform}`);
     expect(secondElement.getAttribute('transform')).toBe(`translate(3 5) ${secondTransform}`);
     fireEvent.pointerUp(canvas, { pointerId: 44, clientX: 105, clientY: 207 });
-    expect(onAuthoredGestureCommit).toHaveBeenCalledWith(groupId, { position: [13, 25] });
+    expect(onAuthoredGestureCommit).toHaveBeenCalledWith(
+      groupId,
+      { position: [13, 25] },
+      { tool: 'Forge canvas', gesture: 'move layer' },
+    );
   });
 
   test('generated group handle drag does not snap against its own descendants', () => {
@@ -1017,7 +1025,11 @@ describe('template preview interactions', () => {
     fireEvent.pointerMove(canvas, { pointerId: 63, clientX: 172, clientY: 120 });
     expect(container.querySelector('span.border-dashed')).toBeNull();
     fireEvent.pointerUp(canvas, { pointerId: 63, clientX: 172, clientY: 120 });
-    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([groupId, { position: [12, 20] }]);
+    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([
+      groupId,
+      { position: [12, 20] },
+      { tool: 'Forge canvas', gesture: 'move layer' },
+    ]);
   });
 
   test('draft text drag commits one stable-UUID position edit at pointer up', () => {
@@ -1086,7 +1098,11 @@ describe('template preview interactions', () => {
         .querySelector(`[data-authored-node-id="${node.nodeId}"]`)
         ?.getAttribute('transform'),
     ).toBe('translate(400 500) rotate(0) scale(1 1)');
-    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([node.nodeId, { position: [122, 231] }]);
+    expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([
+      node.nodeId,
+      { position: [122, 231] },
+      { tool: 'Forge canvas', gesture: 'Move layer' },
+    ]);
   });
 
   test('body cancel applies the latest display sample without committing a command', () => {
@@ -1232,6 +1248,7 @@ describe('template preview interactions', () => {
     expect(onAuthoredGestureCommit.mock.calls[0]).toEqual([
       draft.nodeId,
       { position: [130, 220], scale: [150, 100], rotation: 0 },
+      { tool: 'Forge canvas', gesture: 'resize layer' },
     ]);
     expect(onEdit).not.toHaveBeenCalled();
     expect(container.querySelector('[data-layer-id="1"]')?.getAttribute('transform')).toBeNull();
@@ -1422,7 +1439,11 @@ describe('template preview interactions', () => {
         ?.getAttribute('transform'),
     ).toBe(liveTransform);
     fireEvent.pointerUp(canvas, { pointerId: 45, clientX: 105, clientY: 206 });
-    expect(onAuthoredGestureCommit).toHaveBeenCalledWith(draft.nodeId, { position: [123, 224] });
+    expect(onAuthoredGestureCommit).toHaveBeenCalledWith(
+      draft.nodeId,
+      { position: [123, 224] },
+      { tool: 'Forge canvas', gesture: 'move layer' },
+    );
     expect(
       container
         .querySelector(`[data-authored-node-id="${draft.nodeId}"]`)
@@ -1570,6 +1591,14 @@ describe('template preview interactions', () => {
     );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete selected layer' }));
     expect(onDeleteNode).toHaveBeenCalledTimes(1);
+    expect(onDuplicateNode).toHaveBeenCalledWith({
+      tool: 'Forge canvas menu',
+      control: 'Duplicate selected layer',
+    });
+    expect(onDeleteNode).toHaveBeenCalledWith({
+      tool: 'Forge canvas menu',
+      control: 'Delete selected layer',
+    });
   });
 
   test('arrow keys move the selected layer; modified keys and locked positions cannot write', () => {
@@ -1587,9 +1616,15 @@ describe('template preview interactions', () => {
     const { rerender } = render(<TemplateLayerPreview {...props} />);
     const canvas = screen.getByRole('application', { name: 'Interactive template preview' });
     fireEvent.keyDown(canvas, { key: 'ArrowRight' });
-    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 101, y: 200 }, 'canvas:nudge:1', true);
+    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 101, y: 200 }, 'canvas:nudge:1', true, {
+      tool: 'Forge canvas',
+      shortcut: 'ArrowRight',
+    });
     fireEvent.keyDown(canvas, { key: 'ArrowDown', shiftKey: true });
-    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 100, y: 210 }, 'canvas:nudge:2', true);
+    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 100, y: 210 }, 'canvas:nudge:2', true, {
+      tool: 'Forge canvas',
+      shortcut: 'Shift+ArrowDown',
+    });
     fireEvent.keyDown(canvas, { key: 'ArrowUp', ctrlKey: true });
     const locked = { ...layer, transformLocks: { position: 'Animated position' } };
     rerender(<TemplateLayerPreview {...props} layers={[locked]} layer={locked} />);
@@ -1654,7 +1689,10 @@ describe('template preview interactions', () => {
     });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 30, clientY: 40 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 30, clientY: 40 });
-    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 120, y: 230 }, 'canvas:move:1', true);
+    expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 120, y: 230 }, 'canvas:move:1', true, {
+      tool: 'Forge canvas',
+      gesture: 'move layers',
+    });
     expect(screen.queryByRole('dialog', { name: 'Layer controls' })).toBeNull();
   });
 
@@ -1702,6 +1740,7 @@ describe('template preview interactions', () => {
       edits: [{ compId: 1, layerId: 1, x: 106, y: 200 }],
       selectionIds: [1],
       group: 'canvas:move:1',
+      origin: { tool: 'Forge canvas', gesture: 'move layers' },
     });
   });
 
@@ -1744,7 +1783,10 @@ describe('template preview interactions', () => {
       expect(onEdit).not.toHaveBeenCalled();
       fireEvent.pointerMove(canvas, { pointerId: 7, clientX: 35, clientY: 45 });
       fireEvent.pointerUp(canvas, { pointerId: 7, clientX: 35, clientY: 45 });
-      expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 125, y: 235 }, 'canvas:move:1', true);
+      expect(onEdit).toHaveBeenLastCalledWith(layer, { x: 125, y: 235 }, 'canvas:move:1', true, {
+        tool: 'Forge canvas',
+        gesture: 'move layers',
+      });
     } finally {
       window.requestAnimationFrame = originalRaf;
       globalThis.requestAnimationFrame = originalGlobalRaf;
@@ -1804,6 +1846,7 @@ describe('template preview interactions', () => {
       ],
       selectionIds: [1, 2],
       group: 'canvas:move:1',
+      origin: { tool: 'Forge canvas', gesture: 'move layers' },
     });
     expect(onEdit).not.toHaveBeenCalled();
   });
@@ -1839,6 +1882,8 @@ describe('template preview interactions', () => {
     fireEvent.keyDown(canvas, { key: 'Delete' });
     expect(duplicate).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(1);
+    expect(duplicate).toHaveBeenCalledWith({ tool: 'Forge canvas', shortcut: 'Control+D' });
+    expect(remove).toHaveBeenCalledWith({ tool: 'Forge canvas', shortcut: 'Delete' });
   });
 
   test('zoom controls are labeled and reset to the fitted canvas', () => {

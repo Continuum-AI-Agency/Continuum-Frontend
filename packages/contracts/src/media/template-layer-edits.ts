@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { templateRevisionLayerEditSchema } from './template-revisions';
 import { templateAuthoringKeyframesInventorySchema } from './template-authoring-keyframes';
+import { templateRevisionLayerEditSchema } from './template-revisions';
 import { renameTemplateSourceRequestSchema, templateSlotSchema } from './template-source';
 
 export const templateLayerEditSchema = templateRevisionLayerEditSchema;
@@ -12,6 +12,7 @@ export type TemplateLayerEdit = z.infer<typeof templateLayerEditSchema>;
 
 export const templateLayerPreviewRequestSchema = z
   .object({
+    workingCopyId: z.string().uuid().optional(),
     brandId: z.string().uuid(),
     expectedVersionId: z.string().uuid(),
     compId: z.number().int().positive().optional(),
@@ -65,8 +66,12 @@ export const templateEditableLayerSchema = z
     /** Optional on legacy inventories; null is affirmative native grouping eligibility. */
     groupingReason: z.string().nullable().optional(),
     timingReason: z.string().nullable().optional(),
-    keyframeReasons: templateAuthoringKeyframesInventorySchema.unwrap().shape.keyframeReasons.optional(),
-    keyframeChannels: templateAuthoringKeyframesInventorySchema.unwrap().shape.keyframeChannels.optional(),
+    keyframeReasons: templateAuthoringKeyframesInventorySchema
+      .unwrap()
+      .shape.keyframeReasons.optional(),
+    keyframeChannels: templateAuthoringKeyframesInventorySchema
+      .unwrap()
+      .shape.keyframeChannels.optional(),
     maskReason: z.string().nullable().optional(),
     /** Writer-supplied text geometry in comp pixels; never a Rust structural identity. */
     x: z.number().finite().nullable().optional(),
@@ -82,7 +87,10 @@ export const templateEditableLayerSchema = z
     scale: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
     opacity: z.number().finite().nullable().optional(),
     /** The layer's own fill colour (text fill or single solid shape Fill), RGB in 0..1. */
-    fillColor: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).nullable().optional(),
+    fillColor: z
+      .tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+      .nullable()
+      .optional(),
     /** Why `fillColor` cannot be written; null = editable. Absent on writers without fill edits. */
     fillReason: z.string().nullable().optional(),
     /** Why a transform property cannot be written, per property. Absent = editable. */
@@ -128,8 +136,10 @@ export type TemplateLayerPreviewResponse = z.infer<typeof templateLayerPreviewRe
  */
 export const templateLayerViewQuerySchema = z
   .object({
+    workingCopyId: z.string().uuid().optional(),
     brandId: z.string().uuid(),
     versionId: z.string().uuid(),
+    revisionId: z.string().uuid().optional(),
     /** Scene only: the comp to draw. Omitted: the template's default (delivery) comp. */
     compId: z.coerce.number().int().positive().optional(),
   })

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { downloadLibraryAsset } from '@/lib/library/assetDownload';
 import {
   archiveTemplateRevisionVariant,
   fetchTemplateRevisionVariants,
@@ -20,7 +21,9 @@ import {
 import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
 import { FORGE_STALE_MS, forgeQueryKeys, invalidateForgeBrand } from './queryKeys';
 import type { ForgeRenderIntent } from './RenderRequestsGrid';
+import { selectTemplateRevision } from './revisionSelection';
 import { VariantCompare } from './VariantCompare';
+import { VersionControlPanel } from './VersionControlPanel';
 import { revisionChanges, type VariantNode, variantLanes, variantTree } from './variantTree';
 
 // A design import's variants come from its layers; an uploaded After Effects project cannot stand in.
@@ -35,6 +38,17 @@ const headOf = (variant: TemplateRevisionVariant) =>
   variant.revisions.find((revision) => revision.id === variant.draftHeadRevisionId);
 const publishedOf = (variant: TemplateRevisionVariant) =>
   variant.revisions.find((revision) => revision.id === variant.publishedHeadRevisionId);
+/** "<source name> – <variant> r<N>.<ext>": which template, which variant, which revision. */
+export const revisionFileName = (label: string, revision: TemplateRevision) => {
+  const source = revision.source.parse?.filename ?? '';
+  const dot = source.lastIndexOf('.');
+  const stem = (dot > 0 ? source.slice(0, dot) : source).trim();
+  const extension = dot > 0 ? source.slice(dot) : '';
+  return `${stem ? `${stem} – ` : ''}${label} r${revision.number}${extension}`.replace(
+    /[\\/:*?"<>|]+/g,
+    ' ',
+  );
+};
 const day = (at: string, locale: UiLocale = 'en') =>
   new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 
@@ -46,10 +60,14 @@ export function VariantsPanel({
   onBranch,
   onRender,
   onEditLayers,
+  revisionId,
+  onOpenRevision,
 }: {
   brandId: string;
   assetId: string;
   expectedVersionId: string;
+  revisionId?: string;
+  onOpenRevision?: (revision: TemplateRevision) => void | Promise<void>;
   /** Where a design import's variants are made: its layers, saved under a new name. */
   onEditLayers?: () => void;
   onInspect?: (assetId: string) => void | Promise<void>;
@@ -91,10 +109,19 @@ export function VariantsPanel({
   const defaultId =
     defaults?.find((item) => item.templateId === original?.templateId)?.variantId ??
     original?.variantId;
-  const viewing = (revision: TemplateRevision) =>
-    revision.sourceAssetId === assetId && revision.sourceVersionId === expectedVersionId;
-  const selectedVariant = variants?.find((item) => item.revisions.some(viewing));
-  const selectedRevision = selectedVariant?.revisions.find(viewing);
+  const selection = selectTemplateRevision(variants ?? [], assetId, expectedVersionId, revisionId);
+  const selectedVariant = selection?.variant;
+  const selectedRevision = selection?.revision;
+  const viewing = (revision: TemplateRevision) => revision.id === selectedRevision?.id;
+  const open = (revision: TemplateRevision) => {
+    if (onOpenRevision) return onOpenRevision(revision);
+    if (
+      selectTemplateRevision(variants ?? [], revision.sourceAssetId, revision.sourceVersionId)
+        ?.revision.id === revision.id
+    )
+      return onInspect?.(revision.sourceAssetId);
+    setFailure(translateUi('forgeVariantsReusedFileSelectRevision'));
+  };
 
   const refresh = async () => {
     await invalidateForgeBrand(queryClient, brandId);
@@ -112,6 +139,17 @@ export function VariantsPanel({
       setBusy(false);
     }
   };
+
+  // A read of the exact stored revision; nothing about the family changes.
+  const download = (label: string, revision: TemplateRevision) =>
+    void act('download this revision', () =>
+      downloadLibraryAsset({
+        brandId,
+        assetId: revision.sourceAssetId,
+        versionId: revision.sourceVersionId,
+        fileName: revisionFileName(label, revision),
+      }),
+    );
 
   const upload = (file: File | undefined) => {
     if (!file || busy || !selectedRevision || !selectedVariant) return;
@@ -221,13 +259,24 @@ export function VariantsPanel({
               <Button
                 size="xs"
                 variant={head.sourceAssetId === assetId ? 'default' : 'outline'}
-                onClick={() => void onInspect(head.sourceAssetId)}
+                onClick={() => void open(head)}
               >
                 {published ? translateUi('open_ed077f3d') : translateUi('open_to_publish_bde5a63b')}
               </Button>
             ) : null}
             {head && onBranch && !archived ? (
-              <Button size="xs" variant="outline" onClick={() => void onBranch(head.sourceAssetId)}>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  if (onOpenRevision) void onOpenRevision(head);
+                  else if (
+                    selectTemplateRevision(variants ?? [], head.sourceAssetId, head.sourceVersionId)
+                  )
+                    void onBranch(head.sourceAssetId);
+                  else setFailure(translateUi('forgeVariantsChooseRevisionBeforeBranching'));
+                }}
+              >
                 {' '}
                 {translateUi('branch_from_here_35ed2154')}
               </Button>
@@ -257,6 +306,18 @@ export function VariantsPanel({
                 </Button>
               ) : null,
             )}
+            {(published ?? head) ? (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => download(label, (published ?? head)!)}
+              >
+                {translateUi('forgeVariantsDownloadRevision', {
+                  revision: (published ?? head)!.number,
+                })}
+              </Button>
+            ) : null}
             {!isDefault && !archived && (variant.original || published) ? (
               <Button
                 size="xs"
@@ -344,13 +405,25 @@ export function VariantsPanel({
                       <Button
                         size="xs"
                         variant={viewing(revision) ? 'default' : 'ghost'}
-                        onClick={() => void onInspect(revision.sourceAssetId)}
+                        onClick={() => void open(revision)}
                       >
                         {viewing(revision)
                           ? translateUi('viewing_9dc859e8')
                           : translateUi('open_ed077f3d')}
                       </Button>
                     ) : null}
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label={translateUi('forgeVariantsDownloadVariantRevision', {
+                        variant: label,
+                        revision: revision.number,
+                      })}
+                      onClick={() => download(label, revision)}
+                    >
+                      {translateUi('download_d6eafe82')}
+                    </Button>
                   </li>
                 );
               })}
@@ -372,142 +445,170 @@ export function VariantsPanel({
   const compared = (variants ?? []).filter((item) => comparing.includes(item.variantId));
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {translateUi('the_original_is_never_edited_branch_f8ae1077')}
-        </p>
-        <fieldset className="flex gap-1">
-          <legend className="sr-only">{translateUi('family_view_baf916d0')}</legend>
-          {(['tree', 'graph'] as const).map((option) => (
-            <Button
-              key={option}
-              size="xs"
-              variant={view === option ? 'default' : 'outline'}
-              aria-pressed={view === option}
-              onClick={() => setView(option)}
-            >
-              {option === 'tree' ? translateUi('tree_b85f5fab') : translateUi('graph_32ab018f')}
-            </Button>
-          ))}
-        </fieldset>
-      </div>
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {translateUi('could_not_read_variants_3bcdbb4e')}{' '}
-          <Button size="xs" variant="outline" onClick={() => void refetch()}>
-            {' '}
-            {translateUi('retry_942087cc')}
-          </Button>
-        </p>
-      ) : !variants ? (
-        <p className="text-xs text-muted-foreground">{translateUi('reading_variants_aac7b65e')}</p>
-      ) : null}
-      {failure ? (
-        <p role="alert" className="text-xs text-destructive">
-          {failure}
-        </p>
-      ) : null}
-      {compared.length >= 2 ? (
-        <div className="space-y-2 rounded-md border p-3">
-          <div className="flex items-center gap-2 text-xs">
-            <strong className="flex-1">
-              {translateUi('compare_e888155d')} {compared.map(variantName).join(' · ')}
-            </strong>
-            <Button size="xs" variant="ghost" onClick={() => setComparing([])}>
-              {' '}
-              {translateUi('close_7d9eb7ac')}
-            </Button>
-          </div>
-          <VariantCompare brandId={brandId} variants={compared} />
-        </div>
-      ) : comparing.length === 1 ? (
-        <p className="text-xs text-muted-foreground">
-          {translateUi('tick_one_more_published_variant_to__7909c06a')}
-        </p>
-      ) : null}
-      {view === 'tree' ? (
-        <ul aria-label={translateUi('template_variants_402aa7c6')} className="space-y-2">
-          {tree.map(renderNode)}
-        </ul>
-      ) : variants ? (
-        <VariantGraph
+      {variants?.length ? (
+        <VersionControlPanel
+          key={`${brandId}:${variants[0]?.templateId}:${revisionId ?? assetId}`}
+          brandId={brandId}
+          assetId={assetId}
+          versionId={expectedVersionId}
           variants={variants}
-          isViewing={viewing}
-          onOpen={onInspect ? (revision) => void onInspect(revision.sourceAssetId) : undefined}
+          revisionId={revisionId}
+          onOpenRevision={onOpenRevision}
         />
       ) : null}
-      {selectedVariant && DESIGN_FILE[selectedVariant.sourceKind] ? (
-        <div className="space-y-2 border-t pt-3 text-xs">
-          <p>
-            {translateUi('this_template_is_built_from_8d44d0ff')}{' '}
-            {DESIGN_FILE[selectedVariant.sourceKind]}{' '}
-            {translateUi('file_make_a_variant_by_changing_its_bbfd99c9')}
-          </p>
-          {onEditLayers ? (
-            <Button size="xs" variant="outline" onClick={onEditLayers}>
-              {translateUi('edit_layers_589e52a5')}
-            </Button>
+      <details className="border-t border-border pt-3">
+        <summary className="cursor-pointer text-sm font-medium">
+          {translateUi('forgeVariantsPublishedPackagesAndUploads')}
+        </summary>
+        <div className="space-y-4 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+              {translateUi('the_original_is_never_edited_branch_f8ae1077')}
+            </p>
+            <fieldset className="flex gap-1">
+              <legend className="sr-only">{translateUi('family_view_baf916d0')}</legend>
+              {(['tree', 'graph'] as const).map((option) => (
+                <Button
+                  key={option}
+                  size="xs"
+                  variant={view === option ? 'default' : 'outline'}
+                  aria-pressed={view === option}
+                  onClick={() => setView(option)}
+                >
+                  {option === 'tree' ? translateUi('tree_b85f5fab') : translateUi('graph_32ab018f')}
+                </Button>
+              ))}
+            </fieldset>
+          </div>
+          {error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {translateUi('could_not_read_variants_3bcdbb4e')}{' '}
+              <Button size="xs" variant="outline" onClick={() => void refetch()}>
+                {' '}
+                {translateUi('retry_942087cc')}
+              </Button>
+            </p>
+          ) : !variants ? (
+            <p className="text-xs text-muted-foreground">
+              {translateUi('reading_variants_aac7b65e')}
+            </p>
+          ) : null}
+          {failure ? (
+            <p role="alert" className="text-xs text-destructive">
+              {failure}
+            </p>
+          ) : null}
+          {compared.length >= 2 ? (
+            <div className="space-y-2 rounded-md border p-3">
+              <div className="flex items-center gap-2 text-xs">
+                <strong className="flex-1">
+                  {translateUi('compare_e888155d')} {compared.map(variantName).join(' · ')}
+                </strong>
+                <Button size="xs" variant="ghost" onClick={() => setComparing([])}>
+                  {' '}
+                  {translateUi('close_7d9eb7ac')}
+                </Button>
+              </div>
+              <VariantCompare brandId={brandId} variants={compared} />
+            </div>
+          ) : comparing.length === 1 ? (
+            <p className="text-xs text-muted-foreground">
+              {translateUi('tick_one_more_published_variant_to__7909c06a')}
+            </p>
+          ) : null}
+          {view === 'tree' ? (
+            <ul aria-label={translateUi('template_variants_402aa7c6')} className="space-y-2">
+              {tree.map(renderNode)}
+            </ul>
+          ) : variants ? (
+            <VariantGraph
+              variants={variants}
+              isViewing={viewing}
+              onOpen={onInspect || onOpenRevision ? (revision) => void open(revision) : undefined}
+            />
+          ) : null}
+          {selectedVariant && DESIGN_FILE[selectedVariant.sourceKind] ? (
+            <div className="space-y-2 border-t pt-3 text-xs">
+              <p>
+                {translateUi('this_template_is_built_from_8d44d0ff')}{' '}
+                {DESIGN_FILE[selectedVariant.sourceKind]}{' '}
+                {translateUi('file_make_a_variant_by_changing_its_bbfd99c9')}
+              </p>
+              {onEditLayers ? (
+                <Button size="xs" variant="outline" onClick={onEditLayers}>
+                  {translateUi('edit_layers_589e52a5')}
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <fieldset className="space-y-2 border-t pt-3">
+              <legend className="text-xs">
+                {translateUi('upload_an_authored_after_effects_va_c44739bc')}
+              </legend>
+              <Input
+                aria-label={translateUi('uploaded_variant_name_4ba6f56e')}
+                placeholder={translateUi('variant_name_0f204472')}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                disabled={busy}
+              />
+              <input
+                type="file"
+                aria-label={translateUi('upload_after_effects_variant_cd864015')}
+                accept=".aep,.aet,.zip"
+                disabled={busy || !selectedRevision}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  upload(file);
+                }}
+              />
+            </fieldset>
+          )}
+          {archive ? (
+            <div
+              role="alertdialog"
+              aria-label={translateUi('archive_template_variant_62b5fa24')}
+              className="space-y-2 rounded-md border p-3"
+            >
+              <p className="text-xs">
+                {' '}
+                {translateUi('archive_this_variant_existing_sets__24d5128a')}{' '}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setArchive(null)}
+                >
+                  {' '}
+                  {translateUi('cancel_19766ed6')}
+                </Button>
+                <Button
+                  size="xs"
+                  disabled={busy}
+                  onClick={() =>
+                    void act('archive variant', async () => {
+                      await archiveTemplateRevisionVariant(brandId, assetId, archive);
+                      setArchive(null);
+                      const refreshed = await refresh();
+                      if (selectedVariant?.variantId === archive) {
+                        const fallback = refreshed.data?.find((item) => item.original);
+                        const head = fallback ? headOf(fallback) : undefined;
+                        if (head) await open(head);
+                      }
+                    })
+                  }
+                >
+                  {' '}
+                  {translateUi('archive_variant_f774d5b8')}
+                </Button>
+              </div>
+            </div>
           ) : null}
         </div>
-      ) : (
-        <fieldset className="space-y-2 border-t pt-3">
-          <legend className="text-xs">
-            {translateUi('upload_an_authored_after_effects_va_c44739bc')}
-          </legend>
-          <Input
-            aria-label={translateUi('uploaded_variant_name_4ba6f56e')}
-            placeholder={translateUi('variant_name_0f204472')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            disabled={busy}
-          />
-          <input
-            type="file"
-            aria-label={translateUi('upload_after_effects_variant_cd864015')}
-            accept=".aep,.aet,.zip"
-            disabled={busy || !selectedRevision}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              upload(file);
-            }}
-          />
-        </fieldset>
-      )}
-      {archive ? (
-        <div
-          role="alertdialog"
-          aria-label={translateUi('archive_template_variant_62b5fa24')}
-          className="space-y-2 rounded-md border p-3"
-        >
-          <p className="text-xs"> {translateUi('archive_this_variant_existing_sets__24d5128a')} </p>
-          <div className="flex gap-2">
-            <Button size="xs" variant="outline" disabled={busy} onClick={() => setArchive(null)}>
-              {' '}
-              {translateUi('cancel_19766ed6')}
-            </Button>
-            <Button
-              size="xs"
-              disabled={busy}
-              onClick={() =>
-                void act('archive variant', async () => {
-                  await archiveTemplateRevisionVariant(brandId, assetId, archive);
-                  setArchive(null);
-                  const refreshed = await refresh();
-                  if (selectedVariant?.variantId === archive) {
-                    const fallback = refreshed.data?.find((item) => item.original);
-                    const head = fallback ? headOf(fallback) : undefined;
-                    if (head) await onInspect?.(head.sourceAssetId);
-                  }
-                })
-              }
-            >
-              {' '}
-              {translateUi('archive_variant_f774d5b8')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      </details>
     </div>
   );
 }

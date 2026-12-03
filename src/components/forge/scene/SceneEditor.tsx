@@ -4,6 +4,8 @@ import {
   type BlendOutput,
   MAX_FRAMES,
   type SceneTemplateView,
+  saveTemplateRevisionRequestSchema,
+  type TemplateRevisionVariant,
   templateDisplayName,
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,21 +16,33 @@ import { forgeDeepLinkHref } from '@/components/forge/forgeDeepLink';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import { fetchSceneTemplate, sceneProblem } from '@/lib/library/sceneTemplates';
-import { fetchTemplateSources } from '@/lib/library/templateSources';
+import {
+  fetchTemplateRevisionVariants,
+  fetchTemplateSources,
+  savePinnedTemplateRevision,
+} from '@/lib/library/templateSources';
+import { useNativeWorkingCopy } from '../native/useNativeWorkingCopy';
+import { VersionControlPanel } from '../VersionControlPanel';
 import { SceneInspector } from './SceneInspector';
 import { ScenePreviewStage } from './ScenePreviewStage';
 import { SceneRenderPanel } from './SceneRenderPanel';
-import { initialSceneEditor, sceneEditorReducer } from './sceneEditorReducer';
+import {
+  initialSceneEditor,
+  type SceneChanges,
+  type SceneEditorAction,
+  sceneEditorReducer,
+} from './sceneEditorReducer';
 import { useScenePreview } from './useScenePreview';
 import { useSceneRenderJob } from './useSceneRenderJob';
 
 // The Blender scene editor: the file's fields on the left, a draft of the picked camera in the
-// middle, final renders on the right. It edits what one render will say, never the .blend itself.
+// middle, final renders on the right. Saved native revisions use the shared coordinator.
 
 type SceneMediaType = BlendOutput['mediaType'];
 
@@ -85,14 +99,36 @@ function SceneMediaTypePicker({
   );
 }
 
-export function SceneEditor({ brandId, assetId }: { brandId: string; assetId: string }) {
+export function SceneEditor({
+  brandId,
+  assetId,
+  revisionId,
+}: {
+  brandId: string;
+  assetId: string;
+  revisionId?: string;
+}) {
   const translateUi = useUiTranslations('forge');
 
   const queryClient = useQueryClient();
+  const [openedRevision, setOpenedRevision] = useState(revisionId);
+  const variants = useQuery({
+    queryKey: forgeQueryKeys.revisionVariants(brandId, assetId),
+    queryFn: () => fetchTemplateRevisionVariants(brandId, assetId, true),
+    retry: false,
+  });
+  const exactRevisionId =
+    openedRevision ??
+    revisionId ??
+    variants.data?.find((item) => item.original)?.draftHeadRevisionId;
   const view = useQuery({
-    queryKey: forgeQueryKeys.sceneTemplate(brandId, assetId),
-    queryFn: ({ signal }) => fetchSceneTemplate(brandId, assetId, signal),
+    queryKey: [
+      ...forgeQueryKeys.sceneTemplate(brandId, assetId),
+      ...(exactRevisionId ? [exactRevisionId] : []),
+    ],
+    queryFn: ({ signal }) => fetchSceneTemplate(brandId, assetId, signal, exactRevisionId),
     staleTime: FORGE_STALE_MS.active,
+    enabled: !!exactRevisionId || variants.isSuccess,
   });
   // The name lives on the template source row, which the Forge gallery has usually cached already.
   const sources = useQuery({
@@ -105,6 +141,15 @@ export function SceneEditor({ brandId, assetId }: { brandId: string; assetId: st
     ? (source.displayName ?? templateDisplayName(source.parse?.filename))
     : 'Blender template';
 
+  if (variants.isError && !exactRevisionId)
+    return (
+      <p role="alert">
+        {translateUi('sceneVersionHistoryUnreadable')}{' '}
+        <Button onClick={() => void variants.refetch()}>
+          {translateUi('retry_revisions_95e8bf97')}
+        </Button>
+      </p>
+    );
   if (view.isPending) {
     return (
       <div
@@ -132,11 +177,18 @@ export function SceneEditor({ brandId, assetId }: { brandId: string; assetId: st
   return (
     // A newer version is a different set of fields: its edits start from its own defaults.
     <SceneEditorBody
-      key={view.data.versionId}
+      key={`${view.data.versionId}:${view.data.revisionId ?? 'source'}`}
       brandId={brandId}
       assetId={assetId}
       name={name}
       view={view.data}
+      variants={variants.data ?? []}
+      onOpenRevision={setOpenedRevision}
+      onSaved={async () => {
+        await queryClient.invalidateQueries({
+          queryKey: forgeQueryKeys.revisionVariants(brandId, assetId),
+        });
+      }}
       onReload={() =>
         void queryClient.invalidateQueries({
           queryKey: forgeQueryKeys.sceneTemplate(brandId, assetId),
@@ -151,17 +203,115 @@ function SceneEditorBody({
   assetId,
   name,
   view,
+  variants,
+  onOpenRevision,
+  onSaved,
   onReload,
 }: {
   brandId: string;
   assetId: string;
   name: string;
   view: SceneTemplateView;
+  variants: TemplateRevisionVariant[];
+  onOpenRevision: (id: string) => void;
+  onSaved: () => Promise<void>;
   onReload: () => void;
 }) {
   const translateUi = useUiTranslations('forge');
 
-  const [state, dispatch] = useReducer(sceneEditorReducer, view, initialSceneEditor);
+  const [state, localDispatch] = useReducer(sceneEditorReducer, view, initialSceneEditor);
+  const variant = variants.find((item) =>
+    item.revisions.some((revision) => revision.id === view.revisionId),
+  );
+  const revision = variant?.revisions.find((item) => item.id === view.revisionId);
+  const sourceValues = useMemo(
+    () =>
+      ({
+        ...Object.fromEntries(
+          view.fields
+            .filter((field) => field.default !== null)
+            .map((field) => [field.key, field.default]),
+        ),
+        ...view.values,
+      }) as SceneChanges,
+    [view],
+  );
+  const copy = useNativeWorkingCopy<{ values: SceneChanges; outputId: string | null }>({
+    brandId,
+    family: 'blender',
+    selection: variant && revision ? { variant, revision } : undefined,
+    initial: { values: sourceValues, outputId: view.outputs[0]?.id ?? null },
+    restore: (snapshot) =>
+      localDispatch({
+        type: 'restore',
+        changes: Object.fromEntries(
+          Object.entries(snapshot.values).filter(
+            ([key, value]) => JSON.stringify(value) !== JSON.stringify(sourceValues[key]),
+          ),
+        ),
+        outputId: snapshot.outputId,
+      }),
+  });
+  const [saveTarget, setSaveTarget] = useState<'current' | 'new'>('current');
+  const [variantName, setVariantName] = useState(() => translateUi('sceneDefaultVariantName'));
+  const registry = !!view.revisionId;
+  const dispatch = (action: SceneEditorAction) => {
+    if (registry && (!copy.ready || copy.readOnly)) return;
+    if (
+      registry &&
+      (action.type === 'undo' || action.type === 'redo' || action.type === 'resetAll')
+    ) {
+      void copy.history(action.type === 'resetAll' ? 'discard' : action.type, {
+        tool: 'Forge scene editor',
+        button: action.type === 'undo' ? 'Undo' : action.type === 'redo' ? 'Redo' : 'Reset',
+      });
+      return;
+    }
+    const next = sceneEditorReducer(state, action);
+    if (registry && action.type !== 'select' && action.type !== 'restore')
+      copy.change(
+        { values: { ...sourceValues, ...next.changes }, outputId: next.outputId },
+        {
+          tool: 'Forge scene inspector',
+          ...(action.type === 'set'
+            ? { control: view.fields.find((field) => field.key === action.key)?.name ?? action.key }
+            : action.type === 'resetField'
+              ? { button: `Reset ${action.key}` }
+              : { control: 'Output' }),
+        },
+        action.type === 'set' || action.type === 'resetField'
+          ? [`blender:${action.key}`]
+          : ['blender:output'],
+        action.type === 'set' ? action.key : null,
+      );
+    localDispatch(action);
+  };
+  const save = async () => {
+    const saved = await copy.save(
+      (base, snapshot, id) => ({
+        ...saveTemplateRevisionRequestSchema.parse({
+          brandId,
+          parentRevisionId: base.baseRevisionId,
+          expectedHeadRevisionId: base.baseRevisionId,
+          idempotencyKey: id,
+          ...(saveTarget === 'new' ? { name: variantName } : { variantId: base.variantId }),
+          edits: {
+            blender: {
+              values: snapshot.values,
+              ...(snapshot.outputId ? { outputId: snapshot.outputId } : {}),
+            },
+          },
+          origin: { tool: 'Forge scene editor', button: 'Save native revision' },
+        }),
+      }),
+      (intent) => savePinnedTemplateRevision(intent.assetId, intent.body, intent.userId),
+      { tool: 'Forge scene editor', button: 'Save native revision' },
+    );
+    if (saved) {
+      await onSaved();
+      onOpenRevision(saved.revision.id);
+    }
+  };
   const output = view.outputs.find((candidate) => candidate.id === state.outputId) ?? null;
   // Cleared whenever the output changes, so each output starts from its own default.
   const [pickedMediaType, setPickedMediaType] = useState<SceneMediaType | null>(null);
@@ -170,8 +320,9 @@ function SceneEditorBody({
   const preview = useScenePreview({
     brandId,
     assetId,
-    versionId: view.versionId,
-    outputId: output?.id ?? null,
+    versionId: copy.state?.base.sourceVersionId ?? view.versionId,
+    revisionId: copy.state?.base.baseRevisionId ?? view.revisionId,
+    outputId: registry && !copy.ready ? null : (output?.id ?? null),
     values: state.changes,
   });
   const render = useSceneRenderJob(brandId, assetId);
@@ -180,6 +331,12 @@ function SceneEditorBody({
     (error) => error && sceneProblem(error).code === 'scene_version_stale',
   );
 
+  if (registry && !copy.ready)
+    return (
+      <div role="status">
+        {translateUi('nativeOpeningPrivateCopy')} {copy.error && <p role="alert">{copy.error}</p>}
+      </div>
+    );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
@@ -194,7 +351,9 @@ function SceneEditorBody({
           <Badge variant={changed ? 'violet' : 'muted'} className="text-2xs">
             {changed
               ? translateUi('value0_changed_579d06b0', { value0: String(changed) })
-              : translateUi('as_in_the_file_d9d0a6c0')}
+              : view.revisionId
+                ? translateUi('sceneAsSavedInRevision')
+                : translateUi('as_in_the_file_d9d0a6c0')}
           </Badge>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -203,7 +362,7 @@ function SceneEditorBody({
             variant="ghost"
             size="icon-sm"
             aria-label={translateUi('undo_a8283ade')}
-            disabled={!state.past.length}
+            disabled={registry ? !copy.state?.history.past.length : !state.past.length}
             onClick={() => dispatch({ type: 'undo' })}
           >
             <Undo2 aria-hidden />
@@ -213,7 +372,7 @@ function SceneEditorBody({
             variant="ghost"
             size="icon-sm"
             aria-label={translateUi('redo_74273989')}
-            disabled={!state.future.length}
+            disabled={registry ? !copy.state?.history.future.length : !state.future.length}
             onClick={() => dispatch({ type: 'redo' })}
           >
             <Redo2 aria-hidden />
@@ -240,7 +399,10 @@ function SceneEditorBody({
               output &&
               mediaType &&
               render.start({
-                versionId: view.versionId,
+                versionId: copy.state?.base.sourceVersionId ?? view.versionId,
+                ...(copy.state?.base.baseRevisionId || view.revisionId
+                  ? { revisionId: copy.state?.base.baseRevisionId ?? view.revisionId }
+                  : {}),
                 outputId: output.id,
                 values: state.changes,
                 overrides: { mediaType },
@@ -254,6 +416,91 @@ function SceneEditorBody({
           </Button>
         </div>
       </header>
+      {registry && (
+        <section
+          aria-label={translateUi('sceneNativeRevisionEditing')}
+          className="space-y-2 border-b border-border p-3 text-xs"
+          data-working-copy-id={copy.state?.workingCopyId}
+          data-base-revision-id={copy.state?.base.baseRevisionId}
+        >
+          <p>
+            {copy.readOnly
+              ? translateUi('sceneRevisionReadOnly')
+              : !copy.ready
+                ? translateUi('nativeOpeningPrivateCopy')
+                : translateUi('scenePrivateCopyBase', {
+                    base: copy.state?.base.baseRevisionId.slice(0, 8) ?? '',
+                  })}
+          </p>
+          {copy.state &&
+            variant &&
+            copy.state.base.baseRevisionId !== variant.draftHeadRevisionId && (
+              <p role="alert">{translateUi('sceneBranchAdvanced')}</p>
+            )}
+          {copy.error && (
+            <p role="alert">
+              {copy.error}{' '}
+              <Button size="xs" onClick={() => void copy.retry()}>
+                {translateUi('nativeRetryHistory')}
+              </Button>
+            </p>
+          )}
+          {copy.state?.pending && (
+            <p role="status">
+              {translateUi('nativeSaveRetained')}{' '}
+              <Button size="xs" disabled={copy.saving} onClick={() => void copy.dismissSave()}>
+                {translateUi('nativeStopRetrying')}
+              </Button>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label={translateUi('sceneSaveNativeChangesTo')}
+              value={saveTarget}
+              onChange={(event) => setSaveTarget(event.target.value as 'current' | 'new')}
+              disabled={copy.readOnly || !copy.ready}
+            >
+              <option value="current">{translateUi('current_variant_e3460250')}</option>
+              <option value="new">{translateUi('new_variant_a5ad40f9')}</option>
+            </select>
+            {saveTarget === 'new' && (
+              <Input
+                aria-label={translateUi('nativeVariantName')}
+                value={variantName}
+                maxLength={120}
+                onChange={(event) => setVariantName(event.target.value)}
+              />
+            )}
+            <Button
+              size="sm"
+              disabled={
+                copy.readOnly || !copy.ready || copy.saving || (!copy.dirty && !copy.state?.pending)
+              }
+              onClick={() => void save()}
+            >
+              {copy.saving
+                ? translateUi('sceneSavingNativeRevision')
+                : copy.state?.pending
+                  ? translateUi('sceneRetrySavedIntent')
+                  : translateUi('sceneSaveNativeRevision')}
+            </Button>
+          </div>
+          <details>
+            <summary>{translateUi('variantControlAndReleases')}</summary>
+            <VersionControlPanel
+              brandId={brandId}
+              assetId={assetId}
+              versionId={view.versionId}
+              variants={variants}
+              revisionId={view.revisionId}
+              onOpenRevision={async (selected) => {
+                await copy.park();
+                onOpenRevision(selected.id);
+              }}
+            />
+          </details>
+        </section>
+      )}
       {stale ? (
         <p
           role="alert"
@@ -279,17 +526,20 @@ function SceneEditorBody({
           aria-label={translateUi('fields_616f48c1')}
           className="min-h-0 overflow-y-auto border-b border-border lg:border-r lg:border-b-0"
         >
-          <SceneInspector
-            brandId={brandId}
-            fields={view.fields}
-            camera={output?.camera ?? null}
-            cameras={cameras}
-            changes={state.changes}
-            selectedKey={state.selectedKey}
-            onSelect={(key) => dispatch({ type: 'select', key })}
-            onChange={(key, value) => dispatch({ type: 'set', key, value })}
-            onReset={(key) => dispatch({ type: 'resetField', key })}
-          />
+          <fieldset disabled={registry && (copy.readOnly || !copy.ready)}>
+            <SceneInspector
+              brandId={brandId}
+              fields={view.fields}
+              camera={output?.camera ?? null}
+              cameras={cameras}
+              changes={state.changes}
+              baseline={view.values}
+              selectedKey={state.selectedKey}
+              onSelect={(key) => dispatch({ type: 'select', key })}
+              onChange={(key, value) => dispatch({ type: 'set', key, value })}
+              onReset={(key) => dispatch({ type: 'resetField', key })}
+            />
+          </fieldset>
         </aside>
         <main className="min-h-0 min-w-0 overflow-y-auto p-3">
           <ScenePreviewStage

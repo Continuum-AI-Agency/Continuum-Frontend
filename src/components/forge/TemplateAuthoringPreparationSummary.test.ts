@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TemplateAuthoringDocument } from '@continuum/contracts';
-import type { useTemplateAuthoringLifecycle } from './useTemplateAuthoringLifecycle';
 import { templatePreparationSummary } from './TemplateAuthoringPreparationPanel';
+import type { useTemplateAuthoringLifecycle } from './useTemplateAuthoringLifecycle';
 
 type Workflow = ReturnType<typeof useTemplateAuthoringLifecycle>;
 const dependencies: TemplateAuthoringDocument['dependencies'] = [];
@@ -24,7 +24,11 @@ function workflow(overrides: Partial<Workflow> = {}): Workflow {
   } as Workflow;
 }
 
-function artifact(state: 'prepared' | 'committed', nativeAfterEffects: string, versionId?: string): NonNullable<Workflow['artifact']> {
+function artifact(
+  state: 'prepared' | 'committed',
+  nativeAfterEffects: string,
+  versionId?: string,
+): NonNullable<Workflow['artifact']> {
   return {
     state,
     verification: { nativeAfterEffects },
@@ -41,10 +45,12 @@ describe('templatePreparationSummary', () => {
           progress: {
             stage: 'private_preflight_complete',
             providerActivation: 'pending',
-            diagnostics: [{
-              code: 'authoring_preparation_artwork_missing',
-              missingFootage: [{ name: 'Portrait photo', file: 'media/portrait.jpg' }],
-            }],
+            diagnostics: [
+              {
+                code: 'authoring_preparation_artwork_missing',
+                missingFootage: [{ name: 'Portrait photo', file: 'media/portrait.jpg' }],
+              },
+            ],
           },
         } as Workflow['preparation'],
       }),
@@ -65,10 +71,12 @@ describe('templatePreparationSummary', () => {
       workflow({
         preparation: {
           progress: {
-            diagnostics: [{
-              code: 'authoring_preparation_font_missing',
-              affectedFontPostScriptNames: ['FoundrySans-Regular', 'FoundrySans-Bold'],
-            }],
+            diagnostics: [
+              {
+                code: 'authoring_preparation_font_missing',
+                affectedFontPostScriptNames: ['FoundrySans-Regular', 'FoundrySans-Bold'],
+              },
+            ],
           },
         } as Workflow['preparation'],
       }),
@@ -96,10 +104,18 @@ describe('templatePreparationSummary', () => {
 
   test('prioritizes save failures, pending formats and active package work', () => {
     const saveFailure = templatePreparationSummary(
-      workflow({ preparation: { progress: { diagnostics: [{
-        code: 'authoring_preparation_font_missing',
-        affectedFontPostScriptNames: ['FoundrySans-Regular'],
-      }] } } as Workflow['preparation'] }),
+      workflow({
+        preparation: {
+          progress: {
+            diagnostics: [
+              {
+                code: 'authoring_preparation_font_missing',
+                affectedFontPostScriptNames: ['FoundrySans-Regular'],
+              },
+            ],
+          },
+        } as Workflow['preparation'],
+      }),
       'error',
       true,
       dependencies,
@@ -124,7 +140,7 @@ describe('templatePreparationSummary', () => {
       false,
       dependencies,
     );
-    expect(compiling.label).toBe('Building package');
+    expect(compiling.label).toBe('Checking your edit…');
   });
 
   test('does not call a package ready when native proof is missing and publishing is disabled', () => {
@@ -135,7 +151,7 @@ describe('templatePreparationSummary', () => {
       dependencies,
     );
 
-    expect(result.label).toBe('Native render pending');
+    expect(result.label).toBe('Waiting for After Effects to check your edit');
     expect(result.detail).toContain('Native sample frames have not been verified');
     expect(result.action).toBe('checks');
   });

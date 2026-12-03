@@ -580,7 +580,7 @@ function files(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory())
-      return /^(?:__tests__|__eval__|__fixtures__|dev-preview)$/.test(entry.name)
+      return /^(?:__tests__|__eval__|__fixtures__|__climb__|dev-preview)$/.test(entry.name)
         ? []
         : files(file);
     return /\.(?:ts|tsx)$/.test(file) &&

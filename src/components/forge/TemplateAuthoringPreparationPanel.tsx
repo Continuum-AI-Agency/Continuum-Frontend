@@ -348,10 +348,10 @@ export function templatePreparationSummary(
   }
   if (syncStatus === 'saving' || syncStatus === 'unsaved' || draftDirty) {
     return {
-      label: ui?.t('saving_edits_5ca18e46') ?? 'Saving edits',
+      label: ui?.t('savingYourEdit') ?? 'Saving your edit…',
       detail:
-        ui?.t('the_private_draft_must_finish_savin_a4891d30') ??
-        'The private draft must finish saving before preparation can continue.',
+        ui?.t('preparationSavingDetail') ??
+        'Nothing to do yet. Checks start as soon as the private draft is saved.',
       action: 'save',
     };
   }
@@ -411,28 +411,30 @@ export function templatePreparationSummary(
 
   if (workflow.state === 'compiling') {
     return {
-      label: ui?.t('building_package_d9b722e6') ?? 'Building package',
+      label: ui?.t('checkingYourEdit') ?? 'Checking your edit…',
       detail:
-        ui?.t('creating_a_private_package_from_the_1f459c9e') ??
-        'Creating a private package from the saved draft.',
+        ui?.t('preparationCompilingDetail') ??
+        'Nothing to do yet. The edited file is being built from your saved draft; keep editing or wait.',
       action: null,
     };
   }
   if (workflow.state === 'preparing') {
     return {
-      label: ui?.t('checking_package_4b0d1069') ?? 'Checking package',
+      label: ui?.t('preparingTheEditedFile') ?? 'Preparing the edited file…',
       detail:
-        ui?.t('verifying_package_contents_and_pres_a32d7382') ??
-        'Verifying package contents and preserving the original source.',
+        ui?.t('preparationPreparingDetail') ??
+        'Nothing to do yet. Verifying the file and that your original is untouched.',
       action: null,
     };
   }
   if (workflow.state === 'rendering') {
     return {
-      label: ui?.t('rendering_samples_5212e4d8') ?? 'Rendering samples',
+      label:
+        ui?.t('waitingForAfterEffectsCheckEllipsis') ??
+        'Waiting for After Effects to check your edit…',
       detail:
-        ui?.t('requesting_native_sample_frames_for_57cd8092') ??
-        'Requesting native sample frames for the delivery compositions.',
+        ui?.t('preparationRenderingDetail') ??
+        'Nothing to do yet. After Effects is rendering sample frames of this exact file.',
       action: null,
     };
   }
@@ -440,7 +442,7 @@ export function templatePreparationSummary(
   if (workflow.artifact && workflow.artifact.verification.nativeAfterEffects !== 'passed') {
     const providerPending = preflight?.providerActivation === 'pending';
     return {
-      label: ui?.t('native_render_pending_dbfef427') ?? 'Native render pending',
+      label: ui?.t('waitingForAfterEffectsCheck') ?? 'Waiting for After Effects to check your edit',
       detail: providerPending
         ? (ui?.t('package_checks_are_complete_native__ccde1749') ??
           'Package checks are complete; native sample frames are waiting for the configured render provider.')
@@ -677,7 +679,8 @@ export function TemplateAuthoringPreparationPanel({
             {' '}
             {translateUi('private_package_preparation_8a48c84d')}{' '}
           </h3>
-          <p role="status" className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+          {/* Descriptive only: the editor footer is the one live status that names the stage. */}
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {stateDescription}
           </p>
         </div>

@@ -11,7 +11,10 @@ import {
   layerSnapshotFromCommands,
   TemplateAuthoringDraftError,
 } from './layerDraft';
-import { layerDraftStorageKey, templateAuthoringWorkspaceIdentity } from './useTemplateAuthoringDraft';
+import {
+  layerDraftStorageKey,
+  templateAuthoringWorkspaceIdentity,
+} from './useTemplateAuthoringDraft';
 
 const scope: TemplateAuthoringScope = {
   brandId: '00000000-0000-4000-8000-000000000001',
@@ -106,12 +109,27 @@ describe('private layer draft commands', () => {
     const duplicateId = 'draft:22222222-2222-4222-8222-222222222222';
     const commands: TemplateAuthoringCommand[] = [
       {
-        type: 'text.create', nodeId: createdId, compId: 7, name: 'Headline', text: 'Studio',
-        fontRef: { fontId: '33333333-3333-4333-8333-333333333333', postScriptName: 'Studio-Bold', sha256: checksum },
-        fontSize: 48, fillColor: [0.2, 0.3, 0.4], position: [30.125, 42.5],
+        type: 'text.create',
+        nodeId: createdId,
+        compId: 7,
+        name: 'Headline',
+        text: 'Studio',
+        fontRef: {
+          fontId: '33333333-3333-4333-8333-333333333333',
+          postScriptName: 'Studio-Bold',
+          sha256: checksum,
+        },
+        fontSize: 48,
+        fillColor: [0.2, 0.3, 0.4],
+        position: [30.125, 42.5],
       },
       { type: 'layer.edit', nodeId: createdId, edit: { position: [31.25, 43.75], visible: false } },
-      { type: 'layer.duplicate', nodeId: duplicateId, sourceNodeId: createdId, name: 'Headline copy' },
+      {
+        type: 'layer.duplicate',
+        nodeId: duplicateId,
+        sourceNodeId: createdId,
+        name: 'Headline copy',
+      },
       { type: 'layer.delete', nodeId: 'aep:7:31' },
       { type: 'composition.order', compId: 7, nodeIds: [duplicateId, createdId, 'aep:7:22'] },
       { type: 'exposure.set', slotKey: 'headline', exposed: false },
@@ -130,13 +148,43 @@ describe('private layer draft commands', () => {
     const firstLayer = 'draft:55555555-5555-4555-8555-555555555555';
     const secondLayer = 'draft:66666666-6666-4666-8666-666666666666';
     const commands: TemplateAuthoringCommand[] = [
-      { type: 'artboard.create', artboardId: sourceArtboardId, name: 'Base', width: 1080, height: 1920, frameRate: 30, durationSec: 5 },
-      { type: 'shape.create', artboardId: sourceArtboardId, nodeId: firstLayer, shape: 'rectangle', name: 'Base shape',
-        position: [540, 960], size: [100, 80], fill: { type: 'none' }, stroke: { type: 'none' } },
+      {
+        type: 'artboard.create',
+        artboardId: sourceArtboardId,
+        name: 'Base',
+        width: 1080,
+        height: 1920,
+        frameRate: 30,
+        durationSec: 5,
+      },
+      {
+        type: 'shape.create',
+        artboardId: sourceArtboardId,
+        nodeId: firstLayer,
+        shape: 'rectangle',
+        name: 'Base shape',
+        position: [540, 960],
+        size: [100, 80],
+        fill: { type: 'none' },
+        stroke: { type: 'none' },
+      },
       { type: 'artboard.duplicate', artboardId: copiedArtboardId, sourceArtboardId, name: 'Copy' },
-      { type: 'shape.create', artboardId: copiedArtboardId, nodeId: secondLayer, shape: 'ellipse', name: 'Copy shape',
-        position: [400, 600], size: [60, 45], fill: { type: 'none' }, stroke: { type: 'none' } },
-      { type: 'composition.order', artboardId: copiedArtboardId, nodeIds: [firstLayer, secondLayer] },
+      {
+        type: 'shape.create',
+        artboardId: copiedArtboardId,
+        nodeId: secondLayer,
+        shape: 'ellipse',
+        name: 'Copy shape',
+        position: [400, 600],
+        size: [60, 45],
+        fill: { type: 'none' },
+        stroke: { type: 'none' },
+      },
+      {
+        type: 'composition.order',
+        artboardId: copiedArtboardId,
+        nodeIds: [firstLayer, secondLayer],
+      },
     ];
     const snapshot = layerSnapshotFromCommands(commands);
     expect(snapshot.operations).toEqual(commands);
@@ -145,10 +193,29 @@ describe('private layer draft commands', () => {
 
   test('round-trips scoped authored mask update and delete commands without changing target identity', () => {
     const commands: TemplateAuthoringCommand[] = [
-      { type: 'mask.create', nodeId: 'aep:7:31', draftMaskId: '20000000-0000-4000-8000-000000000031',
-        name: 'Inset', shape: 'ellipse', center: [-20.25, 9.5], size: [18, 10], mode: 'subtract', opacity: 82, feather: [1, 2] },
-      { type: 'mask.update', nodeId: 'aep:7:31', draftMaskId: '20000000-0000-4000-8000-000000000031', patch: { center: [-14.125, 9.5], opacity: 64 } },
-      { type: 'mask.delete', nodeId: 'aep:7:31', draftMaskId: '20000000-0000-4000-8000-000000000031' },
+      {
+        type: 'mask.create',
+        nodeId: 'aep:7:31',
+        draftMaskId: '20000000-0000-4000-8000-000000000031',
+        name: 'Inset',
+        shape: 'ellipse',
+        center: [-20.25, 9.5],
+        size: [18, 10],
+        mode: 'subtract',
+        opacity: 82,
+        feather: [1, 2],
+      },
+      {
+        type: 'mask.update',
+        nodeId: 'aep:7:31',
+        draftMaskId: '20000000-0000-4000-8000-000000000031',
+        patch: { center: [-14.125, 9.5], opacity: 64 },
+      },
+      {
+        type: 'mask.delete',
+        nodeId: 'aep:7:31',
+        draftMaskId: '20000000-0000-4000-8000-000000000031',
+      },
     ];
     const snapshot = layerSnapshotFromCommands(commands);
     expect(commandsFromLayerSnapshot(snapshot)).toEqual(commands);
@@ -169,7 +236,12 @@ describe('private layer draft commands', () => {
     });
     expect(commandsFromLayerSnapshot(snapshot)).toEqual([
       edit(5),
-      { type: 'layer.duplicate', nodeId: 'draft:10000000-0000-4000-8000-000000000001', sourceNodeId: 'aep:7:31', name: 'Copy' },
+      {
+        type: 'layer.duplicate',
+        nodeId: 'draft:10000000-0000-4000-8000-000000000001',
+        sourceNodeId: 'aep:7:31',
+        name: 'Copy',
+      },
       edit(20),
       { type: 'layer.delete', nodeId: 'draft:10000000-0000-4000-8000-000000000001' },
     ]);
@@ -221,7 +293,10 @@ describe('LayerDraftAutosaver', () => {
       let writes = 0;
       const observed: TemplateAuthoringCommand[][] = [];
       const autosaver = new LayerDraftAutosaver({
-        scope, revision: 2, persistedCommands: [], delayMs: 1,
+        scope,
+        revision: 2,
+        persistedCommands: [],
+        delayMs: 1,
         write: async (_scope, revision, commands) => {
           writes += 1;
           return persistedDraft(revision + 1, commands);
@@ -245,7 +320,9 @@ describe('LayerDraftAutosaver', () => {
   test('choosing the server copy does not reconcile a changed source', async () => {
     let writes = 0;
     const autosaver = new LayerDraftAutosaver({
-      scope, revision: 2, persistedCommands: [],
+      scope,
+      revision: 2,
+      persistedCommands: [],
       write: async (_scope, revision, commands) => {
         writes += 1;
         return persistedDraft(revision + 1, commands);
@@ -264,7 +341,9 @@ describe('LayerDraftAutosaver', () => {
   test('an explicit server choice clears a same-source revision conflict', async () => {
     const writes: number[] = [];
     const autosaver = new LayerDraftAutosaver({
-      scope, revision: 2, persistedCommands: [],
+      scope,
+      revision: 2,
+      persistedCommands: [],
       write: async (_scope, revision, commands) => {
         writes.push(revision);
         return persistedDraft(revision + 1, commands);
@@ -276,6 +355,47 @@ describe('LayerDraftAutosaver', () => {
     expect(await autosaver.flush()).toBe(true);
     expect(writes).toEqual([3]);
     autosaver.dispose();
+  });
+
+  test('restored commands autosave from their acknowledged revision while conflicts and errors wait for review', async () => {
+    const writes: number[] = [];
+    const restored = new LayerDraftAutosaver({
+      scope,
+      revision: 3,
+      persistedCommands: [edit(1)],
+      commands: [edit(2)],
+      delayMs: 20,
+      write: async (_scope, expectedRevision, commands) => {
+        writes.push(expectedRevision);
+        return persistedDraft(expectedRevision + 1, commands);
+      },
+    });
+    expect(restored.view).toMatchObject({ status: 'unsaved', revision: 3, dirty: true });
+    await until(() => restored.view.status === 'saved');
+    expect(writes).toEqual([3]);
+    expect(restored.view).toMatchObject({ revision: 4, dirty: false });
+    restored.dispose();
+    for (const options of [
+      { initialConflict: true },
+      { initialError: 'Source preview unavailable' },
+    ]) {
+      const held = new LayerDraftAutosaver({
+        scope,
+        revision: 3,
+        persistedCommands: [edit(1)],
+        commands: [edit(2)],
+        delayMs: 1,
+        ...options,
+        write: async () => {
+          writes.push(99);
+          return persistedDraft(4, [edit(2)]);
+        },
+      });
+      await wait(10);
+      expect(held.view.dirty).toBe(true);
+      expect(writes).toEqual([3]);
+      held.dispose();
+    }
   });
 
   test('coalesces idle typing and persists once after the idle delay', async () => {

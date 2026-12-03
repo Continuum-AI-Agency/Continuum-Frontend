@@ -4,9 +4,11 @@ import type {
   TemplateAuthoringCommand,
   TemplateAuthoringDocument,
   TemplateAuthoringDraft,
+  TemplateAuthoringDraftPut,
   TemplateAuthoringScope,
   TemplateAuthoringWorkspacePackage,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LayerDraftAutosaver,
@@ -19,17 +21,22 @@ import type { LayerDraftSnapshot } from '@/components/forge/layerHistory';
 import { templateAuthoringEqual } from '@/components/forge/templateAuthoringEquality';
 import {
   listTemplateDraftRecoveries,
+  openTemplateDraftDb as openDraftDb,
   removeTemplateDraftRecovery,
   saveTemplateDraftRecovery,
   type TemplateDraftRecovery,
+  templateDraftScopeKey,
 } from '@/components/forge/templateDraftRecovery';
 import { useUiErrorMessage } from '@/i18n/errors';
 import {
+  appendTemplateAuthoringHistory,
   fetchTemplateAuthoringDocument,
   fetchTemplateAuthoringDraft,
   fetchTemplateAuthoringUserId,
   putTemplateAuthoringDraft,
 } from '@/lib/library/templateSources';
+import { authoringScopeIdentity, sameAuthoringScope } from './authoringScope';
+import { type ForgeDraftAction, TemplateOperationJournal } from './templateOperationJournal';
 
 export type LocalTemplateAuthoringDraft = {
   userId: string;
@@ -48,6 +55,7 @@ type UseTemplateAuthoringDraftArgs = {
   enabled: boolean;
   commands: TemplateAuthoringCommand[];
   onRestore: (snapshot: LayerDraftSnapshot) => void;
+  baseRevisionId?: string;
 };
 
 type DraftState = LayerDraftAutosaveView & {
@@ -56,6 +64,7 @@ type DraftState = LayerDraftAutosaveView & {
   workspaceIdentity: string | null;
   userId: string | null;
   update: (commands: TemplateAuthoringCommand[], immediate?: boolean) => void;
+  recordOperation: (action: ForgeDraftAction) => string | null;
   serverDraft: TemplateAuthoringDraft | null;
   persistedDraft: TemplateAuthoringDraft | null;
   sourceDocument: TemplateAuthoringDocument | null;
@@ -65,6 +74,7 @@ type DraftState = LayerDraftAutosaveView & {
   retry: () => Promise<boolean>;
   refresh: () => void;
   save: () => Promise<boolean>;
+  park: (commands?: TemplateAuthoringCommand[]) => Promise<boolean>;
   recoveries: TemplateDraftRecovery[];
   restoreRecovery: (id: string) => Promise<boolean>;
 };
@@ -108,6 +118,30 @@ const identityFromDraft = (draft: TemplateAuthoringDraft | null) =>
 const identityForLocal = (draft: LocalTemplateAuthoringDraft) =>
   draft.workspaceIdentity ?? templateAuthoringWorkspaceIdentity(undefined, draft.sourceChecksum);
 
+async function writePinnedDraft(
+  scope: TemplateAuthoringScope,
+  sourceChecksum: string,
+  userId: string,
+  frozen: TemplateAuthoringDraftPut,
+) {
+  if (
+    frozen.brandId !== scope.brandId ||
+    frozen.baseVersionId !== scope.baseVersionId ||
+    frozen.workingCopyId !== scope.workingCopyId
+  )
+    throw new Error('The frozen save belongs to a different private working copy.');
+  const acknowledged = await putTemplateAuthoringDraft(scope.assetId, frozen, userId);
+  if (!sameAuthoringScope(acknowledged.scope, scope))
+    throw new Error('The server returned a draft for a different template.');
+  if (acknowledged.sourceChecksum !== sourceChecksum)
+    throw new TemplateAuthoringDraftError(
+      409,
+      'source_mismatch',
+      'The source package changed. Your local edits are preserved for reconciliation.',
+    );
+  return acknowledged;
+}
+
 export function reconcileTemplateAuthoringTabSave(
   autosaver: LayerDraftAutosaver,
   revision: number,
@@ -127,26 +161,27 @@ export const layerDraftStorageKey = (
   userId: string,
   scope: TemplateAuthoringScope,
   workspaceIdentity = `pinned_source:${scope.baseVersionId}`,
-) =>
-  `${userId}:${scope.brandId}:${scope.assetId}:${scope.baseVersionId}:workspace:${workspaceIdentity}`;
+) => `${templateDraftScopeKey(userId, scope)}:workspace:${workspaceIdentity}`;
 
-function openDraftDb(): Promise<IDBDatabase> {
-  if (typeof indexedDB === 'undefined')
-    return Promise.reject(new Error('Private recovery storage is unavailable in this browser.'));
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('continuum-forge-private-drafts', 3);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains('drafts'))
-        request.result.createObjectStore('drafts');
-      if (!request.result.objectStoreNames.contains('recoveries'))
-        request.result.createObjectStore('recoveries', { keyPath: 'id' });
-      if (!request.result.objectStoreNames.contains('views'))
-        request.result.createObjectStore('views', { keyPath: 'id' });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () =>
-      reject(request.error ?? new Error('Private recovery storage is unavailable.'));
-  });
+/** A restart can adopt one exact local state; divergent tab snapshots require a choice. */
+export function uniqueWorkingCopyRecovery(
+  items: TemplateDraftRecovery[],
+  scope: TemplateAuthoringScope,
+) {
+  const local = items.filter(
+    (item) => item.reason === 'local' && sameAuthoringScope(item.scope, scope),
+  );
+  const first = local[0];
+  return first &&
+    local.every(
+      (item) =>
+        item.revision === first.revision &&
+        item.workspaceIdentity === first.workspaceIdentity &&
+        equal(item.commands, first.commands) &&
+        equal(item.persistedCommands, first.persistedCommands),
+    )
+    ? first
+    : null;
 }
 
 async function readLocalDraft(key: string): Promise<LocalTemplateAuthoringDraft | null> {
@@ -217,8 +252,10 @@ export function useTemplateAuthoringDraft({
   enabled,
   commands,
   onRestore,
+  baseRevisionId,
 }: UseTemplateAuthoringDraftArgs): DraftState {
   const uiErrorText = useUiErrorMessage();
+  const translateUi = useUiTranslations('forge');
 
   const [view, setView] = useState<LayerDraftAutosaveView>({
     status: scope && enabled ? 'loading' : 'saved',
@@ -236,8 +273,14 @@ export function useTemplateAuthoringDraft({
   const [recoveries, setRecoveries] = useState<TemplateDraftRecovery[]>([]);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [operationError, setOperationError] = useState<string | null>(null);
+  const [operationPending, setOperationPending] = useState(false);
+  const journalRef = useRef<TemplateOperationJournal | null>(null);
+  const draftRecoveryRequired = useRef(false);
   const autosaverRef = useRef<LayerDraftAutosaver | null>(null);
-  const scopeKey = scope ? `${scope.brandId}:${scope.assetId}:${scope.baseVersionId}` : '';
+  const baseRevisionRef = useRef(baseRevisionId);
+  baseRevisionRef.current = baseRevisionId;
+  const scopeKey = scope ? authoringScopeIdentity(scope) : '';
   const restoreRef = useRef(onRestore);
   restoreRef.current = onRestore;
   const localKeyRef = useRef<string | null>(null);
@@ -275,29 +318,77 @@ export function useTemplateAuthoringDraft({
       const key = `${layerDraftStorageKey(args.userId, args.scope, args.workspaceIdentity)}:tab:${tabId.current}`;
       const autosaverGeneration = generation.current;
       localKeyRef.current = key;
+      const isCurrent = () =>
+        key === localKeyRef.current && generation.current === autosaverGeneration;
+      const journal: TemplateOperationJournal = new TemplateOperationJournal({
+        userId: args.userId,
+        scope: args.scope,
+        workspaceIdentity: args.workspaceIdentity,
+        sourceChecksum: args.sourceChecksum,
+        baseRevisionId: baseRevisionRef.current,
+        append: (events) =>
+          appendTemplateAuthoringHistory(
+            args.userId,
+            args.scope.assetId,
+            args.scope.brandId,
+            events,
+          ),
+        onError: (error) => {
+          if (isCurrent())
+            setOperationError(
+              error instanceof Error
+                ? error.message
+                : translateUi('draftOperationHistoryNotPreserved'),
+            );
+        },
+        onSaved: () => {
+          if (isCurrent()) {
+            setOperationError(null);
+            setOperationPending(journal.busy);
+          }
+        },
+      });
+      journalRef.current = journal;
+      setOperationPending(true);
+      void journal.flush().then(
+        () => {
+          if (isCurrent()) {
+            setOperationError(null);
+            setOperationPending(journal.busy);
+          }
+        },
+        (error: unknown) => {
+          if (isCurrent())
+            setOperationError(
+              error instanceof Error
+                ? error.message
+                : translateUi('draftOperationHistoryNotSynced'),
+            );
+        },
+      );
       const autosaver = new LayerDraftAutosaver({
         scope: args.scope,
         revision: args.revision,
         persistedCommands: args.persistedCommands,
         commands: args.commands,
         write: async (draftScope, expectedRevision, nextCommands) => {
-          const result = await putTemplateAuthoringDraft(args.scope.assetId, {
-            brandId: draftScope.brandId,
-            baseVersionId: draftScope.baseVersionId,
-            expectedRevision,
-            commands: nextCommands,
-          });
-          if (
-            result.scope.brandId !== draftScope.brandId ||
-            result.scope.assetId !== draftScope.assetId ||
-            result.scope.baseVersionId !== draftScope.baseVersionId
-          )
-            throw new Error('The server returned a draft for a different template.');
-          if (result.sourceChecksum !== args.sourceChecksum)
+          await journal.flush();
+          const { result, matched } = await journal.writeDraft(
+            {
+              brandId: draftScope.brandId,
+              baseVersionId: draftScope.baseVersionId,
+              ...(draftScope.workingCopyId ? { workingCopyId: draftScope.workingCopyId } : {}),
+              expectedRevision,
+              commands: nextCommands,
+              origin: { tool: 'Forge web private draft' },
+            },
+            (frozen) => writePinnedDraft(draftScope, args.sourceChecksum, args.userId, frozen),
+          );
+          if (!matched)
             throw new TemplateAuthoringDraftError(
               409,
-              'source_mismatch',
-              'The source package changed. Your local edits are preserved for reconciliation.',
+              'revision_conflict',
+              'An earlier frozen save was acknowledged. Your newer edits are preserved; review both draft copies before saving.',
             );
           tabChannel.current?.postMessage({ tabId: tabId.current, revision: result.revision });
           if (key === localKeyRef.current && generation.current === autosaverGeneration)
@@ -323,7 +414,7 @@ export function useTemplateAuthoringDraft({
                 await removeTemplateDraftRecovery(`${key}:latest`);
                 if (key === localKeyRef.current) {
                   setRecoveryError(null);
-                  setRecoveries(await listTemplateDraftRecoveries(args.userId, args.scope));
+                  setRecoveries(await listTemplateDraftRecoveries(args.userId, args.scope, true));
                 }
               })
               .catch((error: unknown) => {
@@ -365,7 +456,7 @@ export function useTemplateAuthoringDraft({
                 if (pendingRecovery.current?.recovery.id === recovery.id)
                   pendingRecovery.current = null;
                 setRecoveryError(null);
-                setRecoveries(await listTemplateDraftRecoveries(args.userId, args.scope));
+                setRecoveries(await listTemplateDraftRecoveries(args.userId, args.scope, true));
               }
             })
             .catch((error: unknown) => {
@@ -380,6 +471,7 @@ export function useTemplateAuthoringDraft({
               args.scope.assetId,
               args.scope.brandId,
               args.scope.baseVersionId,
+              args.scope.workingCopyId,
             )
               .then(async (serverCopy) => {
                 const isCurrent = () =>
@@ -413,7 +505,11 @@ export function useTemplateAuthoringDraft({
                   serverCommands: structuredClone(serverCopy.commands),
                 });
                 if (!isCurrent()) return;
-                const nextRecoveries = await listTemplateDraftRecoveries(args.userId, args.scope);
+                const nextRecoveries = await listTemplateDraftRecoveries(
+                  args.userId,
+                  args.scope,
+                  true,
+                );
                 if (!isCurrent()) return;
                 setRecoveries(nextRecoveries);
                 setServerDraft(serverCopy);
@@ -442,7 +538,7 @@ export function useTemplateAuthoringDraft({
       setView(autosaver.view);
       return autosaver;
     },
-    [],
+    [translateUi],
   );
 
   useEffect(() => {
@@ -450,6 +546,10 @@ export function useTemplateAuthoringDraft({
     conflictFetchRef.current = false;
     activeSourceChecksum.current = null;
     activeWorkspaceIdentity.current = null;
+    journalRef.current = null;
+    draftRecoveryRequired.current = false;
+    setOperationError(null);
+    setOperationPending(false);
     setWorkspaceIdentity(null);
     setDraftError(null);
     setServerDraft(null);
@@ -476,8 +576,14 @@ export function useTemplateAuthoringDraft({
       let local: LocalTemplateAuthoringDraft | null = null;
       try {
         local = (await readLocalDraft(localKey)) ?? (await readLocalDraft(baseKey));
-        setRecoveries(await listTemplateDraftRecoveries(userId, scope));
-        setRecoveryError(null);
+        const copies = await listTemplateDraftRecoveries(userId, scope, true);
+        setRecoveries(copies);
+        if (!local && scope.workingCopyId) local = uniqueWorkingCopyRecovery(copies, scope);
+        const divergentCopies =
+          !local &&
+          scope.workingCopyId &&
+          copies.some((item) => item.reason === 'local' && sameAuthoringScope(item.scope, scope));
+        setRecoveryError(divergentCopies ? translateUi('draftDivergentTabCopies') : null);
       } catch (error) {
         setRecoveryError(
           error instanceof Error ? error.message : 'Private recovery storage is unavailable.',
@@ -486,10 +592,28 @@ export function useTemplateAuthoringDraft({
       let remoteSnapshot: TemplateAuthoringDraft | null = null;
       try {
         const [documentResult, remoteResult] = await Promise.allSettled([
-          fetchTemplateAuthoringDocument(scope.assetId, scope.brandId, scope.baseVersionId),
-          fetchTemplateAuthoringDraft(scope.assetId, scope.brandId, scope.baseVersionId),
+          scope.workingCopyId
+            ? fetchTemplateAuthoringDocument(
+                scope.assetId,
+                scope.brandId,
+                scope.baseVersionId,
+                scope.workingCopyId,
+              )
+            : fetchTemplateAuthoringDocument(scope.assetId, scope.brandId, scope.baseVersionId),
+          scope.workingCopyId
+            ? fetchTemplateAuthoringDraft(
+                scope.assetId,
+                scope.brandId,
+                scope.baseVersionId,
+                scope.workingCopyId,
+              )
+            : fetchTemplateAuthoringDraft(scope.assetId, scope.brandId, scope.baseVersionId),
         ]);
-        const remote = remoteResult.status === 'fulfilled' ? remoteResult.value : null;
+        let remote = remoteResult.status === 'fulfilled' ? remoteResult.value : null;
+        if (remote && !sameAuthoringScope(remote.scope, scope))
+          throw new Error(
+            'The server returned another private working copy. Local copies are preserved.',
+          );
         remoteSnapshot = remote;
         if (remote && !cancelled && generation.current === run) setPersistedDraft(remote);
         const remoteWorkspaceIdentity = identityFromDraft(remote);
@@ -528,7 +652,7 @@ export function useTemplateAuthoringDraft({
             setRecoveryError(
               'A saved snapshot belongs to a different workspace package. It is preserved and cannot be restored into this seed automatically.',
             );
-            setRecoveries(await listTemplateDraftRecoveries(userId, scope));
+            setRecoveries(await listTemplateDraftRecoveries(userId, scope, true));
           }
           const snapshot = layerSnapshotFromCommands(localCommands);
           if (cancelled || generation.current !== run) return;
@@ -560,7 +684,7 @@ export function useTemplateAuthoringDraft({
               serverRevision: remote.revision,
               serverCommands: structuredClone(remote.commands),
             });
-            setRecoveries(await listTemplateDraftRecoveries(userId, scope));
+            setRecoveries(await listTemplateDraftRecoveries(userId, scope, true));
           } catch (error) {
             setRecoveryError(
               error instanceof Error ? error.message : 'Could not preserve both source copies.',
@@ -619,14 +743,12 @@ export function useTemplateAuthoringDraft({
           setRecoveryError(
             'A saved snapshot belongs to a different workspace package. It is preserved for explicit reconciliation and will not be applied here.',
           );
-          setRecoveries(await listTemplateDraftRecoveries(userId, scope));
+          setRecoveries(await listTemplateDraftRecoveries(userId, scope, true));
         }
         setSourceDocument(document);
         activeSourceChecksum.current = document.sourceChecksum;
         if (!equal(document.scope, scope))
           throw new Error('The authoring source does not match this template version.');
-        const persisted = remote?.commands ?? [];
-        const revision = remote?.revision ?? 0;
         if (
           remote &&
           (!equal(remote.scope, scope) || remote.sourceChecksum !== document.sourceChecksum)
@@ -635,6 +757,50 @@ export function useTemplateAuthoringDraft({
             'The saved draft belongs to a different source package. Local edits were not replaced.',
           );
         }
+        if (cancelled || generation.current !== run) return;
+        const journal = new TemplateOperationJournal({
+          userId,
+          scope,
+          workspaceIdentity: activeIdentity,
+          sourceChecksum: document.sourceChecksum,
+          baseRevisionId: baseRevisionRef.current,
+          append: (events) =>
+            appendTemplateAuthoringHistory(userId, scope.assetId, scope.brandId, events),
+        });
+        draftRecoveryRequired.current = true;
+        const resumed = await journal.resumeDraft((frozen) => {
+          if (cancelled || generation.current !== run)
+            throw new Error('The private working copy changed during recovery.');
+          return writePinnedDraft(scope, document.sourceChecksum, userId, frozen);
+        });
+        if (cancelled || generation.current !== run) return;
+        if (resumed) {
+          // Replay returns its original acknowledgement; another tab may already have advanced beyond it.
+          const latest = await fetchTemplateAuthoringDraft(
+            scope.assetId,
+            scope.brandId,
+            scope.baseVersionId,
+            scope.workingCopyId,
+          );
+          if (
+            (await fetchTemplateAuthoringUserId()) !== userId ||
+            !latest ||
+            !sameAuthoringScope(latest.scope, scope) ||
+            latest.sourceChecksum !== document.sourceChecksum ||
+            latest.requiresReconciliation ||
+            identityFromDraft(latest) !== activeIdentity
+          )
+            throw new Error(
+              'The recovered save needs reconciliation. Private copies are preserved.',
+            );
+          if (cancelled || generation.current !== run) return;
+          remote = latest;
+          remoteSnapshot = latest;
+          setPersistedDraft(latest);
+        }
+        draftRecoveryRequired.current = false;
+        const persisted = remote?.commands ?? [];
+        const revision = remote?.revision ?? 0;
         let initial = persisted;
         let conflict = false;
         let initialError: string | undefined;
@@ -688,7 +854,7 @@ export function useTemplateAuthoringDraft({
               serverRevision: remote.revision,
               serverCommands: structuredClone(remote.commands),
             })
-              .then(() => listTemplateDraftRecoveries(userId, scope))
+              .then(() => listTemplateDraftRecoveries(userId, scope, true))
               .then(setRecoveries)
               .catch((error: unknown) =>
                 setRecoveryError(
@@ -770,7 +936,7 @@ export function useTemplateAuthoringDraft({
               serverRevision: remoteSnapshot.revision,
               serverCommands: structuredClone(remoteSnapshot.commands),
             })
-              .then(() => listTemplateDraftRecoveries(userId, scope))
+              .then(() => listTemplateDraftRecoveries(userId, scope, true))
               .then(setRecoveries)
               .catch((error: unknown) =>
                 setRecoveryError(
@@ -837,7 +1003,7 @@ export function useTemplateAuthoringDraft({
       cancelled = true;
       autosaverRef.current?.dispose();
     };
-  }, [scopeKey, enabled, makeAutosaver, loadAttempt, uiErrorText]);
+  }, [scopeKey, enabled, makeAutosaver, loadAttempt, uiErrorText, translateUi]);
 
   useEffect(() => {
     const Channel = globalThis.BroadcastChannel;
@@ -874,9 +1040,78 @@ export function useTemplateAuthoringDraft({
   }, [commands, loaded]);
 
   const save = useCallback(async () => {
-    if (!loaded || !autosaverRef.current) return false;
-    return autosaverRef.current.flush();
-  }, [loaded]);
+    const autosaver = autosaverRef.current;
+    const journal = journalRef.current;
+    const run = generation.current;
+    if (!loaded || !autosaver || !journal) return false;
+    try {
+      await journal.flush();
+      if (generation.current !== run || autosaverRef.current !== autosaver) return false;
+      setOperationError(null);
+      setOperationPending(journal.busy);
+    } catch (error) {
+      if (generation.current === run)
+        setOperationError(
+          error instanceof Error ? error.message : translateUi('draftOperationHistoryPending'),
+        );
+      return false;
+    }
+    return autosaver.flush();
+  }, [loaded, translateUi]);
+  const park = useCallback(
+    async (nextCommands?: TemplateAuthoringCommand[]) => {
+      const selectedScope = scope && structuredClone(scope);
+      const autosaver = autosaverRef.current;
+      const journal = journalRef.current;
+      const key = localKeyRef.current;
+      const run = generation.current;
+      const checksum = activeSourceChecksum.current ?? persistedDraft?.sourceChecksum;
+      const identity = activeWorkspaceIdentity.current;
+      if (
+        !loaded ||
+        !selectedScope ||
+        !autosaver ||
+        !journal ||
+        !key ||
+        !userId ||
+        !checksum ||
+        !identity
+      )
+        return false;
+      const snapshot = structuredClone(nextCommands ?? commands);
+      autosaver.update(snapshot);
+      try {
+        await journal.preserveLocal();
+        await recoveryQueue.current;
+        const local: LocalTemplateAuthoringDraft = {
+          userId,
+          scope: selectedScope,
+          sourceChecksum: checksum,
+          workspaceIdentity: identity,
+          revision: autosaver.view.revision,
+          commands: snapshot,
+          persistedCommands: structuredClone(persistedDraft?.commands ?? []),
+        };
+        await writeLocalDraft(key, local);
+        await saveTemplateDraftRecovery({
+          ...local,
+          id: `${key}:latest`,
+          reason: 'local',
+          savedAt: new Date().toISOString(),
+        });
+        if (generation.current !== run || autosaverRef.current !== autosaver) return false;
+        setRecoveryError(null);
+        return true;
+      } catch (error) {
+        if (generation.current === run)
+          setRecoveryError(
+            error instanceof Error ? error.message : translateUi('draftWorkingCopyNotPreserved'),
+          );
+        return false;
+      }
+    },
+    [commands, loaded, persistedDraft, scope, userId, translateUi],
+  );
   const refresh = useCallback(() => {
     if (!scope || !enabled) return;
     setLoadAttempt((attempt) => attempt + 1);
@@ -894,14 +1129,23 @@ export function useTemplateAuthoringDraft({
     return true;
   }, [scope, serverDraft]);
   const adoptAgentDraft = useCallback(async () => {
-    if (!scope || !loaded) return null;
+    const autosaver = autosaverRef.current;
+    const run = generation.current;
+    if (!scope || !loaded || !autosaver) return null;
     const remote = await fetchTemplateAuthoringDraft(
       scope.assetId,
       scope.brandId,
       scope.baseVersionId,
+      scope.workingCopyId,
     );
-    if (!remote || !autosaverRef.current) return null;
-    autosaverRef.current.adoptServerDraft(remote.revision, remote.commands);
+    if (
+      !remote ||
+      generation.current !== run ||
+      autosaverRef.current !== autosaver ||
+      !sameAuthoringScope(remote.scope, scope)
+    )
+      return null;
+    autosaver.adoptServerDraft(remote.revision, remote.commands);
     hydratedCommands.current = structuredClone(remote.commands);
     skipNextCommandsUpdate.current = true;
     setPersistedDraft(remote);
@@ -910,7 +1154,27 @@ export function useTemplateAuthoringDraft({
   }, [scope, loaded]);
   const retry = useCallback(async () => {
     if (!loaded) return false;
+    const run = generation.current;
+    const journal = journalRef.current;
+    try {
+      await journal?.flush();
+      if (generation.current !== run) return false;
+      setOperationError(null);
+      setOperationPending(journal?.busy ?? false);
+    } catch (error) {
+      if (generation.current === run)
+        setOperationError(
+          error instanceof Error ? error.message : translateUi('draftOperationHistoryPending'),
+        );
+      return false;
+    }
     await recoveryQueue.current;
+    if (generation.current !== run) return false;
+    if (draftRecoveryRequired.current) {
+      if (!(await park()) || generation.current !== run) return false;
+      setLoadAttempt((attempt) => attempt + 1);
+      return true;
+    }
     if (recoveryError) {
       const pending = pendingRecovery.current;
       if (pending) {
@@ -919,7 +1183,7 @@ export function useTemplateAuthoringDraft({
           await saveTemplateDraftRecovery(pending.recovery);
           pendingRecovery.current = null;
           setRecoveries(
-            await listTemplateDraftRecoveries(pending.local.userId, pending.local.scope),
+            await listTemplateDraftRecoveries(pending.local.userId, pending.local.scope, true),
           );
           setRecoveryError(null);
         } catch (error) {
@@ -937,12 +1201,16 @@ export function useTemplateAuthoringDraft({
       return true;
     }
     return autosaverRef.current.retry();
-  }, [loaded, recoveryError]);
+  }, [loaded, recoveryError, park, translateUi]);
 
   const restoreRecovery = useCallback(
     async (id: string) => {
       const item = recoveries.find((entry) => entry.id === id);
-      if (!item || !scope || !equal(item.scope, scope)) return false;
+      if (!item || !scope) return false;
+      if (!sameAuthoringScope(item.scope, scope)) {
+        setRecoveryError(translateUi('draftLegacyWorkingCopySnapshot'));
+        return false;
+      }
       const activeIdentity = activeWorkspaceIdentity.current;
       if (activeIdentity && identityForLocal(item) !== activeIdentity) {
         setRecoveryError(
@@ -1002,7 +1270,7 @@ export function useTemplateAuthoringDraft({
               initialError: 'Recovered local changes are ready to retry against the pinned source.',
             });
           setRecoveryError(null);
-          setRecoveries(await listTemplateDraftRecoveries(item.userId, item.scope));
+          setRecoveries(await listTemplateDraftRecoveries(item.userId, item.scope, true));
         });
       recoveryQueue.current = operation.then(
         () => undefined,
@@ -1018,30 +1286,54 @@ export function useTemplateAuthoringDraft({
         return false;
       }
     },
-    [commands, makeAutosaver, recoveries, scope],
+    [commands, makeAutosaver, recoveries, scope, translateUi],
   );
 
   return {
     ...view,
+    dirty: view.dirty || operationPending || !!operationError,
     error:
       [
         ...new Set(
-          [draftError, view.error, recoveryError].filter((message): message is string => !!message),
+          [draftError, view.error, recoveryError, operationError].filter(
+            (message): message is string => !!message,
+          ),
         ),
       ].join(' · ') || null,
     status: loaded
-      ? recoveryError && view.status !== 'conflict' && view.status !== 'source-mismatch'
+      ? (recoveryError || operationError) &&
+        view.status !== 'conflict' &&
+        view.status !== 'source-mismatch'
         ? 'error'
-        : view.status
+        : operationPending && view.status === 'saved'
+          ? 'unsaved'
+          : view.status
       : 'loading',
     ready: loaded,
     workspaceIdentity,
     userId,
     retry,
     save,
+    park,
     refresh,
     update: (nextCommands, immediate = false) =>
       autosaverRef.current?.update(nextCommands, immediate),
+    recordOperation: (action) => {
+      const journal = journalRef.current;
+      if (!journal) {
+        setOperationError(translateUi('draftOperationHistoryNotReady'));
+        return null;
+      }
+      setOperationPending(true);
+      try {
+        return journal.capture(action, autosaverRef.current?.view.revision ?? 0);
+      } catch (error) {
+        setOperationError(
+          error instanceof Error ? error.message : translateUi('draftWorkingCopyBaseUnavailable'),
+        );
+        return null;
+      }
+    },
     serverDraft,
     persistedDraft,
     sourceDocument,
