@@ -6,6 +6,7 @@ export const navigationMessageKeys = {
   Optimizer: 'navOptimizer',
   Reports: 'navReports',
   Home: 'navHome',
+  Live: 'navLive',
   Canvas: 'navCanvas',
   Automations: 'navAutomations',
   'Build and operate agent workflows.': 'navAutomationsHint',

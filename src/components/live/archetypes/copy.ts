@@ -1,0 +1,224 @@
+// The words the sixteen archetype renderers say on their own: envelope states, sort controls,
+// "not measured yet". Everything else a renderer prints (labels, titles, reasons) arrives in the
+// module's payload, already in the brand's language. Live ships in es and en; any other UI locale
+// reads the English copy.
+
+import type { LiveReasonCode } from '@continuum/contracts';
+import { useLocale } from 'next-intl';
+
+export type ArchetypeLocale = 'es' | 'en';
+
+export function archetypeLocaleOf(locale: string | null | undefined): ArchetypeLocale {
+  return locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
+export function useArchetypeLocale(): ArchetypeLocale {
+  return archetypeLocaleOf(useLocale());
+}
+
+type Copy = {
+  notMeasured: string;
+  notMeasuredShort: string;
+  reading: string;
+  readingAria: string;
+  missingTitle: string;
+  unavailableTitle: string;
+  retry: string;
+  invalidTitle: string;
+  invalidBody: string;
+  reasons: Record<LiveReasonCode, string>;
+  target: string;
+  moreItems: (count: number) => string;
+  showAll: string;
+  showLess: string;
+  sortBy: (label: string) => string;
+  ascending: string;
+  descending: string;
+  noRows: string;
+  noItems: string;
+  noEvents: string;
+  noPoints: string;
+  winner: string;
+  biggestDrop: string;
+  fromPrevious: string;
+  share: string;
+  total: string;
+  observed: string;
+  threshold: string;
+  severity: Record<'info' | 'warning' | 'critical', string>;
+  week: string;
+  month: string;
+  today: string;
+  answered: string;
+  change: string;
+  yourAnswer: string;
+  otherAnswer: string;
+  send: string;
+  contextScore: string;
+  citedFigures: string;
+  readMore: string;
+  readLess: string;
+  noThumbnail: string;
+  openOriginal: string;
+  rank: string;
+  dataTable: string;
+  details: string;
+  executableTitle: string;
+  executableBody: string;
+  min: string;
+  max: string;
+  gallery: string;
+  gallerySize: string;
+  galleryState: string;
+  states: Record<'ready' | 'pending' | 'missing' | 'unavailable', string>;
+};
+
+const EN: Copy = {
+  notMeasured: 'Not measured yet',
+  notMeasuredShort: 'not measured',
+  reading: 'Reading…',
+  readingAria: 'Reading the figures for this module',
+  missingTitle: 'Nothing to show yet',
+  unavailableTitle: 'Not available right now',
+  retry: 'Retry',
+  invalidTitle: 'This module could not be drawn',
+  invalidBody:
+    'The read answered in a shape this view does not draw. Refresh it, or ask Jaina again.',
+  reasons: {
+    no_ad_account: 'No ad account is connected.',
+    no_organic_account: 'No social account is connected.',
+    no_portfolio: 'The Optimizer has no portfolio for this brand yet.',
+    no_data: 'No data in this window.',
+    no_goal_target: 'No goal is set.',
+    not_deployed: 'This read is not live yet.',
+    needs_plan: 'Your plan does not include this.',
+    needs_integration: 'This needs an integration that is not connected.',
+    needs_input: 'This needs an answer from you first.',
+    platform_error: 'The platform refused the read.',
+    permission_denied: 'You do not have access to this.',
+    job_running: 'A job is preparing this data.',
+    read_failed: 'The read failed.',
+  },
+  target: 'Target',
+  moreItems: (count) => (count === 1 ? '1 more' : `${count} more`),
+  showAll: 'Show all',
+  showLess: 'Show less',
+  sortBy: (label) => `Sort by ${label}`,
+  ascending: 'ascending',
+  descending: 'descending',
+  noRows: 'No rows in this read.',
+  noItems: 'Nothing in this read.',
+  noEvents: 'Nothing scheduled in this window.',
+  noPoints: 'No point in this window was measured.',
+  winner: 'Ahead',
+  biggestDrop: 'Biggest drop',
+  fromPrevious: 'from previous step',
+  share: 'Share',
+  total: 'Total',
+  observed: 'Observed',
+  threshold: 'Threshold',
+  severity: { info: 'Info', warning: 'Warning', critical: 'Critical' },
+  week: 'Week',
+  month: 'Month',
+  today: 'Today',
+  answered: 'Answered',
+  change: 'Change',
+  yourAnswer: 'Your answer',
+  otherAnswer: 'Something else',
+  send: 'Save answer',
+  contextScore: 'Context',
+  citedFigures: 'Figures cited',
+  readMore: 'Read more',
+  readLess: 'Read less',
+  noThumbnail: 'No preview from the platform',
+  openOriginal: 'Open original',
+  rank: 'Rank',
+  dataTable: 'Data table',
+  details: 'Details',
+  executableTitle: 'Prepared change',
+  executableBody: 'This change opens in its own form.',
+  min: 'Min',
+  max: 'Max',
+  gallery: 'Archetype gallery',
+  gallerySize: 'Size',
+  galleryState: 'State',
+  states: { ready: 'Ready', pending: 'Pending', missing: 'Missing', unavailable: 'Unavailable' },
+};
+
+const ES: Copy = {
+  notMeasured: 'Aún sin medir',
+  notMeasuredShort: 'sin medir',
+  reading: 'Leyendo…',
+  readingAria: 'Leyendo las cifras de este módulo',
+  missingTitle: 'Todavía no hay nada que mostrar',
+  unavailableTitle: 'No disponible por ahora',
+  retry: 'Reintentar',
+  invalidTitle: 'No se pudo dibujar este módulo',
+  invalidBody:
+    'La lectura respondió con una forma que esta vista no dibuja. Actualízala o pregúntale de nuevo a Jaina.',
+  reasons: {
+    no_ad_account: 'No hay una cuenta publicitaria conectada.',
+    no_organic_account: 'No hay una cuenta social conectada.',
+    no_portfolio: 'El Optimizer aún no tiene un portafolio para esta marca.',
+    no_data: 'No hay datos en esta ventana.',
+    no_goal_target: 'No hay una meta definida.',
+    not_deployed: 'Esta lectura aún no está activa.',
+    needs_plan: 'Tu plan no incluye esto.',
+    needs_integration: 'Hace falta una integración que no está conectada.',
+    needs_input: 'Primero necesita una respuesta tuya.',
+    platform_error: 'La plataforma rechazó la lectura.',
+    permission_denied: 'No tienes acceso a esto.',
+    job_running: 'Un proceso está preparando estos datos.',
+    read_failed: 'La lectura falló.',
+  },
+  target: 'Objetivo',
+  moreItems: (count) => (count === 1 ? '1 más' : `${count} más`),
+  showAll: 'Ver todo',
+  showLess: 'Ver menos',
+  sortBy: (label) => `Ordenar por ${label}`,
+  ascending: 'ascendente',
+  descending: 'descendente',
+  noRows: 'Esta lectura no trae filas.',
+  noItems: 'Esta lectura no trae elementos.',
+  noEvents: 'No hay nada programado en esta ventana.',
+  noPoints: 'Ningún punto de esta ventana fue medido.',
+  winner: 'Adelante',
+  biggestDrop: 'Mayor caída',
+  fromPrevious: 'desde el paso anterior',
+  share: 'Participación',
+  total: 'Total',
+  observed: 'Observado',
+  threshold: 'Umbral',
+  severity: { info: 'Aviso', warning: 'Atención', critical: 'Crítico' },
+  week: 'Semana',
+  month: 'Mes',
+  today: 'Hoy',
+  answered: 'Respondida',
+  change: 'Cambiar',
+  yourAnswer: 'Tu respuesta',
+  otherAnswer: 'Otra cosa',
+  send: 'Guardar respuesta',
+  contextScore: 'Contexto',
+  citedFigures: 'Cifras citadas',
+  readMore: 'Leer más',
+  readLess: 'Leer menos',
+  noThumbnail: 'La plataforma no dio vista previa',
+  openOriginal: 'Abrir original',
+  rank: 'Posición',
+  dataTable: 'Tabla de datos',
+  details: 'Detalles',
+  executableTitle: 'Cambio preparado',
+  executableBody: 'Este cambio se abre en su propio formulario.',
+  min: 'Mín',
+  max: 'Máx',
+  gallery: 'Galería de arquetipos',
+  gallerySize: 'Tamaño',
+  galleryState: 'Estado',
+  states: { ready: 'Listo', pending: 'Pendiente', missing: 'Falta', unavailable: 'No disponible' },
+};
+
+export const ARCHETYPE_COPY: Record<ArchetypeLocale, Copy> = { en: EN, es: ES };
+
+export function useArchetypeCopy(): Copy {
+  return ARCHETYPE_COPY[useArchetypeLocale()];
+}

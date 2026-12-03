@@ -1,0 +1,822 @@
+{
+  "paidOffSchema": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:a2b86ddef21d04f182f9d634da0bc4215a788c399712499ca3f21c744b8098f3",
+    "ranAt": "2026-12-03T00:53:28.510Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "red",
+        "reason": {
+          "es": "El texto rompe la voz de la marca: la palabra prohibida “sin dolor no hay ganancia”.",
+          "en": "The copy breaks the brand voice: the banned word “sin dolor no hay ganancia”."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Texto revisado",
+              "en": "Copy reviewed"
+            },
+            "value": "58"
+          }
+        ]
+      },
+      {
+        "key": "naming",
+        "status": "red",
+        "reason": {
+          "es": "El nombre no sigue la convención de la cuenta (funnel_stage | angle | product | concept | format): tiene 1 segmento y se esperan 5, separados por “|”.",
+          "en": "The name does not follow the account's convention (funnel_stage | angle | product | concept | format): it has 1 segment and 5 are expected, separated by “|”."
+        },
+        "source": {
+          "tool": "paid_naming_schema_get"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Convención",
+              "en": "Convention"
+            },
+            "value": "funnel_stage | angle | product | concept | format"
+          },
+          {
+            "label": {
+              "es": "Nombre",
+              "en": "Name"
+            },
+            "value": "Campaign K"
+          }
+        ]
+      },
+      {
+        "key": "pacing",
+        "status": "red",
+        "reason": {
+          "es": "Con este presupuesto el mes cerraría en $344,033 (397% del plan de $86,645): $257,388 por encima.",
+          "en": "With this budget the month would close at MX$344,033 (397% of the MX$86,645 plan): MX$257,388 over."
+        },
+        "source": {
+          "tool": "analytics_pacing_diagnostic"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Plan del mes",
+              "en": "Month plan"
+            },
+            "value": "$86,645"
+          },
+          {
+            "label": {
+              "es": "Portafolios",
+              "en": "Portfolios"
+            },
+            "value": "Portfolio B"
+          },
+          {
+            "label": {
+              "es": "Gastado en el mes",
+              "en": "Spent this month"
+            },
+            "value": "$7,370"
+          },
+          {
+            "label": {
+              "es": "Ritmo diario (7 días)",
+              "en": "Daily run-rate (7 days)"
+            },
+            "value": "$3,639"
+          },
+          {
+            "label": {
+              "es": "Cambio por día",
+              "en": "Change per day"
+            },
+            "value": "$8,385"
+          },
+          {
+            "label": {
+              "es": "Cierre proyectado",
+              "en": "Projected month"
+            },
+            "value": "$344,033 (397%)"
+          },
+          {
+            "label": {
+              "es": "Diagnóstico de la campaña",
+              "en": "Campaign diagnostic"
+            },
+            "value": "under_pacing · 40/100"
+          }
+        ]
+      },
+      {
+        "key": "format",
+        "status": "green",
+        "reason": {
+          "es": "Las medidas usan proporciones estándar: se muestran sin recortar en todos los espacios.",
+          "en": "The sizes use standard aspect ratios and show uncropped in every placement."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "aspect_ratio"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Pieza 1",
+              "en": "Piece 1"
+            },
+            "value": "1080×1350 (0.80:1)"
+          }
+        ]
+      }
+    ],
+    "counts": {
+      "green": 1,
+      "yellow": 0,
+      "red": 3,
+      "skipped": 0
+    },
+    "redKeys": [
+      "voice",
+      "naming",
+      "pacing"
+    ],
+    "blocked": true,
+    "exception": null
+  },
+  "paidCompliantName": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:058c73651aa6b96d0ffb2386d3cef636ce3d870c0c66029e40e4b24e4eb1c377",
+    "ranAt": "2026-12-03T00:53:29.126Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "green",
+        "reason": {
+          "es": "Sin palabras prohibidas ni reglas de voz incumplidas.",
+          "en": "No banned words and no voice rule broken."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Texto revisado",
+              "en": "Copy reviewed"
+            },
+            "value": "32"
+          }
+        ]
+      },
+      {
+        "key": "naming",
+        "status": "green",
+        "reason": {
+          "es": "El nombre sigue la convención de la cuenta (funnel_stage | angle | product | concept | format).",
+          "en": "The name follows the account's convention (funnel_stage | angle | product | concept | format)."
+        },
+        "source": {
+          "tool": "paid_naming_schema_get"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Convención",
+              "en": "Convention"
+            },
+            "value": "funnel_stage | angle | product | concept | format"
+          },
+          {
+            "label": {
+              "es": "Nombre",
+              "en": "Name"
+            },
+            "value": "Ad 26"
+          }
+        ]
+      },
+      {
+        "key": "pacing",
+        "status": "red",
+        "reason": {
+          "es": "Con este presupuesto el mes cerraría en $344,033 (397% del plan de $86,645): $257,388 por encima.",
+          "en": "With this budget the month would close at MX$344,033 (397% of the MX$86,645 plan): MX$257,388 over."
+        },
+        "source": {
+          "tool": "analytics_pacing_diagnostic"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Plan del mes",
+              "en": "Month plan"
+            },
+            "value": "$86,645"
+          },
+          {
+            "label": {
+              "es": "Portafolios",
+              "en": "Portfolios"
+            },
+            "value": "Portfolio B"
+          },
+          {
+            "label": {
+              "es": "Gastado en el mes",
+              "en": "Spent this month"
+            },
+            "value": "$7,370"
+          },
+          {
+            "label": {
+              "es": "Ritmo diario (7 días)",
+              "en": "Daily run-rate (7 days)"
+            },
+            "value": "$3,639"
+          },
+          {
+            "label": {
+              "es": "Cambio por día",
+              "en": "Change per day"
+            },
+            "value": "$8,385"
+          },
+          {
+            "label": {
+              "es": "Cierre proyectado",
+              "en": "Projected month"
+            },
+            "value": "$344,033 (397%)"
+          },
+          {
+            "label": {
+              "es": "Diagnóstico de la campaña",
+              "en": "Campaign diagnostic"
+            },
+            "value": "under_pacing · 40/100"
+          }
+        ]
+      },
+      {
+        "key": "format",
+        "status": "green",
+        "reason": {
+          "es": "Las medidas usan proporciones estándar: se muestran sin recortar en todos los espacios.",
+          "en": "The sizes use standard aspect ratios and show uncropped in every placement."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "aspect_ratio"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Pieza 1",
+              "en": "Piece 1"
+            },
+            "value": "1080×1350 (0.80:1)"
+          }
+        ]
+      }
+    ],
+    "counts": {
+      "green": 3,
+      "yellow": 0,
+      "red": 1,
+      "skipped": 0
+    },
+    "redKeys": [
+      "pacing"
+    ],
+    "blocked": true,
+    "exception": null
+  },
+  "organicDraftUnfinished": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:cb31bb8000686bec23bcfb507fc36a36e8d855537c177ef820475d226ea36e7c",
+    "ranAt": "2026-12-03T00:53:29.649Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "green",
+        "reason": {
+          "es": "Sin palabras prohibidas ni reglas de voz incumplidas.",
+          "en": "No banned words and no voice rule broken."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Texto revisado",
+              "en": "Copy reviewed"
+            },
+            "value": "374"
+          }
+        ]
+      },
+      {
+        "key": "format",
+        "status": "red",
+        "reason": {
+          "es": "Falta material: la pieza no tiene las imágenes o el video que necesita.",
+          "en": "This post's media is not made yet — generate it, or attach your own, to publish"
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "check_publishability"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Plataforma",
+              "en": "Platform"
+            },
+            "value": "Instagram"
+          },
+          {
+            "label": {
+              "es": "Formato",
+              "en": "Format"
+            },
+            "value": "CAROUSEL"
+          },
+          {
+            "label": {
+              "es": "Piezas",
+              "en": "Pieces"
+            },
+            "value": "0"
+          },
+          {
+            "label": {
+              "es": "Texto",
+              "en": "Caption"
+            },
+            "value": "374/2200"
+          }
+        ]
+      },
+      {
+        "key": "accessibility",
+        "status": "skipped",
+        "reason": {
+          "es": "La pieza no tiene imágenes: no hay texto alternativo que revisar.",
+          "en": "The piece has no images, so there is no alternative text to review."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "alt_text"
+        }
+      },
+      {
+        "key": "hashtags",
+        "status": "skipped",
+        "reason": {
+          "es": "La publicación no lleva hashtags: no hay nada que revisar.",
+          "en": "The post carries no hashtags, so there is nothing to check."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "hashtags"
+        }
+      }
+    ],
+    "counts": {
+      "green": 1,
+      "yellow": 0,
+      "red": 1,
+      "skipped": 2
+    },
+    "redKeys": [
+      "format"
+    ],
+    "blocked": true,
+    "exception": null
+  },
+  "organicDraft": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:7f0df397ed694e282e049ffdc2f55c3ff681bb4beeb31d8b1edf85a7ddb7cb7a",
+    "ranAt": "2026-12-03T00:53:29.943Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "green",
+        "reason": {
+          "es": "Sin palabras prohibidas ni reglas de voz incumplidas.",
+          "en": "No banned words and no voice rule broken."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Texto revisado",
+              "en": "Copy reviewed"
+            },
+            "value": "257"
+          }
+        ]
+      },
+      {
+        "key": "format",
+        "status": "green",
+        "reason": {
+          "es": "Instagram puede recibir esta pieza como carousel: formato, piezas y largo del texto dentro de sus límites.",
+          "en": "Instagram can take this piece as a carousel: format, pieces and caption length are within its limits."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "check_publishability"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Plataforma",
+              "en": "Platform"
+            },
+            "value": "Instagram"
+          },
+          {
+            "label": {
+              "es": "Formato",
+              "en": "Format"
+            },
+            "value": "CAROUSEL"
+          },
+          {
+            "label": {
+              "es": "Piezas",
+              "en": "Pieces"
+            },
+            "value": "4"
+          },
+          {
+            "label": {
+              "es": "Texto",
+              "en": "Caption"
+            },
+            "value": "257/2200"
+          }
+        ]
+      },
+      {
+        "key": "accessibility",
+        "status": "yellow",
+        "reason": {
+          "es": "4 de 4 imágenes sin texto alternativo: quien usa lector de pantalla no sabrá qué muestra.",
+          "en": "4 of 4 images have no alternative text, so a screen-reader user will not know what it shows."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "alt_text"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Imágenes",
+              "en": "Images"
+            },
+            "value": "4"
+          },
+          {
+            "label": {
+              "es": "Con texto alternativo",
+              "en": "With alternative text"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "key": "hashtags",
+        "status": "skipped",
+        "reason": {
+          "es": "La publicación no lleva hashtags: no hay nada que revisar.",
+          "en": "The post carries no hashtags, so there is nothing to check."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "hashtags"
+        }
+      }
+    ],
+    "counts": {
+      "green": 2,
+      "yellow": 1,
+      "red": 0,
+      "skipped": 1
+    },
+    "redKeys": [],
+    "blocked": false,
+    "exception": null
+  },
+  "organicInlineOffRails": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:5611cc5834610a3372e015fbf122488cc6600a2f15bb91e0ec405dfe9fca77d9",
+    "ranAt": "2026-12-03T00:53:30.132Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "red",
+        "reason": {
+          "es": "El texto rompe la voz de la marca: la palabra prohibida “sin dolor no hay ganancia”.",
+          "en": "The copy breaks the brand voice: the banned word “sin dolor no hay ganancia”."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Texto revisado",
+              "en": "Copy reviewed"
+            },
+            "value": "615"
+          }
+        ]
+      },
+      {
+        "key": "format",
+        "status": "green",
+        "reason": {
+          "es": "Instagram puede recibir esta pieza como carousel: formato, piezas y largo del texto dentro de sus límites.",
+          "en": "Instagram can take this piece as a carousel: format, pieces and caption length are within its limits."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "check_publishability"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Plataforma",
+              "en": "Platform"
+            },
+            "value": "Instagram"
+          },
+          {
+            "label": {
+              "es": "Formato",
+              "en": "Format"
+            },
+            "value": "CAROUSEL"
+          },
+          {
+            "label": {
+              "es": "Piezas",
+              "en": "Pieces"
+            },
+            "value": "4"
+          },
+          {
+            "label": {
+              "es": "Texto",
+              "en": "Caption"
+            },
+            "value": "604/2200"
+          }
+        ]
+      },
+      {
+        "key": "accessibility",
+        "status": "yellow",
+        "reason": {
+          "es": "4 de 4 imágenes sin texto alternativo: quien usa lector de pantalla no sabrá qué muestra.",
+          "en": "4 of 4 images have no alternative text, so a screen-reader user will not know what it shows."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "alt_text"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Imágenes",
+              "en": "Images"
+            },
+            "value": "4"
+          },
+          {
+            "label": {
+              "es": "Con texto alternativo",
+              "en": "With alternative text"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "key": "hashtags",
+        "status": "red",
+        "reason": {
+          "es": "Instagram publica hasta 30 hashtags y esta pieza lleva 31: 1 no se publicarían.",
+          "en": "Instagram posts up to 30 hashtags and this piece carries 31: 1 would not be posted."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "hashtags"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Hashtags",
+              "en": "Hashtags"
+            },
+            "value": "31/30"
+          },
+          {
+            "label": {
+              "es": "No se publicarían",
+              "en": "Would not be posted"
+            },
+            "value": "#easyfit30"
+          }
+        ]
+      }
+    ],
+    "counts": {
+      "green": 1,
+      "yellow": 1,
+      "red": 2,
+      "skipped": 0
+    },
+    "redKeys": [
+      "voice",
+      "hashtags"
+    ],
+    "blocked": true,
+    "exception": null
+  },
+  "paidBlockedByName": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:a04ec0ae4280e3fcb82d1228cac2f4f98321a7bf829e3a5b7902354939617572",
+    "ranAt": "2026-12-03T00:53:30.808Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "skipped",
+        "reason": {
+          "es": "No hay texto que revisar todavía.",
+          "en": "There is no copy to review yet."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        }
+      },
+      {
+        "key": "naming",
+        "status": "red",
+        "reason": {
+          "es": "El nombre no sigue la convención de la cuenta (funnel_stage | angle | product | concept | format): tiene 1 segmento y se esperan 5, separados por “|”.",
+          "en": "The name does not follow the account's convention (funnel_stage | angle | product | concept | format): it has 1 segment and 5 are expected, separated by “|”."
+        },
+        "source": {
+          "tool": "paid_naming_schema_get"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Convención",
+              "en": "Convention"
+            },
+            "value": "funnel_stage | angle | product | concept | format"
+          },
+          {
+            "label": {
+              "es": "Nombre",
+              "en": "Name"
+            },
+            "value": "Campaign K"
+          }
+        ]
+      },
+      {
+        "key": "pacing",
+        "status": "skipped",
+        "reason": {
+          "es": "Esta escritura no trae un presupuesto que medir.",
+          "en": "This write carries no budget to measure."
+        },
+        "source": {
+          "tool": "analytics_cross_platform_spend"
+        }
+      },
+      {
+        "key": "format",
+        "status": "skipped",
+        "reason": {
+          "es": "No se conocen las medidas de la pieza: no se puede revisar su proporción.",
+          "en": "The piece's size is not known, so its aspect ratio cannot be checked."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "aspect_ratio"
+        }
+      }
+    ],
+    "counts": {
+      "green": 0,
+      "yellow": 0,
+      "red": 1,
+      "skipped": 3
+    },
+    "redKeys": [
+      "naming"
+    ],
+    "blocked": true,
+    "exception": null
+  },
+  "paidExceptionNote": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "targetHash": "sha256:a04ec0ae4280e3fcb82d1228cac2f4f98321a7bf829e3a5b7902354939617572",
+    "ranAt": "2026-12-03T00:53:30.897Z",
+    "checks": [
+      {
+        "key": "voice",
+        "status": "skipped",
+        "reason": {
+          "es": "No hay texto que revisar todavía.",
+          "en": "There is no copy to review yet."
+        },
+        "source": {
+          "tool": "brand_voice_validate"
+        }
+      },
+      {
+        "key": "naming",
+        "status": "red",
+        "reason": {
+          "es": "El nombre no sigue la convención de la cuenta (funnel_stage | angle | product | concept | format): tiene 1 segmento y se esperan 5, separados por “|”.",
+          "en": "The name does not follow the account's convention (funnel_stage | angle | product | concept | format): it has 1 segment and 5 are expected, separated by “|”."
+        },
+        "source": {
+          "tool": "paid_naming_schema_get"
+        },
+        "evidence": [
+          {
+            "label": {
+              "es": "Convención",
+              "en": "Convention"
+            },
+            "value": "funnel_stage | angle | product | concept | format"
+          },
+          {
+            "label": {
+              "es": "Nombre",
+              "en": "Name"
+            },
+            "value": "Campaign K"
+          }
+        ]
+      },
+      {
+        "key": "pacing",
+        "status": "skipped",
+        "reason": {
+          "es": "Esta escritura no trae un presupuesto que medir.",
+          "en": "This write carries no budget to measure."
+        },
+        "source": {
+          "tool": "analytics_cross_platform_spend"
+        }
+      },
+      {
+        "key": "format",
+        "status": "skipped",
+        "reason": {
+          "es": "No se conocen las medidas de la pieza: no se puede revisar su proporción.",
+          "en": "The piece's size is not known, so its aspect ratio cannot be checked."
+        },
+        "source": {
+          "tool": "publish_plan",
+          "action": "aspect_ratio"
+        }
+      }
+    ],
+    "counts": {
+      "green": 0,
+      "yellow": 0,
+      "red": 1,
+      "skipped": 3
+    },
+    "redKeys": [
+      "naming"
+    ],
+    "blocked": false,
+    "exception": {
+      "note": "Cliente aprobó este nombre fuera de la convención por la campaña de diciembre",
+      "redKeys": [
+        "naming"
+      ]
+    }
+  }
+}

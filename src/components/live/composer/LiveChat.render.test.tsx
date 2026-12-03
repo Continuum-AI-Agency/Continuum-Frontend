@@ -1,0 +1,365 @@
+// <LiveChat/> — Live's one chat box — on routing decisions recorded from the real router on Easy Fit
+// (__fixtures__/route.easyfit.json, written by `bun run live:route:bench -- --record <path>`).
+// Three seams are stubbed and recorded: the HTTP client (serves the recorded decisions), and the two
+// agent clients (useJainaChat, useOrganicAgentStream) — the bench drives the real agents; here we
+// check the chat sends each turn to the agent the router named, in ONE session id, and draws it.
+// Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
+//   scripts/live/route.bench.ts --record ../Continuum-Frontend/src/components/live/composer/__fixtures__/route.easyfit.json
+
+import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import {
+  describeLiveSelection,
+  type LiveSelection,
+  liveRouteResponseSchema,
+} from '@continuum/contracts';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
+import { ApiError } from '@/lib/api/errors';
+import recordedJson from './__fixtures__/route.easyfit.json';
+import type * as ComposerModule from './index';
+
+type Recorded = { text: string; lastAgent?: string; selection?: LiveSelection; response: unknown };
+const recorded = recordedJson as { brandId: string; decisions: Recorded[]; ask: unknown };
+const BRAND = recorded.brandId;
+const DECISIONS = recorded.decisions.map((entry) => ({
+  ...entry,
+  response: liveRouteResponseSchema.parse(entry.response),
+}));
+const ASK = liveRouteResponseSchema.parse(recorded.ask);
+const decisionFor = (text: string, lastAgent?: string) =>
+  DECISIONS.find((entry) => entry.text === text && (entry.lastAgent ?? undefined) === lastAgent) ??
+  DECISIONS.find((entry) => entry.text === text);
+const PAID = DECISIONS.find(
+  (entry) => entry.response.agent === 'jaina' && !entry.lastAgent && !entry.selection,
+);
+const ORGANIC = DECISIONS.find(
+  (entry) => entry.response.agent === 'organic' && !entry.lastAgent && !entry.selection,
+);
+const FOLLOW_UP = DECISIONS.find((entry) => entry.lastAgent === 'jaina');
+const POINTED = DECISIONS.find((entry) => entry.selection && entry.response.agent === 'jaina');
+
+// ---- HTTP: the recorded router -----------------------------------------------------------------
+type RouteSent = { text: string; lastAgent?: string; selection?: LiveSelection };
+const routeSent: RouteSent[] = [];
+const routeMode: { refuse: boolean } = { refuse: false };
+mock.module('@/lib/api/http', () => ({
+  request: async ({ path, body }: { path: string; body?: RouteSent }) => {
+    if (path !== '/api/live/route' || !body) throw new Error(`unexpected ${path}`);
+    routeSent.push(body);
+    if (routeMode.refuse) {
+      throw new ApiError('Live is not enabled for this brand yet.', 403, 'live_not_enabled', {
+        error: 'live_not_enabled',
+      } as never);
+    }
+    if (body.text === '¿Cómo vamos?') return ASK;
+    const hit = decisionFor(body.text, body.lastAgent);
+    if (!hit) throw new Error(`no recorded decision for "${body.text}"`);
+    return hit.response;
+  },
+}));
+
+// ---- Agents: their own clients, stubbed at the hook --------------------------------------------
+type JainaSent = { query: string; displayText?: string; sessionId?: string; adAccountId: string };
+const jainaSent: JainaSent[] = [];
+type UiMessage = { id: string; role: 'user' | 'assistant'; parts: Array<Record<string, unknown>> };
+mock.module('@/hooks/useJainaChat', () => ({
+  useJainaChat: ({ sessionId }: { sessionId: string }) => {
+    const [messages, setMessages] = useState<UiMessage[]>([]);
+    const sendTurn = useCallback(
+      (input: JainaSent) => {
+        jainaSent.push({ ...input, sessionId: input.sessionId ?? sessionId });
+        const n = jainaSent.length;
+        setMessages((current) => [
+          ...current,
+          {
+            id: `u${n}`,
+            role: 'user',
+            parts: [{ type: 'text', text: input.displayText ?? input.query }],
+          },
+          {
+            id: `a${n}`,
+            role: 'assistant',
+            parts: [
+              { type: 'tool-get_campaigns', state: 'output-available' },
+              { type: 'text', text: `Jaina responde #${n}` },
+            ],
+          },
+        ]);
+        return Promise.resolve();
+      },
+      [sessionId],
+    );
+    return { messages, status: 'ready', error: undefined, sendTurn };
+  },
+}));
+
+type OrganicSent = { brandId: string; sessionId: string; messages: Array<{ content: string }> };
+const organicSent: OrganicSent[] = [];
+mock.module('@/hooks/useOrganicAgentStream', () => ({
+  useOrganicAgentStream: (dispatch: Dispatch<unknown>) => ({
+    start: async (input: OrganicSent) => {
+      organicSent.push(input);
+      dispatch({
+        type: 'STREAM_TOOL_CALL',
+        event: { toolCallId: `t${organicSent.length}`, toolName: 'getTopPosts', args: {} },
+      });
+      dispatch({
+        type: 'STREAM_DELTA',
+        delta: `El agente orgánico responde #${organicSent.length}`,
+      });
+      dispatch({ type: 'STREAM_COMPLETE' });
+      return {};
+    },
+    detach: () => undefined,
+    isStreaming: false,
+  }),
+}));
+
+mock.module('@/components/ui/SafeMarkdownLazy', () => ({
+  SafeMarkdown: ({ content }: { content: string }) => <div data-testid="markdown">{content}</div>,
+}));
+mock.module('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+let Composer: typeof ComposerModule;
+beforeAll(async () => {
+  Composer = await import('./index');
+});
+afterEach(() => {
+  cleanup();
+  routeSent.length = 0;
+  jainaSent.length = 0;
+  organicSent.length = 0;
+  routeMode.refuse = false;
+});
+
+function renderChat(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 'es') {
+  return render(
+    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <Composer.LiveChat
+        brandId={BRAND}
+        brandName="Easy Fit"
+        userId="user-1"
+        adAccountId="act_100000000000001"
+        {...props}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+async function askText(text: string) {
+  const input = screen.getByTestId('live-chat-input');
+  fireEvent.change(input, { target: { value: text } });
+  await act(async () => {
+    fireEvent.submit(screen.getByTestId('live-chat-form'));
+  });
+}
+
+const turns = () => screen.getAllByTestId('live-chat-turn');
+const sessionOf = () => screen.getByTestId('live-chat').getAttribute('data-session-id');
+
+describe('LiveChat', () => {
+  it('has recorded decisions for both agents, a follow-up and a pointed question', () => {
+    expect(DECISIONS.length).toBeGreaterThanOrEqual(24);
+    expect(PAID && ORGANIC && FOLLOW_UP && POINTED).toBeTruthy();
+  });
+
+  it('sends a paid and an organic question to the right agent in ONE session, without the user choosing', async () => {
+    renderChat();
+    const session = sessionOf();
+    expect(session).toBeTruthy();
+
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(routeSent[0]).toEqual({ brandId: BRAND, text: PAID?.text, locale: 'es' } as never);
+    expect(jainaSent[0]?.sessionId).toBe(session ?? '');
+    expect(jainaSent[0]?.adAccountId).toBe('act_100000000000001');
+
+    await askText(ORGANIC?.text ?? '');
+    await waitFor(() => expect(organicSent).toHaveLength(1));
+    // The organic question is routed knowing Jaina answered last — and still goes organic.
+    expect(routeSent[1]?.lastAgent).toBe('jaina');
+    expect(organicSent[0]?.sessionId).toBe(session ?? '');
+    expect(organicSent[0]?.brandId).toBe(BRAND);
+
+    const [paid, organic] = turns();
+    expect(
+      within(paid as HTMLElement)
+        .getByTestId('live-chat-agent-chip')
+        .getAttribute('data-agent'),
+    ).toBe('jaina');
+    expect(within(paid as HTMLElement).getByTestId('live-chat-answer').textContent).toContain(
+      'Jaina responde #1',
+    );
+    expect(within(paid as HTMLElement).getByTestId('live-chat-tool').textContent).toBe(
+      'get_campaigns',
+    );
+    expect(
+      within(organic as HTMLElement)
+        .getByTestId('live-chat-agent-chip')
+        .getAttribute('data-agent'),
+    ).toBe('organic');
+    expect(within(organic as HTMLElement).getByTestId('live-chat-answer').textContent).toContain(
+      'El agente orgánico responde #1',
+    );
+    expect(within(organic as HTMLElement).getByTestId('live-chat-tool').textContent).toBe(
+      'getTopPosts',
+    );
+
+    const links = screen
+      .getAllByTestId('live-chat-open-full')
+      .map((link) => link.getAttribute('href'));
+    expect(links).toContain(
+      `/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`,
+    );
+    expect(links).toContain(`/organic?tab=agent&sessionId=${session}`);
+  });
+
+  it("routes a follow-up with the previous agent and answers it as that agent's next turn", async () => {
+    renderChat();
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    await askText(FOLLOW_UP?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(2));
+    expect(routeSent[1]?.lastAgent).toBe('jaina');
+    const second = turns()[1] as HTMLElement;
+    expect(within(second).getByTestId('live-chat-answer').textContent).toContain(
+      'Jaina responde #2',
+    );
+  });
+
+  it("shows the router's reason on the chip and switches the question to the other agent", async () => {
+    renderChat();
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-chat-agent-chip'));
+    });
+    const why = await screen.findByTestId('live-chat-agent-why');
+    expect(why.textContent).toContain(PAID?.response.why.es ?? '');
+    await act(async () => {
+      fireEvent.click(within(why).getByTestId('live-chat-switch'));
+    });
+    await waitFor(() => expect(organicSent).toHaveLength(1));
+    expect(organicSent[0]?.messages[0]?.content).toBe(PAID?.text);
+    const switched = turns()[1] as HTMLElement;
+    expect(within(switched).getByTestId('live-chat-agent-chip').getAttribute('data-agent')).toBe(
+      'organic',
+    );
+  });
+
+  it('asks with two chips when the router cannot tell, and sends to the one picked', async () => {
+    renderChat();
+    await askText('¿Cómo vamos?');
+    const ask = await screen.findByTestId('live-chat-ask');
+    expect(ask.textContent).toContain(ASK.why.es);
+    const chips = within(ask).getAllByTestId('live-chat-pick');
+    expect(chips.map((chip) => chip.getAttribute('data-agent'))).toEqual(['jaina', 'organic']);
+    await act(async () => {
+      fireEvent.click(chips[1] as HTMLElement);
+    });
+    await waitFor(() => expect(organicSent).toHaveLength(1));
+    expect(jainaSent).toHaveLength(0);
+  });
+
+  it('turns a "point and ask" event into a routed turn carrying the selection', async () => {
+    renderChat();
+    const selection = POINTED?.selection as LiveSelection;
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(Composer.LIVE_ASK_EVENT, { detail: { selection, text: POINTED?.text } }),
+      );
+    });
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(routeSent[0]?.selection?.type).toBe(selection.type);
+    expect(jainaSent[0]?.query).toBe(
+      `${POINTED?.text}\n\n${describeLiveSelection(selection, 'es')}`,
+    );
+    expect(jainaSent[0]?.displayText).toBe(POINTED?.text);
+    expect(screen.getByTestId('live-chat-selection').textContent).toContain(selection.title);
+  });
+
+  it('appends a Recipe change as a line, and leaves a needs-agent hand-off to the ask path', async () => {
+    renderChat();
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('continuum:live-chat-note', {
+          detail: {
+            moduleId: 'm-1',
+            brandId: BRAND,
+            kind: 'changed',
+            note: { es: 'Cambió el rango a 30 días', en: 'Range changed to 30 days' },
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent('continuum:live-chat-note', {
+          detail: {
+            moduleId: 'm-1',
+            brandId: BRAND,
+            kind: 'needs_agent',
+            note: { es: 'x', en: 'x' },
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent('continuum:live-chat-note', {
+          detail: {
+            moduleId: 'm-2',
+            brandId: 'other-brand',
+            kind: 'changed',
+            note: { es: 'otra', en: 'other' },
+          },
+        }),
+      );
+    });
+    const notes = screen.getAllByTestId('live-chat-note');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.textContent).toContain('Cambió el rango a 30 días');
+  });
+
+  it('lets the person pick when Live is not enabled for the brand', async () => {
+    routeMode.refuse = true;
+    renderChat();
+    await askText(PAID?.text ?? '');
+    const ask = await screen.findByTestId('live-chat-ask');
+    expect(screen.getByTestId('live-chat-panel').textContent).toContain(
+      'Live todavía no está activo para esta marca.',
+    );
+    expect(within(ask).getAllByTestId('live-chat-pick')).toHaveLength(2);
+  });
+
+  it('says so instead of sending a paid turn when no ad account is picked', async () => {
+    renderChat({ adAccountId: null });
+    await askText(PAID?.text ?? '');
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('Elige una cuenta publicitaria'),
+    );
+    expect(jainaSent).toHaveLength(0);
+  });
+
+  it('starts a fresh unified session on "New session"', async () => {
+    renderChat();
+    const first = sessionOf();
+    await askText(ORGANIC?.text ?? '');
+    await waitFor(() => expect(organicSent).toHaveLength(1));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-chat-new'));
+    });
+    expect(sessionOf()).not.toBe(first);
+    expect(screen.queryAllByTestId('live-chat-turn')).toHaveLength(0);
+  });
+
+  it('speaks English when the locale is English', async () => {
+    renderChat({}, 'en');
+    expect(screen.getByTestId('live-chat-input').getAttribute('placeholder')).toBe(
+      'Ask about paid or organic — Live picks who answers',
+    );
+  });
+});

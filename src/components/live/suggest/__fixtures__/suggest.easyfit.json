@@ -1,0 +1,653 @@
+{
+  "recordedAt": "2026-12-03T00:59:14.377Z",
+  "brandId": "00000000-0000-4000-8000-200000000001",
+  "summary": {
+    "brandId": "00000000-0000-4000-8000-200000000001",
+    "since": "2026-11-18T00:58:19.733Z",
+    "until": "2026-12-03T00:58:19.820Z",
+    "firstVisit": false,
+    "lines": [
+      {
+        "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+        "kind": "alert",
+        "text": {
+          "es": "Watchman avisó: costo por resultado en Easy Fit Meta superó MXN 35 (está en MXN 40.03).",
+          "en": "Watchman alerted: cost per result on Easy Fit Meta went above MXN 35 (now MXN 40.03)."
+        },
+        "count": 1,
+        "source": {
+          "kind": "watchman_alert",
+          "from": "table:public.live_watch_alerts",
+          "ref": "6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+          "asOf": "2026-12-01T00:58:14.970Z"
+        },
+        "open": {
+          "kind": "module",
+          "type": "watchman-paid-alert",
+          "params": {
+            "ruleId": "cecb7a46-0c2a-4114-b12b-9223e18f03f8"
+          }
+        }
+      },
+      {
+        "id": "executed",
+        "kind": "executed",
+        "text": {
+          "es": "El Optimizer ejecutó 108 cambios.",
+          "en": "The Optimizer executed 108 changes."
+        },
+        "count": 108,
+        "source": {
+          "kind": "action_outcome",
+          "from": "rpc:optimizer_list_action_outcomes",
+          "ref": "ae4c3f7a-bce2-4cab-b85d-e7fe3098afe5",
+          "asOf": "2026-12-02T17:36:46.189278+00:00"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-action-outcomes",
+          "params": {
+            "days": "30"
+          }
+        }
+      },
+      {
+        "id": "moved:meta:conversations",
+        "kind": "moved",
+        "text": {
+          "es": "El costo por conversación en Meta subió 15%: MXN 40.03 contra MXN 34.80 (2026-11-25 a 2026-12-01 frente a los 7 días anteriores).",
+          "en": "Cost per conversation on Meta rose 15%: MXN 40.03 against MXN 34.80 (2026-11-25 to 2026-12-01 versus the 7 days before)."
+        },
+        "count": null,
+        "source": {
+          "kind": "cost_move",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "meta:conversations",
+          "asOf": "2026-12-01"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d7"
+          }
+        }
+      },
+      {
+        "id": "pending",
+        "kind": "pending",
+        "text": {
+          "es": "7 decisiones esperan tu aprobación.",
+          "en": "7 decisions are waiting for your approval."
+        },
+        "count": 7,
+        "source": {
+          "kind": "pending_decisions",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "decisions_waiting",
+          "asOf": "2026-12-03T00:58:19.979171Z"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-decisions-queue",
+          "params": {}
+        }
+      }
+    ],
+    "unread": []
+  },
+  "questions": {
+    "questions": [
+      {
+        "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+        "question": {
+          "es": "Watchman avisó por costo por resultado en Easy Fit Meta, ¿lo vemos?",
+          "en": "Watchman flagged cost per result on Easy Fit Meta, shall we look?"
+        },
+        "because": {
+          "es": "La regla se disparó el 2026-12-01: observó 40.03272300469484 MXN contra un límite de 35.",
+          "en": "The rule fired on 2026-12-01: it observed 40.03272300469484 MXN against a limit of 35."
+        },
+        "source": {
+          "kind": "watchman_alert",
+          "from": "table:public.live_watch_alerts",
+          "ref": "6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+          "asOf": "2026-12-01T00:58:14.970Z"
+        },
+        "module": {
+          "type": "watchman-paid-alert",
+          "params": {
+            "ruleId": "cecb7a46-0c2a-4114-b12b-9223e18f03f8"
+          }
+        }
+      },
+      {
+        "id": "move:meta:conversations",
+        "question": {
+          "es": "Tu costo por conversación en Meta subió 15%, ¿lo vemos?",
+          "en": "Your cost per conversation on Meta rose 15%, shall we look?"
+        },
+        "because": {
+          "es": "MXN 40.03 entre 2026-11-25 y 2026-12-01, contra MXN 34.80 en el periodo anterior.",
+          "en": "MXN 40.03 from 2026-11-25 to 2026-12-01, against MXN 34.80 in the period before."
+        },
+        "source": {
+          "kind": "cost_move",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "meta:conversations",
+          "asOf": "2026-12-01"
+        },
+        "module": {
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d7"
+          }
+        }
+      },
+      {
+        "id": "applied-changes",
+        "question": {
+          "es": "El Optimizer ejecutó 85 cambios desde 2026-11-26, ¿funcionaron?",
+          "en": "The Optimizer executed 85 changes since 2026-11-26, did they work?"
+        },
+        "because": {
+          "es": "85 aplicados y 0 fallidos entre 2026-11-26 y 2026-12-03.",
+          "en": "85 applied and 0 failed between 2026-11-26 and 2026-12-03."
+        },
+        "source": {
+          "kind": "action_outcome",
+          "from": "rpc:optimizer_list_action_outcomes",
+          "ref": "ae4c3f7a-bce2-4cab-b85d-e7fe3098afe5",
+          "asOf": "2026-12-02T17:36:46.189278+00:00"
+        },
+        "module": {
+          "type": "paid-action-outcomes",
+          "params": {
+            "days": "7"
+          }
+        }
+      }
+    ],
+    "unread": []
+  },
+  "suggestions": [
+    {
+      "module": {
+        "id": "5111b5c0-0798-5b44-ab4d-09ddbfcd51b1",
+        "type": "paid-costly-campaigns",
+        "title": "Campañas más caras por resultado"
+      },
+      "suggestion": {
+        "moduleId": "5111b5c0-0798-5b44-ab4d-09ddbfcd51b1",
+        "case": "ambiguous_term",
+        "reason": {
+          "es": "«Resultados» junta cosas distintas: en 14 días la cuenta compró 1,336 conversaciones, 868 leads. No cuestan lo mismo ni valen lo mismo.",
+          "en": "\"Results\" mixes different things: over 14 days the account bought 1,336 conversations, 868 leads. They don't cost or count the same."
+        },
+        "apply": {
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d14"
+          },
+          "question": {
+            "es": "¿Cuánto cuesta cada conversación y cada lead por separado en los últimos 14 días?",
+            "en": "What does each conversation and each lead cost on its own over the last 14 days?"
+          }
+        },
+        "source": {
+          "kind": "results_by_kind",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "conversations+leads"
+        }
+      }
+    },
+    {
+      "module": {
+        "id": "45a02a5d-100f-5143-9ed3-1ddf27ed8de3",
+        "type": "paid-cpa-trend",
+        "title": "Tendencia del costo por resultado"
+      },
+      "suggestion": {
+        "moduleId": "45a02a5d-100f-5143-9ed3-1ddf27ed8de3",
+        "case": "ambiguous_term",
+        "reason": {
+          "es": "«Resultados» junta cosas distintas: en 14 días la cuenta compró 1,336 conversaciones, 868 leads. No cuestan lo mismo ni valen lo mismo.",
+          "en": "\"Results\" mixes different things: over 14 days the account bought 1,336 conversations, 868 leads. They don't cost or count the same."
+        },
+        "apply": {
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d14"
+          },
+          "question": {
+            "es": "¿Cuánto cuesta cada conversación y cada lead por separado en los últimos 14 días?",
+            "en": "What does each conversation and each lead cost on its own over the last 14 days?"
+          }
+        },
+        "source": {
+          "kind": "results_by_kind",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "conversations+leads"
+        }
+      }
+    },
+    {
+      "module": {
+        "id": "8eb36964-080a-5d91-99dc-70fbe1cfa9f7",
+        "type": "paid-cost-per-result",
+        "title": "Costo por resultado"
+      },
+      "suggestion": {
+        "moduleId": "8eb36964-080a-5d91-99dc-70fbe1cfa9f7",
+        "case": "ambiguous_term",
+        "reason": {
+          "es": "«Resultados» junta cosas distintas: en 14 días la cuenta compró 1,336 conversaciones, 868 leads. No cuestan lo mismo ni valen lo mismo.",
+          "en": "\"Results\" mixes different things: over 14 days the account bought 1,336 conversations, 868 leads. They don't cost or count the same."
+        },
+        "apply": {
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d14"
+          },
+          "question": {
+            "es": "¿Cuánto cuesta cada conversación y cada lead por separado en los últimos 14 días?",
+            "en": "What does each conversation and each lead cost on its own over the last 14 days?"
+          }
+        },
+        "source": {
+          "kind": "results_by_kind",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "conversations+leads"
+        }
+      }
+    },
+    {
+      "module": {
+        "id": "98f892b0-ee86-5fc7-b923-77f720d90cf7",
+        "type": "paid-result-hero",
+        "title": "Resultados"
+      },
+      "suggestion": {
+        "moduleId": "98f892b0-ee86-5fc7-b923-77f720d90cf7",
+        "case": "ambiguous_term",
+        "reason": {
+          "es": "«Resultados» junta cosas distintas: en 14 días la cuenta compró 1,336 conversaciones, 868 leads. No cuestan lo mismo ni valen lo mismo.",
+          "en": "\"Results\" mixes different things: over 14 days the account bought 1,336 conversations, 868 leads. They don't cost or count the same."
+        },
+        "apply": {
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d14"
+          },
+          "question": {
+            "es": "¿Cuánto cuesta cada conversación y cada lead por separado en los últimos 14 días?",
+            "en": "What does each conversation and each lead cost on its own over the last 14 days?"
+          }
+        },
+        "source": {
+          "kind": "results_by_kind",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "conversations+leads"
+        }
+      }
+    }
+  ],
+  "health": {
+    "lights": [
+      {
+        "platform": "instagram",
+        "label": {
+          "es": "Instagram",
+          "en": "Instagram"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "facebook",
+        "label": {
+          "es": "Facebook",
+          "en": "Facebook"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "tiktok",
+        "label": {
+          "es": "TikTok",
+          "en": "TikTok"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "tiktok"
+          }
+        }
+      },
+      {
+        "platform": "google",
+        "label": {
+          "es": "Google",
+          "en": "Google"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "linkedin",
+        "label": {
+          "es": "LinkedIn",
+          "en": "LinkedIn"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "linkedin"
+          }
+        }
+      },
+      {
+        "platform": "youtube",
+        "label": {
+          "es": "YouTube",
+          "en": "YouTube"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "x",
+        "label": {
+          "es": "X",
+          "en": "X"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "x"
+          }
+        }
+      },
+      {
+        "platform": "meta_ads",
+        "label": {
+          "es": "Meta Ads",
+          "en": "Meta Ads"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "google_ads",
+        "label": {
+          "es": "Google Ads",
+          "en": "Google Ads"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      }
+    ],
+    "affectedModules": []
+  },
+  "healthExpired": {
+    "lights": [
+      {
+        "platform": "instagram",
+        "label": {
+          "es": "Instagram",
+          "en": "Instagram"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "facebook",
+        "label": {
+          "es": "Facebook",
+          "en": "Facebook"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "tiktok",
+        "label": {
+          "es": "TikTok",
+          "en": "TikTok"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "tiktok"
+          }
+        }
+      },
+      {
+        "platform": "google",
+        "label": {
+          "es": "Google",
+          "en": "Google"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "linkedin",
+        "label": {
+          "es": "LinkedIn",
+          "en": "LinkedIn"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "linkedin"
+          }
+        }
+      },
+      {
+        "platform": "youtube",
+        "label": {
+          "es": "YouTube",
+          "en": "YouTube"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      },
+      {
+        "platform": "x",
+        "label": {
+          "es": "X",
+          "en": "X"
+        },
+        "status": "disconnected",
+        "color": "red",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "x"
+          }
+        }
+      },
+      {
+        "platform": "meta_ads",
+        "label": {
+          "es": "Meta Ads",
+          "en": "Meta Ads"
+        },
+        "status": "token_expired",
+        "color": "yellow",
+        "reconnect": {
+          "type": "connect-platform-link",
+          "params": {
+            "platform": "facebook"
+          }
+        }
+      },
+      {
+        "platform": "google_ads",
+        "label": {
+          "es": "Google Ads",
+          "en": "Google Ads"
+        },
+        "status": "connected",
+        "color": "green",
+        "reconnect": null
+      }
+    ],
+    "affectedModules": [
+      {
+        "moduleId": "5111b5c0-0798-5b44-ab4d-09ddbfcd51b1",
+        "type": "paid-costly-campaigns",
+        "platform": "meta_ads",
+        "status": "token_expired"
+      },
+      {
+        "moduleId": "53062858-68db-51ca-ac69-2483e48c5019",
+        "type": "home-health",
+        "platform": "meta_ads",
+        "status": "token_expired"
+      },
+      {
+        "moduleId": "615e6ad8-89a9-5229-8d99-43e627f465f3",
+        "type": "home-creative",
+        "platform": "meta_ads",
+        "status": "token_expired"
+      }
+    ]
+  },
+  "summaryExpired": {
+    "brandId": "00000000-0000-4000-8000-200000000001",
+    "since": "2026-11-18T00:59:06.547Z",
+    "until": "2026-12-03T00:59:06.549Z",
+    "firstVisit": false,
+    "lines": [
+      {
+        "id": "connection:meta_ads",
+        "kind": "connection",
+        "text": {
+          "es": "La conexión con Meta Ads venció: reconéctala para que sus módulos vuelvan a leer datos.",
+          "en": "The Meta Ads connection expired: reconnect it so its modules can read data again."
+        },
+        "count": null,
+        "source": {
+          "kind": "integration",
+          "from": "rpc:plugin_mcp.list_brand_integrations",
+          "ref": "meta_ads"
+        },
+        "open": {
+          "kind": "module",
+          "type": "integration-health",
+          "params": {}
+        }
+      },
+      {
+        "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+        "kind": "alert",
+        "text": {
+          "es": "Watchman avisó: costo por resultado en Easy Fit Meta superó MXN 35 (está en MXN 40.03).",
+          "en": "Watchman alerted: cost per result on Easy Fit Meta went above MXN 35 (now MXN 40.03)."
+        },
+        "count": 1,
+        "source": {
+          "kind": "watchman_alert",
+          "from": "table:public.live_watch_alerts",
+          "ref": "6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
+          "asOf": "2026-12-01T00:58:14.970Z"
+        },
+        "open": {
+          "kind": "module",
+          "type": "watchman-paid-alert",
+          "params": {
+            "ruleId": "cecb7a46-0c2a-4114-b12b-9223e18f03f8"
+          }
+        }
+      },
+      {
+        "id": "executed",
+        "kind": "executed",
+        "text": {
+          "es": "El Optimizer ejecutó 108 cambios.",
+          "en": "The Optimizer executed 108 changes."
+        },
+        "count": 108,
+        "source": {
+          "kind": "action_outcome",
+          "from": "rpc:optimizer_list_action_outcomes",
+          "ref": "ae4c3f7a-bce2-4cab-b85d-e7fe3098afe5",
+          "asOf": "2026-12-02T17:36:46.189278+00:00"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-action-outcomes",
+          "params": {
+            "days": "30"
+          }
+        }
+      },
+      {
+        "id": "moved:meta:conversations",
+        "kind": "moved",
+        "text": {
+          "es": "El costo por conversación en Meta subió 15%: MXN 40.03 contra MXN 34.80 (2026-11-25 a 2026-12-01 frente a los 7 días anteriores).",
+          "en": "Cost per conversation on Meta rose 15%: MXN 40.03 against MXN 34.80 (2026-11-25 to 2026-12-01 versus the 7 days before)."
+        },
+        "count": null,
+        "source": {
+          "kind": "cost_move",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "meta:conversations",
+          "asOf": "2026-12-01"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-results-by-kind",
+          "params": {
+            "window": "d7"
+          }
+        }
+      },
+      {
+        "id": "pending",
+        "kind": "pending",
+        "text": {
+          "es": "7 decisiones esperan tu aprobación.",
+          "en": "7 decisions are waiting for your approval."
+        },
+        "count": 7,
+        "source": {
+          "kind": "pending_decisions",
+          "from": "rpc:optimizer_get_account_platform_metrics",
+          "ref": "decisions_waiting",
+          "asOf": "2026-12-03T00:59:06.718272Z"
+        },
+        "open": {
+          "kind": "module",
+          "type": "paid-decisions-queue",
+          "params": {}
+        }
+      }
+    ],
+    "unread": []
+  }
+}

@@ -1,0 +1,341 @@
+'use client';
+
+// The Sessions tab: every conversation that fed the canvas — Live's own chat (Jaina and the
+// Organic agent under one id), the in-app agents, and Claude through the Continuum MCP — newest
+// activity first, each session once. Opening one shows the modules it placed on Now (filtered from
+// the same Now query, so they stay live), and lets the person carry on: a Jaina or Organic session
+// continues in Live's chat, a Claude one continues in Claude.
+
+import type { LiveAgent, LiveSession } from '@continuum/contracts';
+import { ArrowLeft, Bot, ChevronRight, MessagesSquare, Sparkles, Sprout } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import type { ComponentType } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Link } from '@/i18n/navigation';
+import { useLiveCanvas, useLiveSessions } from '@/lib/live/api';
+import { relativeTime } from '@/lib/live/format';
+import { cn } from '@/lib/utils';
+import { LiveCanvasView } from '../now/LiveCanvasView';
+import { useLiveContext } from '../shell/LiveContext';
+
+const AGENT_ICON: Record<LiveAgent, ComponentType<{ className?: string }>> = {
+  jaina: Sparkles,
+  organic: Sprout,
+  mcp: Bot,
+};
+
+const AGENT_ORIGIN: Record<LiveAgent, 'jaina' | 'organic' | 'mcp'> = {
+  jaina: 'jaina',
+  organic: 'organic',
+  mcp: 'mcp',
+};
+
+const STATUS_VARIANT = { running: 'teal', idle: 'muted', done: 'secondary' } as const;
+
+/** Every agent that answered in a session, in a stable order. */
+export function agentsOf(session: LiveSession): LiveAgent[] {
+  const held = new Set<LiveAgent>(session.agents ?? [session.agent]);
+  return (['jaina', 'organic', 'mcp'] as const).filter((agent) => held.has(agent));
+}
+
+/**
+ * One Live chat keeps Jaina and the Organic agent under ONE id, so a list may carry it twice (once
+ * per agent). List it once: the newest activity, the first title and start, both agents.
+ */
+export function unifySessions(sessions: readonly LiveSession[]): LiveSession[] {
+  const byId = new Map<string, LiveSession>();
+  for (const next of sessions) {
+    const prior = byId.get(next.id);
+    if (!prior) {
+      byId.set(next.id, next);
+      continue;
+    }
+    const newer = next.lastActivityAt > prior.lastActivityAt ? next : prior;
+    const first = next.startedAt < prior.startedAt ? next : prior;
+    const agents = [...new Set([...agentsOf(prior), ...agentsOf(next)])];
+    byId.set(next.id, {
+      ...newer,
+      title: first.title || newer.title,
+      startedAt: first.startedAt,
+      status: prior.status === 'running' || next.status === 'running' ? 'running' : newer.status,
+      moduleCount: Math.max(prior.moduleCount, next.moduleCount),
+      agents: agents.length > 0 ? agents : [newer.agent],
+    });
+  }
+  return [...byId.values()];
+}
+
+function AgentIcons({ session, className }: { session: LiveSession; className?: string }) {
+  const agents = agentsOf(session);
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full border border-border/70 bg-background text-muted-foreground',
+        agents.length > 1 ? 'gap-0.5 px-1.5' : '',
+        className,
+      )}
+      data-testid="live-session-agents"
+      data-agents={agents.join(' ')}
+    >
+      {agents.map((agent) => {
+        const Icon = AGENT_ICON[agent];
+        return <Icon key={agent} className="size-3.5" aria-hidden="true" />;
+      })}
+    </span>
+  );
+}
+
+function agentLabel(session: LiveSession, labelOf: (agent: LiveAgent) => string): string {
+  return agentsOf(session).map(labelOf).join(' + ');
+}
+
+export function SessionRow({
+  session,
+  onOpen,
+}: {
+  session: LiveSession;
+  onOpen: (session: LiveSession) => void;
+}) {
+  const t = useTranslations('dashboard');
+  const locale = useLocale();
+  const when = relativeTime(session.lastActivityAt, locale);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(session)}
+        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        data-testid="live-session-row"
+        data-session-id={session.id}
+        data-agent={session.agent}
+      >
+        <AgentIcons session={session} className="h-8 min-w-8" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-medium text-foreground">
+              {session.title || t('live_sessions_untitled')}
+            </span>
+            {session.status === 'running' ? (
+              <Badge variant={STATUS_VARIANT.running} className="h-4 px-1.5 text-[10px]">
+                {t('live_sessions_status_running')}
+              </Badge>
+            ) : null}
+          </span>
+          {session.preview ? (
+            <span className="block truncate text-xs text-muted-foreground">{session.preview}</span>
+          ) : null}
+        </span>
+        <span className="hidden shrink-0 flex-col items-end gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
+          <span>{agentLabel(session, (agent) => t(`live_origin_${AGENT_ORIGIN[agent]}`))}</span>
+          <span>{when}</span>
+        </span>
+        <span
+          className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+          data-testid="live-session-module-count"
+        >
+          {t('live_sessions_modules', { count: session.moduleCount })}
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
+      </button>
+    </li>
+  );
+}
+
+export function SessionsList({
+  sessions,
+  onOpen,
+}: {
+  sessions: readonly LiveSession[];
+  onOpen: (session: LiveSession) => void;
+}) {
+  const t = useTranslations('dashboard');
+  if (sessions.length === 0) {
+    return (
+      <Empty
+        className="rounded-xl border border-dashed border-border/80 py-16"
+        data-testid="live-sessions-empty"
+      >
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <MessagesSquare className="size-5" />
+          </EmptyMedia>
+          <EmptyTitle>{t('live_sessions_empty_title')}</EmptyTitle>
+          <EmptyDescription>{t('live_sessions_empty_body')}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  const ordered = unifySessions(sessions).sort((a, b) =>
+    a.lastActivityAt < b.lastActivityAt ? 1 : -1,
+  );
+  return (
+    <ul
+      className="divide-y divide-border/60 rounded-xl border border-border/70 bg-card"
+      data-testid="live-sessions"
+    >
+      {ordered.map((session) => (
+        <SessionRow key={session.id} session={session} onOpen={onOpen} />
+      ))}
+    </ul>
+  );
+}
+
+function SessionActions({
+  session,
+  onContinue,
+}: {
+  session: LiveSession;
+  onContinue: (session: LiveSession) => void;
+}) {
+  const t = useTranslations('dashboard');
+  const agents = agentsOf(session);
+  if (agents.includes('jaina') || agents.includes('organic')) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => onContinue(session)} data-testid="live-session-continue">
+          <MessagesSquare className="size-3.5" />
+          {t('live_sessions_continue')}
+        </Button>
+        {agents.includes('organic') ? (
+          <Link
+            href={`/organic?tab=agent&sessionId=${encodeURIComponent(session.id)}`}
+            className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+            data-testid="live-session-open-organic"
+          >
+            <Sprout className="size-3.5" />
+            {t('live_sessions_open_organic')}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Bot className="size-3.5" />
+      {t('live_sessions_in_claude')}
+    </span>
+  );
+}
+
+/** One session, opened: its header and the modules it placed on Now. */
+export function SessionDetail({
+  session,
+  onBack,
+  onContinue,
+}: {
+  session: LiveSession;
+  onBack: () => void;
+  onContinue: (session: LiveSession) => void;
+}) {
+  const t = useTranslations('dashboard');
+  const locale = useLocale();
+  const { brandId } = useLiveContext();
+  const now = useLiveCanvas(brandId, null);
+  // A unified session's modules come from both of its agents: match on the session id alone.
+  const modules = (now.data?.modules ?? []).filter(
+    (module) => module.sessionRef?.sessionId === session.id,
+  );
+
+  return (
+    <div
+      className="flex flex-col gap-4"
+      data-testid="live-session-detail"
+      data-session-id={session.id}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={onBack}>
+          <ArrowLeft className="size-3.5" />
+          {t('live_sessions_back')}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <AgentIcons session={session} className="mt-0.5 h-9 min-w-9" />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {session.title || t('live_sessions_untitled')}
+            </h2>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {agentLabel(session, (agent) => t(`live_origin_${AGENT_ORIGIN[agent]}`))} ·{' '}
+              {t(`live_sessions_status_${session.status}`)} ·{' '}
+              {relativeTime(session.lastActivityAt, locale)} ·{' '}
+              {t('live_sessions_modules', { count: session.moduleCount })}
+            </p>
+            {session.preview ? (
+              <p className="mt-1 line-clamp-2 max-w-2xl text-sm text-muted-foreground">
+                {session.preview}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <SessionActions session={session} onContinue={onContinue} />
+      </div>
+      {now.isPending ? (
+        <Skeleton className="h-48 rounded-xl bg-muted/70" />
+      ) : (
+        <LiveCanvasView
+          modules={modules}
+          order={now.data?.canvas.moduleIds}
+          canvasTurn={now.data?.canvas.turn}
+          emptyTitle={t('live_sessions_no_modules')}
+          emptyBody={session.preview || undefined}
+        />
+      )}
+    </div>
+  );
+}
+
+type SessionsPanelProps = {
+  openSessionId: string | null;
+  onOpenSession: (session: LiveSession | null) => void;
+  /** Carries a Jaina or Organic session on in Live's chat. */
+  onContinue: (session: LiveSession) => void;
+};
+
+export function SessionsPanel({ openSessionId, onOpenSession, onContinue }: SessionsPanelProps) {
+  const t = useTranslations('dashboard');
+  const { brandId } = useLiveContext();
+  const sessions = useLiveSessions(brandId);
+
+  if (sessions.isPending) {
+    return (
+      <div className="flex flex-col gap-2" data-testid="live-sessions-skeleton">
+        {[0, 1, 2, 3].map((row) => (
+          <Skeleton key={row} className="h-14 rounded-lg bg-muted/70" />
+        ))}
+      </div>
+    );
+  }
+  if (sessions.isError) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-border/80 p-4" role="alert">
+        <p className="text-sm text-foreground">{t('live_sessions_error')}</p>
+        <Button variant="outline" size="sm" onClick={() => void sessions.refetch()}>
+          {t('live_now_retry')}
+        </Button>
+      </div>
+    );
+  }
+  const open = openSessionId
+    ? unifySessions(sessions.data).find((session) => session.id === openSessionId)
+    : undefined;
+  if (open) {
+    return (
+      <SessionDetail session={open} onBack={() => onOpenSession(null)} onContinue={onContinue} />
+    );
+  }
+  return (
+    <div className={cn('flex flex-col gap-3')}>
+      <SessionsList sessions={sessions.data} onOpen={onOpenSession} />
+    </div>
+  );
+}

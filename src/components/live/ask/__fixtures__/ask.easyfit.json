@@ -1,0 +1,699 @@
+{
+  "platform": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "module": {
+      "id": "30a1b3a3-275f-59e4-8634-048b01545b7c",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "canvasId": "d0bf9df1-0e4d-43b6-a288-250aa91e54b5",
+      "type": "paid-platform-comparison",
+      "archetype": "comparison",
+      "title": "Plataforma contra plataforma",
+      "reason": "¿Qué plataforma compra resultados más baratos?",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "basis": "Meta vs Google Ads, last 7 days",
+          "subjects": [
+            {
+              "key": "meta",
+              "label": "Meta",
+              "figures": [
+                {
+                  "label": "Spend",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "Leads",
+                  "value": 0,
+                  "unit": "count"
+                },
+                {
+                  "label": "Cost per result",
+                  "value": null,
+                  "unit": "currency",
+                  "currency": "MXN"
+                }
+              ],
+              "badge": {
+                "label": "Leads",
+                "tone": "info"
+              }
+            },
+            {
+              "key": "google_ads",
+              "label": "Google Ads",
+              "figures": [
+                {
+                  "label": "Spend",
+                  "value": 3929.198316,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "Results",
+                  "value": null,
+                  "unit": "count"
+                },
+                {
+                  "label": "Cost per result",
+                  "value": null,
+                  "unit": "currency",
+                  "currency": "MXN"
+                }
+              ]
+            }
+          ],
+          "verdict": "Each platform buys a different kind of result here, so cost per result is not compared across them."
+        },
+        "asOf": "2026-12-03T01:49:58.893881Z",
+        "source": {
+          "surface": "rpc",
+          "endpoint": "optimizer_get_account_platform_metrics"
+        }
+      },
+      "zone": "focus",
+      "size": "M",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T01:50:02.013Z",
+      "updatedAt": "2026-12-03T01:50:02.013Z",
+      "seq": 1
+    },
+    "selection": {
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "moduleId": "30a1b3a3-275f-59e4-8634-048b01545b7c",
+      "type": "paid-platform-comparison",
+      "title": "Plataforma contra plataforma",
+      "params": {},
+      "elements": [
+        {
+          "kind": "bar",
+          "label": "Google Ads",
+          "key": "google_ads",
+          "value": 3929.198316,
+          "unit": "MXN"
+        }
+      ],
+      "question": "¿por qué subió?",
+      "surface": "web"
+    },
+    "scope": {
+      "scopedParams": {
+        "range": "last_7d",
+        "customerId": "1000000002"
+      },
+      "contextText": "Sobre \"Plataforma contra plataforma\": Google Ads = 3929.198316 MXN",
+      "suggestedType": "paid-google-period-compare",
+      "sameType": false,
+      "narrowed": [
+        "platform"
+      ],
+      "notNarrowed": []
+    }
+  },
+  "point": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "module": {
+      "id": "465b055d-fda0-5073-8890-299a68412d66",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "canvasId": "d0bf9df1-0e4d-43b6-a288-250aa91e54b5",
+      "type": "paid-cross-platform-spend",
+      "archetype": "timeseries",
+      "title": "Inversión por día",
+      "reason": "¿Cuánto gastamos cada día en el rango?",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "analytics_cross_platform_spend",
+        "action": "default",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "unit": "currency",
+          "currency": "MXN",
+          "granularity": "day",
+          "series": [
+            {
+              "key": "meta_ads",
+              "label": "Meta",
+              "points": [
+                {
+                  "t": "2026-11-19",
+                  "value": 3246.22
+                },
+                {
+                  "t": "2026-11-20",
+                  "value": 3013.64
+                },
+                {
+                  "t": "2026-11-21",
+                  "value": 3167.3
+                },
+                {
+                  "t": "2026-11-22",
+                  "value": 3708.34
+                },
+                {
+                  "t": "2026-11-23",
+                  "value": 3695.67
+                },
+                {
+                  "t": "2026-11-24",
+                  "value": 3792.12
+                },
+                {
+                  "t": "2026-11-25",
+                  "value": 3210.21
+                },
+                {
+                  "t": "2026-11-26",
+                  "value": 3314.23
+                },
+                {
+                  "t": "2026-11-27",
+                  "value": 3443.96
+                },
+                {
+                  "t": "2026-11-28",
+                  "value": 2748.51
+                },
+                {
+                  "t": "2026-11-29",
+                  "value": 4256.7
+                },
+                {
+                  "t": "2026-11-30",
+                  "value": 4337.32
+                },
+                {
+                  "t": "2026-12-01",
+                  "value": 4274.51
+                },
+                {
+                  "t": "2026-12-02",
+                  "value": 3268.2
+                }
+              ]
+            }
+          ],
+          "summary": {
+            "label": "Spend, 2026-11-19 → 2026-12-02",
+            "value": 49476.92999999999,
+            "unit": "currency",
+            "currency": "MXN"
+          }
+        },
+        "asOf": "2026-12-03T01:50:05.119Z",
+        "source": {
+          "surface": "mcp",
+          "tool": "analytics_cross_platform_spend",
+          "action": "default"
+        }
+      },
+      "zone": "focus",
+      "size": "L",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T01:50:06.204Z",
+      "updatedAt": "2026-12-03T01:50:06.204Z",
+      "seq": 3
+    },
+    "selection": {
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "moduleId": "465b055d-fda0-5073-8890-299a68412d66",
+      "type": "paid-cross-platform-spend",
+      "title": "Inversión por día",
+      "params": {},
+      "elements": [
+        {
+          "kind": "point",
+          "label": "2026-12-02",
+          "key": "2026-12-02",
+          "series": "meta_ads",
+          "value": 3268.2,
+          "unit": "MXN",
+          "from": "2026-12-02"
+        }
+      ],
+      "question": "why did it go up?",
+      "surface": "web"
+    },
+    "scope": {
+      "scopedParams": {
+        "since": "2026-12-02",
+        "until": "2026-12-02"
+      },
+      "contextText": "Sobre \"Inversión por día\": 2026-12-02 = 3268.2 MXN (2026-12-02)",
+      "suggestedType": "paid-cross-platform-spend",
+      "sameType": true,
+      "narrowed": [
+        "dates"
+      ],
+      "notNarrowed": [
+        "platform"
+      ]
+    }
+  },
+  "row": {
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "module": {
+      "id": "25b83350-96da-522c-aad0-b859b9f8cbce",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "canvasId": "d0bf9df1-0e4d-43b6-a288-250aa91e54b5",
+      "type": "paid-top-campaigns",
+      "archetype": "ranked_list",
+      "title": "Campañas principales",
+      "reason": "¿Qué campañas lideran en este KPI?",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "analytics_query",
+        "action": "top_campaigns",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "rankedBy": "Spend, highest first · Last 30 days",
+          "items": [
+            {
+              "key": "120000000000000055",
+              "label": "Campaign E",
+              "figure": {
+                "label": "Spend",
+                "value": 31625.69,
+                "unit": "currency",
+                "currency": "MXN"
+              },
+              "secondary": [
+                {
+                  "label": "Cost per conversion",
+                  "value": 319.4514,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "CTR",
+                  "value": 1.7093,
+                  "unit": "percent"
+                }
+              ],
+              "entity": {
+                "level": "campaign",
+                "id": "120000000000000055",
+                "name": "Campaign E",
+                "platform": "meta"
+              }
+            },
+            {
+              "key": "120000000000000056",
+              "label": "Campaign F",
+              "figure": {
+                "label": "Spend",
+                "value": 24019.09,
+                "unit": "currency",
+                "currency": "MXN"
+              },
+              "secondary": [
+                {
+                  "label": "Cost per conversion",
+                  "value": 461.9056,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "CTR",
+                  "value": 1.8234,
+                  "unit": "percent"
+                }
+              ],
+              "entity": {
+                "level": "campaign",
+                "id": "120000000000000056",
+                "name": "Campaign F",
+                "platform": "meta"
+              }
+            },
+            {
+              "key": "120000000000000057",
+              "label": "Campaign G",
+              "figure": {
+                "label": "Spend",
+                "value": 22691.36,
+                "unit": "currency",
+                "currency": "MXN"
+              },
+              "secondary": [
+                {
+                  "label": "Cost per conversion",
+                  "value": 290.9149,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "CTR",
+                  "value": 1.467,
+                  "unit": "percent"
+                }
+              ],
+              "entity": {
+                "level": "campaign",
+                "id": "120000000000000057",
+                "name": "Campaign G",
+                "platform": "meta"
+              }
+            },
+            {
+              "key": "120000000000000058",
+              "label": "Campaign H",
+              "figure": {
+                "label": "Spend",
+                "value": 20090.62,
+                "unit": "currency",
+                "currency": "MXN"
+              },
+              "secondary": [
+                {
+                  "label": "Cost per conversion",
+                  "value": 372.0485,
+                  "unit": "currency",
+                  "currency": "MXN"
+                },
+                {
+                  "label": "CTR",
+                  "value": 1.5571,
+                  "unit": "percent"
+                }
+              ],
+              "entity": {
+                "level": "campaign",
+                "id": "120000000000000058",
+                "name": "Campaign H",
+                "platform": "meta"
+              }
+            }
+          ],
+          "more": 1
+        },
+        "asOf": "2026-12-03T01:39:42.331Z",
+        "source": {
+          "surface": "mcp",
+          "tool": "analytics_query",
+          "action": "top_campaigns"
+        }
+      },
+      "zone": "rail",
+      "size": "M",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T01:50:07.688Z",
+      "updatedAt": "2026-12-03T01:50:07.688Z",
+      "seq": 4
+    },
+    "selection": {
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "moduleId": "25b83350-96da-522c-aad0-b859b9f8cbce",
+      "type": "paid-top-campaigns",
+      "title": "Campañas principales",
+      "params": {},
+      "elements": [
+        {
+          "kind": "row",
+          "label": "Campaign E",
+          "key": "120000000000000055",
+          "value": 31625.69,
+          "unit": "MXN"
+        }
+      ],
+      "question": "¿por qué subió?",
+      "surface": "web"
+    },
+    "scope": {
+      "scopedParams": {
+        "range": "last_30d",
+        "campaignId": "120000000000000055"
+      },
+      "contextText": "Sobre \"Campañas principales\": Campaign E = 31625.69 MXN",
+      "suggestedType": "paid-campaign-trend",
+      "sameType": false,
+      "narrowed": [
+        "entity"
+      ],
+      "notNarrowed": []
+    }
+  },
+  "organic": {
+    "brandId": "00000000-0000-4000-8000-200000000003",
+    "module": {
+      "id": "30a38e8f-31fb-54dc-ae8f-d8e3a7749aa9",
+      "brandId": "00000000-0000-4000-8000-200000000003",
+      "canvasId": "580f89ba-36d3-42a6-94ab-2e0b5041fca3",
+      "type": "organic-platform-compare",
+      "archetype": "comparison",
+      "title": "Plataforma contra plataforma",
+      "reason": "¿Cómo se comparan nuestras redes en las métricas que todas miden?",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "analytics_query",
+        "action": "account",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "basis": "Last 30 days · metrics every network measures · not read: Facebook, TikTok",
+          "subjects": [
+            {
+              "key": "a19a6912-f3df-42ae-a1b6-f08c88a588b4",
+              "label": "Instagram @brand_account",
+              "figures": [
+                {
+                  "label": "Views",
+                  "value": 10098,
+                  "unit": "count",
+                  "delta": {
+                    "value": 37.5,
+                    "kind": "percent",
+                    "direction": "up",
+                    "good": true,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Likes",
+                  "value": 256,
+                  "unit": "count",
+                  "delta": {
+                    "value": 122.6,
+                    "kind": "percent",
+                    "direction": "up",
+                    "good": true,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Comments",
+                  "value": 0,
+                  "unit": "count",
+                  "delta": {
+                    "value": -100,
+                    "kind": "percent",
+                    "direction": "down",
+                    "good": false,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Interactions",
+                  "value": 296,
+                  "unit": "count",
+                  "delta": {
+                    "value": 148.7,
+                    "kind": "percent",
+                    "direction": "up",
+                    "good": true,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                }
+              ]
+            },
+            {
+              "key": "643d8fff-f46b-4ffa-900d-ee294db2dd13",
+              "label": "LinkedIn @Pink Elephant Iberoamérica",
+              "figures": [
+                {
+                  "label": "Views",
+                  "value": 1851,
+                  "unit": "count",
+                  "delta": {
+                    "value": 44.4,
+                    "kind": "percent",
+                    "direction": "up",
+                    "good": true,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Likes",
+                  "value": 46,
+                  "unit": "count",
+                  "delta": {
+                    "value": 15,
+                    "kind": "percent",
+                    "direction": "up",
+                    "good": true,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Comments",
+                  "value": 0,
+                  "unit": "count",
+                  "delta": {
+                    "value": -100,
+                    "kind": "percent",
+                    "direction": "down",
+                    "good": false,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Interactions",
+                  "value": 121,
+                  "unit": "count",
+                  "asOf": "2026-12-02"
+                }
+              ]
+            },
+            {
+              "key": "f621d3e8-3d3b-4165-bfe1-0f964a7c267e",
+              "label": "YouTube @Pink Elephant Iberoamérica",
+              "figures": [
+                {
+                  "label": "Views",
+                  "value": 202,
+                  "unit": "count",
+                  "delta": {
+                    "value": -33.11,
+                    "kind": "percent",
+                    "direction": "down",
+                    "good": false,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Likes",
+                  "value": 1,
+                  "unit": "count",
+                  "delta": {
+                    "value": -66.67,
+                    "kind": "percent",
+                    "direction": "down",
+                    "good": false,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Comments",
+                  "value": 0,
+                  "unit": "count",
+                  "delta": {
+                    "value": 0,
+                    "kind": "percent",
+                    "direction": "flat",
+                    "good": null,
+                    "versus": "vs previous 30 days"
+                  },
+                  "asOf": "2026-12-02"
+                },
+                {
+                  "label": "Interactions",
+                  "value": 1,
+                  "unit": "count",
+                  "asOf": "2026-12-02"
+                }
+              ]
+            }
+          ]
+        },
+        "asOf": "2026-12-03T01:50:11.575Z",
+        "source": {
+          "surface": "mcp",
+          "tool": "analytics_query",
+          "action": "account"
+        }
+      },
+      "zone": "focus",
+      "size": "L",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T01:50:11.577Z",
+      "updatedAt": "2026-12-03T01:50:11.577Z",
+      "seq": 5
+    },
+    "selection": {
+      "brandId": "00000000-0000-4000-8000-200000000003",
+      "moduleId": "30a38e8f-31fb-54dc-ae8f-d8e3a7749aa9",
+      "type": "organic-platform-compare",
+      "title": "Plataforma contra plataforma",
+      "params": {},
+      "elements": [
+        {
+          "kind": "bar",
+          "label": "Instagram @brand_account",
+          "key": "a19a6912-f3df-42ae-a1b6-f08c88a588b4",
+          "value": 10098,
+          "unit": "count"
+        }
+      ],
+      "question": "¿por qué subió?",
+      "surface": "web"
+    },
+    "scope": {
+      "scopedParams": {
+        "window": "last_30d",
+        "platform": "instagram",
+        "accountId": "a19a6912-f3df-42ae-a1b6-f08c88a588b4"
+      },
+      "contextText": "Sobre \"Plataforma contra plataforma\": Instagram @brand_account = 10098 count",
+      "suggestedType": "organic-daily-trend",
+      "sameType": false,
+      "narrowed": [
+        "platform"
+      ],
+      "notNarrowed": []
+    }
+  }
+}

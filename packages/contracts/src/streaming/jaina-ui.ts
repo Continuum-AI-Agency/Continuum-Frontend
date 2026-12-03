@@ -149,4 +149,5 @@ export const JAINA_UI_DATA_PART = {
   optimizerHyperframe: 'data-jaina-optimizer-hyperframe',
   campaignStructure: 'data-jaina-campaign-structure',
   liveChange: 'data-jaina-live-change',
+  analysisProgress: 'data-jaina-analysis-progress',
 } as const satisfies Record<string, JainaUIDataPartType>;

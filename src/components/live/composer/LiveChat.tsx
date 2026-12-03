@@ -1,0 +1,662 @@
+'use client';
+
+// <LiveChat/> — Live's one chat box (F01). The person types; the Backend router (POST
+// /api/live/route, deterministic, no model) says who answers — paid questions to Jaina, organic
+// ones to the Organic agent — and the turn streams through that agent's OWN client, the same ones
+// the Jaina and Organic pages use (useJainaChat over Jaina's AI SDK stream; useOrganicAgentStream
+// over the Organic NDJSON run). There is no third transport.
+//
+// One Live session = one id. Both agents keep their conversation under it, so the Sessions list
+// and the session's modules key on the one id. Each turn shows a small chip with the agent that
+// answered; the chip explains why and switches the question to the other agent in one click. When
+// the router cannot tell and nothing came before, the turn waits on two chips instead of guessing.
+//
+// It also listens to "point and ask" (LIVE_ASK_EVENT: a selected module element and the question
+// about it) and to the Recipe's change/undo lines (LIVE_RECIPE_CHAT_EVENT).
+
+import {
+  describeLiveSelection,
+  type LiveRoutedAgent,
+  type LiveRouteResponse,
+  type LiveSelection,
+} from '@continuum/contracts';
+import { ArrowUpRight, Plus, Send, Sparkles, Sprout, X } from 'lucide-react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import { askApi, askScopeLines } from '@/components/live/ask';
+import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
+import { Textarea } from '@/components/ui/textarea';
+import { useJainaChat } from '@/hooks/useJainaChat';
+import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
+import { Link } from '@/i18n/navigation';
+import { jainaSessionHref } from '@/lib/jaina/deepLink';
+import { isLiveNotEnabled } from '@/lib/live/api';
+import { cn } from '@/lib/utils';
+import { routeApi } from './api';
+import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
+import { useLiveChatEvents } from './events';
+import {
+  type ChatLine,
+  type ChatTurn,
+  jainaAnswer,
+  jainaTurnCount,
+  lastAgentOf,
+  organicAnswer,
+  organicTurnCount,
+  type TurnAnswer,
+} from './transcript';
+
+export type LiveChatProps = {
+  brandId: string;
+  brandName: string;
+  userId: string | null;
+  /** The ad account Jaina answers about; without one a paid turn says so instead of sending. */
+  adAccountId: string | null;
+  /** Continue an existing Live session (its agents keep their own history server-side). */
+  sessionId?: string | null;
+  /** A question handed in by the shell (a module's ask action, a suggested question). */
+  prompt?: { id: string; text: string } | null;
+  onPromptConsumed?: () => void;
+  /** The unified session id, whenever it starts or changes (the shell keeps it in the URL). */
+  onSessionChange?: (sessionId: string) => void;
+  className?: string;
+};
+
+const AGENT_ICON = { jaina: Sparkles, organic: Sprout } as const;
+const OTHER: Record<LiveRoutedAgent, LiveRoutedAgent> = { jaina: 'organic', organic: 'jaina' };
+
+const newId = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `live-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** ISO date of the Monday at or before today (the Organic agent plans by week). */
+function weekStartIso(): string {
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
+}
+
+const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const browserLocale = () =>
+  typeof navigator === 'undefined' ? undefined : navigator.language || undefined;
+
+function agentHref(agent: LiveRoutedAgent, sessionId: string, adAccountId: string | null): string {
+  return agent === 'jaina'
+    ? jainaSessionHref(sessionId, adAccountId)
+    : `/organic?tab=agent&sessionId=${encodeURIComponent(sessionId)}`;
+}
+
+function AgentChip({
+  turn,
+  locale,
+  onSwitch,
+}: {
+  turn: ChatTurn & { agent: LiveRoutedAgent };
+  locale: ChatLocale;
+  onSwitch: (agent: LiveRoutedAgent) => void;
+}) {
+  const copy = useChatCopy();
+  const [open, setOpen] = useState(false);
+  const Icon = AGENT_ICON[turn.agent];
+  const name = copy.agent[turn.agent];
+  const other = OTHER[turn.agent];
+  const OtherIcon = AGENT_ICON[other];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            size="xs"
+            className="gap-1 rounded-full border-border/70 font-normal text-muted-foreground"
+            aria-label={copy.answeredBy(name)}
+            data-testid="live-chat-agent-chip"
+            data-agent={turn.agent}
+          />
+        }
+      >
+        <Icon className="size-3 text-primary" aria-hidden="true" />
+        <span className="font-medium text-foreground">{name}</span>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-72 space-y-2 p-3"
+        data-testid="live-chat-agent-why"
+      >
+        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          {copy.why}
+        </p>
+        <p className="text-sm text-foreground">
+          {turn.routing && !turn.picked ? say(turn.routing.why, locale) : copy.pickedByYou}
+        </p>
+        {turn.routing && !turn.picked ? (
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {copy.confidence(Math.round(turn.routing.confidence * 100))}
+          </p>
+        ) : null}
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-full justify-start gap-2"
+          data-testid="live-chat-switch"
+          onClick={() => {
+            setOpen(false);
+            onSwitch(other);
+          }}
+        >
+          <OtherIcon className="size-3.5" aria-hidden="true" />
+          {copy.switchTo(copy.agent[other])}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function AskChips({
+  routing,
+  locale,
+  onPick,
+}: {
+  routing: LiveRouteResponse | null;
+  locale: ChatLocale;
+  onPick: (agent: LiveRoutedAgent) => void;
+}) {
+  const copy = useChatCopy();
+  const chips = routing?.chips ?? [
+    { agent: 'jaina' as const, label: { es: copy.agent.jaina, en: copy.agent.jaina } },
+    { agent: 'organic' as const, label: { es: copy.agent.organic, en: copy.agent.organic } },
+  ];
+  return (
+    <div className="flex flex-col gap-2" data-testid="live-chat-ask">
+      <p className="text-xs text-muted-foreground">
+        {routing ? say(routing.why, locale) : copy.asking}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {chips.map((chip) => {
+          const Icon = AGENT_ICON[chip.agent];
+          return (
+            <Button
+              key={chip.agent}
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-full"
+              data-testid="live-chat-pick"
+              data-agent={chip.agent}
+              onClick={() => onPick(chip.agent)}
+            >
+              <Icon className="size-3.5 text-primary" aria-hidden="true" />
+              {say(chip.label, locale)}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoutedAgent }) {
+  const copy = useChatCopy();
+  if (!answer || (!answer.text && answer.tools.length === 0 && !answer.error)) {
+    return (
+      <p className="animate-pulse text-xs text-muted-foreground" data-testid="live-chat-thinking">
+        {copy.thinking}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2" data-testid="live-chat-answer" data-agent={agent}>
+      {answer.tools.length > 0 ? (
+        <ul className="flex flex-wrap items-center gap-1" aria-label={copy.reads}>
+          <li className="text-[11px] text-muted-foreground">{copy.reads}</li>
+          {answer.tools.map((tool) => (
+            <li
+              key={tool}
+              className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+              data-testid="live-chat-tool"
+            >
+              {tool}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {answer.text ? (
+        <div className="text-sm leading-relaxed text-foreground">
+          <SafeMarkdown content={answer.text} mode={answer.streaming ? 'streaming' : 'static'} />
+        </div>
+      ) : null}
+      {answer.error ? (
+        <p className="text-xs text-destructive" role="alert">
+          {answer.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function LiveChat({
+  brandId,
+  brandName,
+  userId,
+  adAccountId,
+  sessionId: requestedSessionId = null,
+  prompt = null,
+  onPromptConsumed,
+  onSessionChange,
+  className,
+}: LiveChatProps) {
+  const copy = useChatCopy();
+  const locale = useChatLocale();
+  const [sessionId, setSessionId] = useState<string>(() => requestedSessionId ?? newId());
+  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const jaina = useJainaChat({ sessionId });
+  const [organicState, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
+  const organic = useOrganicAgentStream(dispatch);
+
+  // Read at send time, not captured: the index a turn answers at is how many user messages its
+  // agent's transcript holds when it is sent.
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const jainaMessagesRef = useRef(jaina.messages);
+  jainaMessagesRef.current = jaina.messages;
+  const organicMessagesRef = useRef(organicState.messages);
+  organicMessagesRef.current = organicState.messages;
+
+  useEffect(() => {
+    dispatch({ type: 'SESSION_SWITCH', sessionId, messages: [] });
+    onSessionChange?.(sessionId);
+  }, [sessionId, onSessionChange]);
+
+  useEffect(() => {
+    if (requestedSessionId && requestedSessionId !== sessionId) {
+      organic.detach();
+      setLines([]);
+      setSessionId(requestedSessionId);
+      setOpen(true);
+    }
+    // Only a new requested id switches; the local id changing must not loop back here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedSessionId]);
+
+  const updateTurn = useCallback((id: string, patch: Partial<ChatTurn>) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.kind === 'turn' && line.id === id ? { ...line, ...patch } : line,
+      ),
+    );
+  }, []);
+
+  const dispatchTo = useCallback(
+    (
+      turn: ChatTurn,
+      agent: LiveRoutedAgent,
+      routing: LiveRouteResponse | null,
+      picked: boolean,
+    ) => {
+      const wire = turn.selection
+        ? [turn.text, '', describeLiveSelection(turn.selection, locale), turn.scope]
+            .filter((part) => part !== undefined)
+            .join('\n')
+        : turn.text;
+      if (agent === 'jaina') {
+        if (!adAccountId) {
+          updateTurn(turn.id, {
+            agent,
+            routing,
+            picked,
+            status: 'failed',
+            error: copy.needsAccount,
+          });
+          return;
+        }
+        updateTurn(turn.id, {
+          agent,
+          routing,
+          picked,
+          status: 'sent',
+          agentIndex: jainaTurnCount(jainaMessagesRef.current),
+        });
+        void jaina.sendTurn({
+          query: wire,
+          displayText: turn.text,
+          adAccountId,
+          brandId,
+          sessionId,
+          ...(userId ? { userId } : {}),
+          onDispatchError: (message) =>
+            updateTurn(turn.id, { status: 'failed', error: message || copy.failed }),
+        });
+        return;
+      }
+      const messageId = newId();
+      updateTurn(turn.id, {
+        agent,
+        routing,
+        picked,
+        status: 'sent',
+        agentIndex: organicTurnCount(organicMessagesRef.current),
+      });
+      dispatch({ type: 'SUBMIT_USER_MESSAGE', content: turn.text, messageId });
+      void organic
+        .start({
+          brandId,
+          sessionId,
+          messages: [{ id: messageId, role: 'user', content: wire }],
+          weekStart: weekStartIso(),
+          timezone: browserTimezone(),
+          locale: browserLocale(),
+        })
+        .then((result) => {
+          if (result.error) updateTurn(turn.id, { status: 'failed', error: result.error });
+        });
+    },
+    [
+      adAccountId,
+      brandId,
+      copy.failed,
+      copy.needsAccount,
+      jaina,
+      locale,
+      organic,
+      sessionId,
+      updateTurn,
+      userId,
+    ],
+  );
+
+  const ask = useCallback(
+    async (question: string, selection?: LiveSelection, scope?: string) => {
+      const lastAgent = lastAgentOf(linesRef.current);
+      const turn: ChatTurn = {
+        kind: 'turn',
+        id: newId(),
+        text: question,
+        ...(selection ? { selection } : {}),
+        ...(scope ? { scope } : {}),
+        agent: null,
+        routing: null,
+        picked: false,
+        status: 'routing',
+        agentIndex: 0,
+      };
+      setLines((current) => [...current, turn]);
+      setOpen(true);
+      let routing: LiveRouteResponse;
+      try {
+        routing = await routeApi.route({ brandId, text: question, locale, selection, lastAgent });
+      } catch (error) {
+        const why = isLiveNotEnabled(error) ? copy.notEnabled : copy.routeFailed;
+        if (lastAgent) dispatchTo(turn, lastAgent, null, false);
+        else updateTurn(turn.id, { status: 'asking', error: why });
+        return;
+      }
+      if (routing.agent === 'ask') updateTurn(turn.id, { status: 'asking', routing });
+      else dispatchTo(turn, routing.agent, routing, false);
+    },
+    [brandId, copy.notEnabled, copy.routeFailed, dispatchTo, locale, updateTurn],
+  );
+
+  const pick = useCallback(
+    (turn: ChatTurn, agent: LiveRoutedAgent) => dispatchTo(turn, agent, turn.routing, true),
+    [dispatchTo],
+  );
+
+  const switchTurn = useCallback(
+    (turn: ChatTurn, agent: LiveRoutedAgent) => {
+      const copyTurn: ChatTurn = {
+        ...turn,
+        id: newId(),
+        agent: null,
+        routing: null,
+        status: 'routing',
+        agentIndex: 0,
+      };
+      setLines((current) => [...current, copyTurn]);
+      dispatchTo(copyTurn, agent, null, true);
+    },
+    [dispatchTo],
+  );
+
+  const newSession = useCallback(() => {
+    organic.detach();
+    setLines([]);
+    setSessionId(newId());
+  }, [organic]);
+
+  useLiveChatEvents(brandId, {
+    // F05: narrow the pointed-at part first (a failed scope still asks, with the selection alone).
+    onAsk: (detail) =>
+      void askApi
+        .scope(detail.selection, locale)
+        .then((scope) => askScopeLines(detail.selection, scope, locale).join('\n'))
+        .catch(() => undefined)
+        .then((scope) => ask(detail.text, detail.selection, scope)),
+    onRecipeLine: (line) => {
+      setLines((current) => [
+        ...current,
+        { kind: 'note', id: newId(), moduleId: line.moduleId, note: line.note },
+      ]);
+    },
+  });
+
+  useEffect(() => {
+    if (!prompt) return;
+    void ask(prompt.text);
+    onPromptConsumed?.();
+    // A prompt is consumed once, by its id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prompt?.id]);
+
+  const jainaBusy = jaina.status === 'submitted' || jaina.status === 'streaming';
+  const busy =
+    jainaBusy ||
+    organic.isStreaming ||
+    lines.some((line) => line.kind === 'turn' && line.status === 'routing');
+  const lastJainaIndex = Math.max(
+    -1,
+    ...lines.flatMap((line) =>
+      line.kind === 'turn' && line.agent === 'jaina' && line.status !== 'failed'
+        ? [line.agentIndex]
+        : [],
+    ),
+  );
+
+  const answerOf = (turn: ChatTurn): TurnAnswer | null => {
+    if (turn.status !== 'sent' || !turn.agent) return null;
+    if (turn.agent === 'jaina') {
+      return jainaAnswer(jaina.messages, turn.agentIndex, {
+        busy: jainaBusy,
+        isLastTurn: turn.agentIndex === lastJainaIndex,
+        ...(jaina.error ? { error: jaina.error.message } : {}),
+      });
+    }
+    return organicAnswer(organicState.messages, turn.agentIndex, organicState.streamingMessageId);
+  };
+
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
+    const question = text.trim();
+    if (!question || busy) return;
+    setText('');
+    void ask(question);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit();
+  };
+
+  const agentsInSession = [
+    ...new Set(
+      lines.flatMap((line) =>
+        line.kind === 'turn' && line.agent && line.status === 'sent' ? [line.agent] : [],
+      ),
+    ),
+  ];
+
+  return (
+    <div className={cn('contents', className)} data-testid="live-chat" data-session-id={sessionId}>
+      <form
+        onSubmit={submit}
+        className="sticky bottom-3 z-20 mx-auto flex w-full max-w-3xl items-end gap-2 rounded-2xl border border-border/80 bg-background/95 p-2 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
+        data-testid="live-chat-form"
+      >
+        <span className="mb-2 ml-1.5 flex shrink-0 items-center -space-x-1" aria-hidden="true">
+          <Sparkles className="size-4 text-primary" />
+          <Sprout className="size-4 text-primary/70" />
+        </span>
+        <Textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          rows={1}
+          placeholder={copy.placeholder}
+          aria-label={copy.placeholder}
+          className="max-h-40 min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-sm shadow-none focus-visible:ring-0"
+          data-testid="live-chat-input"
+        />
+        <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label={copy.send}>
+          <Send className="size-4" />
+        </Button>
+      </form>
+
+      <aside
+        className={cn(
+          'fixed inset-y-0 right-0 z-40 flex w-full max-w-[460px] flex-col border-l border-border bg-background shadow-2xl transition-transform duration-300 ease-out',
+          open ? 'translate-x-0' : 'pointer-events-none translate-x-full',
+        )}
+        aria-hidden={open ? undefined : true}
+        aria-label={copy.panel}
+        data-testid="live-chat-panel"
+      >
+        <header className="flex h-[var(--app-header-h,3.5rem)] shrink-0 items-center gap-2 border-b border-border px-4">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {copy.panel}
+            <span className="ml-2 text-xs font-normal text-muted-foreground">{brandName}</span>
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1"
+            onClick={newSession}
+            data-testid="live-chat-new"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            {copy.newSession}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setOpen(false)}
+            aria-label={copy.panel}
+          >
+            <X className="size-4" />
+          </Button>
+        </header>
+
+        <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-live="polite">
+          {lines.length === 0 ? (
+            <li className="mx-auto max-w-xs py-10 text-center">
+              <p className="text-sm font-medium text-foreground">{copy.empty}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{copy.emptyHint}</p>
+            </li>
+          ) : null}
+          {lines.map((line) =>
+            line.kind === 'note' ? (
+              <li
+                key={line.id}
+                className="flex items-center gap-2 text-xs text-muted-foreground"
+                data-testid="live-chat-note"
+                data-module-id={line.moduleId}
+              >
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                <span className="max-w-[80%] text-center">
+                  <span className="font-medium">{copy.recipeNote}</span> · {say(line.note, locale)}
+                </span>
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
+              </li>
+            ) : (
+              <li
+                key={line.id}
+                className="flex flex-col gap-2"
+                data-testid="live-chat-turn"
+                data-status={line.status}
+              >
+                <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+                  {line.text}
+                  {line.selection ? (
+                    <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
+                      {copy.about} “{line.selection.title}” ·{' '}
+                      {line.selection.elements.map((element) => element.label).join(', ')}
+                    </p>
+                  ) : null}
+                </div>
+                {line.status === 'routing' ? (
+                  <p className="text-xs text-muted-foreground">{copy.routing}</p>
+                ) : null}
+                {line.status === 'asking' ? (
+                  <>
+                    {line.error ? (
+                      <p className="text-xs text-muted-foreground">{line.error}</p>
+                    ) : null}
+                    <AskChips
+                      routing={line.routing}
+                      locale={locale}
+                      onPick={(agent) => pick(line, agent)}
+                    />
+                  </>
+                ) : null}
+                {line.agent && (line.status === 'sent' || line.status === 'failed') ? (
+                  <div className="flex flex-col gap-2">
+                    <AgentChip
+                      turn={{ ...line, agent: line.agent }}
+                      locale={locale}
+                      onSwitch={(agent) => switchTurn(line, agent)}
+                    />
+                    {line.status === 'failed' ? (
+                      <p className="text-xs text-destructive" role="alert">
+                        {line.error ?? copy.failed}
+                      </p>
+                    ) : (
+                      <Answer answer={answerOf(line)} agent={line.agent} />
+                    )}
+                  </div>
+                ) : null}
+              </li>
+            ),
+          )}
+        </ol>
+
+        {agentsInSession.length > 0 ? (
+          <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-4 py-2">
+            {agentsInSession.map((agent) => (
+              <Link
+                key={agent}
+                href={agentHref(agent, sessionId, adAccountId)}
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                data-testid="live-chat-open-full"
+                data-agent={agent}
+              >
+                {copy.openFull(copy.agent[agent])}
+                <ArrowUpRight className="size-3" aria-hidden="true" />
+              </Link>
+            ))}
+          </footer>
+        ) : null}
+      </aside>
+    </div>
+  );
+}

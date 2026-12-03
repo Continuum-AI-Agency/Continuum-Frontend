@@ -1,0 +1,22 @@
+/* The categorical slots Live renderers paint series with, in fixed order: blue, orange, aqua,
+ * yellow, magenta. Validated with the dataviz validator (adjacent pairs, light and dark): worst
+ * adjacent CVD ΔE 9.1 light / 8.4 dark, normal-vision ΔE 19.6 / 19.3. Aqua, yellow and magenta sit
+ * under 3:1 on the light card, so every chart that uses them ships a legend with direct labels and
+ * a table view. Text never takes a series colour. */
+.palette {
+  --live-series-1: #2a78d6;
+  --live-series-2: #eb6834;
+  --live-series-3: #1baf7a;
+  --live-series-4: #eda100;
+  --live-series-5: #e87ba4;
+}
+
+/* The app sets `.dark` and `data-theme="dark"` together on <html>; the class is enough. */
+/* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme class lives outside this module) */
+:global(.dark) .palette {
+  --live-series-1: #3987e5;
+  --live-series-2: #d95926;
+  --live-series-3: #199e70;
+  --live-series-4: #c98500;
+  --live-series-5: #d55181;
+}

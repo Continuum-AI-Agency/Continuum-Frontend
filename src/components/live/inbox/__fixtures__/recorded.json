@@ -1,0 +1,2628 @@
+{
+  "recordedAt": "2026-12-03T00:55:44.100Z",
+  "pendingTarget": {
+    "actions": [
+      {
+        "id": "62c79321-23ee-4466-9111-240b14868158",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "e6c32c60-b8f0-4955-822c-1efa3d7dbd3b"
+        },
+        "kind": "publish",
+        "title": "¿Cuál de estos eres tú en tu primera semana de regreso al gy…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "e6c32c60-b8f0-4955-822c-1efa3d7dbd3b",
+          "name": "¿Cuál de estos eres tú en tu primera semana de regreso al gy…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "e6c32c60-b8f0-4955-822c-1efa3d7dbd3b",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 130
+      },
+      {
+        "id": "6bf2477c-1eac-460c-b862-f8cf4b443021",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "8d75d5d0-79a6-4dd1-8f3e-362e66e0622f"
+        },
+        "kind": "publish",
+        "title": "¿Primera semana en el gym y no sabes por dónde empezar? 🧡 Te…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "8d75d5d0-79a6-4dd1-8f3e-362e66e0622f",
+          "name": "¿Primera semana en el gym y no sabes por dónde empezar? 🧡 Te…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "8d75d5d0-79a6-4dd1-8f3e-362e66e0622f",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 129
+      },
+      {
+        "id": "6788cc02-2ada-4f52-8ff9-157a4b121093",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "16554742-6c60-4041-a4fe-87ff2e3badff"
+        },
+        "kind": "publish",
+        "title": "TU RITMO. TU ESPACIO. En Easy Fit no hay un \"nivel correcto\"…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "16554742-6c60-4041-a4fe-87ff2e3badff",
+          "name": "TU RITMO. TU ESPACIO. En Easy Fit no hay un \"nivel correcto\"…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "16554742-6c60-4041-a4fe-87ff2e3badff",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 128
+      },
+      {
+        "id": "6d124865-e32c-4fde-a7dd-417ced76bcf7",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "067474af-4ba8-4d22-ba5f-b4e62f7db9f6"
+        },
+        "kind": "publish",
+        "title": "¿El cardio te aburre? Prueba estos 3 cambios sencillos 👇 1️⃣…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "067474af-4ba8-4d22-ba5f-b4e62f7db9f6",
+          "name": "¿El cardio te aburre? Prueba estos 3 cambios sencillos 👇 1️⃣…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "067474af-4ba8-4d22-ba5f-b4e62f7db9f6",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 127
+      },
+      {
+        "id": "721c30c6-ed55-4343-bb95-af74886ed0a3",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "6f44bea1-b848-4304-bcd4-638de3e33916"
+        },
+        "kind": "publish",
+        "title": "Entrenar acompañado se siente diferente. 🤝 Con tu pareja, tu…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "6f44bea1-b848-4304-bcd4-638de3e33916",
+          "name": "Entrenar acompañado se siente diferente. 🤝 Con tu pareja, tu…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "6f44bea1-b848-4304-bcd4-638de3e33916",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 126
+      },
+      {
+        "id": "d28cf6aa-b899-4903-821b-560d203a1add",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "803e2605-1805-4e9c-8983-0808f528fa3a"
+        },
+        "kind": "publish",
+        "title": "Preguntarle al coach no da pena. Da resultados. 💪 Estas son…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "803e2605-1805-4e9c-8983-0808f528fa3a",
+          "name": "Preguntarle al coach no da pena. Da resultados. 💪 Estas son…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "803e2605-1805-4e9c-8983-0808f528fa3a",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 125
+      },
+      {
+        "id": "435952b2-5ead-4936-bcb1-12a5751a141a",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "544de308-21c1-4b70-a698-e122ebea56c5"
+        },
+        "kind": "publish",
+        "title": "Tú entrenas, ellos se divierten. 🧸 En Easy Fit pensamos en l…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "544de308-21c1-4b70-a698-e122ebea56c5",
+          "name": "Tú entrenas, ellos se divierten. 🧸 En Easy Fit pensamos en l…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "544de308-21c1-4b70-a698-e122ebea56c5",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 124
+      },
+      {
+        "id": "2fc58d6e-6465-496d-8152-61f6c013b3e5",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "9f31b5c0-e00e-4ae9-b463-9a0948d9f30f"
+        },
+        "kind": "publish",
+        "title": "Domingo de recargar energía. 🌿 Descansar también es parte de…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "9f31b5c0-e00e-4ae9-b463-9a0948d9f30f",
+          "name": "Domingo de recargar energía. 🌿 Descansar también es parte de…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "9f31b5c0-e00e-4ae9-b463-9a0948d9f30f",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 123
+      },
+      {
+        "id": "f3b2d5ea-3a60-4ef5-9381-61787d793f13",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "e0f4481e-c599-4af6-a3d8-4b6e90c984d9"
+        },
+        "kind": "publish",
+        "title": "Llegar a entrenar por tu cuenta a veces cuesta trabajo, pero…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "e0f4481e-c599-4af6-a3d8-4b6e90c984d9",
+          "name": "Llegar a entrenar por tu cuenta a veces cuesta trabajo, pero…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "e0f4481e-c599-4af6-a3d8-4b6e90c984d9",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 122
+      },
+      {
+        "id": "9120bfc9-2d77-45c8-a2dd-c3c61e0f4036",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "76172a47-0faa-4d45-9be5-fc5303157912"
+        },
+        "kind": "publish",
+        "title": "Los sábados se disfrutan mejor cuando no tienes que elegir e…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "76172a47-0faa-4d45-9be5-fc5303157912",
+          "name": "Los sábados se disfrutan mejor cuando no tienes que elegir e…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "76172a47-0faa-4d45-9be5-fc5303157912",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.887Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 121
+      },
+      {
+        "id": "414567f2-1297-4382-8049-b71d856c5b67",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "1791256a-c3f1-42dc-85cd-3bc9acd5547f"
+        },
+        "kind": "publish",
+        "title": "Reto de la semana: 3 días, sin excusas 💪 No tienes que cambi…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "1791256a-c3f1-42dc-85cd-3bc9acd5547f",
+          "name": "Reto de la semana: 3 días, sin excusas 💪 No tienes que cambi…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "1791256a-c3f1-42dc-85cd-3bc9acd5547f",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 120
+      },
+      {
+        "id": "93d7ad95-2d2a-45f9-9ed7-a64b352a984c",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "bb3d61d9-7592-4095-a3f3-cb6caab4c5fd"
+        },
+        "kind": "publish",
+        "title": "5 minutos después de entrenar que tu cuerpo te va a agradece…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "bb3d61d9-7592-4095-a3f3-cb6caab4c5fd",
+          "name": "5 minutos después de entrenar que tu cuerpo te va a agradece…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "bb3d61d9-7592-4095-a3f3-cb6caab4c5fd",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 119
+      },
+      {
+        "id": "e9ca36d4-e6c7-47e1-af56-48210c774bca",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "0f48c104-6637-4f17-bd7a-60299455c1ce"
+        },
+        "kind": "publish",
+        "title": "POV: sales del trabajo, cruzas la puerta de Easy Fit y por f…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "0f48c104-6637-4f17-bd7a-60299455c1ce",
+          "name": "POV: sales del trabajo, cruzas la puerta de Easy Fit y por f…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "0f48c104-6637-4f17-bd7a-60299455c1ce",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 118
+      },
+      {
+        "id": "1da4355a-c023-446b-80f5-498bff02b7b3",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "d826015a-a72e-4d43-8f3b-94b72bab9fb8"
+        },
+        "kind": "publish",
+        "title": "Una semana más fácil empieza el domingo en la noche 🎒 Deja t…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "d826015a-a72e-4d43-8f3b-94b72bab9fb8",
+          "name": "Una semana más fácil empieza el domingo en la noche 🎒 Deja t…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "d826015a-a72e-4d43-8f3b-94b72bab9fb8",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 117
+      },
+      {
+        "id": "616d4413-61bb-4085-96b2-cea8adc46e0c",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "2ddb03a2-2ce4-40c5-966f-2e494763083c"
+        },
+        "kind": "publish",
+        "title": "Lunes de arrancar sin presión 💪 No necesitas la rutina perfe…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "2ddb03a2-2ce4-40c5-966f-2e494763083c",
+          "name": "Lunes de arrancar sin presión 💪 No necesitas la rutina perfe…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "2ddb03a2-2ce4-40c5-966f-2e494763083c",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 116
+      },
+      {
+        "id": "0493451d-5230-43b1-bf1f-cd960a5cfe99",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "a91fa836-6fdf-49bc-a490-615773176c12"
+        },
+        "kind": "publish",
+        "title": "Tu botella es tu mejor compañera de entrenamiento 💧 Llegar h…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "a91fa836-6fdf-49bc-a490-615773176c12",
+          "name": "Tu botella es tu mejor compañera de entrenamiento 💧 Llegar h…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "a91fa836-6fdf-49bc-a490-615773176c12",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 115
+      },
+      {
+        "id": "d73a2d39-51df-4903-b8c2-459a73ca1462",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "638fa228-147d-48d7-a266-85872304eab3"
+        },
+        "kind": "publish",
+        "title": "A mitad de semana, la clase grupal te rescata 🎶 Hay días en…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "638fa228-147d-48d7-a266-85872304eab3",
+          "name": "A mitad de semana, la clase grupal te rescata 🎶 Hay días en…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "638fa228-147d-48d7-a266-85872304eab3",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.681Z",
+        "seq": 114
+      },
+      {
+        "id": "94c6eb00-73d0-4664-8444-e13e75c9fdd6",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "3c893588-5554-4dcf-ba76-76e8d78df119"
+        },
+        "kind": "publish",
+        "title": "¿Te duele algo al entrenar? Pregúntale al coach 🙋 Una molest…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "3c893588-5554-4dcf-ba76-76e8d78df119",
+          "name": "¿Te duele algo al entrenar? Pregúntale al coach 🙋 Una molest…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "3c893588-5554-4dcf-ba76-76e8d78df119",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.680Z",
+        "seq": 113
+      },
+      {
+        "id": "da05d4e6-a43b-4ce1-ab3b-a3c103c36c6c",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "b0ac5428-ca94-4958-93cc-4e5f17b88b7e"
+        },
+        "kind": "publish",
+        "title": "Diciembre se disfruta más si llegas con energía 🎄 Las posada…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "b0ac5428-ca94-4958-93cc-4e5f17b88b7e",
+          "name": "Diciembre se disfruta más si llegas con energía 🎄 Las posada…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "b0ac5428-ca94-4958-93cc-4e5f17b88b7e",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.680Z",
+        "seq": 112
+      },
+      {
+        "id": "cdd8c99b-7331-47ef-8349-ce3d57f08a12",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "2726856a-1ba9-4828-bf86-8d33de593a92"
+        },
+        "kind": "publish",
+        "title": "Sábado de entrenar en compañía 🤝 Con tu pareja, tu hermana o…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "2726856a-1ba9-4828-bf86-8d33de593a92",
+          "name": "Sábado de entrenar en compañía 🤝 Con tu pareja, tu hermana o…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "2726856a-1ba9-4828-bf86-8d33de593a92",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.680Z",
+        "seq": 111
+      },
+      {
+        "id": "232db1de-097f-4c27-9821-a6bbd545c5fb",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "8c657f93-13dc-49bf-a17b-c1c7b49f131e"
+        },
+        "kind": "publish",
+        "title": "Domingo de descanso, lunes de regreso 🌿 Descansar también es…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "8c657f93-13dc-49bf-a17b-c1c7b49f131e",
+          "name": "Domingo de descanso, lunes de regreso 🌿 Descansar también es…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "8c657f93-13dc-49bf-a17b-c1c7b49f131e",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.886Z",
+        "updatedAt": "2026-12-03T00:55:45.680Z",
+        "seq": 110
+      },
+      {
+        "id": "f0aeadb8-70b1-49c5-bcee-43c01da6b26e",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "organic",
+        "sourceRef": {
+          "id": "dc0d8e17-dee8-430d-9d83-db5e28365ed3"
+        },
+        "kind": "publish",
+        "title": "¿Poco tiempo hoy? Esta rutina de 30 minutos te ayuda a cumpl…",
+        "target": {
+          "platform": "instagram",
+          "level": "post",
+          "id": "dc0d8e17-dee8-430d-9d83-db5e28365ed3",
+          "name": "¿Poco tiempo hoy? Esta rutina de 30 minutos te ayuda a cumpl…"
+        },
+        "before": [
+          {
+            "label": "Estado",
+            "value": "borrador"
+          }
+        ],
+        "after": [
+          {
+            "label": "Estado",
+            "value": "publicado"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "content_create",
+          "action": "publish",
+          "args": {
+            "draftId": "dc0d8e17-dee8-430d-9d83-db5e28365ed3",
+            "accountId": "c7835a33-b10c-4cf6-b8fb-b43e3f98ddec"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "organic",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:27.884Z",
+        "updatedAt": "2026-12-03T00:55:45.680Z",
+        "seq": 109
+      },
+      {
+        "id": "d8ddd084-b419-4e9c-adba-c8e9c6db602b",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "live_executable",
+        "sourceRef": {
+          "id": "e6237b01-e8bc-5958-b0e7-6e30669fd56b",
+          "parentId": "5bc81540-c915-4c04-81bb-9c869c876c01"
+        },
+        "kind": "publish",
+        "title": "Publish Instagram · Entre el tráfico de Guadalajara, las entregas de… to Instagram now.",
+        "target": {
+          "platform": "organic",
+          "level": "post",
+          "id": "c5021041-1ba5-47c4-a7b5-0ea910a9fdff",
+          "name": "Instagram · Entre el tráfico de Guadalajara, las entregas de…"
+        },
+        "before": [
+          {
+            "label": "Draft",
+            "value": null
+          },
+          {
+            "label": "Account",
+            "value": null
+          }
+        ],
+        "after": [
+          {
+            "label": "Draft",
+            "value": "Instagram · Entre el tráfico de Guadalajara, las entregas de…"
+          },
+          {
+            "label": "Account",
+            "value": "easyfit_oficial"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "live_execute",
+          "action": "confirm",
+          "token": "tok_84e603b3b75309fa05ae9cd963038d42",
+          "args": {
+            "moduleId": "e6237b01-e8bc-5958-b0e7-6e30669fd56b",
+            "writeTool": "content_create",
+            "writeAction": "publish"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": "2026-12-03T01:05:36.706Z",
+        "createdAt": "2026-12-03T00:55:44.101Z",
+        "updatedAt": "2026-12-03T00:55:44.101Z",
+        "seq": 108
+      },
+      {
+        "id": "47f986f7-9f2e-406d-94d5-4fd6247a810d",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:bench-admin-1796259343579"
+        },
+        "kind": "watch_rule",
+        "title": "Regla: cpl above 500 (d7) · Easy Fit",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 500 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_100000000000001",
+              "scopeName": "Easy Fit",
+              "op": "above",
+              "threshold": 500,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": true,
+        "adminReasons": [
+          "bench: marked admin-only"
+        ],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:43.579Z",
+        "updatedAt": "2026-12-03T00:55:43.579Z",
+        "seq": 107
+      },
+      {
+        "id": "547ee7fa-b36b-41bd-b2e5-4f117aa4d0f1",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:1e44b092-0466-4185-b322-535133868b69"
+        },
+        "kind": "watch_rule",
+        "title": "Regla: cpl above 500 (d7) · Easy Fit",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 500 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_100000000000001",
+              "scopeName": "Easy Fit",
+              "op": "above",
+              "threshold": 500,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:43.579Z",
+        "updatedAt": "2026-12-03T00:55:43.579Z",
+        "seq": 106
+      }
+    ],
+    "pending": 25,
+    "access": {
+      "role": "owner",
+      "canApprove": true,
+      "canApproveAdmin": true
+    },
+    "sources": [
+      {
+        "origin": "live_executable",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "origin": "optimizer",
+        "status": "empty",
+        "count": 0,
+        "reason": "No recommendation is pending (Portfolio B: 1 expired)."
+      },
+      {
+        "origin": "watchman",
+        "status": "empty",
+        "count": 0,
+        "reason": "No pending proposal: EasyFit Organic Watchman (paused; autonomy files no proposals)."
+      },
+      {
+        "origin": "organic",
+        "status": "ok",
+        "count": 23
+      }
+    ]
+  },
+  "pendingDatasetOwner": {
+    "actions": [
+      {
+        "id": "b90f6cf8-6754-410e-983a-0a23358afc0c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "Campaign B in Campaign A has POOR ad strength and is missing 1 youtube video (horizontal), 1 youtube video (vertical),…",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.976Z",
+        "seq": 137
+      },
+      {
+        "id": "0207c9ed-934e-4cde-821e-8757a4ebf8a0",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "8b3d9925-603a-4109-a3c4-928ccf5b154c",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "Las búsquedas de otras marcas (station 24, smart fit, planet fitness, anytime fitness, sports world, golds gym, total fitness, ufc gym) gastaron $392 MXN sin n…",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "8b3d9925-603a-4109-a3c4-928ccf5b154c",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.976Z",
+        "seq": 136
+      },
+      {
+        "id": "d9df87e5-b3b4-479b-a91b-6a98ee5fc0d0",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "53% del gasto en términos de búsqueda ($1,836 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir cliente…",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.976Z",
+        "seq": 135
+      },
+      {
+        "id": "61c5d603-00ec-40cd-a66f-322178c67c45",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "Campaign A loses 22% of impressions to budget with results at $9.24 MXN, 91% under target. Raise to $438 MXN/day.",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.976Z",
+        "seq": 134
+      },
+      {
+        "id": "4f56df2e-40bc-46c5-b194-48d3aef0200a",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "f3713635-66ca-4c2e-a5ee-f6f80466b981",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "f3713635-66ca-4c2e-a5ee-f6f80466b981",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.975Z",
+        "seq": 133
+      },
+      {
+        "id": "5aa6919c-4c64-41e7-b8ff-b6ca88c46d5c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "d5e00edc-f90b-4571-b594-2b9b22588821",
+          "parentId": "b9cebbcf-2832-440a-b326-3af20c19be37"
+        },
+        "kind": "optimizer_rec",
+        "title": "9 palabras clave con QS 3 o menos gastaron $743 MXN (27% del gasto en palabras clave) en 1 servicio. Un QS bajo sube el precio de cada clic; una página y un gr…",
+        "target": {
+          "platform": "google",
+          "level": "account",
+          "id": "24321868026",
+          "name": "Portfolio B"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "El Optimizer aplica la recomendación (platform_signal)"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+            "recommendation_id": "d5e00edc-f90b-4571-b594-2b9b22588821",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.975Z",
+        "seq": 132
+      },
+      {
+        "id": "9dc8615c-a49f-46a0-b021-590fcdda9d5f",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "origin": "optimizer",
+        "sourceRef": {
+          "id": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+          "parentId": "b7b13365-d1f7-4f2c-a368-053604b6451e"
+        },
+        "kind": "optimizer_rec",
+        "title": "CTR down 25% (3d 0.34% vs 14d 0.45%) with CPA up 101%: creative worn out — refresh.",
+        "target": {
+          "platform": "meta",
+          "level": "adset",
+          "id": "120000000000000001",
+          "name": "Ad set 1"
+        },
+        "before": [
+          {
+            "label": "Recomendación",
+            "value": "pendiente"
+          }
+        ],
+        "after": [
+          {
+            "label": "Recomendación",
+            "value": "aprobada"
+          },
+          {
+            "label": "Efecto",
+            "value": "Abre una tarea de renovar creativos"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "proposed",
+        "confirm": {
+          "tool": "optimizer_manage",
+          "action": "set_recommendation_status",
+          "args": {
+            "portfolio_id": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+            "recommendation_id": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+            "expected_status": "pending"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "optimizer",
+          "userId": null
+        },
+        "decidedBy": null,
+        "decidedAt": null,
+        "note": null,
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:31.103Z",
+        "updatedAt": "2026-12-03T00:55:47.975Z",
+        "seq": 131
+      }
+    ],
+    "pending": 7,
+    "access": {
+      "role": "admin",
+      "canApprove": true,
+      "canApproveAdmin": true
+    },
+    "sources": [
+      {
+        "origin": "live_executable",
+        "status": "empty",
+        "count": 0,
+        "reason": "The brand has no Now canvas yet."
+      },
+      {
+        "origin": "optimizer",
+        "status": "ok",
+        "count": 7
+      },
+      {
+        "origin": "watchman",
+        "status": "empty",
+        "count": 0,
+        "reason": "The brand has no Watchman."
+      },
+      {
+        "origin": "organic",
+        "status": "empty",
+        "count": 0,
+        "reason": "No open draft would publish right now (organic_draft_list publishable_only)."
+      }
+    ]
+  },
+  "history": {
+    "actions": [
+      {
+        "id": "7ec74932-2978-4b61-9014-f6734db5d1bb",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:ab8087a8-2b25-4bd5-bbd3-4dfe9bf1fc4f"
+        },
+        "kind": "watch_rule",
+        "title": "Regla: cpl above 400 (d7) · Easy Fit",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 400 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "rejected",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_100000000000001",
+              "scopeName": "Easy Fit",
+              "op": "above",
+              "threshold": 400,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "bench:live-inbox"
+        },
+        "proposedBy": {
+          "agent": "jaina",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:43.046Z",
+        "note": "Demasiado ruido: mejor por campaña",
+        "error": null,
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:42.940Z",
+        "updatedAt": "2026-12-03T00:55:43.046Z",
+        "seq": 105,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "d759dc3a-18cd-48af-978a-eb03d9be4291",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:fa249713-0c60-4a54-850f-ff84d6c2a0fe"
+        },
+        "kind": "watch_rule",
+        "title": "Regla: cpl above 300 (d7) · Easy Fit",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 300 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "reverted",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_100000000000001",
+              "scopeName": "Easy Fit",
+              "op": "above",
+              "threshold": 300,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:41.516Z",
+        "note": null,
+        "error": null,
+        "receipt": {
+          "before": [
+            {
+              "label": "Regla",
+              "value": "no existe"
+            }
+          ],
+          "after": [
+            {
+              "label": "Regla",
+              "value": "cpl above 300 (d7)"
+            },
+            {
+              "label": "Estado",
+              "value": "activa"
+            }
+          ],
+          "executedAt": "2026-12-03T00:55:41.876Z",
+          "summary": "Regla: cpl above 300 (d7) · Easy Fit",
+          "revertPayload": {
+            "tool": "watchman_manage",
+            "action": "rule_remove",
+            "args": {
+              "ruleId": "1f162544-6e19-4a83-a766-c2fe685d88d7"
+            },
+            "label": "Regla eliminada: cpl above 300 (d7)"
+          },
+          "platformRef": "1f162544-6e19-4a83-a766-c2fe685d88d7"
+        },
+        "revertOf": null,
+        "revertedBy": "04278e63-0bc4-4b6d-8531-d6cfa95def38",
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:41.408Z",
+        "updatedAt": "2026-12-03T00:55:42.622Z",
+        "seq": 103,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "04278e63-0bc4-4b6d-8531-d6cfa95def38",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "revert:d759dc3a-18cd-48af-978a-eb03d9be4291"
+        },
+        "kind": "watch_rule",
+        "title": "Regla eliminada: cpl above 300 (d7)",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "cpl above 300 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "executed",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_remove",
+          "args": {
+            "ruleId": "1f162544-6e19-4a83-a766-c2fe685d88d7"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:42.622Z",
+        "note": null,
+        "error": null,
+        "receipt": {
+          "before": [
+            {
+              "label": "Regla",
+              "value": "cpl above 300 (d7)"
+            },
+            {
+              "label": "Estado",
+              "value": "activa"
+            }
+          ],
+          "after": [
+            {
+              "label": "Regla",
+              "value": "no existe"
+            }
+          ],
+          "executedAt": "2026-12-03T00:55:42.622Z",
+          "summary": "Regla eliminada: cpl above 300 (d7)",
+          "revertPayload": {
+            "tool": "watchman_manage",
+            "action": "rule_add",
+            "args": {
+              "rule": {
+                "metric": "cpl",
+                "scopeLevel": "account",
+                "scopeId": "act_100000000000001",
+                "scopeName": "Easy Fit",
+                "op": "above",
+                "threshold": 300,
+                "window": "d7",
+                "action": "notify",
+                "channels": [
+                  "live"
+                ],
+                "note": "live:inbox:bench"
+              }
+            },
+            "label": "Regla: cpl above 300 (d7)"
+          },
+          "platformRef": "1f162544-6e19-4a83-a766-c2fe685d88d7"
+        },
+        "revertOf": "d759dc3a-18cd-48af-978a-eb03d9be4291",
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:42.469Z",
+        "updatedAt": "2026-12-03T00:55:42.622Z",
+        "seq": 102,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "25b2193f-78d9-4a59-bcf1-2de4090655b8",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:bench-forced-1796259341409"
+        },
+        "kind": "watch_rule",
+        "title": "bench: a scope that is not the brand’s",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 300 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "failed",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_000000000000000",
+              "scopeName": "Not Easy Fit",
+              "op": "above",
+              "threshold": 300,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:42.012Z",
+        "note": null,
+        "error": "No account act_000000000000000 for this brand. Known: Easyfit (act_100000000000001); Easy fit (Read-Only) (act_100000000000002); Easy Fit (Read-Only) (act_100000000000003); Easy fit (Read-Only) (act_100000000000004).",
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:41.409Z",
+        "updatedAt": "2026-12-03T00:55:42.362Z",
+        "seq": 99,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "adf658a7-9077-411f-8571-71311555135d",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "watch_rule:840a65d9-36eb-41ad-b12c-60bce6894b5d"
+        },
+        "kind": "watch_rule",
+        "title": "Regla: cpl above 250 (d7) · Easy Fit",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "cpl above 250 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "reverted",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_add",
+          "args": {
+            "rule": {
+              "metric": "cpl",
+              "scopeLevel": "account",
+              "scopeId": "act_100000000000001",
+              "scopeName": "Easy Fit",
+              "op": "above",
+              "threshold": 250,
+              "window": "d7",
+              "action": "notify",
+              "channels": [
+                "live"
+              ],
+              "note": "live:inbox:bench"
+            }
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "chat_1e070733205441f7be5d0ab6dafe62ab"
+        },
+        "proposedBy": {
+          "agent": "jaina",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:39.787Z",
+        "note": "bench approve",
+        "error": null,
+        "receipt": {
+          "before": [
+            {
+              "label": "Regla",
+              "value": "no existe"
+            }
+          ],
+          "after": [
+            {
+              "label": "Regla",
+              "value": "cpl above 250 (d7)"
+            },
+            {
+              "label": "Estado",
+              "value": "activa"
+            }
+          ],
+          "executedAt": "2026-12-03T00:55:40.166Z",
+          "summary": "Regla: cpl above 250 (d7) · Easy Fit",
+          "revertPayload": {
+            "tool": "watchman_manage",
+            "action": "rule_remove",
+            "args": {
+              "ruleId": "b8dd1963-3f09-4e1b-a778-54a132394951"
+            },
+            "label": "Regla eliminada: cpl above 250 (d7)"
+          },
+          "platformRef": "b8dd1963-3f09-4e1b-a778-54a132394951"
+        },
+        "revertOf": null,
+        "revertedBy": "ebcd0b5e-76f7-4385-b0cd-f46a74cdc778",
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:39.681Z",
+        "updatedAt": "2026-12-03T00:55:40.887Z",
+        "seq": 93,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "ebcd0b5e-76f7-4385-b0cd-f46a74cdc778",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "chat",
+        "sourceRef": {
+          "id": "revert:adf658a7-9077-411f-8571-71311555135d"
+        },
+        "kind": "watch_rule",
+        "title": "Regla eliminada: cpl above 250 (d7)",
+        "target": {
+          "platform": "continuum",
+          "level": "account",
+          "id": "act_100000000000001",
+          "name": "Easy Fit"
+        },
+        "before": [
+          {
+            "label": "Regla",
+            "value": "cpl above 250 (d7)"
+          },
+          {
+            "label": "Estado",
+            "value": "activa"
+          }
+        ],
+        "after": [
+          {
+            "label": "Regla",
+            "value": "no existe"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "executed",
+        "confirm": {
+          "tool": "watchman_manage",
+          "action": "rule_remove",
+          "args": {
+            "ruleId": "b8dd1963-3f09-4e1b-a778-54a132394951"
+          }
+        },
+        "writesPlatform": false,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "chat_1e070733205441f7be5d0ab6dafe62ab"
+        },
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:40.886Z",
+        "note": null,
+        "error": null,
+        "receipt": {
+          "before": [
+            {
+              "label": "Regla",
+              "value": "cpl above 250 (d7)"
+            },
+            {
+              "label": "Estado",
+              "value": "activa"
+            }
+          ],
+          "after": [
+            {
+              "label": "Regla",
+              "value": "no existe"
+            }
+          ],
+          "executedAt": "2026-12-03T00:55:40.887Z",
+          "summary": "Regla eliminada: cpl above 250 (d7)",
+          "revertPayload": {
+            "tool": "watchman_manage",
+            "action": "rule_add",
+            "args": {
+              "rule": {
+                "metric": "cpl",
+                "scopeLevel": "account",
+                "scopeId": "act_100000000000001",
+                "scopeName": "Easy Fit",
+                "op": "above",
+                "threshold": 250,
+                "window": "d7",
+                "action": "notify",
+                "channels": [
+                  "live"
+                ],
+                "note": "live:inbox:bench"
+              }
+            },
+            "label": "Regla: cpl above 250 (d7)"
+          },
+          "platformRef": "b8dd1963-3f09-4e1b-a778-54a132394951"
+        },
+        "revertOf": "adf658a7-9077-411f-8571-71311555135d",
+        "revertedBy": null,
+        "expiresAt": null,
+        "createdAt": "2026-12-03T00:55:40.780Z",
+        "updatedAt": "2026-12-03T00:55:40.887Z",
+        "seq": 92,
+        "decidedByName": "Brand admin"
+      },
+      {
+        "id": "70e0cacb-5e5e-45c4-8d88-8ff724a69a20",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "origin": "live_executable",
+        "sourceRef": {
+          "id": "e6237b01-e8bc-5958-b0e7-6e30669fd56b",
+          "parentId": "5bc81540-c915-4c04-81bb-9c869c876c01"
+        },
+        "kind": "publish",
+        "title": "Publish Instagram · Entre el tráfico de Guadalajara, las entregas de… to Instagram now.",
+        "target": {
+          "platform": "organic",
+          "level": "post",
+          "id": "c5021041-1ba5-47c4-a7b5-0ea910a9fdff",
+          "name": "Instagram · Entre el tráfico de Guadalajara, las entregas de…"
+        },
+        "before": [
+          {
+            "label": "Draft",
+            "value": null
+          },
+          {
+            "label": "Account",
+            "value": null
+          }
+        ],
+        "after": [
+          {
+            "label": "Draft",
+            "value": "Instagram · Entre el tráfico de Guadalajara, las entregas de…"
+          },
+          {
+            "label": "Account",
+            "value": "easyfit_oficial"
+          }
+        ],
+        "projectedImpact": null,
+        "status": "failed",
+        "confirm": {
+          "tool": "live_execute",
+          "action": "confirm",
+          "token": "tok_84e603b3b75309fa05ae9cd963038d42",
+          "args": {
+            "moduleId": "e6237b01-e8bc-5958-b0e7-6e30669fd56b",
+            "writeTool": "content_create",
+            "writeAction": "publish"
+          }
+        },
+        "writesPlatform": true,
+        "requiresAdmin": false,
+        "adminReasons": [],
+        "sessionRef": null,
+        "proposedBy": {
+          "agent": "user",
+          "userId": "00000000-0000-4000-8000-100000000004"
+        },
+        "decidedBy": "00000000-0000-4000-8000-100000000004",
+        "decidedAt": "2026-12-03T00:55:37.064Z",
+        "note": null,
+        "error": "Stopped at the confirm boundary: a bench never confirms a platform write.",
+        "receipt": null,
+        "revertOf": null,
+        "revertedBy": null,
+        "expiresAt": "2026-12-03T01:05:36.706Z",
+        "createdAt": "2026-12-03T00:55:36.777Z",
+        "updatedAt": "2026-12-03T00:55:37.064Z",
+        "seq": 86,
+        "decidedByName": "Brand admin"
+      }
+    ],
+    "pending": 25,
+    "access": {
+      "role": "owner",
+      "canApprove": true,
+      "canApproveAdmin": true
+    },
+    "sources": []
+  }
+}

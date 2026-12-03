@@ -1,0 +1,506 @@
+// Continuum Live — the fixed component vocabulary a module draws with.
+//
+// A Live module is a typed statement (catalog `type`) rendered by one of sixteen archetypes. The
+// archetype is the renderer; its data schema is the normalized payload that renderer draws. Every
+// mapper on the Backend turns a real read into exactly one of these payloads, so the Frontend has
+// sixteen renderers to maintain instead of one per module.
+//
+// Figures never float free: every number a renderer draws is a LiveFigure, carrying its unit (or
+// currency), its label, and optionally its delta and as-of date. A figure that was not measured is
+// `value: null` — never 0 — so the renderer can say "not measured yet" instead of drawing a zero.
+//
+// These schemas are produced by Backend code, not by an LLM. Tool-facing inputs (the ops an agent
+// sends) live in ops.ts and stay flat; nothing here is handed to Gemini as a tool schema.
+
+import { z } from 'zod';
+
+export const liveArchetypeSchema = z.enum([
+  'metric_hero',
+  'kpi_strip',
+  'timeseries',
+  'comparison',
+  'ranked_list',
+  'table',
+  'breakdown',
+  'funnel',
+  'feed',
+  'alert',
+  'calendar',
+  'media_grid',
+  'gauge',
+  'questionnaire',
+  'executable_form',
+  'narrative',
+]);
+export type LiveArchetype = z.infer<typeof liveArchetypeSchema>;
+export const LIVE_ARCHETYPES_LIST: readonly LiveArchetype[] = liveArchetypeSchema.options;
+
+/**
+ * How a figure's value reads. `currency` requires `currency` (ISO 4217) on the figure.
+ * `percent` is 0–100 (12.5 reads 12.5%); `ratio` is a 0–1 share, drawn as a percent (0.125 reads
+ * 12.5%); `multiplier` is a times value (3.2 reads 3.2×, e.g. ROAS).
+ */
+export const liveUnitSchema = z.enum([
+  'count',
+  'currency',
+  'percent',
+  'ratio',
+  'multiplier',
+  'seconds',
+  'days',
+  'score',
+]);
+export type LiveUnit = z.infer<typeof liveUnitSchema>;
+
+/** The tone a renderer gives a value, badge or row. Semantic, never a colour. */
+export const liveToneSchema = z.enum(['neutral', 'good', 'warning', 'bad', 'info']);
+export type LiveTone = z.infer<typeof liveToneSchema>;
+
+/** A change against a named baseline ("vs previous 7 days"). */
+export const liveDeltaSchema = z.object({
+  value: z.number(),
+  /** `percent` = relative change (12.5 means +12.5%); `absolute` = in the figure's own unit. */
+  kind: z.enum(['percent', 'absolute']),
+  direction: z.enum(['up', 'down', 'flat']),
+  /** Whether this direction is good for the brand (CPA down = good). Null when it is neither. */
+  good: z.boolean().nullable().optional(),
+  /** What the delta compares against, e.g. "vs previous 7 days". */
+  versus: z.string().optional(),
+});
+export type LiveDelta = z.infer<typeof liveDeltaSchema>;
+
+/** Every number a Live renderer draws. */
+export const liveFigureSchema = z.object({
+  label: z.string().min(1),
+  /** Null = not measured (the renderer says so); never a placeholder 0. */
+  value: z.number().nullable(),
+  unit: liveUnitSchema,
+  /** ISO 4217 code when `unit` is `currency`. */
+  currency: z.string().length(3).optional(),
+  delta: liveDeltaSchema.optional(),
+  /** ISO date or datetime the figure is true as of. */
+  asOf: z.string().optional(),
+  /** Why the value is null, or what it is measured against, in one short sentence. */
+  note: z.string().optional(),
+});
+export type LiveFigure = z.infer<typeof liveFigureSchema>;
+
+export const liveBadgeSchema = z.object({
+  label: z.string().min(1),
+  tone: liveToneSchema,
+});
+export type LiveBadge = z.infer<typeof liveBadgeSchema>;
+
+/** An action a renderer can offer on a row: a Live op, a route, or a prompt to an agent. */
+export const liveActionSchema = z.object({
+  label: z.string().min(1),
+  /** `href` opens a route; `op` sends a Live op; `ask` hands `value` to the chat; `execute` opens
+   *  an executable module of catalog type `value`. */
+  kind: z.enum(['href', 'op', 'ask', 'execute']),
+  value: z.string().min(1),
+});
+export type LiveAction = z.infer<typeof liveActionSchema>;
+
+/** The thing a row or alert is about (a campaign, an ad set, a post, a portfolio). */
+export const liveEntitySchema = z.object({
+  level: z.string().min(1),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  platform: z.string().optional(),
+});
+export type LiveEntity = z.infer<typeof liveEntitySchema>;
+
+// --- one data schema per archetype ---------------------------------------------------------
+
+export const metricHeroDataSchema = z.object({
+  figure: liveFigureSchema,
+  /** The goal or target the figure is read against, when one is set. */
+  target: liveFigureSchema.optional(),
+  /** One short sentence that says what the figure means for the brand. */
+  context: z.string().optional(),
+  /** A small trend under the figure; points are the same unit as `figure`. */
+  spark: z.array(z.object({ t: z.string(), value: z.number().nullable() })).optional(),
+  badge: liveBadgeSchema.optional(),
+});
+export type MetricHeroData = z.infer<typeof metricHeroDataSchema>;
+
+export const kpiStripDataSchema = z.object({
+  figures: z.array(liveFigureSchema).min(1).max(8),
+  /** The window every figure covers, e.g. "Last 7 days". */
+  window: z.string().optional(),
+});
+export type KpiStripData = z.infer<typeof kpiStripDataSchema>;
+
+export const liveTimeseriesPointSchema = z.object({
+  /** ISO date/datetime, or a cycle label when `granularity` is `cycle`. */
+  t: z.string().min(1),
+  value: z.number().nullable(),
+});
+export type LiveTimeseriesPoint = z.infer<typeof liveTimeseriesPointSchema>;
+
+export const timeseriesDataSchema = z.object({
+  unit: liveUnitSchema,
+  currency: z.string().length(3).optional(),
+  granularity: z.enum(['hour', 'day', 'week', 'month', 'cycle']),
+  series: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        points: z.array(liveTimeseriesPointSchema),
+      }),
+    )
+    .min(1),
+  /** A horizontal reference line (target CPA, daily budget). */
+  reference: liveFigureSchema.optional(),
+  /** The headline figure over the whole window, drawn above the chart. */
+  summary: liveFigureSchema.optional(),
+});
+export type TimeseriesData = z.infer<typeof timeseriesDataSchema>;
+
+export const comparisonDataSchema = z.object({
+  /** What is being compared ("This week vs last week", "Meta vs Google"). */
+  basis: z.string().min(1),
+  /** Two or more subjects side by side; each lists the same figure labels in the same order. */
+  subjects: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        figures: z.array(liveFigureSchema).min(1),
+        badge: liveBadgeSchema.optional(),
+      }),
+    )
+    .min(2),
+  /** The subject the comparison favours, when there is a verdict. */
+  winnerKey: z.string().optional(),
+  verdict: z.string().optional(),
+});
+export type ComparisonData = z.infer<typeof comparisonDataSchema>;
+
+export const liveRankedItemSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  sublabel: z.string().optional(),
+  /** The figure the list is ranked by. */
+  figure: liveFigureSchema,
+  secondary: z.array(liveFigureSchema).max(3).optional(),
+  badge: liveBadgeSchema.optional(),
+  entity: liveEntitySchema.optional(),
+  thumbnailUrl: z.string().optional(),
+  action: liveActionSchema.optional(),
+});
+export type LiveRankedItem = z.infer<typeof liveRankedItemSchema>;
+
+export const rankedListDataSchema = z.object({
+  /** What the rank means ("Highest money per day first"). */
+  rankedBy: z.string().min(1),
+  items: z.array(liveRankedItemSchema),
+  /** How many items exist beyond the ones listed. */
+  more: z.number().int().nonnegative().optional(),
+});
+export type RankedListData = z.infer<typeof rankedListDataSchema>;
+
+export const liveTableColumnSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  kind: z.enum(['text', 'figure', 'badge', 'date', 'entity']),
+  align: z.enum(['start', 'end']).optional(),
+});
+export type LiveTableColumn = z.infer<typeof liveTableColumnSchema>;
+
+/** One cell; exactly the field named by its column's `kind` is set. */
+export const liveTableCellSchema = z.object({
+  text: z.string().optional(),
+  figure: liveFigureSchema.optional(),
+  badge: liveBadgeSchema.optional(),
+  date: z.string().optional(),
+  entity: liveEntitySchema.optional(),
+});
+export type LiveTableCell = z.infer<typeof liveTableCellSchema>;
+
+export const tableDataSchema = z.object({
+  columns: z.array(liveTableColumnSchema).min(1),
+  rows: z.array(
+    z.object({
+      key: z.string().min(1),
+      cells: z.record(z.string(), liveTableCellSchema),
+      action: liveActionSchema.optional(),
+    }),
+  ),
+  more: z.number().int().nonnegative().optional(),
+});
+export type TableData = z.infer<typeof tableDataSchema>;
+
+export const breakdownDataSchema = z.object({
+  /** The dimension sliced ("Platform", "Placement", "Age"). */
+  dimension: z.string().min(1),
+  total: liveFigureSchema.optional(),
+  slices: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        figure: liveFigureSchema,
+        /** Share of the total, 0..1; null when the total was not measured. */
+        share: z.number().min(0).max(1).nullable(),
+      }),
+    )
+    .min(1),
+});
+export type BreakdownData = z.infer<typeof breakdownDataSchema>;
+
+export const funnelDataSchema = z.object({
+  stages: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        figure: liveFigureSchema,
+        /** Conversion from the previous stage, 0..1; null for the first stage or when unmeasured. */
+        fromPrevious: z.number().min(0).nullable(),
+      }),
+    )
+    .min(2),
+  /** The stage where the most volume is lost, when it can be said. */
+  leakKey: z.string().optional(),
+});
+export type FunnelData = z.infer<typeof funnelDataSchema>;
+
+export const liveFeedItemSchema = z.object({
+  id: z.string().min(1),
+  /** ISO datetime the event happened. */
+  at: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string().optional(),
+  /** Who did it: "Optimizer", "Jaina", a person's name. */
+  actor: z.string().optional(),
+  kind: z.string().optional(),
+  tone: liveToneSchema.optional(),
+  figure: liveFigureSchema.optional(),
+  entity: liveEntitySchema.optional(),
+  action: liveActionSchema.optional(),
+});
+export type LiveFeedItem = z.infer<typeof liveFeedItemSchema>;
+
+export const feedDataSchema = z.object({
+  items: z.array(liveFeedItemSchema),
+  more: z.number().int().nonnegative().optional(),
+});
+export type FeedData = z.infer<typeof feedDataSchema>;
+
+export const alertDataSchema = z.object({
+  severity: z.enum(['info', 'warning', 'critical']),
+  headline: z.string().min(1),
+  body: z.string().optional(),
+  /** What was observed. */
+  observed: liveFigureSchema.optional(),
+  /** The threshold it crossed. */
+  threshold: liveFigureSchema.optional(),
+  entity: liveEntitySchema.optional(),
+  firedAt: z.string().optional(),
+  /** The Watchman rule that fired, when one did. */
+  ruleId: z.string().optional(),
+  actions: z.array(liveActionSchema).max(3).optional(),
+});
+export type AlertData = z.infer<typeof alertDataSchema>;
+
+export const liveCalendarEventSchema = z.object({
+  id: z.string().min(1),
+  /** ISO date (YYYY-MM-DD). */
+  date: z.string().min(1),
+  /** HH:mm in the brand's timezone, when scheduled to the minute. */
+  time: z.string().optional(),
+  title: z.string().min(1),
+  channel: z.string().optional(),
+  status: z.string().optional(),
+  tone: liveToneSchema.optional(),
+  thumbnailUrl: z.string().optional(),
+  action: liveActionSchema.optional(),
+});
+export type LiveCalendarEvent = z.infer<typeof liveCalendarEventSchema>;
+
+export const calendarDataSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  events: z.array(liveCalendarEventSchema),
+});
+export type CalendarData = z.infer<typeof calendarDataSchema>;
+
+export const liveMediaItemSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['image', 'video', 'carousel', 'unknown']),
+  /** A URL a browser can load (signed or public). Null when the platform gave none. */
+  thumbnailUrl: z.string().nullable(),
+  mediaUrl: z.string().optional(),
+  caption: z.string().optional(),
+  figures: z.array(liveFigureSchema).max(4).optional(),
+  badge: liveBadgeSchema.optional(),
+  entity: liveEntitySchema.optional(),
+  action: liveActionSchema.optional(),
+});
+export type LiveMediaItem = z.infer<typeof liveMediaItemSchema>;
+
+export const mediaGridDataSchema = z.object({
+  items: z.array(liveMediaItemSchema),
+  /** What the grid is ordered by ("Best cost per result first"). */
+  orderedBy: z.string().optional(),
+  more: z.number().int().nonnegative().optional(),
+});
+export type MediaGridData = z.infer<typeof mediaGridDataSchema>;
+
+export const gaugeDataSchema = z.object({
+  figure: liveFigureSchema,
+  min: z.number(),
+  max: z.number(),
+  target: z.number().optional(),
+  /** Coloured bands, low to high. */
+  bands: z.array(z.object({ from: z.number(), to: z.number(), tone: liveToneSchema })).optional(),
+  verdict: z.string().optional(),
+});
+export type GaugeData = z.infer<typeof gaugeDataSchema>;
+
+export const liveQuestionSchema = z.object({
+  key: z.string().min(1),
+  question: z.string().min(1),
+  options: z.array(z.string().min(1)),
+  /** Free text allowed besides the options. */
+  allowText: z.boolean(),
+  why: z.string().optional(),
+  /** The answer already on file, when there is one. */
+  answer: z.string().nullable().optional(),
+});
+export type LiveQuestion = z.infer<typeof liveQuestionSchema>;
+
+export const questionnaireDataSchema = z.object({
+  questions: z.array(liveQuestionSchema).min(1),
+  /** The context meter before answering, 0..100. */
+  score: z.number().min(0).max(100).optional(),
+});
+export type QuestionnaireData = z.infer<typeof questionnaireDataSchema>;
+
+/** Field kinds an executable form can edit. Values travel as strings (see execField in catalog). */
+export const liveExecFieldKindSchema = z.enum([
+  'text',
+  'textarea',
+  'number',
+  'currency',
+  'percent',
+  'select',
+  'date',
+  'toggle',
+  'entity',
+]);
+export type LiveExecFieldKind = z.infer<typeof liveExecFieldKindSchema>;
+
+export const liveExecFieldValueSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  kind: liveExecFieldKindSchema,
+  /** The prepared value, as a string: numbers in decimal ("25.5"), toggles "true"/"false",
+   *  dates ISO. Null = the user must fill it. */
+  value: z.string().nullable(),
+  /** The value before the change, for the diff ("from 40 to 55"). */
+  current: z.string().nullable().optional(),
+  options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  currency: z.string().length(3).optional(),
+  required: z.boolean(),
+  help: z.string().optional(),
+});
+export type LiveExecFieldValue = z.infer<typeof liveExecFieldValueSchema>;
+
+export const executableFormDataSchema = z.object({
+  /** The tool and actions the form calls; mirrors the catalog entry's `executable`. */
+  tool: z.string().min(1),
+  previewAction: z.string().min(1),
+  confirmAction: z.string().min(1),
+  writesPlatform: z.boolean(),
+  /** One sentence: what will happen when confirmed. */
+  summary: z.string().min(1),
+  fields: z.array(liveExecFieldValueSchema),
+  /** Guard notes the user must see (created PAUSED, admin needed above the brand's raise guardrail). */
+  warnings: z.array(z.string()).optional(),
+  /** Set once a preview ran: the confirm token and the exact diff it binds. */
+  preview: z
+    .object({
+      token: z.string().min(1),
+      expiresAt: z.string().optional(),
+      diff: z.array(
+        z.object({ label: z.string(), from: z.string().nullable(), to: z.string().nullable() }),
+      ),
+      requiresAdmin: z.boolean(),
+    })
+    .optional(),
+  /** Set once confirmed: the platform receipt and whether it can be undone. */
+  receipt: z
+    .object({
+      at: z.string(),
+      summary: z.string(),
+      undoable: z.boolean(),
+      undoAction: z.string().optional(),
+      operationId: z.string().optional(),
+    })
+    .optional(),
+});
+export type ExecutableFormData = z.infer<typeof executableFormDataSchema>;
+
+export const narrativeDataSchema = z.object({
+  headline: z.string().optional(),
+  /** Markdown paragraphs. Every number in them must appear in `figures`. */
+  paragraphs: z.array(z.string().min(1)).min(1),
+  figures: z.array(liveFigureSchema).optional(),
+  /** Where the narrative came from ("Jaina brief", "Weekly report"). */
+  attribution: z.string().optional(),
+});
+export type NarrativeData = z.infer<typeof narrativeDataSchema>;
+
+/** The data schema each archetype's renderer draws. */
+export const ArchetypeDataSchemas = {
+  metric_hero: metricHeroDataSchema,
+  kpi_strip: kpiStripDataSchema,
+  timeseries: timeseriesDataSchema,
+  comparison: comparisonDataSchema,
+  ranked_list: rankedListDataSchema,
+  table: tableDataSchema,
+  breakdown: breakdownDataSchema,
+  funnel: funnelDataSchema,
+  feed: feedDataSchema,
+  alert: alertDataSchema,
+  calendar: calendarDataSchema,
+  media_grid: mediaGridDataSchema,
+  gauge: gaugeDataSchema,
+  questionnaire: questionnaireDataSchema,
+  executable_form: executableFormDataSchema,
+  narrative: narrativeDataSchema,
+} as const satisfies Record<LiveArchetype, z.ZodTypeAny>;
+
+export type ArchetypeData = {
+  metric_hero: MetricHeroData;
+  kpi_strip: KpiStripData;
+  timeseries: TimeseriesData;
+  comparison: ComparisonData;
+  ranked_list: RankedListData;
+  table: TableData;
+  breakdown: BreakdownData;
+  funnel: FunnelData;
+  feed: FeedData;
+  alert: AlertData;
+  calendar: CalendarData;
+  media_grid: MediaGridData;
+  gauge: GaugeData;
+  questionnaire: QuestionnaireData;
+  executable_form: ExecutableFormData;
+  narrative: NarrativeData;
+};
+
+/** Validates a payload against its archetype's schema. */
+export function parseArchetypeData<A extends LiveArchetype>(
+  archetype: A,
+  data: unknown,
+): { ok: true; data: ArchetypeData[A] } | { ok: false; error: string } {
+  const result = ArchetypeDataSchemas[archetype].safeParse(data);
+  if (result.success) return { ok: true, data: result.data as ArchetypeData[A] };
+  return { ok: false, error: result.error.message };
+}

@@ -1,0 +1,266 @@
+{
+  "recordedAt": "2026-12-02T22:58:46.591Z",
+  "source": "live:watchman:paid:bench",
+  "rules": [
+    {
+      "id": "7a596d2c-76d8-4d7c-9cef-33315c62ba93",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "metric": "ctr",
+      "scope": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "op": "below",
+      "threshold": 0.5,
+      "window": "d1",
+      "action": "notify",
+      "channels": [
+        "live",
+        "bell"
+      ],
+      "origin": "jaina",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:58:37.722Z"
+    },
+    {
+      "id": "a8fe3d04-035b-4200-8ebc-de854550cd23",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "metric": "cpc",
+      "scope": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "op": "change_down_pct",
+      "threshold": 0.01,
+      "window": "d7",
+      "action": "notify",
+      "channels": [
+        "live"
+      ],
+      "origin": "user",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:54:58.560Z"
+    },
+    {
+      "id": "6f2a9f71-ec66-4113-a3a8-fb4ebe38c132",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "metric": "cpc",
+      "scope": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "op": "change_up_pct",
+      "threshold": 0.01,
+      "window": "d7",
+      "action": "recommend",
+      "channels": [
+        "live"
+      ],
+      "origin": "jaina",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:54:54.533Z"
+    },
+    {
+      "id": "565c2633-d10f-499a-9cb0-2a6778babb76",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "metric": "cpc",
+      "scope": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "op": "above",
+      "threshold": 1000000,
+      "window": "d7",
+      "action": "notify",
+      "channels": [
+        "live",
+        "bell"
+      ],
+      "origin": "user",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:54:52.423Z"
+    },
+    {
+      "id": "cfc0ca9c-2209-43ad-a7c8-68acf272ace7",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "metric": "cpc",
+      "scope": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "op": "above",
+      "threshold": 0.01,
+      "window": "d7",
+      "action": "notify",
+      "channels": [
+        "live",
+        "bell",
+        "slack",
+        "email"
+      ],
+      "origin": "user",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:54:48.843Z"
+    },
+    {
+      "id": "99ab772d-b112-416f-9afe-0276f2e67750",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "metric": "cost_per_result",
+      "scope": {
+        "level": "portfolio",
+        "id": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+        "name": "Portfolio A"
+      },
+      "op": "above",
+      "threshold": 0.01,
+      "window": "d7",
+      "action": "run_cycle",
+      "channels": [
+        "live",
+        "bell"
+      ],
+      "origin": "optimizer",
+      "enabled": true,
+      "createdAt": "2026-12-02T22:55:03.542Z"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "c3384b72-4908-4705-afdf-2684f5c3a359",
+      "ruleId": "6f2a9f71-ec66-4113-a3a8-fb4ebe38c132",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "observed": 4.3533333333333335,
+      "threshold": 0.01,
+      "window": "d7",
+      "entity": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "firedAt": "2026-12-02T22:54:54.533Z",
+      "delivered": [
+        "live"
+      ]
+    },
+    {
+      "id": "8e304c82-2905-4847-bb70-d43df2b3cb12",
+      "ruleId": "cfc0ca9c-2209-43ad-a7c8-68acf272ace7",
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "observed": 4.3533333333333335,
+      "threshold": 0.01,
+      "window": "d7",
+      "entity": {
+        "level": "account",
+        "id": "act_100000000000001",
+        "name": "Easyfit"
+      },
+      "firedAt": "2026-12-02T22:54:48.843Z",
+      "delivered": [
+        "live",
+        "bell",
+        "slack",
+        "email"
+      ]
+    },
+    {
+      "id": "fffcfd2c-465c-404f-8d35-b0d3b69f8727",
+      "ruleId": "99ab772d-b112-416f-9afe-0276f2e67750",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "observed": 40.03272300469484,
+      "threshold": 0.01,
+      "window": "d7",
+      "entity": {
+        "level": "portfolio",
+        "id": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+        "name": "Portfolio A"
+      },
+      "firedAt": "2026-12-02T22:55:03.542Z",
+      "delivered": [
+        "live",
+        "bell"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "brandId": "00000000-0000-4000-8000-200000000002",
+      "kind": "alert",
+      "ref": "8e304c82-2905-4847-bb70-d43df2b3cb12",
+      "label": "CPC Easyfit",
+      "origin": "user",
+      "createdBy": "00000000-0000-4000-8000-100000000004",
+      "id": "6ef58be0-f9fa-4164-be3e-51fe37f38b0a",
+      "createdAt": "2026-12-02T22:56:50.870Z"
+    }
+  ],
+  "scopes": [
+    {
+      "level": "account",
+      "id": "act_100000000000005",
+      "name": "Easy fit (Read-Only)",
+      "platform": "meta"
+    },
+    {
+      "level": "account",
+      "id": "act_100000000000003",
+      "name": "Easy Fit (Read-Only)",
+      "platform": "meta"
+    },
+    {
+      "level": "portfolio",
+      "id": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+      "name": "Portfolio A",
+      "platform": "optimizer"
+    },
+    {
+      "level": "portfolio",
+      "id": "b9cebbcf-2832-440a-b326-3af20c19be37",
+      "name": "Portfolio B",
+      "platform": "optimizer"
+    },
+    {
+      "level": "campaign",
+      "id": "120000000000000055",
+      "name": "Campaign E",
+      "platform": "meta"
+    },
+    {
+      "level": "campaign",
+      "id": "120000000000000056",
+      "name": "Campaign F",
+      "platform": "meta"
+    },
+    {
+      "level": "campaign",
+      "id": "120000000000000058",
+      "name": "Campaign H",
+      "platform": "meta"
+    },
+    {
+      "level": "adset",
+      "id": "120000000000000004",
+      "name": "Ad set 5",
+      "platform": "meta",
+      "parentName": "Campaign E"
+    },
+    {
+      "level": "adset",
+      "id": "120000000000000002",
+      "name": "Ad set 3",
+      "platform": "meta",
+      "parentName": "Campaign F"
+    },
+    {
+      "level": "adset",
+      "id": "120000000000000059",
+      "name": "Ad set 14",
+      "platform": "meta",
+      "parentName": "Campaign H"
+    }
+  ]
+}
