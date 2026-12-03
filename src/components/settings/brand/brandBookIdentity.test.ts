@@ -92,6 +92,9 @@ describe('resolveEditedStrategy', () => {
     expect(resolveEditedStrategy(md, true)).toEqual({
       positioning: 'Acme sells bikes to commuters.',
       pillars: ['Speed', 'Care'],
+      dos: [],
+      donts: [],
+      bannedWords: [],
     });
   });
 
@@ -99,13 +102,29 @@ describe('resolveEditedStrategy', () => {
     expect(resolveEditedStrategy(doc('## Positioning\n\n## Brand pillars\n'), true)).toEqual({
       positioning: null,
       pillars: [],
+      dos: [],
+      donts: [],
+      bannedWords: [],
     });
   });
 
   it('leaves the report in charge of a section the edit does not carry', () => {
-    expect(resolveEditedStrategy(doc('## Positioning\nAcme sells bikes.\n'), true)).toEqual({
-      positioning: 'Acme sells bikes.',
-    });
+    const edited = resolveEditedStrategy(doc('## Positioning\nAcme sells bikes.\n'), true);
+    expect(edited.positioning).toBe('Acme sells bikes.');
+    expect(edited).not.toHaveProperty('pillars');
+    expect(edited).not.toHaveProperty('avoidThemes');
+  });
+
+  it("reads a Brand Book edit without a Do or Don't line as cleared, not as the report's", () => {
+    const edited = resolveEditedStrategy(doc('## Voice\nTone: plain\n'), true);
+    expect(edited.dos).toEqual([]);
+    expect(edited.donts).toEqual([]);
+  });
+
+  it("serves the edit's banned words, in order, over the report's", () => {
+    const md =
+      '---\nbrand_name: Acme\nvoice:\n  banned_words:\n    - zeta\n    - alpha\n---\n## Voice\n';
+    expect(resolveEditedStrategy(md, true).bannedWords).toEqual(['zeta', 'alpha']);
   });
 
   it('ignores the generated document and prose that is not a Brand Book', () => {
@@ -135,6 +154,7 @@ describe('resolveEditedStrategy', () => {
       dos: ['say the price', 'name the street'],
       donts: ['promise speed'],
       avoidThemes: ['car culture'],
+      bannedWords: [],
     });
   });
 });
@@ -150,6 +170,19 @@ describe('withEditedGuidelines', () => {
     expect(out?.voice_rules).toEqual({ dos: ['new do'], donts: ['old dont'] });
     expect(out?.messaging_guardrails.avoid_themes).toEqual([]);
     expect(out?.messaging_guardrails.banned_words).toEqual(['synergy']);
+  });
+
+  it("puts the edited banned words on the Content rules card, replacing the report's", () => {
+    const out = withEditedGuidelines(report, { bannedWords: ['imperdible', 'todo en uno'] });
+    expect(out?.messaging_guardrails.banned_words).toEqual(['imperdible', 'todo en uno']);
+    expect(out?.voice_rules).toEqual(report.voice_rules);
+  });
+
+  it('shows a cleared Do list as empty, not as the report it replaced', () => {
+    expect(withEditedGuidelines(report, { dos: [], donts: [] })?.voice_rules).toEqual({
+      dos: [],
+      donts: [],
+    });
   });
 
   it('returns the report untouched when the edit carries no rules', () => {

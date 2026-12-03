@@ -1,10 +1,12 @@
 // INVARIANT: renders only accounts already tagged into the brand
 // (`brand_profile_integration_accounts`). To assign new ones, the user opens
 // `AssignmentsDialog`. Never reach for the caller's full user_integrations list
-// here — that's `UserConnectionsSwitcher`'s job.
+// here — that's `UserConnectionsSwitcher`'s job. The one read of the caller's
+// connections is `ownedConnections` (id/provider/status only), used solely to
+// warn that a Meta connection was never shared with this brand.
 'use client';
 
-import { Plug, Plus } from 'lucide-react';
+import { Plug, Plus, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
@@ -13,14 +15,17 @@ import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvide
 import {
   IntegrationSwitcher,
   type IntegrationSwitcherData,
-  type IntegrationSwitcherItem,
   type IntegrationSwitcherItemStatus,
   type IntegrationSwitcherTab,
 } from '@/components/shadcn-studio/card/integration-switcher';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
+import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
+import { integrationTabKey } from '@/lib/integrations/platform';
 import type { BrandMember } from '@/lib/onboarding/state';
 import { PLATFORM_ICONS, PLATFORM_LABELS } from '../shell/platformIcons';
 
@@ -28,6 +33,8 @@ type BrandIntegrationsSwitcherProps = {
   initialSummary?: BrandIntegrationSummary;
   members: BrandMember[];
   currentUserId: string;
+  /** The caller's own connections; drives the "Meta not shared with this brand" warning. */
+  ownedConnections?: OwnedConnection[];
 };
 
 function statusFor(status: string | null): IntegrationSwitcherItemStatus {
@@ -51,6 +58,7 @@ export function BrandIntegrationsSwitcher({
   initialSummary,
   members,
   currentUserId,
+  ownedConnections = [],
 }: BrandIntegrationsSwitcherProps) {
   const tUi = useTranslations('settings');
 
@@ -72,30 +80,30 @@ export function BrandIntegrationsSwitcher({
     const data: IntegrationSwitcherData = {};
 
     (Object.keys(summary) as PlatformKey[]).forEach((platformKey) => {
-      const accounts = summary[platformKey]?.accounts ?? [];
-      if (accounts.length === 0) return;
-
-      tabs.push({
-        id: platformKey,
-        name: PLATFORM_LABELS[platformKey] ?? platformKey,
-        icon: PLATFORM_ICONS[platformKey] ?? Plug,
-      });
-
-      data[platformKey] = accounts.map<IntegrationSwitcherItem>((account) => {
+      for (const account of summary[platformKey]?.accounts ?? []) {
+        const tabKey = integrationTabKey(platformKey, account.type);
+        if (!data[tabKey]) {
+          data[tabKey] = [];
+          tabs.push({
+            id: tabKey,
+            name: PLATFORM_LABELS[tabKey] ?? tabKey,
+            icon: PLATFORM_ICONS[tabKey] ?? Plug,
+          });
+        }
         const isTeammate = account.ownerUserId !== null && account.ownerUserId !== currentUserId;
-        return {
+        data[tabKey].push({
           id:
             account.externalAccountId ?? account.alias ?? account.integrationAccountId.slice(0, 6),
           title: account.name || account.alias || tUi('m_5c0de372dc'),
-          icon: PLATFORM_ICONS[platformKey] ?? Plug,
+          icon: PLATFORM_ICONS[tabKey] ?? Plug,
           status: statusFor(account.status),
           subtitle: isTeammate
             ? tUi('m_2895be94f7', {
                 v0: String(getMemberDisplayName(members, account.ownerUserId)),
               })
             : undefined,
-        };
-      });
+        });
+      }
     });
 
     return { tabs, data, hasAny: tabs.length > 0 };
@@ -104,6 +112,15 @@ export function BrandIntegrationsSwitcher({
   const assignedIds = useMemo(
     () => extractAssignedIntegrationAccountIds(resolvedSummary),
     [resolvedSummary],
+  );
+
+  const showMetaShareWarning = useMemo(
+    () =>
+      needsMetaShareWarning(ownedConnections, [
+        ...(resolvedSummary?.facebook?.accounts ?? []),
+        ...(resolvedSummary?.instagram?.accounts ?? []),
+      ]),
+    [ownedConnections, resolvedSummary],
   );
 
   const openAssignments = () => setAssignmentsOpen(true);
@@ -123,6 +140,24 @@ export function BrandIntegrationsSwitcher({
 
   return (
     <>
+      {showMetaShareWarning ? (
+        <Alert className="mb-4 border-warning/30 bg-warning/5">
+          <TriangleAlert className="text-warning" aria-hidden="true" />
+          <AlertTitle>{tUi('metaShareWarningTitle')}</AlertTitle>
+          <AlertDescription>
+            <p>{tUi('metaShareWarningBody')}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={openAssignments}
+              disabled={!activeBrandId || isLoading}
+            >
+              {tUi('metaShareWarningCta')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {hasAny ? (
         <div className="space-y-3">
           <IntegrationSwitcher

@@ -1,7 +1,7 @@
 import { type useTranslations, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/ui/ToastProvider';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import {
   isTerminalStudioRenderStatus,
   studioRenderOriginKey,
@@ -25,6 +25,13 @@ import type {
   TimelineRenderSnapshot,
 } from './adapter';
 import { resolveOverlayTracks } from './multiTrack';
+import {
+  type RenderStepAttempt,
+  reportRenderStepFailure,
+  runRenderStep,
+  type TimelineRenderStep,
+  TimelineRenderStepError,
+} from './renderSteps';
 
 // Every finished render lands in the media Library, whatever happened to the node
 // afterwards. Saying so is the whole answer to "once it renders, where does it go?"
@@ -122,6 +129,30 @@ export function useTimelineRender(adapter: TimelineEditorAdapter): UseTimelineRe
 
   const defaultSink = renderSinks[0]?.kind;
 
+  // Every client step runs under a watchdog with one retry (renderSteps.ts); a step that still
+  // fails surfaces as a sentence naming it, which the node, the toast and the queue all show.
+  const runStep = useCallback(
+    async <T>(step: TimelineRenderStep, attempt: RenderStepAttempt<T>, signal: AbortSignal) => {
+      try {
+        return await runRenderStep(step, attempt, {
+          signal,
+          onAttemptFailed: reportRenderStepFailure,
+        });
+      } catch (error) {
+        if (!(error instanceof TimelineRenderStepError)) throw error;
+        const reason = error.timedOut
+          ? translateUi('renderStepTimedOut')
+          : uiErrorText(error.cause);
+        throw new LocalizedUiError(
+          step === 'prepare'
+            ? translateUi('renderStepPrepareFailed', { reason })
+            : translateUi('renderStepRenderFailed', { reason }),
+        );
+      }
+    },
+    [translateUi, uiErrorText],
+  );
+
   const validateTarget = useCallback(
     (sink?: TimelineRenderSinkKind) => {
       if (support && !support.ok) {
@@ -183,30 +214,42 @@ export function useTimelineRender(adapter: TimelineEditorAdapter): UseTimelineRe
         origin: renderOrigin,
         execute: async ({ jobId, signal, setPhase, setProgress }) => {
           setPhase('preparing');
-          await flushRenderSnapshot?.();
-          const [items, overlays, audioTracks] = await Promise.all([
-            snapshot.resolveSources(),
-            snapshot.resolveOverlays(),
-            snapshot.resolveAudioTracks(),
-          ]);
+          const [items, overlays, audioTracks] = await runStep(
+            'prepare',
+            async () => {
+              await flushRenderSnapshot?.();
+              return Promise.all([
+                snapshot.resolveSources(),
+                snapshot.resolveOverlays(),
+                snapshot.resolveAudioTracks(),
+              ]);
+            },
+            signal,
+          );
 
           setPhase('rendering');
-          const result = await runTimelineInWorker({
-            items,
-            overlays,
-            audioTracks,
-            videoBitrate: videoBitrateFor(exportPreset, exportQuality),
-            targetWidth: exportPreset.width ?? undefined,
-            targetHeight: exportPreset.height ?? undefined,
-            captionCues: captionsOn ? snapshot.document.captionCues : undefined,
-            captionWords: captionsOn ? snapshot.document.captionWords : undefined,
-            captionStyle: captionsOn ? snapshot.document.captionStyle : undefined,
+          const result = await runStep(
+            'render',
+            (stepSignal, alive) =>
+              runTimelineInWorker({
+                items,
+                overlays,
+                audioTracks,
+                videoBitrate: videoBitrateFor(exportPreset, exportQuality),
+                targetWidth: exportPreset.width ?? undefined,
+                targetHeight: exportPreset.height ?? undefined,
+                captionCues: captionsOn ? snapshot.document.captionCues : undefined,
+                captionWords: captionsOn ? snapshot.document.captionWords : undefined,
+                captionStyle: captionsOn ? snapshot.document.captionStyle : undefined,
+                signal: stepSignal,
+                onProgress: ({ progress }) => {
+                  alive();
+                  setProgress(progress);
+                  reportRenderProgress(progress);
+                },
+              }),
             signal,
-            onProgress: ({ progress }) => {
-              setProgress(progress);
-              reportRenderProgress(progress);
-            },
-          });
+          );
 
           setPhase('saving');
           let completion: TimelineRenderCompletion | void;
@@ -241,6 +284,7 @@ export function useTimelineRender(adapter: TimelineEditorAdapter): UseTimelineRe
       completeRender,
       flushRenderSnapshot,
       queue,
+      runStep,
       renderOrigin,
       reportRenderProgress,
       reportRenderState,
@@ -267,28 +311,41 @@ export function useTimelineRender(adapter: TimelineEditorAdapter): UseTimelineRe
       reportRenderProgress(0);
 
       try {
-        const items = await resolveSources(document.items);
-        const overlays = await resolveOverlays(overlayTracks);
-        const resolvedAudioTracks = await resolveAudioTracks(audioTracks);
+        const [items, overlays, resolvedAudioTracks] = await runStep(
+          'prepare',
+          () =>
+            Promise.all([
+              resolveSources(document.items),
+              resolveOverlays(overlayTracks),
+              resolveAudioTracks(audioTracks),
+            ]),
+          controller.signal,
+        );
         const captionsOn =
           Boolean(document.captionsEnabled) &&
           ((document.captionCues?.length ?? 0) > 0 || (document.captionWords?.length ?? 0) > 0);
-        const result = await runTimelineInWorker({
-          items,
-          overlays,
-          audioTracks: resolvedAudioTracks,
-          videoBitrate: videoBitrateFor(exportPreset, exportQuality),
-          targetWidth: exportPreset.width ?? undefined,
-          targetHeight: exportPreset.height ?? undefined,
-          captionCues: captionsOn ? document.captionCues : undefined,
-          captionWords: captionsOn ? document.captionWords : undefined,
-          captionStyle: captionsOn ? document.captionStyle : undefined,
-          signal: controller.signal,
-          onProgress: ({ progress }) => {
-            setLocalProgress(progress);
-            reportRenderProgress(progress);
-          },
-        });
+        const result = await runStep(
+          'render',
+          (stepSignal, alive) =>
+            runTimelineInWorker({
+              items,
+              overlays,
+              audioTracks: resolvedAudioTracks,
+              videoBitrate: videoBitrateFor(exportPreset, exportQuality),
+              targetWidth: exportPreset.width ?? undefined,
+              targetHeight: exportPreset.height ?? undefined,
+              captionCues: captionsOn ? document.captionCues : undefined,
+              captionWords: captionsOn ? document.captionWords : undefined,
+              captionStyle: captionsOn ? document.captionStyle : undefined,
+              signal: stepSignal,
+              onProgress: ({ progress }) => {
+                alive();
+                setLocalProgress(progress);
+                reportRenderProgress(progress);
+              },
+            }),
+          controller.signal,
+        );
         let completion: TimelineRenderCompletion | void;
         try {
           completion = await completeRender(result.blob, target);
@@ -318,6 +375,7 @@ export function useTimelineRender(adapter: TimelineEditorAdapter): UseTimelineRe
       resolveOverlays,
       resolveAudioTracks,
       resolveSources,
+      runStep,
       show,
       validateTarget,
       translateUi,

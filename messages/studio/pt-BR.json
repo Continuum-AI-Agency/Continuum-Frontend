@@ -1089,7 +1089,7 @@
   "max_value0_ae063e23": " (Máx. {value0})",
   "max_value0_reference_images_70c7a0c0": "No máximo {value0} imagens de referência",
   "max_width_d142c2ff": "Largura máxima",
-  "maximum_3_workspaces_allowed_dc6830b4": "São permitidos no máximo 3 espaços de trabalho.",
+  "maximum_10_workspaces_allowed_0c760f80": "São permitidos no máximo 10 espaços de trabalho.",
   "measure_a_fallback_ink_60623b9b": "Medir uma cor de texto alternativa",
   "measure_ebf940f2": "Medida",
   "measured_at_prepare_d1c3a4f2": "Medido na preparação",
@@ -2523,5 +2523,8 @@
   "could_not_save_the_technique_try_again_cd3ad75": "Não foi possível salvar a técnica. Tente novamente.",
   "apply_response_payload_is_invalid_0f89180": "A resposta da aplicação é inválida.",
   "unable_to_apply_output_to_planner_c6f8a69": "Não foi possível aplicar o resultado ao Planejador.",
-  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — este nó executa um único modelo."
+  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — este nó executa um único modelo.",
+  "renderStepPrepareFailed": "Não foi possível carregar os clipes e o áudio desta renderização. {reason}",
+  "renderStepRenderFailed": "A renderização parou neste navegador. {reason}",
+  "renderStepTimedOut": "Sem resposta após uma nova tentativa automática."
 }

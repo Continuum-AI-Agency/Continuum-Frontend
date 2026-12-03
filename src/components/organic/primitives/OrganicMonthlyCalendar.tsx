@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Copy,
   GalleryHorizontalEnd,
   Pencil,
   Plus,
@@ -31,6 +32,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+import { Popover, PopoverContent } from '@/components/ui/popover';
 import { formatCalendarDate, weekdayLabels } from '@/lib/organic/calendarLabels';
 import { isCarouselMediaType } from '@/lib/organic/carousel';
 import { useCalendarStore } from '@/lib/organic/store';
@@ -41,6 +43,7 @@ import { AddPostMenu } from './AddPostMenu';
 import { formatDayId, formatWallClockLabel } from './calendar-utils';
 import { CardTargets, StatusDot } from './DraftCardBadges';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
+import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { draftStatusPresentation, statusFrameClasses } from './draft-card-styles';
 import { metricsPostHref } from './PlannerCell';
 import { PostedContentPreview } from './PostedContentQuickLook';
@@ -129,6 +132,9 @@ const DraftChip = React.memo(function DraftChip({
   const uiText = useTranslations('organic');
   const platform = draft.platforms[0] ?? 'instagram';
   const beginEditingDraft = useCalendarStore((state) => state.beginEditingDraft);
+  const duplicateDraft = useCalendarStore((state) => state.duplicateDraft);
+  const [duplicatePickerOpen, setDuplicatePickerOpen] = React.useState(false);
+  const chipRef = React.useRef<HTMLDivElement | null>(null);
   const { setNodeRef, listeners, setActivatorNodeRef, activatorAttributes, isDragging, style } =
     useDraftDragHandle(draft.id);
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
@@ -159,7 +165,10 @@ const DraftChip = React.memo(function DraftChip({
                 // The wrapper is what moves; the button is the one tab stop and the drag
                 // activator (see useDraftDragHandle).
                 <div
-                  ref={setNodeRef}
+                  ref={(node) => {
+                    setNodeRef(node);
+                    chipRef.current = node;
+                  }}
                   style={style}
                   className={isDragging ? 'cursor-grabbing' : 'cursor-grab'}
                   {...listeners}
@@ -219,6 +228,12 @@ const DraftChip = React.memo(function DraftChip({
             <Pencil className="mr-2 h-3.5 w-3.5" />
             {uiText('open_in_editor_ea1d0f0')}
           </ContextMenuItem>
+          {draft.status !== 'streaming' && draft.status !== 'placeholder' ? (
+            <ContextMenuItem onSelect={() => setDuplicatePickerOpen(true)}>
+              <Copy className="mr-2 h-3.5 w-3.5" />
+              {uiText('duplicate_7abb570')}
+            </ContextMenuItem>
+          ) : null}
           {onRegenerate && draft.status !== 'streaming' && (
             <>
               <ContextMenuSeparator />
@@ -251,6 +266,21 @@ const DraftChip = React.memo(function DraftChip({
       >
         <DraftHoverCardContent draft={draft} />
       </HoverCardContent>
+      {/* Same picker as the week card's Duplicate; the chip has no room to anchor a trigger. */}
+      <Popover open={duplicatePickerOpen} onOpenChange={setDuplicatePickerOpen}>
+        <PopoverContent anchor={chipRef} side="right" align="start" className="w-auto p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {uiText('duplicate_to_ae1984e')}
+          </p>
+          <DuplicateDayPicker
+            onSelect={(dayId) => {
+              duplicateDraft(draft.id, dayId);
+              setDuplicatePickerOpen(false);
+            }}
+            onCancel={() => setDuplicatePickerOpen(false)}
+          />
+        </PopoverContent>
+      </Popover>
     </HoverCard>
   );
 });

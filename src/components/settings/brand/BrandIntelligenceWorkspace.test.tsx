@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { BrandIntelligenceOverview } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen } from '@testing-library/react';
+import { render as renderPlain, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import { render } from '@/i18n/__tests__/render';
+import spanishSettings from '../../../../messages/settings/es.json';
 import { BrandIntelligenceWorkspace, scoreBandColor } from './BrandIntelligenceWorkspace';
 
 const overview = {
@@ -79,6 +81,34 @@ describe('BrandIntelligenceWorkspace', () => {
     expect(screen.getByText('Observed visibility')).toBeTruthy();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: 'Competition' })).toBeTruthy();
+  });
+});
+
+describe('BrandIntelligenceWorkspace in Spanish', () => {
+  test('reads its scores, sections, statuses and limitations from the catalog, not the English the Backend sent', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY, retry: false } },
+    });
+    renderPlain(
+      <NextIntlClientProvider locale="es" messages={{ settings: spanishSettings }} timeZone="UTC">
+        <QueryClientProvider client={queryClient}>
+          <BrandIntelligenceWorkspace
+            brandId="6db1f6b3-e2ed-47e3-a5a8-0a76c93ddfe6"
+            brandName="Acme"
+            brandBook={null}
+            initialOverview={overview}
+          />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText('Preparación de la identidad')).toBeTruthy();
+    expect(screen.getByText('3 de 4 secciones de inteligencia tienen evidencia.')).toBeTruthy();
+    expect(screen.getAllByText('Competencia creativa').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Simulado').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Listo').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Identity readiness')).toBeNull();
+    expect(screen.queryByText('Three sections are available.')).toBeNull();
   });
 });
 

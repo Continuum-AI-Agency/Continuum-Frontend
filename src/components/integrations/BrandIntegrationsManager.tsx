@@ -437,7 +437,9 @@ export function BrandIntegrationsManager({
                     >
                       <Button
                         size="sm"
-                        variant={group.connected ? 'ghost' : 'outline'}
+                        variant={
+                          group.connected ? 'ghost' : group.key === 'meta' ? 'default' : 'outline'
+                        }
                         onClick={() => handleConnect(group.key)}
                         disabled={isSyncing || isLoading || comingSoon}
                         className="h-6 text-2xs font-bold uppercase tracking-wider px-2"
@@ -451,12 +453,13 @@ export function BrandIntegrationsManager({
                               : uiText('m_905f63092f')}
                       </Button>
                       {/* Business Login for Instagram: an Instagram professional account
-                          with no Facebook Page behind it. Sync above is the Facebook login. */}
+                          with no Facebook Page behind it. It cannot publish, so the Facebook
+                          login above is the primary button. */}
                       {group.key === 'meta' && !comingSoon ? (
                         <Button
                           size="sm"
                           variant="outline"
-                          title={uiText('connect_an_instagram_account_that_has_no_face_240b55a')}
+                          title={uiText('m_cad8dacc5a')}
                           onClick={() => handleConnect(group.key, 'instagram')}
                           disabled={isSyncing || isLoading}
                           className="ml-1 h-6 text-2xs font-bold uppercase tracking-wider px-2"

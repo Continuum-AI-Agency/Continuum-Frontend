@@ -47,6 +47,7 @@ for (const [locale, messages] of [
             : 'La conexión falló.',
       );
       expect(successMessage('no_youtube_channels', present)).toContain('YouTube');
+      expect(successMessage('meta_missing_publish_permission', present)).toContain('Facebook');
       expect(successMessage(null, present)).toBe(
         locale === 'en'
           ? 'Integration connected.'

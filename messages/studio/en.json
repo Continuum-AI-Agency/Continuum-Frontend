@@ -1089,7 +1089,7 @@
   "max_value0_ae063e23": " (Max {value0})",
   "max_value0_reference_images_70c7a0c0": "Max {value0} reference images",
   "max_width_d142c2ff": "Max Width",
-  "maximum_3_workspaces_allowed_dc6830b4": "Maximum 3 workspaces allowed",
+  "maximum_10_workspaces_allowed_0c760f80": "Maximum 10 workspaces allowed",
   "measure_a_fallback_ink_60623b9b": "Measure a fallback ink",
   "measure_ebf940f2": "Measure",
   "measured_at_prepare_d1c3a4f2": "Measured at Prepare",
@@ -2523,5 +2523,8 @@
   "could_not_save_the_technique_try_again_cd3ad75": "Could not save the technique. Try again.",
   "apply_response_payload_is_invalid_0f89180": "Apply response payload is invalid.",
   "unable_to_apply_output_to_planner_c6f8a69": "Unable to apply output to Planner.",
-  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — this node runs one model."
+  "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — this node runs one model.",
+  "renderStepPrepareFailed": "Couldn't load the clips and audio for this render. {reason}",
+  "renderStepRenderFailed": "Rendering stopped in this browser. {reason}",
+  "renderStepTimedOut": "No response after one automatic retry."
 }

@@ -50,6 +50,8 @@ export const GOOGLE_ANALYTICS_SCOPE = 'https://www.googleapis.com/auth/analytics
 
 export type GoogleIntegrationMetadata = {
   scopes?: unknown;
+  /** What the consent asked for. Absent on connections made before per-product connects. */
+  requested_scopes?: unknown;
   ga4_enrichment?: { ok?: boolean; error?: string };
 };
 
@@ -67,6 +69,14 @@ export function needsGoogleAnalyticsReconsent(
   syncedGa4PropertyCount: number,
 ): boolean {
   const enrichment = metadata.ga4_enrichment;
+
+  // A per-product connect (YouTube only, say) never asked for Analytics: nothing to re-consent.
+  if (
+    Array.isArray(metadata.requested_scopes) &&
+    !metadata.requested_scopes.includes(GOOGLE_ANALYTICS_SCOPE)
+  ) {
+    return false;
+  }
 
   // The last sync told us outright that the grant is missing the scope.
   if (enrichment?.error === 'scope_not_granted') return true;

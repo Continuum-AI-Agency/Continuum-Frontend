@@ -16,6 +16,8 @@ export type UserIntegrationAccount = {
   externalAccountId: string | null;
   provider: string;
   platformKey: PlatformKey | null;
+  /** The asset type, e.g. `linkedin_ad_account`; Settings tabs split on it (integrationTabKey). */
+  type: string | null;
   createdAt: string | null;
 };
 
@@ -123,6 +125,7 @@ export async function fetchUserIntegrationSummary(userId: string): Promise<UserI
         externalAccountId: (row.external_account_id as string | null) ?? null,
         provider: row.provider as string,
         platformKey,
+        type: (row.asset_type as string | null) ?? null,
         createdAt: (row.created_at as string | null) ?? null,
       });
     }
@@ -183,6 +186,7 @@ export async function fetchUserIntegrationSummary(userId: string): Promise<UserI
         externalAccountId: asset.external_account_id ?? null,
         provider: integration.provider,
         platformKey,
+        type: asset.type ?? null,
         createdAt: asset.created_at ?? integration.created_at ?? null,
       });
     }

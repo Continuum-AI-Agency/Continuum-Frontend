@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { brandGuidelinesSchema, parseBrandMd } from '@continuum/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import { ApiError } from '@/lib/api/errors';
@@ -24,6 +25,7 @@ mock.module('@/components/ui/ToastProvider', () => ({ useToast: () => ({ show })
 
 const { BrandMdEditor } = await import('./BrandMdEditor');
 const { BrandMdDirtyProvider } = await import('./BrandMdDirtyContext');
+const { resolveEditedStrategy, withEditedGuidelines } = await import('./brandBookIdentity');
 
 // Prose only, so the editor opens on the raw document.
 const DOC = 'Acme sells bikes.';
@@ -38,7 +40,13 @@ describe('BrandMdEditor saves', () => {
     for (const fn of [saveBrandMd, refresh, show]) fn.mockClear();
     render(
       <BrandMdDirtyProvider>
-        <BrandMdEditor brandId="brand-1" initialBrandMd={DOC} isEdited={false} version="v1" canEdit />
+        <BrandMdEditor
+          brandId="brand-1"
+          initialBrandMd={DOC}
+          isEdited={false}
+          version="v1"
+          canEdit
+        />
       </BrandMdDirtyProvider>,
     );
   });
@@ -69,5 +77,86 @@ describe('BrandMdEditor saves', () => {
     expect((screen.getByLabelText('brand.md editor') as HTMLTextAreaElement).value).toBe(
       'Acme rents bikes in Cali.',
     );
+  });
+});
+
+// The Brand Brain's Voice lists, saved through the editor and read back the way Settings and
+// agents read them (brand 78a7a5fa reported "Voz → Hacer" and "Nunca digas" as unsaved).
+const BRAIN_DOC = [
+  '---',
+  'schema_version: 1',
+  'brand_name: Acme',
+  'logo:',
+  '  storage_path: brand-1/branding/logo.png',
+  '  treatment_default: logo',
+  'voice:',
+  '  banned_words:',
+  '    - synergy',
+  '---',
+  '## Voice',
+  'Tone: plain',
+  'Do: derived one; derived two',
+  'Banned words: synergy',
+  '',
+].join('\n');
+
+const RULES = Array.from({ length: 15 }, (_, i) => `Regla ${i + 1}: "tú"; nunca "usted"`);
+
+describe('BrandMdEditor saves the Voice lists', () => {
+  beforeEach(() => {
+    for (const fn of [saveBrandMd, refresh, show]) fn.mockClear();
+    render(
+      <BrandMdDirtyProvider>
+        <BrandMdEditor brandId="brand-1" initialBrandMd={BRAIN_DOC} isEdited version="v1" canEdit />
+      </BrandMdDirtyProvider>,
+    );
+  });
+  afterEach(cleanup);
+
+  const saveAndRead = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saveBrandMd).toHaveBeenCalledTimes(1));
+    const sent = String(saveBrandMd.mock.calls[0]?.[1]);
+    return { sent, edited: resolveEditedStrategy(sent, true) };
+  };
+
+  it('saves both lists in order and leaves the logo as it was', async () => {
+    fireEvent.change(screen.getByLabelText('Do'), { target: { value: RULES.join('\n') } });
+    fireEvent.change(screen.getByLabelText("Don't"), { target: { value: 'hype\nslang' } });
+    const { sent, edited } = await saveAndRead();
+
+    const expected = RULES.map((rule) => rule.replaceAll(';', ','));
+    expect(edited.dos).toEqual(expected);
+    expect(edited.donts).toEqual(['hype', 'slang']);
+    expect(parseBrandMd(sent).tokens?.logo).toEqual({
+      storage_path: 'brand-1/branding/logo.png',
+      treatment_default: 'logo',
+    });
+    // After the reload the editor opens on what was saved.
+    cleanup();
+    render(
+      <BrandMdDirtyProvider>
+        <BrandMdEditor brandId="brand-1" initialBrandMd={sent} isEdited version="v2" canEdit />
+      </BrandMdDirtyProvider>,
+    );
+    expect((screen.getByLabelText('Do') as HTMLTextAreaElement).value).toBe(expected.join('\n'));
+  });
+
+  it('saves a cleared Do list as empty, and the rules card shows it empty', async () => {
+    fireEvent.change(screen.getByLabelText('Do'), { target: { value: '' } });
+    const { edited } = await saveAndRead();
+    expect(edited.dos).toEqual([]);
+    const report = brandGuidelinesSchema.parse({
+      voice_rules: { dos: ['derived one'] },
+      messaging_guardrails: {},
+    });
+    expect(withEditedGuidelines(report, edited)?.voice_rules.dos).toEqual([]);
+  });
+
+  it('a banned word added under Never say reaches the rules card', async () => {
+    fireEvent.change(screen.getByLabelText('Banned words'), { target: { value: 'imperdible' } });
+    fireEvent.keyDown(screen.getByLabelText('Banned words'), { key: 'Enter' });
+    const { edited } = await saveAndRead();
+    expect(edited.bannedWords).toEqual(['synergy', 'imperdible']);
   });
 });

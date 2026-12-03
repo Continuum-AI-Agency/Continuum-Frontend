@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mapIntegrationTypeToPlatformKey } from './platform';
+import { integrationTabKey, mapIntegrationTypeToPlatformKey } from './platform';
 
 describe('mapIntegrationTypeToPlatformKey', () => {
   it('maps the backend ads_customer write-side type to googleAds', () => {
@@ -25,5 +25,25 @@ describe('mapIntegrationTypeToPlatformKey', () => {
     expect(mapIntegrationTypeToPlatformKey('not_a_type')).toBeNull();
     expect(mapIntegrationTypeToPlatformKey(null)).toBeNull();
     expect(mapIntegrationTypeToPlatformKey(undefined)).toBeNull();
+  });
+});
+
+// An ad account comes from the LinkedIn Ads connect and cannot publish; filing it under
+// LinkedIn made an Ads-only connection look like a publishable LinkedIn.
+describe('integrationTabKey', () => {
+  it('files a LinkedIn ad account under LinkedIn Ads', () => {
+    expect(integrationTabKey('linkedin', 'linkedin_ad_account')).toBe('linkedinAds');
+    expect(integrationTabKey('linkedin', ' LINKEDIN_AD_ACCOUNT ')).toBe('linkedinAds');
+  });
+
+  it('keeps Company Pages and member profiles under LinkedIn', () => {
+    expect(integrationTabKey('linkedin', 'linkedin_organization')).toBe('linkedin');
+    expect(integrationTabKey('linkedin', 'linkedin_member')).toBe('linkedin');
+    expect(integrationTabKey('linkedin', null)).toBe('linkedin');
+  });
+
+  it('leaves every other platform where it is', () => {
+    expect(integrationTabKey('facebook', 'meta_ad_account')).toBe('facebook');
+    expect(integrationTabKey('googleAds', 'ads_customer')).toBe('googleAds');
   });
 });

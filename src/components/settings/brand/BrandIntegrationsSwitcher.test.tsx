@@ -46,14 +46,23 @@ mock.module('@/components/integrations/AssignmentsDialog', () => ({
 mock.module('@/components/shadcn-studio/card/integration-switcher', () => ({
   IntegrationSwitcher: ({
     tabBarTrailing,
+    integrations: tabs,
     data,
   }: {
     tabBarTrailing?: React.ReactNode;
+    integrations: Array<{ id: string; name: string }>;
     data: Record<string, Array<{ title: string }>>;
   }) => (
     <section aria-label="assigned brand integrations">
       {tabBarTrailing}
       <div>{data.facebook?.[0]?.title}</div>
+      {tabs.map((tab) => (
+        <ul key={tab.id} aria-label={tab.name}>
+          {data[tab.id]?.map((item) => (
+            <li key={item.title}>{item.title}</li>
+          ))}
+        </ul>
+      ))}
     </section>
   ),
 }));
@@ -100,6 +109,40 @@ describe('BrandIntegrationsSwitcher', () => {
     expect(screen.queryByText('Manage brand integrations')).toBeNull();
   });
 
+  it('lists a LinkedIn ad account under LinkedIn Ads, apart from the LinkedIn Pages', () => {
+    const linkedinAccount = (id: string, name: string, type: string) => ({
+      assignmentId: `assignment-${id}`,
+      integrationAccountId: id,
+      name,
+      alias: null,
+      externalAccountId: id,
+      status: 'active',
+      linkedAt: null,
+      providerIntegrationId: 'integration-li',
+      type,
+      settings: null,
+      ownerUserId: null,
+    });
+    integrations = {
+      linkedin: {
+        accounts: [
+          linkedinAccount('li-page', 'Acme Page', 'linkedin_organization'),
+          linkedinAccount('li-ads', 'Acme Ads', 'linkedin_ad_account'),
+        ],
+      },
+    } as BrandIntegrationSummary;
+    render(<BrandIntegrationsSwitcher initialSummary={integrations} />);
+
+    const linkedin = screen.getByRole('list', { name: 'LinkedIn' });
+    const linkedinAds = screen.getByRole('list', { name: 'LinkedIn Ads' });
+    expect(Array.from(linkedin.querySelectorAll('li'), (li) => li.textContent)).toEqual([
+      'Acme Page',
+    ]);
+    expect(Array.from(linkedinAds.querySelectorAll('li'), (li) => li.textContent)).toEqual([
+      'Acme Ads',
+    ]);
+  });
+
   it('shows the empty state with an assign CTA when no accounts are tagged', () => {
     integrations = undefined;
     render(<BrandIntegrationsSwitcher initialSummary={undefined} />);
@@ -107,5 +150,49 @@ describe('BrandIntegrationsSwitcher', () => {
     expect(screen.getByText('No integrations assigned')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assign accounts' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('warns that the caller’s Meta connection is not shared and opens the assign flow', () => {
+    integrations = undefined;
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={undefined}
+        members={[]}
+        currentUserId="user-1"
+        ownedConnections={[
+          {
+            id: 'integration-new',
+            provider: 'meta',
+            status: 'active',
+            createdAt: null,
+            identity: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Your Meta connection isn’t shared with this brand yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Share and pick accounts' }));
+    expect(screen.getByRole('dialog').getAttribute('data-brand-id')).toBe('brand-1');
+  });
+
+  it('shows no share warning when the brand already links through the caller’s connection', () => {
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+        ownedConnections={[
+          {
+            id: 'integration-1',
+            provider: 'meta',
+            status: 'active',
+            createdAt: null,
+            identity: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText('Your Meta connection isn’t shared with this brand yet')).toBeNull();
   });
 });

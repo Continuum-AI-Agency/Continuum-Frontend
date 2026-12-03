@@ -17,7 +17,8 @@ import {
 export type { IconComponent };
 
 // `tiktokAds` is a summary key no picker lists (brandProfile.ts); the settings tabs still name it.
-export const PLATFORM_LABELS: Record<PlatformKey | 'tiktokAds', string> = {
+// `linkedinAds` is a settings tab only (integrationTabKey).
+export const PLATFORM_LABELS: Record<PlatformKey | 'tiktokAds' | 'linkedinAds', string> = {
   youtube: 'YouTube',
   instagram: 'Instagram',
   facebook: 'Facebook',
@@ -31,9 +32,10 @@ export const PLATFORM_LABELS: Record<PlatformKey | 'tiktokAds', string> = {
   threads: 'Threads',
   openai: 'OpenAI Ads',
   tiktokAds: 'TikTok Ads',
+  linkedinAds: 'LinkedIn Ads',
 };
 
-export const PLATFORM_ICONS: Record<PlatformKey | 'tiktokAds', IconComponent> = {
+export const PLATFORM_ICONS: Record<PlatformKey | 'tiktokAds' | 'linkedinAds', IconComponent> = {
   youtube: YouTubeIcon,
   instagram: InstagramIcon,
   // Settings groups Facebook under the Meta mark, matching PROVIDER_GROUP_ICONS.
@@ -50,6 +52,7 @@ export const PLATFORM_ICONS: Record<PlatformKey | 'tiktokAds', IconComponent> = 
   // @/lib/brand-icons carries no OpenAI artwork yet. Swap it in there when it does.
   openai: Sparkles,
   tiktokAds: TikTokIcon,
+  linkedinAds: LinkedInIcon,
 };
 
 export type ProviderGroup = 'facebook' | 'google' | 'tiktok' | 'linkedin' | 'x' | 'openai';

@@ -13,9 +13,12 @@ mock.module('@/lib/supabase/server', () => ({
 import { displayDerivativeKey } from './mapper';
 import {
   assetSignablePaths,
+  classifyStorageError,
   mintSignedUrls,
+  normaliseStoragePath,
   rememberSignedUrl,
   reusableSignedUrl,
+  signStorageObject,
   stillSignable,
 } from './signed-urls';
 
@@ -25,10 +28,25 @@ type SignCall = { bucket: string; path: string; transform?: unknown };
 
 let users = 0;
 
+// What storage-js hands back for a missing object, as logged in production.
+const OBJECT_NOT_FOUND = Object.assign(new Error('Object not found'), {
+  __isStorageError: true,
+  status: 400,
+  statusCode: '404',
+});
+
 // Each fake is a different person unless one is passed, so the module's reuse memo never
 // carries a URL from one test into another.
 function fakeStorage(
-  options: { failPaths?: string[]; failBatchBucket?: string; userId?: string } = {},
+  options: {
+    failPaths?: string[];
+    failBatchBucket?: string;
+    userId?: string;
+    /** Paths storage has no object for: per-item batch errors, and a StorageApiError single. */
+    missingPaths?: string[];
+    /** The error a single sign of any path answers with. */
+    singleError?: unknown;
+  } = {},
 ) {
   const single: SignCall[] = [];
   const batches: { bucket: string; paths: string[] }[] = [];
@@ -41,16 +59,23 @@ function fakeStorage(
           batches.push({ bucket, paths });
           if (bucket === options.failBatchBucket) return { data: null, error: { message: 'boom' } };
           return {
-            data: paths.map((path) => ({
-              path,
-              signedUrl: `${ORIGIN}/object/sign/${bucket}/${path}`,
-            })),
+            data: paths.map((path) =>
+              options.missingPaths?.includes(path)
+                ? {
+                    path,
+                    signedUrl: null,
+                    error: 'Either the object does not exist or you do not have access to it',
+                  }
+                : { path, signedUrl: `${ORIGIN}/object/sign/${bucket}/${path}`, error: null },
+            ),
             error: null,
           };
         },
         createSignedUrl: async (path: string, _ttl: number, opts?: { transform?: unknown }) => {
           single.push({ bucket, path, transform: opts?.transform });
           if (options.failPaths?.includes(path)) return { data: null, error: { message: 'boom' } };
+          if (options.singleError) return { data: null, error: options.singleError };
+          if (options.missingPaths?.includes(path)) return { data: null, error: OBJECT_NOT_FOUND };
           return {
             data: { signedUrl: `${ORIGIN}/render/image/sign/${bucket}/${path}` },
             error: null,
@@ -206,5 +231,108 @@ describe('mintSignedUrls', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+});
+
+describe('normaliseStoragePath', () => {
+  it('strips leading slashes and the bucket repeated in front of the key', () => {
+    expect(normaliseStoragePath('/brand/a.jpg', 'media-library')).toBe('brand/a.jpg');
+    expect(normaliseStoragePath('//brand/a.jpg', 'media-library')).toBe('brand/a.jpg');
+    expect(normaliseStoragePath('media-library/brand/a.jpg', 'media-library')).toBe('brand/a.jpg');
+    expect(normaliseStoragePath('/media-library/brand/a.jpg', 'media-library')).toBe('brand/a.jpg');
+  });
+
+  it('leaves a clean key, a lookalike prefix and percent signs alone', () => {
+    expect(normaliseStoragePath('brand/a.jpg', 'media-library')).toBe('brand/a.jpg');
+    expect(normaliseStoragePath('media-library-old/a.jpg', 'media-library')).toBe(
+      'media-library-old/a.jpg',
+    );
+    expect(normaliseStoragePath('brand/50%25 off.jpg', 'media-library')).toBe(
+      'brand/50%25 off.jpg',
+    );
+  });
+});
+
+describe('classifyStorageError', () => {
+  it('reads storage-js errors the way production logs them', () => {
+    expect(classifyStorageError(OBJECT_NOT_FOUND)).toBe('not_found');
+    expect(classifyStorageError({ message: 'new row violates row-level security policy' })).toBe(
+      'forbidden',
+    );
+    expect(classifyStorageError({ status: 403, message: 'nope' })).toBe('forbidden');
+    expect(classifyStorageError({ statusCode: '401', message: 'Invalid JWT' })).toBe('forbidden');
+    expect(classifyStorageError({ status: 500, message: 'boom' })).toBe('other');
+    expect(classifyStorageError(undefined)).toBe('other');
+  });
+});
+
+describe('signStorageObject', () => {
+  it('signs the normalised key', async () => {
+    const calls = fakeStorage();
+    const result = await signStorageObject('/media-library/brand/a.jpg', 'media-library');
+    expect(calls.single[0]?.path).toBe('brand/a.jpg');
+    expect(result).toEqual({ url: `${ORIGIN}/render/image/sign/media-library/brand/a.jpg` });
+  });
+
+  it.each([
+    [OBJECT_NOT_FOUND, 'not_found'],
+    [{ status: 403, statusCode: '403', message: 'Forbidden' }, 'forbidden'],
+    [{ status: 500, statusCode: '500', message: 'Internal' }, 'other'],
+  ] as const)('maps a storage error to its class (%#)', async (error, failure) => {
+    fakeStorage({ singleError: error });
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const logError = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(await signStorageObject(`brand/${failure}.jpg`, 'media-library')).toEqual({ failure });
+    } finally {
+      warn.mockRestore();
+      logError.mockRestore();
+    }
+  });
+
+  it('warns about a missing object once an hour per person, never at error level', async () => {
+    const start = Date.now();
+    const clock = spyOn(Date, 'now').mockReturnValue(start);
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const logError = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      fakeStorage({ userId: 'warned', missingPaths: ['brand/gone.jpg'] });
+      await signStorageObject('brand/gone.jpg', 'media-library');
+      await signStorageObject('/brand/gone.jpg', 'media-library');
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      fakeStorage({ userId: 'someone-else', missingPaths: ['brand/gone.jpg'] });
+      await signStorageObject('brand/gone.jpg', 'media-library');
+      expect(warn).toHaveBeenCalledTimes(2);
+
+      clock.mockReturnValue(start + 61 * 60 * 1000);
+      fakeStorage({ userId: 'warned', missingPaths: ['brand/gone.jpg'] });
+      await signStorageObject('brand/gone.jpg', 'media-library');
+      expect(warn).toHaveBeenCalledTimes(3);
+      expect(logError).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+      warn.mockRestore();
+      logError.mockRestore();
+    }
+  });
+});
+
+describe('mintSignedUrls with missing objects', () => {
+  it('skips the missing items and signs the rest of the batch', async () => {
+    const calls = fakeStorage({ missingPaths: ['brand/gone.jpg'] });
+    const map = await mintSignedUrls([
+      { bucket: 'media-library', path: 'brand/here.jpg' },
+      { bucket: 'media-library', path: 'brand/gone.jpg' },
+      { bucket: 'media-library', path: '/brand/slashed.jpg' },
+    ]);
+
+    expect(calls.batches).toEqual([
+      { bucket: 'media-library', paths: ['brand/here.jpg', 'brand/gone.jpg', 'brand/slashed.jpg'] },
+    ]);
+    expect(map.get('brand/here.jpg')).toBeString();
+    expect(map.has('brand/gone.jpg')).toBe(false);
+    // Handed back under the caller's own path, which is what it looks the URL up by.
+    expect(map.get('/brand/slashed.jpg')).toBeString();
   });
 });

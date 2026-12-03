@@ -142,12 +142,12 @@ describe('useCanvasRooms', () => {
     second.unmount();
   });
 
-  it('should enforce max 3 rooms limit', async () => {
-    const fullRooms = [
-      { id: '1', name: 'R1', kind: 'general' },
-      { id: '2', name: 'R2', kind: 'general' },
-      { id: '3', name: 'R3', kind: 'general' },
-    ];
+  it('should enforce max 10 rooms limit', async () => {
+    const fullRooms = Array.from({ length: 10 }, (_, index) => ({
+      id: String(index + 1),
+      name: `R${index + 1}`,
+      kind: 'general',
+    }));
     mockSupabase.then = (resolve: any) => resolve({ data: fullRooms, error: null });
 
     const { result } = render();
@@ -162,7 +162,27 @@ describe('useCanvasRooms', () => {
     });
   });
 
-  it('should allow creating a room if count < 3', async () => {
+  it('should not refuse a fourth room client-side (Trading Hearts #9)', async () => {
+    const threeRooms = [1, 2, 3].map((n) => ({ id: String(n), name: `R${n}`, kind: 'general' }));
+    mockSupabase.then = (resolve: any) => resolve({ data: threeRooms, error: null });
+    mockSupabase.rpc.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'x' } }));
+
+    const { result } = render();
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await result.current.createRoom('Fourth');
+    });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('create_canvas_workspace', {
+      p_brand_profile_id: 'brand-1',
+      p_name: 'Fourth',
+    });
+  });
+
+  it('should allow creating a room if count < 10', async () => {
     mockSupabase.then = (resolve: any) => resolve({ data: mockRooms, error: null });
     const rpcRoom = {
       room_id: '00000000-0000-4000-8000-000000000002',
