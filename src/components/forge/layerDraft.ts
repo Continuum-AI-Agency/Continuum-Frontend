@@ -7,13 +7,21 @@ import { templateAuthoringNodeId } from '@continuum/contracts';
 import type { LayerDraftSnapshot } from '@/components/forge/layerHistory';
 
 export type LayerDraftSyncStatus =
-  'loading' | 'saved' | 'saving' | 'unsaved' | 'error' | 'conflict' | 'source-mismatch';
+  | 'loading'
+  | 'saved'
+  | 'saving'
+  | 'unsaved'
+  | 'error'
+  | 'conflict'
+  | 'source-mismatch';
 
 export type LayerDraftState = {
+  contextId?: string;
   dirty: boolean;
   busy: boolean;
   saveLabel: string;
   save: () => Promise<boolean>;
+  park?: () => Promise<boolean>;
   discard: () => void;
   status?: LayerDraftSyncStatus;
   retry?: () => Promise<boolean>;
@@ -29,19 +37,25 @@ export function appendLayerDraftCommand(
 ): LayerDraftSnapshot {
   const operations = snapshot.operations.map((item) => structuredClone(item));
   const last = operations.at(-1);
-  if (last?.type === 'layer.edit' && command.type === 'layer.edit' && last.nodeId === command.nodeId) {
+  if (
+    last?.type === 'layer.edit' &&
+    command.type === 'layer.edit' &&
+    last.nodeId === command.nodeId
+  ) {
     operations[operations.length - 1] = {
       ...last,
       edit: { ...last.edit, ...command.edit } as typeof last.edit,
     };
   } else if (
-    last?.type === 'composition.order' && command.type === 'composition.order' &&
-    (last.compId !== undefined && last.compId === command.compId ||
-      last.artboardId !== undefined && last.artboardId === command.artboardId)
+    last?.type === 'composition.order' &&
+    command.type === 'composition.order' &&
+    ((last.compId !== undefined && last.compId === command.compId) ||
+      (last.artboardId !== undefined && last.artboardId === command.artboardId))
   ) {
     operations[operations.length - 1] = structuredClone(command);
   } else if (
-    last?.type === 'exposure.set' && command.type === 'exposure.set' &&
+    last?.type === 'exposure.set' &&
+    command.type === 'exposure.set' &&
     last.slotKey === command.slotKey
   ) {
     operations[operations.length - 1] = structuredClone(command);
@@ -54,7 +68,8 @@ export function appendLayerDraftCommand(
 export function commandsFromLayerSnapshot(
   snapshot: LayerDraftSnapshot,
 ): TemplateAuthoringCommand[] {
-  if (snapshot.operations.length) return snapshot.operations.map((command) => structuredClone(command));
+  if (snapshot.operations.length)
+    return snapshot.operations.map((command) => structuredClone(command));
   return [
     ...Object.values(snapshot.edits)
       .sort((a, b) => a.compId - b.compId || a.layerId - b.layerId)
@@ -88,13 +103,20 @@ export function layerSnapshotFromCommands(
   commands: readonly TemplateAuthoringCommand[],
 ): LayerDraftSnapshot {
   const snapshot: LayerDraftSnapshot = {
-    edits: {}, orders: {}, nodeOrders: {}, exposures: {}, operations: [],
+    edits: {},
+    orders: {},
+    nodeOrders: {},
+    exposures: {},
+    operations: [],
   };
   for (const command of commands) {
     if (command.type === 'layer.edit') {
       if (command.nodeId.startsWith('aep:')) {
-        if (!('compId' in command.edit) || !('layerId' in command.edit) ||
-          command.nodeId !== templateAuthoringNodeId(command.edit))
+        if (
+          !('compId' in command.edit) ||
+          !('layerId' in command.edit) ||
+          command.nodeId !== templateAuthoringNodeId(command.edit)
+        )
           throw new Error('This draft contains a layer with an invalid source identity.');
         snapshot.edits[nativeLayerEditKey(command.edit.compId, command.edit.layerId)] =
           structuredClone(command.edit);
@@ -103,10 +125,13 @@ export function layerSnapshotFromCommands(
         snapshot.operations.push(structuredClone(command));
       }
     } else if (command.type === 'composition.order') {
-      if (command.nodeIds && command.compId !== undefined) snapshot.nodeOrders[command.compId] = [...command.nodeIds];
-      else if (command.layerIds && command.compId !== undefined) snapshot.orders[command.compId] = [...command.layerIds];
-      else if (command.nodeIds && command.artboardId) { /* preserved in operations for draft artboards */ }
-      else throw new Error('This draft contains an incomplete layer order.');
+      if (command.nodeIds && command.compId !== undefined)
+        snapshot.nodeOrders[command.compId] = [...command.nodeIds];
+      else if (command.layerIds && command.compId !== undefined)
+        snapshot.orders[command.compId] = [...command.layerIds];
+      else if (command.nodeIds && command.artboardId) {
+        /* preserved in operations for draft artboards */
+      } else throw new Error('This draft contains an incomplete layer order.');
       snapshot.operations.push(structuredClone(command));
     } else if (command.type === 'exposure.set') {
       snapshot.exposures[command.slotKey] = command.exposed;
@@ -180,8 +205,15 @@ export class LayerDraftAutosaver {
     this.persisted = structuredClone(options.persistedCommands);
     this.delayMs = options.delayMs ?? 500;
     this.error = options.initialError ?? null;
-    this.status = options.initialConflict ? 'conflict' : options.initialError ? 'error' : 'saved';
+    this.status = options.initialConflict
+      ? 'conflict'
+      : options.initialError
+        ? 'error'
+        : this.isDirty()
+          ? 'unsaved'
+          : 'saved';
     this.publish();
+    if (this.status === 'unsaved') this.schedule(this.delayMs);
   }
 
   get view(): LayerDraftAutosaveView {

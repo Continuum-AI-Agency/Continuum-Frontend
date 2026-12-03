@@ -124,6 +124,26 @@ export function useForgeExitGuard() {
     [request],
   );
 
+  const runPreserving = useCallback(
+    async (action: () => void) => {
+      const current = draftRef.current;
+      if (!current?.park) return request(action);
+      try {
+        if (!(await current.park())) {
+          toast.error(translateUi('forgeWorkingCopyNotPreserved'));
+          return false;
+        }
+        if (draftRef.current?.contextId !== current.contextId) return false;
+        action();
+        return true;
+      } catch {
+        toast.error(translateUi('forgeWorkingCopyNotPreserved'));
+        return false;
+      }
+    },
+    [request, translateUi],
+  );
+
   const saveAndExit = async () => {
     const current = draftRef.current;
     if (!current || savingRef.current) return;
@@ -193,5 +213,5 @@ export function useForgeExitGuard() {
     </AlertDialog>
   );
 
-  return { onDraftChange, runGuarded, dialog, confirm: request };
+  return { onDraftChange, runGuarded, runPreserving, dialog, confirm: request };
 }

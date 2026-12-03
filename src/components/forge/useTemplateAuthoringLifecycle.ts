@@ -24,6 +24,7 @@ import {
   requestTemplateAuthoringNativeRender,
   reviewTemplateAuthoringArtifact,
 } from '@/lib/library/templateSources';
+import { authoringScopeIdentity, sameAuthoringScope } from './authoringScope';
 import type { LayerDraftSyncStatus } from './layerDraft';
 
 type AuthoringLifecycleState =
@@ -97,11 +98,7 @@ type PublishAttempt = { signature: string; promise: Promise<TemplateAuthoringArt
 const sameHash = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
 function sameScope(left: TemplateAuthoringScope, right: TemplateAuthoringScope) {
-  return (
-    left.brandId === right.brandId &&
-    left.assetId === right.assetId &&
-    left.baseVersionId === right.baseVersionId
-  );
+  return sameAuthoringScope(left, right);
 }
 
 function assertArtifactPins(
@@ -227,7 +224,7 @@ export function useTemplateAuthoringLifecycle({
   const key = useMemo(
     () =>
       scope && sourceChecksum
-        ? `${scope.brandId}:${scope.assetId}:${scope.baseVersionId}:${revision}:${sourceChecksum}`
+        ? `${authoringScopeIdentity(scope)}:${revision}:${sourceChecksum}`
         : '',
     [scope, revision, sourceChecksum],
   );
@@ -273,6 +270,7 @@ export function useTemplateAuthoringLifecycle({
   const currentPreparation =
     preparation &&
     currentArtifact &&
+    sameScope(preparation.scope, currentArtifact.scope) &&
     preparation.artifactId === currentArtifact.artifactId &&
     preparation.draftRevision === currentArtifact.draftRevision &&
     sameHash(preparation.sourceChecksum, currentArtifact.sourceChecksum) &&
@@ -285,6 +283,7 @@ export function useTemplateAuthoringLifecycle({
       currentArtifact
         ? renders.filter(
             (render) =>
+              sameScope(render.scope, currentArtifact.scope) &&
               render.artifactId === currentArtifact.artifactId &&
               render.draftRevision === currentArtifact.draftRevision &&
               sameHash(render.sourceChecksum, currentArtifact.sourceChecksum) &&
@@ -348,6 +347,7 @@ export function useTemplateAuthoringLifecycle({
         nextArtifact = await compileTemplateAuthoring(scope.assetId, {
           brandId: scope.brandId,
           baseVersionId: scope.baseVersionId,
+          ...(scope.workingCopyId ? { workingCopyId: scope.workingCopyId } : {}),
           expectedRevision: persistedDraft.revision,
         });
         if (!isLive()) return;
@@ -399,6 +399,7 @@ export function useTemplateAuthoringLifecycle({
         );
         if (!isLive()) return;
         if (
+          !sameScope(render.scope, scope) ||
           render.artifactId !== nextArtifact.artifactId ||
           render.draftRevision !== nextArtifact.draftRevision ||
           !sameHash(render.sourceChecksum, nextArtifact.sourceChecksum) ||
@@ -471,6 +472,7 @@ export function useTemplateAuthoringLifecycle({
                 if (
                   runGeneration === generation.current &&
                   value.artifactId === currentArtifact.artifactId &&
+                  sameScope(value.scope, scope) &&
                   value.draftRevision === currentArtifact.draftRevision &&
                   sameHash(value.sourceChecksum, currentArtifact.sourceChecksum) &&
                   sameHash(value.commandDigest, currentArtifact.commandDigest) &&
@@ -486,7 +488,8 @@ export function useTemplateAuthoringLifecycle({
               currentArtifact.artifactId,
               scope,
             ).then((value) => {
-              if (runGeneration === generation.current) setPreparation(value);
+              if (runGeneration === generation.current && sameScope(value.scope, scope))
+                setPreparation(value);
             })
           : Promise.resolve(),
         ...currentRenders
@@ -498,7 +501,7 @@ export function useTemplateAuthoringLifecycle({
               render.renderId,
               scope,
             ).then((value) => {
-              if (runGeneration === generation.current) {
+              if (runGeneration === generation.current && sameScope(value.scope, scope)) {
                 setRenders((current) =>
                   current.map((item) => (item.renderId === value.renderId ? value : item)),
                 );

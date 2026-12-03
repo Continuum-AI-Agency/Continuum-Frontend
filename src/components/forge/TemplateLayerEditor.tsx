@@ -1,5 +1,7 @@
 'use client';
 
+import { selectTemplateRevision } from './revisionSelection';
+
 // The Layers tab editor: a template's layer stack, a live layout preview and the selected layer's
 // inspector, in one bounded workspace whose panes scroll on their own. Edits autosave to a private
 // draft, and a version save never rewrites the golden source: on the original upload it forks a new
@@ -16,8 +18,10 @@ import type {
   TemplateAuthoringArtifactCommit,
   TemplateAuthoringCommand,
   TemplateAuthoringDocument,
+  TemplateAuthoringWorkingCopy,
   TemplateEditableLayer,
   TemplateLayerEdit,
+  TemplateOperationOrigin,
   TemplatePreview,
   TemplateRevision,
 } from '@continuum/contracts';
@@ -36,7 +40,6 @@ import {
   Plus,
   RectangleHorizontal,
   Redo2,
-  RotateCcw,
   Sparkles,
   Trash2,
   Type,
@@ -49,6 +52,13 @@ import { usePanelRef } from 'react-resizable-panels';
 import { z } from 'zod';
 import { AuthoredTemplateLayerPreview as TemplateLayerPreview } from '@/components/forge/AuthoredTemplateLayerPreview';
 import { DesignLayersPanel } from '@/components/forge/DesignLayersPanel';
+import { DiscardEditsButton } from '@/components/forge/DiscardEditsButton';
+import { DraftChangesButton } from '@/components/forge/DraftChangesButton';
+import {
+  describeDraftChanges,
+  describeTurnChanges,
+  withoutLayerChanges,
+} from '@/components/forge/draftChanges';
 import { ForgeAgentPanel } from '@/components/forge/ForgeAgentPanel';
 import {
   appendLayerDraftCommand,
@@ -69,12 +79,16 @@ import {
   updateLayerHistory,
 } from '@/components/forge/layerHistory';
 import type { PreviewEdits } from '@/components/forge/layerPreviewSvg';
-import { forgeQueryKeys } from '@/components/forge/queryKeys';
+import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import {
   TemplateAuthoringPreparationPanel,
   templatePreparationSummary,
 } from '@/components/forge/TemplateAuthoringPreparationPanel';
 import { TemplateColourFields } from '@/components/forge/TemplateColourFields';
+import {
+  TemplateDownloadButtons,
+  type TemplateOriginalFile,
+} from '@/components/forge/TemplateDownloadButtons';
 import { TemplateLayerAuthoredMasks } from '@/components/forge/TemplateLayerAuthoredMasks';
 import { TemplateLayerInspector } from '@/components/forge/TemplateLayerInspector';
 import { type StackRow, TemplateLayerList } from '@/components/forge/TemplateLayerList';
@@ -132,6 +146,7 @@ import { useValidationErrorMap } from '@/i18n/validation';
 import { stageHyperframesRevisionForForge } from '@/lib/api/hyperframesAgent.client';
 import {
   editableTemplateFonts,
+  fetchExactTemplateRevision,
   fetchPinnedArtworkPreview,
   fetchTemplateAuthoringDraft,
   fetchTemplateAuthoringFontPreview,
@@ -140,6 +155,7 @@ import {
   fetchTemplateLayerScene,
   fetchTemplateRevisionVariants,
   fetchTemplateVariables,
+  fetchTemplateVariants,
   previewTemplateRevision,
   putTemplateAuthoringDraft,
 } from '@/lib/library/templateSources';
@@ -285,13 +301,6 @@ export function applyLayerChange(
   return result;
 }
 
-/** The revision that pins this exact file, alone or as one of several packages. */
-const pins = (revision: TemplateRevision, assetId: string, versionId: string | null) =>
-  (revision.sourceAssetId === assetId && revision.sourceVersionId === versionId) ||
-  !!revision.sources?.some(
-    (source) => source.assetId === assetId && source.versionId === versionId,
-  );
-
 const nameSchema = (translateUi: ReturnType<typeof useUiTranslations<'forge'>>) =>
   z.object({ name: z.string().trim().min(1, translateUi('validationVariantName')).max(120) });
 
@@ -304,11 +313,14 @@ export function TemplateLayerEditor({
   active,
   onSaved,
   onOpenVariant,
+  onOpenRevision,
   onDraftChange,
   hyperframesRevisionId,
   onOpenFontRepair,
   initialComp,
   templateKey,
+  revisionId,
+  workingCopy,
 }: {
   brandId: string;
   assetId: string;
@@ -319,8 +331,11 @@ export function TemplateLayerEditor({
   active: boolean;
   onSaved: () => Promise<void>;
   onOpenVariant?: (assetId: string) => void | Promise<void>;
+  onOpenRevision?: (revision: TemplateRevision) => void | Promise<unknown>;
   initialComp?: string;
   templateKey?: string | null;
+  revisionId?: string;
+  workingCopy?: TemplateAuthoringWorkingCopy;
   onDraftChange?: LayerDraftChange;
   /** Private composition revision carried in from AI Studio, awaiting a seed-aware editor route. */
   hyperframesRevisionId?: string;
@@ -338,6 +353,26 @@ export function TemplateLayerEditor({
 
   const [history, setHistory] = useState<LayerHistory>(() => createLayerHistory(EMPTY_DRAFT));
   const historyRef = useRef(history);
+  const recordOperationRef = useRef<
+    (action: import('./templateOperationJournal').ForgeDraftAction) => string | null
+  >(() => null);
+  const pendingOperationIds = useRef<string[]>([]);
+  const historyOperationIds = useRef(new WeakMap<LayerDraftSnapshot, string[]>());
+  const appendRecordedCommand = (
+    snapshot: LayerDraftSnapshot,
+    command: TemplateAuthoringCommand,
+    origin?: TemplateOperationOrigin,
+  ) => {
+    const id = recordOperationRef.current({
+      command: 'forge_authoring_command',
+      changes: { command },
+      affectedObjects: 'nodeId' in command ? [command.nodeId] : [],
+      origin: { tool: 'Forge web editor', ...origin },
+    });
+    if (!id) return historyRef.current.present;
+    pendingOperationIds.current.push(id);
+    return appendLayerDraftCommand(snapshot, command);
+  };
   historyRef.current = history;
   const { edits, orders, exposures } = history.present;
   const [pinnedVersionId, setPinnedVersionId] = useState<string | null>(null);
@@ -348,16 +383,40 @@ export function TemplateLayerEditor({
     queryFn: () => fetchTemplateRevisionVariants(brandId, assetId),
     enabled: active && !!effectiveVersionId,
   });
-  const currentVariant = revisionCatalog.data?.find((item) =>
-    item.revisions.some((revision) => pins(revision, assetId, effectiveVersionId)),
+  const revisionSelection = selectTemplateRevision(
+    revisionCatalog.data ?? [],
+    assetId,
+    effectiveVersionId,
+    revisionId,
   );
-  const currentRevision = currentVariant?.revisions.find((revision) =>
-    pins(revision, assetId, effectiveVersionId),
-  );
+  const currentVariant = revisionSelection?.variant;
+  const currentRevision = revisionSelection?.revision;
   const originalVariant = revisionCatalog.data?.find((item) => item.original);
   const originalRevision = originalVariant?.revisions.find(
     (revision) => revision.id === originalVariant.draftHeadRevisionId,
   );
+  // The upload itself, as the Library stores it (a design import's PSD/AI, not its generated AEP);
+  // the golden revision's source is the fallback until the brand's variant catalog loads.
+  const variantCatalog = useQuery({
+    queryKey: forgeQueryKeys.templateVariants(brandId),
+    queryFn: () => fetchTemplateVariants(brandId),
+    enabled: active,
+    staleTime: FORGE_STALE_MS.active,
+  });
+  const catalogEntry = variantCatalog.data?.find((variant) => variant.assetId === assetId);
+  const originalFile: TemplateOriginalFile | null = catalogEntry
+    ? {
+        assetId: catalogEntry.originalAssetId,
+        versionId: catalogEntry.originalVersionId,
+        fileName: catalogEntry.originalFileName,
+      }
+    : originalRevision
+      ? {
+          assetId: originalRevision.sourceAssetId,
+          versionId: originalRevision.sourceVersionId,
+          fileName: originalRevision.source.parse?.filename ?? originalVariant?.name ?? name,
+        }
+      : null;
   const variantChoices = (revisionCatalog.data ?? [])
     .filter((item) => !item.original)
     .flatMap((item) => {
@@ -399,6 +458,7 @@ export function TemplateLayerEditor({
     name: string;
     artifactId: string;
     versionId: string;
+    revisionId?: string;
     published: boolean;
   } | null>(null);
   const [newText, setNewText] = useState('');
@@ -426,7 +486,7 @@ export function TemplateLayerEditor({
     resolver: zodResolver(nameSchema(translateUi), { error: validationErrorMap }),
     defaultValues: { name: `${name} variant` },
   });
-  const sourceKey = `${brandId}:${assetId}:${versionId ?? ''}`;
+  const sourceKey = `${brandId}:${assetId}:${versionId ?? ''}${workingCopy ? `:working-copy:${workingCopy.id}` : ''}`;
   useEffect(() => {
     setLayerValidity({});
     setLayerInputs({});
@@ -434,14 +494,39 @@ export function TemplateLayerEditor({
   const relinkSourceKeyRef = useRef(sourceKey);
   relinkSourceKeyRef.current = sourceKey;
   const authoringScope = useMemo(
-    () => (effectiveVersionId ? { brandId, assetId, baseVersionId: effectiveVersionId } : null),
-    [brandId, assetId, effectiveVersionId],
+    () =>
+      effectiveVersionId
+        ? {
+            brandId,
+            assetId,
+            baseVersionId: effectiveVersionId,
+            ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
+          }
+        : null,
+    [brandId, assetId, effectiveVersionId, workingCopy?.id],
   );
   const sourceKeyRef = useRef(sourceKey);
   const savedRevisionKeyRef = useRef<string | null>(null);
   const pushSnapshot = (snapshot: LayerDraftSnapshot, group: string | null = null) => {
     const wasDirty = isLayerHistoryDirty(historyRef.current);
-    const next = updateLayerHistory(historyRef.current, snapshot, group);
+    const previous = historyRef.current;
+    const operationIds = pendingOperationIds.current.splice(0);
+    if (!operationIds.length && !same(previous.present, snapshot)) {
+      const id = recordOperationRef.current({
+        command: 'forge_snapshot_adopt',
+        evidence: 'unknown',
+        changes: { commands: commandsFromLayerSnapshot(snapshot), qualification: 'snapshot-only' },
+        origin: { tool: 'Forge web editor' },
+      });
+      if (id) operationIds.push(id);
+    }
+    const next = updateLayerHistory(previous, snapshot, group);
+    historyOperationIds.current.set(
+      next.present,
+      group && group === previous.group
+        ? [...(historyOperationIds.current.get(previous.present) ?? []), ...operationIds]
+        : operationIds,
+    );
     historyRef.current = next;
     setHistory(next);
     if (!wasDirty && isLayerHistoryDirty(next)) setPinnedVersionId(versionId);
@@ -453,9 +538,27 @@ export function TemplateLayerEditor({
     setHistory(next);
     setTimeout(() => void flushDraftRef.current(), 0);
   };
-  const moveHistory = (move: (current: LayerHistory) => LayerHistory) => {
+  const moveHistory = (move: (current: LayerHistory) => LayerHistory, shortcut?: string) => {
     const wasDirty = isLayerHistoryDirty(historyRef.current);
-    const next = move(historyRef.current);
+    const previous = historyRef.current;
+    const next = move(previous);
+    if (next === previous) return;
+    const undo = move === undoLayerHistory;
+    const id = recordOperationRef.current({
+      command: undo ? 'forge_undo' : 'forge_redo',
+      changes: {
+        before: commandsFromLayerSnapshot(previous.present),
+        after: commandsFromLayerSnapshot(next.present),
+      },
+      causedBy: (
+        historyOperationIds.current.get(undo ? previous.present : next.present) ?? []
+      ).slice(-99),
+      origin: {
+        tool: 'Forge web editor',
+        ...(shortcut ? { shortcut } : { button: undo ? 'Undo' : 'Redo' }),
+      },
+    });
+    if (!id) return;
     historyRef.current = next;
     setHistory(next);
     setLayerInputs({});
@@ -479,7 +582,23 @@ export function TemplateLayerEditor({
   const updateDraftRef = useRef<
     (commands: ReturnType<typeof commandsFromLayerSnapshot>, immediate?: boolean) => void
   >(() => {});
-  const saveDraft = useCallback(() => flushDraftRef.current(), []);
+  const saveDraft = useCallback(() => {
+    const id = recordOperationRef.current({
+      command: 'forge_private_draft_save_requested',
+      outcome: 'requested',
+      changes: { commands: commandsFromLayerSnapshot(historyRef.current.present) },
+      origin: { tool: 'Forge exit guard', button: 'Save private draft' },
+    });
+    return id ? flushDraftRef.current() : Promise.resolve(false);
+  }, []);
+  const discardByUser = useCallback(() => {
+    const id = recordOperationRef.current({
+      command: 'forge_discard',
+      changes: { before: commandsFromLayerSnapshot(historyRef.current.present), after: [] },
+      origin: { tool: 'Forge exit guard', button: 'Discard' },
+    });
+    if (id) discard();
+  }, [discard]);
   const dirty = isLayerHistoryDirty(history);
   useEffect(() => {
     if (sourceKeyRef.current === sourceKey) return;
@@ -523,6 +642,10 @@ export function TemplateLayerEditor({
   }, [changes]);
 
   const ready = active && !!effectiveVersionId;
+  const [draftSessionOpened, setDraftSessionOpened] = useState(active);
+  useEffect(() => {
+    if (active) setDraftSessionOpened(true);
+  }, [active]);
   const restoreDraft = useCallback(
     (snapshot: LayerDraftSnapshot) => {
       const restored: LayerHistory = {
@@ -557,12 +680,25 @@ export function TemplateLayerEditor({
   }, [authoringCommands]);
   const authoringDraft = useTemplateAuthoringDraft({
     scope: authoringScope,
-    enabled: ready,
+    baseRevisionId: workingCopy?.baseRevisionId,
+    // Keep private saving and the exit guard available after switching inner tabs.
+    enabled: (active || draftSessionOpened) && !!effectiveVersionId,
     commands: authoringCommands,
     onRestore: restoreDraft,
   });
   flushDraftRef.current = authoringDraft.save;
   updateDraftRef.current = authoringDraft.update;
+  recordOperationRef.current = authoringDraft.recordOperation;
+  const retryAuthoringDraft = authoringDraft.retry;
+  const retryDraft = useCallback(() => {
+    const id = recordOperationRef.current({
+      command: 'forge_private_draft_retry_requested',
+      outcome: 'requested',
+      changes: {},
+      origin: { tool: 'Forge editor', button: 'Retry draft save' },
+    });
+    return id ? retryAuthoringDraft() : Promise.resolve(false);
+  }, [retryAuthoringDraft]);
   const agentDraftRef = useRef(authoringDraft);
   agentDraftRef.current = authoringDraft;
   const pushSnapshotRef = useRef(pushSnapshot);
@@ -570,6 +706,7 @@ export function TemplateLayerEditor({
   // The agent edits the SAVED draft: pending edits are flushed first, and a conflicted draft is
   // reconciled by the person before the agent may write.
   const prepareAgentTurn = useCallback(async () => {
+    const context = sourceKeyRef.current;
     const draftState = agentDraftRef.current;
     if (
       !draftState.ready ||
@@ -578,8 +715,12 @@ export function TemplateLayerEditor({
     )
       return null;
     if (!(await draftState.save())) return null;
+    if (sourceKeyRef.current !== context) return null;
+    agentTurnStartRef.current = commandsFromLayerSnapshot(historyRef.current.present);
     return agentDraftRef.current.persistedDraft?.revision ?? 0;
   }, []);
+  // The draft as the agent's turn found it, so the turn's own changes can be named afterwards.
+  const agentTurnStartRef = useRef<TemplateAuthoringCommand[]>([]);
   // Each draft the agent saves becomes one undo step here.
   const adoptAgentDraft = useCallback(async () => {
     const remote = await agentDraftRef.current.adoptAgentDraft();
@@ -608,16 +749,24 @@ export function TemplateLayerEditor({
     !workspaceSeed && currentWorkspaceIdentity?.startsWith('pinned_source:') === true;
   const hasUncompiledLifecycle = authoringCommands.length > 0;
   const baseInventory = useQuery({
-    queryKey: ['forge-layer-inventory', brandId, assetId, effectiveVersionId],
-    queryFn: () => fetchTemplateLayerInventory(brandId, assetId, effectiveVersionId as string),
+    queryKey: ['forge-layer-inventory', brandId, assetId, effectiveVersionId, workingCopy?.id],
+    queryFn: () =>
+      fetchTemplateLayerInventory(brandId, assetId, effectiveVersionId as string, workingCopy?.id),
     enabled: ready && authoringDraft.ready && canQueryPinnedSourceViews,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
   const baseScene = useQuery({
-    queryKey: ['forge-layer-scene', brandId, assetId, effectiveVersionId, compId],
-    queryFn: () => fetchTemplateLayerScene(brandId, assetId, effectiveVersionId as string, compId),
+    queryKey: ['forge-layer-scene', brandId, assetId, effectiveVersionId, compId, workingCopy?.id],
+    queryFn: () =>
+      fetchTemplateLayerScene(
+        brandId,
+        assetId,
+        effectiveVersionId as string,
+        compId,
+        workingCopy?.id,
+      ),
     enabled: ready && authoringDraft.ready && canQueryPinnedSourceViews,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
@@ -627,6 +776,7 @@ export function TemplateLayerEditor({
   const workspacePreview = useQuery({
     queryKey: [
       'forge-authoring-workspace-preview',
+      workingCopy?.id,
       authoringDraft.userId,
       brandId,
       assetId,
@@ -641,7 +791,11 @@ export function TemplateLayerEditor({
       if (!revision) throw new Error('The private workspace draft is not saved yet.');
       return fetchTemplateAuthoringWorkspacePreview(
         assetId,
-        { brandId, baseVersionId: effectiveVersionId as string },
+        {
+          brandId,
+          baseVersionId: effectiveVersionId as string,
+          ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
+        },
         revision,
         compId ?? undefined,
       );
@@ -684,6 +838,64 @@ export function TemplateLayerEditor({
   ]);
   const relinkDocumentRef = useRef(authoringDocument);
   relinkDocumentRef.current = authoringDocument;
+  // What this draft changes against the revision it started from (the Changes list).
+  const draftChanges = useMemo(
+    () =>
+      describeDraftChanges(
+        authoringCommands,
+        [...(authoringDocument?.nodes ?? []), ...(authoringDraft.sourceDocument?.nodes ?? [])],
+        translateUi,
+      ),
+    [authoringCommands, authoringDocument, authoringDraft.sourceDocument, translateUi],
+  );
+  const changeNodesRef = useRef<{ nodeId: string; name: string | null }[]>([]);
+  changeNodesRef.current = [
+    ...(authoringDocument?.nodes ?? []),
+    ...(authoringDraft.sourceDocument?.nodes ?? []),
+  ];
+  const agentLayerNames = useMemo(
+    () =>
+      agentSelection
+        .map((nodeId) => changeNodesRef.current.find((node) => node.nodeId === nodeId)?.name)
+        .filter((name): name is string => !!name),
+    [agentSelection, authoringDocument, authoringDraft.sourceDocument],
+  );
+  // Each finished turn's draft before and after, so "Undo this turn" can put the whole turn back.
+  const agentTurnsRef = useRef(
+    new Map<string, { before: TemplateAuthoringCommand[]; after: TemplateAuthoringCommand[] }>(),
+  );
+  const finishAgentTurn = useCallback(
+    (turnId: string, nodeIds: string[]) => {
+      const before = agentTurnStartRef.current;
+      const after = commandsFromLayerSnapshot(historyRef.current.present);
+      agentTurnsRef.current.set(turnId, { before, after });
+      return describeTurnChanges(before, after, nodeIds, changeNodesRef.current, translateUi);
+    },
+    [translateUi],
+  );
+  const undoAgentTurnRef = useRef<(turnId: string) => boolean>(() => false);
+  undoAgentTurnRef.current = (turnId: string) => {
+    const turn = agentTurnsRef.current.get(turnId);
+    const current = commandsFromLayerSnapshot(historyRef.current.present);
+    // Only while the draft is exactly as the turn left it: later edits are never taken back here.
+    if (!turn || JSON.stringify(current) !== JSON.stringify(turn.after)) return false;
+    const id = recordOperationRef.current({
+      command: 'forge_agent_turn_undo',
+      changes: { before: current, after: turn.before },
+      causedBy: (historyOperationIds.current.get(historyRef.current.present) ?? []).slice(-99),
+      origin: { tool: 'Forge web editor', button: 'Undo this turn' },
+    });
+    if (!id) return false;
+    pendingOperationIds.current.push(id);
+    pushSnapshot(layerSnapshotFromCommands(turn.before));
+    agentTurnsRef.current.delete(turnId);
+    setLayerInputs({});
+    setLayerValidity({});
+    setError(null);
+    setTimeout(() => void flushDraftRef.current(), 0);
+    return true;
+  };
+  const undoAgentTurn = useCallback((turnId: string) => undoAgentTurnRef.current(turnId), []);
   const viewStateKey =
     authoringDraft.userId && authoringScope && currentWorkspaceIdentity
       ? templateAuthoringViewStateKey(
@@ -852,7 +1064,11 @@ export function TemplateLayerEditor({
         : undefined;
     void fetchTemplateAuthoringFontPreview(
       assetId,
-      { brandId, baseVersionId: effectiveVersionId },
+      {
+        brandId,
+        baseVersionId: effectiveVersionId,
+        ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
+      },
       fontChoice,
       seedPins,
     )
@@ -886,7 +1102,15 @@ export function TemplateLayerEditor({
   ]);
 
   const composed = useQuery({
-    queryKey: ['forge-layer-preview', brandId, assetId, effectiveVersionId, compId, settled],
+    queryKey: [
+      'forge-layer-preview',
+      brandId,
+      assetId,
+      effectiveVersionId,
+      compId,
+      settled,
+      workingCopy?.id,
+    ],
     queryFn: async () => ({
       view: await previewTemplateRevision(assetId, {
         brandId,
@@ -1356,6 +1580,13 @@ export function TemplateLayerEditor({
         }
       : undefined;
   const onVariant = lineage?.role === 'variant';
+  const variantRevisionLabel =
+    onVariant && currentVariant && currentRevision
+      ? translateUi('layerEditorVariantRevision', {
+          name: currentVariant.name,
+          number: currentRevision.number,
+        })
+      : undefined;
   const previewing =
     sceneIsFetching || (hasChanges(changes) && (settled !== changes || composed.isFetching));
   const staleSource = authoringDraft.status === 'source-mismatch';
@@ -1394,6 +1625,18 @@ export function TemplateLayerEditor({
     !seedImporting;
   const attachHyperframesSeed = async () => {
     if (!canAttachHyperframesSeed || !hyperframesRevisionId || !effectiveVersionId) return;
+    const requested = recordOperationRef.current({
+      command: 'forge_workspace_seed_import_requested',
+      outcome: 'requested',
+      changes: { hyperframesRevisionId, baseVersionId: effectiveVersionId },
+      origin: {
+        tool: 'Forge editor',
+        button: canBootstrapEmptyDraft
+          ? 'Create private draft and import'
+          : 'Import into this Forge workspace',
+      },
+    });
+    if (!requested) return;
     setSeedImporting(true);
     setSeedImportError(null);
     try {
@@ -1403,6 +1646,7 @@ export function TemplateLayerEditor({
           emptyDraft = await putTemplateAuthoringDraft(assetId, {
             brandId,
             baseVersionId: effectiveVersionId,
+            ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
             expectedRevision: 0,
             commands: [],
           });
@@ -1424,6 +1668,7 @@ export function TemplateLayerEditor({
             existing.scope.brandId !== brandId ||
             existing.scope.assetId !== assetId ||
             existing.scope.baseVersionId !== effectiveVersionId ||
+            existing.scope.workingCopyId !== workingCopy?.id ||
             !expectedChecksum ||
             existing.sourceChecksum !== expectedChecksum
           )
@@ -1438,6 +1683,7 @@ export function TemplateLayerEditor({
           emptyDraft.scope.brandId !== brandId ||
           emptyDraft.scope.assetId !== assetId ||
           emptyDraft.scope.baseVersionId !== effectiveVersionId ||
+          emptyDraft.scope.workingCopyId !== workingCopy?.id ||
           emptyDraft.sourceChecksum !== authoringDraft.sourceDocument?.sourceChecksum
         )
           throw new Error(
@@ -1448,6 +1694,7 @@ export function TemplateLayerEditor({
         brandId,
         assetId,
         baseVersionId: effectiveVersionId,
+        ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
         expectedDraftRevision: emptyDraft.revision,
       });
       if (result.artifact.purpose !== 'workspace_seed')
@@ -1469,7 +1716,14 @@ export function TemplateLayerEditor({
   const authoringLifecycle = useTemplateAuthoringLifecycle({
     active,
     enabled: hasUncompiledLifecycle && !staleSource && !sourceChanged,
-    scope: effectiveVersionId ? { brandId, assetId, baseVersionId: effectiveVersionId } : null,
+    scope: effectiveVersionId
+      ? {
+          brandId,
+          assetId,
+          baseVersionId: effectiveVersionId,
+          ...(workingCopy ? { workingCopyId: workingCopy.id } : {}),
+        }
+      : null,
     revision: authoringDraft.revision,
     syncStatus: authoringDraft.status,
     draftDirty:
@@ -1546,6 +1800,7 @@ export function TemplateLayerEditor({
     target: TemplateEditableLayer,
     change: Partial<TemplateLayerEdit>,
     group: string | null = null,
+    origin?: TemplateOperationOrigin,
   ) => {
     const current = historyRef.current.present;
     const nextEdits = applyLayerChange(current.edits, layers, target, change);
@@ -1562,11 +1817,15 @@ export function TemplateLayerEditor({
         layerId: candidate.layerId,
         ...change,
       };
-      next = appendLayerDraftCommand(next, {
-        type: 'layer.edit',
-        nodeId: `aep:${candidate.compId}:${candidate.layerId}`,
-        edit,
-      });
+      next = appendRecordedCommand(
+        next,
+        {
+          type: 'layer.edit',
+          nodeId: `aep:${candidate.compId}:${candidate.layerId}`,
+          edit,
+        },
+        origin,
+      );
     }
     pushSnapshot(next, group);
   };
@@ -1574,8 +1833,9 @@ export function TemplateLayerEditor({
     target: TemplateEditableLayer,
     change: Partial<TemplateLayerEdit>,
     group: string | null = null,
+    origin?: TemplateOperationOrigin,
   ) => {
-    editLayer(target, change, group);
+    editLayer(target, change, group, origin);
     if (change.visible !== undefined || change.font !== undefined)
       setTimeout(() => void flushDraftRef.current(), 0);
   };
@@ -1594,7 +1854,14 @@ export function TemplateLayerEditor({
           [layerKey(target)]: { ...current[layerKey(target)], [field]: value },
         }))
       }
-      onEdit={(change, group) => editAndPersistGesture(target, change, group ?? null)}
+      onEdit={(change, group, origin) =>
+        editAndPersistGesture(
+          target,
+          change,
+          group ?? null,
+          idPrefix === 'preview' ? { ...origin, tool: 'Forge canvas inspector' } : origin,
+        )
+      }
       onEditCommit={closeHistoryGroup}
       onValidity={(invalid) =>
         setLayerValidity((current) => ({ ...current, [layerKey(target)]: invalid }))
@@ -1638,15 +1905,20 @@ export function TemplateLayerEditor({
     }
     setSelected(nodeId);
   };
-  const reorder = (order: Array<number | string>) => {
+  const reorder = (order: Array<number | string>, origin: TemplateOperationOrigin) => {
     if (selectedAuthoringComposition?.artboardId) {
       const nodeOrder = order.map((id) => (typeof id === 'string' ? id : null));
       if (nodeOrder.some((id) => id === null)) return;
-      recordAuthoringCommand({
-        type: 'composition.order',
-        artboardId: selectedAuthoringComposition.artboardId,
-        nodeIds: nodeOrder as string[],
-      });
+      recordAuthoringCommand(
+        {
+          type: 'composition.order',
+          artboardId: selectedAuthoringComposition.artboardId,
+          nodeIds: nodeOrder as string[],
+        },
+        null,
+        true,
+        origin,
+      );
       return;
     }
     if (shownComp === null) return;
@@ -1669,11 +1941,15 @@ export function TemplateLayerEditor({
       if (same(nodeOrder, sourceOrder)) delete next[shownComp];
       else next[shownComp] = nodeOrder;
       snapshot = { ...snapshot, nodeOrders: next, orders: nextLegacyOrders };
-      snapshot = appendLayerDraftCommand(snapshot, {
-        type: 'composition.order',
-        compId: shownComp,
-        nodeIds: nodeOrder,
-      });
+      snapshot = appendRecordedCommand(
+        snapshot,
+        {
+          type: 'composition.order',
+          compId: shownComp,
+          nodeIds: nodeOrder,
+        },
+        origin,
+      );
     } else {
       const numericOrder = order.map((id) =>
         typeof id === 'number' ? id : Number(id.split(':')[2]),
@@ -1682,11 +1958,15 @@ export function TemplateLayerEditor({
       if (same(numericOrder, fileStack)) delete next[shownComp];
       else next[shownComp] = numericOrder;
       snapshot = { ...snapshot, orders: next };
-      snapshot = appendLayerDraftCommand(snapshot, {
-        type: 'composition.order',
-        compId: shownComp,
-        layerIds: numericOrder,
-      });
+      snapshot = appendRecordedCommand(
+        snapshot,
+        {
+          type: 'composition.order',
+          compId: shownComp,
+          layerIds: numericOrder,
+        },
+        origin,
+      );
     }
     pushSnapshot(snapshot);
     setTimeout(() => void flushDraftRef.current(), 0);
@@ -1695,8 +1975,9 @@ export function TemplateLayerEditor({
     command: import('@continuum/contracts').TemplateAuthoringCommand,
     group: string | null = null,
     immediate = true,
+    origin?: TemplateOperationOrigin,
   ) => {
-    const snapshot = appendLayerDraftCommand(historyRef.current.present, command);
+    const snapshot = appendRecordedCommand(historyRef.current.present, command, origin);
     pushSnapshot(snapshot, group);
     if (immediate) setTimeout(() => void flushDraftRef.current(), 0);
   };
@@ -1705,6 +1986,7 @@ export function TemplateLayerEditor({
     edit: Extract<TemplateAuthoringCommand, { type: 'layer.edit' }>['edit'],
     group: string | null = null,
     immediate = true,
+    origin?: TemplateOperationOrigin,
   ) => {
     if (
       node.kind !== 'group' ||
@@ -1743,18 +2025,24 @@ export function TemplateLayerEditor({
       { type: 'layer.group.transform', nodeId: node.nodeId, transform },
       group,
       immediate,
+      origin,
     );
     return true;
   };
   const createMask = (draft: import('@/components/forge/templateAuthoringMasks').MaskDraft) => {
     if (!selectedNode || !authoringDraft.sourceDocument || staleSource || !authoringDraft.ready)
       return;
-    recordAuthoringCommand({
-      type: 'mask.create',
-      draftMaskId: crypto.randomUUID(),
-      nodeId: selectedNode.nodeId,
-      ...draft,
-    });
+    recordAuthoringCommand(
+      {
+        type: 'mask.create',
+        draftMaskId: crypto.randomUUID(),
+        nodeId: selectedNode.nodeId,
+        ...draft,
+      },
+      null,
+      true,
+      { tool: 'Forge mask creation', button: `Add ${draft.shape} mask` },
+    );
   };
   const maskMutationWriterProof = true;
   const updateAuthoredMask = (
@@ -1766,11 +2054,17 @@ export function TemplateLayerEditor({
     >['patch'],
   ) => {
     if (!maskMutationWriterProof || !authoringDraft.ready || staleSource) return;
-    recordAuthoringCommand({ type: 'mask.update', nodeId, draftMaskId, patch });
+    recordAuthoringCommand({ type: 'mask.update', nodeId, draftMaskId, patch }, null, true, {
+      tool: 'Forge authored masks',
+      button: 'Save',
+    });
   };
   const deleteAuthoredMask = (nodeId: string, draftMaskId: string) => {
     if (!maskMutationWriterProof || !authoringDraft.ready || staleSource) return;
-    recordAuthoringCommand({ type: 'mask.delete', nodeId, draftMaskId });
+    recordAuthoringCommand({ type: 'mask.delete', nodeId, draftMaskId }, null, true, {
+      tool: 'Forge authored masks',
+      button: 'Delete',
+    });
   };
   const createArtboard = () => {
     if (
@@ -1781,15 +2075,20 @@ export function TemplateLayerEditor({
     )
       return;
     const artboardId = crypto.randomUUID();
-    recordAuthoringCommand({
-      type: 'artboard.create',
-      artboardId,
-      name: newArtboardName.trim() || 'New composition',
-      width: Math.round(selectedAuthoringComposition?.width ?? 1080),
-      height: Math.round(selectedAuthoringComposition?.height ?? 1080),
-      frameRate: selectedAuthoringComposition?.frameRate ?? 30,
-      durationSec: selectedAuthoringComposition?.durationSec ?? 15,
-    });
+    recordAuthoringCommand(
+      {
+        type: 'artboard.create',
+        artboardId,
+        name: newArtboardName.trim() || 'New composition',
+        width: Math.round(selectedAuthoringComposition?.width ?? 1080),
+        height: Math.round(selectedAuthoringComposition?.height ?? 1080),
+        frameRate: selectedAuthoringComposition?.frameRate ?? 30,
+        durationSec: selectedAuthoringComposition?.durationSec ?? 15,
+      },
+      null,
+      true,
+      { button: 'Add artboard' },
+    );
     setDraftArtboardId(artboardId);
     setCompId(null);
     setSelected(null);
@@ -1810,12 +2109,17 @@ export function TemplateLayerEditor({
         ? { sourceCompId: selectedAuthoringComposition.compId }
         : null;
     if (!source) return;
-    recordAuthoringCommand({
-      type: 'artboard.duplicate',
-      artboardId,
-      ...source,
-      name: `${selectedAuthoringComposition.name ?? 'Composition'} copy`.slice(0, 180),
-    });
+    recordAuthoringCommand(
+      {
+        type: 'artboard.duplicate',
+        artboardId,
+        ...source,
+        name: `${selectedAuthoringComposition.name ?? 'Composition'} copy`.slice(0, 180),
+      },
+      null,
+      true,
+      { button: 'Duplicate' },
+    );
     setDraftArtboardId(artboardId);
     setCompId(selectedAuthoringComposition.compId ?? selectedAuthoringComposition.sourceCompId);
     setSelected(null);
@@ -1839,7 +2143,9 @@ export function TemplateLayerEditor({
         height === selectedAuthoringComposition.height)
     )
       return;
-    recordAuthoringCommand({ type: 'artboard.resize', ...target, width, height });
+    recordAuthoringCommand({ type: 'artboard.resize', ...target, width, height }, null, true, {
+      button: 'Apply composition size',
+    });
   };
   const editAuthoredNode = (
     node: NonNullable<typeof selectedNode>,
@@ -1849,14 +2155,20 @@ export function TemplateLayerEditor({
     >['edit'],
     group: string | null = null,
     immediate = true,
+    origin?: TemplateOperationOrigin,
   ) => {
     if (node.kind === 'group') {
-      editGeneratedGroup(node, edit, group, immediate);
+      editGeneratedGroup(node, edit, group, immediate, origin);
       return;
     }
     if (node.nodeId.startsWith('draft:')) {
       if ('compId' in edit) return;
-      recordAuthoringCommand({ type: 'layer.edit', nodeId: node.nodeId, edit }, group, immediate);
+      recordAuthoringCommand(
+        { type: 'layer.edit', nodeId: node.nodeId, edit },
+        group,
+        immediate,
+        origin,
+      );
       return;
     }
     const sourceRef = node.sourceRef;
@@ -1866,7 +2178,7 @@ export function TemplateLayerEditor({
         (candidate) =>
           candidate.compId === sourceRef.compId && candidate.layerId === sourceRef.layerId,
       );
-    if (target) editLayer(target, edit);
+    if (target) editLayer(target, edit, group, origin);
   };
   const createText = () => {
     const composition = selectedAuthoringComposition;
@@ -1881,42 +2193,58 @@ export function TemplateLayerEditor({
     )
       return;
     const nodeId = `draft:${crypto.randomUUID()}` as const;
-    recordAuthoringCommand({
-      type: 'text.create',
-      nodeId,
-      ...target,
-      name: 'Text layer',
-      text: newText.trim(),
-      fontRef: authoringFontRef(fontChoice),
-      fontSize: 48,
-      fillColor: [1, 1, 1],
-      position: [
-        Math.round((composition.width ?? 0) / 2),
-        Math.round((composition.height ?? 0) / 2),
-      ],
-    });
+    recordAuthoringCommand(
+      {
+        type: 'text.create',
+        nodeId,
+        ...target,
+        name: 'Text layer',
+        text: newText.trim(),
+        fontRef: authoringFontRef(fontChoice),
+        fontSize: 48,
+        fillColor: [1, 1, 1],
+        position: [
+          Math.round((composition.width ?? 0) / 2),
+          Math.round((composition.height ?? 0) / 2),
+        ],
+      },
+      null,
+      true,
+      { button: 'Add text layer' },
+    );
     setSelected(nodeId);
     setNewText('');
   };
-  const createShape = (shape: 'rectangle' | 'ellipse') => {
+  const createShape = (
+    shape: 'rectangle' | 'ellipse',
+    origin: TemplateOperationOrigin = {
+      tool: 'Forge creation tools',
+      button: shape === 'rectangle' ? 'Rectangle' : 'Ellipse',
+    },
+  ) => {
     const composition = selectedAuthoringComposition;
     const target = composition && authoringCompositionTarget(composition);
     if (!composition || !target || composition.shapeCreationReason) return;
     const nodeId = `draft:${crypto.randomUUID()}` as const;
-    recordAuthoringCommand({
-      type: 'shape.create',
-      nodeId,
-      ...target,
-      shape,
-      name: shape === 'rectangle' ? 'Rectangle' : 'Ellipse',
-      position: [
-        Math.round((composition.width ?? 400) / 2),
-        Math.round((composition.height ?? 300) / 2),
-      ],
-      size: [240, 140],
-      fill: { type: 'solid', color: [0.12, 0.55, 0.7], opacity: 0.24 },
-      stroke: { type: 'solid', color: [0.12, 0.55, 0.7], opacity: 1, width: 2 },
-    });
+    recordAuthoringCommand(
+      {
+        type: 'shape.create',
+        nodeId,
+        ...target,
+        shape,
+        name: shape === 'rectangle' ? 'Rectangle' : 'Ellipse',
+        position: [
+          Math.round((composition.width ?? 400) / 2),
+          Math.round((composition.height ?? 300) / 2),
+        ],
+        size: [240, 140],
+        fill: { type: 'solid', color: [0.12, 0.55, 0.7], opacity: 0.24 },
+        stroke: { type: 'solid', color: [0.12, 0.55, 0.7], opacity: 1, width: 2 },
+      },
+      null,
+      true,
+      origin,
+    );
     setSelected(nodeId);
   };
   const createArtwork = async (asset: MediaAsset) => {
@@ -1969,15 +2297,20 @@ export function TemplateLayerEditor({
         ...current,
         [templateArtworkPreviewKey(assetRef)]: url,
       }));
-      recordAuthoringCommand({
-        type: 'artwork.create',
-        nodeId,
-        ...target,
-        name: (asset.title ?? asset.fileName).slice(0, 200),
-        position: [Math.round(composition.width / 2), Math.round(composition.height / 2)],
-        size,
-        assetRef,
-      });
+      recordAuthoringCommand(
+        {
+          type: 'artwork.create',
+          nodeId,
+          ...target,
+          name: (asset.title ?? asset.fileName).slice(0, 200),
+          position: [Math.round(composition.width / 2), Math.round(composition.height / 2)],
+          size,
+          assetRef,
+        },
+        null,
+        true,
+        { tool: 'Forge Library picker', button: 'Add image' },
+      );
       setSelected(nodeId);
       setArtworkMessage('Image added from its pinned Library version.');
     } catch (reason) {
@@ -2070,7 +2403,10 @@ export function TemplateLayerEditor({
           `Choose an image with the exact ${dependency.width} × ${dependency.height} dimensions required by this package dependency.`,
         );
       if (!requestStillTargetsCurrentSource()) return;
-      recordAuthoringCommand({ type: 'dependency.relink', footageItemId, assetRef });
+      recordAuthoringCommand({ type: 'dependency.relink', footageItemId, assetRef }, null, true, {
+        tool: 'Forge Library picker',
+        button: 'Relink dependency',
+      });
       if (attempt === artworkRelinkAttemptRef.current) {
         setArtworkRetryFootageItemId(null);
         setArtworkMessage(
@@ -2098,20 +2434,34 @@ export function TemplateLayerEditor({
     }
     void createArtwork(asset);
   };
-  const duplicateSelected = () => {
+  const duplicateSelected = (
+    origin: TemplateOperationOrigin = { tool: 'Forge layer tools', button: 'Duplicate' },
+  ) => {
     if (!selectedNode || selectedNode.duplicateReason) return;
     const nodeId = `draft:${crypto.randomUUID()}` as const;
-    recordAuthoringCommand({
-      type: 'layer.duplicate',
-      nodeId,
-      sourceNodeId: selectedNode.nodeId,
-      name: `${selectedNode.name ?? selectedNode.textContent ?? 'Layer'} copy`,
-    });
+    recordAuthoringCommand(
+      {
+        type: 'layer.duplicate',
+        nodeId,
+        sourceNodeId: selectedNode.nodeId,
+        name: `${selectedNode.name ?? selectedNode.textContent ?? 'Layer'} copy`,
+      },
+      null,
+      true,
+      origin,
+    );
     setSelected(nodeId);
   };
-  const deleteSelected = () => {
+  const deleteSelected = (
+    origin: TemplateOperationOrigin = { tool: 'Forge layer tools', button: 'Delete' },
+  ) => {
     if (!selectedNode || selectedNode.deleteReason) return;
-    recordAuthoringCommand({ type: 'layer.delete', nodeId: selectedNode.nodeId });
+    recordAuthoringCommand(
+      { type: 'layer.delete', nodeId: selectedNode.nodeId },
+      null,
+      true,
+      origin,
+    );
     const remaining = baseNodeIds.filter((id) => id !== selectedNode.nodeId);
     setSelected(remaining[0] ?? null);
   };
@@ -2120,13 +2470,18 @@ export function TemplateLayerEditor({
       selectedAuthoringComposition && authoringCompositionTarget(selectedAuthoringComposition);
     if (!groupSelectionReady || !target) return;
     const nodeId = `draft:${crypto.randomUUID()}` as const;
-    recordAuthoringCommand({
-      type: 'layer.group',
-      nodeId,
-      ...target,
-      name: 'Group',
-      memberNodeIds: [...groupSelectionIds],
-    });
+    recordAuthoringCommand(
+      {
+        type: 'layer.group',
+        nodeId,
+        ...target,
+        name: 'Group',
+        memberNodeIds: [...groupSelectionIds],
+      },
+      null,
+      true,
+      { button: 'Group' },
+    );
     setGroupSelectionIds([]);
     setSelected(nodeId);
   };
@@ -2142,11 +2497,40 @@ export function TemplateLayerEditor({
         ? templateAuthoringSourceGroupMemberIds(authoringDocument, selectedNode.nodeId)
         : null);
     if (!memberNodeIds?.length) return;
-    recordAuthoringCommand({ type: 'layer.ungroup', nodeId: selectedNode.nodeId });
+    recordAuthoringCommand({ type: 'layer.ungroup', nodeId: selectedNode.nodeId }, null, true, {
+      button: 'Ungroup',
+    });
     setSelected(memberNodeIds[0] ?? null);
   };
   const reset = () => {
+    const id = recordOperationRef.current({
+      command: 'forge_clear',
+      changes: { before: commandsFromLayerSnapshot(historyRef.current.present), after: [] },
+      causedBy: (historyOperationIds.current.get(historyRef.current.present) ?? []).slice(-99),
+      origin: { tool: 'Forge web editor', button: 'Reset edits' },
+    });
+    if (!id) return;
+    pendingOperationIds.current.push(id);
     pushSnapshot(EMPTY_DRAFT);
+    setLayerInputs({});
+    setLayerValidity({});
+    setError(null);
+    setTimeout(() => void flushDraftRef.current(), 0);
+  };
+  // Drops one layer's own edits and keeps every other change; Undo brings them back.
+  const undoLayerChanges = (nodeId: string) => {
+    const before = commandsFromLayerSnapshot(historyRef.current.present);
+    const after = withoutLayerChanges(before, nodeId);
+    if (after.length === before.length) return;
+    const id = recordOperationRef.current({
+      command: 'forge_revert_layer',
+      changes: { before, after },
+      causedBy: (historyOperationIds.current.get(historyRef.current.present) ?? []).slice(-99),
+      origin: { tool: 'Forge web editor', button: 'Undo layer changes' },
+    });
+    if (!id) return;
+    pendingOperationIds.current.push(id);
+    pushSnapshot(layerSnapshotFromCommands(after));
     setLayerInputs({});
     setLayerValidity({});
     setError(null);
@@ -2181,10 +2565,21 @@ export function TemplateLayerEditor({
       let committed: Awaited<ReturnType<typeof authoringLifecycle.reviewAndCommit>>;
       try {
         committed = await authoringLifecycle.reviewAndCommit({
+          origin: {
+            tool: 'Forge editor',
+            button:
+              saveTo === 'this_variant'
+                ? 'Review and publish revision'
+                : onVariant
+                  ? 'Review and publish new variant'
+                  : 'Review and publish as new variant',
+          },
           saveTo,
           parentRevisionId: currentRevision.id,
           expectedHeadRevisionId:
-            saveTo === 'new_variant' ? currentRevision.id : currentVariant.draftHeadRevisionId,
+            saveTo === 'new_variant'
+              ? currentRevision.id
+              : (workingCopy?.baseRevisionId ?? currentVariant.draftHeadRevisionId),
           ...(saveTo === 'this_variant' ? { variantId: currentVariant.variantId } : {}),
           ...(variantName ? { name: variantName } : {}),
         });
@@ -2211,6 +2606,7 @@ export function TemplateLayerEditor({
         name: variantName ?? name,
         artifactId: committed!.artifactId,
         versionId: result.versionId,
+        revisionId: result.revisionId,
         published: committed!.state === 'committed',
       });
       try {
@@ -2221,7 +2617,16 @@ export function TemplateLayerEditor({
       const stillDirty =
         sourceKeyRef.current.startsWith(`${brandId}:${assetId}:`) &&
         isLayerHistoryDirty(historyRef.current);
-      if (saveTo === 'new_variant' && openAfterSave && !stillDirty) onOpenVariant?.(result.assetId);
+      if (openAfterSave && !stillDirty && sourceKeyRef.current === identity && onOpenRevision) {
+        try {
+          await onOpenRevision(
+            await fetchExactTemplateRevision(brandId, result.assetId, result.revisionId),
+          );
+        } catch {
+          setError(translateUi('layerEditorReopenRevisionFailed'));
+        }
+      } else if (saveTo === 'new_variant' && openAfterSave && !stillDirty)
+        onOpenVariant?.(result.assetId);
       if (stillDirty) setError(translateUi('the_reviewed_version_was_saved_your_85e5045e'));
       setSaving(false);
       return !stillDirty;
@@ -2229,13 +2634,15 @@ export function TemplateLayerEditor({
     return false;
   };
   const draftState: LayerDraftState = {
+    contextId: sourceKey,
     dirty: authoringDraft.dirty,
     busy: !authoringDraft.ready || authoringDraft.status === 'saving',
     saveLabel: 'Save private draft',
     save: saveDraft,
-    discard,
+    park: () => authoringDraft.park(commandsFromLayerSnapshot(historyRef.current.present)),
+    discard: discardByUser,
     status: authoringDraft.status,
-    retry: authoringDraft.retry,
+    retry: retryDraft,
   };
   const onDraftChangeRef = useRef(onDraftChange);
   onDraftChangeRef.current = onDraftChange;
@@ -2249,6 +2656,7 @@ export function TemplateLayerEditor({
     draftState.save,
     draftState.discard,
     draftState.retry,
+    workingCopy?.id,
   ]);
   useEffect(() => () => onDraftChangeRef.current?.(null), []);
   useEffect(() => {
@@ -2264,10 +2672,13 @@ export function TemplateLayerEditor({
         return;
       if (event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        moveHistory(event.shiftKey ? redoLayerHistory : undoLayerHistory);
+        moveHistory(
+          event.shiftKey ? redoLayerHistory : undoLayerHistory,
+          `${event.metaKey ? 'Meta' : 'Control'}+${event.shiftKey ? 'Shift+' : ''}Z`,
+        );
       } else if (event.key.toLowerCase() === 'y') {
         event.preventDefault();
-        moveHistory(redoLayerHistory);
+        moveHistory(redoLayerHistory, `${event.metaKey ? 'Meta' : 'Control'}+Y`);
       } else if (event.key.toLowerCase() === 'd' && selectedNode && !selectedNode.duplicateReason) {
         event.preventDefault();
         duplicateSelected();
@@ -2310,13 +2721,16 @@ export function TemplateLayerEditor({
             ) : null}
             {lineage?.role === 'golden' ? (
               <Pill variant="warning">
-                <Lock className="size-3" aria-hidden /> {translateUi('golden_source_db333f6d')}
+                <Lock className="size-3" aria-hidden /> {translateUi('original_88d759ea')}
               </Pill>
             ) : null}
             {onVariant ? (
               <Pill variant="violet">
                 <GitFork className="size-3" aria-hidden /> {translateUi('variant_3f19fe84')}
               </Pill>
+            ) : null}
+            {variantRevisionLabel ? (
+              <span className="text-xs font-medium">{variantRevisionLabel}</span>
             ) : null}
             {onVariant && lineage?.parent ? (
               <Button
@@ -2333,28 +2747,29 @@ export function TemplateLayerEditor({
             {lineage ? (
               <p className="text-xs text-muted-foreground">
                 {onVariant
-                  ? translateUi('save_writes_this_variant_s_next_rev_17c4186a')
-                  : translateUi('your_original_upload_stays_intact_p_31f2fa01')}
+                  ? translateUi('layerEditorVariantPublishNote')
+                  : translateUi('layerEditorOriginalPublishNote')}
               </p>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {shownScene ? (
               <span
                 role="status"
-                className="flex items-center gap-1 text-2xs text-muted-foreground"
+                className="flex items-center gap-1 whitespace-nowrap text-2xs text-muted-foreground"
               >
                 {previewing ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
                 {previewLabel}
               </span>
             ) : null}
             {authoringDraft.status !== 'saved' || authoringDraft.revision > 0 ? (
-              <span role="status" aria-live="polite" className="text-2xs text-muted-foreground">
+              <span
+                role="status"
+                aria-live="polite"
+                className="whitespace-nowrap text-2xs text-muted-foreground"
+              >
                 {authoringDraft.status === 'loading'
                   ? translateUi('loading_private_draft_cebce351')
-                  : null}
-                {authoringDraft.status === 'saving'
-                  ? translateUi('saving_private_draft_64568f37')
                   : null}
                 {authoringDraft.status === 'saved'
                   ? authoringDraft.revision
@@ -2377,11 +2792,20 @@ export function TemplateLayerEditor({
             {authoringDraft.status === 'error' ||
             authoringDraft.status === 'unsaved' ||
             authoringDraft.error ? (
-              <Button size="xs" variant="outline" onClick={() => void authoringDraft.retry()}>
-                {' '}
+              <Button size="xs" variant="outline" onClick={() => void retryDraft()}>
                 {translateUi('retry_draft_save_ed1f81a2')}
               </Button>
             ) : null}
+            <TemplateDownloadButtons
+              brandId={brandId}
+              templateName={name}
+              original={originalFile}
+              edited={authoringLifecycle.artifact}
+              hasEdits={authoringCommands.length > 0}
+              paused={
+                authoringLifecycle.state === 'needs-input' || authoringLifecycle.state === 'failed'
+              }
+            />
             <Button
               size="sm"
               variant={agentOpen ? 'secondary' : 'ghost'}
@@ -2411,12 +2835,64 @@ export function TemplateLayerEditor({
             >
               <Redo2 aria-hidden />
             </Button>
-            <Button size="sm" variant="ghost" disabled={saving || !dirty} onClick={reset}>
-              <RotateCcw data-icon="inline-start" aria-hidden /> {translateUi(
-                'reset_daee7606',
-              )}{' '}
-            </Button>
+            <DraftChangesButton
+              changes={draftChanges}
+              baseLabel={variantRevisionLabel}
+              disabled={saving || agentRunning}
+              onUndo={undoLayerChanges}
+            />
+            <DiscardEditsButton
+              disabled={saving || (!dirty && authoringCommands.length === 0)}
+              onDiscard={reset}
+            />
           </div>
+          {/* The edit's stage and its one next step, where it is seen without scrolling. */}
+          {hasUncompiledLifecycle ? (
+            <div className="flex min-w-0 basis-full items-center justify-between gap-2 border-t border-border/60 pt-2">
+              <div className="min-w-0" role="status" aria-live="polite">
+                <p className="text-xs font-medium text-foreground">
+                  {preparationSummary.label}
+                  {authoringLifecycle.artifact ? (
+                    <span className="font-normal text-muted-foreground">
+                      {' '}
+                      {translateUi('revision_c281c642')} {authoringLifecycle.artifact.draftRevision}
+                    </span>
+                  ) : null}
+                </p>
+                <p className="text-pretty text-xs text-muted-foreground">
+                  {preparationSummary.detail}
+                </p>
+              </div>
+              {preparationSummary.action === 'fonts' && onOpenFontRepair ? (
+                <Button size="xs" variant="outline" onClick={onOpenFontRepair}>
+                  {translateUi('resolve_fonts_1272847e')}
+                </Button>
+              ) : preparationSummary.action === 'save' && authoringDraft.status === 'error' ? (
+                <Button size="xs" variant="outline" onClick={() => void retryDraft()}>
+                  {translateUi('retry_draft_save_ed1f81a2')}
+                </Button>
+              ) : preparationSummary.action === 'checks' ? (
+                <Button size="xs" variant="outline" onClick={showRepair}>
+                  {preparationSummary.label.includes('Artwork')
+                    ? translateUi('relink_artwork_82ae8da6')
+                    : preparationSummary.label.includes('format')
+                      ? translateUi('review_format_checks_0b5b9ae0')
+                      : translateUi('review_checks_549fc190')}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="shrink-0"
+                onClick={() => setPreparationDetailsOpen((open) => !open)}
+              >
+                {preparationDetailsOpen
+                  ? translateUi('hide_preparation_details_4359e51a')
+                  : translateUi('show_preparation_details_bc5cbaf7')}
+              </Button>
+            </div>
+          ) : null}
         </header>
 
         {workspaceSeed ? (
@@ -2533,7 +3009,18 @@ export function TemplateLayerEditor({
               size="xs"
               variant="outline"
               className="mt-2"
-              onClick={() => void authoringDraft.adoptServerDraft()}
+              onClick={() => {
+                const id = recordOperationRef.current({
+                  command: 'forge_server_draft_adopt_requested',
+                  outcome: 'requested',
+                  changes: { revision: authoringDraft.serverDraft?.revision },
+                  origin: {
+                    tool: 'Forge draft recovery',
+                    button: 'Use server draft · keep local recovery',
+                  },
+                });
+                if (id) void authoringDraft.adoptServerDraft();
+              }}
             >
               {' '}
               {translateUi('use_server_draft_keep_local_recover_4e8f4ca2')}
@@ -2628,7 +3115,9 @@ export function TemplateLayerEditor({
                         recovery.workspaceIdentity ??
                         templateAuthoringWorkspaceIdentity(undefined, recovery.sourceChecksum);
                       const matchesWorkspace =
-                        !!currentWorkspaceIdentity && recoveryIdentity === currentWorkspaceIdentity;
+                        !!currentWorkspaceIdentity &&
+                        recoveryIdentity === currentWorkspaceIdentity &&
+                        recovery.scope.workingCopyId === authoringScope?.workingCopyId;
                       return (
                         <Button
                           size="xs"
@@ -2637,7 +3126,15 @@ export function TemplateLayerEditor({
                             !!authoringDraft.serverDraft?.requiresReconciliation ||
                             !matchesWorkspace
                           }
-                          onClick={() => void authoringDraft.restoreRecovery(recovery.id)}
+                          onClick={() => {
+                            const id = recordOperationRef.current({
+                              command: 'forge_recovery_restore_requested',
+                              outcome: 'requested',
+                              changes: { recoveryId: recovery.id, revision: recovery.revision },
+                              origin: { tool: 'Forge draft recovery', button: 'Restore this copy' },
+                            });
+                            if (id) void authoringDraft.restoreRecovery(recovery.id);
+                          }}
                         >
                           {authoringDraft.serverDraft?.requiresReconciliation
                             ? translateUi('restore_unavailable_for_changed_sou_9b3811cb')
@@ -2765,7 +3262,12 @@ export function TemplateLayerEditor({
                         !selectedAuthoringComposition ||
                         !!selectedAuthoringComposition.shapeCreationReason
                       }
-                      onClick={() => createShape('rectangle')}
+                      onClick={() =>
+                        createShape('rectangle', {
+                          tool: 'Forge toolbar',
+                          button: 'Add rectangle layer',
+                        })
+                      }
                     >
                       <RectangleHorizontal aria-hidden />
                     </Button>
@@ -2780,7 +3282,12 @@ export function TemplateLayerEditor({
                         !selectedAuthoringComposition ||
                         !!selectedAuthoringComposition.shapeCreationReason
                       }
-                      onClick={() => createShape('ellipse')}
+                      onClick={() =>
+                        createShape('ellipse', {
+                          tool: 'Forge toolbar',
+                          button: 'Add ellipse layer',
+                        })
+                      }
                     >
                       <Circle aria-hidden />
                     </Button>
@@ -3125,7 +3632,7 @@ export function TemplateLayerEditor({
                       className="flex-1"
                       disabled={busy || staleSource || !!selectedNode.duplicateReason}
                       title={selectedNode.duplicateReason ?? undefined}
-                      onClick={duplicateSelected}
+                      onClick={() => duplicateSelected()}
                     >
                       <Copy aria-hidden /> {translateUi('duplicate_02cdaabf')}
                     </Button>
@@ -3135,7 +3642,7 @@ export function TemplateLayerEditor({
                       className="flex-1"
                       disabled={busy || staleSource || !!selectedNode.deleteReason}
                       title={selectedNode.deleteReason ?? undefined}
-                      onClick={deleteSelected}
+                      onClick={() => deleteSelected()}
                     >
                       <Trash2 aria-hidden /> {translateUi('delete_e2d0a549')}
                     </Button>
@@ -3183,25 +3690,35 @@ export function TemplateLayerEditor({
                         ? undefined
                         : reorder
                     }
-                    onToggleVisible={(id) => {
+                    onToggleVisible={(id, origin) => {
                       const node = authoringNodes.get(String(id));
                       const target = node?.sourceRef
                         ? byNodeId.get(`aep:${node.sourceRef.compId}:${node.sourceRef.layerId}`)
                         : byNodeId.get(String(id));
                       if (target) {
-                        editLayer(target, {
-                          visible: !(edits[layerKey(target)]?.visible ?? target.visible),
-                        });
+                        editLayer(
+                          target,
+                          {
+                            visible: !(edits[layerKey(target)]?.visible ?? target.visible),
+                          },
+                          null,
+                          origin,
+                        );
                       } else if (
                         node?.nodeId.startsWith('draft:') &&
                         node.capabilities.visibility &&
                         !node.visibilityReason
                       ) {
-                        recordAuthoringCommand({
-                          type: 'layer.edit',
-                          nodeId: node.nodeId,
-                          edit: { visible: !node.visible },
-                        });
+                        recordAuthoringCommand(
+                          {
+                            type: 'layer.edit',
+                            nodeId: node.nodeId,
+                            edit: { visible: !node.visible },
+                          },
+                          null,
+                          true,
+                          origin,
+                        );
                       }
                     }}
                   />
@@ -3321,6 +3838,10 @@ export function TemplateLayerEditor({
                               { text },
                               `text:${selectedNode.nodeId}`,
                               false,
+                              {
+                                tool: 'Forge canvas',
+                                control: 'Inline text',
+                              },
                             );
                         }}
                         onTextCommit={closeHistoryGroup}
@@ -3345,7 +3866,7 @@ export function TemplateLayerEditor({
                         removedSourceNodeIds={removedSourceNodeIds}
                         selectedNodeId={selectedId}
                         onSelectNode={selectLayer}
-                        onAuthoredGestureCommit={(nodeId, edit) => {
+                        onAuthoredGestureCommit={(nodeId, edit, origin) => {
                           const node = authoringNodes.get(nodeId);
                           if (
                             !node?.capabilities.transform ||
@@ -3354,10 +3875,15 @@ export function TemplateLayerEditor({
                           )
                             return;
                           if (node.kind === 'group') {
-                            editGeneratedGroup(node, edit);
+                            editGeneratedGroup(node, edit, null, true, origin);
                             return;
                           }
-                          recordAuthoringCommand({ type: 'layer.edit', nodeId, edit });
+                          recordAuthoringCommand(
+                            { type: 'layer.edit', nodeId, edit },
+                            null,
+                            true,
+                            origin,
+                          );
                         }}
                         onDuplicateNode={
                           selectedNode && !selectedNode.duplicateReason && !staleSource
@@ -3379,7 +3905,7 @@ export function TemplateLayerEditor({
                         fonts={fonts.data ?? []}
                         disabled={staleSource}
                         onSelect={selectLayer}
-                        onGestureCommit={({ edits: gestureEdits, selectionIds, group }) => {
+                        onGestureCommit={({ edits: gestureEdits, selectionIds, group, origin }) => {
                           let snapshot = historyRef.current.present;
                           for (const gestureEdit of gestureEdits) {
                             const target = layers.find(
@@ -3395,13 +3921,14 @@ export function TemplateLayerEditor({
                               target,
                               change,
                             );
-                            snapshot = appendLayerDraftCommand(
+                            snapshot = appendRecordedCommand(
                               { ...snapshot, edits: nextEdits },
                               {
                                 type: 'layer.edit',
                                 nodeId: `aep:${target.compId}:${target.layerId}`,
                                 edit: gestureEdit,
                               },
+                              origin,
                             );
                           }
                           pushSnapshot(snapshot, group);
@@ -3411,9 +3938,9 @@ export function TemplateLayerEditor({
                           if (firstSelected !== undefined) selectLayer(firstSelected);
                           setTimeout(() => void flushDraftRef.current(), 0);
                         }}
-                        onEdit={(target, change, group, end) => {
+                        onEdit={(target, change, group, end, origin) => {
                           if (Object.keys(change).length > 0)
-                            editAndPersistGesture(target, change, group ?? null);
+                            editAndPersistGesture(target, change, group ?? null, origin);
                           if (end) closeHistoryGroup();
                         }}
                       />
@@ -3463,7 +3990,9 @@ export function TemplateLayerEditor({
                       groupMotionVerified={
                         generatedGroupMotionReadbackVerified || verifiedSourceGroupMotion
                       }
-                      onCommand={recordAuthoringCommand}
+                      onCommand={(command, origin) =>
+                        recordAuthoringCommand(command, null, true, origin)
+                      }
                     />
                   </div>
                 </ResizablePanel>
@@ -3618,6 +4147,7 @@ export function TemplateLayerEditor({
                             { text: event.target.value },
                             `text:${selectedNode.nodeId}`,
                             false,
+                            { tool: 'Forge inspector', control: 'Layer text content' },
                           )
                         }
                         onBlur={closeHistoryGroup}
@@ -3701,6 +4231,7 @@ export function TemplateLayerEditor({
                               { text: event.target.value },
                               `text:${selectedNode.nodeId}`,
                               false,
+                              { tool: 'Forge inspector', control: 'Draft text content' },
                             )
                           }
                           onBlur={closeHistoryGroup}
@@ -3741,6 +4272,7 @@ export function TemplateLayerEditor({
                               },
                               `number:${selectedNode.nodeId}:position:${axis}`,
                               false,
+                              { tool: 'Forge inspector', control: `${axis} position` },
                             )
                           }
                           onCommit={closeHistoryGroup}
@@ -3772,6 +4304,7 @@ export function TemplateLayerEditor({
                                 { rotation: value },
                                 `number:${selectedNode.nodeId}:rotation`,
                                 false,
+                                { tool: 'Forge inspector', control: 'Draft rotation' },
                               )
                             }
                             onCommit={closeHistoryGroup}
@@ -3794,6 +4327,7 @@ export function TemplateLayerEditor({
                                 { opacity: value },
                                 `number:${selectedNode.nodeId}:opacity`,
                                 false,
+                                { tool: 'Forge inspector', control: 'Draft opacity' },
                               )
                             }
                             onCommit={closeHistoryGroup}
@@ -3824,6 +4358,7 @@ export function TemplateLayerEditor({
                                   },
                                   `number:${selectedNode.nodeId}:scale:${axis}`,
                                   false,
+                                  { tool: 'Forge inspector', control: `Draft scale ${axis}` },
                                 )
                               }
                               onCommit={closeHistoryGroup}
@@ -3860,6 +4395,7 @@ export function TemplateLayerEditor({
                                 { rotation: value },
                                 `number:${selectedNode.nodeId}:rotation`,
                                 false,
+                                { tool: 'Forge inspector', control: 'Group rotation' },
                               )
                             }
                             onCommit={closeHistoryGroup}
@@ -3892,6 +4428,7 @@ export function TemplateLayerEditor({
                                   },
                                   `number:${selectedNode.nodeId}:scale:${axis}`,
                                   false,
+                                  { tool: 'Forge inspector', control: `Group scale ${axis}` },
                                 )
                               }
                               onCommit={closeHistoryGroup}
@@ -3943,7 +4480,10 @@ export function TemplateLayerEditor({
                         onChange={(event) => {
                           const value = Number(event.target.value);
                           if (Number.isFinite(value))
-                            editAuthoredNode(selectedNode, { fontSize: value });
+                            editAuthoredNode(selectedNode, { fontSize: value }, null, true, {
+                              tool: 'Forge inspector',
+                              control: 'Draft text size',
+                            });
                         }}
                       />
                     </label>
@@ -4015,11 +4555,15 @@ export function TemplateLayerEditor({
                           if (exposed === (field.exposed ?? true)) delete next[field.key];
                           else next[field.key] = exposed;
                           let snapshot = { ...historyRef.current.present, exposures: next };
-                          snapshot = appendLayerDraftCommand(snapshot, {
-                            type: 'exposure.set',
-                            slotKey: field.key,
-                            exposed,
-                          });
+                          snapshot = appendRecordedCommand(
+                            snapshot,
+                            {
+                              type: 'exposure.set',
+                              slotKey: field.key,
+                              exposed,
+                            },
+                            { tool: 'Forge exposed fields', control: 'Field exposure' },
+                          );
                           pushSnapshot(snapshot);
                           setTimeout(() => void flushDraftRef.current(), 0);
                         }}
@@ -4047,13 +4591,20 @@ export function TemplateLayerEditor({
                   aria-label={translateUi('template_agent_74ff2573')}
                 >
                   <ForgeAgentPanel
+                    key={`${sourceKey}:agent`}
                     assetId={assetId}
                     brandId={brandId}
                     baseVersionId={effectiveVersionId}
+                    workingCopyId={workingCopy?.id}
                     compId={compId ?? inventoryData?.compId ?? undefined}
                     selectedNodeIds={agentSelection}
+                    selectedLayerNames={agentLayerNames}
+                    finishTurn={finishAgentTurn}
+                    undoTurn={undoAgentTurn}
                     prepare={prepareAgentTurn}
-                    onDraft={adoptAgentDraft}
+                    onDraft={async () => {
+                      if (sourceKeyRef.current === sourceKey) await adoptAgentDraft();
+                    }}
                     onRunningChange={setAgentRunning}
                   />
                 </aside>
@@ -4063,56 +4614,6 @@ export function TemplateLayerEditor({
         </ResizablePanelGroup>
 
         <footer className="flex flex-col gap-2 border-t border-border px-3 py-2">
-          {hasUncompiledLifecycle ? (
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <div className="min-w-0" role="status" aria-live="polite">
-                <p className="text-xs font-medium text-foreground">
-                  {preparationSummary.label}
-                  {authoringLifecycle.artifact ? (
-                    <span className="font-normal text-muted-foreground">
-                      {' '}
-                      {translateUi('revision_c281c642')} {authoringLifecycle.artifact.draftRevision}
-                    </span>
-                  ) : null}
-                </p>
-                <p
-                  className="truncate text-xs text-muted-foreground"
-                  title={preparationSummary.detail}
-                >
-                  {preparationSummary.detail}
-                </p>
-              </div>
-              {preparationSummary.action === 'fonts' && onOpenFontRepair ? (
-                <Button size="xs" variant="outline" onClick={onOpenFontRepair}>
-                  {translateUi('resolve_fonts_1272847e')}
-                </Button>
-              ) : preparationSummary.action === 'save' && authoringDraft.status === 'error' ? (
-                <Button size="xs" variant="outline" onClick={() => void authoringDraft.retry()}>
-                  {' '}
-                  {translateUi('retry_draft_save_ed1f81a2')}
-                </Button>
-              ) : preparationSummary.action === 'checks' ? (
-                <Button size="xs" variant="outline" onClick={showRepair}>
-                  {preparationSummary.label.includes('Artwork')
-                    ? translateUi('relink_artwork_82ae8da6')
-                    : preparationSummary.label.includes('format')
-                      ? translateUi('review_format_checks_0b5b9ae0')
-                      : translateUi('review_checks_549fc190')}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="shrink-0"
-                onClick={() => setPreparationDetailsOpen((open) => !open)}
-              >
-                {preparationDetailsOpen
-                  ? translateUi('hide_preparation_details_4359e51a')
-                  : translateUi('show_preparation_details_bc5cbaf7')}
-              </Button>
-            </div>
-          ) : null}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -4165,7 +4666,7 @@ export function TemplateLayerEditor({
               ) : null}
               {onVariant
                 ? translateUi('review_and_publish_new_variant_88a645d3')
-                : translateUi('review_and_publish_variant_6e1ebfbb')}
+                : translateUi('reviewAndPublishAsNewVariant')}
             </Button>
           </form>
           {savedVariant ? (
@@ -4181,7 +4682,15 @@ export function TemplateLayerEditor({
                 onClick={async () => {
                   try {
                     await onSaved();
-                    onOpenVariant?.(savedVariant.assetId);
+                    if (onOpenRevision && savedVariant.revisionId)
+                      await onOpenRevision(
+                        await fetchExactTemplateRevision(
+                          brandId,
+                          savedVariant.assetId,
+                          savedVariant.revisionId,
+                        ),
+                      );
+                    else onOpenVariant?.(savedVariant.assetId);
                   } catch {
                     setError(translateUi('variant_saved_the_template_list_cou_7c9618c9'));
                   }
@@ -4230,13 +4739,16 @@ export function TemplateLayerEditor({
           assetId={assetId}
           revisionId={currentRevision.id}
           expectedHeadRevisionId={
-            currentVariant.original ? currentRevision.id : currentVariant.draftHeadRevisionId
+            currentVariant.original
+              ? currentRevision.id
+              : (workingCopy?.baseRevisionId ?? currentVariant.draftHeadRevisionId)
           }
           variantId={currentVariant.original ? undefined : currentVariant.variantId}
           onSaved={async (saved) => {
             await onSaved();
             await revisionCatalog.refetch();
-            await onOpenVariant?.(saved.sourceAssetId);
+            if (onOpenRevision) await onOpenRevision(saved);
+            else await onOpenVariant?.(saved.sourceAssetId);
           }}
         />
       ) : null}

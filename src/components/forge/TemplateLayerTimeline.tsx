@@ -1,6 +1,10 @@
 'use client';
 
-import type { TemplateAuthoringCommand, TemplateAuthoringNode } from '@continuum/contracts';
+import type {
+  TemplateAuthoringCommand,
+  TemplateAuthoringNode,
+  TemplateOperationOrigin,
+} from '@continuum/contracts';
 import { ChevronDown, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import {
@@ -109,7 +113,7 @@ export function TemplateLayerTimeline({
   playheadSec: number;
   onPlayheadChange: (seconds: number) => void;
   disabled: boolean;
-  onCommand: (command: TemplateAuthoringCommand) => void;
+  onCommand: (command: TemplateAuthoringCommand, origin: TemplateOperationOrigin) => void;
 }) {
   const translateUi = useUiTranslations('forge');
   const displayLocale = useUiLocale();
@@ -248,15 +252,18 @@ export function TemplateLayerTimeline({
     return () => window.cancelAnimationFrame(animationFrame);
   }, [playing, hasClock, durationSec, frameRate, node?.nodeId]);
 
-  const replaceFrames = (frames: CommandFrame[]) => {
+  const replaceFrames = (frames: CommandFrame[], origin: TemplateOperationOrigin) => {
     if (!selectedChannel || !node || !activeChannelEnabled || disabled) return;
-    onCommand({
-      type: 'layer.keyframes.replace',
-      nodeId: node.nodeId,
-      channelId: selectedChannel.channelId,
-      channel: selectedChannel.channel,
-      keyframes: frames,
-    });
+    onCommand(
+      {
+        type: 'layer.keyframes.replace',
+        nodeId: node.nodeId,
+        channelId: selectedChannel.channelId,
+        channel: selectedChannel.channel,
+        keyframes: frames,
+      },
+      { tool: 'Forge timeline', ...origin },
+    );
   };
 
   const commitTiming = () => {
@@ -274,7 +281,10 @@ export function TemplateLayerTimeline({
     }
     setStatus(null);
     if (inSec !== node.inSec || outSec !== node.outSec)
-      onCommand({ type: 'layer.timing', nodeId: node.nodeId, inSec, outSec });
+      onCommand(
+        { type: 'layer.timing', nodeId: node.nodeId, inSec, outSec },
+        { tool: 'Forge timeline', button: 'Apply timing' },
+      );
   };
 
   const addKeyframe = () => {
@@ -323,12 +333,16 @@ export function TemplateLayerTimeline({
         outInterpolation: 'LINEAR' as const,
       },
     ].sort((left, right) => left.timeSec - right.timeSec);
-    replaceFrames(next);
+    replaceFrames(next, { button: 'Add at playhead' });
     setSelectedFrameId(keyframeId);
     setStatus(null);
   };
 
-  const editFrame = (keyframeId: string, change: Partial<CommandFrame>) => {
+  const editFrame = (
+    keyframeId: string,
+    change: Partial<CommandFrame>,
+    origin: TemplateOperationOrigin,
+  ) => {
     if (!selectedChannel || !activeChannelEnabled) return;
     const next = selectedFrames
       .map((frame) => (frame.keyframeId === keyframeId ? { ...frame, ...change } : frame))
@@ -338,10 +352,10 @@ export function TemplateLayerTimeline({
       return;
     }
     setStatus(null);
-    replaceFrames(next);
+    replaceFrames(next, origin);
   };
 
-  const commitKeyframeTime = () => {
+  const commitKeyframeTime = (shortcut?: string) => {
     if (
       !selectedChannel ||
       !selectedFrame ||
@@ -388,7 +402,11 @@ export function TemplateLayerTimeline({
         keyframeId: selectedFrame.keyframeId,
         timeSec,
       };
-    editFrame(selectedFrame.keyframeId, { timeSec });
+    editFrame(
+      selectedFrame.keyframeId,
+      { timeSec },
+      { control: 'Keyframe time', ...(shortcut ? { shortcut } : {}) },
+    );
   };
 
   const beginKeyframeDrag = (event: ReactPointerEvent<HTMLButtonElement>, frame: CommandFrame) => {
@@ -460,7 +478,7 @@ export function TemplateLayerTimeline({
       setStatus('That move would place two keyframes on the same frame.');
       return;
     }
-    replaceFrames(next);
+    replaceFrames(next, { gesture: 'Move keyframe' });
     setStatus(null);
   };
 
@@ -474,15 +492,19 @@ export function TemplateLayerTimeline({
     if (!selectedChannel || !selectedFrame) return;
     const dimensions = motionEaseDimensions(selectedChannel);
     const ease = Array.from({ length: dimensions }, () => ({ speed: 0, influence: 33.333 }));
-    editFrame(selectedFrame.keyframeId, {
-      [side === 'in' ? 'inInterpolation' : 'outInterpolation']: value,
-      ...(value === 'BEZIER' && side === 'in' && !selectedFrame.inEase?.length
-        ? { inEase: ease }
-        : {}),
-      ...(value === 'BEZIER' && side === 'out' && !selectedFrame.outEase?.length
-        ? { outEase: ease }
-        : {}),
-    });
+    editFrame(
+      selectedFrame.keyframeId,
+      {
+        [side === 'in' ? 'inInterpolation' : 'outInterpolation']: value,
+        ...(value === 'BEZIER' && side === 'in' && !selectedFrame.inEase?.length
+          ? { inEase: ease }
+          : {}),
+        ...(value === 'BEZIER' && side === 'out' && !selectedFrame.outEase?.length
+          ? { outEase: ease }
+          : {}),
+      },
+      { control: `${side} interpolation` },
+    );
   };
 
   const editEase = (
@@ -497,13 +519,17 @@ export function TemplateLayerTimeline({
     while (current.length < motionEaseDimensions(selectedChannel))
       current.push({ speed: 0, influence: 33.333 });
     current[axis] = { ...current[axis]!, [key]: value };
-    editFrame(selectedFrame.keyframeId, { [easeKey]: current });
+    editFrame(
+      selectedFrame.keyframeId,
+      { [easeKey]: current },
+      { control: `${side} ${motionEaseAxisLabel(selectedChannel, axis)} ease ${key}` },
+    );
   };
 
   const removeFrame = (keyframeId: string) => {
     if (!selectedChannel) return;
     const next = selectedFrames.filter((frame) => frame.keyframeId !== keyframeId);
-    replaceFrames(next);
+    replaceFrames(next, { button: 'Delete selected keyframe' });
     setSelectedFrameId(next[0]?.keyframeId ?? '');
     setStatus(null);
   };
@@ -533,7 +559,7 @@ export function TemplateLayerTimeline({
       setStatus('That move would place two keyframes on the same frame.');
       return;
     }
-    replaceFrames(next);
+    replaceFrames(next, { button: `Move keyframe one frame ${delta < 0 ? 'earlier' : 'later'}` });
     setStatus(null);
   };
 
@@ -810,7 +836,7 @@ export function TemplateLayerTimeline({
                     className="text-xs"
                     disabled={disabled || !activeChannelEnabled || selectedFrames.length === 0}
                     onClick={() => {
-                      replaceFrames([]);
+                      replaceFrames([], { button: 'Clear keys' });
                       setSelectedFrameId('');
                     }}
                   >
@@ -942,11 +968,11 @@ export function TemplateLayerTimeline({
                               keyframeTimeDraftRef.current = event.target.value;
                               setKeyframeTimeDraft(event.target.value);
                             }}
-                            onBlur={commitKeyframeTime}
+                            onBlur={() => commitKeyframeTime()}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') {
                                 event.preventDefault();
-                                commitKeyframeTime();
+                                commitKeyframeTime('Enter');
                               }
                               if (event.key === 'Escape') {
                                 const draft = String(selectedFrame.timeSec);
@@ -1017,7 +1043,17 @@ export function TemplateLayerTimeline({
                                   vector[axis] = value;
                                   nextValue = vector;
                                 }
-                                editFrame(selectedFrame.keyframeId, { value: nextValue });
+                                editFrame(
+                                  selectedFrame.keyframeId,
+                                  { value: nextValue },
+                                  {
+                                    control:
+                                      `${LABELS[selectedChannel.channel]} ${Array.isArray(selectedFrame.value) ? AXES[axis] : ''} value`.replace(
+                                        '  ',
+                                        ' ',
+                                      ),
+                                  },
+                                );
                               }}
                             />
                           </label>

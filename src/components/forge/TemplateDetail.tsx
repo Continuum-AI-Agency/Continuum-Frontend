@@ -97,9 +97,11 @@ import { downloadLibraryAsset } from '@/lib/library/assetDownload';
 import {
   advanceTemplateForgeBundle,
   advanceTemplateForgeRun,
+  branchTemplateVersion,
   confirmTemplateRebind,
   editableTemplateFonts,
   type ForgeLadderAction,
+  fetchTemplateAuthoringUserId,
   fetchTemplateFontCandidates,
   fetchTemplateFonts,
   fetchTemplateForgeBundle,
@@ -123,6 +125,7 @@ import {
 import { uploadNewAssetVersion } from '@/lib/library/versions';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
+import { revisionIsReadOnly, selectTemplateRevision } from './revisionSelection';
 import {
   InlineRename,
   sourceDisplayName,
@@ -135,8 +138,10 @@ import {
   useLatestRenderFrame,
   wireframeFrames,
 } from './TemplateWireframe';
+import { TemplateWorkingCopyContext } from './TemplateWorkingCopyContext';
 import { templateCheckPresentation } from './templateCheckPresentation';
 import { useForgePresentationText } from './useForgePresentationText';
+import { useTemplateAuthoringWorkingCopy } from './useTemplateAuthoringWorkingCopy';
 
 // One template, opened, read like a deployment: its picture beside the facts, then the checks it
 // has been through — each saying what it looks at and what it found, with the step to take on the
@@ -245,6 +250,8 @@ export function TemplateDetail({
   initialComp,
   onDraftChange,
   hyperframesRevisionId,
+  revisionId,
+  onOpenRevision,
 }: {
   brandId: string;
   source: TemplateSourceSummary;
@@ -264,6 +271,11 @@ export function TemplateDetail({
   onDraftChange?: LayerDraftChange;
   /** Private HyperFrames composition revision carried in from AI Studio. */
   hyperframesRevisionId?: string;
+  revisionId?: string;
+  onOpenRevision?: (
+    revision: import('@continuum/contracts').TemplateRevision,
+    tab?: string,
+  ) => void | Promise<void>;
 }) {
   const uiErrorText = useUiErrorSentence();
 
@@ -311,12 +323,16 @@ export function TemplateDetail({
     queryFn: () => fetchTemplateRevisionVariants(brandId, assetId),
     staleTime: FORGE_STALE_MS.active,
   });
-  const selectedRevisionVariant = revisionCatalog?.find((variant) =>
-    variant.revisions.some((revision) => revision.sourceAssetId === assetId),
+  const revisionSelection = selectTemplateRevision(
+    revisionCatalog ?? [],
+    assetId,
+    source.versionId,
+    revisionId,
   );
-  const inspectedRevision = selectedRevisionVariant?.revisions.find(
-    (revision) => revision.sourceAssetId === assetId,
-  );
+  const selectedRevisionVariant = revisionSelection?.variant;
+  const inspectedRevision = revisionSelection?.revision;
+  const inspectedReadOnly =
+    !!revisionId && (!revisionSelection || revisionIsReadOnly(revisionSelection));
   const variantRoot =
     variantCatalog?.find((variant) => variant.assetId === assetId)?.rootAssetId ?? assetId;
   const familyVariants =
@@ -350,6 +366,77 @@ export function TemplateDetail({
   const [savingText, setSavingText] = useState(false);
   // Read once: the dropped file is handed off moments after mount, and the tab must not follow it.
   const [tab, setTab] = useState(initialTab ?? (revisionFile ? 'source' : 'checks'));
+  const [editSessionOpened, setEditSessionOpened] = useState(
+    initialTab === 'layers' || initialTab === 'author',
+  );
+  useEffect(() => {
+    if (tab === 'layers' || tab === 'author') setEditSessionOpened(true);
+  }, [tab]);
+  const workingCopyState = useTemplateAuthoringWorkingCopy({
+    brandId,
+    requestKey: `${brandId}:${assetId}:${source.versionId}:${revisionId ?? 'legacy'}`,
+    selection: revisionSelection,
+    enabled: editSessionOpened,
+  });
+  const workingCopy = workingCopyState.copy;
+  const workingCopyRevision =
+    workingCopy &&
+    revisionCatalog
+      ?.flatMap((variant) => variant.revisions)
+      .find((revision) => revision.id === workingCopy.baseRevisionId);
+  const revisionReadOnly = workingCopyState.readOnly || (inspectedReadOnly && !workingCopy);
+  // A read-only revision (the original, a published or archived one) is never edited in place: it
+  // branches into a new variant from exactly this revision, and that variant opens on the same tab.
+  const [branching, setBranching] = useState(false);
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const editAsNewVariant = async (nextTab: 'layers' | 'author') => {
+    const selection = revisionSelection;
+    if (!selection || branching) return;
+    setBranching(true);
+    setBranchError(null);
+    try {
+      const userId = await fetchTemplateAuthoringUserId();
+      const { revision } = await branchTemplateVersion(
+        assetId,
+        {
+          brandId,
+          parentRevisionId: selection.revision.id,
+          name: `${selection.variant.original ? 'Original' : selection.variant.name} copy`,
+          idempotencyKey: crypto.randomUUID(),
+          origin: { tool: 'Forge web editor', button: 'Edit as new variant' },
+        },
+        userId,
+      );
+      await invalidateForgeBrand(queryClient, brandId);
+      await onOpenRevision?.(revision, nextTab);
+    } catch (cause) {
+      setBranchError(uiErrorText(cause, translateUi('forgeCouldNotStartNewVariant')));
+    } finally {
+      setBranching(false);
+    }
+  };
+  const readOnlyNotice = (nextTab: 'layers' | 'author') => (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{translateUi('forgeReadOnlyRevisionNotice')}</span>
+      <Button
+        size="xs"
+        disabled={branching || !revisionSelection || !onOpenRevision}
+        onClick={() => void editAsNewVariant(nextTab)}
+      >
+        {branching ? translateUi('forgeStartingNewVariant') : translateUi('forgeEditAsNewVariant')}
+      </Button>
+      {branchError ? (
+        <span role="alert" className="text-destructive">
+          {branchError}
+        </span>
+      ) : null}
+    </div>
+  );
+  const copyNotice =
+    workingCopyState.error ??
+    (!revisionSelection && revisionCatalog
+      ? translateUi('forgeChooseExactRevisionForWorkingCopy')
+      : translateUi('forgeOpeningWorkingCopy'));
   const authorIdentity = `${assetId}:${source.versionId ?? ''}`;
   const [mountedAuthorIdentity, setMountedAuthorIdentity] = useState<string | null>(() =>
     initialTab === 'author' ? authorIdentity : null,
@@ -415,7 +502,7 @@ export function TemplateDetail({
     });
   };
   const saveTextMoves = async () => {
-    if (selectedRevisionVariant) {
+    if (revisionId || revisionCatalog?.length) {
       setTab('layers');
       toast.info(translateUi('use_edit_layers_to_save_text_change_621d3061'));
       return;
@@ -638,11 +725,13 @@ export function TemplateDetail({
   }, [refreshEvents, run?.state]);
 
   const onSave = async (edits: TemplateSlotEdit[]) => {
+    if ((revisionId || revisionCatalog?.length) && !revisionSelection) {
+      setTab('variants');
+      toast.info(translateUi('forgeChooseExactRevisionBeforeSaving'));
+      return false;
+    }
     if (selectedRevisionVariant) {
-      const selected = selectedRevisionVariant.revisions.find(
-        (revision) =>
-          revision.sourceAssetId === assetId && revision.sourceVersionId === source.versionId,
-      );
+      const selected = inspectedRevision;
       if (
         !selected ||
         selectedRevisionVariant.original ||
@@ -668,7 +757,8 @@ export function TemplateDetail({
         });
         await invalidateForgeBrand(queryClient, brandId);
         await onChanged();
-        await onOpenVariant?.(saved.sourceAssetId, 'variables');
+        if (onOpenRevision) await onOpenRevision(saved, 'variables');
+        else await onOpenVariant?.(saved.sourceAssetId, 'variables');
         toast.success(translateUi('saved_template_revision_4e8c385b'));
         return true;
       } catch (cause) {
@@ -911,7 +1001,7 @@ export function TemplateDetail({
         );
       // The file is read again with the faces just added, so its text is measured now rather
       // than after someone finds a Fix button that nothing else is asking them to press.
-      if (stored.length && !selectedRevisionVariant) {
+      if (stored.length && !revisionCatalog?.length) {
         await healTemplateFonts(brandId, assetId).catch((error: unknown) =>
           toast.error(
             translateUi('fonts_are_stored_but_the_file_was_n_8b4b0652', {
@@ -935,7 +1025,7 @@ export function TemplateDetail({
   };
 
   const applyFontSubstitutions = async (choices: FontSubstitutionChoice[]) => {
-    if (selectedRevisionVariant) {
+    if (revisionCatalog?.length) {
       setTab('layers');
       toast.info(translateUi('choose_a_font_face_in_edit_layers_t_4c9aefc5'));
       return;
@@ -977,7 +1067,7 @@ export function TemplateDetail({
   // The problems every new upload hits, fixed without asking: faces from the package or Google
   // Fonts, and a build re-planned against the columns it made for itself.
   const onFix = async () => {
-    if (selectedRevisionVariant) {
+    if (revisionCatalog?.length) {
       setTab('layers');
       toast.info(translateUi('this_revision_is_preserved_save_rep_b883981d'));
       return;
@@ -1469,9 +1559,22 @@ export function TemplateDetail({
                   const head = variant?.revisions.find(
                     (item) => item.id === variant.draftHeadRevisionId,
                   );
-                  if (head) void onOpenVariant(head.sourceAssetId, tab);
+                  if (head && onOpenRevision) void onOpenRevision(head, tab);
+                  else if (
+                    head &&
+                    selectTemplateRevision(
+                      revisionCatalog,
+                      head.sourceAssetId,
+                      head.sourceVersionId,
+                    )
+                  )
+                    void onOpenVariant(head.sourceAssetId, tab);
+                  else toast.info(translateUi('forgeSelectExactRevisionInVariants'));
                 }}
               >
+                <option value="" disabled>
+                  {translateUi('forgeChooseVariantOption')}
+                </option>
                 {revisionCatalog.map((variant) => (
                   <option key={variant.variantId} value={variant.variantId}>
                     {variant.original ? translateUi('original_88d759ea') : variant.name} ·{' '}
@@ -1522,7 +1625,8 @@ export function TemplateDetail({
               }
               onCreated={async (saved) => {
                 await onChanged();
-                await onOpenVariant(saved.sourceAssetId, tab);
+                if (onOpenRevision) await onOpenRevision(saved, tab);
+                else await onOpenVariant(saved.sourceAssetId, tab);
               }}
             />
           ) : null}
@@ -1653,7 +1757,7 @@ export function TemplateDetail({
               </div>
             )}
           </TemplateMorph>
-          {missingFootage.length > 0 ? (
+          {missingFootage.length > 0 && !revisionId && !revisionCatalog?.length ? (
             <section
               className="rounded-md border border-destructive/50 p-3 text-xs"
               aria-label={translateUi('missing_media_repair_e135544e')}
@@ -1720,12 +1824,18 @@ export function TemplateDetail({
                   size="sm"
                   variant="outline"
                   disabled={
+                    !!revisionId ||
+                    !!revisionCatalog?.length ||
                     Boolean(savedTextRepair) ||
                     !wireframeFrames(source.parse).some((frame) =>
                       frame.boxes.some((box) => box.kind === 'text' && box.instance),
                     )
                   }
-                  title={translateUi('move_and_resize_text_in_your_after__4dae78b8')}
+                  title={
+                    revisionId || revisionCatalog?.length
+                      ? translateUi('use_edit_layers_to_save_text_change_621d3061')
+                      : translateUi('move_and_resize_text_in_your_after__4dae78b8')
+                  }
                   onClick={() => setEditingText(true)}
                 >
                   {' '}
@@ -1992,37 +2102,82 @@ export function TemplateDetail({
             </Panel>
           </TabsContent>
           <TabsContent value="layers" keepMounted className="p-[var(--card-pad)]">
-            <TemplateLayerEditor
-              brandId={brandId}
-              assetId={assetId}
-              active={tab === 'layers'}
-              versionId={source.versionId}
-              name={source.displayName ?? source.parse?.filename ?? 'Template'}
-              parse={source.parse}
-              onSaved={async () => {
-                await invalidateForgeBrand(queryClient, brandId);
-                await Promise.all([onChanged(), loadVariables()]);
-              }}
-              onOpenVariant={(assetId) => onOpenVariant?.(assetId, 'layers')}
-              onDraftChange={onDraftChange}
-              hyperframesRevisionId={hyperframesRevisionId}
-              onOpenFontRepair={() => setFontCheckFocusRequestId((requestId) => requestId + 1)}
-              initialComp={initialComp}
-              templateKey={templateKey}
-            />
+            {workingCopy && (
+              <TemplateWorkingCopyContext
+                copy={workingCopy}
+                variant={revisionCatalog?.find(
+                  (variant) => variant.variantId === workingCopy.variantId,
+                )}
+              />
+            )}
+            {revisionReadOnly ? (
+              readOnlyNotice('layers')
+            ) : !workingCopy ? (
+              <div
+                className="flex items-center gap-2 text-xs"
+                role={workingCopyState.error ? 'alert' : 'status'}
+              >
+                <span>{copyNotice}</span>
+                {workingCopyState.error && (
+                  <Button size="xs" variant="outline" onClick={workingCopyState.retry}>
+                    {translateUi('forgeRetryWorkingCopy')}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <TemplateLayerEditor
+                key={workingCopy.id}
+                brandId={brandId}
+                assetId={workingCopy.sourceAssetId}
+                active={tab === 'layers'}
+                versionId={workingCopy.sourceVersionId}
+                revisionId={workingCopy.baseRevisionId}
+                workingCopy={workingCopy}
+                name={source.displayName ?? source.parse?.filename ?? 'Template'}
+                parse={workingCopyRevision?.source.parse ?? null}
+                onSaved={async () => {
+                  await invalidateForgeBrand(queryClient, brandId);
+                  await Promise.all([onChanged(), loadVariables()]);
+                }}
+                onOpenVariant={(assetId) => onOpenVariant?.(assetId, 'layers')}
+                onOpenRevision={onOpenRevision}
+                onDraftChange={onDraftChange}
+                hyperframesRevisionId={hyperframesRevisionId}
+                onOpenFontRepair={() => setFontCheckFocusRequestId((requestId) => requestId + 1)}
+                initialComp={initialComp}
+                templateKey={templateKey}
+              />
+            )}
           </TabsContent>
           <TabsContent value="author" keepMounted className="p-[var(--card-pad)]">
-            {mountedAuthorIdentity === authorIdentity ? (
+            {workingCopy && (
+              <TemplateWorkingCopyContext
+                copy={workingCopy}
+                variant={revisionCatalog?.find(
+                  (variant) => variant.variantId === workingCopy.variantId,
+                )}
+              />
+            )}
+            {revisionReadOnly && readOnlyNotice('author')}
+            {!revisionReadOnly && !workingCopy && (
+              <p role={workingCopyState.error ? 'alert' : 'status'} className="text-xs">
+                {copyNotice}
+              </p>
+            )}
+            {!revisionReadOnly && workingCopy && mountedAuthorIdentity === authorIdentity ? (
               <TemplateAuthoringEditor
-                key={`${assetId}:${source.versionId}:author`}
+                key={`${workingCopy.id}:author`}
                 brandId={brandId}
-                assetId={assetId}
-                versionId={source.versionId}
+                assetId={workingCopy.sourceAssetId}
+                versionId={workingCopy.sourceVersionId}
+                revisionId={workingCopy.baseRevisionId}
+                workingCopy={workingCopy}
                 name={source.displayName ?? 'Template'}
-                parse={source.parse}
+                parse={workingCopyRevision?.source.parse ?? null}
                 active={tab === 'author'}
                 onSaved={onChanged}
                 onOpenVariant={onOpenVariant ? (id) => onOpenVariant(id, 'variants') : undefined}
+                onOpenRevision={onOpenRevision}
                 onOpenRender={onOpenRender}
                 templateKey={templateKey}
                 onDraftChange={onDraftChange}
@@ -2031,15 +2186,22 @@ export function TemplateDetail({
             ) : null}
           </TabsContent>
           <TabsContent value="variables" keepMounted>
-            <VariableEditor
-              brandId={brandId}
-              variables={variables}
-              savedDefaults={savedDefaults}
-              savedBindings={savedBindings}
-              parseState={parseState}
-              saving={saving}
-              onSave={onSave}
-            />
+            <fieldset
+              disabled={
+                (!!revisionId && !revisionSelection) ||
+                (!!revisionSelection && revisionIsReadOnly(revisionSelection))
+              }
+            >
+              <VariableEditor
+                brandId={brandId}
+                variables={variables}
+                savedDefaults={savedDefaults}
+                savedBindings={savedBindings}
+                parseState={parseState}
+                saving={saving}
+                onSave={onSave}
+              />
+            </fieldset>
           </TabsContent>
           <TabsContent value="mapping" keepMounted className="p-[var(--card-pad)]">
             <TemplateMappingReviewPanel review={mappingReview ?? null} />
@@ -2052,16 +2214,18 @@ export function TemplateDetail({
             </TabsContent>
           ) : null}
           <TabsContent value="source" keepMounted className="p-[var(--card-pad)]">
-            {selectedRevisionVariant ? (
+            {revisionId || revisionCatalog?.length ? (
               <div className="space-y-2 text-xs">
                 <p>
-                  {DESIGN_SOURCE[selectedRevisionVariant.sourceKind]
+                  {DESIGN_SOURCE[selectedRevisionVariant?.sourceKind ?? 'after_effects']
                     ? translateUi('this_template_is_built_from_value0__9d2947ba', {
-                        value0: String(DESIGN_SOURCE[selectedRevisionVariant.sourceKind]),
+                        value0: String(
+                          DESIGN_SOURCE[selectedRevisionVariant?.sourceKind ?? 'after_effects'],
+                        ),
                       })
                     : translateUi('this_source_belongs_to_an_immutable_a9b3a9ee')}
                 </p>
-                {DESIGN_SOURCE[selectedRevisionVariant.sourceKind] ? (
+                {DESIGN_SOURCE[selectedRevisionVariant?.sourceKind ?? 'after_effects'] ? (
                   <Button size="xs" variant="outline" onClick={() => setTab('layers')}>
                     {' '}
                     {translateUi('edit_layers_589e52a5')}
@@ -2097,6 +2261,8 @@ export function TemplateDetail({
               brandId={brandId}
               assetId={assetId}
               expectedVersionId={source.versionId}
+              revisionId={revisionId}
+              onOpenRevision={onOpenRevision}
               onInspect={(assetId) => onOpenVariant?.(assetId, 'variants')}
               onBranch={(assetId) => onOpenVariant?.(assetId, 'layers')}
               onRender={onOpenRender}

@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import type {
   MediaAsset,
   SaveTemplateLayerVariantRequest,
   TemplateAuthoringArtifact,
+  TemplateAuthoringArtifactCommit,
   TemplateAuthoringCommand,
   TemplateAuthoringCompileRequest,
   TemplateAuthoringDocument,
@@ -16,6 +17,7 @@ import type {
   TemplateLayerInventoryResponse,
   TemplateLayerPreviewRequest,
   TemplateLineage,
+  TemplateOperationInput,
   TemplatePreview,
   TemplateRevisionVariant,
 } from '@continuum/contracts';
@@ -351,15 +353,22 @@ const reviewAuthoring = mock(async () => ({
   state: 'reviewed' as const,
   reviewedAt: '2026-10-11T00:00:00.000Z',
 }));
-const commitAuthoring = mock(async () => ({
-  ...authoringArtifact,
-  state: 'committed' as const,
-  commit: {
-    assetId: '10000000-0000-4000-8000-000000000304',
-    versionId: '10000000-0000-4000-8000-000000000305',
-    packageChecksum,
-  },
-}));
+const commitAuthoring = mock(
+  async (
+    _assetId: string,
+    _artifactId: string,
+    _scope: { brandId: string; assetId: string; baseVersionId: string },
+    _request: TemplateAuthoringArtifactCommit,
+  ) => ({
+    ...authoringArtifact,
+    state: 'committed' as const,
+    commit: {
+      assetId: '10000000-0000-4000-8000-000000000304',
+      versionId: '10000000-0000-4000-8000-000000000305',
+      packageChecksum,
+    },
+  }),
+);
 const sampleFrameRead = mock(async () => ({
   blob: new Blob(['verified-frame']),
   sha256: 'b'.repeat(64),
@@ -425,6 +434,14 @@ const fieldReads = mock(
     parseState: 'parsed',
   }),
 );
+const authoringHistoryWrites = mock(
+  async (
+    _userId: string,
+    _assetId: string,
+    _brandId: string,
+    _events: TemplateOperationInput[],
+  ) => {},
+);
 const sources = { ...(await import('@/lib/library/templateSources')) };
 mock.module('@/lib/library/templateSources', () => ({
   ...sources,
@@ -438,6 +455,7 @@ mock.module('@/lib/library/templateSources', () => ({
   fetchTemplateAuthoringWorkspacePreview: workspacePreviews,
   fetchTemplateAuthoringFontPreview: authoringFontPreviews,
   putTemplateAuthoringDraft: authoringDraftWrites,
+  appendTemplateAuthoringHistory: authoringHistoryWrites,
   compileTemplateAuthoring: compileAuthoring,
   prepareTemplateAuthoringArtifact: prepareAuthoring,
   requestTemplateAuthoringNativeRender: nativeRenders,
@@ -676,6 +694,7 @@ const enablePrivateDraftTestStorage = () =>
     configurable: true,
     value: privateDraftTestIndexedDb,
   });
+beforeEach(enablePrivateDraftTestStorage);
 const persistedDraftForTest = (
   revision: number,
   commands: TemplateAuthoringCommand[],
@@ -795,6 +814,7 @@ afterEach(() => {
     authoringDocumentReads,
     authoringDraftReads,
     authoringDraftWrites,
+    authoringHistoryWrites,
     compileAuthoring,
     prepareAuthoring,
     nativeRenders,
@@ -1071,6 +1091,14 @@ describe('TemplateLayerEditor', () => {
       }),
     );
     expect(await screen.findByTestId('hyperframes-seed-attached')).toBeTruthy();
+    const action = authoringHistoryWrites.mock.calls
+      .flatMap((call) => call[3])
+      .find((event) => event.command === 'forge_workspace_seed_import_requested');
+    expect(action).toMatchObject({
+      outcome: 'requested',
+      evidence: 'recorded',
+      origin: { button: 'Create private draft and import' },
+    });
   });
 
   test('reconciles a lost empty-draft bootstrap response only from exact empty scope', async () => {
@@ -1155,6 +1183,14 @@ describe('TemplateLayerEditor', () => {
     expect(scenes).toHaveBeenCalledTimes(baseSceneCallsBeforeImport);
     expect(saves).not.toHaveBeenCalled();
     expect(commitAuthoring).not.toHaveBeenCalled();
+    const action = authoringHistoryWrites.mock.calls
+      .flatMap((call) => call[3])
+      .find((event) => event.command === 'forge_workspace_seed_import_requested');
+    expect(action).toMatchObject({
+      outcome: 'requested',
+      evidence: 'recorded',
+      origin: { button: 'Import into this Forge workspace' },
+    });
   });
 
   test('reconciles a seed attach when the private export completes but its response is lost', async () => {
@@ -1271,13 +1307,24 @@ describe('TemplateLayerEditor', () => {
       width: 640,
       height: 360,
     });
+    expect(
+      authoringHistoryWrites.mock.calls
+        .flatMap((call) => call[3])
+        .some(
+          (event) =>
+            event.command === 'forge_authoring_command' &&
+            (event.changes.command as TemplateAuthoringCommand).type === 'artboard.resize',
+        ),
+    ).toBe(true);
     await waitFor(() =>
       expect(
         document.querySelector('[data-effective-artboard="640x360"]')?.getAttribute('viewBox'),
       ).toBe('0 0 640 360'),
     );
     expect(
-      screen.getByRole('button', { name: 'Review and publish variant' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Review and publish as new variant' })
+        .hasAttribute('disabled'),
     ).toBe(true);
     expect(saves).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Undo layer change' }));
@@ -2108,7 +2155,9 @@ describe('TemplateLayerEditor', () => {
     );
     expect(screen.queryByRole('button', { name: 'Approve for version saving' })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Review and publish variant' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Review and publish as new variant' })
+        .hasAttribute('disabled'),
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Open Fonts check' }));
     expect(openFontRepair).toHaveBeenCalledTimes(1);
@@ -2264,7 +2313,9 @@ describe('TemplateLayerEditor', () => {
     expect(screen.queryByRole('button', { name: /pin .*library image/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approve for version saving' })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Review and publish variant' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Review and publish as new variant' })
+        .hasAttribute('disabled'),
     ).toBe(true);
     expect(saves).not.toHaveBeenCalled();
   });
@@ -2328,9 +2379,9 @@ describe('TemplateLayerEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply composition size' }));
 
     await waitFor(() => expect(compileAuthoring).toHaveBeenCalledTimes(1), { timeout: 2500 });
-    await waitForAuthoringReadyToPublish('Review and publish variant');
+    await waitForAuthoringReadyToPublish('Review and publish as new variant');
     expect(screen.queryByRole('button', { name: 'Approve for version saving' })).toBeNull();
-    const publish = screen.getByRole('button', { name: 'Review and publish variant' });
+    const publish = screen.getByRole('button', { name: 'Review and publish as new variant' });
     fireEvent.click(publish);
     fireEvent.click(publish);
     await waitFor(() => expect(reviewAuthoring).toHaveBeenCalledTimes(1));
@@ -2350,6 +2401,10 @@ describe('TemplateLayerEditor', () => {
       expect(onOpenVariant).toHaveBeenCalledWith('10000000-0000-4000-8000-000000000304'),
     );
     expect(saves).not.toHaveBeenCalled();
+    expect(commitAuthoring.mock.calls[0]?.[3].origin).toEqual({
+      tool: 'Forge editor',
+      button: 'Review and publish as new variant',
+    });
   });
 
   test('does not commit after the draft changes while exact-package review is in flight', async () => {
@@ -2372,8 +2427,8 @@ describe('TemplateLayerEditor', () => {
         expect.objectContaining({ type: 'layer.edit', edit: expect.objectContaining({ x: 140 }) }),
       ),
     );
-    await waitForAuthoringReadyToPublish('Review and publish variant');
-    fireEvent.click(screen.getByRole('button', { name: 'Review and publish variant' }));
+    await waitForAuthoringReadyToPublish('Review and publish as new variant');
+    fireEvent.click(screen.getByRole('button', { name: 'Review and publish as new variant' }));
     await waitFor(() => expect(reviewAuthoring).toHaveBeenCalledTimes(1));
 
     fireEvent.change(screen.getByLabelText('Position X'), { target: { value: '160' } });
@@ -2422,7 +2477,7 @@ describe('TemplateLayerEditor', () => {
     expect(revisionVariants).toHaveBeenCalledWith(BRAND, 'a');
     expect(screen.getByRole('button', { name: 'Review and publish revision' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review and publish new variant' })).toBeTruthy();
-    expect(screen.queryByText('Golden source', { exact: true })).toBeNull();
+    expect(screen.queryByText('Original', { exact: true })).toBeNull();
     expect(inventories).not.toHaveBeenCalled();
   });
 
@@ -3579,7 +3634,9 @@ describe('TemplateLayerEditor', () => {
       size: [320, 180],
     });
     expect(
-      screen.getByRole('button', { name: 'Review and publish variant' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Review and publish as new variant' })
+        .hasAttribute('disabled'),
     ).toBe(true);
     expect(saves).not.toHaveBeenCalled();
   });
@@ -3657,6 +3714,66 @@ describe('TemplateLayerEditor', () => {
     await waitFor(() =>
       expect(inventories.mock.calls.some(([, , version]) => version === latestVersion)).toBe(true),
     );
+  });
+
+  test('records exact controls, buttons and shortcuts in action order through coalescing, save and discard', async () => {
+    let draft: LayerDraftState | null = null;
+    editor(undefined, undefined, (next) => {
+      draft = next;
+    });
+    const x = await screen.findByLabelText('Position X');
+    fireEvent.change(x, { target: { value: '110' } });
+    fireEvent.change(x, { target: { value: '120' } });
+    fireEvent.blur(x);
+    await waitFor(() => expect(draft?.dirty).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo layer change' }));
+    await waitFor(() => expect(draft?.dirty).toBe(false));
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(draft?.dirty).toBe(true));
+    let saved = false;
+    await act(async () => {
+      saved = await draft!.save();
+    });
+    expect(saved).toBe(true);
+    await waitFor(() => expect(draft?.dirty).toBe(false));
+    fireEvent.change(x, { target: { value: '130' } });
+    fireEvent.blur(x);
+    await waitFor(() => expect(draft?.dirty).toBe(true));
+    await act(async () => {
+      draft!.discard();
+    });
+    const events = () => authoringHistoryWrites.mock.calls.flatMap((call) => call[3]);
+    await waitFor(() =>
+      expect(events().some((event) => event.command === 'forge_discard')).toBe(true),
+    );
+    const recorded = events();
+    expect(recorded.map((event) => event.command)).toEqual([
+      'forge_authoring_command',
+      'forge_authoring_command',
+      'forge_undo',
+      'forge_redo',
+      'forge_private_draft_save_requested',
+      'forge_authoring_command',
+      'forge_discard',
+    ]);
+    expect(recorded.map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(recorded.map((event) => event.id)).size).toBe(7);
+    expect(new Set(recorded.map((event) => event.workingCopyId)).size).toBe(1);
+    expect(recorded[0]?.origin).toEqual({ tool: 'Forge inspector', control: 'Position X' });
+    expect(recorded[1]?.origin).toEqual(recorded[0]?.origin);
+    expect(recorded[2]?.origin).toMatchObject({ button: 'Undo' });
+    expect(recorded[3]?.origin).toMatchObject({ shortcut: 'Control+Shift+Z' });
+    expect(recorded[4]?.outcome).toBe('requested');
+    expect(recorded[4]?.origin).toEqual({ tool: 'Forge exit guard', button: 'Save private draft' });
+    expect(recorded[6]?.origin).toEqual({ tool: 'Forge exit guard', button: 'Discard' });
+    expect(recorded[2]?.causedBy).toEqual(
+      expect.arrayContaining([recorded[0]!.id, recorded[1]!.id]),
+    );
+    expect(recorded.every((event) => event.evidence === 'recorded')).toBe(true);
+    await waitFor(() =>
+      expect((screen.getByLabelText('Position X') as HTMLInputElement).value).toBe('100'),
+    );
+    await waitFor(() => expect(draft?.dirty).toBe(false));
   });
 
   test('several numeric scrub updates commit as one undo step', async () => {
@@ -3777,6 +3894,16 @@ describe('TemplateLayerEditor', () => {
       brandId: BRAND,
       baseVersionId: VERSION,
     });
+    expect(
+      authoringHistoryWrites.mock.calls
+        .flatMap((call) => call[3])
+        .find((event) => event.command === 'forge_private_draft_save_requested')?.origin,
+    ).toEqual({ tool: 'Forge exit guard', button: 'Save private draft' });
+    expect(
+      authoringHistoryWrites.mock.calls
+        .flatMap((call) => call[3])
+        .some((event) => event.command === 'forge_discard'),
+    ).toBe(false);
     expect(saves).not.toHaveBeenCalled();
     expect(onOpenVariant).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
@@ -4038,7 +4165,10 @@ describe('TemplateLayerEditor', () => {
     expect(draft?.dirty).toBe(false);
     fireEvent.change(x, { target: { value: '160' } });
     await waitFor(() => expect(draft?.dirty).toBe(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard edits' }),
+    );
     await waitFor(() => expect(draft?.dirty).toBe(false));
   });
 
@@ -4068,8 +4198,8 @@ describe('TemplateLayerEditor', () => {
         expect.objectContaining({ type: 'layer.edit', edit: expect.objectContaining({ x: 140 }) }),
       ),
     );
-    await waitForAuthoringReadyToPublish('Review and publish variant');
-    fireEvent.click(screen.getByRole('button', { name: 'Review and publish variant' }));
+    await waitForAuthoringReadyToPublish('Review and publish as new variant');
+    fireEvent.click(screen.getByRole('button', { name: 'Review and publish as new variant' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     fireEvent.change(screen.getByLabelText('Rotation'), { target: { value: '10' } });
     fireEvent.blur(screen.getByLabelText('Rotation'));
@@ -4108,6 +4238,14 @@ describe('TemplateLayerEditor', () => {
     }));
     expect(await draft!.retry?.()).toBe(true);
     await waitFor(() => expect(draft?.dirty).toBe(false));
+    const action = authoringHistoryWrites.mock.calls
+      .flatMap((call) => call[3])
+      .find((event) => event.command === 'forge_private_draft_retry_requested');
+    expect(action).toMatchObject({
+      outcome: 'requested',
+      evidence: 'recorded',
+      origin: { button: 'Retry draft save' },
+    });
   });
 
   test('a golden source only forks: Save as variant sends the move and a name', async () => {
@@ -4115,13 +4253,13 @@ describe('TemplateLayerEditor', () => {
     enableVerifiedAuthoringFixture();
     const onOpenVariant = mock((_id: string) => {});
     editor(onOpenVariant);
-    await screen.findByText('Golden source');
+    await screen.findByText('Original', { exact: true });
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     const x = await screen.findByLabelText('Position X');
     fireEvent.change(x, { target: { value: '140' } });
     fireEvent.blur(x);
-    await waitForAuthoringReadyToPublish('Review and publish variant');
-    fireEvent.click(screen.getByRole('button', { name: 'Review and publish variant' }));
+    await waitForAuthoringReadyToPublish('Review and publish as new variant');
+    fireEvent.click(screen.getByRole('button', { name: 'Review and publish as new variant' }));
     await waitFor(() => expect(commitAuthoring).toHaveBeenCalledTimes(1));
     expect(commitAuthoring.mock.calls[0]?.[3]).toMatchObject({
       saveTo: 'new_variant',
@@ -4143,7 +4281,9 @@ describe('TemplateLayerEditor', () => {
     enableVerifiedAuthoringFixture();
     inventory = fresh({ lineage: { role: 'variant', parent: { assetId: 'g', name: 'Card B' } } });
     editor();
-    await screen.findByText('Save writes this variant’s next revision.');
+    await screen.findByText(
+      'Publishing saves this variant’s next revision. The original stays unchanged.',
+    );
     const rotation = await screen.findByLabelText('Rotation');
     fireEvent.change(rotation, { target: { value: '15' } });
     fireEvent.blur(rotation);
@@ -4158,6 +4298,10 @@ describe('TemplateLayerEditor', () => {
       edit: { compId: 63, layerId: 114, rotation: 15 },
     });
     expect(saves).not.toHaveBeenCalled();
+    expect(commitAuthoring.mock.calls[0]?.[3].origin).toEqual({
+      tool: 'Forge editor',
+      button: 'Review and publish revision',
+    });
   });
 
   test('re-stacking a comp updates the visible stack and saves its front-first order', async () => {
@@ -4231,6 +4375,25 @@ describe('TemplateLayerEditor', () => {
     ).toBeTruthy();
   });
 
+  test('unavailable critical storage refuses edits without recording a command or changing the preview', async () => {
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: undefined });
+    editor();
+    const x = await screen.findByLabelText('Position X');
+    expect((x as HTMLInputElement).value).toBe('100');
+    fireEvent.change(x, { target: { value: '140' } });
+    fireEvent.blur(x);
+    await screen.findByText('Private operation history is not ready. Retry before editing.');
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(
+      'Private recovery storage is unavailable in this browser.',
+    );
+    expect((x as HTMLInputElement).value).toBe('100');
+    expect(screen.getByText('Source preview')).toBeTruthy();
+    expect(screen.queryByText(/Local estimate/)).toBeNull();
+    expect(authoringHistoryWrites).not.toHaveBeenCalled();
+    expect(authoringDraftWrites).not.toHaveBeenCalled();
+    expect(previews).not.toHaveBeenCalled();
+  });
+
   test('a failed composition is a local estimate with a retry, not a successful preview', async () => {
     previews.mockImplementation(async () => {
       throw new Error('Composition unavailable');
@@ -4244,9 +4407,6 @@ describe('TemplateLayerEditor', () => {
     expect(screen.queryByText('Composed preview')).toBeNull();
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(
       'Composition unavailable',
-    );
-    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(
-      'Private recovery storage is unavailable in this browser.',
     );
     fireEvent.change(screen.getByLabelText('Position X'), { target: { value: '160' } });
     expect(screen.getByText('Local estimate · updating')).toBeTruthy();
@@ -4299,8 +4459,11 @@ describe('TemplateLayerEditor', () => {
     expect(await screen.findByRole('status', { name: 'Reading template layers…' })).toBeTruthy();
     await waitFor(() => expect(container.querySelector('[data-layer-id="114"]')).toBeTruthy());
     expect(
-      (screen.getByRole('button', { name: 'Review and publish variant' }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: 'Review and publish as new variant',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
     land(inventory);
     expect(await screen.findByRole('list', { name: 'Layers' })).toBeTruthy();
