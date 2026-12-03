@@ -1,5 +1,5 @@
 // The Recipe bar, the undo notice, the glow and the template dialog, driven by answers recorded from
-// the real Recipe routes on Easy Fit (__fixtures__/recipe.easyfit.json, written by
+// the real Recipe routes on a beta brand (__fixtures__/recipe.recorded.json, written by
 // `bun run live:recipe:bench -- --record <path>`). The HTTP client is the only stub: it serves the
 // recorded answers and records what the bar sends.
 
@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import recordedJson from './__fixtures__/recipe.easyfit.json';
+import recordedJson from './__fixtures__/recipe.recorded.json';
 import type * as RecipeModule from './index';
 
 const recorded = recordedJson as Record<string, unknown>;
@@ -85,7 +85,7 @@ function renderBar(locale = 'es', onChanged?: (event: RecipeModule.RecipeBarEven
   );
 }
 
-describe('RecipeBar (recorded Easy Fit answers)', () => {
+describe('RecipeBar (recorded beta-brand answers)', () => {
   it('shows the question in business words and one chip per ingredient', async () => {
     renderBar();
     expect(await screen.findByText(RECIPE.question.es)).toBeTruthy();
@@ -211,7 +211,7 @@ describe('RecipeHighlight', () => {
   });
 });
 
-describe('UseAsTemplateDialog (recorded Pink Elephant template)', () => {
+describe('UseAsTemplateDialog (recorded Brand B template)', () => {
   it('lists the target brands and shows what landed and what is flagged', async () => {
     render(
       <Providers locale="es">

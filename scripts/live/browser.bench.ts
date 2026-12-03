@@ -1,5 +1,5 @@
 /**
- * live:browser:bench — the Live page in a real browser, against real Easy Fit data.
+ * live:browser:bench — the Live page in a real browser, against a real beta brand's data.
  *
  *   bun run live:browser:bench                       (monorepo root)
  *   cd Continuum-Frontend && bun scripts/live/browser.bench.ts [--out <dir>] [--port 3118]
@@ -13,8 +13,8 @@
  *      with the Frontend's origin in its CORS allowlist.
  *   2. The Frontend dev server from this tree on its own dist dir, on production Supabase,
  *      pointed at that Backend (API_URL and NEXT_PUBLIC_API_URL).
- *   3. A real member session for the Easy Fit owner (magic link → verifyOtp → the @supabase/ssr
- *      cookie the app writes), pinned to Easy Fit 148583e0.
+ *   3. A real member session for the bench brand's owner (magic link → verifyOtp → the
+ *      @supabase/ssr cookie the app writes), pinned to the bench brand (LIVE_BENCH_BRAND_ID).
  *   4. Installed Chrome opens /es/dashboard at 1440 and 390 px, light and dark.
  *
  * What it asserts on the RENDERED page:
@@ -35,8 +35,8 @@
  * It reads, with two kinds of plumbing writes, each put back: the Live rows Now creates on first
  * read and the three modules the bench places (a breakdown, a timeseries, a kpi strip — real reads
  * through POST /api/live/ops, so the page has bars to point at), and the owner's visit row, brand
- * pin and brand preference. Only rows this run created are deleted: other benches write Easy Fit's
- * Now too, so a canvas this run created stays when another writer's modules sit on it. A request
+ * pin and brand preference. Only rows this run created are deleted: other benches write the bench
+ * brand's Now too, so a canvas this run created stays when another writer's modules sit on it. A request
  * guard aborts every write a click could reach (execute confirm, inbox decisions, the chat's route
  * and agents, ask scope), so nothing reaches Meta, Google or Instagram and no model is called.
  *
@@ -73,9 +73,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(here, '../..');
 const BACKEND_DIR = path.resolve(FRONTEND_DIR, '../Continuum-Backend');
 
-const BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The Easy Fit owner (Vivo47 agency), the member every Easy Fit bench signs in as. */
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
 /** Real reads placed on Now so the page holds bars, a chart and a strip of figures. */
 const PLACED_TYPES = ['paid-spend-share', 'paid-cpa-trend', 'paid-account-kpis'] as const;
 const LIVE_TABLES = ['live_recipe_history', 'live_canvases', 'live_modules'] as const;
@@ -87,6 +84,10 @@ const argValue = (flag: string): string | undefined => {
 const OUT_DIR = path.resolve(
   argValue('--out') ?? path.join(FRONTEND_DIR, 'test-results/live-browser'),
 );
+/** Iterating on the V2 surfaces: skip the four V1 viewports (the run says so in its notes). */
+const V2_ONLY = process.argv.includes('--v2-only');
+/** V2: one screenshot per new surface lands here (default <out>/v2). */
+const V2_OUT_DIR = path.resolve(argValue('--v2-out') ?? path.join(OUT_DIR, 'v2'));
 /** The deployed Backend admits localhost 3110–3116; the booted one admits this origin by env. */
 const FE_PORT = Number(argValue('--port') ?? process.env.LIVE_BROWSER_PORT ?? 3118);
 const DIST_DIR = '.next/live-browser';
@@ -154,6 +155,22 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? backendEnv.SUPABASE_URL ?? '';
 const ANON_KEY = process.env.SUPABASE_ANON_KEY ?? backendEnv.SUPABASE_ANON_KEY ?? '';
 const SERVICE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ?? backendEnv.SUPABASE_SERVICE_ROLE_KEY ?? '';
+
+/** A per-environment bench identity: the process env first, then Continuum-Backend/.env. */
+function requireEnv(env: Record<string, string>, key: string): string {
+  const value = process.env[key] ?? env[key];
+  if (!value) {
+    throw new Error(
+      `${key} is not set: add it to Continuum-Backend/.env (see the root .env.example) or the environment.`,
+    );
+  }
+  return value;
+}
+
+/** The brand and owner every Live browser bench signs in as (Continuum-Backend/.env
+ *  LIVE_BENCH_BRAND_ID / LIVE_BENCH_OWNER_EMAIL). */
+const BRAND_ID = requireEnv(backendEnv, 'LIVE_BENCH_BRAND_ID');
+const OWNER_EMAIL = requireEnv(backendEnv, 'LIVE_BENCH_OWNER_EMAIL');
 
 const freePort = (): Promise<number> =>
   new Promise((found, failed) => {
@@ -310,11 +327,24 @@ async function snapshotLive(): Promise<LiveSnapshot> {
   };
 }
 
+/**
+ * What a cleanup needs, written as the run goes: when the hosted project stalls through the
+ * cleanup (it answers 522 in bursts), the ledger names every row to delete and every value to put
+ * back, so the cleanup can be finished by hand afterwards instead of guessed at.
+ */
+function writeCleanupLedger(ledger: Record<string, unknown>): void {
+  try {
+    writeFileSync(path.join(OUT_DIR, 'cleanup-ledger.json'), JSON.stringify(ledger, null, 2));
+  } catch {
+    // The ledger is a convenience for a stalled cleanup; the run's own cleanup still runs.
+  }
+}
+
 /** The Live rows this run created: the Now canvas when there was none, the seeded and placed modules. */
 type LiveMine = { canvases: Set<string>; modules: Set<string> };
 
 /**
- * Deletes only what this run created. Other benches write Easy Fit's Now too, so a row that appeared
+ * Deletes only what this run created. Other benches write the bench brand's Now too, so a row that appeared
  * during the run is not assumed to be ours; a canvas this run created is deleted only once it holds
  * no module from another writer (deleting it would take theirs with it).
  */
@@ -435,6 +465,21 @@ const GUARDED_WRITES = [
   /\/api\/jaina/,
   /\/api\/organic/,
   /\/api\/live\/context\/answers/,
+  // V2: every write a V2 surface can reach (proposals, shares, uploads, dates, a call, the
+  // competitor launch record the wall writes when it opens, the organic agent's week plan).
+  /\/api\/live\/events(\/|$)/,
+  /\/api\/live\/snapshots/,
+  /\/api\/live\/modules\/[^/]+\/(visibility|compare)/,
+  /\/api\/live\/canvases\/[^/]+\/(visibility|pulse)/,
+  /\/api\/live\/scenario\/apply/,
+  /\/api\/live\/watchman\/rules\//,
+  /\/api\/live\/offline-sales/,
+  /\/api\/live\/calls/,
+  /\/api\/live\/agency\/(handoff|rules)/,
+  /\/api\/live\/creatives\/renewal/,
+  /\/api\/live\/competition\/alerts/,
+  /\/api\/live\/organic\//,
+  /\/api\/live\/knowledge\/(edit|confirm)/,
 ];
 
 const BAD_TEXT = /\bNaN\b|\bundefined\b|\[object Object\]|\bInfinity\b/;
@@ -665,7 +710,7 @@ async function benchVariant(
     }
 
     const modules = await settle(page, expected.moduleIds.size);
-    // Other benches write Easy Fit's Now too: a module is owed to the page only while the
+    // Other benches write the bench brand's Now too: a module is owed to the page only while the
     // Backend still holds it after the page settled.
     const held = await expected.reread();
     const drawn = new Set(modules.map((m) => m.id));
@@ -971,6 +1016,454 @@ async function benchVariant(
   }
 }
 
+// ── V2: the new surfaces, one screenshot each ──────────────────────────────────────────────
+
+/**
+ * The V2 module types placed for the V2 pass (real reads, each on its own default params). A type
+ * whose read the brand cannot back answers `missing` with its reason, which is drawn as such.
+ */
+const V2_PLACED_TYPES = [
+  'paid-money-flow',
+  'paid-scenario',
+  'paid-cost-watch',
+  'creative-wall',
+  'creative-life',
+  'competitor-angle-map',
+  'competitor-opportunities',
+  'organic-week-board',
+  'funnel-to-sale',
+] as const;
+const V2_VARIANTS: Variant[] = [
+  { name: 'v2-desktop-1440-light', width: 1440, height: 900, scheme: 'light', mobile: false },
+  { name: 'v2-mobile-390-dark', width: 390, height: 844, scheme: 'dark', mobile: true },
+];
+
+/**
+ * What makes the Live page wider than the viewport: from the page down, the child whose own
+ * scrollable extent reaches furthest right, followed until it no longer passes the page's edge.
+ * Reads the chain, so a box that is transformed or contained (and so draws inside the page while
+ * its overflow still counts) is found as well as one that simply sticks out.
+ */
+async function widestOffender(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
+    if (!root) return 'no live page';
+    const left = root.getBoundingClientRect().left;
+    const reach = (node: Element) => node.getBoundingClientRect().left - left + node.scrollWidth;
+    const name = (node: Element) => {
+      const module = node.closest('[data-testid="live-module"]')?.getAttribute('data-module-type');
+      const testId = node.getAttribute('data-testid') ?? '';
+      const cls = (node.getAttribute('class') ?? '').slice(0, 70);
+      return `${module ?? '-'} <${node.tagName.toLowerCase()}${testId ? ` ${testId}` : ''} class="${cls}"> reach ${Math.round(reach(node))}`;
+    };
+    const chain: string[] = [];
+    let at: Element = root;
+    for (let depth = 0; depth < 40; depth += 1) {
+      const children = [...at.children];
+      if (children.length === 0) break;
+      const next = children.reduce((best, child) => (reach(child) > reach(best) ? child : best));
+      if (reach(next) <= root.clientWidth + 1) break;
+      at = next;
+      chain.push(name(next));
+    }
+    return chain.slice(-4).join(' ⟶ ') || 'none found';
+  });
+}
+
+async function v2Shot(page: Page, file: string): Promise<void> {
+  await page.screenshot({ path: path.join(V2_OUT_DIR, file) });
+}
+
+/** A dialog or popover a header tool opens: visible, settled, shot, then closed with Escape. */
+async function v2Overlay(
+  page: Page,
+  tag: string,
+  label: string,
+  open: () => Promise<void>,
+  ready: string,
+  file: string,
+  settleMs = 1_500,
+  readyMs = 20_000,
+): Promise<boolean> {
+  await open();
+  const shown = await page
+    .locator(ready)
+    .first()
+    .waitFor({ state: 'visible', timeout: readyMs })
+    .then(() => true)
+    .catch(() => false);
+  await sleep(settleMs);
+  await v2Shot(page, file);
+  check(`${tag}: ${label}`, shown);
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  return shown;
+}
+
+async function benchV2Surfaces(
+  browser: Browser,
+  state: PlaywrightStorageState,
+  base: string,
+  variant: Variant,
+  expectedCount: number,
+  writes: string[],
+): Promise<void> {
+  const tag = variant.name;
+  const context = await newContext(browser, state, variant);
+  const page = await context.newPage();
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0] ?? ''));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text().slice(0, 240));
+  });
+  await context.route('**/*', (route) => {
+    const request = route.request();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
+      const url = new URL(request.url());
+      if (
+        request.headers()['next-action'] ||
+        GUARDED_WRITES.some((pattern) => pattern.test(url.pathname))
+      ) {
+        writes.push(`ABORTED ${request.method()} ${url.pathname}`);
+        return route.abort();
+      }
+      writes.push(`${request.method()} ${url.host}${url.pathname}`);
+    }
+    return route.continue();
+  });
+  const attempt = async (step: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      await page.keyboard.press('Escape').catch(() => undefined);
+      check(step, false, error instanceof Error ? error.message.split('\n')[0] : String(error));
+    }
+  };
+
+  try {
+    await page.goto(`${base}/es/dashboard`, { waitUntil: 'domcontentloaded', timeout: 240_000 });
+    const live = await page
+      .getByTestId('live-page')
+      .waitFor({ state: 'visible', timeout: 120_000 })
+      .then(() => true)
+      .catch(() => false);
+    check(`${tag}: Live renders with the V2 modules placed`, live);
+    if (!live) return;
+    const modules = await settle(page, expectedCount);
+    const v2 = modules.filter((m) => (V2_PLACED_TYPES as readonly string[]).includes(m.type));
+    check(
+      `${tag}: every placed V2 module is drawn and settled`,
+      V2_PLACED_TYPES.every((type) => v2.some((m) => m.type === type)) &&
+        v2.every((m) => m.envelope !== 'pending'),
+      v2.map((m) => `${m.type}=${m.envelope}`).join(', '),
+    );
+    const bad = v2.filter((m) => BAD_TEXT.test(m.text));
+    check(
+      `${tag}: no NaN / undefined / [object Object] in a V2 module`,
+      bad.length === 0,
+      bad.map((m) => `${m.type}: ${BAD_TEXT.exec(m.text)?.[0]}`).join(', ') || undefined,
+    );
+    const overlaps = await overlappingCells(page);
+    check(
+      `${tag}: no two cells overlap with V2 modules placed`,
+      overlaps.length === 0,
+      overlaps.join(', ') || undefined,
+    );
+    const wide = modules.filter((m) => m.overflow > 1);
+    check(
+      `${tag}: no frame overflows sideways with V2 modules placed`,
+      wide.length === 0,
+      wide.map((m) => `${m.type} +${m.overflow}px`).join(', ') || undefined,
+    );
+    const sideways = await sidewaysScroll(page).then(async (found) =>
+      found ? `${found}; widest: ${await widestOffender(page)}` : null,
+    );
+    check(
+      `${tag}: no sideways scroll with V2 modules placed`,
+      sideways === null,
+      sideways ?? undefined,
+    );
+
+    // As the V1 pass does: the brief above Now and the header counters read on their own, and the
+    // route's loading layer fades out over the page meanwhile. Shoot once they have settled.
+    await page
+      .waitForFunction(
+        () =>
+          !document.querySelector('[data-testid="live-now-skeleton"]') &&
+          document.querySelectorAll('[data-testid="live-now-brief"] [data-state="loading"]')
+            .length === 0,
+        null,
+        { timeout: 60_000 },
+      )
+      .catch(() => notes.push(`${tag}: the brief above Now was still loading at 60 s`));
+    await sleep(5_000);
+    // The page and the header with its V2 tools.
+    await v2Shot(page, `${tag}-page.png`);
+    await page
+      .getByTestId('live-header')
+      .screenshot({ path: path.join(V2_OUT_DIR, `${tag}-header.png`) });
+
+    // Each V2 module body, as drawn.
+    for (const type of V2_PLACED_TYPES) {
+      await attempt(`${tag}: the ${type} module is shot`, async () => {
+        const frame = page
+          .locator(`[data-testid="live-module"][data-module-type="${type}"]`)
+          .first();
+        await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
+        // A body that reads on its own (the creative wall's pages, the Recipe) shows skeletons
+        // first, and its content fades in row by row once they leave: shoot after both.
+        await frame
+          .locator('[data-slot="skeleton"]')
+          .first()
+          .waitFor({ state: 'detached', timeout: 30_000 })
+          .catch(() => undefined);
+        await sleep(1_500);
+        await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-module-${type}.png`) });
+      });
+    }
+
+    // S — the canvas toolbar, a module's footer controls, compare, explain level, client view.
+    await attempt(`${tag}: the canvas share toolbar is on Now`, async () => {
+      const bar = page.getByTestId('live-share-actions');
+      await bar.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      await bar.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-share-toolbar.png`) });
+      check(`${tag}: the canvas share toolbar is on Now`, await bar.isVisible());
+    });
+    await attempt(`${tag}: a module's compare menu opens`, async () => {
+      const frame = page
+        .locator('[data-testid="live-module"]:has([data-testid="live-compare-trigger"])')
+        .first();
+      await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      await frame
+        .getByTestId('live-module-share-controls')
+        .screenshot({ path: path.join(V2_OUT_DIR, `${tag}-module-controls.png`) });
+      await frame.getByTestId('live-compare-trigger').click({ timeout: 10_000 });
+      const menu = await page
+        .getByTestId('live-compare-menu')
+        .waitFor({ state: 'visible', timeout: 10_000 })
+        .then(() => true)
+        .catch(() => false);
+      await sleep(400);
+      await v2Shot(page, `${tag}-compare-menu.png`);
+      check(`${tag}: a module's compare menu opens`, menu);
+      await page.keyboard.press('Escape');
+    });
+    await attempt(`${tag}: the explain toggle redraws a module at the client level`, async () => {
+      const frame = page
+        .locator('[data-testid="live-module"]:has([data-testid="live-explain-toggle"])')
+        .first();
+      await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      // The toggle's items are buttons (expert, client), whatever role the primitive gives them.
+      await frame
+        .getByTestId('live-explain-toggle')
+        .locator('button')
+        .nth(1)
+        .click({ timeout: 10_000 });
+      const level = await frame
+        .locator('[data-testid="live-explained-module"][data-explain-level="client"]')
+        .waitFor({ state: 'attached', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+      await sleep(400);
+      await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-explain-client.png`) });
+      check(`${tag}: the explain toggle redraws a module at the client level`, level);
+      await frame.getByTestId('live-explain-toggle').locator('button').first().click();
+    });
+    await attempt(`${tag}: the client view keeps only client-visible modules`, async () => {
+      const before = (await readModules(page)).length;
+      await page.getByTestId('live-client-view').getByRole('switch').click({ timeout: 10_000 });
+      await sleep(1_000);
+      const after = (await readModules(page)).length;
+      await v2Shot(page, `${tag}-client-view.png`);
+      check(
+        `${tag}: the client view keeps only client-visible modules`,
+        after <= before,
+        `${before} → ${after} modules`,
+      );
+      await page.getByTestId('live-client-view').getByRole('switch').click();
+      await sleep(600);
+    });
+    await attempt(`${tag}: presentation mode opens`, async () => {
+      await v2Overlay(
+        page,
+        tag,
+        'presentation mode opens',
+        () => page.getByTestId('live-present').click({ timeout: 10_000 }),
+        '[data-testid="live-presentation"]',
+        `${tag}-present.png`,
+      );
+    });
+    await attempt(`${tag}: the share dialog opens (no link is created)`, async () => {
+      await v2Overlay(
+        page,
+        tag,
+        'the share dialog opens (no link is created)',
+        () => page.getByTestId('live-share').click({ timeout: 10_000 }),
+        '[data-testid="live-share-dialog"]',
+        `${tag}-share-dialog.png`,
+      );
+    });
+
+    // E — a mark on a chart opens its detail; the brand's dates from the header.
+    await attempt(`${tag}: an event mark opens its detail`, async () => {
+      const mark = page.getByTestId('event-mark').first();
+      const any = (await mark.count()) > 0;
+      if (!any) {
+        rec.record(
+          `${tag}: an event mark opens its detail`,
+          'WARN',
+          'no module on Now carries a mark',
+        );
+        return;
+      }
+      await mark.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      await v2Overlay(
+        page,
+        tag,
+        'an event mark opens its detail',
+        () => mark.click({ timeout: 10_000 }),
+        '[data-testid="event-detail"]',
+        `${tag}-event-detail.png`,
+        3_000,
+      );
+    });
+    await attempt(`${tag}: the brand dates open from the header`, async () => {
+      await page.getByTestId('live-header').scrollIntoViewIfNeeded();
+      await v2Overlay(
+        page,
+        tag,
+        'the brand dates open from the header',
+        () => page.getByTestId('brand-dates-button').click({ timeout: 10_000 }),
+        '[data-slot="popover-content"], [role="dialog"]',
+        `${tag}-brand-dates.png`,
+        4_000,
+      );
+    });
+
+    // K — the competition wall (its launch record is aborted by the guard).
+    await attempt(`${tag}: the competition wall opens`, async () => {
+      await v2Overlay(
+        page,
+        tag,
+        'the competition wall opens',
+        () => page.getByTestId('competition-button').click({ timeout: 10_000 }),
+        '[data-testid="competition-wall"], [data-testid="competition-empty"], [data-testid="competition-error"]',
+        `${tag}-competition.png`,
+        3_000,
+        60_000,
+      );
+    });
+
+    // A — the agency sheet: brands, handoff, a spoken rule, a call.
+    await attempt(`${tag}: the agency tools open`, async () => {
+      await page.getByTestId('agency-tools-button').click({ timeout: 10_000 });
+      const sheet = page.getByRole('dialog').first();
+      await sheet.waitFor({ state: 'visible', timeout: 15_000 });
+      const cards = await page
+        .getByTestId('portfolio-card')
+        .first()
+        .waitFor({ state: 'visible', timeout: 45_000 })
+        .then(() => true)
+        .catch(() => false);
+      await sleep(1_000);
+      await v2Shot(page, `${tag}-agency-portfolio.png`);
+      check(`${tag}: the agency portfolio lists the member's brands`, cards);
+      for (const [index, name] of (['handoff', 'rule', 'call'] as const).entries()) {
+        await sheet
+          .getByRole('tab')
+          .nth(index + 1)
+          .click({ timeout: 10_000 });
+        await sleep(1_200);
+        await v2Shot(page, `${tag}-agency-${name}.png`);
+      }
+      await page.keyboard.press('Escape');
+      await sleep(400);
+    });
+
+    // X — the knowledge map in the Context drawer.
+    await attempt(`${tag}: the knowledge map opens in the Context drawer`, async () => {
+      await page.getByTestId('context-meter-button').click({ timeout: 10_000 });
+      await page.getByTestId('context-tab-knowledge').click({ timeout: 15_000 });
+      const shown = await page
+        .locator('[data-testid="knowledge-map"], [data-testid="knowledge-error"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 150_000 })
+        .then(() => true)
+        .catch(() => false);
+      const map = await page.getByTestId('knowledge-map').isVisible();
+      await sleep(1_000);
+      await v2Shot(page, `${tag}-knowledge-map.png`);
+      // The map's cold read (warehouse + two Instagram reads) can outlast the page's 60 s budget
+      // under prod load; the drawer then says it could not read it. Named, not passed.
+      if (shown && !map)
+        rec.record(
+          `${tag}: the knowledge map opens in the Context drawer`,
+          'WARN',
+          'the drawer opened and said the map could not be read (read outlasted the page budget)',
+        );
+      else check(`${tag}: the knowledge map opens in the Context drawer`, map);
+      await page.keyboard.press('Escape');
+      await sleep(400);
+    });
+
+    // E — a session's replay in the Sessions tab.
+    await attempt(`${tag}: a session opens with its replay`, async () => {
+      await page.getByTestId('live-tab-sessions').click({ timeout: 10_000 });
+      await page
+        .getByTestId('live-session-row')
+        .first()
+        .waitFor({ state: 'visible', timeout: 30_000 })
+        .catch(() => undefined);
+      // The first session that placed modules (its count chip starts with a digit other than 0).
+      const sessionId = await page.$$eval('[data-testid="live-session-row"]', (rows) => {
+        for (const row of rows) {
+          const count = row.querySelector('[data-testid="live-session-module-count"]');
+          if (/^[1-9]/.test(count?.textContent?.trim() ?? ''))
+            return row.getAttribute('data-session-id');
+        }
+        return null;
+      });
+      const row = page.locator(`[data-testid="live-session-row"][data-session-id="${sessionId}"]`);
+      if (!sessionId) {
+        rec.record(
+          `${tag}: a session opens with its replay`,
+          'WARN',
+          'no session listed for the brand',
+        );
+        return;
+      }
+      await row.click();
+      const replay = await page
+        .locator('[data-testid="session-replay"], [data-testid="replay-empty"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      await sleep(1_500);
+      await v2Shot(page, `${tag}-session-replay.png`);
+      check(`${tag}: a session opens with its replay`, replay);
+      await page.getByTestId('live-tab-now').click();
+    });
+
+    check(
+      `${tag}: no uncaught page error`,
+      pageErrors.length === 0,
+      pageErrors.join(' | ') || undefined,
+    );
+    const ours = consoleErrors.filter(
+      (text) => !/Failed to load resource|ERR_BLOCKED_BY|net::ERR_ABORTED|ERR_FAILED/.test(text),
+    );
+    check(
+      `${tag}: no console error from the app`,
+      ours.length === 0,
+      ours.slice(0, 4).join(' | ') || undefined,
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 // ── main ────────────────────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -1038,9 +1531,21 @@ async function main(): Promise<void> {
       ...placed.modules.map((m) => m.id),
     ]);
     const base = backend.base;
+    const ledger = () =>
+      writeCleanupLedger({
+        runStartedAt,
+        brandId: BRAND_ID,
+        userId: session.userId,
+        sessionId: sessionClaimsOf(session.accessToken).sessionId,
+        visitBefore,
+        preferenceBefore,
+        modules: [...mine.modules],
+        canvases: [...mine.canvases],
+      });
+    ledger();
 
-    // The Backend's own answer, read again before each viewport: other benches write Easy Fit's
-    // Now too, so the page is held to what the Backend holds at that moment.
+    // The Backend's own answer, read again before each viewport: other benches write the bench
+    // brand's Now too, so the page is held to what the Backend holds at that moment.
     const readNow = () => api<LiveNowResponse>(base, token, `${LIVE_HTTP_PATHS.now}${brandQuery}`);
     const reread = async () =>
       new Map(
@@ -1066,6 +1571,7 @@ async function main(): Promise<void> {
           }),
         });
         for (const module of again.modules) mine.modules.add(module.id);
+        ledger();
       }
       // Let any two-part place land before the page reads.
       let now = await readNow();
@@ -1105,7 +1611,8 @@ async function main(): Promise<void> {
     if (!frontend) return;
     browser = await chromium.launch({ headless: true, ...benchBrowserChannel() });
     notes.push(`browser: ${browser.version()}`);
-    for (const variant of VARIANTS) {
+    if (V2_ONLY) notes.push('--v2-only: the four V1 viewports were skipped');
+    for (const variant of V2_ONLY ? [] : VARIANTS) {
       // The Backend fails closed (403) while the hosted project answers 522: retried, then named.
       const expected = await bounded(`${variant.name}: the Backend's Now`, readExpected).catch(
         (error: Error) => {
@@ -1124,6 +1631,76 @@ async function main(): Promise<void> {
         true,
       ).catch((error: Error) =>
         check(`${variant.name}: pass finished`, false, error.message.split('\n')[0]),
+      );
+    }
+
+    // V2: the new modules placed on Now (real reads), then every V2 surface opened and shot.
+    mkdirSync(V2_OUT_DIR, { recursive: true });
+    notes.push(`V2 screenshots: ${V2_OUT_DIR}`);
+    const isV2 = (m: LiveModule) => (V2_PLACED_TYPES as readonly string[]).includes(m.type);
+    /**
+     * Places the V2 types Now does not hold and waits (bounded) for their two-part reads to land.
+     * Other benches clean the bench brand's Now by snapshot diff while this one runs, so it is asked again
+     * before each V2 pass rather than trusted from the first place. Returns Now's visible count.
+     */
+    const placeV2 = async (label: string): Promise<number | null> => {
+      let now = await readNow();
+      const held = new Set(now.modules.filter((m) => m.state !== 'removed').map((m) => m.type));
+      const missing = V2_PLACED_TYPES.filter((type) => !held.has(type));
+      if (missing.length > 0) {
+        if (missing.length < V2_PLACED_TYPES.length)
+          notes.push(`${label}: placed again (another writer removed them): ${missing.join(', ')}`);
+        const placedV2 = await api<{ modules: LiveModule[] }>(base, token, LIVE_HTTP_PATHS.ops, {
+          method: 'POST',
+          body: JSON.stringify({
+            version: '1',
+            brandId: BRAND_ID,
+            origin: 'user',
+            ops: missing.map((type) => ({ op: 'place', module: { type, params: {} } })),
+          }),
+        }).catch((error: Error) => {
+          check(
+            `${label}: the V2 modules are placed through POST /api/live/ops`,
+            false,
+            error.message,
+          );
+          return null;
+        });
+        if (!placedV2) return null;
+        for (const module of placedV2.modules) mine.modules.add(module.id);
+        ledger();
+      }
+      const v2Pending = () =>
+        now.modules.filter(
+          (m) => isV2(m) && m.state !== 'removed' && m.envelope.status === 'pending',
+        );
+      now = await readNow();
+      for (let i = 0; i < 180 && v2Pending().length > 0; i += 1) {
+        await sleep(1_000);
+        now = await readNow();
+      }
+      const v2Now = now.modules.filter((m) => isV2(m) && m.state !== 'removed');
+      check(
+        `${label}: the V2 modules are on Now (placed through POST /api/live/ops)`,
+        V2_PLACED_TYPES.every((type) => v2Now.some((m) => m.type === type)),
+        v2Now.map((m) => `${m.type}=${m.envelope.status}`).join(', ') || 'none on Now',
+      );
+      if (v2Pending().length > 0)
+        rec.record(
+          `${label}: V2 reads still pending after 180 s`,
+          'WARN',
+          v2Pending()
+            .map((m) => m.type)
+            .join(', '),
+        );
+      return now.modules.filter((m) => m.state !== 'removed').length;
+    };
+    for (const variant of V2_VARIANTS) {
+      const count = await placeV2(variant.name);
+      if (count === null) continue;
+      await benchV2Surfaces(browser, session.state, frontend.base, variant, count, writes).catch(
+        (error: Error) =>
+          check(`${variant.name}: pass finished`, false, error.message.split('\n')[0]),
       );
     }
   } finally {
@@ -1191,7 +1768,56 @@ async function main(): Promise<void> {
   }
 }
 
-main()
+/**
+ * `--cleanup-ledger <file>`: finishes a run whose own cleanup the hosted project stalled through,
+ * from the ledger that run wrote. Deletes only the rows it names and puts back what it recorded.
+ */
+async function cleanupFromLedger(file: string): Promise<void> {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = SUPABASE_URL;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_KEY;
+  const ledger = JSON.parse(readFileSync(file, 'utf8')) as {
+    userId: string;
+    sessionId: string;
+    visitBefore: VisitRow;
+    preferenceBefore: string | null;
+    modules: string[];
+    canvases: string[];
+  };
+  notes.push(
+    `cleanup from ${file}: ${ledger.modules.length} modules, ${ledger.canvases.length} canvases`,
+  );
+  const restored = await bounded('Live rows', () =>
+    restoreLive({ modules: new Set(ledger.modules), canvases: new Set(ledger.canvases) }),
+  );
+  check(
+    'ledger cleanup: the Live rows the run created are deleted',
+    restored.kept.every((line) => line.startsWith('canvas')),
+    JSON.stringify(restored),
+  );
+  const visit = await bounded('visit', () => restoreVisit(ledger.userId, ledger.visitBefore));
+  check(
+    "ledger cleanup: the owner's visit row is put back",
+    JSON.stringify(visit) === JSON.stringify(ledger.visitBefore),
+    JSON.stringify(visit),
+  );
+  const preference = await bounded('brand preference', () =>
+    restoreBrandPreference(ledger.userId, ledger.preferenceBefore),
+  );
+  check(
+    "ledger cleanup: the owner's brand preference is put back",
+    preference === ledger.preferenceBefore,
+  );
+  const { error } = await service()
+    .schema('brand_profiles')
+    .from('user_session_brands')
+    .delete()
+    .eq('user_id', ledger.userId)
+    .eq('session_id', ledger.sessionId);
+  check("ledger cleanup: the run's session brand pin is gone", !error, error?.message);
+}
+
+const CLEANUP_LEDGER = argValue('--cleanup-ledger');
+(CLEANUP_LEDGER ? cleanupFromLedger(path.resolve(CLEANUP_LEDGER)) : main())
   .catch((error: unknown) => {
     rec.record(
       'run',

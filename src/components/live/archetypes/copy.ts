@@ -1,9 +1,9 @@
-// The words the sixteen archetype renderers say on their own: envelope states, sort controls,
+// The words the archetype renderers say on their own: envelope states, sort controls,
 // "not measured yet". Everything else a renderer prints (labels, titles, reasons) arrives in the
 // module's payload, already in the brand's language. Live ships in es and en; any other UI locale
 // reads the English copy.
 
-import type { LiveReasonCode } from '@continuum/contracts';
+import type { LiveEventType, LiveReasonCode } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type ArchetypeLocale = 'es' | 'en';
@@ -71,6 +71,31 @@ type Copy = {
   gallerySize: string;
   galleryState: string;
   states: Record<'ready' | 'pending' | 'missing' | 'unavailable', string>;
+  // V2 archetypes and the event_marks overlay.
+  marks: string;
+  eventTypes: Record<LiveEventType, string>;
+  pastThreshold: string;
+  flows: string;
+  noFlows: string;
+  why: string;
+  reset: string;
+  projected: string;
+  range: string;
+  atTheseSettings: string;
+  resultsPerDay: string;
+  costPerResult: string;
+  cannotProject: string;
+  hook: string;
+  hold: string;
+  retentionCurve: string;
+  noQuartiles: string;
+  plays: string;
+  own: string;
+  competitor: string;
+  bubbleSize: (label: string) => string;
+  notPlaced: string;
+  emptyColumn: string;
+  due: string;
 };
 
 const EN: Copy = {
@@ -143,6 +168,37 @@ const EN: Copy = {
   gallerySize: 'Size',
   galleryState: 'State',
   states: { ready: 'Ready', pending: 'Pending', missing: 'Missing', unavailable: 'Unavailable' },
+  marks: 'Marked on the chart',
+  eventTypes: {
+    budget_change: 'Budget change',
+    creative_launch: 'Creative launch',
+    alert_fired: 'Alert',
+    external_date: 'Date',
+    decision: 'Decision',
+    receipt: 'Applied change',
+  },
+  pastThreshold: 'Past the threshold',
+  flows: 'Where the money went',
+  noFlows: 'No money moved in this window.',
+  why: 'Why',
+  reset: 'Reset',
+  projected: 'Projected',
+  range: 'Range',
+  atTheseSettings: 'At these settings',
+  resultsPerDay: 'Results per day',
+  costPerResult: 'Cost per result',
+  cannotProject: 'The model cannot project this setting.',
+  hook: 'Hook',
+  hold: 'Hold',
+  retentionCurve: 'Viewers still watching across the video',
+  noQuartiles: 'The account returned no quartiles for this video: hook and hold only.',
+  plays: 'Plays',
+  own: 'Yours',
+  competitor: 'Competitor',
+  bubbleSize: (label) => `Size: ${label}`,
+  notPlaced: 'Not placed: a figure was not measured',
+  emptyColumn: 'Nothing here',
+  due: 'Due',
 };
 
 const ES: Copy = {
@@ -215,6 +271,37 @@ const ES: Copy = {
   gallerySize: 'Tamaño',
   galleryState: 'Estado',
   states: { ready: 'Listo', pending: 'Pendiente', missing: 'Falta', unavailable: 'No disponible' },
+  marks: 'Marcado en el gráfico',
+  eventTypes: {
+    budget_change: 'Cambio de presupuesto',
+    creative_launch: 'Lanzamiento de creativo',
+    alert_fired: 'Alerta',
+    external_date: 'Fecha',
+    decision: 'Decisión',
+    receipt: 'Cambio aplicado',
+  },
+  pastThreshold: 'Pasó el umbral',
+  flows: 'A dónde fue el dinero',
+  noFlows: 'No se movió dinero en esta ventana.',
+  why: 'Por qué',
+  reset: 'Restablecer',
+  projected: 'Proyectado',
+  range: 'Rango',
+  atTheseSettings: 'Con estos ajustes',
+  resultsPerDay: 'Resultados por día',
+  costPerResult: 'Costo por resultado',
+  cannotProject: 'El modelo no puede proyectar este ajuste.',
+  hook: 'Gancho',
+  hold: 'Retención',
+  retentionCurve: 'Personas que siguen viendo a lo largo del video',
+  noQuartiles: 'La cuenta no devolvió cuartiles para este video: solo gancho y retención.',
+  plays: 'Reproducciones',
+  own: 'Tuyo',
+  competitor: 'Competencia',
+  bubbleSize: (label) => `Tamaño: ${label}`,
+  notPlaced: 'Sin ubicar: una cifra no fue medida',
+  emptyColumn: 'Nada aquí',
+  due: 'Fecha',
 };
 
 export const ARCHETYPE_COPY: Record<ArchetypeLocale, Copy> = { en: EN, es: ES };

@@ -1,7 +1,7 @@
 // Fixtures for the archetype renderers, recorded from real reads — never written by hand.
 //
 // recorded.json is what the Backend's own Live mappers (runLiveMapper over LIVE_MAPPERS, service
-// role, read-only) answered for the Easy Fit brands, pruned to a few envelopes per archetype and
+// role, read-only) answered for the beta brands, pruned to a few envelopes per archetype and
 // status. Each entry keeps its catalog type, brand, recording time and the envelope exactly as the
 // mapper returned it. `moduleOf` wraps an entry in a LiveModule the way the Live service would
 // store it; the only values invented here are the module's bookkeeping (ids, seq, timestamps),
@@ -14,7 +14,7 @@
 // of the recorded brand-settings read, with the value on file as its answer.
 //
 // Re-recording: the scratch tools that produced this file run the Backend's runLiveMapper for
-// both Easy Fit brands, prune to a few envelopes per archetype and status (never an entry that
+// both beta brands, prune to a few envelopes per archetype and status (never an entry that
 // carries an email address), then derive the two above.
 
 import {
@@ -37,6 +37,8 @@ export type RecordedEntry = {
   envelope: LiveEnvelope;
   /** Set on an entry derived from another recorded envelope (see the header). */
   derivedFrom?: { type: string; brandId: string; recordedAt: string; how: string };
+  /** Set on a V2 shape fixture that no real read produced yet (see ./v2.ts). */
+  synthetic?: true;
 };
 
 export const RECORDING = recorded as unknown as {

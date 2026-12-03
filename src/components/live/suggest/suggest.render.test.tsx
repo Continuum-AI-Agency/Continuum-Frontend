@@ -1,10 +1,10 @@
-// The suggest surfaces, drawn from answers recorded from the real routes on Easy Fit
-// (__fixtures__/suggest.easyfit.json, written by `bun run live:suggest:bench -- --record <path>`):
+// The suggest surfaces, drawn from answers recorded from the real routes on a beta brand
+// (__fixtures__/suggest.recorded.json, written by `bun run live:suggest:bench -- --record <path>`):
 // the since-last-visit strip with its source-backed lines, the three suggested questions, one
 // suggestion under a module, and the connection lights with a one-click reconnect. The HTTP
 // client is the only stub: it serves the recorded answers and records what the page sends.
 // Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
-//   scripts/live/suggest.bench.ts --record ../Continuum-Frontend/src/components/live/suggest/__fixtures__/suggest.easyfit.json
+//   scripts/live/suggest.bench.ts --record ../Continuum-Frontend/src/components/live/suggest/__fixtures__/suggest.recorded.json
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
@@ -21,7 +21,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import recordedJson from './__fixtures__/suggest.easyfit.json';
+import recordedJson from './__fixtures__/suggest.recorded.json';
 import type * as SuggestModule from './index';
 
 const recorded = recordedJson as {

@@ -8,12 +8,7 @@
 //   invalid      — a ready payload this view cannot draw (a seam bug, never hidden)
 // None of them ever shows a figure.
 
-import type {
-  LiveArchetype,
-  LiveEnvelope,
-  LiveModule,
-  LiveReasonCode,
-} from '@continuum/contracts';
+import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
 import { CircleDashed, CloudOff, Plug, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,8 +23,12 @@ const CHART_SHAPED: ReadonlySet<LiveArchetype> = new Set([
   'gauge',
   'breakdown',
   'funnel',
+  'sankey',
+  'scenario',
+  'retention',
+  'bubble_map',
 ]);
-const GRID_SHAPED: ReadonlySet<LiveArchetype> = new Set(['media_grid', 'calendar']);
+const GRID_SHAPED: ReadonlySet<LiveArchetype> = new Set(['media_grid', 'calendar', 'board']);
 const FIGURE_SHAPED: ReadonlySet<LiveArchetype> = new Set([
   'metric_hero',
   'kpi_strip',
@@ -168,7 +167,11 @@ export function MissingState({ module, envelope }: { module: LiveModule; envelop
 }
 
 /** The read failed for a reason another try can cure; anything else needs a fix, not a retry. */
-const RETRYABLE: ReadonlySet<LiveReasonCode> = new Set(['read_failed', 'platform_error', 'job_running']);
+const RETRYABLE: ReadonlySet<LiveReasonCode> = new Set([
+  'read_failed',
+  'platform_error',
+  'job_running',
+]);
 
 function retryable(envelope: LiveEnvelope): boolean {
   return !envelope.reasonCode || RETRYABLE.has(envelope.reasonCode);
@@ -192,7 +195,10 @@ export function UnavailableState({
       {envelope.fix ? (
         <ActionButton action={fixToAction(envelope.fix)} module={module} />
       ) : retryable(envelope) && !module.locked ? (
-        <ActionButton action={{ label: copy.retry, kind: 'op', value: 'refresh' }} module={module} />
+        <ActionButton
+          action={{ label: copy.retry, kind: 'op', value: 'refresh' }}
+          module={module}
+        />
       ) : null}
     </StateBlock>
   );

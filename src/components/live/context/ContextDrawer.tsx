@@ -9,6 +9,7 @@
 import type { ContextMeter, ContextMeterCriterion, ContextQuestion } from '@continuum/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { KnowledgeMap, knowledgeCopy } from '@/components/live/knowledge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -27,7 +28,7 @@ import { useContextCopy, useContextLocale } from './copy';
 import { FactList } from './FactList';
 import { QuestionCard } from './QuestionCard';
 
-export type ContextDrawerTab = 'complete' | FactScope;
+export type ContextDrawerTab = 'complete' | 'knowledge' | FactScope;
 
 type SourceKey = 'connections' | 'ads' | 'optimizer' | 'knowledge' | 'analysis' | 'profile';
 
@@ -220,12 +221,13 @@ export function ContextDrawer({
   initialTab?: ContextDrawerTab;
 }) {
   const copy = useContextCopy();
+  const locale = useContextLocale();
   const [tab, setTab] = useState<ContextDrawerTab>(initialTab);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full gap-0 data-[side=right]:sm:max-w-lg"
+        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
         data-testid="context-drawer"
       >
         <SheetHeader className="border-b border-border/60">
@@ -237,14 +239,20 @@ export function ContextDrawer({
           onValueChange={(value) => setTab(value as ContextDrawerTab)}
           className="min-h-0 flex-1 gap-0"
         >
-          <TabsList variant="line" className="mx-4 mt-2">
+          <TabsList variant="line" className="mx-4 mt-2 max-w-[calc(100%-2rem)] gap-0">
             <TabsTrigger value="complete">{copy.tabComplete}</TabsTrigger>
+            <TabsTrigger value="knowledge" data-testid="context-tab-knowledge">
+              {knowledgeCopy(locale).tab}
+            </TabsTrigger>
             <TabsTrigger value="today">{copy.tabToday}</TabsTrigger>
             <TabsTrigger value="all">{copy.tabAll}</TabsTrigger>
           </TabsList>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <TabsContent value="complete">
               <CompleteTab brandId={brandId} active={open && tab === 'complete'} />
+            </TabsContent>
+            <TabsContent value="knowledge">
+              <KnowledgeMap brandId={brandId} active={open && tab === 'knowledge'} />
             </TabsContent>
             <TabsContent value="today">
               <FactList brandId={brandId} scope="today" active={open && tab === 'today'} />

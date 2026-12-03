@@ -1,4 +1,4 @@
-// The pre-launch checklist, driven by results recorded from the real Backend on Easy Fit
+// The pre-launch checklist, driven by results recorded from the real Backend on a beta brand
 // (__fixtures__/recorded.json, written by `bun run live:prelaunch:bench -- --record`): a paid write
 // off the naming convention with a budget that breaks the month, a real draft with nothing red, a
 // real draft whose media is not ready. The HTTP client is the only stub: it answers with the
@@ -32,7 +32,7 @@ const recorded = Object.fromEntries(
   PrelaunchResult
 >;
 
-const BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
+const BRAND = '00000000-0000-4000-8000-200000000002';
 const PATH = '/api/live/prelaunch';
 
 type Sent = { path: string; method: string; body: { brandId: string; target: PrelaunchTarget } };
@@ -119,7 +119,7 @@ const rowOf = (key: string) =>
   rows().find((row) => row.getAttribute('data-check-key') === key) as HTMLElement;
 const note = () => screen.getByTestId('prelaunch-exception-note') as HTMLTextAreaElement;
 
-describe('pre-launch checklist on recorded Easy Fit reviews', () => {
+describe('pre-launch checklist on recorded beta-brand reviews', () => {
   it('draws every check in the verdict’s order with its colour and its real reason', async () => {
     answers[targetKey(PAID_OFF)] = recorded.paidOffSchema;
     render(

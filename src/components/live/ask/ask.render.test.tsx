@@ -1,5 +1,5 @@
-// Señalar y preguntar, driven by the real Easy Fit modules the Backend bench recorded
-// (__fixtures__/ask.easyfit.json, written by `bun run live:ask:bench -- --record <path>`): a
+// Señalar y preguntar, driven by the real beta-brand modules the Backend bench recorded
+// (__fixtures__/ask.recorded.json, written by `bun run live:ask:bench -- --record <path>`): a
 // Meta-vs-Google comparison, the daily spend series and the top-campaigns ranking. The renderers
 // are not touched here: each test draws the module's own data with the SAME helpers a renderer's
 // hook-in uses (SelectableMark, SelectableRow, useSelectTimeseriesPoint, the element builders).
@@ -18,7 +18,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import recordedJson from './__fixtures__/ask.easyfit.json';
+import recordedJson from './__fixtures__/ask.recorded.json';
 import type * as AskModule from './index';
 
 type Recorded = {
@@ -145,7 +145,7 @@ function RankedTable({ module }: { module: LiveModule }) {
   );
 }
 
-describe('Señalar y preguntar (recorded Easy Fit modules)', () => {
+describe('Señalar y preguntar (recorded beta-brand modules)', () => {
   it('building elements from the data gives exactly what the Backend bench scoped (FE and BE agree)', () => {
     const google = COMPARE.subjects.find((s) => s.key === 'google_ads');
     if (!google) throw new Error('recorded comparison has no Google subject');

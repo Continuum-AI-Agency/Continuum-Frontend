@@ -91,7 +91,7 @@ describe('lastAgentOf', () => {
 
 describe('event details', () => {
   const selection = {
-    brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
+    brandId: '00000000-0000-4000-8000-200000000002',
     moduleId: 'm',
     type: 'paid-top-campaigns',
     title: 'Campañas principales',

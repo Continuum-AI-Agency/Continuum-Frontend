@@ -2,7 +2,11 @@
 // writes (summary lines, questions, reasons) arrives in both languages and is picked here by
 // locale; these are only the frame around it.
 
-import type { LiveConnectionStatus, LiveSummaryLineKind } from '@continuum/contracts';
+import type {
+  LiveConnectionStatus,
+  LiveSuggestionCase,
+  LiveSummaryLineKind,
+} from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type SuggestLocale = 'es' | 'en';
@@ -31,7 +35,7 @@ type SuggestCopy = {
   questionsLoading: string;
   ask: string;
   suggestionLabel: string;
-  suggestionCase: { context_gap: string; ambiguous_term: string };
+  suggestionCase: Record<LiveSuggestionCase, string>;
   apply: string;
   dismiss: string;
   lightsTitle: string;
@@ -82,6 +86,9 @@ const ES: SuggestCopy = {
   suggestionCase: {
     context_gap: 'Falta contexto',
     ambiguous_term: 'Término ambiguo',
+    distorted_range: 'Rango distorsionado',
+    small_sample: 'Muestra chica',
+    missing_connection: 'Falta una conexión',
   },
   apply: 'Aplicar',
   dismiss: 'Descartar',
@@ -139,6 +146,9 @@ const EN: SuggestCopy = {
   suggestionCase: {
     context_gap: 'Missing context',
     ambiguous_term: 'Ambiguous term',
+    distorted_range: 'Distorted range',
+    small_sample: 'Small sample',
+    missing_connection: 'Missing connection',
   },
   apply: 'Apply',
   dismiss: 'Dismiss',

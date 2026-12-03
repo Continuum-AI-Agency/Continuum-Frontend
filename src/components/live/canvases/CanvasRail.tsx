@@ -6,12 +6,27 @@
 // A saved canvas is a named copy of Now. Locked, it does not change with new context, and agents
 // may read it as context ("the board we agreed on"). "Use as template" (F06) copies one into
 // another brand the person can open in Live.
+//
+// V2 (F39 / F40): a saved canvas row shares its read-only link from its menu, and an eye marks the
+// canvases the client can see.
 
 import type { LiveCanvas } from '@continuum/contracts';
-import { Copy, LayoutGrid, Lock, MoreHorizontal, Pencil, Plus, Radio, Unlock } from 'lucide-react';
+import {
+  Copy,
+  Eye,
+  LayoutGrid,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Radio,
+  Share2,
+  Unlock,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useEffect, useState } from 'react';
 import { UseAsTemplateDialog } from '@/components/live/recipe';
+import { ShareDialog, useShareCopy } from '@/components/live/share';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -130,14 +145,17 @@ function SavedCanvasRow({
   onOpen,
   onRename,
   onTemplate,
+  onShare,
 }: {
   canvas: LiveCanvas;
   active: boolean;
   onOpen: (canvasId: string) => void;
   onRename: (canvas: LiveCanvas) => void;
   onTemplate: (canvas: LiveCanvas) => void;
+  onShare: (canvas: LiveCanvas) => void;
 }) {
   const t = useTranslations('dashboard');
+  const shareCopy = useShareCopy();
   const { brandId } = useLiveContext();
   const toast = useToastContext();
   const lock = useSetLiveCanvasLock(brandId);
@@ -160,6 +178,13 @@ function SavedCanvasRow({
       >
         <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{canvas.name}</span>
+        {canvas.visibility === 'client' ? (
+          <Eye
+            className="size-3 shrink-0"
+            aria-label={shareCopy.canvasVisibleToClient}
+            data-testid="live-canvas-client-visible"
+          />
+        ) : null}
         {canvas.locked ? (
           <Lock className="size-3 shrink-0" aria-label={t('live_canvases_locked')} />
         ) : null}
@@ -197,6 +222,10 @@ function SavedCanvasRow({
             {canvas.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => onShare(canvas)} data-testid="live-canvas-share">
+            <Share2 />
+            {shareCopy.share}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onTemplate(canvas)} data-testid="live-canvas-template">
             <Copy />
             {t('live_canvases_use_as_template')}
@@ -222,6 +251,7 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState<LiveCanvas | null>(null);
   const [templating, setTemplating] = useState<LiveCanvas | null>(null);
+  const [sharing, setSharing] = useState<LiveCanvas | null>(null);
   const failed = () => toast?.show({ title: t('live_canvases_failed'), variant: 'error' });
   const saved = (canvases.data ?? []).filter((canvas) => canvas.kind === 'saved');
 
@@ -288,6 +318,7 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
                 onOpen={onOpenCanvas}
                 onRename={setRenaming}
                 onTemplate={setTemplating}
+                onShare={setSharing}
               />
             ))}
           </ul>
@@ -333,6 +364,17 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
           )
         }
       />
+      {sharing ? (
+        <ShareDialog
+          brandId={brandId}
+          canvasId={sharing.id}
+          canvasName={sharing.name}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSharing(null);
+          }}
+        />
+      ) : null}
       {templating ? (
         <UseAsTemplateDialog
           brandId={brandId}

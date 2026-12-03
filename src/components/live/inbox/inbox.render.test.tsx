@@ -1,5 +1,5 @@
 // The inbox counter, the pending inbox and the receipts, drawn from answers recorded by a real
-// live:inbox:bench run on Easy Fit (__fixtures__/recorded.json): the Optimizer's real pending
+// live:inbox:bench run on a beta brand (__fixtures__/recorded.json): the Optimizer's real pending
 // recommendations on the dataset-owner brand, the organic drafts ready to publish and a chat
 // proposal on the target brand, and the receipts of the bench's watch-rule cycle.
 // Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
@@ -125,7 +125,7 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
 }
 
 describe('InboxCounter', () => {
-  it('counts the pending changes recorded from Easy Fit', async () => {
+  it('counts the pending changes recorded from a beta brand', async () => {
     render(
       <Providers>
         <Inbox.InboxCounter brandId={OWNER_BRAND} />

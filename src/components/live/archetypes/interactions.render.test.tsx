@@ -1,10 +1,10 @@
 // What a person can do with an archetype: sort a table, open the rest of a narrative, press an
 // alert's action or an envelope's fix, answer a question, flip the gallery between sizes and
-// states. Driven by envelopes recorded from real Easy Fit reads (__fixtures__/recorded.json); the
+// states. Driven by envelopes recorded from real beta-brand reads (__fixtures__/recorded.json); the
 // one exception is the questionnaire's wording, which carries no figure.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
-import type { LiveModule } from '@continuum/contracts';
+import { LIVE_ARCHETYPES_LIST, type LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType, ReactNode } from 'react';
@@ -284,7 +284,9 @@ describe('gallery', () => {
       </Provider>,
     );
     const gallery = screen.getByTestId('live-archetype-gallery');
-    expect(gallery.querySelectorAll('[data-gallery-archetype]').length).toBe(16);
+    expect(gallery.querySelectorAll('[data-gallery-archetype]').length).toBe(
+      LIVE_ARCHETYPES_LIST.length,
+    );
     for (const archetype of new Set(
       modules.filter((m) => m.envelope.status === 'ready').map((m) => m.archetype),
     )) {

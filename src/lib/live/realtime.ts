@@ -21,6 +21,8 @@ import {
 } from '@continuum/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { callsQueryKeys } from '@/components/live/calls/api';
+import { eventsQueryKeys } from '@/components/live/events/api';
 import { WATCHMAN_REALTIME_TABLES, watchmanQueryKeys } from '@/components/live/watchman/api';
 import { type PostgresChangeMeta, subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { foldCanvasIntoCache, foldModulesIntoCache } from './api';
@@ -98,6 +100,17 @@ export function applyLiveRow(
       return 'refetch';
     }
     return 'folded';
+  }
+
+  // V2: a dated event (a decision, a custom date, a competitor launch) or a call that finished
+  // reading. Marks on stored modules refresh with the module; the brand's own lists re-read now.
+  if (table === LIVE_REALTIME_TABLES.events) {
+    void queryClient.invalidateQueries({ queryKey: eventsQueryKeys.all(brandId) });
+    return 'refetch';
+  }
+  if (table === LIVE_REALTIME_TABLES.calls) {
+    void queryClient.invalidateQueries({ queryKey: callsQueryKeys.all(brandId) });
+    return 'refetch';
   }
 
   // Watchman's paid rules, alerts and pins ride the same topic: re-read what the overlay shows.

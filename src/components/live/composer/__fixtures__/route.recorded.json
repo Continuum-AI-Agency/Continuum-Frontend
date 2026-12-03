@@ -666,7 +666,7 @@
       }
     },
     {
-      "text": "¿Cuánto gastamos en SOCIAL CAÑADAS y a qué costo por resultado?",
+      "text": "¿Cuánto gastamos en Campaign A y a qué costo por resultado?",
       "response": {
         "agent": "jaina",
         "confidence": 0.99,
@@ -756,7 +756,7 @@
       }
     },
     {
-      "text": "¿Cómo le fue al post “Muchos entrenamientos, pocas ganas de hacer pie…”?",
+      "text": "¿Cómo le fue al post “Post 1”?",
       "response": {
         "agent": "organic",
         "confidence": 0.92,
@@ -801,7 +801,7 @@
       }
     },
     {
-      "text": "¿Cuántos comentarios tuvo “¡Ven a entrenar a EasyFit! Disfruta nuestra áre…”?",
+      "text": "¿Cuántos comentarios tuvo “Post 2”?",
       "response": {
         "agent": "organic",
         "confidence": 0.75,
@@ -1107,7 +1107,7 @@
         "elements": [
           {
             "kind": "row",
-            "label": "Muchos entrenamientos, pocas ganas de hacer pie…"
+            "label": "Post 1"
           }
         ],
         "surface": "web"

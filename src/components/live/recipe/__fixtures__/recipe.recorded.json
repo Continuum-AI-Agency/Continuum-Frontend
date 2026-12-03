@@ -584,7 +584,7 @@
     "canvas": {
       "id": "9b52545c-08ab-4c79-b33f-698e3e67ed3f",
       "brandId": "00000000-0000-4000-8000-200000000003",
-      "name": "Plantilla Easy Fit",
+      "name": "Plantilla Brand A",
       "kind": "saved",
       "locked": false,
       "moduleIds": [
@@ -605,7 +605,7 @@
         "type": "paid-cost-per-result",
         "archetype": "metric_hero",
         "title": "Costo por resultado",
-        "reason": "De la plantilla «Recipe bench template» de Easy Fit – La manera de hacer ejercicio de manera cómoda y familiar: ¿Cuánto nos cuesta cada resultado?",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Cuánto nos cuesta cada resultado?",
         "origin": "user",
         "sessionRef": null,
         "params": {
@@ -660,7 +660,7 @@
         "type": "paid-top-campaigns",
         "archetype": "ranked_list",
         "title": "Campañas principales",
-        "reason": "De la plantilla «Recipe bench template» de Easy Fit – La manera de hacer ejercicio de manera cómoda y familiar: ¿Qué campañas lideran en este KPI?",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Qué campañas lideran en este KPI?",
         "origin": "user",
         "sessionRef": null,
         "params": {
@@ -680,7 +680,7 @@
         },
         "envelope": {
           "status": "missing",
-          "reason": "Para resolver: Pink Elephant no tiene una cuenta de Meta Ads conectada.",
+          "reason": "Para resolver: Brand B no tiene una cuenta de Meta Ads conectada.",
           "reasonCode": "needs_input",
           "fix": {
             "label": "Conectar la cuenta",
@@ -709,7 +709,7 @@
         "type": "organic-reach-hero",
         "archetype": "metric_hero",
         "title": "Alcance",
-        "reason": "De la plantilla «Recipe bench template» de Easy Fit – La manera de hacer ejercicio de manera cómoda y familiar: ¿Cuánta gente nos vio y hacia dónde va?",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Cuánta gente nos vio y hacia dónde va?",
         "origin": "user",
         "sessionRef": null,
         "params": {
@@ -914,8 +914,8 @@
             "to": null,
             "status": "unmappable",
             "note": {
-              "es": "Pink Elephant no tiene una cuenta de Meta Ads conectada",
-              "en": "Pink Elephant has no Meta Ads account connected"
+              "es": "Brand B no tiene una cuenta de Meta Ads conectada",
+              "en": "Brand B has no Meta Ads account connected"
             }
           },
           {
@@ -984,11 +984,11 @@
     "targets": [
       {
         "brandId": "00000000-0000-4000-8000-200000000002",
-        "name": "Easy Fit – La manera de hacer ejercicio de manera cómoda y familiar"
+        "name": "Brand A"
       },
       {
         "brandId": "00000000-0000-4000-8000-200000000003",
-        "name": "Pink Elephant"
+        "name": "Brand B"
       }
     ]
   }

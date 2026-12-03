@@ -1,4 +1,4 @@
-// The executable form, driven by modules recorded from the real execute service on Easy Fit
+// The executable form, driven by modules recorded from the real execute service on a beta brand
 // (__fixtures__/recorded.json, written by `bun run live:execute:bench -- --record`): a portfolio's
 // settings before and after its preview, a Meta campaign draft previewed by paid_manage, a
 // recommendation approval, and a confirmed guardrail change with its undo. A previewed write goes
@@ -113,7 +113,7 @@ const fieldInput = (key: string) =>
     .getAllByTestId('executable-field')
     .find((node) => node.getAttribute('data-field-key') === key) as HTMLElement;
 
-describe('executable form on recorded Easy Fit modules', () => {
+describe('executable form on recorded beta-brand modules', () => {
   it('edits every variable, says a raise by its real %, previews, and shows the exact diff', async () => {
     answers[PREVIEW] = recorded.portfolioPreview;
     render(

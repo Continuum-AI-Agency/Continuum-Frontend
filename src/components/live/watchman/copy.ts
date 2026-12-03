@@ -59,7 +59,7 @@ type Copy = {
   action: Record<PaidWatchAction, string>;
   actionDetail: Record<PaidWatchAction, string>;
   channel: Record<PaidWatchChannel, string>;
-  /** "When CPL on Easyfit goes over 20 MXN yesterday" */
+  /** "When CPL on Brand A goes over 20 MXN yesterday" */
   sentence: (parts: {
     metric: string;
     scope: string;

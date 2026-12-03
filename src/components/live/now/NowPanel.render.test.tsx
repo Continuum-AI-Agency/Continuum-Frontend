@@ -1,8 +1,8 @@
 // The Now tab is never blank: a skeleton while the canvas reads, the error with a Retry when the
 // read fails, the "not on for this brand" line when the Backend refuses Live (and one server
 // re-render so the page can swap to the classic Home), and the canvas when it lands. The canvas is
-// the one RECORDED from the Backend Live service reading Easy Fit
-// (scripts/live/fixtures/easyfit-live.json); the HTTP client is the only stand-in.
+// the one RECORDED from the Backend Live service reading a beta brand
+// (scripts/live/fixtures/live-recorded.json); the HTTP client is the only stand-in.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { liveNowResponseSchema } from '@continuum/contracts';
@@ -10,8 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import recording from '../../../../scripts/live/fixtures/easyfit-live.json';
 import { ApiError } from '@/lib/api/errors';
+import recording from '../../../../scripts/live/fixtures/live-recorded.json';
 import type * as NowPanelModule from './NowPanel';
 
 const recordedNow = liveNowResponseSchema.parse(recording.now);
@@ -65,8 +65,10 @@ mock.module('next/navigation', () => ({
 
 let NowPanel: typeof NowPanelModule.NowPanel;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
+let ExplainLevelProvider: typeof import('@/components/live/share').ExplainLevelProvider;
 beforeAll(async () => {
   ({ NowPanel } = await import('./NowPanel'));
+  ({ ExplainLevelProvider } = await import('@/components/live/share'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 });
 afterEach(() => {
@@ -124,6 +126,46 @@ describe('NowPanel', () => {
     );
     await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
     expect(nowReads).toBe(0);
+  });
+
+  it('carries the V2 share tools: the canvas toolbar and every full module its controls', async () => {
+    render(
+      <Providers>
+        <NowPanel initialNow={recordedNow} userId={null} />
+      </Providers>,
+    );
+    await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
+    expect(screen.getByTestId('live-share-actions')).toBeTruthy();
+    expect(screen.getByTestId('live-present')).toBeTruthy();
+    expect(screen.getByTestId('live-share')).toBeTruthy();
+    expect(screen.getByTestId('live-client-view')).toBeTruthy();
+    const bodies = screen.getAllByTestId('live-module-body');
+    expect(screen.getAllByTestId('live-module-share-controls').length).toBe(bodies.length);
+    expect(screen.getAllByTestId('live-explain-toggle').length).toBe(bodies.length);
+    for (const body of bodies)
+      expect(body.querySelector('[data-testid="live-explained-module"]')).toBeTruthy();
+  });
+
+  it('the client view keeps only client-visible modules and says why when none is', async () => {
+    const agencyOnly = {
+      ...recordedNow,
+      modules: recordedNow.modules.map((module) => ({ ...module, visibility: 'agency' as const })),
+    };
+    render(
+      <Providers locale="es">
+        <ExplainLevelProvider>
+          <NowPanel initialNow={agencyOnly} />
+        </ExplainLevelProvider>
+      </Providers>,
+    );
+    await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
+    const clientView = screen.getByTestId('live-client-view').querySelector('[role="switch"]');
+    if (!clientView) throw new Error('no client view switch');
+    fireEvent.click(clientView);
+    await waitFor(() => expect(screen.queryAllByTestId('live-module').length).toBe(0));
+    expect(screen.getByTestId('live-empty').textContent).toContain(
+      'El cliente todavía no ve ningún módulo',
+    );
   });
 
   it('says the read failed and reads again on Retry', async () => {

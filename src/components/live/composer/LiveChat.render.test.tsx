@@ -1,10 +1,10 @@
-// <LiveChat/> — Live's one chat box — on routing decisions recorded from the real router on Easy Fit
-// (__fixtures__/route.easyfit.json, written by `bun run live:route:bench -- --record <path>`).
+// <LiveChat/> — Live's one chat box — on routing decisions recorded from the real router on a beta brand
+// (__fixtures__/route.recorded.json, written by `bun run live:route:bench -- --record <path>`).
 // Three seams are stubbed and recorded: the HTTP client (serves the recorded decisions), and the two
 // agent clients (useJainaChat, useOrganicAgentStream) — the bench drives the real agents; here we
 // check the chat sends each turn to the agent the router named, in ONE session id, and draws it.
 // Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
-//   scripts/live/route.bench.ts --record ../Continuum-Frontend/src/components/live/composer/__fixtures__/route.easyfit.json
+//   scripts/live/route.bench.ts --record ../Continuum-Frontend/src/components/live/composer/__fixtures__/route.recorded.json
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
@@ -16,7 +16,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { NextIntlClientProvider } from 'next-intl';
 import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
 import { ApiError } from '@/lib/api/errors';
-import recordedJson from './__fixtures__/route.easyfit.json';
+import recordedJson from './__fixtures__/route.recorded.json';
 import type * as ComposerModule from './index';
 
 type Recorded = { text: string; lastAgent?: string; selection?: LiveSelection; response: unknown };
@@ -144,7 +144,7 @@ function renderChat(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 
     <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
       <Composer.LiveChat
         brandId={BRAND}
-        brandName="Easy Fit"
+        brandName="Brand A"
         userId="user-1"
         adAccountId="act_100000000000001"
         {...props}

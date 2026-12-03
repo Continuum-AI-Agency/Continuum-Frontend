@@ -1,7 +1,12 @@
 // Every archetype, every size, every envelope state, in en and es, drawn from envelopes the
-// Backend's own Live mappers answered for Easy Fit (__fixtures__/recorded.json). A renderer passes
+// Backend's own Live mappers answered for a beta brand (__fixtures__/recorded.json). A renderer passes
 // when it draws without a React error, never falls to the invalid state on a real payload, and
 // draws only figures its payload carries (no fabricated number reaches the screen).
+//
+// The five V2 archetypes (sankey, scenario, retention, bubble_map, board) have no producer yet, so
+// no real read exists to record: they run the same matrix on the SYNTHETIC shape fixtures in
+// __fixtures__/v2.ts (generic names, no brand), as do the event_marks overlay variants of
+// timeseries and comparison. A V1 archetype still needs a real recorded read.
 //
 // The executable form is lane J's component; it is replaced here by a stub that proves the
 // executable_form renderer delegates to it with the module. `mock.module` is process-wide, so
@@ -30,6 +35,7 @@ import {
   recordedOf,
 } from './__fixtures__';
 import { measureChartContainers } from './__fixtures__/measuredChart';
+import { SYNTHETIC, SYNTHETIC_BRAND_ID, syntheticOf } from './__fixtures__/v2';
 import type { ArchetypeBodyProps } from './ArchetypeBody';
 import type { ArchetypeSize } from './types';
 
@@ -124,7 +130,7 @@ function stateModule(archetype: LiveArchetype, status: 'missing' | 'unavailable'
       archetype,
       size: 'M',
       title: { es: archetype, en: archetype },
-      brandId: RECORDED[0]?.brandId ?? '148583e0-5538-462b-8d3a-acd25b80344e',
+      brandId: RECORDED[0]?.brandId ?? '00000000-0000-4000-8000-200000000002',
       recordedAt: '2026-12-02T00:00:00.000Z',
       envelope: liveUnavailable({ surface: 'http' }, 'not_deployed', ''),
     } satisfies RecordedEntry);
@@ -151,17 +157,27 @@ describe('the recording', () => {
     }
   });
 
-  it('covers every archetype with at least one ready envelope from a real read', () => {
+  it('covers every archetype with a ready envelope (a real read, or a V2 shape fixture)', () => {
     const uncovered = LIVE_ARCHETYPES_LIST.filter(
-      (archetype) => recordedOf(archetype, 'ready').length === 0,
+      (archetype) =>
+        recordedOf(archetype, 'ready').length === 0 && syntheticOf(archetype).length === 0,
     );
     expect(uncovered).toEqual([]);
+  });
+
+  it('keeps synthetic fixtures out of the recording and off any real brand', () => {
+    expect(RECORDED.some((entry) => entry.synthetic)).toBe(false);
+    for (const entry of SYNTHETIC) {
+      expect(entry.synthetic).toBe(true);
+      expect(entry.brandId).toBe(SYNTHETIC_BRAND_ID);
+      expect(liveModuleSchema.safeParse(moduleOf(entry)).success).toBe(true);
+    }
   });
 });
 
 for (const archetype of LIVE_ARCHETYPES_LIST) {
   describe(archetype, () => {
-    const ready = recordedOf(archetype, 'ready');
+    const ready = [...recordedOf(archetype, 'ready'), ...syntheticOf(archetype)];
 
     for (const entry of ready) {
       for (const locale of LOCALES) {

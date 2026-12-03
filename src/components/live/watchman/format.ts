@@ -30,7 +30,7 @@ export function formatThreshold(
   return trimNumber(value, locale);
 }
 
-/** "If CPL (cost per lead) on Easyfit goes over 20 (yesterday)". */
+/** "If CPL (cost per lead) on Brand A goes over 20 (yesterday)". */
 export function ruleSentence(
   rule: Pick<PaidWatchRule, 'metric' | 'op' | 'threshold' | 'window' | 'scope'>,
   locale: WatchmanLocale,

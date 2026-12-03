@@ -21517,6 +21517,7 @@
         "publishYoutubeVideo",
         "publishedPostsOnDate",
         "reconnect_platform_its_connection_expired_or__e39c365",
+        "retention",
         "scheduleConfirmed",
         "scheduleDateTime",
         "scheduleRollbackFailed",
@@ -65902,11 +65903,34 @@
     },
     "app/[locale]/layout.tsx": {
       "common": [
+        "close_7d9eb7a",
+        "edit",
+        "loading_dc38088",
         "m_da5793a532",
+        "m_f3cd0d79dd",
         "m_f955d78044",
         "refresh_0e91610",
         "some_buttons_can_t_respond_until_it_reloads_r_dabdf79",
-        "this_tab_is_running_an_older_version_c391508"
+        "this_tab_is_running_an_older_version_c391508",
+        "unknown"
+      ],
+      "organic": [
+        "retention"
+      ],
+      "settings": [
+        "billingContractReason",
+        "billingIncludedCredits",
+        "billingListening",
+        "billingMcp",
+        "billingNeedListening",
+        "billingNeedOrganic",
+        "billingNeedPaidMedia",
+        "billingNeedsPlanReason",
+        "billingOrganic",
+        "billingPaidMedia",
+        "billingPlanGrantedReason",
+        "billingStudio",
+        "billingTrends"
       ]
     },
     "app/[locale]/link/layout.tsx": {

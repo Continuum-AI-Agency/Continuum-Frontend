@@ -39,6 +39,10 @@ export const liveSuggestSourceKindSchema = z.enum([
   'learned_fact',
   'sales_source',
   'no_changes',
+  // V2 (lane X, F04 complete)
+  'local_date',
+  'live_event',
+  'entity_age',
 ]);
 export type LiveSuggestSourceKind = z.infer<typeof liveSuggestSourceKindSchema>;
 
@@ -136,7 +140,14 @@ export type LiveSuggestQuestionsResponse = z.infer<typeof liveSuggestQuestionsRe
 
 // ── F04: one suggestion per module ───────────────────────────────────────────────────────────
 
-export const liveSuggestionCaseSchema = z.enum(['context_gap', 'ambiguous_term']);
+export const liveSuggestionCaseSchema = z.enum([
+  'context_gap',
+  'ambiguous_term',
+  // V2 (lane X, F04 complete): catalog/knowledge.ts liveContextSuggestionCaseSchema
+  'distorted_range',
+  'small_sample',
+  'missing_connection',
+]);
 export type LiveSuggestionCase = z.infer<typeof liveSuggestionCaseSchema>;
 
 /**

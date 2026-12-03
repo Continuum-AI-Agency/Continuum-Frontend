@@ -100,7 +100,7 @@
           }
         ],
         "why": "Con fechas de promoción puedo preparar contenido y campañas a tiempo, no el día anterior.",
-        "foundWhileReading": "Leí 4 documentos de tu conocimiento de marca (“EasyFit · Guía de plantillas y producción creativa (24 nov 2026)”, “EasyFit · Línea gráfica 2026 (oficial del cliente)” y 2 más) y ninguno menciona una promoción con fecha posterior a hoy. Tus anuncios recientes sí usan ofertas, como “Ad set 21” y 14 más.",
+        "foundWhileReading": "Leí 4 documentos de tu conocimiento de marca (“Brand A · Guía de plantillas y producción creativa (24 nov 2026)”, “Brand A · Línea gráfica 2026 (oficial del cliente)” y 2 más) y ninguno menciona una promoción con fecha posterior a hoy. Tus anuncios recientes sí usan ofertas, como “Ad set 21” y 14 más.",
         "factTemplate": "Próxima promoción: {answer}."
       },
       {
@@ -364,7 +364,7 @@
           }
         ],
         "why": "With promotion dates I can prepare content and campaigns in time, not the day before.",
-        "foundWhileReading": "I read 4 brand knowledge documents (“EasyFit · Guía de plantillas y producción creativa (24 nov 2026)”, “EasyFit · Línea gráfica 2026 (oficial del cliente)” and 2 more) and none mentions a promotion dated after today. Your recent ads do use offers, such as “Ad set 21” and 14 more.",
+        "foundWhileReading": "I read 4 brand knowledge documents (“Brand A · Guía de plantillas y producción creativa (24 nov 2026)”, “Brand A · Línea gráfica 2026 (oficial del cliente)” and 2 more) and none mentions a promotion dated after today. Your recent ads do use offers, such as “Ad set 21” and 14 more.",
         "factTemplate": "Upcoming promotion: {answer}."
       },
       {

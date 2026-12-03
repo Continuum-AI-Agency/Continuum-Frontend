@@ -2,13 +2,22 @@
 
 // The Live page header. First line: the title and brand on the left, the page's tools on the
 // right — the connection lights (F34), the inbox of pending changes (F14/F15), Watchman's settings
-// (lane H) and the context meter (lane I). Each tool opens its own sheet or overlay. Second line:
+// (lane H), the context meter (lane I), and from V2 the competition wall (F27), the brand's dates
+// (F33) and the agency tools (F41/F44/F43/F38). Each tool opens its own sheet or overlay. Second line:
 // the Now / Sessions tabs. The notifications bell stays where it lives on every page, in the app
 // header above.
+//
+// In the client view (F40) the header keeps the title and what a client may open (the competition
+// wall); the inbox, Watchman, the connection lights, the context meter, the brand's dates, the agency
+// tools and the Sessions tab are the team's and step out.
 
 import { useTranslations } from 'next-intl';
+import { AgencyToolsButton } from '@/components/live/agency';
+import { CompetitionButton } from '@/components/live/competition';
 import { ContextMeterButton } from '@/components/live/context';
+import { BrandDatesButton } from '@/components/live/events';
 import { InboxCounter } from '@/components/live/inbox';
+import { useExplainLevels } from '@/components/live/share';
 import { ConnectionLights } from '@/components/live/suggest';
 import { WatchmanButton } from '@/components/live/watchman';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,6 +35,8 @@ type LiveHeaderProps = {
   /** The inbox sheet, when the page opens it from elsewhere too. */
   inboxOpen?: boolean;
   onInboxOpenChange?: (open: boolean) => void;
+  /** Opens a saved canvas (the handoff stops, a call's session). */
+  onOpenCanvas?: (canvasId: string) => void;
 };
 
 export function LiveHeader({
@@ -35,9 +46,11 @@ export function LiveHeader({
   userId,
   inboxOpen,
   onInboxOpenChange,
+  onOpenCanvas,
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
   const { onOpenSession } = useLiveContext();
+  const { clientView } = useExplainLevels();
   return (
     <header className="flex flex-col gap-3" data-testid="live-header">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -63,16 +76,29 @@ export function LiveHeader({
           aria-label={t('live_header_tools')}
           data-testid="live-header-tools"
         >
-          <ConnectionLights brandId={brandId} />
-          <InboxCounter
-            brandId={brandId}
-            {...(userId ? { currentUserId: userId } : {})}
-            {...(onOpenSession ? { onOpenSession } : {})}
-            {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-            {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-          />
-          <WatchmanButton brandId={brandId} />
-          <ContextMeterButton brandId={brandId} />
+          {clientView ? null : (
+            <>
+              <ConnectionLights brandId={brandId} />
+              <InboxCounter
+                brandId={brandId}
+                {...(userId ? { currentUserId: userId } : {})}
+                {...(onOpenSession ? { onOpenSession } : {})}
+                {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
+                {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
+              />
+              <WatchmanButton brandId={brandId} />
+            </>
+          )}
+          <CompetitionButton brandId={brandId} />
+          {clientView ? null : (
+            <>
+              <ContextMeterButton brandId={brandId} />
+              <BrandDatesButton brandId={brandId} />
+              {onOpenCanvas ? (
+                <AgencyToolsButton brandId={brandId} onOpenCanvas={onOpenCanvas} />
+              ) : null}
+            </>
+          )}
         </div>
       </div>
       <div className="border-b border-border/60">
@@ -80,9 +106,11 @@ export function LiveHeader({
           <TabsTrigger value="now" data-testid="live-tab-now">
             {t('live_tab_now')}
           </TabsTrigger>
-          <TabsTrigger value="sessions" data-testid="live-tab-sessions">
-            {t('live_tab_sessions')}
-          </TabsTrigger>
+          {clientView ? null : (
+            <TabsTrigger value="sessions" data-testid="live-tab-sessions">
+              {t('live_tab_sessions')}
+            </TabsTrigger>
+          )}
         </TabsList>
       </div>
     </header>

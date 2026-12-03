@@ -5,6 +5,7 @@
 // refreshes leave its modules alone, and agents may read it as context ("the board we agreed on").
 
 import { z } from 'zod';
+import { liveVisibilitySchema } from './visibility';
 
 export const liveCanvasKindSchema = z.enum(['now', 'saved']);
 export type LiveCanvasKind = z.infer<typeof liveCanvasKindSchema>;
@@ -22,6 +23,8 @@ export const liveCanvasSchema = z.object({
   createdBy: z.string().uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** V2 (F40): who the canvas is for. Absent on V1 rows, which read as `agency`. */
+  visibility: liveVisibilitySchema.optional(),
 });
 export type LiveCanvas = z.infer<typeof liveCanvasSchema>;
 

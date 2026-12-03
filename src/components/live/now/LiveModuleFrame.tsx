@@ -5,7 +5,18 @@
 // resize, refresh, remove). Under the header sits the Recipe (F03: the question and its chips, with
 // undo, F07); the body is the archetype renderer (lane E's ArchetypeBody), which owns the envelope
 // states; the frame only names them in a badge. Below the body: a source that stopped answering
-// (F34) and at most one suggestion (F04). The whole frame glows when its statement changes (F07).
+// (F34) and at most one suggestion (F04). The whole frame glows when its statement changes (F07)
+// or when a knowledge edit recomputed it (F32).
+//
+// V2: the title, reading sentence and body are drawn at the module's explanation level (F11,
+// expert / client); the footer carries the module's share controls — the level, the client
+// visibility (F40) and compare (F10). The body is LiveModuleBody (lane O's calendar, lane C's
+// creatives, lane M's scenario and threshold), and a funnel missing its sales offers the CSV (F37).
+//
+// In the client view (F40) the frame keeps only the module explained for the client (origin, title,
+// reading sentence, the read-only archetype body, its age): the menu, the Recipe, the suggestion,
+// the connection notice, the funnel's CSV offer, the share controls, the lanes' interactive bodies
+// and point-and-ask are the team's and step out.
 //
 // The frame is a container (`@container`), so a module drawn in the rail, the focus or the
 // headline adapts to the width it was given rather than to the viewport.
@@ -28,8 +39,10 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
-import { ArchetypeBody } from '@/components/live/archetypes';
 import { useArchetypeAction } from '@/components/live/archetypes/actions';
+import { LiveSelectionContext } from '@/components/live/ask/context';
+import { FunnelSalesOffer } from '@/components/live/funnel';
+import { useKnowledgeHighlight } from '@/components/live/knowledge';
 import {
   LIVE_RECIPE_CHAT_EVENT,
   RecipeBar,
@@ -37,6 +50,12 @@ import {
   RecipeHighlight,
   useRecipeQuestion,
 } from '@/components/live/recipe';
+import {
+  ExplainedModule,
+  ModuleShareControls,
+  useExplainLevels,
+  useModuleExplain,
+} from '@/components/live/share';
 import { ModuleConnectionNotice, ModuleSuggestion } from '@/components/live/suggest';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,6 +73,7 @@ import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import type { LiveEffectiveState } from '../layout/solver';
 import { useLiveContext } from '../shell/LiveContext';
+import { LiveModuleBody } from './LiveModuleBody';
 
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
@@ -262,15 +282,23 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
   const asOf = formatAsOf(module.envelope.asOf, locale);
   const sessionRef = module.sessionRef;
   const full = variant === 'full';
+  const shown = useModuleExplain(module).explained.module;
+  const recomputed = useKnowledgeHighlight(module.id);
+  const { clientView } = useExplainLevels();
+  const agency = !clientView;
 
   return (
     <RecipeHighlight module={module}>
       <article
         className={cn(
-          '@container group/live-module flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card text-card-foreground transition-[opacity,box-shadow] duration-300',
+          // relative + overflow-x-clip: whatever a body lays out past its frame (an absolutely placed
+          // label inside a horizontal scroller, a chart's hidden tooltip) is held by the frame and
+          // never widens the page, while vertical overflow stays visible.
+          '@container group/live-module relative flex h-full min-w-0 flex-col overflow-x-clip rounded-xl border border-border/70 bg-card text-card-foreground transition-[opacity,box-shadow] duration-300',
           'hover:border-border hover:shadow-sm',
           state === 'aging' && 'opacity-75',
           variant === 'shelf' && 'bg-muted/30',
+          recomputed && 'ring-2 ring-primary/60',
         )}
         data-testid="live-module"
         data-module-id={module.id}
@@ -278,7 +306,9 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
         data-archetype={module.archetype}
         data-state={state}
         data-envelope={module.envelope.status}
-        aria-label={module.title}
+        data-knowledge-recomputed={recomputed ? 'true' : undefined}
+        data-client-view={clientView ? 'true' : undefined}
+        aria-label={shown.title}
       >
         <header
           className={cn(
@@ -288,7 +318,7 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
         >
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              {sessionRef && onOpenSession ? (
+              {sessionRef && onOpenSession && agency ? (
                 <button
                   type="button"
                   className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -323,9 +353,9 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
                 variant === 'shelf' ? 'text-[13px]' : 'text-sm',
               )}
             >
-              {module.title}
+              {shown.title}
             </h3>
-            {module.reason ? (
+            {shown.reason ? (
               <p
                 className={cn(
                   'text-xs leading-snug text-muted-foreground',
@@ -333,31 +363,51 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
                 )}
                 data-testid="live-module-reason"
               >
-                {module.reason}
+                {shown.reason}
               </p>
             ) : null}
           </div>
-          <ModuleMenu module={module} compact={variant === 'shelf'} />
+          {agency ? <ModuleMenu module={module} compact={variant === 'shelf'} /> : null}
         </header>
-        {full && module.archetype !== 'executable_form' ? (
+        {full && agency && module.archetype !== 'executable_form' ? (
           <div className="px-4 pt-2 empty:hidden">
             <RecipeBar module={module} locked={canvasLocked} />
           </div>
         ) : null}
-        {full ? (
+        {full && agency ? (
           <div className="min-h-0 flex-1 px-4 pt-3 pb-4" data-testid="live-module-body">
-            <ArchetypeBody module={module} />
+            <ExplainedModule
+              module={module}
+              showHeader={false}
+              renderBody={(atLevel) => <LiveModuleBody module={atLevel} brandId={brandId} />}
+            />
+            <FunnelSalesOffer brandId={brandId} module={module} />
           </div>
         ) : null}
-        {full ? (
+        {full && clientView ? (
+          // The read-only archetype body, with nothing to point at: the chat is the team's.
+          <div className="min-h-0 flex-1 px-4 pt-3 pb-4" data-testid="live-module-body">
+            <LiveSelectionContext.Provider value={null}>
+              <ExplainedModule module={module} showHeader={false} />
+            </LiveSelectionContext.Provider>
+          </div>
+        ) : null}
+        {full && agency ? (
           <div className="flex flex-col gap-2 px-4 pb-3 empty:hidden">
             <ModuleConnectionNotice brandId={brandId} module={module} />
             <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
           </div>
         ) : null}
-        {full && asOf ? (
-          <footer className="border-t border-border/50 px-4 py-1.5 text-[11px] text-muted-foreground tabular-nums">
-            {t('live_module_as_of', { time: asOf })}
+        {full ? (
+          <footer className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/50 px-4 py-1.5 empty:hidden">
+            {asOf ? (
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {t('live_module_as_of', { time: asOf })}
+              </span>
+            ) : null}
+            {agency ? (
+              <ModuleShareControls brandId={brandId} module={module} className="ml-auto" />
+            ) : null}
           </footer>
         ) : null}
       </article>

@@ -11,7 +11,7 @@ import {
   removeModule,
 } from './cache';
 
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const BRAND = '00000000-0000-4000-8000-200000000001';
 const CANVAS = '00000000-0000-4000-8000-0000000000aa';
 
 const canvas = (overrides: Partial<LiveCanvas> = {}): LiveCanvas => ({

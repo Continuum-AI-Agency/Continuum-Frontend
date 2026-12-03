@@ -2,7 +2,7 @@
 
 // <ArchetypeGallery/> — every archetype, at every size, in every envelope state, side by side:
 // the QA surface for the component catalog. It draws the modules it is given; with none it loads
-// the recorded Easy Fit fixtures (real envelopes the Backend mappers answered, see __fixtures__)
+// the recorded beta-brand fixtures (real envelopes the Backend mappers answered, see __fixtures__)
 // on demand, so the recording never ships in the Live page's own bundle.
 
 import {

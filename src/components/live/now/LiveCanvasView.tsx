@@ -8,6 +8,13 @@ import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import {
+  ComparePair,
+  useClientViewModules,
+  useComparePairing,
+  useExplainLevels,
+  useShareCopy,
+} from '@/components/live/share';
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -37,9 +44,27 @@ export function LiveCanvasView({
   emptyBody,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
+  // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
+  // is drawn with its original as one pair.
+  const visible = useClientViewModules(modules);
+  const { clientView } = useExplainLevels();
+  const shareCopy = useShareCopy();
+  // The client view hid every module: say why, not that the canvas is empty.
+  const hiddenByClientView = clientView && visible.length === 0 && modules.length > 0;
+  const pairing = useComparePairing(visible);
+  // A pair draws two sides in its original's slot, so that slot is at least L wide.
+  const laidOut = useMemo(
+    () =>
+      pairing.modules.map((module) =>
+        pairing.pairOf(module.id) && (module.size === 'S' || module.size === 'M')
+          ? { ...module, size: 'L' as const }
+          : module,
+      ),
+    [pairing],
+  );
   const layout = useMemo(
-    () => solveLiveLayout(modules, { canvasTurn, canvasLocked, order }),
-    [modules, canvasTurn, canvasLocked, order],
+    () => solveLiveLayout(laidOut, { canvasTurn, canvasLocked, order }),
+    [laidOut, canvasTurn, canvasLocked, order],
   );
 
   const placed =
@@ -54,8 +79,16 @@ export function LiveCanvasView({
           <EmptyMedia variant="icon">
             <LayoutGrid className="size-5" />
           </EmptyMedia>
-          <EmptyTitle>{emptyTitle ?? t('live_now_empty_title')}</EmptyTitle>
-          <EmptyDescription>{emptyBody ?? t('live_now_empty_body')}</EmptyDescription>
+          <EmptyTitle>
+            {hiddenByClientView
+              ? shareCopy.clientViewEmptyTitle
+              : (emptyTitle ?? t('live_now_empty_title'))}
+          </EmptyTitle>
+          <EmptyDescription>
+            {hiddenByClientView
+              ? shareCopy.clientViewEmptyBody
+              : (emptyBody ?? t('live_now_empty_body'))}
+          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -64,14 +97,19 @@ export function LiveCanvasView({
   return (
     <LiveGrid
       layout={layout}
-      modules={modules}
-      renderModule={(module, placement) => (
-        <LiveModuleFrame
-          module={module}
-          state={placement.state}
-          variant={placement.zone === 'shelf' ? 'shelf' : 'full'}
-        />
-      )}
+      modules={laidOut}
+      renderModule={(module, placement) => {
+        const pair = placement.zone === 'shelf' ? undefined : pairing.pairOf(module.id);
+        return pair ? (
+          <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+        ) : (
+          <LiveModuleFrame
+            module={module}
+            state={placement.state}
+            variant={placement.zone === 'shelf' ? 'shelf' : 'full'}
+          />
+        );
+      }}
     />
   );
 }

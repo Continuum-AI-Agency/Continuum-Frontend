@@ -10,6 +10,7 @@ import type { LiveAgent, LiveSession } from '@continuum/contracts';
 import { ArrowLeft, Bot, ChevronRight, MessagesSquare, Sparkles, Sprout } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
+import { SessionReplay } from '@/components/live/events';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -227,6 +228,16 @@ function SessionActions({
 }
 
 /** One session, opened: its header and the modules it placed on Now. */
+/** F13: a replay step that names a module brings that module into view on the session canvas. */
+function scrollToModule(sessionId: string, moduleId: string): void {
+  const detail = document.querySelector(
+    `[data-testid="live-session-detail"][data-session-id="${CSS.escape(sessionId)}"]`,
+  );
+  detail
+    ?.querySelector(`[data-module-id="${CSS.escape(moduleId)}"]`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 export function SessionDetail({
   session,
   onBack,
@@ -279,6 +290,13 @@ export function SessionDetail({
         </div>
         <SessionActions session={session} onContinue={onContinue} />
       </div>
+      {session.moduleCount > 0 ? (
+        <SessionReplay
+          brandId={brandId}
+          sessionId={session.id}
+          onOpenModule={(moduleId) => scrollToModule(session.id, moduleId)}
+        />
+      ) : null}
       {now.isPending ? (
         <Skeleton className="h-48 rounded-xl bg-muted/70" />
       ) : (

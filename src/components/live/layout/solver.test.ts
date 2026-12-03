@@ -9,7 +9,7 @@ import {
 } from '@continuum/contracts';
 import { effectiveState, focusSpan, layoutProblems, layoutRects, solveLiveLayout } from './solver';
 
-const BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
+const BRAND = '00000000-0000-4000-8000-200000000002';
 const CANVAS = '00000000-0000-4000-8000-000000000001';
 
 let counter = 0;

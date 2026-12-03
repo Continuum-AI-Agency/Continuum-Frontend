@@ -8,7 +8,9 @@
 import { type ArchetypeData, type LiveArchetype, parseArchetypeData } from '@continuum/contracts';
 import { type ComponentType, useMemo } from 'react';
 import { AlertView } from './renderers/Alert';
+import { BoardView } from './renderers/Board';
 import { BreakdownView } from './renderers/Breakdown';
+import { BubbleMapView } from './renderers/BubbleMap';
 import { CalendarView } from './renderers/Calendar';
 import { ComparisonView } from './renderers/Comparison';
 import { ExecutableFormView } from './renderers/ExecutableForm';
@@ -21,6 +23,9 @@ import { MetricHeroView } from './renderers/MetricHero';
 import { NarrativeView } from './renderers/Narrative';
 import { QuestionnaireView } from './renderers/Questionnaire';
 import { RankedListView } from './renderers/RankedList';
+import { RetentionView } from './renderers/Retention';
+import { SankeyView } from './renderers/Sankey';
+import { ScenarioView } from './renderers/Scenario';
 import { TableView } from './renderers/Table';
 import { TimeseriesView } from './renderers/Timeseries';
 import { InvalidState } from './states';
@@ -56,4 +61,10 @@ export const LIVE_ARCHETYPES: Record<LiveArchetype, ArchetypeRenderer> = {
   questionnaire: defineRenderer('questionnaire', QuestionnaireView),
   executable_form: defineRenderer('executable_form', ExecutableFormView),
   narrative: defineRenderer('narrative', NarrativeView),
+  // V2
+  sankey: defineRenderer('sankey', SankeyView),
+  scenario: defineRenderer('scenario', ScenarioView),
+  retention: defineRenderer('retention', RetentionView),
+  bubble_map: defineRenderer('bubble_map', BubbleMapView),
+  board: defineRenderer('board', BoardView),
 };

@@ -1,9 +1,9 @@
 /**
- * live:fe:render:bench — the Live page (lane D) and its modules rendered from REAL Easy Fit reads.
+ * live:fe:render:bench — the Live page (lane D) and its modules rendered from REAL the bench brand reads.
  *
  * Runs `bun test` over the render bench (scripts/live/live-render.bench.tsx: the real LiveShell,
  * module frames and archetype bodies in happy-dom, from the canvas/sessions the Backend Live
- * service recorded for Easy Fit) and the solver's unit tests, then grades every test case into the
+ * service recorded for a beta brand) and the solver's unit tests, then grades every test case into the
  * shared Recorder envelope so the factory runner reads it like any other bench.
  *
  * The fixtures are re-recorded from the live database with
@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBenchRecorder } from '../../e2e/support/benchRecorder';
-import recording from './fixtures/easyfit-live.json';
+import recording from './fixtures/live-recorded.json';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const frontend = path.resolve(here, '../..');
@@ -27,16 +27,18 @@ const FILES = [
   './scripts/live/live-render.bench.tsx',
   './src/components/live/layout/solver.test.ts',
   './src/lib/live/cache.test.ts',
-  // Lane E: the 16 archetype renderers on recorded Easy Fit envelopes.
+  // Lane E: the 16 archetype renderers on recorded beta-brand envelopes.
   './src/components/live/archetypes/format.test.ts',
   './src/components/live/archetypes/archetypes.render.test.tsx',
   './src/components/live/archetypes/interactions.render.test.tsx',
   './src/components/live/archetypes/timeseries.chart.render.test.tsx',
+  // V2 (lane V0): the five new archetypes and the event_marks overlay, on synthetic shape fixtures.
+  './src/components/live/archetypes/v2.render.test.tsx',
 ];
 
 const ageHours = (Date.now() - Date.parse(recording.recordedAt)) / 3_600_000;
 const recorder = createBenchRecorder('live:fe:render:bench', [
-  `fixtures: scripts/live/fixtures/easyfit-live.json, brand ${recording.brandId}, recorded ${recording.recordedAt} (${ageHours.toFixed(1)}h ago)`,
+  `fixtures: scripts/live/fixtures/live-recorded.json, brand ${recording.brandId}, recorded ${recording.recordedAt} (${ageHours.toFixed(1)}h ago)`,
   `recorded from: ${recording.recordedFrom}`,
   'stood in for: the HTTP client (answers the recorded /api/live responses) and the realtime transport (rows delivered as the trigger would)',
   'not exercised here: the deployed Backend routes and the live:<brand> trigger itself (live:api:e2e:bench and realtime benches own those hops)',

@@ -74,6 +74,38 @@ export const LIVE_HTTP_PATHS = {
    * person's role cannot approve it.
    */
   executeConfirm: '/api/live/execute/confirm',
+
+  // --- V2 route groups (paths only; each lane owns its routes, shapes live in the named file) ---
+  /** events.ts — GET LiveEventsQuery → LiveEventsResponse; POST LiveEventCreateRequest → LiveEventResponse. */
+  events: '/api/live/events',
+  /** events.ts — DELETE ?brandId= → {deleted: true} (a mark a person added). */
+  event: '/api/live/events/:id',
+  /** events.ts — GET LiveLocalDatesQuery → LiveLocalDatesResponse (shared reference dates). */
+  localDates: '/api/live/local-dates',
+  /** share.ts — GET ?brandId= → LiveSnapshotsResponse; POST LiveSnapshotCreateRequest → LiveSnapshotResponse. */
+  snapshots: '/api/live/snapshots',
+  /** share.ts — DELETE ?brandId= → LiveSnapshotResponse (revoked). */
+  snapshot: '/api/live/snapshots/:id',
+  /** share.ts — GET, no auth → LiveSnapshotPublicResponse. `:id` is the snapshot token. */
+  snapshotPublic: '/api/live/public/snapshots/:id',
+  /** share.ts — PATCH LiveVisibilityUpdateRequest → LiveModuleResponse. */
+  moduleVisibility: '/api/live/modules/:id/visibility',
+  /** share.ts — PATCH LiveVisibilityUpdateRequest → LiveCanvasResponse. */
+  canvasVisibility: '/api/live/canvases/:id/visibility',
+  /** scenario.ts — POST ScenarioInput → ScenarioResult. */
+  scenario: '/api/live/scenario',
+  /** offline.ts — GET ?brandId=&from=&to= → OfflineSalesListResponse; POST OfflineSalesUploadRequest → OfflineSalesUploadResponse. */
+  offlineSales: '/api/live/offline-sales',
+  /** calls.ts — GET ?brandId= → LiveCallsResponse; POST CallTranscriptInput → LiveCallResponse. */
+  calls: '/api/live/calls',
+  /** calls.ts — GET ?brandId= → LiveCallResponse. */
+  call: '/api/live/calls/:id',
+  /** agency.ts — GET → PortfolioResponse (every brand the caller belongs to). */
+  agencyPortfolio: '/api/live/agency/portfolio',
+  /** agency.ts — POST HandoffCreateRequest → HandoffResponse. */
+  agencyHandoff: '/api/live/agency/handoff',
+  /** agency.ts — POST SpokenRuleParseRequest → SpokenRuleParseResponse. */
+  agencyRules: '/api/live/agency/rules',
 } as const;
 export type LiveHttpPathName = keyof typeof LIVE_HTTP_PATHS;
 

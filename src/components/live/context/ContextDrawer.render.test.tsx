@@ -1,5 +1,5 @@
 // The context meter and "Complete your context" drawer, driven by answers recorded from the real
-// context routes on Easy Fit (__fixtures__/context.easyfit.json, written by
+// context routes on a beta brand (__fixtures__/context.recorded.json, written by
 // `bun run live:context:bench -- --record <path>`). The HTTP client is the only stub: it serves the
 // recorded answers and records what the drawer sends.
 
@@ -14,7 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import recordedJson from './__fixtures__/context.easyfit.json';
+import recordedJson from './__fixtures__/context.recorded.json';
 import type * as ContextModule from './index';
 
 const recorded = recordedJson as {
@@ -93,7 +93,7 @@ const openDrawer = async () => {
   return screen.findByTestId('context-drawer');
 };
 
-describe('context meter + drawer on recorded Easy Fit context', () => {
+describe('context meter + drawer on recorded beta-brand context', () => {
   it('shows the real score and asks one question at a time, citing what was found', async () => {
     render(
       <Providers locale="es">

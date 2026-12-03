@@ -11,8 +11,8 @@
         "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
         "kind": "alert",
         "text": {
-          "es": "Watchman avisó: costo por resultado en Easy Fit Meta superó MXN 35 (está en MXN 40.03).",
-          "en": "Watchman alerted: cost per result on Easy Fit Meta went above MXN 35 (now MXN 40.03)."
+          "es": "Watchman avisó: costo por resultado en Brand A Meta superó MXN 35 (está en MXN 40.03).",
+          "en": "Watchman alerted: cost per result on Brand A Meta went above MXN 35 (now MXN 40.03)."
         },
         "count": 1,
         "source": {
@@ -101,8 +101,8 @@
       {
         "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
         "question": {
-          "es": "Watchman avisó por costo por resultado en Easy Fit Meta, ¿lo vemos?",
-          "en": "Watchman flagged cost per result on Easy Fit Meta, shall we look?"
+          "es": "Watchman avisó por costo por resultado en Brand A Meta, ¿lo vemos?",
+          "en": "Watchman flagged cost per result on Brand A Meta, shall we look?"
         },
         "because": {
           "es": "La regla se disparó el 2026-12-01: observó 40.03272300469484 MXN contra un límite de 35.",
@@ -565,8 +565,8 @@
         "id": "alert:6a6b2c72-9b5d-44ce-b25a-ec9a5c18c048",
         "kind": "alert",
         "text": {
-          "es": "Watchman avisó: costo por resultado en Easy Fit Meta superó MXN 35 (está en MXN 40.03).",
-          "en": "Watchman alerted: cost per result on Easy Fit Meta went above MXN 35 (now MXN 40.03)."
+          "es": "Watchman avisó: costo por resultado en Brand A Meta superó MXN 35 (está en MXN 40.03).",
+          "en": "Watchman alerted: cost per result on Brand A Meta went above MXN 35 (now MXN 40.03)."
         },
         "count": 1,
         "source": {

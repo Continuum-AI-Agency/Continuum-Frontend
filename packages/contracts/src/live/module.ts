@@ -13,8 +13,17 @@ import { z } from 'zod';
 import { liveArchetypeSchema } from './archetypes';
 import { liveSizeSchema } from './catalog';
 import { liveEnvelopeSchema } from './envelope';
+import { liveVisibilitySchema } from './visibility';
 
-export const liveOriginSchema = z.enum(['jaina', 'organic', 'mcp', 'watchman', 'context', 'system', 'user']);
+export const liveOriginSchema = z.enum([
+  'jaina',
+  'organic',
+  'mcp',
+  'watchman',
+  'context',
+  'system',
+  'user',
+]);
 export type LiveOrigin = z.infer<typeof liveOriginSchema>;
 
 export const liveAgentSchema = z.enum(['jaina', 'organic', 'mcp']);
@@ -75,6 +84,8 @@ export const liveModuleSchema = z.object({
   updatedAt: z.string(),
   /** Monotonic per database; the Frontend drops a broadcast older than what it holds. */
   seq: z.number().int(),
+  /** V2 (F40): who the module is for. Absent on V1 rows, which read as `agency`. */
+  visibility: liveVisibilitySchema.optional(),
 });
 export type LiveModule = z.infer<typeof liveModuleSchema>;
 

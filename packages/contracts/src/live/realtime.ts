@@ -12,6 +12,10 @@ export const LIVE_REALTIME_TOPIC_PREFIX = 'live';
 export const LIVE_REALTIME_TABLES = {
   modules: 'live_modules',
   canvases: 'live_canvases',
+  /** V2 (20261204000000): marked events, drawn on the charts as they land. */
+  events: 'live_events',
+  /** V2 (20261204000400): a call's extraction, shown when it lands. */
+  calls: 'live_calls',
 } as const;
 export type LiveRealtimeTable = (typeof LIVE_REALTIME_TABLES)[keyof typeof LIVE_REALTIME_TABLES];
 

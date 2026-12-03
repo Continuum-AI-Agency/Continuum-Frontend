@@ -8,8 +8,8 @@
         "key": "voice",
         "status": "red",
         "reason": {
-          "es": "El texto rompe la voz de la marca: la palabra prohibida “sin dolor no hay ganancia”.",
-          "en": "The copy breaks the brand voice: the banned word “sin dolor no hay ganancia”."
+          "es": "El texto rompe la voz de la marca: la palabra prohibida “palabra de ejemplo”.",
+          "en": "The copy breaks the brand voice: the banned word “example word”."
         },
         "source": {
           "tool": "brand_voice_validate"
@@ -528,8 +528,8 @@
         "key": "voice",
         "status": "red",
         "reason": {
-          "es": "El texto rompe la voz de la marca: la palabra prohibida “sin dolor no hay ganancia”.",
-          "en": "The copy breaks the brand voice: the banned word “sin dolor no hay ganancia”."
+          "es": "El texto rompe la voz de la marca: la palabra prohibida “palabra de ejemplo”.",
+          "en": "The copy breaks the brand voice: the banned word “example word”."
         },
         "source": {
           "tool": "brand_voice_validate"
@@ -638,7 +638,7 @@
               "es": "No se publicarían",
               "en": "Would not be posted"
             },
-            "value": "#easyfit30"
+            "value": "#brand_a30"
           }
         ]
       }

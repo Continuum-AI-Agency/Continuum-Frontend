@@ -4,8 +4,10 @@
 // reference line (target CPA, daily budget) and the window's headline figure above. A gap in the
 // data stays a gap: an unmeasured point is never drawn as zero. Two or more series get a legend
 // that also names each series' last value; every chart carries a table view for screen readers.
+// V2: the optional event_marks overlay draws dated events as thin vertical marks (the tooltip of
+// an instant names them) and thresholds as dashed lines, and lists both under the chart.
 
-import type { LiveFigure, TimeseriesData } from '@continuum/contracts';
+import type { LiveEventMark, LiveFigure, TimeseriesData } from '@continuum/contracts';
 import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
 import {
@@ -28,8 +30,10 @@ import {
   FigureValue,
   figureValueClass,
   seriesColor,
+  TONE_STROKE,
 } from '../primitives';
-import type { ArchetypeSize, ArchetypeViewProps } from '../types';
+import { type ArchetypeSize, type ArchetypeViewProps, ROWS_BY_SIZE } from '../types';
+import { EventMarksList, eventStroke, snapEventsToInstants, thresholdsInUnit } from './EventMarks';
 
 const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-20', M: 'h-36', L: 'h-56', XL: 'h-64' };
 
@@ -77,6 +81,33 @@ function format(data: TimeseriesData, value: number, locale: ArchetypeLocale): s
   return formatInUnit(value, data.unit, data.currency, locale);
 }
 
+/** The dot an event mark wears at the top of its line; its title names the events. */
+function EventMarkLabel({
+  viewBox,
+  events,
+}: {
+  viewBox?: { x?: number; y?: number };
+  events: readonly LiveEventMark[];
+}) {
+  const x = viewBox?.x ?? 0;
+  const y = (viewBox?.y ?? 0) + 3;
+  const first = events[0];
+  if (!first) return null;
+  return (
+    <g data-event-mark={first.type}>
+      <circle
+        cx={x}
+        cy={y}
+        fill="var(--background)"
+        r={3.5}
+        stroke={eventStroke(first.type)}
+        strokeWidth={1.5}
+      />
+      <title>{events.map((event) => `${event.label} · ${event.source}`).join('\n')}</title>
+    </g>
+  );
+}
+
 export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'timeseries'>) {
   const copy = useArchetypeCopy();
   const locale = useArchetypeLocale();
@@ -95,6 +126,19 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
   );
   const axes = size !== 'S';
   const multi = data.series.length > 1;
+  const placedEvents = useMemo(
+    () =>
+      snapEventsToInstants(
+        data.eventMarks?.events ?? [],
+        rows.map((row) => row.t),
+        data.granularity,
+      ),
+    [data.eventMarks, data.granularity, rows],
+  );
+  const thresholds = useMemo(
+    () => thresholdsInUnit(data.eventMarks, data.unit, data.currency),
+    [data.eventMarks, data.unit, data.currency],
+  );
   return (
     <ArchetypeRoot archetype="timeseries" size={size}>
       {data.summary ? (
@@ -154,7 +198,22 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
                   )}
                   labelFormatter={(_, payload) => {
                     const t = payload?.[0]?.payload?.t;
-                    return typeof t === 'string' ? formatTick(t, data.granularity, locale) : null;
+                    if (typeof t !== 'string') return null;
+                    const events = placedEvents.get(t) ?? [];
+                    return (
+                      <span className="flex flex-col gap-0.5">
+                        <span>{formatTick(t, data.granularity, locale)}</span>
+                        {events.map((event, index) => (
+                          <span
+                            className="font-normal text-muted-foreground"
+                            data-tooltip-event=""
+                            key={`${event.ref ?? event.date}:${index}`}
+                          >
+                            {event.label} · {event.source}
+                          </span>
+                        ))}
+                      </span>
+                    );
                   }}
                 />
               }
@@ -167,6 +226,25 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
                 y={data.reference.value}
               />
             ) : null}
+            {thresholds.map((threshold) => (
+              <ReferenceLine
+                ifOverflow="extendDomain"
+                key={`threshold:${threshold.label}:${threshold.value}`}
+                stroke={TONE_STROKE[threshold.tone ?? 'warning']}
+                strokeDasharray="6 3"
+                y={threshold.value}
+              />
+            ))}
+            {[...placedEvents.entries()].map(([t, events]) => (
+              <ReferenceLine
+                key={`event:${t}`}
+                label={<EventMarkLabel events={events} />}
+                stroke={eventStroke(events[0]?.type ?? 'decision')}
+                strokeDasharray="2 3"
+                strokeOpacity={0.6}
+                x={t}
+              />
+            ))}
             {data.series.map((series, index) => (
               <Line
                 connectNulls={false}
@@ -218,6 +296,9 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
             </li>
           ) : null}
         </ul>
+      ) : null}
+      {data.eventMarks ? (
+        <EventMarksList limit={ROWS_BY_SIZE[size]} marks={data.eventMarks} module={module} />
       ) : null}
       <table className="sr-only">
         <caption>{copy.dataTable}</caption>

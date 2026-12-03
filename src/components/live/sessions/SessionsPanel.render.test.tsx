@@ -1,5 +1,5 @@
 // The Sessions tab on the Now canvas and session list RECORDED from the Backend Live service reading
-// Easy Fit (scripts/live/fixtures/easyfit-live.json, written by record-render-fixtures.ts). The HTTP
+// the bench brand (scripts/live/fixtures/live-recorded.json, written by record-render-fixtures.ts). The HTTP
 // client is the only stand-in: it answers the recorded /api/live/now and /api/live/sessions and
 // 404s ("not deployed") everything else.
 //
@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
-import recording from '../../../../scripts/live/fixtures/easyfit-live.json';
+import recording from '../../../../scripts/live/fixtures/live-recorded.json';
 import type * as SessionsModule from './SessionsPanel';
 
 const recordedNow = liveNowResponseSchema.parse(recording.now);
@@ -121,7 +121,7 @@ function Panel({ onContinue }: { onContinue: (session: LiveSession) => void }) {
   );
 }
 
-describe('Sessions on the recorded Easy Fit list', () => {
+describe('Sessions on the recorded beta-brand list', () => {
   it('lists a session the two agents share once: first title, both icons, its module count', async () => {
     served = { now: recordedNow, sessions: [organicHalf, ...recordedSessions] };
     render(

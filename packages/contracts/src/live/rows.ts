@@ -32,6 +32,8 @@ export const liveModuleRowSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   seq: z.union([z.number(), z.string()]),
+  /** V2 column (20261204000500); absent on rows read before it exists. */
+  visibility: z.string().nullable().optional(),
 });
 export type LiveModuleRow = z.infer<typeof liveModuleRowSchema>;
 
@@ -46,6 +48,8 @@ export const liveCanvasRowSchema = z.object({
   created_by: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
+  /** V2 column (20261204000500); absent on rows read before it exists. */
+  visibility: z.string().nullable().optional(),
 });
 export type LiveCanvasRow = z.infer<typeof liveCanvasRowSchema>;
 
@@ -64,7 +68,10 @@ export type LiveFactRow = z.infer<typeof liveFactRowSchema>;
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const fail = (error: z.ZodError): { ok: false; error: string } => ({ ok: false, error: error.message });
+const fail = (error: z.ZodError): { ok: false; error: string } => ({
+  ok: false,
+  error: error.message,
+});
 
 export function liveModuleFromRow(raw: unknown): Parsed<LiveModule> {
   const row = liveModuleRowSchema.safeParse(raw);
@@ -79,7 +86,8 @@ export function liveModuleFromRow(raw: unknown): Parsed<LiveModule> {
     title: r.title,
     reason: r.reason,
     origin: r.origin,
-    sessionRef: r.session_agent && r.session_id ? { agent: r.session_agent, sessionId: r.session_id } : null,
+    sessionRef:
+      r.session_agent && r.session_id ? { agent: r.session_agent, sessionId: r.session_id } : null,
     params: r.params ?? {},
     spec: r.spec,
     envelope: r.envelope,
@@ -92,6 +100,7 @@ export function liveModuleFromRow(raw: unknown): Parsed<LiveModule> {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     seq: Number(r.seq),
+    ...(r.visibility ? { visibility: r.visibility } : {}),
   });
   return parsed.success ? { ok: true, value: parsed.data } : fail(parsed.error);
 }
@@ -118,6 +127,8 @@ export function liveModuleToRow(module: Omit<LiveModule, 'seq' | 'createdAt' | '
     locked: module.locked,
     state: module.state,
     turn: module.turn,
+    // Written only when set, so a store that predates the V2 column keeps writing the same row.
+    ...(module.visibility ? { visibility: module.visibility } : {}),
   };
 }
 
@@ -136,6 +147,7 @@ export function liveCanvasFromRow(raw: unknown): Parsed<LiveCanvas> {
     createdBy: r.created_by,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    ...(r.visibility ? { visibility: r.visibility } : {}),
   });
   return parsed.success ? { ok: true, value: parsed.data } : fail(parsed.error);
 }

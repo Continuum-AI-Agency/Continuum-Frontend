@@ -1,5 +1,5 @@
 // The Watchman button and overlay, drawn from rules, alerts and scopes recorded from a real
-// live:watchman:paid:bench run on Easy Fit (__fixtures__/recorded.json): the button counts the
+// live:watchman:paid:bench run on a beta brand (__fixtures__/recorded.json): the button counts the
 // active rules, the overlay lists every rule with its origin and channels, the alerts tab shows the
 // observed figure against the threshold, and the form offers the brand's real scopes.
 // Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
@@ -64,7 +64,7 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
 }
 
 describe('WatchmanButton', () => {
-  it('counts the active paid rules recorded from Easy Fit', async () => {
+  it('counts the active paid rules recorded from a beta brand', async () => {
     render(
       <Providers>
         <Watchman.WatchmanButton brandId={BRAND} />
@@ -90,7 +90,7 @@ describe('WatchmanOverlay', () => {
     for (const origin of new Set(rules.rules.map((rule) => rule.origin))) {
       expect(text).toContain({ user: 'Tu chat', jaina: 'Jaina', optimizer: 'Optimizer' }[origin]);
     }
-    expect(text).toContain('Easyfit');
+    expect(text).toContain('Brand A');
     expect(screen.getByTestId('watchman-alone').textContent).toContain('Nunca cambia una campaña');
   });
 

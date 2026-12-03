@@ -1370,13 +1370,13 @@
       "envelope": {
         "status": "ready",
         "data": {
-          "headline": "Easy Fit – La manera de hacer ejercicio de manera cómoda y familiar",
+          "headline": "Brand A",
           "paragraphs": [
-            "Para personas en Guadalajara que buscan retomar su rutina de ejercicio sin la intimidación de los gimnasios tradicionales de alto rendimiento, Easy Fit es el club de acondicionamiento físico familiar que ofrece instalaciones completas con guardería, clases grupales guiadas y áreas de relajación en un ambiente cómodo y accesible, a diferencia de cadenas como Smart Fit que se enfocan en un modelo de autoservicio masivo e impersonal sin espacios dedicados para el cuidado de niños o clases comunitarias personalizadas.",
-            "**Mission.** Ofrecer a las familias de Guadalajara un espacio de acondicionamiento físico cómodo, seguro y accesible, donde puedan integrar el ejercicio en su vida diaria gracias a servicios de cuidado infantil, clases guiadas y áreas de relajación sin la presión de los gimnasios tradicionales.",
-            "**Vision.** Ser la cadena de clubes de acondicionamiento físico familiar de referencia en Jalisco, reconocida por eliminar las barreras logísticas del ejercicio y fomentar el bienestar integral de cada miembro de la familia.",
-            "**Who it is for.** Padres de familia y profesionales locales que contratan a Easy Fit para integrar el ejercicio físico en su rutina diaria familiar de forma cómoda, segura y sin fricciones logísticas.",
-            "**How it sounds.** Cercano, familiar y motivador, enfocado en la comodidad y la accesibilidad sin recurrir a la jerga de fitness extremo o estética intimidante."
+            "Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real.",
+            "**Mission.** Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real.",
+            "**Vision.** Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real.",
+            "**Who it is for.** Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real.",
+            "**How it sounds.** Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real. Texto de ejemplo sin datos de ninguna marca real."
           ],
           "attribution": "Brand DNA"
         },
@@ -5689,7 +5689,7 @@
             {
               "id": "df1ac18b-3624-4665-adeb-73c2e3f7d5b0",
               "at": "2026-10-15T00:23:42.084277+00:00",
-              "title": "Refresh creative for CAÑADAS to improve engagement and lower costs",
+              "title": "Refresh creative for City to improve engagement and lower costs",
               "body": "run_blocked at clip:shot-cta,clip:shot-proof",
               "actor": "Optimizer",
               "kind": "failed",
@@ -5719,7 +5719,7 @@
             {
               "id": "3eacbd28-c0b4-4004-8ac5-d57d3c537966",
               "at": "2026-10-14T03:55:36.517565+00:00",
-              "title": "Improve CAÑADAS ad set performance with fresh creative",
+              "title": "Improve City ad set performance with fresh creative",
               "body": "the reel director was refused 6 times: Error: offer_cut_short: \"50% de descuento en tu anualidad\" stops before \"y además paga a 6 meses sin intereses\"; quote the whole offer, its price included (\"50% de descuento en tu anualidad y además paga a 6 meses sin intereses\")\nreel_words_over: hook 8, proof 5, cta 8 words run 12.5 s (max 12); cut 2 word(s), from the proof line first, never from the offer",
               "actor": "Optimizer",
               "kind": "failed",
@@ -6026,7 +6026,7 @@
               "kind": "video",
               "thumbnailUrl": "https://scontent.faep14-2.fna.fbcdn.net/placeholder/media-7.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE9/",
-              "caption": "¡Primer mes a $31 pesos!",
+              "caption": "Ad 11",
               "figures": [
                 {
                   "label": "Spend",
@@ -6063,7 +6063,7 @@
               "kind": "video",
               "thumbnailUrl": "https://scontent.faep14-2.fna.fbcdn.net/placeholder/media-8.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE10/",
-              "caption": "¡Primer mes a $31!",
+              "caption": "Ad 12",
               "figures": [
                 {
                   "label": "Spend",
@@ -6100,7 +6100,7 @@
               "kind": "video",
               "thumbnailUrl": "https://scontent.faep14-2.fna.fbcdn.net/placeholder/media-7.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE11/",
-              "caption": "¡Primer mes a $31 pesos!",
+              "caption": "Ad 18",
               "figures": [
                 {
                   "label": "Spend",
@@ -6137,7 +6137,7 @@
               "kind": "image",
               "thumbnailUrl": "https://scontent.faep14-4.fna.fbcdn.net/placeholder/media-9.png",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE12/",
-              "caption": "¡Primer mes a $31!",
+              "caption": "Ad 19",
               "figures": [
                 {
                   "label": "Spend",
@@ -6175,7 +6175,7 @@
               "kind": "video",
               "thumbnailUrl": "https://scontent.faep14-2.fna.fbcdn.net/placeholder/media-7.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE13/",
-              "caption": "Primer mes a $31 pesos!",
+              "caption": "Ad 15",
               "figures": [
                 {
                   "label": "Spend",
@@ -6212,7 +6212,7 @@
               "kind": "image",
               "thumbnailUrl": "https://scontent.faep14-4.fna.fbcdn.net/placeholder/media-9.png",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE14/",
-              "caption": "¡Primer mes a $31 pesos!",
+              "caption": "Ad 14",
               "figures": [
                 {
                   "label": "Spend",
@@ -6250,7 +6250,7 @@
               "kind": "video",
               "thumbnailUrl": "https://scontent.faep14-2.fna.fbcdn.net/placeholder/media-7.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE15/",
-              "caption": "¡Primer mes a $31 pesos!",
+              "caption": "Ad 18",
               "figures": [
                 {
                   "label": "Spend",
@@ -6287,7 +6287,7 @@
               "kind": "image",
               "thumbnailUrl": "https://scontent.faep14-3.fna.fbcdn.net/placeholder/media-13.jpg",
               "mediaUrl": "https://www.instagram.com/p/EXAMPLE16/",
-              "caption": "Tu primer mes por $31",
+              "caption": "Ad 20",
               "figures": [
                 {
                   "label": "Spend",

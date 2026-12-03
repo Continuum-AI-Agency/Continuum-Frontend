@@ -6,6 +6,7 @@
 import type { LiveNowResponse } from '@continuum/contracts';
 import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { CanvasShareActions } from '@/components/live/share';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLiveCanvas } from '@/lib/live/api';
@@ -27,9 +28,11 @@ export function NowSkeleton() {
 
 type NowPanelProps = {
   initialNow?: LiveNowResponse | null;
+  /** Who is looking: the email report is scheduled in their name. */
+  userId?: string | null;
 };
 
-export function NowPanel({ initialNow }: NowPanelProps) {
+export function NowPanel({ initialNow, userId = null }: NowPanelProps) {
   const t = useTranslations('dashboard');
   const context = useLiveContext();
   const query = useLiveCanvas(context.brandId, context.canvasId, initialNow);
@@ -66,6 +69,13 @@ export function NowPanel({ initialNow }: NowPanelProps) {
           {t('live_canvases_locked_note')}
         </p>
       ) : null}
+      <CanvasShareActions
+        brandId={context.brandId}
+        userId={userId}
+        canvas={canvas}
+        modules={modules}
+        className="mb-3"
+      />
       <LiveCanvasView
         modules={modules}
         order={canvas.moduleIds}

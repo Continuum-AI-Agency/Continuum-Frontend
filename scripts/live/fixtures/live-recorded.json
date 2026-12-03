@@ -273,7 +273,7 @@
                 "key": "00000000-0000-4000-8000-100000000007",
                 "cells": {
                   "person": {
-                    "text": "m***@easyfit.mx"
+                    "text": "m***@example.com"
                   },
                   "role": {
                     "badge": {
@@ -476,7 +476,7 @@
                 "key": "bb734bdb-9a78-4632-8d98-9f4878c3d4e8",
                 "cells": {
                   "account": {
-                    "text": "EASY FIT GDL"
+                    "text": "Brand A City"
                   },
                   "platform": {
                     "badge": {
@@ -501,7 +501,7 @@
                 "key": "8b6724b1-9efa-4465-9a53-2931caa7266e",
                 "cells": {
                   "account": {
-                    "text": "EASY FIT GDL"
+                    "text": "Brand A City"
                   },
                   "platform": {
                     "badge": {
@@ -526,7 +526,7 @@
                 "key": "0ef526ce-9fdc-4f1f-bf2b-91fc83eebc32",
                 "cells": {
                   "account": {
-                    "text": "Easy Fit 2026"
+                    "text": "Brand A 2026"
                   },
                   "platform": {
                     "badge": {
@@ -2314,7 +2314,7 @@
                 "key": "00000000-0000-4000-8000-100000000007",
                 "cells": {
                   "person": {
-                    "text": "m***@easyfit.mx"
+                    "text": "m***@example.com"
                   },
                   "role": {
                     "badge": {
@@ -2517,7 +2517,7 @@
                 "key": "bb734bdb-9a78-4632-8d98-9f4878c3d4e8",
                 "cells": {
                   "account": {
-                    "text": "EASY FIT GDL"
+                    "text": "Brand A City"
                   },
                   "platform": {
                     "badge": {
@@ -2542,7 +2542,7 @@
                 "key": "8b6724b1-9efa-4465-9a53-2931caa7266e",
                 "cells": {
                   "account": {
-                    "text": "EASY FIT GDL"
+                    "text": "Brand A City"
                   },
                   "platform": {
                     "badge": {
@@ -2567,7 +2567,7 @@
                 "key": "0ef526ce-9fdc-4f1f-bf2b-91fc83eebc32",
                 "cells": {
                   "account": {
-                    "text": "Easy Fit 2026"
+                    "text": "Brand A 2026"
                   },
                   "platform": {
                     "badge": {
@@ -4208,11 +4208,11 @@
     {
       "id": "mcp_1e9d05da74bb4d46b1017c298ef5d875",
       "agent": "mcp",
-      "title": "Google Ads cuenta 1000000001 Pink Elephant Necesito para",
+      "title": "Google Ads cuenta 1000000001 Brand B Necesito para",
       "startedAt": "2026-11-26T16:16:32.3734+00:00",
       "lastActivityAt": "2026-11-26T16:17:05.852+00:00",
       "status": "done",
-      "preview": "No es posible generar el post mortem ni el recap de la cuenta de Google Ads **1000000001 (Pink Elephant)** porque esa cuenta no está en el alcance de esta conv…",
+      "preview": "No es posible generar el post mortem ni el recap de la cuenta de Google Ads **1000000001 (Brand B)** porque esa cuenta no está en el alcance de esta conv…",
       "moduleCount": 6
     },
     {
@@ -4242,7 +4242,7 @@
       "startedAt": "2026-11-23T23:35:10.967748+00:00",
       "lastActivityAt": "2026-11-23T23:40:22.697+00:00",
       "status": "done",
-      "preview": "On **Meta Ads (`act_100000000000001 — Easyfit`)**, the five highest-impact opportunities to lower your cost per messaging conversation (`$31.84 MXN` in the las…",
+      "preview": "On **Meta Ads (`act_100000000000001 — Brand A`)**, the five highest-impact opportunities to lower your cost per messaging conversation (`$32.00 MXN` in the las…",
       "moduleCount": 0
     },
     {
@@ -4252,7 +4252,7 @@
       "startedAt": "2026-11-23T23:36:00.172798+00:00",
       "lastActivityAt": "2026-11-23T23:39:27.538+00:00",
       "status": "done",
-      "preview": "To improve performance on **Meta Ads · Easyfit (`act_100000000000001`)**, launch a consolidated **Click-to-WhatsApp CBO \"Trial & Zero-Intimidation\" Campaign** …",
+      "preview": "To improve performance on **Meta Ads · Brand A (`act_100000000000001`)**, launch a consolidated **Click-to-WhatsApp CBO \"Campaign D\"** …",
       "moduleCount": 0
     },
     {
@@ -4262,7 +4262,7 @@
       "startedAt": "2026-11-23T22:11:57.69713+00:00",
       "lastActivityAt": "2026-11-23T22:17:45.634+00:00",
       "status": "done",
-      "preview": "**Meta Ads · Easyfit (`act_100000000000001`)** is growing spend faster than results: over the last 7 complete days (`2026-11-16..2026-11-22` vs. `2026-11-09..2…",
+      "preview": "**Meta Ads · Brand A (`act_100000000000001`)** is growing spend faster than results: over the last 7 complete days (`2026-11-16..2026-11-22` vs. `2026-11-09..2…",
       "moduleCount": 0
     },
     {
@@ -4272,7 +4272,7 @@
       "startedAt": "2026-11-02T02:11:45.928789+00:00",
       "lastActivityAt": "2026-11-23T19:24:45.75+00:00",
       "status": "done",
-      "preview": "On Meta Ads account **Easyfit (`act_100000000000001`)**, **5% Lookalike (`Inscritos 2025`) audiences are the strongest scalable tier at `$29.99 MXN` per conver…",
+      "preview": "On Meta Ads account **Brand A (`act_100000000000001`)**, **5% Lookalike (`Audience A`) audiences are the strongest scalable tier at `$30.00 MXN` per conver…",
       "moduleCount": 0
     },
     {
@@ -4292,7 +4292,7 @@
       "startedAt": "2026-10-30T23:16:05.485355+00:00",
       "lastActivityAt": "2026-10-31T02:28:11.938+00:00",
       "status": "done",
-      "preview": "Para optimizar la cuenta **Easyfit**, se propone destinar el 30% del presupuesto diario configurado a dos nuevos conjuntos de anuncios por campaña para impulsa…",
+      "preview": "Para optimizar la cuenta **Brand A**, se propone destinar el 30% del presupuesto diario configurado a dos nuevos conjuntos de anuncios por campaña para impulsa…",
       "moduleCount": 0
     }
   ]

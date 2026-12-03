@@ -3,7 +3,8 @@
 // comparison — two or more subjects side by side (Meta vs TikTok, this week vs last). On a wide
 // container it is a grid: one row per figure, one column per subject. On a narrow one each
 // subject stacks as its own block. The subject the comparison favours carries a word, not just a
-// colour.
+// colour. V2: the optional event_marks overlay names a threshold beside the figure row it applies
+// to, marks every cell past it (with words, not colour alone), and lists the window's events.
 
 import { Trophy } from 'lucide-react';
 import {
@@ -20,14 +21,19 @@ import {
   FigureValue,
   seriesColor,
   ToneBadge,
+  ToneDot,
 } from '../primitives';
-import type { ArchetypeViewProps } from '../types';
+import { type ArchetypeViewProps, ROWS_BY_SIZE } from '../types';
+import { breaches, EventMarksList, thresholdFigure } from './EventMarks';
 
 export function ComparisonView({ module, data, size }: ArchetypeViewProps<'comparison'>) {
   const copy = useArchetypeCopy();
   const labels = data.subjects[0]?.figures.map((figure) => figure.label) ?? [];
   const rowLimit = size === 'S' ? 3 : labels.length;
   const rows = labels.slice(0, rowLimit);
+  const thresholds = data.eventMarks?.thresholds ?? [];
+  const thresholdOf = (label: string) =>
+    thresholds.find((threshold) => threshold.appliesTo === label);
   return (
     <ArchetypeRoot archetype="comparison" size={size}>
       <Caption>{data.basis}</Caption>
@@ -74,38 +80,60 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
           </tr>
         </thead>
         <tbody>
-          {rows.map((label, rowIndex) => (
-            <tr className="border-t" key={label}>
-              <th
-                className="truncate py-2 pr-2 text-left font-normal text-muted-foreground text-xs"
-                scope="row"
-              >
-                {label}
-              </th>
-              {data.subjects.map((subject) => {
-                const figure = subject.figures[rowIndex];
-                return (
-                  <td className="px-2 py-2 align-top" key={subject.key}>
-                    {figure ? (
-                      <SelectableMark
-                        as="span"
-                        className="flex min-w-0 flex-col gap-0.5"
-                        element={comparisonFigureElement(subject, figure)}
-                        module={module}
-                      >
-                        <FigureValue
-                          className={cn(size === 'S' ? 'text-base' : 'text-lg')}
-                          compact
-                          figure={figure}
-                        />
-                        {figure.delta ? <DeltaChip delta={figure.delta} figure={figure} /> : null}
-                      </SelectableMark>
-                    ) : null}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {rows.map((label, rowIndex) => {
+            const threshold = thresholdOf(label);
+            return (
+              <tr className="border-t" key={label}>
+                <th
+                  className="truncate py-2 pr-2 text-left font-normal text-muted-foreground text-xs"
+                  scope="row"
+                >
+                  {label}
+                  {threshold ? (
+                    <span className="block truncate" data-row-threshold="">
+                      {threshold.label}{' '}
+                      <FigureValue
+                        className="font-normal"
+                        compact
+                        figure={thresholdFigure(threshold)}
+                      />
+                    </span>
+                  ) : null}
+                </th>
+                {data.subjects.map((subject) => {
+                  const figure = subject.figures[rowIndex];
+                  const past = figure && threshold ? breaches(figure, threshold) : false;
+                  return (
+                    <td className="px-2 py-2 align-top" key={subject.key}>
+                      {figure ? (
+                        <SelectableMark
+                          as="span"
+                          className="flex min-w-0 flex-col gap-0.5"
+                          element={comparisonFigureElement(subject, figure)}
+                          module={module}
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <FigureValue
+                              className={cn(size === 'S' ? 'text-base' : 'text-lg')}
+                              compact
+                              figure={figure}
+                            />
+                            {past ? (
+                              <span className="inline-flex items-center" data-past-threshold="">
+                                <ToneDot tone={threshold?.tone ?? 'warning'} />
+                                <span className="sr-only">{copy.pastThreshold}</span>
+                              </span>
+                            ) : null}
+                          </span>
+                          {figure.delta ? <DeltaChip delta={figure.delta} figure={figure} /> : null}
+                        </SelectableMark>
+                      ) : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <div className="flex flex-col gap-3 @md/archetype:hidden" data-layout="stacked">
@@ -148,6 +176,9 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
         <p className="text-muted-foreground text-xs leading-snug @md/archetype:text-sm">
           {data.verdict}
         </p>
+      ) : null}
+      {data.eventMarks ? (
+        <EventMarksList limit={ROWS_BY_SIZE[size]} marks={data.eventMarks} module={module} />
       ) : null}
     </ArchetypeRoot>
   );
