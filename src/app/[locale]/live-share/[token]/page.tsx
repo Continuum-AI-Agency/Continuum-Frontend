@@ -3,10 +3,12 @@
 // revoked, expired or unknown link says so. Never indexed, never cached.
 
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { SnapshotUnavailable, SnapshotView } from '@/components/live/share';
 import { loadLiveSnapshot } from './loadSnapshot.server';
 
-export const dynamic = 'force-dynamic';
+// cacheComponents is on: the token read uses request data (headers, a no-store fetch), so it
+// renders inside a Suspense boundary at request time instead of a route-level `dynamic` flag.
 
 export async function generateMetadata({
   params,
@@ -30,16 +32,22 @@ export async function generateMetadata({
   };
 }
 
-export default async function LiveSharePage({ params }: { params: Promise<{ token: string }> }) {
+async function SharedSnapshot({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const read = await loadLiveSnapshot(token);
+  return read.ok ? (
+    <SnapshotView snapshot={read.snapshot} />
+  ) : (
+    <SnapshotUnavailable reason={read.reason} />
+  );
+}
+
+export default function LiveSharePage({ params }: { params: Promise<{ token: string }> }) {
   return (
     <main className="min-h-dvh bg-background text-foreground" data-testid="live-share-page">
-      {read.ok ? (
-        <SnapshotView snapshot={read.snapshot} />
-      ) : (
-        <SnapshotUnavailable reason={read.reason} />
-      )}
+      <Suspense fallback={null}>
+        <SharedSnapshot params={params} />
+      </Suspense>
     </main>
   );
 }
