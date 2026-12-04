@@ -1,5 +1,13 @@
 import type { z } from 'zod';
 
+/**
+ * Only what parseResponse reads off a schema. Typing the argument as `S extends z.ZodType` and
+ * returning `z.output<S>` re-derived every schema's output type at every call: the Frontend
+ * typecheck went from 2.4 GB to 5.5 GB and Vercel's 8 GB build was killed. `T` is read off the
+ * schema's own `parse` instead.
+ */
+type ResponseSchema<T> = { parse(data: unknown): T };
+
 const reported = new Set<string>();
 
 /**
@@ -10,11 +18,12 @@ const reported = new Set<string>();
  *
  * Responses only. A request keeps `.strict()`: dropping a key the Frontend sends hides a bug.
  */
-export function parseResponse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+export function parseResponse<T>(schema: ResponseSchema<T>, value: unknown): T {
+  const zodSchema = schema as unknown as z.ZodType<T>;
   let current = value;
   // A pass strips every unknown key it reports; a union can hide nested ones until a branch matches.
   for (let pass = 0; pass < 8; pass++) {
-    const result = schema.safeParse(current);
+    const result = zodSchema.safeParse(current);
     if (result.success) return result.data;
     const unknown = result.error.issues.flatMap((issue) =>
       issue.code === 'unrecognized_keys' ? [issue] : [],
