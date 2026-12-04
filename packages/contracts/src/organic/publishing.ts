@@ -404,6 +404,8 @@ export const publishErrorCodeSchema = z.enum([
   // The brand's prepaid X API wallet is empty and X auto-billing is off (or at its cap).
   // Terminal for the scheduled publish: the owner buys X credits, then reschedules.
   'credits_exhausted',
+  // A newer agent plan in the same chat replaced this unapproved draft (superseded_at); terminal.
+  'superseded',
   'unknown',
 ]);
 export type PublishErrorCode = z.infer<typeof publishErrorCodeSchema>;
