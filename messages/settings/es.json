@@ -1190,6 +1190,9 @@
   "brandIntelCompetitorExplanation": "Proporción de competidores activos con una identidad de Meta o Instagram resuelta.",
   "brandIntelVisibilityLabel": "Visibilidad observada",
   "brandIntelVisibilityExplanation": "Aún sin medir. La visibilidad en respuestas actual es una estimación simulada, no evidencia observada de los motores.",
+  "brandIntelLogoLabel": "Logo de la marca",
+  "brandIntelLogoActive": "El logo que la generación usa para esta marca.",
+  "brandIntelLogoEmpty": "No hay logo, así que la generación no usa ninguno. Sube uno en General o elígelo desde la Biblioteca.",
   "brandIntelSimulatedLimitation": "Continuum simula estas respuestas; no son respuestas observadas de motores de respuesta reales.",
   "brandIntelCitationsLimitation": "Las URL citadas son candidatas generadas por el modelo y no se han verificado de forma independiente."
 }
