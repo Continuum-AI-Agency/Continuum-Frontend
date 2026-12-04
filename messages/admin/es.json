@@ -291,6 +291,6 @@
   "grant_limit_4e8f0a3": "Hasta {max} créditos ({usd}) por concesión. 100 créditos = {dollar}. Los créditos no vencen.",
   "grant_confirm_title_1a6b9c0": "{count, plural, one {¿Agregar {credits} crédito ({usd}) a {brand}?} other {¿Agregar {credits} créditos ({usd}) a {brand}?}}",
   "grant_confirm_summary_6c3d2e5": "Saldo: {before} → {after} créditos. Motivo: {reason}",
-  "grant_large_warning_2f9e7a4": "Concesión grande: {credits} créditos ({usd}) son {threshold} créditos o más. Revisa los ceros.",
+  "grant_large_warning_2f9e7a4": "Concesión grande: {credits} créditos ({usd}). Revisa los ceros.",
   "grant_confirm_action_8b1f3d6": "{count, plural, one {Agregar {credits} crédito} other {Agregar {credits} créditos}}"
 }

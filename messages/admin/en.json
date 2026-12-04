@@ -291,6 +291,6 @@
   "grant_limit_4e8f0a3": "Up to {max} credits ({usd}) per grant. 100 credits = {dollar}. Credits never expire.",
   "grant_confirm_title_1a6b9c0": "{count, plural, one {Add {credits} credit ({usd}) to {brand}?} other {Add {credits} credits ({usd}) to {brand}?}}",
   "grant_confirm_summary_6c3d2e5": "Balance: {before} → {after} credits. Reason: {reason}",
-  "grant_large_warning_2f9e7a4": "Large grant: {credits} credits ({usd}) is {threshold} credits or more. Check the zeros.",
+  "grant_large_warning_2f9e7a4": "Large grant: {credits} credits ({usd}). Check the zeros.",
   "grant_confirm_action_8b1f3d6": "{count, plural, one {Add {credits} credit} other {Add {credits} credits}}"
 }

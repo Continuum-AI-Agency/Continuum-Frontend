@@ -90,7 +90,7 @@ describe('BrandAccessEditor credit grant', () => {
     fireEvent.click(submit);
     const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByRole('alert').textContent).toBe(
-      'Large grant: 100,000 credits ($1,000.00) is 10,000 credits or more. Check the zeros.',
+      'Large grant: 100,000 credits ($1,000.00). Check the zeros.',
     );
     expect(dialog.getByText('Balance: 0 → 100,000 credits. Reason: Monthly top-up')).toBeTruthy();
   });

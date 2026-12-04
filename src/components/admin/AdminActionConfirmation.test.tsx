@@ -61,14 +61,14 @@ describe('AdminActionConfirmation', () => {
         open
         title="Add 30,000 credits ($300.00) to Easy Fit?"
         description="Balance: 0 → 30,000 credits. Reason: launch"
-        warning="Large grant: 30,000 credits ($300.00) is 10,000 credits or more. Check the zeros."
+        warning="Large grant: 30,000 credits ($300.00). Check the zeros."
         confirmLabel="Add 30,000 credits"
         onConfirm={() => {}}
       />,
     );
     const warning = screen.getByRole('alert');
     expect(warning.textContent).toBe(
-      'Large grant: 30,000 credits ($300.00) is 10,000 credits or more. Check the zeros.',
+      'Large grant: 30,000 credits ($300.00). Check the zeros.',
     );
     const description = screen.getByText('Balance: 0 → 30,000 credits. Reason: launch');
     expect(

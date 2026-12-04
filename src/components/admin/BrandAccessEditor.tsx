@@ -255,10 +255,7 @@ export function BrandAccessEditor({
             description={grantSummary}
             warning={
               grantCredits >= ADMIN_CREDIT_LARGE_GRANT_CREDITS
-                ? uiText('grant_large_warning_2f9e7a4', {
-                    ...grant,
-                    threshold: credits.format(ADMIN_CREDIT_LARGE_GRANT_CREDITS),
-                  })
+                ? uiText('grant_large_warning_2f9e7a4', grant)
                 : undefined
             }
             confirmLabel={uiText('grant_confirm_action_8b1f3d6', grant)}
