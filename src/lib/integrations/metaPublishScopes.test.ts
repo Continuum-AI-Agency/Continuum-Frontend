@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { brandMetaPublishIssue, metaPublishIssueOf } from './metaPublishScopes';
 
-const FULL = ['instagram_content_publish', 'pages_read_engagement', 'pages_manage_posts'];
+// developers.facebook.com/docs/instagram-platform/content-publishing, Instagram API with Facebook Login.
+const FULL = ['instagram_basic', 'instagram_content_publish', 'pages_read_engagement'];
 
 describe('metaPublishIssueOf', () => {
   it('blocks an Instagram Login connection whatever it was granted', () => {
@@ -18,13 +19,18 @@ describe('metaPublishIssueOf', () => {
     });
   });
 
-  it('names a missing pages_read_engagement', () => {
+  it('names each missing Instagram publish permission', () => {
     expect(
       metaPublishIssueOf({
         meta_auth_mode: 'facebook',
         granted_scopes: ['instagram_content_publish', 'pages_manage_posts'],
       }),
-    ).toEqual({ instagramLogin: false, missingScopes: ['pages_read_engagement'] });
+    ).toEqual({ instagramLogin: false, missingScopes: ['instagram_basic', 'pages_read_engagement'] });
+  });
+
+  it('does not require pages_manage_posts, a Facebook Page permission, for Instagram', () => {
+    expect(metaPublishIssueOf({ meta_auth_mode: 'facebook', granted_scopes: FULL })).toBeNull();
+    expect(FULL).not.toContain('pages_manage_posts');
   });
 
   it('passes a full-scope Facebook Login connection', () => {
@@ -77,7 +83,7 @@ describe('brandMetaPublishIssue', () => {
       ],
       new Map<string, unknown>([
         ['conn-fb', healthy],
-        ['conn-partial', { granted_scopes: ['instagram_content_publish', 'pages_manage_posts'] }],
+        ['conn-partial', { granted_scopes: ['instagram_basic', 'instagram_content_publish'] }],
       ]),
     );
     expect(issue).toEqual({ instagramLogin: false, missingScopes: ['pages_read_engagement'] });

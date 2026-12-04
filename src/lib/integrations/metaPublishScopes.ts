@@ -1,12 +1,13 @@
 /**
- * The Facebook Login permissions an Instagram publish needs. Meta lets a person untick any of
- * them in the consent dialog and the connection still reads "connected", while every publish
- * comes back #10 "Application does not have permission".
+ * The Facebook Login permissions an Instagram publish needs, as Meta lists them for the Instagram
+ * API with Facebook Login: https://developers.facebook.com/docs/instagram-platform/content-publishing
+ * Meta lets a person untick any of them in the consent dialog and the connection still reads
+ * "connected", while every publish comes back #10 "Application does not have permission".
  */
 export const META_PUBLISH_SCOPES = [
+  'instagram_basic',
   'instagram_content_publish',
   'pages_read_engagement',
-  'pages_manage_posts',
 ] as const;
 
 /** A connection that cannot publish to Instagram. */
