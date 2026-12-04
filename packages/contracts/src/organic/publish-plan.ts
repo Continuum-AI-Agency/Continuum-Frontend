@@ -319,7 +319,8 @@ export const publishPlanSchema = z.object({
          * restricts posts at the widest level it permits (`resolvePrivacyLevel`).
          */
         privacyLevel: z.literal('PUBLIC_TO_EVERYONE').nullable(),
-        isBrandOrganic: z.literal(false),
+        /** The "Your brand" disclosure: the saved choice, else `captionLooksPromotional`. */
+        isBrandOrganic: z.boolean(),
         isBrandedContent: z.literal(false),
       })
       .nullable(),
@@ -566,6 +567,27 @@ const isUrl = (value: string): boolean => /^https?:\/\//i.test(value) || value.s
 const INSTAGRAM_ASPECT = { min: 0.8, max: 1.91 } as const;
 
 const YOUTUBE_TITLE_MAX = 100;
+
+const PRICE_PATTERN =
+  /[$€£]\s?\d|\b(?:cop|usd|mxn|ars|clp|pen|eur|brl|r\$|s\/)\s?\d|\d\s?(?:cop|usd|mxn|ars|clp|pen|eur|brl|soles?|pesos?|reales?|mil)\b/i;
+const DIGIT_RUN = /\+?\d(?:[\s().-]{0,2}\d){6,}/g;
+
+/**
+ * Does this caption sell something: a price, or a phone number to buy through? TikTok expects a
+ * post like that to carry its commercial-content disclosure. Two accounts were flagged in
+ * December 2026 after posts with a price and a WhatsApp number went out undisclosed.
+ *
+ * A phone is 9+ digits, or 7+ after a "+". That covers Latin American mobiles and wa.me links.
+ * Years, dates and year ranges like "2025-2026" stay under that count.
+ */
+export function captionLooksPromotional(caption: string): boolean {
+  if (PRICE_PATTERN.test(caption)) return true;
+  for (const run of caption.match(DIGIT_RUN) ?? []) {
+    const digits = run.replace(/\D/g, '').length;
+    if (digits >= 9 || (run.startsWith('+') && digits >= 7)) return true;
+  }
+  return false;
+}
 
 /**
  * YouTube's `snippet.title`: the caption's first non-empty line, `<`/`>` stripped (YouTube
@@ -1242,7 +1264,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     platform === 'tiktok'
       ? {
           privacyLevel: isReel ? null : ('PUBLIC_TO_EVERYONE' as const),
-          isBrandOrganic: false as const,
+          isBrandOrganic: options?.promotional ?? captionLooksPromotional(text ?? ''),
           isBrandedContent: false as const,
         }
       : null;
@@ -1256,7 +1278,9 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   if (tiktok) {
     notices.push({
       code: 'platform_defaults',
-      message: 'Posts to TikTok publicly, not marked as branded content',
+      message: tiktok.isBrandOrganic
+        ? 'Posts to TikTok publicly, labelled as promotional content (your brand)'
+        : 'Posts to TikTok publicly, not labelled as promotional content',
       target: 'options',
     });
   }

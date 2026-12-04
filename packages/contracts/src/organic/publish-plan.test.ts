@@ -4,6 +4,7 @@ import { plannerDraftFieldPatchSchema, retargetDraftPlatformRow } from './planne
 import type { PublishOptions } from './publish-body';
 import {
   boundAccountIdFromRow,
+  captionLooksPromotional,
   checkPublishability,
   draftFormatCandidates,
   type PublishPlan,
@@ -735,6 +736,31 @@ describe('resolvePublishPlan — cover', () => {
   });
 });
 
+describe('captionLooksPromotional', () => {
+  it('sees a price or a phone number, not years, dates or counts', () => {
+    for (const caption of [
+      'Desde $15.000 COP',
+      'Precio: 40.000 COP',
+      'Solo 20 mil pesos',
+      'Escribe al WhatsApp 312 840 4971',
+      'Pedidos +57 3128404971',
+      'wa.me/573128404971',
+      'Llámanos al (601) 555-1234',
+    ]) {
+      expect(captionLooksPromotional(caption)).toBe(true);
+    }
+    for (const caption of [
+      '5 años tejiendo con el corazón',
+      'Temporada 2025-2026',
+      'Abierto desde el 12/12/2026',
+      'Más de 1500 clientes felices #hechoamano',
+      '',
+    ]) {
+      expect(captionLooksPromotional(caption)).toBe(false);
+    }
+  });
+});
+
 describe('resolvePublishPlan — options', () => {
   const video = asset('clip.mp4', { kind: 'video' });
 
@@ -780,6 +806,28 @@ describe('resolvePublishPlan — options', () => {
       selfDeclaredMadeForKids: false,
     });
     expect(codes(p)).toContain('platform_defaults');
+  });
+
+  it('labels a TikTok post promotional when its caption sells, unless the user chose', () => {
+    const selling = draft({
+      formats: ['reel'],
+      caption: 'Desde $15.000 COP. Escribe QUIERO al WhatsApp 312 840 4971',
+      publishingAssets: [video],
+    });
+    const plain = draft({
+      formats: ['reel'],
+      caption: '5 años tejiendo',
+      publishingAssets: [video],
+    });
+    expect(plan(selling, 'tiktok').options.tiktok?.isBrandOrganic).toBe(true);
+    expect(plan(plain, 'tiktok').options.tiktok?.isBrandOrganic).toBe(false);
+    expect(
+      plan(selling, 'tiktok', { publishOptions: { promotional: false } }).options.tiktok
+        ?.isBrandOrganic,
+    ).toBe(false);
+    const savedOn = { ...plain, savedPublishOptions: { tiktok: { promotional: true } } };
+    expect(plan(savedOn, 'tiktok').options.tiktok?.isBrandOrganic).toBe(true);
+    expect(plan(selling, 'tiktok').options.tiktok?.isBrandedContent).toBe(false);
   });
 
   it('sets a TikTok privacy level on photo posts only', () => {
