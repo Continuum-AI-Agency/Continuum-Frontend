@@ -33,6 +33,28 @@ import {
  * media's provenance, whenever the media came out of a generation pipeline — a caller cannot
  * switch that off by sending `false`.
  */
+export const commercialContentSchema = z
+  .object({ brandOrganic: z.boolean(), brandedContent: z.boolean() })
+  .strict();
+export type CommercialContent = z.infer<typeof commercialContentSchema>;
+
+/**
+ * TikTok's required wording before the post button (Content Sharing Guidelines, sections 3 and 4):
+ * the label a disclosure adds, then the policies posting agrees to. Every TikTok post carries the
+ * Music Usage Confirmation, disclosed or not; Paid partnership adds the Branded Content Policy.
+ */
+export function tiktokCommercialDisclosureText(
+  content: CommercialContent | null | undefined,
+): string {
+  const branded = content?.brandedContent === true;
+  const label = branded ? 'Paid partnership' : content?.brandOrganic ? 'Promotional content' : null;
+  const policy = branded
+    ? "TikTok's Branded Content Policy and Music Usage Confirmation"
+    : "TikTok's Music Usage Confirmation";
+  const agreement = `By posting, you agree to ${policy}.`;
+  return label ? `Your post will be labeled "${label}". ${agreement}` : agreement;
+}
+
 export const publishOptionsSchema = z
   .object({
     /** Posted as the account's own comment right after the post goes live. */
@@ -54,6 +76,12 @@ export const publishOptionsSchema = z
      * turn an ordinary reel into a trial afterwards.
      */
     trial: z.object({ graduationStrategy: trialGraduationStrategySchema }).strict().optional(),
+    /**
+     * TikTok commercial content disclosure. `brandOrganic`: promotes the account's own brand
+     * ("Promotional content" label). `brandedContent`: a paid partnership ("Paid partnership"
+     * label). Unset falls back to the brand's default, which is off. Other platforms ignore it.
+     */
+    commercialContent: commercialContentSchema.optional(),
   })
   .strict();
 export type PublishOptions = z.infer<typeof publishOptionsSchema>;

@@ -51,6 +51,7 @@ import { usePublishPlan } from '@/components/organic/hooks/usePublishPlan';
 import {
   type PublishOptionsChange,
   PublishOptionsPanel,
+  TikTokPostingDeclaration,
 } from '@/components/organic/publish-options/PublishOptionsPanel';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -2248,6 +2249,13 @@ export function OrganicDraftPreview({
           note={footerNote}
           status={footerStatus}
           alert={footerAlert}
+          consent={
+            publishPlatform === 'tiktok' && editable && !isPublished ? (
+              <TikTokPostingDeclaration
+                commercialContent={publishOptions?.tiktok?.commercialContent}
+              />
+            ) : null
+          }
         />
       </div>
       {lightboxNode}

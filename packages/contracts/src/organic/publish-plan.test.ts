@@ -735,6 +735,41 @@ describe('resolvePublishPlan — options', () => {
     expect(codes(p)).toContain('platform_defaults');
   });
 
+  describe('TikTok commercial content disclosure', () => {
+    const reelDraft = () => draft({ formats: ['reel'], publishingAssets: [video] });
+
+    it('sends false/false by default, exactly as before', () => {
+      const p = plan(reelDraft(), 'tiktok');
+      expect(p.options.tiktok).toMatchObject({ isBrandOrganic: false, isBrandedContent: false });
+      expect(p.notices.map((n) => n.message)).toContain(
+        "Posts to TikTok publicly, not marked as branded content. By posting, you agree to TikTok's Music Usage Confirmation.",
+      );
+    });
+
+    it("passes the post's toggles through and states TikTok's disclosure", () => {
+      const p = plan(reelDraft(), 'tiktok', {
+        publishOptions: { commercialContent: { brandOrganic: false, brandedContent: true } },
+      });
+      expect(p.options.tiktok).toMatchObject({ isBrandOrganic: false, isBrandedContent: true });
+      expect(p.notices.map((n) => n.message).join(' ')).toContain('"Paid partnership"');
+    });
+
+    it("applies the brand's default to a post that sets none", () => {
+      const p = plan(reelDraft(), 'tiktok', {
+        brandCommercialContent: { brandOrganic: true, brandedContent: false },
+      });
+      expect(p.options.tiktok).toMatchObject({ isBrandOrganic: true, isBrandedContent: false });
+    });
+
+    it("lets the post's own choice beat the brand default", () => {
+      const p = plan(reelDraft(), 'tiktok', {
+        publishOptions: { commercialContent: { brandOrganic: false, brandedContent: false } },
+        brandCommercialContent: { brandOrganic: true, brandedContent: true },
+      });
+      expect(p.options.tiktok).toMatchObject({ isBrandOrganic: false, isBrandedContent: false });
+    });
+  });
+
   it('sets a TikTok privacy level on photo posts only', () => {
     const photo = plan(draft({ formats: ['post'], publishingAssets: images(1) }), 'tiktok');
     expect(photo.options.tiktok?.privacyLevel).toBe('PUBLIC_TO_EVERYONE');

@@ -117,6 +117,27 @@ describe('ReviewFooter', () => {
   });
 });
 
+describe('ReviewFooter — consent', () => {
+  it("puts a platform's consent line before the action it applies to", () => {
+    render(
+      <ReviewFooter
+        primary={{
+          label: 'Publish now',
+          busyLabel: 'Publishing…',
+          busy: false,
+          disabledReason: null,
+          onClick: () => {},
+        }}
+        secondary={null}
+        consent={<p>By posting, you agree to TikTok's Music Usage Confirmation.</p>}
+      />,
+    );
+    const consent = screen.getByText(/Music Usage Confirmation/);
+    const button = screen.getByRole('button', { name: 'Publish now' });
+    expect(consent.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('ReviewFooter — note', () => {
   it('ties a disabled action to the readiness note under it', () => {
     render(

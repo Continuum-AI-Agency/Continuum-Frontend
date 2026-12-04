@@ -431,9 +431,12 @@ export function ReviewFooter({
   note,
   status,
   alert,
+  consent,
 }: {
   /** The platform, format and time editors. */
   when?: React.ReactNode;
+  /** A platform's required consent line, shown above the actions it applies to (TikTok). */
+  consent?: React.ReactNode;
   primary: ReviewAction | null;
   secondary: ReviewAction | null;
   note?: React.ReactNode;
@@ -453,6 +456,7 @@ export function ReviewFooter({
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-border/70 bg-background/90 p-3">
       {alert}
+      {consent}
       {(when || secondary) && (
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0 flex-1">{when}</div>

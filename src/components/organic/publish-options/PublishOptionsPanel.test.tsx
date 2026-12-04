@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { render } from '@/i18n/__tests__/render';
-import { PublishOptionsPanel } from './PublishOptionsPanel';
+import { PublishOptionsPanel, TikTokPostingDeclaration } from './PublishOptionsPanel';
 import { formatOffset, publishesGeneratedVideo, withPlatformOptions } from './publishOptionsMap';
 
 Object.assign(global.window, {
@@ -352,6 +352,98 @@ describe('PublishOptionsPanel', () => {
       />,
     );
     expect(screen.queryByRole('switch', { name: 'AI-generated content' })).toBeNull();
+  });
+
+  it('offers TikTok commercial content toggles off by default, and nowhere else', () => {
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={mock()}
+      />,
+    );
+    for (const name of ['Promotes your own brand', 'Paid partnership']) {
+      expect(screen.getByRole('switch', { name }).getAttribute('aria-checked')).toBe('false');
+    }
+    expect(screen.queryByRole('note')).toBeNull();
+    cleanup();
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft()}
+        platform="instagram"
+        format="POST"
+        onChange={mock()}
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: 'Paid partnership' })).toBeNull();
+  });
+
+  it('saves a commercial content toggle into the TikTok block', () => {
+    const onChange = mock();
+    render(
+      <PublishOptionsPanel
+        publishOptions={{ tiktok: { aiGenerated: true } }}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Promotes your own brand' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      {
+        tiktok: {
+          aiGenerated: true,
+          commercialContent: { brandOrganic: true, brandedContent: false },
+        },
+      },
+      'discrete',
+    );
+  });
+
+  it("shows TikTok's disclosure when a toggle is on, and clears the key when both go off", () => {
+    const onChange = mock();
+    render(
+      <PublishOptionsPanel
+        publishOptions={{
+          tiktok: { commercialContent: { brandOrganic: false, brandedContent: true } },
+        }}
+        draft={draft({ platforms: ['tiktok'] })}
+        platform="tiktok"
+        format="POST"
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByRole('note').textContent).toBe(
+      'Your post will be labeled "Paid partnership".',
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Paid partnership' }));
+    expect(onChange).toHaveBeenCalledWith({}, 'discrete');
+  });
+
+  it("states TikTok's Music Usage Confirmation on every post, linked to TikTok's terms", () => {
+    render(<TikTokPostingDeclaration commercialContent={undefined} />);
+    const line = document.querySelector('[data-tiktok-declaration]');
+    expect(line?.textContent).toBe("By posting, you agree to TikTok's Music Usage Confirmation.");
+    expect(
+      screen.getByRole('link', { name: 'Music Usage Confirmation' }).getAttribute('href'),
+    ).toBe('https://www.tiktok.com/legal/page/global/music-usage-confirmation/en');
+  });
+
+  it('adds the Branded Content Policy once the post is a Paid partnership', () => {
+    render(
+      <TikTokPostingDeclaration commercialContent={{ brandOrganic: true, brandedContent: true }} />,
+    );
+    expect(document.querySelector('[data-tiktok-declaration]')?.textContent).toBe(
+      "By posting, you agree to TikTok's Branded Content Policy and Music Usage Confirmation.",
+    );
+    expect(screen.getByRole('link', { name: 'Branded Content Policy' })).toBeTruthy();
   });
 
   it('saves an Instagram reel as a MANUAL trial, and offers a trial nowhere else', () => {

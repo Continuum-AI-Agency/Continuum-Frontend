@@ -1560,5 +1560,13 @@
   "linkedin_personal_profile": "{name} — personal profile",
   "plannerTimezoneChange": "Change the brand’s time zone in Settings",
   "postDeletedTitle": "This post was deleted",
-  "draftDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule."
+  "draftDeletedDescription": "{platform}: the post no longer exists, so it will not publish. Refresh the planner to see the current schedule.",
+  "tiktokCommercialContent": "Commercial content",
+  "tiktokCommercialContentDescription": "Turn on if this post promotes a brand, product or service.",
+  "tiktokBrandOrganic": "Promotes your own brand",
+  "tiktokBrandedContent": "Paid partnership",
+  "tiktokDisclosurePromotional": "Your post will be labeled \"Promotional content\".",
+  "tiktokDisclosurePaidPartnership": "Your post will be labeled \"Paid partnership\".",
+  "tiktokDeclarationMusic": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
+  "tiktokDeclarationBranded": "By posting, you agree to TikTok's <policy>Branded Content Policy</policy> and <music>Music Usage Confirmation</music>."
 }
