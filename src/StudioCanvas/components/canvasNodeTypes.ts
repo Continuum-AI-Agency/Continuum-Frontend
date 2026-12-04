@@ -20,6 +20,7 @@ import { FrameExtractBlock } from '../nodes/FrameExtractBlock';
 import { HyperframesAgentBlock } from '../nodes/HyperframesAgentBlock';
 import { ImageGenBlock } from '../nodes/ImageGenBlock';
 import { ImageNode } from '../nodes/ImageNode';
+import { LipSyncBlock } from '../nodes/LipSyncBlock';
 import { LayerEditorBlock } from '../nodes/layerEditor/LayerEditorBlock';
 import { NoteNode } from '../nodes/NoteNode';
 import { OmniGenBlock } from '../nodes/OmniGenBlock';
@@ -53,6 +54,7 @@ export const NODE_TYPES = new Set<StudioNodeType>([
   'veoDirector',
   'veoFast',
   'omniGen',
+  'lipSync',
   'extendVideo',
   'hyperframesAgent',
   'timelineEditor',
@@ -180,7 +182,8 @@ export const createNodeConfig = (
     type === 'element' ||
     type === 'designRef' ||
     type === 'batch' ||
-    type === 'layerEditor'
+    type === 'layerEditor' ||
+    type === 'lipSync'
   ) {
     return createNodeData(type);
   }
@@ -224,6 +227,7 @@ export const nodeTypes = {
   veoDirector: withLibraryStatus(VideoGenBlock),
   veoFast: withLibraryStatus(VideoGenBlock),
   omniGen: withLibraryStatus(OmniGenBlock),
+  lipSync: withLibraryStatus(LipSyncBlock),
   extendVideo: withLibraryStatus(ExtendVideoBlock),
   hyperframesAgent: withLibraryStatus(HyperframesAgentBlock),
   timelineEditor: TimelineEditorBlock,

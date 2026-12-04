@@ -393,7 +393,7 @@ export function describeNodeVocabulary(): string {
     '- You never choose a handle. Say `connect A -> B` and, if it helps, name a `role`',
     '  (e.g. "prompt", "first-frame", "ref-images"); the canvas resolves the legal handle.',
     '- Text flows from `string` / `videoDecode`. Images flow from `image` / `nanoGen` / `frameExtract`.',
-    '  Video flows from `video`, any video generator, `extendVideo`, `timelineEditor`, `omniGen`.',
+    '  Video flows from `video`, any video generator, `extendVideo`, `timelineEditor`, `omniGen`, `lipSync`.',
     '- A prompt handle takes exactly ONE text input. Reference-image handles take many.',
     '- `image` / `video` / `audio` / `document` / `element` / `designRef` are SOURCES: they',
     '  take no inputs. To use a library asset, add the node and `attach_media` its storage',

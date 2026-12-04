@@ -31,6 +31,7 @@ const load = {
     import('@/components/settings/brand/BrandSlackWorkspacesSection'),
   ChatConnectionsSection: () => import('@/components/settings/account/ChatConnectionsSection'),
   DesignSystemSection: () => import('@/components/settings/brand/DesignSystemSection'),
+  ElevenLabsKeySection: () => import('@/components/settings/account/ElevenLabsKeySection'),
   McpActivityTable: () => import('@/components/settings/account/McpActivityTable'),
   McpConnectionsSection: () => import('@/components/settings/account/McpConnectionsSection'),
   NotificationPreferences: () => import('@/components/notifications/NotificationPreferences'),
@@ -85,6 +86,9 @@ export const ChatConnectionsSection = dynamic(() =>
 );
 export const DesignSystemSection = dynamic(() =>
   load.DesignSystemSection().then((m) => m.DesignSystemSection),
+);
+export const ElevenLabsKeySection = dynamic(() =>
+  load.ElevenLabsKeySection().then((m) => m.ElevenLabsKeySection),
 );
 export const McpActivityTable = dynamic(() =>
   load.McpActivityTable().then((m) => m.McpActivityTable),

@@ -22,6 +22,7 @@ import {
   BrandSlackWorkspacesSection,
   ChatConnectionsSection,
   DesignSystemSection,
+  ElevenLabsKeySection,
   McpActivityTable,
   McpConnectionsSection,
   NotificationPreferences,
@@ -406,6 +407,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           }
         >
           <McpConnectionsSection />
+        </SettingsSection>
+        <SettingsSection title={tUi('m_5165369124')} description={tUi('m_b77bfe2289')}>
+          <ElevenLabsKeySection brandId={activeBrandId} />
         </SettingsSection>
       </>
     );

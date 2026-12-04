@@ -464,6 +464,9 @@ export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMe
   'Image Generator': 'image_generator_bd309b57',
   'Video Generator': 'video_generator_a67b2a8e',
   'Omni Generator': 'omni_generator_d5c15bf4',
+  'Lip Sync (ElevenLabs)': 'lip_sync_elevenlabs_c34f3d90',
+  'Your audio drives a face on camera; two speakers make a dialogue':
+    'your_audio_drives_a_face_on_ca_018eee08',
   Node: 'node_e9337253',
   'Coming soon': 'coming_soon_4f7d6401',
   'Best match': 'best_match_d83ab68f',
