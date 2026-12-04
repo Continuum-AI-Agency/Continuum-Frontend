@@ -1,8 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { startTransition, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { useRouter } from '@/i18n/navigation';
 import { reportBoundaryError } from '@/lib/observability/reportBoundaryError';
 
 export default function LibraryError({
@@ -13,6 +14,7 @@ export default function LibraryError({
   reset: () => void;
 }) {
   const tUi = useTranslations('library');
+  const router = useRouter();
 
   useEffect(() => {
     console.error('[library] route error:', error);
@@ -25,7 +27,17 @@ export default function LibraryError({
       <p className="max-w-md text-center text-sm text-muted-foreground">
         {tUi('libraryErrorBody')}
       </p>
-      <Button onClick={reset} size="lg">
+      {/* reset() alone re-renders the failed server payload; refresh() refetches the segment.
+          Same as Next's own retry prop, which the locked Next (16.3.1) may not pass yet. */}
+      <Button
+        onClick={() =>
+          startTransition(() => {
+            router.refresh();
+            reset();
+          })
+        }
+        size="lg"
+      >
         {tUi('retry_942087cc')}
       </Button>
     </div>
