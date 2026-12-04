@@ -72,6 +72,16 @@ type AccessibleBrandRows = {
   invites: BrandInviteRow[];
 };
 
+/**
+ * A failed read is not an empty one. Treated as "no brands", a database timeout sent signed-in
+ * users to onboarding as if their data were gone; thrown, the route's error boundary offers a retry.
+ */
+function throwIfReadFailed(what: string, error: unknown): void {
+  if (error) {
+    throw new Error(`[activeBrand] ${what} failed: ${describeError(error)}`);
+  }
+}
+
 function isStatementTooComplex(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false;
@@ -101,59 +111,41 @@ async function fetchAccessibleBrandRows(
         .gt('expires_at', new Date().toISOString()),
     ]);
 
-  if (permsError) {
-    console.error('[activeBrand] permissions query failed', permsError);
-  }
-  if (invitesError) {
-    console.error('[activeBrand] invites query failed', invitesError);
-  }
-
   if (!isStatementTooComplex(permsError) && !isStatementTooComplex(invitesError)) {
+    throwIfReadFailed('permissions query', permsError);
+    throwIfReadFailed('invites query', invitesError);
     return {
       permissions: (perms ?? []) as BrandPermissionRow[],
       invites: (invites ?? []) as BrandInviteRow[],
     };
   }
 
-  try {
-    const admin = createSupabaseAdminClient();
-    const [
-      { data: adminPerms, error: adminPermsError },
-      { data: adminInvites, error: adminInvitesError },
-    ] = await Promise.all([
-      admin
-        .schema('brand_profiles')
-        .from('permissions')
-        .select('brand_profile_id, role')
-        .eq('user_id', user.id),
-      admin
-        .schema('brand_profiles')
-        .from('invites')
-        .select('brand_profile_id, role')
-        .eq('email', user.email ?? '')
-        .is('accepted_at', null)
-        .is('revoked_at', null)
-        .gt('expires_at', new Date().toISOString()),
-    ]);
+  const admin = createSupabaseAdminClient();
+  const [
+    { data: adminPerms, error: adminPermsError },
+    { data: adminInvites, error: adminInvitesError },
+  ] = await Promise.all([
+    admin
+      .schema('brand_profiles')
+      .from('permissions')
+      .select('brand_profile_id, role')
+      .eq('user_id', user.id),
+    admin
+      .schema('brand_profiles')
+      .from('invites')
+      .select('brand_profile_id, role')
+      .eq('email', user.email ?? '')
+      .is('accepted_at', null)
+      .is('revoked_at', null)
+      .gt('expires_at', new Date().toISOString()),
+  ]);
 
-    if (adminPermsError) {
-      console.error('[activeBrand] admin fallback permissions query failed', adminPermsError);
-    }
-    if (adminInvitesError) {
-      console.error('[activeBrand] admin fallback invites query failed', adminInvitesError);
-    }
-
-    return {
-      permissions: (adminPerms ?? []) as BrandPermissionRow[],
-      invites: (adminInvites ?? []) as BrandInviteRow[],
-    };
-  } catch (error) {
-    console.error('[activeBrand] admin fallback failed', describeError(error));
-    return {
-      permissions: (perms ?? []) as BrandPermissionRow[],
-      invites: (invites ?? []) as BrandInviteRow[],
-    };
-  }
+  throwIfReadFailed('admin fallback permissions query', adminPermsError);
+  throwIfReadFailed('admin fallback invites query', adminInvitesError);
+  return {
+    permissions: (adminPerms ?? []) as BrandPermissionRow[],
+    invites: (adminInvites ?? []) as BrandInviteRow[],
+  };
 }
 
 /**
@@ -205,11 +197,6 @@ export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext>
     (id): id is string => Boolean(id),
   );
 
-  let brandMap = new Map<
-    string,
-    { name: string; logoPath: string | null; completedAt: string | null; updatedAt: string | null }
-  >();
-
   // Run brand_profiles lookup and get_active_brand_id RPC in parallel — both only need
   // allBrandIds / permittedIds from the previous step, with no dependency on each other.
   const [brandsResult, activeBrandResult] = await Promise.all([
@@ -242,21 +229,18 @@ export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext>
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  if (brandsResult.error) {
-    console.error('[activeBrand] brand_profiles lookup failed', brandsResult.error);
-  } else {
-    brandMap = new Map(
-      (brandsResult.data ?? []).map((brand) => [
-        brand.id,
-        {
-          name: brand.brand_name ?? 'Untitled brand',
-          logoPath: brand.logo_path ?? null,
-          completedAt: brand.completed_at ?? null,
-          updatedAt: brand.updated_at ?? null,
-        },
-      ]),
-    );
-  }
+  throwIfReadFailed('brand_profiles lookup', brandsResult.error);
+  const brandMap = new Map(
+    (brandsResult.data ?? []).map((brand) => [
+      brand.id,
+      {
+        name: brand.brand_name ?? 'Untitled brand',
+        logoPath: brand.logo_path ?? null,
+        completedAt: brand.completed_at ?? null,
+        updatedAt: brand.updated_at ?? null,
+      },
+    ]),
+  );
 
   // Permissions can outlive a soft-deleted brand, so resolve "what the user can
   // see" against the brands that actually came back active (brandMap). This keeps
@@ -342,7 +326,9 @@ export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext>
     ];
   });
 
-  if (activeBrandId && shouldPersist) {
+  // A resolver that errored said nothing about the user's choice: the fallback serves this
+  // request only, or one timeout would permanently switch a multi-brand user's brand.
+  if (activeBrandId && shouldPersist && !activeBrandError) {
     try {
       await setActiveBrandPreference(activeBrandId);
     } catch (e) {
