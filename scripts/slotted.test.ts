@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,5 +23,19 @@ describe('slotted', () => {
 
   it('runs the command directly outside the monorepo', () => {
     expect(run(tmpdir())).toBe(3);
+  });
+
+  it('forwards SIGTERM to the command and exits with its status', async () => {
+    const handler =
+      "process.on('SIGTERM', () => process.exit(7)); console.log('ready'); setInterval(() => {}, 1000)";
+    const child = spawn('node', [script, 'light', 'node', '-e', handler], { cwd: tmpdir(), env });
+    await new Promise((resolve) => child.stdout.once('data', resolve));
+    child.kill('SIGTERM');
+    expect(await new Promise((resolve) => child.on('exit', resolve))).toBe(7);
+  });
+
+  it('exits 128+signal when the command is killed by a signal', () => {
+    const kill = ['node', '-e', "process.kill(process.pid, 'SIGKILL')"];
+    expect(spawnSync('node', [script, 'light', ...kill], { cwd: tmpdir(), env }).status).toBe(137);
   });
 });

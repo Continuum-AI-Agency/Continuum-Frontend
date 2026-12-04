@@ -16,7 +16,7 @@
     "lint": "cd .. && bun run agent:check -- --scope Continuum-Frontend",
     "typecheck": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc --noEmit",
     "typecheck:e2e": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc -p tsconfig.e2e.json --noEmit",
-    "typecheck:build": "tsc --noEmit --pretty false --project ${NEXT_TSCONFIG_PATH:-tsconfig.build.json}",
+    "typecheck:build": "node scripts/slotted.mjs tsc:Continuum-Frontend tsc --noEmit --pretty false --project ${NEXT_TSCONFIG_PATH:-tsconfig.build.json}",
     "bundle:check": "node scripts/check-vercel-bundle-budget.mjs",
     "shader:check": "vgpu check packages/contracts/src/ai-studio/hyperframes-runtime/shader-stack.wgsl --require-validation",
     "bundle:e2e:bench": "playwright test --config playwright.bundle.config.ts",
