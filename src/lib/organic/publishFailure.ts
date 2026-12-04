@@ -25,10 +25,12 @@ const RAW_LIMIT = 200;
 const META_PERMISSION =
   /\(#(10|200)\)|"code"\s*:\s*(10|200)\b|does not have permission|missing permission|pages_manage_posts|instagram_content_publish|pages_read_engagement|facebook button/i;
 const META_TOKEN_EXPIRED =
-  /\(#190\)|"code"\s*:\s*190\b|error validating access token|session has expired|token[^.]{0,40}(expired|revoked|invalid)|please reconnect/i;
+  /\(#190\)|"code"\s*:\s*190\b|error validating access token|session has expired|token[^.]{0,40}(expired|revoked|invalid)/i;
+// The Backend's own "PLEASE RECONNECT" covers both: read after the permission markers it carries.
+const META_RECONNECT = /please reconnect/i;
 const TIKTOK_FORMAT = /file_format_check_failed/i;
-const LINKEDIN_ADS_ONLY =
-  /ads?[- ]only|ad account|w_organization_social|access_denied|not enough permissions/i;
+const LINKEDIN_ADS_ONLY = /ads?[- ]only|ad account|w_organization_social/i;
+const META_PLATFORMS = new Set(['instagram', 'facebook']);
 
 const ACTION: Record<PublishFailureKind, PublishFailureAction | null> = {
   meta_permission: 'reconnect_facebook',
@@ -42,8 +44,11 @@ const ACTION: Record<PublishFailureKind, PublishFailureAction | null> = {
 function kindOf(reason: string, platform?: string): PublishFailureKind {
   if (TIKTOK_FORMAT.test(reason)) return 'tiktok_format';
   if (platform === 'linkedin' && LINKEDIN_ADS_ONLY.test(reason)) return 'linkedin_ads_only';
-  if (META_PERMISSION.test(reason)) return 'meta_permission';
+  if (!platform || !META_PLATFORMS.has(platform)) return 'unknown';
+  // An OAuth 190 can name a scope; it is still an expired token, so it is read first.
   if (META_TOKEN_EXPIRED.test(reason)) return 'meta_token_expired';
+  if (META_PERMISSION.test(reason)) return 'meta_permission';
+  if (META_RECONNECT.test(reason)) return 'meta_token_expired';
   return 'unknown';
 }
 
