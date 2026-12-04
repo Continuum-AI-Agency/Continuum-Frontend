@@ -4,11 +4,12 @@ import { useLocale, useTranslations } from 'next-intl';
 
 // The planner's Publish tab: what one destination platform does with this post beyond the
 // caption — the account's first comment, the video cover, Instagram Reel placement, and TikTok's
-// AI-generated label.
+// AI-generated and promotional-content labels.
 // Every control is gated by PLATFORM_CAPABILITIES, the same table the publisher refuses on,
 // so the UI never offers an option the publish would reject.
 
 import {
+  captionLooksPromotional,
   PLATFORM_CAPABILITIES,
   type PublishFormat,
   type PublishOptions,
@@ -208,6 +209,15 @@ export function PublishOptionsPanel({
           }
         />
       ) : null}
+
+      {can.promotionalLabel ? (
+        <PromotionalToggle
+          detected={captionLooksPromotional(draft.captionPreview ?? '')}
+          choice={saved.promotional}
+          disabled={disabled}
+          onChange={(promotional) => save({ ...saved, promotional }, 'discrete')}
+        />
+      ) : null}
     </div>
   );
 }
@@ -299,6 +309,56 @@ function AiLabelToggle({
           onCheckedChange={onCheckedChange}
         />
       </div>
+    </Section>
+  );
+}
+
+/**
+ * TikTok's "Your brand" disclosure. Unset follows the caption (on when it has a price or a phone
+ * number, the same rule the publish plan applies); a flip saves the user's own choice, which
+ * wins until they hand it back to automatic.
+ */
+function PromotionalToggle({
+  detected,
+  choice,
+  disabled,
+  onChange,
+}: {
+  detected: boolean;
+  choice: boolean | undefined;
+  disabled?: boolean;
+  onChange: (promotional: boolean | undefined) => void;
+}) {
+  const uiText = useTranslations('organic');
+  const descriptionId = React.useId();
+  const description =
+    choice === undefined
+      ? uiText(detected ? 'promotionalAutoOn' : 'promotionalAutoOff')
+      : uiText(choice ? 'promotionalChosenOn' : 'promotionalChosenOff');
+  return (
+    <Section title={uiText('promotionalContent')}>
+      <div className="flex items-start justify-between gap-3">
+        <p id={descriptionId} className="text-xs text-muted-foreground">
+          {description}
+        </p>
+        <Switch
+          aria-label={uiText('promotionalContent')}
+          aria-describedby={descriptionId}
+          checked={choice ?? detected}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      </div>
+      {choice !== undefined ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(undefined)}
+          className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {uiText('promotionalUseAutomatic')}
+        </button>
+      ) : null}
     </Section>
   );
 }
