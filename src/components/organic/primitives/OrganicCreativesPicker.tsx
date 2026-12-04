@@ -2,7 +2,11 @@
 'use client';
 
 import type { MediaAsset } from '@continuum/contracts';
-import { creativeRefFromAsset, shapeUserSuppliedMedia } from '@continuum/contracts';
+import {
+  creativeRefFromAsset,
+  matchPublishFormat,
+  shapeUserSuppliedMedia,
+} from '@continuum/contracts';
 import { ImageOff, Play, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
@@ -20,6 +24,8 @@ type OrganicCreativesPickerProps = {
   brandProfileId: string;
   draftId: string;
   attached: PublishingAsset[];
+  /** The target draft's format, so the shaper keeps it (a Story stays a Story). */
+  format?: string;
   onAttach: (assets: PublishingAsset[]) => void;
 };
 
@@ -105,6 +111,7 @@ export function OrganicCreativesPicker({
   brandProfileId,
   onAttach,
   attached,
+  format,
 }: OrganicCreativesPickerProps) {
   const uiText = useTranslations('organic');
   const { assets, loading, hasMore, loadMore, query, setQuery, filters, setFilters } =
@@ -141,7 +148,9 @@ export function OrganicCreativesPicker({
     // Route through shapeUserSuppliedMedia so the result is always
     // publishable: both publishingAssets and mediaSuggestion are populated.
     const refs = selected.map(creativeRefFromAsset);
-    const { publishingAssets } = shapeUserSuppliedMedia(refs);
+    const { publishingAssets } = shapeUserSuppliedMedia(refs, {
+      format: matchPublishFormat(format) ?? undefined,
+    });
     onAttach(publishingAssets as PublishingAsset[]);
   };
 

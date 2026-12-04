@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { resolvePublishFormat } from '../organic/publish-body';
+import { resolvePlacement } from '../organic/publish-plan';
 import type { MediaAsset } from './asset';
 import {
   type CreativeRef,
@@ -375,5 +376,40 @@ describe('shapeUserSuppliedMedia — contentPatch', () => {
   it('resolves back to itself — the token it writes is one resolvePublishFormat reads', () => {
     const { contentPatch } = shapeUserSuppliedMedia([videoRef()]);
     expect(resolvePublishFormat(contentPatch.format)).toBe('REEL');
+  });
+});
+
+/**
+ * A Story is one asset, image or video. The shaper had no STORY branch, so a one-image Story fell
+ * into SINGLE IMAGE and a one-video Story into REEL — both relabelled, even with STORY named.
+ */
+describe('shapeUserSuppliedMedia — story', () => {
+  it('keeps a one-image story a story', () => {
+    const { contentPatch, publishingAssets, mediaSuggestionPatch } = shapeUserSuppliedMedia(
+      [imageRef()],
+      { format: 'STORY' },
+    );
+    expect(contentPatch.format).toBe('STORY');
+    expect(publishingAssets).toHaveLength(1);
+    expect(mediaSuggestionPatch.url).toBe('library/img.png');
+  });
+
+  it('keeps a one-video story a story, with the video in the reel slot', () => {
+    const { contentPatch, mediaSuggestionPatch } = shapeUserSuppliedMedia([videoRef()], {
+      format: 'STORY',
+    });
+    expect(contentPatch.format).toBe('STORY');
+    expect(mediaSuggestionPatch.reel?.url).toBe('library/clip.mp4');
+  });
+
+  it('derives from the media when the draft names no format', () => {
+    expect(resolvePlacement(['Text', '', null])).toEqual({ kind: 'blank' });
+    expect(shapeUserSuppliedMedia([imageRef()]).contentPatch.format).toBe('POST');
+    expect(shapeUserSuppliedMedia([videoRef()]).contentPatch.format).toBe('REEL');
+  });
+
+  it('reads a Spanish "historia" as a story, and blocks a word that names no format', () => {
+    expect(resolvePlacement(['Historia'])).toMatchObject({ kind: 'format', format: 'STORY' });
+    expect(resolvePlacement(['estado'])).toEqual({ kind: 'unknown', spelling: 'estado' });
   });
 });

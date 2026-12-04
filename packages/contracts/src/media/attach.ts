@@ -256,10 +256,10 @@ export function shapeUserSuppliedMedia(
       ? options.format
       : inferred;
 
-  // VIDEO / REEL — a single user video fills the reel slot.
-  if (format === 'REEL' && primary.kind === 'video') {
+  // VIDEO / REEL, or a video STORY — a single user video fills the reel slot.
+  if ((format === 'REEL' || format === 'STORY') && primary.kind === 'video') {
     return {
-      contentPatch: { format: 'REEL' },
+      contentPatch: { format },
       publishingAssets: [
         {
           role: 'primary',
@@ -317,9 +317,9 @@ export function shapeUserSuppliedMedia(
     };
   }
 
-  // SINGLE IMAGE.
+  // SINGLE IMAGE — a feed post, or an image STORY (`canPublishAs` holds a story to one asset).
   return {
-    contentPatch: { format: 'POST' },
+    contentPatch: { format: format === 'STORY' ? 'STORY' : 'POST' },
     publishingAssets: [slidePublishingAsset(primary)],
     mediaSuggestionPatch: {
       ...ALL_MEDIA_SLOTS_CLEARED,
