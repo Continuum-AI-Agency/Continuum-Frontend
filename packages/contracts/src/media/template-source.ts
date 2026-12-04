@@ -232,6 +232,7 @@ export const templateSourceFamilySchema = z.enum([
   'hyperframes',
   'presentation',
   'web_component',
+  'unity',
 ]);
 export type TemplateSourceFamily = z.infer<typeof templateSourceFamilySchema>;
 
@@ -240,11 +241,13 @@ export const templateSourceKindSchema = z.enum([
   'photoshop',
   'illustrator',
   'after_effects',
+  'premiere',
   'figma',
   'hyperframes',
   'blender',
   'presentation',
   'web_component',
+  'unity',
   'other',
 ]);
 export type TemplateSourceKind = z.infer<typeof templateSourceKindSchema>;
@@ -254,11 +257,13 @@ export const TEMPLATE_SOURCE_KIND_LABELS: Record<TemplateSourceKind, string> = {
   photoshop: 'Photoshop',
   illustrator: 'Illustrator',
   after_effects: 'After Effects',
+  premiere: 'Premiere Pro',
   figma: 'Figma',
   hyperframes: 'HyperFrames',
   blender: 'Blender',
   presentation: 'Presentation',
   web_component: 'Web component',
+  unity: 'Unity',
   other: 'Other',
 };
 
@@ -808,6 +813,12 @@ export const templateSourceSchema = z
      * frame, which looks exactly like success.
      */
     templateKey: z.string().nullable().default(null),
+    /**
+     * The workspace binding `templateKey` belongs to. A key is a number per binding, so two of a
+     * brand's bindings can both hold a 133: the key names a template only with this id. Null for
+     * a source promoted before bindings were recorded.
+     */
+    renderBindingId: z.string().uuid().nullable().optional(),
     /**
      * What a person calls this template: `media.assets.title`, which members can write. Null
      * means nobody named it — render `templateDisplayName(parse.filename)` rather than a uuid.
