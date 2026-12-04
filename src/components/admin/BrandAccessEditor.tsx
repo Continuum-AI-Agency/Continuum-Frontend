@@ -252,13 +252,14 @@ export function BrandAccessEditor({
               </Button>
             }
             title={uiText('grant_confirm_title_1a6b9c0', { ...grant, brand: brandName })}
-            description={
+            description={grantSummary}
+            warning={
               grantCredits >= ADMIN_CREDIT_LARGE_GRANT_CREDITS
-                ? `${uiText('grant_large_warning_2f9e7a4', {
+                ? uiText('grant_large_warning_2f9e7a4', {
                     ...grant,
                     threshold: credits.format(ADMIN_CREDIT_LARGE_GRANT_CREDITS),
-                  })} ${grantSummary}`
-                : grantSummary
+                  })
+                : undefined
             }
             confirmLabel={uiText('grant_confirm_action_8b1f3d6', grant)}
             onConfirm={() => void submitCredits()}

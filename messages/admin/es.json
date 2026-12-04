@@ -134,7 +134,6 @@
   "client_metered_0ed5143": "Cliente (con medición)",
   "full_access_f19611c": "Acceso completo",
   "turns_on_every_product_canvas_organic_perform_1696785": "Activa todos los productos (Canvas, Organic, Performance, Trends Pro, MCP) y los proveedores de Trends Pro (Exa, SerpAPI, Apify), por concesión de un administrador. Se mantienen las concesiones de Stripe y de contrato. Canvas sigue con medición: la marca continúa consumiendo créditos. Usa Contrato para una marca sin medición. La acción queda registrada en la auditoría administrativa.",
-  "credits_to_add_usd_468d9b1": "Créditos para agregar (USD)",
   "reason_for_the_credits_327b09b": "Motivo de los créditos",
   "add_credits_d22feb6": "Agregar créditos",
   "search_brands_owners_or_ids_740e03c": "Buscar marcas, propietarios o IDs…",

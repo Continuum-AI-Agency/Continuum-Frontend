@@ -55,6 +55,37 @@ describe('AdminActionConfirmation', () => {
     expect(openChange).toHaveBeenCalledWith(false);
   });
 
+  it('shows a warning as an alert above the description, and none when not given', () => {
+    const { rerender } = render(
+      <AdminActionConfirmation
+        open
+        title="Add 30,000 credits ($300.00) to Easy Fit?"
+        description="Balance: 0 → 30,000 credits. Reason: launch"
+        warning="Large grant: 30,000 credits ($300.00) is 10,000 credits or more. Check the zeros."
+        confirmLabel="Add 30,000 credits"
+        onConfirm={() => {}}
+      />,
+    );
+    const warning = screen.getByRole('alert');
+    expect(warning.textContent).toBe(
+      'Large grant: 30,000 credits ($300.00) is 10,000 credits or more. Check the zeros.',
+    );
+    const description = screen.getByText('Balance: 0 → 30,000 credits. Reason: launch');
+    expect(
+      warning.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    rerender(
+      <AdminActionConfirmation
+        open
+        title="Add 2,000 credits ($20.00) to Easy Fit?"
+        description="Balance: 0 → 2,000 credits. Reason: launch"
+        confirmLabel="Add 2,000 credits"
+        onConfirm={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('supports an explicit confirmation without typed input', () => {
     render(
       <AdminActionConfirmation

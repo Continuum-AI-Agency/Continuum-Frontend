@@ -29,6 +29,8 @@ type AdminActionConfirmationProps = {
   onOpenChange?: (open: boolean) => void;
   title: string;
   description: string;
+  /** Shown above the description as an alert, for what the admin must not miss. */
+  warning?: string;
   confirmLabel: string;
   targetEmail?: string;
   requireTypedEmail?: boolean;
@@ -41,6 +43,7 @@ export function AdminActionConfirmation({
   onOpenChange,
   title,
   description,
+  warning,
   confirmLabel,
   targetEmail,
   requireTypedEmail = false,
@@ -64,6 +67,11 @@ export function AdminActionConfirmation({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
+          {warning ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {warning}
+            </p>
+          ) : null}
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {needsEmail ? (

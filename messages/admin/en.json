@@ -134,7 +134,6 @@
   "client_metered_0ed5143": "Client (metered)",
   "full_access_f19611c": "Full access",
   "turns_on_every_product_canvas_organic_perform_1696785": "Turns on every product (Canvas, Organic, Performance, Trends Pro, MCP) and the providers Trends Pro uses (Exa, SerpAPI, Apify), granted by an admin. Stripe and Contract grants stay as they are. Canvas stays metered: the brand still spends credits — set Contract for an unmetered brand. This is written to the admin audit log.",
-  "credits_to_add_usd_468d9b1": "Credits to add (USD)",
   "reason_for_the_credits_327b09b": "Reason for the credits",
   "add_credits_d22feb6": "Add credits",
   "search_brands_owners_or_ids_740e03c": "Search brands, owners, or ids…",

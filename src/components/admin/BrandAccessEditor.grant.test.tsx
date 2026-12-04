@@ -64,7 +64,7 @@ describe('BrandAccessEditor credit grant', () => {
     expect(
       within(dialog).getByText('Balance: 5,000 → 7,000 credits. Reason: Monthly top-up'),
     ).toBeTruthy();
-    expect(within(dialog).queryByText(/Large grant/)).toBeNull();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add 2,000 credits' }));
     await Promise.resolve();
     expect(save).toHaveBeenCalledTimes(1);
@@ -84,15 +84,15 @@ describe('BrandAccessEditor credit grant', () => {
     const { submit, type } = renderEditor(0);
     type('9,999');
     fireEvent.click(submit);
-    expect(within(screen.getByRole('alertdialog')).queryByText(/Large grant/)).toBeNull();
+    expect(within(screen.getByRole('alertdialog')).queryByRole('alert')).toBeNull();
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
     type('100,000');
     fireEvent.click(submit);
-    expect(
-      within(screen.getByRole('alertdialog')).getByText(
-        'Large grant: 100,000 credits ($1,000.00) is 10,000 credits or more. Check the zeros. Balance: 0 → 100,000 credits. Reason: Monthly top-up',
-      ),
-    ).toBeTruthy();
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByRole('alert').textContent).toBe(
+      'Large grant: 100,000 credits ($1,000.00) is 10,000 credits or more. Check the zeros.',
+    );
+    expect(dialog.getByText('Balance: 0 → 100,000 credits. Reason: Monthly top-up')).toBeTruthy();
   });
 
   it('refuses decimals, zero, over-max and a missing reason', () => {
