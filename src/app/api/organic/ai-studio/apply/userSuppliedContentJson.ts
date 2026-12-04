@@ -12,7 +12,13 @@
 // (publishingAssets[].bucket+storagePath), stamped `mediaStatus: 'user_supplied'`
 // so every downstream attach-wins guard preserves it.
 
-import { type CreativeRef, shapeUserSuppliedMedia } from '@continuum/contracts';
+import {
+  type CreativeRef,
+  draftFormatCandidates,
+  resolvePlacement,
+  shapeUserSuppliedMedia,
+  withPlacement,
+} from '@continuum/contracts';
 
 export type PersistedApplyAsset = {
   role: string;
@@ -47,12 +53,17 @@ const MEDIA_OUTPUT_KEYS: ReadonlySet<string> = new Set([
   'storyboard',
 ]);
 
+/**
+ * `slot_data` is set only when a format key there has to change with the media; the caller
+ * writes it beside `content_json` so every key the publisher reads agrees.
+ */
 export function buildUserSuppliedContentJson(params: {
   existingContentJson: Record<string, unknown> | null | undefined;
+  existingSlotData?: unknown;
   assets: PersistedApplyAsset[];
   bucket: string;
-}): Record<string, unknown> {
-  const { existingContentJson, assets, bucket } = params;
+}): { content_json: Record<string, unknown>; slot_data?: Record<string, unknown> } {
+  const { existingContentJson, existingSlotData, assets, bucket } = params;
   if (assets.length === 0) {
     throw new Error('buildUserSuppliedContentJson: at least one applied asset is required');
   }
@@ -76,25 +87,32 @@ export function buildUserSuppliedContentJson(params: {
     signedUrl: asset.storageUrl,
   }));
 
-  const { mediaSuggestionPatch, publishingAssets, contentPatch } = shapeUserSuppliedMedia(refs);
+  // The draft's own format breaks the shaper's tie (a Story stays a Story); a conflicted or
+  // blank draft takes the media's.
+  const row = { content_json: existing, slot_data: existingSlotData };
+  const placement = resolvePlacement(draftFormatCandidates(row));
+  const { mediaSuggestionPatch, publishingAssets, contentPatch } = shapeUserSuppliedMedia(refs, {
+    format: placement.kind === 'format' ? placement.format : undefined,
+  });
+  const placed = withPlacement(row, contentPatch.format);
 
   const preservedMs: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(existingMs)) {
     if (!MEDIA_OUTPUT_KEYS.has(key)) preservedMs[key] = value;
   }
 
-  const existingContent = (existing.content as Record<string, unknown> | undefined) ?? {};
-
   return {
-    ...existing,
-    // The applied media IS the format. `mediaSuggestion.kind` was already reconciled here;
-    // `content.format` was not, so applying three images to a reel left a reel with no video
-    // that the publish gate passed and staging then failed on, once per scheduler tick.
-    content: { ...existingContent, ...contentPatch },
-    creative: {
-      ...existingCreative,
-      mediaSuggestion: { ...preservedMs, ...mediaSuggestionPatch },
+    content_json: {
+      ...existing,
+      // The applied media IS the format, restated on every key that names one. Writing only
+      // `content.format` left a stale `content.type` or snapshot naming the old format.
+      ...placed.content_json,
+      creative: {
+        ...existingCreative,
+        mediaSuggestion: { ...preservedMs, ...mediaSuggestionPatch },
+      },
+      publishingAssets,
     },
-    publishingAssets,
+    ...(placed.slot_data ? { slot_data: placed.slot_data } : {}),
   };
 }

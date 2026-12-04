@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { draftCopyGap, evaluateDraftReadiness } from './draftReadiness';
+import { publishPlanSource } from './publishPlan';
 
 function makeDraft(overrides: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft {
   return {
@@ -244,5 +245,24 @@ describe('draftCopyGap', () => {
     ] as const) {
       expect(draftCopyGap(makeDraft({ status }))).toBeNull();
     }
+  });
+});
+
+describe('evaluateDraftReadiness — a format conflict', () => {
+  it('blocks a draft whose stored keys say Story and Post, pointing at the format control', () => {
+    const stored = makeDraft({ format: 'Story', captionPreview: 'Hi', publishingAssets: [image] });
+    const draft = {
+      ...stored,
+      planSource: publishPlanSource(
+        {
+          id: 'row-1',
+          content_json: { content: { format: 'Post' }, publishingAssets: [image] },
+          slot_data: { draftSnapshot: { format: 'Story' } },
+        },
+        stored,
+      ),
+    };
+    const blocker = evaluateDraftReadiness(draft).blockers.find((issue) => issue.fix === 'format');
+    expect(blocker?.message).toContain('Story or Post');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { checkPublishability, resolvePublishPlan } from '@continuum/contracts';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
-import { publishPlanDraftFromCalendarDraft } from './publishPlan';
+import { publishPlanDraftFromCalendarDraft, publishPlanSource, withPickedFormat } from './publishPlan';
 
 const base: OrganicCalendarDraft = {
   id: 'fe-1',
@@ -117,5 +117,49 @@ describe('publishPlanDraftFromCalendarDraft', () => {
       publishOptions: { instagram: { firstComment: 'Save this for Thursday' } },
     });
     expect(result.options.firstComment).toBe('Save this for Thursday');
+  });
+});
+
+// The publisher reads a draft's format from four keys and pauses when they disagree, so a format
+// change has to restate all of them, never just win the freshest slot.
+describe('a format choice restates every stored key', () => {
+  const row = (content_json: unknown, slot_data: unknown) => ({ id: 'be-1', content_json, slot_data });
+  const formatBlockers = (draft: OrganicCalendarDraft) =>
+    checkPublishability(plan(draft)).blockers.filter((blocker) => blocker.fix === 'format');
+
+  it('previews a media-driven format change with no conflict', () => {
+    const stored = { ...base, format: 'Reel' };
+    const source = publishPlanSource(
+      row({ content: { format: 'Reel' } }, { format: 'Reel', draftSnapshot: { format: 'Reel' } }),
+      stored,
+    );
+    const result = plan({
+      ...stored,
+      planSource: source,
+      format: 'Post',
+      publishingAssets: [image('a.png', 0, 'primary')],
+    });
+    expect(result.formatConflict).toBeNull();
+    expect(result.format).toBe('POST');
+  });
+
+  it('clears a Story-or-Post conflict whichever the user picks, even the one on screen', () => {
+    const stored = { ...base, format: 'Story' };
+    const draft = {
+      ...stored,
+      planSource: publishPlanSource(
+        row({ content: { format: 'Post' } }, { draftSnapshot: { format: 'Story' } }),
+        stored,
+      ),
+    };
+    expect(formatBlockers(draft)[0]?.message).toContain('Story or Post');
+    for (const [pick, format] of [
+      ['Story', 'STORY'],
+      ['Post', 'POST'],
+    ] as const) {
+      const picked = { ...draft, ...withPickedFormat(draft, pick) };
+      expect(formatBlockers(picked)).toEqual([]);
+      expect(plan(picked).format).toBe(format);
+    }
   });
 });

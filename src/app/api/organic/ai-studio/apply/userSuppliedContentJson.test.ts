@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { draftFormatCandidates, resolvePlacement } from '@continuum/contracts';
 import { buildUserSuppliedContentJson } from './userSuppliedContentJson';
 
 const BUCKET = 'creative-assets';
@@ -53,7 +54,7 @@ function agentContentJson(): Record<string, unknown> {
 
 describe('buildUserSuppliedContentJson', () => {
   it('stamps user_supplied and mounts BOTH the URL and the re-signable media for a single image', () => {
-    const next = buildUserSuppliedContentJson({
+    const { content_json: next } = buildUserSuppliedContentJson({
       existingContentJson: agentContentJson(),
       bucket: BUCKET,
       assets: [
@@ -110,7 +111,7 @@ describe('buildUserSuppliedContentJson', () => {
   });
 
   it('builds a user_supplied carousel (slide order = array order) with per-slide publishingAssets', () => {
-    const next = buildUserSuppliedContentJson({
+    const { content_json: next } = buildUserSuppliedContentJson({
       existingContentJson: agentContentJson(),
       bucket: BUCKET,
       assets: [
@@ -143,7 +144,7 @@ describe('buildUserSuppliedContentJson', () => {
   });
 
   it('builds a user_supplied reel for an applied video', () => {
-    const next = buildUserSuppliedContentJson({
+    const { content_json: next } = buildUserSuppliedContentJson({
       existingContentJson: agentContentJson(),
       bucket: BUCKET,
       assets: [
@@ -166,5 +167,45 @@ describe('buildUserSuppliedContentJson', () => {
     expect((ms.reel as Record<string, unknown>).url).toBe('organic/d1/clip.mp4');
     const publishing = next.publishingAssets as Array<Record<string, unknown>>;
     expect(publishing[0]).toMatchObject({ kind: 'video', storagePath: 'organic/d1/clip.mp4' });
+  });
+
+  // Every key the publisher reads the format from has to agree after an apply, or the plan
+  // pauses on a conflict (or, before that, published as whichever key was fresher).
+  const placementOf = (row: { content_json: unknown; slot_data: unknown }) =>
+    resolvePlacement(draftFormatCandidates(row));
+  const image = {
+    role: 'primary',
+    kind: 'image' as const,
+    storagePath: 'organic/d1/s.png',
+    storageUrl: 'https://signed/s.png',
+  };
+
+  it('keeps a story a story when an image is applied', () => {
+    const existingSlotData = { draftSnapshot: { format: 'Story' } };
+    const { content_json, slot_data } = buildUserSuppliedContentJson({
+      existingContentJson: { content: { format: 'Story' } },
+      existingSlotData,
+      bucket: BUCKET,
+      assets: [image],
+    });
+    expect(placementOf({ content_json, slot_data: slot_data ?? existingSlotData })).toMatchObject({
+      kind: 'format',
+      format: 'STORY',
+    });
+  });
+
+  it('restates every format key when the applied media changes the format', () => {
+    const { content_json, slot_data } = buildUserSuppliedContentJson({
+      existingContentJson: { content: { format: 'Reel', type: 'Reel' } },
+      existingSlotData: { format: 'Reel', draftSnapshot: { format: 'Reel' } },
+      bucket: BUCKET,
+      assets: [image],
+    });
+    expect(draftFormatCandidates({ content_json, slot_data })).toEqual([
+      'POST',
+      'POST',
+      'POST',
+      'POST',
+    ]);
   });
 });

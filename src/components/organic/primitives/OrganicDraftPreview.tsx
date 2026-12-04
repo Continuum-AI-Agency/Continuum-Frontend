@@ -66,6 +66,7 @@ import { platformVerdicts } from '@/lib/organic/platformSelection';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform, publishPlatformLabel } from '@/lib/organic/publish-utils';
+import { withPickedFormat } from '@/lib/organic/publishPlan';
 import { localizePublishNotice } from '@/lib/organic/publishPresentation';
 import {
   accountsForPlatform,
@@ -1106,9 +1107,10 @@ export function OrganicDraftPreview({
 
   const handleFormatChange = React.useCallback(
     (value: string) => {
-      void fieldEditor.editField({ format: value }, ['format'], { format: value });
+      const picked = withPickedFormat(resolveFrameDraft(storedDraft, framePlatform), value);
+      void fieldEditor.editField({ format: value }, ['format'], picked);
     },
-    [fieldEditor],
+    [fieldEditor, framePlatform, storedDraft],
   );
 
   const handleTimeChange = React.useCallback(
