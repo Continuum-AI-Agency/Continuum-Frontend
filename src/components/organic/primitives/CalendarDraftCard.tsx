@@ -61,6 +61,7 @@ import { cn } from '@/lib/utils';
 import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { formatWallClockLabel, UNSCHEDULED_DAY_ID } from './calendar-utils';
 import { CardTargets, StatusBadge, useCardCaption } from './DraftCardBadges';
+import { PublishFailureNotice } from './PublishFailureNotice';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { isReelMissingVideo, MediaStagePill, resolveDraftMediaStage } from './DraftLifecycle';
@@ -657,9 +658,17 @@ export function CalendarDraftCard({
                               ? uiText('generation_failed_7825756')
                               : uiText('publish_failed_2fe0dac')}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-2xs text-destructive/90">
-                            {draft.generationError ?? draft.publishError}
-                          </p>
+                          {draft.generationError ? (
+                            <p className="mt-0.5 line-clamp-2 text-2xs text-destructive/90">
+                              {draft.generationError}
+                            </p>
+                          ) : (
+                            <PublishFailureNotice
+                              reason={draft.publishError ?? ''}
+                              platform={platform}
+                              compact
+                            />
+                          )}
                           <div className="mt-2 flex items-center gap-2">
                             {/* Retry regenerates the media, which cannot fix a refused publish. */}
                             {onRegenerate && draft.generationError ? (
@@ -773,9 +782,11 @@ export function CalendarDraftCard({
                           <p className="text-2xs font-semibold uppercase tracking-wide text-destructive">
                             {uiText('last_publish_failed_a078eb3')}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-2xs text-destructive/90">
-                            {lastPublishError}
-                          </p>
+                          <PublishFailureNotice
+                            reason={lastPublishError}
+                            platform={platform}
+                            compact
+                          />
                         </div>
                       ) : null}
 
