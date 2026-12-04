@@ -1194,5 +1194,7 @@
   "logoVariantIcon": "Ícone ou símbolo",
   "logoVariantHorizontal": "Horizontal",
   "brandIdentityTagFailed": "Não foi possível atualizar a etiqueta. Tente novamente.",
-  "brandReferencesFilter": "Referências da marca"
+  "brandReferencesFilter": "Referências da marca",
+  "libraryErrorTitle": "A Biblioteca não carregou",
+  "libraryErrorBody": "Algo deu errado ao carregar sua mídia. Seus arquivos estão seguros. Tente novamente."
 }

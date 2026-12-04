@@ -1194,5 +1194,7 @@
   "logoVariantIcon": "Icon or mark",
   "logoVariantHorizontal": "Horizontal",
   "brandIdentityTagFailed": "Couldn't update the tag. Please try again.",
-  "brandReferencesFilter": "Brand references"
+  "brandReferencesFilter": "Brand references",
+  "libraryErrorTitle": "The Library didn't load",
+  "libraryErrorBody": "Something went wrong loading your media. Your files are safe. Try again."
 }
