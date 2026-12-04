@@ -149,7 +149,6 @@ const sourceKeys = {
   'Full access': 'full_access_f19611c',
   'Turns on every product (Canvas, Organic, Performance, Trends Pro, MCP) and the providers Trends Pro uses (Exa, SerpAPI, Apify), granted by an admin. Stripe and Contract grants stay as they are. Canvas stays metered: the brand still spends credits — set Contract for an unmetered brand. This is written to the admin audit log.':
     'turns_on_every_product_canvas_organic_perform_1696785',
-  'Credits to add (USD)': 'credits_to_add_usd_468d9b1',
   'Reason for the credits': 'reason_for_the_credits_327b09b',
   'Add credits': 'add_credits_d22feb6',
   'Search brands, owners, or ids…': 'search_brands_owners_or_ids_740e03c',
