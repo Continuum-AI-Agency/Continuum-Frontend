@@ -98,6 +98,7 @@ import { computeGenerationSignature, isSignatureTracked, nodeIsStale } from './g
 import { readNodeAssetRef } from './nodeAssetRef';
 import { hasHydratableMediaReference, rehydrateWorkflowMediaNodes } from './rehydrateWorkflowMedia';
 import { runFastCutNode } from './runFastCutNode';
+import { runLipSyncNode } from './runLipSyncNode';
 import { startHyperframesAgentNode } from './startHyperframesAgent';
 import { isVideoGeneratorNodeType, resolveVideoGeneratorModel } from './videoModel';
 import {
@@ -377,6 +378,7 @@ const resolveVideoInput = (
     allowUri &&
     (isVideoGeneratorNodeType(sourceNode?.type) ||
       sourceNode?.type === 'omniGen' ||
+      sourceNode?.type === 'lipSync' ||
       sourceNode?.type === 'extendVideo' ||
       sourceNode?.type === 'timelineEditor' ||
       sourceNode?.type === 'fastCut' ||
@@ -2273,6 +2275,7 @@ export async function executeWorkflow(
       } else if (
         isVideoGeneratorNodeType(node.type) ||
         node.type === 'omniGen' ||
+        node.type === 'lipSync' ||
         node.type === 'extendVideo' ||
         node.type === 'hyperframesAgent' ||
         node.type === 'timelineEditor' ||
@@ -2745,6 +2748,41 @@ export async function executeWorkflow(
           workflowFailure('workflow_enrichment_returned_no_text_1381ca15'),
         );
         return false;
+      }
+
+      if (node.type === 'lipSync') {
+        const run = await runLipSyncNode({
+          brandId,
+          node,
+          edges,
+          nodeById,
+          resolvedOutputs,
+          onJob: (jobId) =>
+            useStudioStore
+              .getState()
+              .updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined }),
+          onProgress: (completed, total) =>
+            useStudioStore
+              .getState()
+              .updateNodeData(nodeId, { lipSyncProgress: { completed, total } }),
+        });
+        if (!run.ok) {
+          updateNodeStatus(nodeId, 'failed', run.error, undefined, run.uiFailure);
+          return false;
+        }
+        // The Backend filed the video in the Library already; the node keeps the same
+        // generatedVideo* fields every video producer writes, so downstream reads it unchanged.
+        resolvedOutputs.set(nodeId, run.output);
+        useStudioStore.getState().updateNodeData(nodeId, {
+          generatedVideo: run.output.url,
+          generatedVideoUrl: run.output.url,
+          generatedVideoStoragePath: run.output.storagePath,
+          generatedVideoBucket: run.output.storageBucket,
+          renderOutputAssetId: run.output.assetId,
+          lipSyncProgress: undefined,
+        });
+        updateNodeStatus(nodeId, 'completed');
+        return true;
       }
 
       if (node.type === 'omniGen') {

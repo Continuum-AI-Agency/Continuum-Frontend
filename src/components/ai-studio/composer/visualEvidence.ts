@@ -38,6 +38,7 @@ const OUTPUT_NODE_TYPES = new Set([
   'veoDirector',
   'veoFast',
   'omniGen',
+  'lipSync',
   'extendVideo',
   'hyperframesAgent',
   'timelineEditor',
@@ -77,6 +78,7 @@ export function isVideoNode(node: { type?: string; data?: NodeData }): boolean {
     node.type === 'veoDirector' ||
     node.type === 'veoFast' ||
     node.type === 'omniGen' ||
+    node.type === 'lipSync' ||
     node.type === 'extendVideo' ||
     node.type === 'hyperframesAgent' ||
     node.type === 'fastCut'

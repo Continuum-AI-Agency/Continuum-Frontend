@@ -61,6 +61,7 @@ const TYPE_TITLES: Record<string, string> = {
   veoFast: 'Video Generator',
   omniGen: 'Omni Generator',
   extendVideo: 'Extend Video',
+  lipSync: 'Lip Sync',
 };
 
 /** The types that carry the three grounding vocabularies. */
