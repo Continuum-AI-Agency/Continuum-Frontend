@@ -2,6 +2,7 @@
 
 import {
   ADMIN_CREDIT_GRANT_MAX_USD,
+  ADMIN_CREDIT_LARGE_GRANT_CREDITS,
   type AdminBrandAccess,
   type ProductCode,
 } from '@continuum/contracts';
@@ -21,7 +22,19 @@ import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/co
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { localizeAdminCopy } from '@/i18n/adminCopy';
-import { readPrice } from '@/lib/onboarding/catalog';
+
+const MAX_GRANT_CREDITS = ADMIN_CREDIT_GRANT_MAX_USD * 100;
+
+/** A whole number of credits, bare ("2000") or grouped the locale's way ("2,000"); else null. */
+function readCredits(text: string, locale: string): number | null {
+  const group =
+    new Intl.NumberFormat(locale).formatToParts(10_000).find((part) => part.type === 'group')
+      ?.value ?? ',';
+  const escaped = group.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const trimmed = text.trim();
+  if (!new RegExp(`^(?:\\d+|\\d{1,3}(?:${escaped}\\d{3})+)$`).test(trimmed)) return null;
+  return Number(trimmed.replaceAll(group, ''));
+}
 
 type BrandAccessEditorProps = {
   brandId: string;
@@ -33,7 +46,7 @@ type BrandAccessEditorProps = {
   onToggleProduct: (product: ProductCode, next: boolean) => void;
   onSetContract: (next: boolean) => void;
   onFullAccess: () => void;
-  /** Resolves true once the grant is saved, so the form can clear. */
+  /** Called only after the admin confirms the summary. Resolves true once saved, so the form can clear. */
   onAddCredits: (usd: number, reason: string) => Promise<boolean>;
   onSetClient: (next: boolean) => void;
 };
@@ -56,6 +69,7 @@ export function BrandAccessEditor({
   const uiText = useTranslations('admin');
   const uiLocale = useLocale();
   const credits = new Intl.NumberFormat(uiLocale);
+  const usd = new Intl.NumberFormat(uiLocale, { style: 'currency', currency: 'USD' });
   const disabled = !live || pending;
   const isContract = access?.billingModel === 'contract';
   const contractId = `access-${brandId}-contract`;
@@ -63,18 +77,25 @@ export function BrandAccessEditor({
   const [confirmingContract, setConfirmingContract] = useState(false);
   const [creditAmount, setCreditAmount] = useState('');
   const [creditReason, setCreditReason] = useState('');
-  const parsedAmount = readPrice(creditAmount, 'USD', uiLocale);
-  const amountUsd =
-    parsedAmount.ok && parsedAmount.price ? parsedAmount.price.amountMinor / 100 : Number.NaN;
-  const creditValid =
-    creditAmount !== '' &&
-    amountUsd > 0 &&
-    amountUsd <= ADMIN_CREDIT_GRANT_MAX_USD &&
-    creditReason.trim().length > 0;
+  const grantCredits = readCredits(creditAmount, uiLocale) ?? 0;
+  const amountValid = grantCredits > 0 && grantCredits <= MAX_GRANT_CREDITS;
+  const amountInvalid = creditAmount.trim() !== '' && !amountValid;
+  const creditValid = amountValid && creditReason.trim().length > 0;
+  const balance = access?.canvasCredits ?? 0;
+  const grant = {
+    count: grantCredits,
+    credits: credits.format(grantCredits),
+    usd: usd.format(grantCredits / 100),
+  };
+  const grantSummary = uiText('grant_confirm_summary_6c3d2e5', {
+    before: credits.format(balance),
+    after: credits.format(balance + grantCredits),
+    reason: creditReason.trim(),
+  });
 
   async function submitCredits() {
     if (disabled || !creditValid) return;
-    if (await onAddCredits(amountUsd, creditReason.trim())) {
+    if (await onAddCredits(grantCredits / 100, creditReason.trim())) {
       setCreditAmount('');
       setCreditReason('');
     }
@@ -205,12 +226,12 @@ export function BrandAccessEditor({
           <Input
             type="text"
             inputSize="sm"
-            inputMode="decimal"
-            placeholder={uiText('m_57814cfbae')}
-            aria-label={uiText('credits_to_add_usd_468d9b1')}
+            inputMode="numeric"
+            placeholder={uiText('credits_5b4e7a1')}
+            aria-label={uiText('credits_to_add_9c1e2f4')}
             className="w-24"
             value={creditAmount}
-            aria-invalid={creditAmount !== '' && !Number.isFinite(amountUsd)}
+            aria-invalid={amountInvalid}
             disabled={disabled}
             onChange={(event) => setCreditAmount(event.target.value)}
           />
@@ -224,23 +245,39 @@ export function BrandAccessEditor({
             disabled={disabled}
             onChange={(event) => setCreditReason(event.target.value)}
           />
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={disabled || !creditValid}
-            onClick={() => void submitCredits()}
-          >
-            {uiText('add_credits_d22feb6')}
-          </Button>
+          <AdminActionConfirmation
+            trigger={
+              <Button size="sm" variant="secondary" disabled={disabled || !creditValid}>
+                {uiText('add_credits_d22feb6')}
+              </Button>
+            }
+            title={uiText('grant_confirm_title_1a6b9c0', { ...grant, brand: brandName })}
+            description={
+              grantCredits >= ADMIN_CREDIT_LARGE_GRANT_CREDITS
+                ? `${uiText('grant_large_warning_2f9e7a4', {
+                    ...grant,
+                    threshold: credits.format(ADMIN_CREDIT_LARGE_GRANT_CREDITS),
+                  })} ${grantSummary}`
+                : grantSummary
+            }
+            confirmLabel={uiText('grant_confirm_action_8b1f3d6', grant)}
+            onConfirm={() => void submitCredits()}
+          />
         </div>
-        {creditAmount !== '' && !Number.isFinite(amountUsd) ? (
+        {amountInvalid ? (
           <p role="alert" className="text-xs text-destructive">
-            {uiText('m_f47bf7764a')}
+            {uiText('grant_invalid_7d2c1b8', { max: credits.format(MAX_GRANT_CREDITS) })}
+          </p>
+        ) : amountValid ? (
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {uiText('grant_value_3f0a9d2', grant)}
           </p>
         ) : null}
         <FieldDescription className="text-xs">
-          {uiText.rich('sentence_63bb18a718ed', {
-            v0: () => credits.format(ADMIN_CREDIT_GRANT_MAX_USD),
+          {uiText('grant_limit_4e8f0a3', {
+            max: credits.format(MAX_GRANT_CREDITS),
+            usd: usd.format(ADMIN_CREDIT_GRANT_MAX_USD),
+            dollar: usd.format(1),
           })}
         </FieldDescription>
       </div>
