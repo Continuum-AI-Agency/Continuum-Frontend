@@ -126,7 +126,8 @@ export const fetchBrandIntegrationSummary = cache(
  * Whether the brand's Instagram can publish, judged from the connection metadata the Backend
  * records on connect. The connections behind the brand's links can belong to teammates, whose
  * `user_integrations` rows RLS hides from the viewer, so this reads only the ids the RLS-scoped
- * summary already returned, with the service role, and hands back no more than the issue.
+ * summary already returned, with the service role, and hands back no more than the issue. A failed
+ * read is unverified, never cleared.
  */
 export async function fetchBrandMetaPublishIssue(
   summary: BrandIntegrationSummary,
@@ -144,6 +145,6 @@ export async function fetchBrandMetaPublishIssue(
     return brandMetaPublishIssue(links, new Map((data ?? []).map((row) => [row.id, row.metadata])));
   } catch (error) {
     console.error('[fetchBrandMetaPublishIssue] failed', error);
-    return null;
+    return { unverified: true };
   }
 }

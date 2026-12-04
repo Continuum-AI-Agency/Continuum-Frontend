@@ -1195,5 +1195,7 @@
   "metaPublishBlockedTitle": "Esta conexão não pode publicar no Instagram",
   "metaPublishBlockedBody": "Reconecte com o Facebook e aceite todas as permissões.",
   "metaPublishMissingScopes": "Permissão ausente: {scopes}",
-  "metaPublishReconnectCta": "Reconectar com o Facebook"
+  "metaPublishReconnectCta": "Reconectar com o Facebook",
+  "metaPublishUnverifiedBody": "Reconecte com o Facebook para verificar o acesso de publicação.",
+  "metaPublishUnverifiedTitle": "Não foi possível verificar o acesso de publicação no Instagram"
 }

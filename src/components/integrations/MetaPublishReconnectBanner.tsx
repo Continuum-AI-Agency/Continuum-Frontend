@@ -1,10 +1,11 @@
 // Shown when the brand's Instagram is linked only through connections that cannot publish:
-// an Instagram Login connection, or a Facebook Login one missing a publish permission. The
+// an Instagram Login connection, or a Facebook Login one missing a publish permission. When
+// nothing says either way (scopes never read), a softer prompt asks to reconnect to verify. The
 // Backend asks Facebook with auth_type=rerequest on every connect, so the one button both
 // reconnects and re-offers a permission the person unticked.
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -52,6 +53,25 @@ export function MetaPublishReconnectBanner({
     }
   };
 
+  const reconnectButton = (
+    <Button variant="outline" size="sm" className="mt-2" onClick={reconnect} disabled={isReconnecting}>
+      {tUi('metaPublishReconnectCta')}
+    </Button>
+  );
+
+  if ('unverified' in issue) {
+    return (
+      <Alert className="mb-4">
+        <Info aria-hidden="true" />
+        <AlertTitle>{tUi('metaPublishUnverifiedTitle')}</AlertTitle>
+        <AlertDescription>
+          <p>{tUi('metaPublishUnverifiedBody')}</p>
+          {reconnectButton}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   return (
     <Alert className="mb-4 border-warning/30 bg-warning/5">
       <TriangleAlert className="text-warning" aria-hidden="true" />
@@ -61,15 +81,7 @@ export function MetaPublishReconnectBanner({
         {issue.missingScopes.length > 0 ? (
           <p>{tUi('metaPublishMissingScopes', { scopes: issue.missingScopes.join(', ') })}</p>
         ) : null}
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={reconnect}
-          disabled={isReconnecting}
-        >
-          {tUi('metaPublishReconnectCta')}
-        </Button>
+        {reconnectButton}
       </AlertDescription>
     </Alert>
   );

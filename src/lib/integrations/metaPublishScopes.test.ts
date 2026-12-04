@@ -31,9 +31,11 @@ describe('metaPublishIssueOf', () => {
     expect(metaPublishIssueOf({ meta_auth_mode: 'facebook', granted_scopes: FULL })).toBeNull();
   });
 
-  it('passes a connection whose scopes were never read', () => {
-    expect(metaPublishIssueOf({})).toBeNull();
-    expect(metaPublishIssueOf(null)).toBeNull();
+  it('cannot vouch for a connection whose scopes were never read', () => {
+    expect(metaPublishIssueOf({})).toEqual({ unverified: true });
+    expect(metaPublishIssueOf({ meta_auth_mode: 'facebook' })).toEqual({ unverified: true });
+    expect(metaPublishIssueOf(null)).toEqual({ unverified: true });
+    expect(metaPublishIssueOf(undefined)).toEqual({ unverified: true });
   });
 
   it('ignores a Facebook-only refusal', () => {
@@ -79,6 +81,56 @@ describe('brandMetaPublishIssue', () => {
       ]),
     );
     expect(issue).toEqual({ instagramLogin: false, missingScopes: ['pages_read_engagement'] });
+  });
+
+  it('does not clear an account whose only link has no metadata row', () => {
+    const issue = brandMetaPublishIssue(
+      [{ externalAccountId: 'ig-1', providerIntegrationId: 'conn-gone' }],
+      new Map(),
+    );
+    expect(issue).toEqual({ unverified: true });
+  });
+
+  it('asks to verify when an account mixes blocked and unchecked links', () => {
+    const issue = brandMetaPublishIssue(
+      [
+        { externalAccountId: 'ig-1', providerIntegrationId: 'conn-ig' },
+        { externalAccountId: 'ig-1', providerIntegrationId: 'conn-old' },
+      ],
+      new Map<string, unknown>([
+        ['conn-ig', blocked],
+        ['conn-old', {}],
+      ]),
+    );
+    expect(issue).toEqual({ unverified: true });
+  });
+
+  it('clears an account when any link is verified, even beside an unchecked one', () => {
+    const issue = brandMetaPublishIssue(
+      [
+        { externalAccountId: 'ig-1', providerIntegrationId: 'conn-old' },
+        { externalAccountId: 'ig-1', providerIntegrationId: 'conn-fb' },
+      ],
+      new Map<string, unknown>([
+        ['conn-old', {}],
+        ['conn-fb', healthy],
+      ]),
+    );
+    expect(issue).toBeNull();
+  });
+
+  it('reports a blocked account over an unchecked one', () => {
+    const issue = brandMetaPublishIssue(
+      [
+        { externalAccountId: 'ig-1', providerIntegrationId: 'conn-old' },
+        { externalAccountId: 'ig-2', providerIntegrationId: 'conn-ig' },
+      ],
+      new Map<string, unknown>([
+        ['conn-old', {}],
+        ['conn-ig', blocked],
+      ]),
+    );
+    expect(issue).toEqual({ instagramLogin: true, missingScopes: [] });
   });
 
   it('reports nothing for a brand with no Instagram link', () => {
