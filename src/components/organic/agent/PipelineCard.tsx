@@ -403,7 +403,7 @@ export function PipelineCard({
       {state.advancing ? (
         <Progress
           value={Math.max(5, Math.min(100, card.pct ?? 10))}
-          className="h-1 bg-muted/70 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-500"
+          className="h-1 bg-muted/70 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-300"
         />
       ) : state.kind === 'blind' ? (
         <div

@@ -149,7 +149,7 @@ function BranchesSmall({ model, currency }: { model: MixModel; currency: string 
                     background: toneColor(row.tone),
                     originX: 0,
                   }}
-                  transition={{ duration: 0.6, delay: index * 0.05, ease: ENTER_EASE }}
+                  transition={{ duration: 0.3, delay: index * 0.05, ease: ENTER_EASE }}
                 />
                 {goal != null ? (
                   <span
@@ -207,7 +207,7 @@ function ShareBar({
             ...(color ? { background: color } : { boxShadow: SPEND_OUTLINE }),
             originX: 0,
           }}
-          transition={{ duration: 0.6, delay, ease: ENTER_EASE }}
+          transition={{ duration: 0.3, delay, ease: ENTER_EASE }}
         />
       ) : null}
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">

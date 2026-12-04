@@ -21,7 +21,7 @@ function Progress({ className, value, ...props }: ProgressPrimitive.Root.Props) 
           className="bg-primary h-full w-full flex-1"
           style={{
             transform: `translateX(-${100 - (value || 0)}%)`,
-            transition: 'transform 1s ease-out',
+            transition: 'transform 300ms ease-out',
           }}
         />
       </ProgressPrimitive.Track>

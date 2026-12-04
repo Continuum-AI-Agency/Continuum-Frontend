@@ -91,7 +91,7 @@ function RankedRows({ rows, hidden, label }: { rows: RankedRow[]; hidden: number
                   className="block h-full origin-left rounded-full"
                   initial={reduce ? false : { scaleX: 0 }}
                   style={{ width: `${Math.max(2, row.share * 100)}%`, background: row.color }}
-                  transition={{ duration: 0.55, ease: EASE_OUT, delay: index * 0.03 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT, delay: index * 0.03 }}
                 />
               </span>
               {row.detail ? (
@@ -272,7 +272,7 @@ function QualityPanel({ target, campaignId, currency, window }: CampaignTabsProp
                     count: bucket.keywords,
                     spend: formatCurrency(bucket.spend, currency, uiLocale),
                   })}
-                  transition={{ duration: 0.5, ease: EASE_OUT, delay: index * 0.03 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT, delay: index * 0.03 }}
                 />
               ))}
             </div>

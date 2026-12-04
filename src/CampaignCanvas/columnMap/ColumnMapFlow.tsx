@@ -542,7 +542,7 @@ export function ColumnMapFlow({
       setFocusIndex(next);
       const placement = layout.placements.find((entry) => entry.id === changes[next]);
       if (placement && pane) {
-        void setViewport(focusViewport(placement, pane, layout.width), { duration: 400 });
+        void setViewport(focusViewport(placement, pane, layout.width), { duration: 300 });
       }
     },
     [changes, focusIndex, layout, pane, setViewport],

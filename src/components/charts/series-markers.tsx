@@ -94,7 +94,7 @@ export function SeriesMarkers({
 
   const revealDurationSec =
     clipRevealTransition(enterTransition).duration ?? animationDuration / 1000;
-  const enterDuration = 0.5;
+  const enterDuration = 0.3;
   const isRevealing = animate && !isLoaded;
 
   const getY = useCallback(

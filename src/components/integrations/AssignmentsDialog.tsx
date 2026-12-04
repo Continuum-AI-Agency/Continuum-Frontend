@@ -255,7 +255,7 @@ export function AssignmentsDialog({
         {/* Transparent overlay: keeps the workspace visible behind the drawer
             (no dimming) while still closing on outside click / Escape. */}
         <DialogPrimitive.Backdrop className="fixed inset-0 z-40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Popup className="fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l bg-background shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-md">
+        <DialogPrimitive.Popup className="fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l bg-background shadow-2xl transition ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-md">
           <SheetHeader className="gap-2 border-b border-border/60 px-5 py-4">
             <SheetTitle>{uiText('assign_accounts_20552cb')}</SheetTitle>
             <SheetDescription>{uiText('m_4349f58fd5')}</SheetDescription>
