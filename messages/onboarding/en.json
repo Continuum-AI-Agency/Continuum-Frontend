@@ -469,5 +469,6 @@
   "brandLibraryBrandLogoFailed": "In your Library, but not set as your brand logo. Try again.",
   "brandLibraryMovedKnowledge": "Moved to Brand documents",
   "brandLibraryMovedFonts": "Moved to Fonts",
-  "brandLibraryMovedLibrary": "Saved to your Library"
+  "brandLibraryMovedLibrary": "Saved to your Library",
+  "alreadyMemberTitle": "{email} is already on this brand"
 }
