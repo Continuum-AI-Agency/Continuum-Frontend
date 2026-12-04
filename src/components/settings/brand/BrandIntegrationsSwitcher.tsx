@@ -10,6 +10,7 @@ import { Plug, Plus, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
+import { MetaPublishReconnectBanner } from '@/components/integrations/MetaPublishReconnectBanner';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import {
@@ -23,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import type { MetaPublishIssue } from '@/lib/integrations/metaPublishScopes';
 import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
 import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
 import { integrationTabKey } from '@/lib/integrations/platform';
@@ -35,6 +37,8 @@ type BrandIntegrationsSwitcherProps = {
   currentUserId: string;
   /** The caller's own connections; drives the "Meta not shared with this brand" warning. */
   ownedConnections?: OwnedConnection[];
+  /** Set when the brand's Instagram is linked only through connections that cannot publish. */
+  metaPublishIssue?: MetaPublishIssue | null;
 };
 
 function statusFor(status: string | null): IntegrationSwitcherItemStatus {
@@ -59,6 +63,7 @@ export function BrandIntegrationsSwitcher({
   members,
   currentUserId,
   ownedConnections = [],
+  metaPublishIssue = null,
 }: BrandIntegrationsSwitcherProps) {
   const tUi = useTranslations('settings');
 
@@ -140,6 +145,9 @@ export function BrandIntegrationsSwitcher({
 
   return (
     <>
+      {metaPublishIssue ? (
+        <MetaPublishReconnectBanner issue={metaPublishIssue} brandProfileId={activeBrandId} />
+      ) : null}
       {showMetaShareWarning ? (
         <Alert className="mb-4 border-warning/30 bg-warning/5">
           <TriangleAlert className="text-warning" aria-hidden="true" />

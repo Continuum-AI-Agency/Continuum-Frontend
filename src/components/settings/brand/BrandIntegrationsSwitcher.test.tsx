@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type * as React from 'react';
 import { render } from '@/i18n/__tests__/render';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
@@ -65,6 +65,29 @@ mock.module('@/components/shadcn-studio/card/integration-switcher', () => ({
       ))}
     </section>
   ),
+}));
+
+const startMetaSyncMock = mock((_input: { callbackUrl: string; mode?: string }) =>
+  Promise.resolve({ url: 'https://www.facebook.com/dialog/oauth' }),
+);
+const openPopupMock = mock((_url: string) => ({ closed: true }));
+const routerRefreshMock = mock(() => {});
+
+const integrationsApi = await import('@/lib/api/integrations');
+mock.module('@/lib/api/integrations', () => ({
+  ...integrationsApi,
+  useStartMetaSync: () => ({ mutateAsync: startMetaSyncMock }),
+}));
+
+const popupModule = await import('@/lib/popup');
+mock.module('@/lib/popup', () => ({
+  ...popupModule,
+  openCenteredPopup: openPopupMock,
+  waitForPopupClosed: () => Promise.resolve(),
+}));
+
+mock.module('next/navigation', () => ({
+  useRouter: () => ({ refresh: routerRefreshMock }),
 }));
 
 import { BrandIntegrationsSwitcher } from './BrandIntegrationsSwitcher';
@@ -194,5 +217,50 @@ describe('BrandIntegrationsSwitcher', () => {
     );
 
     expect(screen.queryByText('Your Meta connection isn’t shared with this brand yet')).toBeNull();
+  });
+
+  it('asks for a Facebook reconnect when the brand’s Instagram cannot publish', async () => {
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+        metaPublishIssue={{ instagramLogin: true, missingScopes: [] }}
+      />,
+    );
+
+    expect(screen.getByText("This connection can't publish to Instagram")).toBeTruthy();
+    expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect with Facebook' }));
+    await waitFor(() => expect(routerRefreshMock).toHaveBeenCalled());
+    expect(startMetaSyncMock.mock.calls[0]?.[0].mode).toBe('facebook');
+    expect(startMetaSyncMock.mock.calls[0]?.[0].callbackUrl).toContain('context=brand-1');
+    expect(openPopupMock.mock.calls[0]?.[0]).toBe('https://www.facebook.com/dialog/oauth');
+  });
+
+  it('names the permission the Facebook connection is missing', () => {
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+        metaPublishIssue={{ instagramLogin: false, missingScopes: ['pages_read_engagement'] }}
+      />,
+    );
+
+    expect(screen.getByText('Missing permission: pages_read_engagement')).toBeTruthy();
+  });
+
+  it('shows no publish banner for a connection with every permission', () => {
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+        metaPublishIssue={null}
+      />,
+    );
+
+    expect(screen.queryByText("This connection can't publish to Instagram")).toBeNull();
   });
 });

@@ -94,7 +94,7 @@
   "m_78b1e9b6f2": "Conectar LinkedIn orgánico por separado",
   "m_82f86eb9b4": "Orgánico",
   "m_cad8dacc5a": "Las conexiones solo de Instagram no pueden publicar. Para publicar en Instagram, conecta con Facebook y vincula tu cuenta comercial de Instagram a una página de Facebook.",
-  "m_c45285b1f3": "Solo Instagram",
+  "m_c45285b1f3": "Solo Instagram (no publica, solo lectura)",
   "m_3ef08a456b": "Volver a conectar para actualizar las cuentas",
   "m_13bad3d96f": "Anuncios",
   "m_b65463cb6a": "Conectar",
@@ -1191,5 +1191,11 @@
   "brandIntelVisibilityLabel": "Visibilidad observada",
   "brandIntelVisibilityExplanation": "Aún sin medir. La visibilidad en respuestas actual es una estimación simulada, no evidencia observada de los motores.",
   "brandIntelSimulatedLimitation": "Continuum simula estas respuestas; no son respuestas observadas de motores de respuesta reales.",
-  "brandIntelCitationsLimitation": "Las URL citadas son candidatas generadas por el modelo y no se han verificado de forma independiente."
+  "brandIntelCitationsLimitation": "Las URL citadas son candidatas generadas por el modelo y no se han verificado de forma independiente.",
+  "metaPublishBlockedTitle": "Esta conexión no puede publicar en Instagram",
+  "metaPublishBlockedBody": "Vuelve a conectar con Facebook y acepta todos los permisos.",
+  "metaPublishMissingScopes": "Permiso faltante: {scopes}",
+  "metaPublishReconnectCta": "Reconectar con Facebook",
+  "metaPublishUnverifiedBody": "Vuelve a conectar con Facebook para verificar el acceso de publicación.",
+  "metaPublishUnverifiedTitle": "No pudimos verificar el acceso para publicar en Instagram"
 }
