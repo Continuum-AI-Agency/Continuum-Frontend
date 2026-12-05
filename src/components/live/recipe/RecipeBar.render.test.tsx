@@ -21,6 +21,9 @@ import type { ReactNode } from 'react';
 import recordedJson from './__fixtures__/recipe.recorded.json';
 import type * as RecipeModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recorded = recordedJson as Record<string, unknown>;
 const BRAND = recorded.brandId as string;
 const MODULE = liveModuleSchema.parse(recorded.module);
@@ -60,7 +63,7 @@ mock.module('@/lib/api/http', () => ({
 let Recipe: typeof RecipeModule;
 beforeAll(async () => {
   Recipe = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

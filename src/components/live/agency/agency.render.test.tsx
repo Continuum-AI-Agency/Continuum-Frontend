@@ -20,6 +20,9 @@ import commonEs from '../../../../messages/common/es.json';
 import { BACKTEST, CALL, CALL_PLAIN, HANDOFF, PORTFOLIO, RULE } from './__fixtures__/shapes';
 import type * as AgencyModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 mock.module('@/lib/api/http', () => ({
   request: async ({ path }: { path: string }) => {
     if (path.startsWith('/api/live/agency/portfolio')) return { cards: PORTFOLIO };
@@ -30,7 +33,7 @@ mock.module('@/lib/api/http', () => ({
 let Agency: typeof AgencyModule;
 beforeAll(async () => {
   Agency = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 
 function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: string }) {

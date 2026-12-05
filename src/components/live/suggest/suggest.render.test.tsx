@@ -24,6 +24,9 @@ import type { ReactNode } from 'react';
 import recordedJson from './__fixtures__/suggest.recorded.json';
 import type * as SuggestModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recorded = recordedJson as {
   brandId: string;
   summary: unknown;
@@ -90,7 +93,7 @@ mock.module('@/lib/api/http', () => ({
 let Suggest: typeof SuggestModule;
 beforeAll(async () => {
   Suggest = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;
@@ -277,7 +280,7 @@ describe('SuggestedQuestions', () => {
       expect(sent.some((s) => s.path.startsWith('/api/live/suggest/questions'))).toBe(true),
     );
     await waitFor(() =>
-      expect(container.querySelector('[data-testid="suggested-questions"]')).toBeNull(),
+      expect(container.querySelector('[data-testid="suggested-questions"]') === null).toBe(true),
     );
   });
 });

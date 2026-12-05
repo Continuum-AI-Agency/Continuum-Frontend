@@ -26,6 +26,7 @@ import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
 import { LiveChat } from '@/components/live/composer';
 import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
+import { RemakeDropZone } from '@/components/live/remake';
 import { AgencyOnly, ExplainLevelProvider, useExplainLevels } from '@/components/live/share';
 import { SinceLastVisit, SuggestedQuestions } from '@/components/live/suggest';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -232,6 +233,9 @@ export function LiveShell({
                         </div>
                       </AgencyOnly>
                     ) : null}
+                    <AgencyOnly>
+                      <RemakeDropZone brandId={brandId} />
+                    </AgencyOnly>
                     <NowPanel initialNow={canvasId ? null : initialNow} userId={userId} />
                   </TabsContent>
                   <AgencyOnly>

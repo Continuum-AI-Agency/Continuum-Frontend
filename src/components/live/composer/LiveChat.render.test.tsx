@@ -19,6 +19,9 @@ import { ApiError } from '@/lib/api/errors';
 import recordedJson from './__fixtures__/route.recorded.json';
 import type * as ComposerModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Recorded = { text: string; lastAgent?: string; selection?: LiveSelection; response: unknown };
 const recorded = recordedJson as { brandId: string; decisions: Recorded[]; ask: unknown };
 const BRAND = recorded.brandId;
@@ -130,7 +133,7 @@ mock.module('@/i18n/navigation', () => ({
 let Composer: typeof ComposerModule;
 beforeAll(async () => {
   Composer = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   routeSent.length = 0;

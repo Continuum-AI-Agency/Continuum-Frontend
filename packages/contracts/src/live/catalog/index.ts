@@ -8,25 +8,34 @@
 import type { LiveCatalogEntry } from '../catalog';
 import { LIVE_ACCOUNT_CATALOG } from './account';
 import { LIVE_AGENCY_CATALOG } from './agency';
+import { LIVE_BOARD_CATALOG } from './board';
+import { LIVE_CALLLIVE_CATALOG } from './calllive';
 import { LIVE_COMPETITION_CATALOG } from './competition';
 import { LIVE_CREATIVE_CATALOG } from './creative';
 import { LIVE_CREATIVES_V2_CATALOG } from './creatives-v2';
 import { LIVE_KNOWLEDGE_CATALOG } from './knowledge';
+import { LIVE_LISTENING_CATALOG } from './listening';
 import { LIVE_HOME_CATALOG } from './live';
 import { LIVE_MONEY_CATALOG } from './money';
+import { LIVE_NETWORK_CATALOG } from './network';
 import { LIVE_ORGANIC_CATALOG } from './organic';
 import { LIVE_ORGANIC_V2_CATALOG } from './organic-v2';
 import { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 import { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
+import { LIVE_REMAKE_CATALOG } from './remake';
+import { LIVE_TRENDS_CATALOG } from './trends';
 
 export { LIVE_ACCOUNT_CATALOG } from './account';
 export { LIVE_AGENCY_CATALOG } from './agency';
+export { LIVE_BOARD_CATALOG } from './board';
+export { LIVE_CALLLIVE_CATALOG } from './calllive';
 export * from './client-copy';
 export * from './compare';
 export * from './competition';
 export { LIVE_CREATIVE_CATALOG } from './creative';
 export * from './creatives-v2';
 export * from './knowledge';
+export { LIVE_LISTENING_CATALOG } from './listening';
 export { LIVE_DEFAULT_NOW_TYPES, LIVE_HOME_CATALOG, LIVE_HOME_TILE_TYPES } from './live';
 export {
   LIVE_COST_WATCH_TYPE,
@@ -34,11 +43,14 @@ export {
   LIVE_MONEY_FLOW_TYPE,
   LIVE_SCENARIO_TYPE,
 } from './money';
+export { LIVE_NETWORK_CATALOG } from './network';
 export { LIVE_ORGANIC_CATALOG } from './organic';
 export * from './organic-v2';
 export { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 export { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
 export * from './present';
+export { LIVE_REMAKE_CATALOG } from './remake';
+export { LIVE_TRENDS_CATALOG } from './trends';
 
 /** Every catalog file by owner key, for benches that check one lane. */
 export const LIVE_CATALOG_PARTS = {
@@ -54,6 +66,12 @@ export const LIVE_CATALOG_PARTS = {
   'organic-v2': LIVE_ORGANIC_V2_CATALOG,
   knowledge: LIVE_KNOWLEDGE_CATALOG,
   agency: LIVE_AGENCY_CATALOG,
+  network: LIVE_NETWORK_CATALOG,
+  calllive: LIVE_CALLLIVE_CATALOG,
+  listening: LIVE_LISTENING_CATALOG,
+  trends: LIVE_TRENDS_CATALOG,
+  remake: LIVE_REMAKE_CATALOG,
+  board: LIVE_BOARD_CATALOG,
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
 
@@ -70,6 +88,9 @@ export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_ORGANIC_V2_CATALOG,
   ...LIVE_KNOWLEDGE_CATALOG,
   ...LIVE_AGENCY_CATALOG,
+  ...LIVE_BOARD_CATALOG,
+  ...LIVE_TRENDS_CATALOG,
+  ...LIVE_LISTENING_CATALOG,
 ];
 
 const BY_TYPE: ReadonlyMap<string, LiveCatalogEntry> = new Map(

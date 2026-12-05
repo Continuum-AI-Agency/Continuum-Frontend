@@ -13,6 +13,9 @@ import commonEs from '../../../../messages/common/es.json';
 import { EMPTY_WALL, SYNTHETIC_BRAND_ID, SYNTHETIC_WALL } from './__fixtures__/wall';
 import type * as CompetitionModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const requests: Array<{ path: string; method?: string }> = [];
 let wallAnswer: unknown = SYNTHETIC_WALL;
 
@@ -30,7 +33,7 @@ mock.module('@/lib/api/http', () => ({
 let Competition: typeof CompetitionModule;
 beforeAll(async () => {
   Competition = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   requests.length = 0;

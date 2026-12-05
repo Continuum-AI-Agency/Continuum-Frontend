@@ -14,6 +14,9 @@ import { ApiError } from '@/lib/api/errors';
 import recording from '../../../../scripts/live/fixtures/live-recorded.json';
 import type * as NowPanelModule from './NowPanel';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recordedNow = liveNowResponseSchema.parse(recording.now);
 const BRAND_ID = recording.brandId;
 const visible = recordedNow.modules.filter((module) => module.state !== 'removed');
@@ -70,7 +73,7 @@ beforeAll(async () => {
   ({ NowPanel } = await import('./NowPanel'));
   ({ ExplainLevelProvider } = await import('@/components/live/share'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   answer = 'now';

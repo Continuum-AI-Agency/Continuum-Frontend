@@ -17,6 +17,9 @@ import recordedReviews from '../prelaunch/__fixtures__/recorded.json';
 import recordedJson from './__fixtures__/recorded.json';
 import type * as ExecutableModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 /** A recorded preview carries the expiry its token had when the bench ran; the form counts down
  *  against the wall clock, so each preview is replayed as freshly minted (ten minutes left). */
 function asFreshlyMinted(module: LiveModule): LiveModule {
@@ -74,7 +77,7 @@ mock.module('@/lib/api/http', () => ({
 let Executable: typeof ExecutableModule;
 beforeAll(async () => {
   Executable = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

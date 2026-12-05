@@ -18,6 +18,9 @@ import type { ReactNode } from 'react';
 import recordedJson from './__fixtures__/recorded.json';
 import type * as PrelaunchModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recorded = Object.fromEntries(
   Object.entries(recordedJson as Record<string, unknown>).map(([name, result]) => [
     name,
@@ -70,7 +73,7 @@ mock.module('@/lib/api/http', () => ({
 let Prelaunch: typeof PrelaunchModule;
 beforeAll(async () => {
   Prelaunch = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

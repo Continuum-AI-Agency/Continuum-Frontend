@@ -1,8 +1,9 @@
 'use client';
 
-// The Live header's agency tool: one button that opens a sheet with the lane's four views — the
-// brand portfolio (F41), the handoff tour (F44), a spoken rule (F43) and a session from a call
-// (F38). Entering another brand from the portfolio switches the active brand and opens its
+// The Live header's agency tool: one button that opens a sheet with the agency's views — the brand
+// portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38), a call
+// in progress (F38 during the call, V3) and the network benchmarks (F42, V3: agency only until legal
+// signs off). Entering another brand from the portfolio switches the active brand and opens its
 // dashboard (Live for a beta brand, the classic Home otherwise); a canvas a view built opens on the
 // page behind the sheet.
 
@@ -20,6 +21,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { useRouter } from '@/i18n/navigation';
 import { CallImport } from '../calls';
+import { CallLivePanel } from '../calllive';
+import { NetworkBenchmarks } from '../network';
 import { AgencyPortfolio } from './AgencyPortfolio';
 import { useAgencyLocale } from './copy';
 import { HandoffPanel } from './HandoffPanel';
@@ -35,6 +38,8 @@ const WORDS = {
     handoff: 'Traspaso',
     rule: 'Regla',
     call: 'Llamada',
+    liveCall: 'En vivo',
+    network: 'Red',
   },
   en: {
     button: 'Agency',
@@ -44,6 +49,8 @@ const WORDS = {
     handoff: 'Handoff',
     rule: 'Rule',
     call: 'Call',
+    liveCall: 'Live call',
+    network: 'Network',
   },
 } as const;
 
@@ -119,11 +126,14 @@ function AgencyTools({
   };
   return (
     <Tabs defaultValue="brands" className="px-4 pb-6">
-      <TabsList>
+      {/* Six views: the list wraps at phone width instead of scrolling the sheet sideways. */}
+      <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="brands">{words.brands}</TabsTrigger>
         <TabsTrigger value="handoff">{words.handoff}</TabsTrigger>
         <TabsTrigger value="rule">{words.rule}</TabsTrigger>
         <TabsTrigger value="call">{words.call}</TabsTrigger>
+        <TabsTrigger value="live-call">{words.liveCall}</TabsTrigger>
+        <TabsTrigger value="network">{words.network}</TabsTrigger>
       </TabsList>
       <TabsContent value="brands" className="pt-3">
         <AgencyPortfolio
@@ -139,6 +149,12 @@ function AgencyTools({
       </TabsContent>
       <TabsContent value="call" className="pt-3">
         <CallImport brandId={brandId} onOpenSession={onOpenCanvas} />
+      </TabsContent>
+      <TabsContent value="live-call" className="pt-3">
+        <CallLivePanel brandId={brandId} onOpenCanvas={onOpenCanvas} />
+      </TabsContent>
+      <TabsContent value="network" className="pt-3">
+        <NetworkBenchmarks brandId={brandId} />
       </TabsContent>
     </Tabs>
   );

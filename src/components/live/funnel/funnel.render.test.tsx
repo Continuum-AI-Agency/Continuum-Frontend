@@ -10,6 +10,9 @@ import type { ReactNode } from 'react';
 import { FUNNEL_BRAND_ID, FUNNEL_WITH_SALES, FUNNEL_WITHOUT_SALES } from './__fixtures__/funnel';
 import type * as FunnelModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Sent = { path: string; method: string; body?: unknown };
 const sent: Sent[] = [];
 
@@ -42,7 +45,7 @@ mock.module('@/lib/api/http', () => ({
 let Funnel: typeof FunnelModule;
 beforeAll(async () => {
   Funnel = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

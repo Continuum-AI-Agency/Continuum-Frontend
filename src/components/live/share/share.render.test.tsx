@@ -18,6 +18,9 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import type * as ShareModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const BRAND = '11111111-1111-4111-8111-111111111111';
 const CANVAS = '22222222-2222-4222-8222-222222222222';
 
@@ -74,7 +77,7 @@ function pulseOf(body: unknown) {
 let Share: typeof ShareModule;
 beforeAll(async () => {
   Share = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

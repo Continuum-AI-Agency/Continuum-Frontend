@@ -24,6 +24,9 @@ import recordedReviews from '../prelaunch/__fixtures__/recorded.json';
 import recorded from './__fixtures__/recorded.json';
 import type * as InboxModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const optimizerList = liveActionsListResponseSchema.parse(recorded.pendingDatasetOwner);
 const targetList = liveActionsListResponseSchema.parse(recorded.pendingTarget);
 const history = liveActionsListResponseSchema.parse(recorded.history);
@@ -102,7 +105,7 @@ mock.module('@/lib/supabase/realtime', () => ({
 let Inbox: typeof InboxModule;
 beforeAll(async () => {
   Inbox = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   calls.length = 0;

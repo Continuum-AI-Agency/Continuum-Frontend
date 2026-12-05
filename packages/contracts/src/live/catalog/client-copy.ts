@@ -179,6 +179,10 @@ export const LIVE_AGENCY_ONLY_TYPES: ReadonlySet<string> = new Set([
   'model-price-sheet',
   'notification-inbox',
   'inbox-feed',
+  'listening-live',
+  // F42: the network band is the agency's until legal signs off. It is not a catalog module yet
+  // (docs/live/specs/v3.md, Closing state); listed here so a later registration starts agency-only.
+  'network-benchmark',
   'context-questions',
   'call-question',
 ]);
@@ -192,10 +196,13 @@ export function liveIsClientSafe(module: Pick<LiveModule, 'type' | 'archetype'>)
   if (module.archetype === 'executable_form' || module.archetype === 'questionnaire') return false;
   if (LIVE_AGENCY_ONLY_TYPES.has(module.type)) return false;
   const entry = getLiveCatalogEntry(module.type);
+  // A type the catalog does not know is not client-safe: a frozen snapshot can outlive a catalog
+  // change, and an agency-only type registered in one repo before the other must not leak meanwhile.
+  if (!entry) return false;
   // The account product is the agency's own administration: team and invite emails, recipients,
   // connections, billing. None of it is the client's to read.
-  if (entry && entry.product === 'account') return false;
-  if (entry && (entry.kind === 'executable' || entry.kind === 'context')) return false;
+  if (entry.product === 'account') return false;
+  if (entry.kind === 'executable' || entry.kind === 'context') return false;
   return true;
 }
 

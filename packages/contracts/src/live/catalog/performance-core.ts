@@ -5,7 +5,8 @@
 // with the one forecast a read states (projected end spend).
 //
 // Mappers: Continuum-Backend/App/live/catalog/performance-core/ (one per `type`, same read as
-// the source names). Every entry here is proven against Easy Fit by live:catalog:perf-core:bench.
+// the source names). Every entry here is proven against a real beta brand by
+// live:catalog:perf-core:bench.
 // Executable entries name optimizer_manage actions; fields are the action's payload keys (a
 // dotted key is a nested payload field) and the Backend mapper fills them with current values.
 

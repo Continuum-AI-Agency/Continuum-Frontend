@@ -18,6 +18,9 @@ import {
 } from './__fixtures__/week.synthetic';
 import type * as OrganicModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Sent = { path: string; method: string; body?: unknown };
 const sent: Sent[] = [];
 const toasts: Array<{ title: string; description?: string; variant?: string }> = [];
@@ -94,7 +97,7 @@ mock.module('@/components/ui/ToastProvider', () => ({
 let Organic: typeof OrganicModule;
 beforeAll(async () => {
   Organic = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 beforeEach(() => {
   sent.length = 0;
   toasts.length = 0;
@@ -321,7 +324,7 @@ describe('moving a piece', () => {
     });
     await waitFor(() => expect(day('2099-01-06').contains(card(PIECE.unscheduled))).toBe(true));
     // The tray empties, so its column goes.
-    await waitFor(() => expect(document.querySelector('[data-day="unscheduled"]')).toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-day="unscheduled"]') === null).toBe(true));
   });
 });
 

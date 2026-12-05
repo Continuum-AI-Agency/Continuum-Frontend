@@ -17,6 +17,9 @@ import type { ReactNode } from 'react';
 import recordedJson from './__fixtures__/context.recorded.json';
 import type * as ContextModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recorded = recordedJson as {
   brandId: string;
   questions: LiveContextQuestionsResponse;
@@ -64,7 +67,7 @@ mock.module('@/lib/api/http', () => ({
 let Context: typeof ContextModule;
 beforeAll(async () => {
   Context = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

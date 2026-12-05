@@ -21,6 +21,9 @@ import type { ReactNode } from 'react';
 import recordedJson from './__fixtures__/ask.recorded.json';
 import type * as AskModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Recorded = {
   brandId: string;
   module: unknown;
@@ -38,7 +41,7 @@ const RANKED = ROW_MODULE.envelope.data as RankedListData;
 let Ask: typeof AskModule;
 beforeAll(async () => {
   Ask = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 
 function Providers({ locale = 'es', children }: { locale?: string; children: ReactNode }) {
@@ -210,7 +213,7 @@ describe('Señalar y preguntar (recorded beta-brand modules)', () => {
       ]);
       expect(detail.text).toBe(`${describeLiveSelection(selection, 'es')}\n¿por qué subió?`);
       expect(detail.text).toContain(recorded.platform.scope.contextText); // the very line the Backend scoped
-      await waitFor(() => expect(screen.queryByTestId('live-ask-field')).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId('live-ask-field') === null).toBe(true));
       expect(bar('google_ads').getAttribute('aria-pressed')).toBe('false');
     } finally {
       stop();
@@ -289,7 +292,7 @@ describe('Señalar y preguntar (recorded beta-brand modules)', () => {
       fireEvent.click(bar('meta'));
       await screen.findByTestId('live-ask-field');
       fireEvent.click(bar('meta')); // the only selected element, pressed again
-      await waitFor(() => expect(screen.queryByTestId('live-ask-field')).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId('live-ask-field') === null).toBe(true));
     } finally {
       stop();
     }
@@ -311,7 +314,7 @@ describe('Señalar y preguntar (recorded beta-brand modules)', () => {
       fireEvent.click(bar('meta'));
       await screen.findByTestId('live-ask-field');
       fireEvent.keyDown(screen.getByPlaceholderText('Preguntar sobre esto'), { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByTestId('live-ask-field')).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId('live-ask-field') === null).toBe(true));
       expect(heard).toHaveLength(0);
     } finally {
       stop();

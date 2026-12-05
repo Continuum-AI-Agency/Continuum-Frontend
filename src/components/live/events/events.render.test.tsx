@@ -25,6 +25,9 @@ import {
 } from './__fixtures__/events';
 import type * as EventsModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Sent = { path: string; method: string; body?: unknown };
 const sent: Sent[] = [];
 
@@ -84,7 +87,7 @@ mock.module('@/lib/api/http', () => ({
 let Events: typeof EventsModule;
 beforeAll(async () => {
   Events = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;

@@ -474,14 +474,22 @@ describe('the Live tools are mounted on the page', () => {
 });
 
 describe('V2: the agency tools and the client view on the real page', () => {
-  test('the header opens the agency sheet with its Brands, Handoff, Rule and Call views', async () => {
+  test('the header opens the agency sheet with its Brands, Handoff, Rule, Call, Live call and Network views', async () => {
     renderShell('es');
     fireEvent.click(
       within(screen.getByTestId('live-header-tools')).getByTestId('agency-tools-button'),
     );
     const sheet = await screen.findByRole('dialog');
     const tabs = within(sheet).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Marcas', 'Traspaso', 'Regla', 'Llamada']);
+    // V3 adds a call in progress (F38) and the network benchmarks (F42), both agency-only.
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Marcas',
+      'Traspaso',
+      'Regla',
+      'Llamada',
+      'En vivo',
+      'Red',
+    ]);
     fireEvent.click(within(sheet).getByRole('tab', { name: 'Regla' }));
     expect((await within(sheet).findAllByLabelText('Regla hablada')).length).toBeGreaterThan(0);
     fireEvent.click(within(sheet).getByRole('tab', { name: 'Llamada' }));
@@ -497,6 +505,10 @@ describe('V2: the agency tools and the client view on the real page', () => {
     'context-meter-button',
     'brand-dates-button',
     'agency-tools-button',
+    // V3: the trend radar, live listening and the remake drop zone are the team's.
+    'trends-button',
+    'listening-button',
+    'remake-dropzone',
     'live-tab-sessions',
     'live-canvas-rail',
     'live-canvas-chips',
@@ -533,6 +545,9 @@ describe('V2: the agency tools and the client view on the real page', () => {
       expect(screen.getByTestId('inbox-counter')).toBeTruthy();
       expect(screen.getByTestId('live-tab-sessions')).toBeTruthy();
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
+      expect(screen.getByTestId('trends-button')).toBeTruthy();
+      expect(screen.getByTestId('listening-button')).toBeTruthy();
+      expect(screen.getByTestId('remake-dropzone')).toBeTruthy();
       expect(screen.getAllByTestId('live-module-share-controls').length).toBeGreaterThan(0);
       expect(screen.getAllByLabelText(dash(locale, 'live_module_menu')).length).toBeGreaterThan(0);
       expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();

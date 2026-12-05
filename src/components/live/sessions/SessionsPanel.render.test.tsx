@@ -22,6 +22,9 @@ import { type ReactNode, useState } from 'react';
 import recording from '../../../../scripts/live/fixtures/live-recorded.json';
 import type * as SessionsModule from './SessionsPanel';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 const recordedNow = liveNowResponseSchema.parse(recording.now);
 const recordedSessions = liveSessionsResponseSchema.parse({
   sessions: recording.sessions,
@@ -74,7 +77,7 @@ let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvid
 beforeAll(async () => {
   Sessions = await import('./SessionsPanel');
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   served = { now: recordedNow, sessions: recordedSessions };

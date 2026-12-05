@@ -18,6 +18,9 @@ import {
 } from './__fixtures__/knowledge';
 import type * as KnowledgeModule from './index';
 
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
 type Sent = { path: string; method: string; body?: unknown };
 const sent: Sent[] = [];
 /** What the Backend holds: an edit changes what the next GET answers, as it does for real. */
@@ -59,7 +62,7 @@ mock.module('@/lib/api/http', () => ({
 let Knowledge: typeof KnowledgeModule;
 beforeAll(async () => {
   Knowledge = await import('./index');
-});
+}, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;
@@ -192,7 +195,7 @@ describe('KnowledgeMap', () => {
     expect(new URL(sent[0]?.path ?? '', 'http://x').searchParams.get('wait')).toBe('1500');
     // The Backend finishes the slow reads; the next poll answers without `reading`.
     held = KNOWLEDGE_MAP;
-    await waitFor(() => expect(screen.queryByTestId('knowledge-reading')).toBeNull(), {
+    await waitFor(() => expect(screen.queryByTestId('knowledge-reading') === null).toBe(true), {
       timeout: 6000,
     });
     expect(sent.filter((s) => s.method === 'GET').length).toBeGreaterThan(1);

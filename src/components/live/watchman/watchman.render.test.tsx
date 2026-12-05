@@ -5,7 +5,7 @@
 // Re-record: cd Continuum-Backend && bun --no-env-file --env-file=.env \
 //   scripts/live/watchman-paid.bench.ts --record ../Continuum-Frontend/src/components/live/watchman/__fixtures__/recorded.json
 
-import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it, mock, setSystemTime } from 'bun:test';
 import {
   liveWatchAlertsResponseSchema,
   liveWatchPinsResponseSchema,
@@ -20,6 +20,9 @@ import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
 import recorded from './__fixtures__/recorded.json';
 import type * as WatchmanModule from './index';
+
+/** The first import compiles the module graph, which is slow when many files run at once. */
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 const rules = liveWatchRulesResponseSchema.parse({ rules: recorded.rules });
 const alerts = liveWatchAlertsResponseSchema.parse({ alerts: recorded.alerts });
@@ -45,8 +48,11 @@ mock.module('@/lib/api/http', () => ({
 let Watchman: typeof WatchmanModule;
 beforeAll(async () => {
   Watchman = await import('./index');
+}, COLD_IMPORT_TIMEOUT_MS);
+afterEach(() => {
+  cleanup();
+  setSystemTime();
 });
-afterEach(cleanup);
 
 function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -65,6 +71,10 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
 
 describe('WatchmanButton', () => {
   it('counts the active paid rules recorded from a beta brand', async () => {
+    // The badge counts alerts from the last day; the recorded alerts are a fixed snapshot, so the
+    // clock is set to just after the newest one instead of drifting out of the window.
+    const newest = Math.max(...alerts.alerts.map((alert) => Date.parse(alert.firedAt)));
+    setSystemTime(new Date(newest + 60_000));
     render(
       <Providers>
         <Watchman.WatchmanButton brandId={BRAND} />
@@ -72,8 +82,11 @@ describe('WatchmanButton', () => {
     );
     const button = screen.getByTestId('watchman-button');
     const active = rules.rules.filter((rule) => rule.enabled).length;
+    // Rules and alerts are two separate reads; wait for each to land.
     await waitFor(() => expect(button.getAttribute('data-rules')).toBe(String(active)));
-    expect(Number(button.getAttribute('data-recent-alerts'))).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(Number(button.getAttribute('data-recent-alerts'))).toBeGreaterThan(0),
+    );
   });
 });
 
