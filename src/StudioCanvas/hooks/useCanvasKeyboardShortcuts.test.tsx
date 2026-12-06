@@ -21,6 +21,7 @@ const setInteractionMode = mock((_mode: string) => {});
 const copySelectedNodes = mock(() => {});
 const cutSelectedNodes = mock(() => {});
 const pasteNodes = mock(() => {});
+const openAddPalette = mock(() => {});
 
 type StoreShape = {
   nodes: { id: string; position: { x: number; y: number }; data: unknown; selected?: boolean }[];
@@ -96,6 +97,7 @@ const noCallsAtAll = () => {
   expect(setInteractionMode).not.toHaveBeenCalled();
   expect(takeSnapshot).not.toHaveBeenCalled();
   expect(deleteElements).not.toHaveBeenCalled();
+  expect(openAddPalette).not.toHaveBeenCalled();
 };
 
 describe('useCanvasKeyboardShortcuts', () => {
@@ -110,6 +112,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       copySelectedNodes,
       cutSelectedNodes,
       pasteNodes,
+      openAddPalette,
     ]) {
       spy.mockClear();
     }
@@ -127,7 +130,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       store.nodes = [node('n1', true)];
       store.edges = [edge('e1', true)];
 
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'z', metaKey: true });
       press({ key: 'z', metaKey: true, shiftKey: true });
@@ -139,6 +142,59 @@ describe('useCanvasKeyboardShortcuts', () => {
       press({ key: 'v' });
       press({ key: 'Delete' });
       press({ key: 'Backspace' });
+      press({ key: 'Tab' }, document.body);
+      press({ key: '/' }, document.body);
+
+      noCallsAtAll();
+    });
+  });
+
+  describe('Tab and / open the Add palette', () => {
+    const canvasTarget = () => {
+      const pane = document.createElement('div');
+      pane.className = 'react-flow';
+      const inner = document.createElement('div');
+      pane.append(inner);
+      document.body.append(pane);
+      return inner;
+    };
+
+    it('opens it from the canvas or with nothing focused, and keeps Tab from moving focus', () => {
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(tab);
+      });
+      press({ key: '/' }, canvasTarget());
+
+      expect(openAddPalette).toHaveBeenCalledTimes(2);
+      expect(tab.defaultPrevented).toBe(true);
+    });
+
+    it('leaves Shift+Tab, modified keys and focus outside the canvas to the browser', () => {
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+      const headerButton = appendTarget('button');
+
+      press({ key: 'Tab', shiftKey: true }, document.body);
+      press({ key: 'Tab', metaKey: true }, document.body);
+      press({ key: 'Tab' }, headerButton);
+      press({ key: '/' }, appendTarget('input'));
+
+      expect(openAddPalette).not.toHaveBeenCalled();
+    });
+
+    it('never fires from inside an open dialog, which owns its own keys', () => {
+      store.nodes = [node('n1', true)];
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      const row = document.createElement('div');
+      dialog.append(row);
+      document.querySelector('.react-flow')?.append(dialog) ?? document.body.append(dialog);
+
+      press({ key: 'Tab' }, row);
+      press({ key: 'Delete' }, row);
+      press({ key: 'h' }, row);
 
       noCallsAtAll();
     });
@@ -150,7 +206,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       ['TEXTAREA', 'textarea'] as const,
     ])('ignores keys typed inside a %s', (_label, tagName) => {
       store.nodes = [node('n1', true)];
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
       const target = appendTarget(tagName);
 
       press({ key: 'z', metaKey: true }, target);
@@ -163,7 +219,7 @@ describe('useCanvasKeyboardShortcuts', () => {
 
     it('ignores keys typed inside a contentEditable element', () => {
       store.nodes = [node('n1', true)];
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
       const target = appendTarget('div', true);
       expect(target.isContentEditable).toBe(true);
 
@@ -177,7 +233,7 @@ describe('useCanvasKeyboardShortcuts', () => {
 
   describe('undo and redo', () => {
     it('runs undo for Meta+Z and for Ctrl+Z', () => {
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'z', metaKey: true });
       expect(undo).toHaveBeenCalledTimes(1);
@@ -188,7 +244,7 @@ describe('useCanvasKeyboardShortcuts', () => {
     });
 
     it('runs redo for Meta+Shift+Z and for Meta+Y', () => {
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'z', metaKey: true, shiftKey: true });
       expect(redo).toHaveBeenCalledTimes(1);
@@ -202,7 +258,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       // Pinned, not endorsed: the branch tests `event.key === 'z'`, and a real
       // Cmd+Shift+Z reports key 'Z'. Redo-by-Shift+Z is therefore dead on hardware;
       // Meta+Y is the only redo that survives.
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'Z', metaKey: true, shiftKey: true });
 
@@ -213,7 +269,7 @@ describe('useCanvasKeyboardShortcuts', () => {
 
   describe('clipboard', () => {
     it('copies, cuts and pastes through the store', () => {
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'c', metaKey: true });
       press({ key: 'x', metaKey: true });
@@ -225,7 +281,7 @@ describe('useCanvasKeyboardShortcuts', () => {
     });
 
     it('accepts Ctrl as well as Meta for clipboard keys', () => {
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'c', ctrlKey: true });
       press({ key: 'x', ctrlKey: true });
@@ -239,7 +295,7 @@ describe('useCanvasKeyboardShortcuts', () => {
 
   describe('interaction mode letters', () => {
     it('maps h to pan and v to select, case-insensitively', () => {
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'h' });
       press({ key: 'H' });
@@ -251,7 +307,7 @@ describe('useCanvasKeyboardShortcuts', () => {
 
     it('pastes on Meta+V instead of switching to select mode', () => {
       // Ordering trap: the Meta+V branch returns before the bare-v branch.
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'v', metaKey: true });
 
@@ -267,7 +323,7 @@ describe('useCanvasKeyboardShortcuts', () => {
     ])('snapshots before deleting the selected nodes and edges on %s', (key) => {
       store.nodes = [node('kept', false), node('doomed', true)];
       store.edges = [edge('kept-edge', false), edge('doomed-edge', true)];
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key });
 
@@ -281,7 +337,7 @@ describe('useCanvasKeyboardShortcuts', () => {
     it('deletes an edge-only selection', () => {
       store.nodes = [node('kept', false)];
       store.edges = [edge('doomed-edge', true)];
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'Delete' });
 
@@ -292,7 +348,7 @@ describe('useCanvasKeyboardShortcuts', () => {
     it('does not snapshot or delete when nothing is selected', () => {
       store.nodes = [node('kept', false)];
       store.edges = [edge('kept-edge', false)];
-      renderHook(() => useCanvasKeyboardShortcuts());
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       press({ key: 'Delete' });
       press({ key: 'Backspace' });
@@ -305,7 +361,7 @@ describe('useCanvasKeyboardShortcuts', () => {
   describe('teardown', () => {
     it('removes the listener on unmount', () => {
       store.nodes = [node('doomed', true)];
-      const { unmount } = renderHook(() => useCanvasKeyboardShortcuts());
+      const { unmount } = renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
 
       unmount();
 

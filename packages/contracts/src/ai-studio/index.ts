@@ -34,6 +34,7 @@ export * from './forge-sheet-import';
 export * from './format-workflows';
 export * from './generation-error';
 export * from './hyperframes-agent';
+export * from './hyperframes-storyboard-key';
 export * from './image-size';
 export * from './micro-render';
 export * from './model-catalog';

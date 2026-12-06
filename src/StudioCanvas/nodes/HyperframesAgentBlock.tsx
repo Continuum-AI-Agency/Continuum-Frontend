@@ -9,6 +9,7 @@ import {
   type HyperframesAgentEvent,
   type HyperframesStoryAngle,
   hyperframesAgentEventSchema,
+  hyperframesStoryboardInputKey,
   type MotionTarget,
 } from '@continuum/contracts';
 import {
@@ -61,11 +62,7 @@ import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
 import { toggleBrandPiece, toggleSkillId } from '../utils/brandEnforcement';
-import {
-  hyperframesStoryboardInputKey,
-  inspectHyperframesInputs,
-  startHyperframesAgentNode,
-} from '../utils/startHyperframesAgent';
+import { inspectHyperframesInputs, startHyperframesAgentNode } from '../utils/startHyperframesAgent';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';

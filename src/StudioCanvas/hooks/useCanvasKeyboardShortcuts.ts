@@ -3,10 +3,18 @@ import { useEffect } from 'react';
 
 import { useStudioStore } from '../stores/useStudioStore';
 
-// Canvas-level keyboard: undo/redo, clipboard, the pan/select mode letters, and
-// Delete. Lifted out of StudioCanvas so the shell holds wiring rather than key
-// codes; it reads the store itself rather than taking ten props.
-export function useCanvasKeyboardShortcuts(): void {
+/**
+ * Tab and / open the Add palette only where the canvas has the keyboard: nothing focused,
+ * or focus inside the flow. Anywhere else Tab is the browser's focus order, and taking it
+ * from a header button would strand keyboard users.
+ */
+const isCanvasFocus = (target: HTMLElement | null): boolean =>
+  !target || target === document.body || Boolean(target.closest?.('.react-flow'));
+
+// Canvas-level keyboard: undo/redo, clipboard, the pan/select mode letters, Delete, and
+// the Add palette's Tab and /. Lifted out of StudioCanvas so the shell holds wiring
+// rather than key codes; it reads the store itself rather than taking ten props.
+export function useCanvasKeyboardShortcuts(onOpenAddPalette: () => void): void {
   const {
     nodes,
     edges,
@@ -29,12 +37,22 @@ export function useCanvasKeyboardShortcuts(): void {
       if (keyboardScope === 'modal') {
         return;
       }
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof HTMLElement ? event.target : null;
       if (target) {
         const tagName = target.tagName;
         if (tagName === 'INPUT' || tagName === 'TEXTAREA' || target.isContentEditable) {
           return;
         }
+        // An open popover, menu or dialog (the Add palette among them) owns its keys: a
+        // Delete pressed on one of its rows must not delete the selected nodes behind it.
+        if (target.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      }
+
+      const unmodified = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+      if (unmodified && (event.key === 'Tab' || event.key === '/') && isCanvasFocus(target)) {
+        event.preventDefault();
+        onOpenAddPalette();
+        return;
       }
 
       if ((event.metaKey || event.ctrlKey) && event.key === 'z') {
@@ -101,6 +119,7 @@ export function useCanvasKeyboardShortcuts(): void {
     edges,
     keyboardScope,
     nodes,
+    onOpenAddPalette,
     pasteNodes,
     redo,
     setInteractionMode,

@@ -144,22 +144,10 @@
     "reason": "Keyboard shortcut syntax; the action label is translated separately."
   },
   {
-    "file": "src/StudioCanvas/components/StudioCanvas.tsx",
-    "kind": "text",
-    "text": "Unsplash",
-    "reason": "External image provider proper name and required attribution identity."
-  },
-  {
     "file": "src/StudioCanvas/components/StudioCanvasHeader.tsx",
     "kind": "text",
     "text": "Studio",
     "reason": "Product workspace name, retained as a proper name."
-  },
-  {
-    "file": "src/StudioCanvas/components/UnsplashBrowser.tsx",
-    "kind": "attribute",
-    "text": "Unsplash",
-    "reason": "External image provider proper name and required attribution identity."
   },
   {
     "file": "src/StudioCanvas/components/UnsplashBrowser.tsx",
@@ -544,5 +532,17 @@
     "kind": "dynamic text",
     "text": "Aa Bb Cc Gg Rr 0123 &?!",
     "reason": "Type specimen: the same Latin glyph sample in every locale, so faces compare letter for letter."
+  },
+  {
+    "file": "src/StudioCanvas/components/AddPalette.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
+    "file": "src/StudioCanvas/components/CanvasContextMenuContent.tsx",
+    "kind": "text",
+    "text": "Tab",
+    "reason": "Keyboard shortcut syntax; the action label is translated separately."
   }
 ]

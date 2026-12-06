@@ -12,7 +12,6 @@ import React from 'react';
 import { installPickerDomGlobals } from '@/components/automations/workspace/pickers/pickerTestHarness';
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
@@ -57,17 +56,10 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Rerun all' })).toBeTruthy();
   });
 
-  it('does not open the Elements panel until the # button is pressed', () => {
+  // Elements moved into the Add palette: the toolbar carries only the run controls now.
+  it('no longer carries an Elements button', () => {
     renderToolbar();
 
-    expect(screen.queryByText('Elements')).toBeNull();
-  });
-
-  it('opens the Elements panel from the # button', async () => {
-    renderToolbar();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Elements' }));
-
-    expect(await screen.findByText('No Elements yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Elements' })).toBeNull();
   });
 });

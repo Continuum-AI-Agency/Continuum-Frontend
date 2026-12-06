@@ -6,6 +6,13 @@ import { z } from 'zod';
 // structuredContent, never the agent's reasoning payload). The Backend validates
 // exactly what it emits against this schema.
 
+/**
+ * Longest an MCP status read holds for unsettled work before it answers. The lowest host limit
+ * seen is ~60 s (MCP TypeScript SDK client default; ChatGPT and Claude Desktop reported at ~60 s),
+ * and prod telemetry shows 40–60 s calls completing; 45 s leaves 15 s of network margin.
+ */
+export const MCP_STATUS_HOLD_MAX_SECONDS = 45;
+
 export const mcpWorkflowTargetSchema = z.enum(['library', 'canvas']);
 export type McpWorkflowTarget = z.infer<typeof mcpWorkflowTargetSchema>;
 
@@ -78,8 +85,54 @@ export type CanvasRunOutputKind = z.infer<typeof canvasRunOutputKindSchema>;
 export const canvasRunResultSchema = z
   .object({
     executed_node_ids: z.array(z.string()),
-    outputs: z.array(z.object({ node_id: z.string(), kind: canvasRunOutputKindSchema }).strict()),
-    failed: z.array(z.object({ node_id: z.string(), error: z.string() }).strict()).optional(),
+    outputs: z.array(
+      z
+        .object({
+          node_id: z.string(),
+          kind: canvasRunOutputKindSchema,
+          /** The provider model that generated it, as billed. Server runs only. */
+          model: z.string().optional(),
+        })
+        .strict(),
+    ),
+    failed: z
+      .array(
+        z
+          .object({
+            node_id: z.string(),
+            error: z.string(),
+            /** Whether the same node, run again unchanged, can succeed. Server runs only. */
+            retryable: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    /** What this run was billed, from the usage rows its generations recorded. Server runs only. */
+    charged: z
+      .object({
+        credits: z.number().int().nonnegative(),
+        billed_usd: z.number().nonnegative(),
+        generations: z.number().int().nonnegative(),
+        /** Generations made for nodes that then failed: never billed. */
+        waived_generations: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+    /**
+     * Every node the run decided on: started (its outcome is in `outputs` or `failed`), or
+     * skipped with the reason it never started — an upstream that failed, a spent budget, the
+     * deadline. Server runs only.
+     */
+    nodes: z
+      .array(
+        z.discriminatedUnion('status', [
+          z.object({ node_id: z.string(), status: z.literal('started') }).strict(),
+          z
+            .object({ node_id: z.string(), status: z.literal('skipped'), reason: z.string() })
+            .strict(),
+        ]),
+      )
+      .optional(),
   })
   .strict();
 

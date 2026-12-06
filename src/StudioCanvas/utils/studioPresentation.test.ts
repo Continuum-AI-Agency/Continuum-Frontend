@@ -3,7 +3,7 @@ import { ACTION_DEFS, ACTION_IDS, STUDIO_NODE_REGISTRY } from '@continuum/contra
 import en from '../../../messages/studio/en.json';
 import es from '../../../messages/studio/es.json';
 import pt from '../../../messages/studio/pt-BR.json';
-import { ADD_NODE_GROUPS, sectionLayout } from '../components/addNodeCatalog';
+import { ADD_NODE_GROUPS } from '../components/addNodeCatalog';
 import { configFieldsFor } from './actions/actionConfig';
 import { FILTER_PRESET_LABELS } from './render/effectSpec';
 import { STUDIO_METADATA_KEYS, translateStudioMetadata } from './studioPresentation';
@@ -20,11 +20,11 @@ const invariantNames = new Set([
   'Cormorant Garamond',
   'Google',
   'Continuum',
-  'Omni 1.1 Flash',
+  'Omni 1.2 Flash',
   'Veo 3.1 Fast',
   'Veo 3.1 Lite',
   'Veo 3.1',
-  'Omni 1.1 Flash (Edit)',
+  'Omni 1.2 Flash (Edit)',
   'Kling Omni',
   'Pixverse V6',
   'Seedance 2.0',
@@ -58,7 +58,6 @@ function registryCopy(): Set<string> {
   };
   for (const group of ADD_NODE_GROUPS) {
     visit(group);
-    visit(sectionLayout(group));
   }
   Object.values(STUDIO_NODE_REGISTRY).forEach(visit);
   Object.values(FILTER_PRESET_LABELS).forEach(add);

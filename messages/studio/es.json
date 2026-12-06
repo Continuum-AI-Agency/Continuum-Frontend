@@ -2526,5 +2526,13 @@
   "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash: este nodo ejecuta un solo modelo.",
   "renderStepPrepareFailed": "No se pudieron cargar los clips y el audio de este render. {reason}",
   "renderStepRenderFailed": "El renderizado se detuvo en este navegador. {reason}",
-  "renderStepTimedOut": "Sin respuesta tras un reintento automático."
+  "renderStepTimedOut": "Sin respuesta tras un reintento automático.",
+  "addPaletteSearch": "Añade un nodo, elemento o plantilla…",
+  "addPaletteNoMatch": "Nada coincide con esa búsqueda.",
+  "addPaletteWireHint": "Primero los nodos que se conectan al cable. Mantén Alt al soltar para ver solo esos.",
+  "addPaletteWireCompatibleOnly": "Solo nodos que se conectan al cable.",
+  "addPaletteConnects": "Se conecta al cable",
+  "addPaletteManageElements": "Gestionar elementos…",
+  "addPaletteMove": "Mover",
+  "addPaletteClose": "Cerrar"
 }

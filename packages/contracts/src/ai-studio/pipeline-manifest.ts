@@ -79,8 +79,6 @@ export const pipelineManifestHeadlessSchema = z
     runnable_when_fed: z.boolean(),
     blocked_when_fed: z.string(),
     generators: z.number(),
-    generator_cap: z.number(),
-    over_cap: z.boolean(),
     /** True when the graph carries a render node an authorised run could execute. */
     requires_authorisation: z.boolean(),
   })
@@ -419,6 +417,28 @@ export const pipelineResolvedInputSchema = z.discriminatedUnion('kind', [
 ]);
 export type PipelineResolvedInput = z.infer<typeof pipelineResolvedInputSchema>;
 
+/**
+ * The delivery format of one run: written onto the pipeline's generator nodes before it runs,
+ * the way a person changes a node's ratio on the canvas. Technique stays fixed in the graph
+ * (scalar `controls` were deleted for that reason); the frame, size and length a market needs
+ * are not technique. A setting no generator in the pipeline takes is refused, never dropped.
+ */
+export const pipelineOutputFormatSchema = z
+  .object({
+    aspect_ratio: z
+      .string()
+      .regex(/^\d{1,2}:\d{1,2}$/)
+      .optional(),
+    /** Video generators. */
+    resolution: z.enum(['720p', '1080p']).optional(),
+    /** Image generators. */
+    image_size: z.enum(['512', '1K', '2K', '4K']).optional(),
+    /** Video generators: the lengths a server run generates. */
+    duration_seconds: z.literal([4, 6, 8]).optional(),
+  })
+  .strict();
+export type PipelineOutputFormat = z.infer<typeof pipelineOutputFormatSchema>;
+
 export const pipelineInvocationRequestSchema = z
   .object({
     brand_profile_id: capabilityIdSchema,
@@ -429,6 +449,7 @@ export const pipelineInvocationRequestSchema = z
     inputs: z.record(capabilityKeySchema, pipelineInvocationInputSchema),
     /** See the capability's `controls`: accepts a pre-deletion caller's `{}`, refuses any value. */
     controls: z.record(capabilityKeySchema, z.never()).optional(),
+    output_format: pipelineOutputFormatSchema.optional(),
   })
   .strict();
 export type PipelineInvocationRequest = z.infer<typeof pipelineInvocationRequestSchema>;
@@ -716,13 +737,6 @@ export function pipelineBlockedReason(manifest: PipelineManifest): string | unde
       `Required port${one ? '' : 's'} ${blocked.join(', ')} ${one ? 'is' : 'are'} declared on a ` +
       `handle something is already wired into, so a value for ${one ? 'it' : 'them'} can never ` +
       'be written. The pipeline has to be republished against a free handle.'
-    );
-  }
-
-  if (manifest.headless.over_cap) {
-    return (
-      `It runs ${manifest.headless.generators} generators, over the ` +
-      `${manifest.headless.generator_cap} one unattended run may start.`
     );
   }
 

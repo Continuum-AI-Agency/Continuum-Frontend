@@ -59,8 +59,6 @@ const legacy = {
     runnable_when_fed: true,
     blocked_when_fed: '',
     generators: 1,
-    generator_cap: 3,
-    over_cap: false,
     requires_authorisation: false,
   },
   runnable: true,

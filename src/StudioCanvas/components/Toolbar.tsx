@@ -1,7 +1,6 @@
-import { Hash, Play, RotateCw, Square } from 'lucide-react';
+import { Play, RotateCw, Square } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { ElementsPanel } from '@/components/ai-studio/elements/ElementsPanel';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -13,7 +12,6 @@ export function Toolbar() {
   const translateUi = useUiTranslations('studio');
 
   const [isRunning, setIsRunning] = useState(false);
-  const [elementsOpen, setElementsOpen] = useState(false);
   const { brandId } = useStudioStore();
   const executionControls = useWorkflowExecution();
   const { streamState, cancel, reset } = executionControls;
@@ -48,27 +46,6 @@ export function Toolbar() {
 
   return (
     <div className="flex gap-2 items-center">
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                aria-label={translateUi('elements_e1ff7a90')}
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setElementsOpen(true)}
-              >
-                <Hash className="w-4 h-4" />
-              </Button>
-            }
-          />
-          <TooltipContent>
-            {translateUi('elements_saved_models_products_and__238131c1')}
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <ElementsPanel open={elementsOpen} onOpenChange={setElementsOpen} brandId={brandId} />
       {!isRunning ? (
         <div className="flex items-center gap-1">
           <Button data-tour-id="studio-run-flow" variant="default" size="sm" onClick={handleRun}>

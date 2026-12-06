@@ -1,4 +1,3 @@
-import type { StudioNodeType } from '@continuum/contracts';
 import { createNodeData } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
@@ -15,7 +14,6 @@ import {
 import { ELEMENT_DRAG_TYPE, parseElementDragPayload } from '@/lib/ai-studio/referenceDrop';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { STUDIO_ASSET_DROP_EFFECT } from '@/lib/creative-assets/studioAssetDrop';
-import { createNodeConfig, isStudioCanvasNodeType } from '../components/canvasNodeTypes';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { CanvasDocument, StudioNode } from '../types';
 import { resolveCanvasDropBase64 } from '../utils/resolveCanvasDropBase64';
@@ -29,9 +27,11 @@ import { buildBurnInOverlay } from './useEdgeDropNode';
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
 
-// Everything the canvas accepts by drag: a node type dragged out of the add-node
-// catalog, and a creative asset dragged in from the Library, the sidebar or the
-// desktop. Dropping an asset near a generator also wires it, which is why this
+/** The one read a drop needs: a DataTransfer, or a palette pick shaped like one. */
+export type DropTransfer = Pick<DataTransfer, 'getData'>;
+
+// Everything the canvas accepts by drag: an Element, and a creative asset dragged in
+// from the Library, the sidebar or the desktop. Dropping an asset near a generator also wires it, which is why this
 // needs the graph and not just the pointer.
 export function useCanvasDnD() {
   const dropUiLocale = useDropLocale();
@@ -58,37 +58,17 @@ export function useCanvasDnD() {
     triggerSave();
   }, [triggerSave]);
 
-  const onDrop = useCallback(
-    async (event: React.DragEvent) => {
-      event.preventDefault();
+  // Everything a drop can carry, read by MIME type. A palette pick hands in the same
+  // payload a drag would have set, so a placed Element or Library asset is built — and
+  // auto-wired to the generator under the point — exactly as if it had been dragged there.
+  const placeDrop = useCallback(
+    async (transfer: DropTransfer, point: { x: number; y: number }) => {
       takeSnapshot();
-
-      const droppedType = event.dataTransfer.getData('application/reactflow');
-      const position = screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      if (isStudioCanvasNodeType(droppedType)) {
-        const canonicalType: StudioNodeType =
-          droppedType === 'veoDirector' || droppedType === 'veoFast' ? 'videoGen' : droppedType;
-        const { data, style } = createNodeConfig(canonicalType);
-        const newNode: StudioNode = {
-          id: uuidv4(),
-          type: canonicalType,
-          position,
-          data: data as StudioNode['data'],
-          style,
-        } as StudioNode;
-
-        setNodes(nodes.concat(newNode));
-        triggerSave();
-        return;
-      }
+      const position = screenToFlowPosition(point);
 
       // An Element drops a NODE that points at the Element, not the reference image:
       // regenerating the reference then reaches every canvas already using it.
-      const elementPayload = parseElementDragPayload(event.dataTransfer.getData(ELEMENT_DRAG_TYPE));
+      const elementPayload = parseElementDragPayload(transfer.getData(ELEMENT_DRAG_TYPE));
       if (elementPayload) {
         const { data, style } = createNodeData('element');
         const category = elementPayload.category as ElementCategory;
@@ -114,9 +94,9 @@ export function useCanvasDnD() {
       }
 
       const rawPayload =
-        event.dataTransfer.getData(CREATIVE_ASSET_DRAG_TYPE) ||
-        event.dataTransfer.getData(RF_DRAG_MIME) ||
-        event.dataTransfer.getData(TEXT_MIME);
+        transfer.getData(CREATIVE_ASSET_DRAG_TYPE) ||
+        transfer.getData(RF_DRAG_MIME) ||
+        transfer.getData(TEXT_MIME);
 
       if (!rawPayload) {
         return;
@@ -192,8 +172,8 @@ export function useCanvasDnD() {
       } as StudioNode;
 
       const dropTarget = resolveSidebarDropTarget(
-        event.clientX,
-        event.clientY,
+        point.x,
+        point.y,
         assetNodeType,
         nodes,
         edges,
@@ -225,7 +205,7 @@ export function useCanvasDnD() {
       // otherwise sit next to the clip doing nothing — the drop the user most obviously
       // meant is the one with no effect. OFFER the burn-in rather than performing it:
       // creating an action node unasked is worse than a toast the user can ignore.
-      const burnIn = resolveBurnInDropTarget(event.clientX, event.clientY, assetNodeType, nodes);
+      const burnIn = resolveBurnInDropTarget(point.x, point.y, assetNodeType, nodes);
       if (burnIn) {
         show({
           title: translateUi('burn_this_image_into_the_clip_9f103949'),
@@ -279,5 +259,13 @@ export function useCanvasDnD() {
     ],
   );
 
-  return { onDragOver, onDrop, onNodeDragStart, onNodeDragStop };
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+      return placeDrop(event.dataTransfer, { x: event.clientX, y: event.clientY });
+    },
+    [placeDrop],
+  );
+
+  return { onDragOver, onDrop, placeDrop, onNodeDragStart, onNodeDragStop };
 }

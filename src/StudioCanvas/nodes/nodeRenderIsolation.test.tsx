@@ -10,7 +10,8 @@ import {
 import { type ComponentType, Profiler } from 'react';
 import { act, cleanup, render } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-import { createNodeConfig, nodeTypes } from '../components/canvasNodeTypes';
+import { nodeTypes } from '../components/canvasNodeTypes';
+import { createNodeConfig } from '../utils/createNodeConfig';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 

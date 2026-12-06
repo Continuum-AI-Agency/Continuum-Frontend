@@ -1,6 +1,6 @@
 import {
-  AtSign,
   FolderOpen,
+  Plus,
   ScanLine,
   ShieldCheck,
   Trash2,
@@ -23,23 +23,13 @@ import {
 
 import type { InteractionMode } from '../stores/useStudioStore';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
-import {
-  AddNodeCommandPalette,
-  type AddNodeHandler,
-  type ApplyTechniqueHandler,
-  type PaletteTechniques,
-} from './AddNodeCommandPalette';
 
 // The canvas menu's CONTENT only. The ContextMenu root stays in the canvas shell:
 // Base UI's trigger has no disabled prop of its own — it reads the root's
 // `disabled` off the store — so the modal stand-down cannot move here.
 export function CanvasContextMenuContent({
-  addNode,
-  onAddNodeOpenChange,
-  techniques,
-  onApplyTechnique,
+  openAddPalette,
   openLoadWorkflow,
-  openInstagram,
   openSave,
   enforceBrandBookOnSelection,
   clearCanvas,
@@ -50,14 +40,9 @@ export function CanvasContextMenuContent({
   zoomOut,
   fitView,
 }: {
-  addNode: AddNodeHandler;
-  /** The Add Node submenu opened or closed — the canvas pins the drop point on open. */
-  onAddNodeOpenChange: (open: boolean) => void;
-  /** What the palette's Techniques submenu lists; the canvas owns the fetch. */
-  techniques?: PaletteTechniques;
-  onApplyTechnique?: ApplyTechniqueHandler;
+  /** Opens the Add palette at the right-click point — the one way to add anything. */
+  openAddPalette: () => void;
   openLoadWorkflow: () => void;
-  openInstagram: () => void;
   /** Opens the one save panel. Selection-scoped when something is selected. */
   openSave: () => void;
   enforceBrandBookOnSelection: () => void;
@@ -74,21 +59,13 @@ export function CanvasContextMenuContent({
   return (
     <ContextMenuContent className="w-[clamp(14rem,18vw,18rem)]">
       <ContextMenuLabel>{translateUi('canvas_actions_82b3ca00')}</ContextMenuLabel>
-      {/* The hover tree AND a search: category submenus open on hover, and the box on top
-          swaps them for cmdk's ranked list the moment there is a query. */}
-      <AddNodeCommandPalette
-        onAdd={addNode}
-        onOpenChange={onAddNodeOpenChange}
-        techniques={techniques}
-        onApplyTechnique={onApplyTechnique}
-      />
+      <ContextMenuItem inset onSelect={openAddPalette} data-testid="canvas-menu-add">
+        <Plus className="mr-2 h-4 w-4" /> {translateUi('add_node_a70aa008')}
+        <ContextMenuShortcut>Tab</ContextMenuShortcut>
+      </ContextMenuItem>
 
       <ContextMenuItem inset onSelect={openLoadWorkflow}>
         <FolderOpen className="mr-2 h-4 w-4" /> {translateUi('load_workflow_15bb7725')}
-      </ContextMenuItem>
-
-      <ContextMenuItem inset onSelect={openInstagram}>
-        <AtSign className="mr-2 h-4 w-4" /> {translateUi('import_from_instagram_ee939f89')}
       </ContextMenuItem>
 
       {/* Never disabled: with nothing selected this saves the whole canvas, which is the
