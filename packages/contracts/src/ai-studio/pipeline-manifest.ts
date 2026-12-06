@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { elementCategorySchema } from '../media/element';
 import { pinnedLibraryAssetRefSchema } from '../media/library-reference';
+import { directionSequenceSchema } from './direction';
 import { canvasReviewHandoffSchema, savedImplementationDraftSchema } from './implementation-nodes';
 import { studioPortDataTypeSchema } from './workflow-graph';
 
@@ -167,6 +168,16 @@ export const pipelineSemanticInputSchema = z.discriminatedUnion('kind', [
       allowed_categories: z.array(elementCategorySchema).min(1),
       min_items: z.number().int().nonnegative(),
       max_items: z.number().int().positive(),
+    })
+    .strict(),
+  /**
+   * A direction node's whole cut (plan 079): the value is the sequence JSON (direction.ts), an
+   * ordered list of shots. Never required: the published sequence is the default.
+   */
+  z
+    .object({
+      ...semanticInputBase,
+      kind: z.literal('direction'),
     })
     .strict(),
 ]);
@@ -395,6 +406,11 @@ export const pipelineInvocationInputSchema = z.discriminatedUnion('kind', [
       element_id: capabilityIdSchema,
     })
     .strict(),
+  /**
+   * Unchecked here on purpose: the runtime validates it with `parseDirectionSequence`, so a
+   * refusal names the shot and field instead of a schema path.
+   */
+  z.object({ kind: z.literal('direction'), sequence: z.unknown() }).strict(),
 ]);
 export type PipelineInvocationInput = z.infer<typeof pipelineInvocationInputSchema>;
 
@@ -414,6 +430,7 @@ export const pipelineResolvedInputSchema = z.discriminatedUnion('kind', [
       reference_assets: z.array(pinnedLibraryAssetRefSchema).min(1).max(8),
     })
     .strict(),
+  z.object({ kind: z.literal('direction'), sequence: directionSequenceSchema }).strict(),
 ]);
 export type PipelineResolvedInput = z.infer<typeof pipelineResolvedInputSchema>;
 

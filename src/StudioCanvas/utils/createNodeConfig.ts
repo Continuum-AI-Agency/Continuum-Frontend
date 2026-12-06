@@ -103,7 +103,9 @@ export const createNodeConfig = (
     type === 'layerEditor' ||
     type === 'unsplashSearch' ||
     type === 'instagramPull' ||
-    type === 'pipeline'
+    type === 'pipeline' ||
+    type === 'direction' ||
+    type === 'sequence'
   ) {
     return createNodeData(type);
   }

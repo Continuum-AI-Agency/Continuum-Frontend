@@ -513,6 +513,9 @@ export function useNodeShellTitle(type: string, data: NodeData): string {
 
 const FALLBACK_CARD = { width: 240, height: 160 };
 
+/** What a node draws on its zoomed-out card instead of a thumbnail, at card scale. */
+export type NodeCardBody = ComponentType<{ data: NodeData }>;
+
 /**
  * The node at a distance: title, thumbnail and status, in the box the body last measured.
  *
@@ -526,11 +529,14 @@ export function NodeCard({
   type,
   data,
   selected,
+  body: Body,
 }: {
   id: string;
   type: string;
   data: NodeData;
   selected?: boolean;
+  /** Drawn in place of the thumbnail by a node whose content is not a picture. */
+  body?: NodeCardBody;
 }) {
   const title = useNodeShellTitle(type, data);
   const width = useStore((state) => state.nodeLookup.get(id)?.measured.width);
@@ -554,7 +560,9 @@ export function NodeCard({
       )}
       style={{ width: width ?? FALLBACK_CARD.width, height: height ?? FALLBACK_CARD.height }}
     >
-      {thumbnail ? (
+      {Body ? (
+        <Body data={data} />
+      ) : thumbnail ? (
         <img
           src={thumbnail}
           alt=""
@@ -603,14 +611,14 @@ export function NodeCard({
 
 /**
  * Frames a node component in the shell. `library` adds the Library strip under nodes that
- * can hold Library media.
+ * can hold Library media; `card` replaces the zoomed-out card's thumbnail.
  *
  * Memoized: React Flow hands every node a fresh props object, but the values in it only
  * change for the node that changed, so a shallow compare keeps every other node still.
  */
 export function withNodeShell<P extends NodeProps>(
   Component: ComponentType<P>,
-  { library = false }: { library?: boolean } = {},
+  { library = false, card }: { library?: boolean; card?: NodeCardBody } = {},
 ): ComponentType<P> {
   function NodeShell(props: P) {
     const compact = useStore(isZoomedOut);
@@ -624,7 +632,13 @@ export function withNodeShell<P extends NodeProps>(
     return (
       <NodeShellContext.Provider value={node}>
         {compact ? (
-          <NodeCard id={props.id} type={props.type} data={data} selected={props.selected} />
+          <NodeCard
+            id={props.id}
+            type={props.type}
+            data={data}
+            selected={props.selected}
+            body={card}
+          />
         ) : (
           <>
             <Component {...props} />

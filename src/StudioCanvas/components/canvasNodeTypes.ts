@@ -5,6 +5,8 @@ import { AudioNode } from '../nodes/AudioNode';
 import { ActionNode } from '../nodes/action/ActionNode';
 import { BatchNode } from '../nodes/batch/BatchNode';
 import { DesignRefNode } from '../nodes/DesignRefNode';
+import { DirectionCard, DirectionNode } from '../nodes/direction/DirectionNode';
+import { SequenceNode } from '../nodes/direction/SequenceNode';
 import { DocumentNode } from '../nodes/DocumentNode';
 import { ElementNode } from '../nodes/ElementNode';
 import { ExtendVideoBlock } from '../nodes/ExtendVideoBlock';
@@ -80,6 +82,9 @@ export const NODE_TYPES = new Set<StudioNodeType>([
   'unsplashSearch',
   'instagramPull',
   'pipeline',
+  // Plan 079: the cut as JSON, and the node that makes it.
+  'direction',
+  'sequence',
 ]);
 
 export const isStudioCanvasNodeType = (value: string): value is StudioNodeType =>
@@ -122,6 +127,8 @@ export const nodeTypes = {
   unsplashSearch: withNodeShell(UnsplashSearchNode, { library: true }),
   instagramPull: withNodeShell(InstagramPullNode, { library: true }),
   pipeline: withNodeShell(PipelineNode),
+  direction: withNodeShell(DirectionNode, { card: DirectionCard }),
+  sequence: withNodeShell(SequenceNode, { library: true }),
 };
 
 export const edgeTypes = {

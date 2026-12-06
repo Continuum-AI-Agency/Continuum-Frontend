@@ -96,6 +96,7 @@ const expiringOutputKeys = [
   'generatedVideo',
   'generatedVideoUrl',
   'collectionItems',
+  'resolvedShotUrls',
 ] as const;
 
 function stripRuntimeNodeData(

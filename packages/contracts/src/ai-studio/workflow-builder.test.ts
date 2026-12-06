@@ -1360,3 +1360,88 @@ describe('unrenderableEdges', () => {
     expect(unrenderableEdges(after, after)).toEqual([]);
   });
 });
+
+describe('direction write-time refusals (plan 079)', () => {
+  const ASSET = '11111111-1111-4111-8111-111111111111';
+  const sequence = [
+    { id: 'lib', durationSec: 1.5, assetId: ASSET },
+    { id: 'gen', durationSec: 3, prompt: 'a red door' },
+  ];
+  const nodes = (shots: unknown[], model = 'veo-3.1-fast') => [
+    { ref: 'dir', type: 'direction', data: { sequence: shots } },
+    { ref: 'veo', type: 'videoGen', data: { model } },
+    { ref: 'cut', type: 'sequence' },
+  ];
+  const wires = [
+    { from_ref: 'dir', to_ref: 'veo' },
+    { from_ref: 'dir', to_ref: 'cut' },
+    { from_ref: 'veo', to_ref: 'cut' },
+  ];
+
+  it('builds the direction → generator → sequence graph with the sequence persisted exactly', () => {
+    const built = buildWorkflowGraph(nodes(sequence) as never, wires);
+    expect(built.errors).toEqual([]);
+    expect(built.graph.nodes.find((node) => node.id === 'dir')?.data.sequence).toEqual(sequence);
+    expect(
+      built.graph.edges.map((edge) => `${edge.source}.${edge.sourceHandle}→${edge.target}.${edge.targetHandle}`),
+    ).toEqual(['dir.shots→veo.prompt-in', 'dir.direction→cut.direction-in', 'veo.video→cut.clips-in']);
+    // The wire's data type is what the canvas colours it by: the direction wire is a direction.
+    expect(built.graph.edges.map((edge) => (edge.data as { dataType?: string })?.dataType)).toEqual([
+      'text',
+      'direction',
+      'video',
+    ]);
+  });
+
+  it('refuses a generated shot longer than the wired Veo renders, naming the shot', () => {
+    const built = buildWorkflowGraph(
+      nodes([...sequence, { id: 'long', durationSec: 9, prompt: 'x' }]) as never,
+      wires,
+    );
+    expect(built.errors).toHaveLength(1);
+    expect(built.errors[0]).toContain('shot "long"');
+    expect(built.errors[0]).toContain('renders at most 8 s');
+    // Omni reaches 30 s, so the same shot is fine on it.
+    expect(
+      buildWorkflowGraph(
+        nodes([...sequence, { id: 'long', durationSec: 9, prompt: 'x' }], 'gemini-omni-flash') as never,
+        wires,
+      ).errors,
+    ).toEqual([]);
+  });
+
+  it('refuses a duplicate id and a shot with both prompt and assetId', () => {
+    const dup = buildWorkflowGraph(nodes([...sequence, { id: 'gen', durationSec: 1, prompt: 'y' }]) as never, wires);
+    expect(dup.errors.join(' ')).toContain('shot #3 · id');
+    const both = buildWorkflowGraph(
+      nodes([{ id: 'x', durationSec: 1, prompt: 'p', assetId: ASSET }]) as never,
+      [],
+    );
+    expect(both.errors.join(' ')).toContain('shot "x" · assetId');
+  });
+
+  it('edit: an update that breaks the length rule or the schema is refused, nothing written', () => {
+    const graph = buildWorkflowGraph(nodes(sequence) as never, wires).graph;
+    const longer = applyOps(graph, [
+      { op: 'update_node', id: 'dir', data: { sequence: [{ id: 'gen', durationSec: 12, prompt: 'x' }] } },
+    ]);
+    expect(longer.errors.join(' ')).toContain('shot "gen"');
+    const invalid = applyOps(graph, [
+      { op: 'update_node', id: 'dir', data: { sequence: [{ id: 'a', durationSec: 0.1, prompt: 'x' }] } },
+    ]);
+    expect(invalid.errors.join(' ')).toContain('shot "a" · durationSec');
+    expect(invalid.graph.nodes.find((node) => node.id === 'dir')?.data.sequence).toEqual(sequence);
+  });
+
+  it('a direction marks as a direction input with no handle', () => {
+    const graph = buildWorkflowGraph(nodes(sequence) as never, wires).graph;
+    const marked = applyOps(graph, [
+      { op: 'mark_port', id: 'dir', direction: 'input', port_id: 'cut', label: 'Cut', kind: 'direction' },
+    ]);
+    expect(marked.errors).toEqual([]);
+    const wrong = applyOps(graph, [
+      { op: 'mark_port', id: 'dir', direction: 'input', port_id: 'cut', label: 'Cut', kind: 'text' },
+    ]);
+    expect(wrong.errors[0]).toContain('carries direction, not text');
+  });
+});

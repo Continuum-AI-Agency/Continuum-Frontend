@@ -115,6 +115,17 @@ describe('nodePortOptions', () => {
     expect(options.inputs.some((option) => option.handleId === 'prompt')).toBe(true);
     expect(options.output).toBe(true);
   });
+
+  it('offers a direction as a whole-node input of kind direction', () => {
+    const cut = node('cut', 'direction', { sequence: [] });
+    expect(nodePortOptions(cut)).toEqual({
+      inputs: [{ dataType: 'text', label: 'Shots', kind: 'direction' }],
+      output: false,
+    });
+    expect(markForPort('input', { ...nodePortOptions(cut).inputs[0], label: 'Cut' }, new Set())).toEqual(
+      { direction: 'input', id: 'cut', label: 'Cut', kind: 'direction' },
+    );
+  });
 });
 
 describe('draftPipelinePorts', () => {
@@ -172,6 +183,29 @@ describe('draftPipelinePorts', () => {
     });
     expect(draft.problems).toEqual([
       'Input "Loose" (loose) sits on placeholder "loose", which feeds nothing. Wire it into the node it stands in for, or mark the port on that node\'s handle.',
+    ]);
+  });
+
+  it('keeps a direction input on its own node with no handle, never lifting it', () => {
+    const nodes = [
+      node('cut', 'direction', {
+        sequence: [],
+        pipelinePorts: [{ direction: 'input', id: 'cut', label: 'Cut', kind: 'direction' }],
+      }),
+      node('seq', 'sequence', {
+        pipelinePorts: [{ direction: 'output', id: 'film', label: 'Film' }],
+      }),
+    ];
+    const edges: Edge[] = [
+      { id: 'e1', source: 'cut', sourceHandle: 'direction', target: 'seq', targetHandle: 'direction-in' },
+    ];
+
+    const draft = draftPipelinePorts(declaredPipelinePorts(nodes), nodes, edges);
+
+    expect(draft.problems).toEqual([]);
+    expect([...draft.lifted]).toEqual([]);
+    expect(draft.inputPorts).toEqual([
+      { id: 'cut', label: 'Cut', nodeRef: 'cut', dataType: 'direction', origin: 'open' },
     ]);
   });
 });

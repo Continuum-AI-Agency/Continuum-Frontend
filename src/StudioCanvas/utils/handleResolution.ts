@@ -1,4 +1,5 @@
 import {
+  DIRECTION_OUTPUT_HANDLE,
   actionInputPort,
   actionOutputModality,
   batchItemType,
@@ -25,7 +26,7 @@ export type NodeType =
   | 'videoDecode'
   | 'frameExtract';
 
-export type EdgeDataType = 'text' | 'image' | 'video' | 'audio' | 'document';
+export type EdgeDataType = 'text' | 'image' | 'video' | 'audio' | 'document' | 'direction';
 
 // A source handle id names the modality it emits; an action's ports name theirs
 // directly. `frame` handles emit stills, and the variation handles (`image-2`) all
@@ -176,6 +177,7 @@ export function resolveEdgeDataType(
   if (handleId === 'video' || handleId === 'ref-video') return 'video';
   if (handleId === 'audio') return 'audio';
   if (handleId === 'document') return 'document';
+  if (handleId === DIRECTION_OUTPUT_HANDLE) return 'direction';
   if (handleId.includes('image') || handleId.includes('frame')) return 'image';
   return 'text';
 }

@@ -38,6 +38,26 @@ function variationsOf(data: Record<string, unknown>): GeneratedImageVariation[] 
   return Array.isArray(data.generatedImages) ? (data.generatedImages as GeneratedImageVariation[]) : [];
 }
 
+function resolvedShotsOf(data: Record<string, unknown>): Array<Record<string, unknown>> {
+  return Array.isArray(data.resolvedShots)
+    ? (data.resolvedShots as Array<Record<string, unknown>>)
+    : [];
+}
+
+/** Signed clip URL per shot id, or null when no resolved shot was re-signed. */
+function signedShotUrls(
+  data: Record<string, unknown>,
+  urlMap: Map<string, string>,
+): Record<string, string> | null {
+  const entries = resolvedShotsOf(data).flatMap((shot): Array<[string, string]> => {
+    if (typeof shot.shotId !== 'string') return [];
+    if (typeof shot.bucket !== 'string' || typeof shot.storagePath !== 'string') return [];
+    const url = urlMap.get(signKey(shot.bucket, shot.storagePath));
+    return url ? [[shot.shotId, url]] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
 function collectSignItems(nodes: StudioNode[]): SignedUrlCoordinate[] {
   const items: SignedUrlCoordinate[] = [];
   for (const node of nodes) {
@@ -62,6 +82,11 @@ function collectSignItems(nodes: StudioNode[]): SignedUrlCoordinate[] {
     // preview, so without this a reloaded grid paints four empty tiles.
     for (const variation of variationsOf(data)) {
       addSignItem(items, variation.storageBucket, variation.storagePath);
+    }
+
+    // A sequence's resolved shots: each clip the cut was made from, drawn as its thumbnail.
+    for (const shot of resolvedShotsOf(data)) {
+      addSignItem(items, shot.bucket, shot.storagePath);
     }
 
     // Uploaded reference nodes (image/video). sourcePath + bucket re-sign into the
@@ -384,7 +409,11 @@ function applySignedUrls(
     });
     const variationsChanged = resignedVariations.some((v, i) => v !== variations[i]);
 
-    if (!imgUrl && !vidUrl && !mediaUrl && !collectionChanged && !variationsChanged) return node;
+    const shotUrls = signedShotUrls(data, urlMap);
+
+    if (!imgUrl && !vidUrl && !mediaUrl && !collectionChanged && !variationsChanged && !shotUrls) {
+      return node;
+    }
 
     const refField = MEDIA_FIELD.get(node.type ?? '') ?? 'image';
     return {
@@ -394,6 +423,7 @@ function applySignedUrls(
         ...(imgUrl ? { generatedImageUrl: imgUrl } : {}),
         ...(vidUrl ? { generatedVideoUrl: vidUrl } : {}),
         ...(variationsChanged ? { generatedImages: resignedVariations } : {}),
+        ...(shotUrls ? { resolvedShotUrls: shotUrls } : {}),
         // Restore the completed badge for a re-signed generated output; the flag
         // is stripped on save, so a reloaded finished node would otherwise look
         // unfinished. Reference (image/video) nodes carry no completed state.

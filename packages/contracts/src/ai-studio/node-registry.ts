@@ -270,6 +270,27 @@ export const STUDIO_NODE_REGISTRY = {
     producesMedia: true,
     signatureFields: FAST_CUT_SIGNATURE_FIELDS,
   },
+  direction: {
+    label: 'Direction',
+    description: 'The cut as JSON — shot order and exact durations',
+    category: 'video',
+    provider: 'continuum',
+    purpose:
+      'the cut as an editable JSON sequence in `data.sequence`: an ordered list of shots, each `{id, durationSec, prompt}` (generate it) or `{id, durationSec, assetId, inSec?}` (cut it from a Library clip). `shots` fans every wired generator out once per generated shot, at the shortest length its model renders that covers the shot; `direction` wires into a `sequence` node, which makes the cut',
+    // Settles at once, like a batch: its outputs are its own data.
+    runnable: true,
+    producesMedia: false,
+  },
+  sequence: {
+    label: 'Sequence',
+    description: 'Cut the shots of a Direction in order, each to its exact length',
+    category: 'video',
+    provider: 'continuum',
+    purpose:
+      'makes the cut a `direction` describes: wire the direction into `direction-in` and the generators that fanned over its `shots` into `clips-in` (nothing, when every shot is a Library clip). Trims each shot to [inSec, inSec + durationSec] on a 30 fps grid, splices them in direction order and files one MP4 in the Library',
+    runnable: true,
+    producesMedia: true,
+  },
   hyperframesAgent: {
     label: 'HyperFrames Agent',
     description: 'Agentic HTML video creation with media references',

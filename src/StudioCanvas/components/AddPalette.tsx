@@ -36,6 +36,7 @@ import {
   Braces,
   CalendarPlus,
   Camera,
+  ChartGantt,
   Clapperboard,
   Download,
   FastForward,
@@ -55,6 +56,7 @@ import {
   Send,
   Settings2,
   Share2,
+  SquareSplitHorizontal,
   StickyNote,
   Table,
   Type,
@@ -128,6 +130,8 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   unsplashSearch: Aperture,
   instagramPull: AtSign,
   pipeline: Plug,
+  direction: ChartGantt,
+  sequence: SquareSplitHorizontal,
 };
 
 const FAMILY_ICONS: Record<ActionModality, IconComponent> = {

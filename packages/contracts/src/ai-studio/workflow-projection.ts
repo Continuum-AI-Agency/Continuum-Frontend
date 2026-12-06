@@ -62,6 +62,10 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
   pipeline: ['pipelineId', 'familyId', 'revision', 'name', 'inputs', 'outputs'],
   // The cut is the node's settings; `durationSec` is what the last run rendered, read-only.
   fastCut: ['pacing', 'rung', 'bars', 'transients', 'durationSec'],
+  // The whole cut, as the JSON an agent edits: the same array the canvas editor shows.
+  direction: ['sequence'],
+  // What the last run cut, read-only.
+  sequence: ['sequenceDurationSec'],
   videoDecode: ['value'],
   frameExtract: ['selector', 'timestampSec', 'outputWidth', 'quality'],
   nanoGen: ['model', 'positivePrompt', 'aspectRatio', 'imageSize'],
@@ -410,6 +414,7 @@ const OUTPUT_VIDEO_TYPES = new Set([
   'extendVideo',
   'timelineEditor',
   'hyperframesAgent',
+  'sequence',
 ]);
 
 function attachmentFor(

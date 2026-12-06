@@ -17,8 +17,38 @@ import { fragmentPortIdSchema } from './workflow-fragment';
  */
 export const PIPELINE_PORT_MARKS_KEY = 'pipelinePorts' as const;
 
-export const pipelinePortKindSchema = z.enum(['text', 'image', 'video', 'audio', 'element']);
+/** `direction`: a run's whole cut, bound onto a direction node's `data.sequence` (direction.ts). */
+export const pipelinePortKindSchema = z.enum(['text', 'image', 'video', 'audio', 'element', 'direction']);
 export type PipelinePortKind = z.infer<typeof pipelinePortKindSchema>;
+
+/**
+ * The node types that may be marked as an input with no `handleId` — the node itself is the
+ * input — and the kind each carries. One table for the builder's mark check, the drafter and the
+ * canvas, which each kept their own copy and disagreed.
+ */
+export const PIPELINE_PLACEHOLDER_PORT_KIND = {
+  string: 'text',
+  image: 'image',
+  element: 'element',
+  direction: 'direction',
+} as const satisfies Readonly<Record<string, PipelinePortKind>>;
+export type PipelinePlaceholderNodeType = keyof typeof PIPELINE_PLACEHOLDER_PORT_KIND;
+
+export const pipelinePlaceholderPortKind = (nodeType: string | undefined): PipelinePortKind | undefined =>
+  nodeType && Object.hasOwn(PIPELINE_PLACEHOLDER_PORT_KIND, nodeType)
+    ? PIPELINE_PLACEHOLDER_PORT_KIND[nodeType as PipelinePlaceholderNodeType]
+    : undefined;
+
+/**
+ * The placeholders the drafter lifts out of a published pipeline, moving their mark onto the
+ * handles they feed. A `direction` is not lifted: it stays in the graph and the run binds its
+ * port by replacing `data.sequence`, so its published port names the direction node, no handle.
+ */
+export const PIPELINE_LIFTED_PLACEHOLDER_TYPES: ReadonlySet<'string' | 'image' | 'element'> = new Set([
+  'string',
+  'image',
+  'element',
+]);
 
 export const pipelinePortMarkSchema = z.discriminatedUnion('direction', [
   z

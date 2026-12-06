@@ -8,11 +8,13 @@ import {
   type DeclaredPipelinePorts,
   type ElementCategory,
   getStudioPortMetadata,
+  PIPELINE_LIFTED_PLACEHOLDER_TYPES,
   PIPELINE_PORT_MARKS_KEY,
   type PipelinePortKind,
   type PipelinePortMark,
   pipelinePortKindSchema,
   pipelinePortMarksSchema,
+  pipelinePlaceholderPortKind,
   readPipelinePortMarks,
   type StudioPortDataType,
 } from '@continuum/contracts';
@@ -21,9 +23,6 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 
 type Direction = PipelinePortMark['direction'];
-
-/** Nodes that stand in for a value while drafting; a mark on one means "this node is the input". */
-export const PLACEHOLDER_NODE_TYPES = new Set(['string', 'element', 'image']);
 
 const sameMark = (a: PipelinePortMark, b: PipelinePortMark) =>
   a.direction === b.direction &&
@@ -164,23 +163,23 @@ export function nodePortOptions(node: StudioNode): { inputs: PortOption[]; outpu
   const marks = readPipelinePortMarks(node.data);
   const shell = { id: node.id, type: node.type ?? '', data: node.data };
   const [primaryOutput] = getStudioPortMetadata(shell, 'output');
-  if (PLACEHOLDER_NODE_TYPES.has(node.type ?? '')) {
+  // A placeholder (contracts PIPELINE_PLACEHOLDER_PORT_KIND) is itself the input, of the kind
+  // it carries — which is not always its output's data type (an Element, a Direction).
+  const placeholderKind = pipelinePlaceholderPortKind(node.type);
+  if (placeholderKind) {
     if (marks.some((mark) => mark.direction === 'input')) return { inputs: [], output: false };
     const category = (node.data as { elementCategory?: unknown }).elementCategory;
     const ownLabel = (node.data as { label?: unknown }).label;
+    const dataType = primaryOutput?.dataType ?? 'text';
     return {
       inputs: [
         {
-          dataType: primaryOutput?.dataType ?? 'text',
+          dataType,
           label:
             typeof ownLabel === 'string' && ownLabel.trim() ? ownLabel.trim() : primaryOutput?.name,
-          ...(node.type === 'element'
-            ? {
-                kind: 'element' as const,
-                ...(typeof category === 'string'
-                  ? { elementCategories: [category as ElementCategory] }
-                  : {}),
-              }
+          ...(placeholderKind === kindOf(dataType) ? {} : { kind: placeholderKind }),
+          ...(placeholderKind === 'element' && typeof category === 'string'
+            ? { elementCategories: [category as ElementCategory] }
             : {}),
         },
       ],
@@ -208,6 +207,9 @@ export type DraftedPorts = {
   problems: string[];
 };
 
+const isLiftedPlaceholder = (type: string | undefined): boolean =>
+  (PIPELINE_LIFTED_PLACEHOLDER_TYPES as ReadonlySet<string>).has(type ?? '');
+
 const named = (port: { id: string; label: string }) => `"${port.label}" (${port.id})`;
 
 /**
@@ -230,25 +232,29 @@ export function draftPipelinePorts(
       ...(input.alsoFeeds ?? []),
     ];
     if (!input.handleId) {
-      const placeholder = byId.get(input.nodeRef);
-      if (!placeholder || !PLACEHOLDER_NODE_TYPES.has(placeholder.type ?? '')) {
+      const placeholderType = byId.get(input.nodeRef)?.type;
+      if (!pipelinePlaceholderPortKind(placeholderType)) {
         problems.push(
           `Input ${named(input)} on "${input.nodeRef}" names no handle. Mark it on the handle it fills.`,
         );
         return [];
       }
-      const fed = edges.filter((edge) => edge.source === input.nodeRef && edge.targetHandle);
-      if (fed.length === 0) {
-        problems.push(
-          `Input ${named(input)} sits on placeholder "${input.nodeRef}", which feeds nothing. Wire it into the node it stands in for, or mark the port on that node's handle.`,
-        );
-        return [];
+      // Lifted placeholders hand their value to what they feed and leave the pipeline; a
+      // Direction stays, and the run's value replaces its sequence.
+      if (isLiftedPlaceholder(placeholderType)) {
+        const fed = edges.filter((edge) => edge.source === input.nodeRef && edge.targetHandle);
+        if (fed.length === 0) {
+          problems.push(
+            `Input ${named(input)} sits on placeholder "${input.nodeRef}", which feeds nothing. Wire it into the node it stands in for, or mark the port on that node's handle.`,
+          );
+          return [];
+        }
+        lifted.add(input.nodeRef);
+        consumers = [
+          ...fed.map((edge) => ({ nodeRef: edge.target, handleId: edge.targetHandle ?? undefined })),
+          ...(input.alsoFeeds ?? []),
+        ];
       }
-      lifted.add(input.nodeRef);
-      consumers = [
-        ...fed.map((edge) => ({ nodeRef: edge.target, handleId: edge.targetHandle ?? undefined })),
-        ...(input.alsoFeeds ?? []),
-      ];
     }
     const [primary, ...rest] = consumers;
     return [

@@ -16,6 +16,7 @@ export * from './canvas-media-signing';
 export * from './canvas-publishing';
 export * from './canvas-render';
 export * from './contact-sheet';
+export * from './direction';
 export * from './design-grounding';
 export * from './editor-clip-edits';
 export * from './editor-project-reducer';

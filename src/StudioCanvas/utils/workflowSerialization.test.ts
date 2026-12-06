@@ -487,3 +487,25 @@ describe('strippedInlineMedia', () => {
     expect(report).toEqual([{ nodeId: 'img', label: 'Hero shot', paths: ['image (86b)'] }]);
   });
 });
+
+describe('serializeWorkflowSnapshot — sequence shots', () => {
+  it('saves the resolved shots’ coordinates and drops their signed URLs', () => {
+    const resolvedShots = [
+      { shotId: 'open', assetId: null, bucket: 'media-library', storagePath: 'b/a.mp4', inSec: 0, durationSec: 1.5 },
+    ];
+    const snapshot = serializeWorkflowSnapshot(
+      [
+        buildNode({
+          id: 'seq',
+          type: 'sequence',
+          data: { resolvedShots, resolvedShotUrls: { open: 'https://signed/a.mp4' } } as never,
+        }),
+      ],
+      [],
+      'bezier',
+    );
+    const data = snapshot.nodes[0]?.data as Record<string, unknown>;
+    expect(data.resolvedShots).toEqual(resolvedShots);
+    expect(data.resolvedShotUrls).toBeUndefined();
+  });
+});

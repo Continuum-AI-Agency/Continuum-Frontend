@@ -2666,5 +2666,20 @@
   "pipelinePortMarkInput": "Mark {name} as an input",
   "pipelinePortMarkNodeInput": "Mark this node as an input",
   "pipelinePortMarkOutput": "Mark as an output",
-  "pipelinePortRename": "Rename ports…"
+  "pipelinePortRename": "Rename ports…",
+  "directionNodeTitle": "Direction",
+  "directionLibraryClip": "Library clip",
+  "directionTotal": "{count, plural, one {# shot} other {# shots}} · {seconds}",
+  "directionEditJson": "Edit JSON",
+  "directionEditorLabel": "Direction sequence as JSON",
+  "directionSave": "Save sequence",
+  "directionCancel": "Discard",
+  "directionValid": "Valid",
+  "directionChangedUnderneath": "The sequence was changed while you edited. Saving replaces that change with your text.",
+  "directionLoadLatest": "Load the new version",
+  "directionStoredInvalid": "The stored sequence is not valid. Open Edit JSON to fix it.",
+  "sequenceNodeTitle": "Sequence",
+  "sequenceNoDirection": "Connect a Direction to set the cut.",
+  "sequenceShotGenerated": "Generated on run",
+  "sequenceShotPending": "Not cut yet"
 }

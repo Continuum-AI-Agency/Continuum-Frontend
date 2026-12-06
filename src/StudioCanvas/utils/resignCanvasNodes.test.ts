@@ -474,3 +474,24 @@ describe('resignCanvasNodes — Library renditions and non-image references', ()
     );
   });
 });
+
+describe('resignCanvasNodes — a sequence node’s resolved shots', () => {
+  test('signs each resolved clip and keys the URL by shot id, leaving the coordinates', async () => {
+    backendItems = [
+      { bucket: 'media-library', path: 'brand/a.mp4', signedUrl: 'https://signed/a.mp4' },
+      { bucket: 'media-library', path: 'brand/b.mp4', signedUrl: 'https://signed/b.mp4' },
+    ];
+    const resolvedShots = [
+      { shotId: 'open', assetId: ASSET_A, bucket: 'media-library', storagePath: 'brand/a.mp4', inSec: 0, durationSec: 1.5 },
+      { shotId: 'mid', assetId: ASSET_B, bucket: 'media-library', storagePath: 'brand/b.mp4', inSec: 1, durationSec: 0.7666666666666667 },
+    ];
+    const [node] = await resignCanvasNodes(
+      [{ id: 'seq', type: 'sequence', position: { x: 0, y: 0 }, data: { resolvedShots } } as never],
+      BRAND_ID,
+    );
+
+    const data = node.data as Record<string, unknown>;
+    expect(data.resolvedShotUrls).toEqual({ open: 'https://signed/a.mp4', mid: 'https://signed/b.mp4' });
+    expect(data.resolvedShots).toEqual(resolvedShots);
+  });
+});

@@ -17,6 +17,7 @@ import {
   getAllowedTargetHandles,
   getImageVariationHandleId,
   getStudioPortMetadata,
+  type GraphEdgeLike,
   getTargetHandleConnectionLimit,
   getVideoGeneratorBackendModel,
   getVideoGeneratorImageReferenceHandle,
@@ -108,7 +109,7 @@ describe('node type enum + schema', () => {
     ]) {
       expect(STUDIO_NODE_TYPES).toContain(type);
     }
-    expect(STUDIO_NODE_TYPES).toHaveLength(31);
+    expect(STUDIO_NODE_TYPES).toHaveLength(33);
   });
 
   it('rejects an unknown node type', () => {
@@ -1664,5 +1665,79 @@ describe('fastCut', () => {
     expect(data).toEqual({ bars: 8, transients: ['flash'] });
     expect(changes).toHaveLength(2);
     expect(coerceNodeConfig('fastCut', { pacing: 'stutter', rung: 0.8 }).changes).toEqual([]);
+  });
+});
+
+describe('direction and sequence (plan 079)', () => {
+  const ASSET = '11111111-1111-4111-8111-111111111111';
+  const direction = { id: 'dir', type: 'direction', data: createNodeData('direction').data };
+  const sequence = { id: 'seq', type: 'sequence', data: createNodeData('sequence').data };
+  const veo = { id: 'gen', type: 'videoGen', data: { model: 'veo-3.1-fast' } };
+  const nodes = [direction, sequence, veo];
+  const check = (
+    source: string,
+    sourceHandle: string,
+    target: string,
+    targetHandle: string,
+    edges: GraphEdgeLike[] = [],
+  ) => validateConnection({ source, sourceHandle, target, targetHandle }, edges, nodes);
+
+  it('handles: direction emits shots + direction, sequence takes direction-in + clips-in', () => {
+    expect(getAllowedSourceHandles(direction)).toEqual(['shots', 'direction']);
+    expect(getAllowedTargetHandles(direction)).toEqual([]);
+    expect(getAllowedTargetHandles(sequence)).toEqual(['direction-in', 'clips-in']);
+    expect(getAllowedSourceHandles(sequence)).toEqual(['video']);
+  });
+
+  it('shots is a text collection a generator prompt takes', () => {
+    expect(check('dir', 'shots', 'gen', 'prompt').valid).toBe(true);
+    expect(check('dir', 'shots', 'seq', 'clips-in').valid).toBe(false);
+  });
+
+  it('the sequence itself wires only into direction-in, once', () => {
+    expect(check('dir', 'direction', 'seq', 'direction-in').valid).toBe(true);
+    expect(check('dir', 'direction', 'gen', 'prompt').valid).toBe(false);
+    expect(check('dir', 'shots', 'seq', 'direction-in').valid).toBe(false);
+    const wired = [{ source: 'dir', sourceHandle: 'direction', target: 'seq', targetHandle: 'direction-in' }];
+    const second = { id: 'dir2', type: 'direction', data: direction.data };
+    expect(
+      validateConnection(
+        { source: 'dir2', sourceHandle: 'direction', target: 'seq', targetHandle: 'direction-in' },
+        wired,
+        [...nodes, second],
+      ).valid,
+    ).toBe(false);
+  });
+
+  it('clips-in takes generated video', () => {
+    expect(check('gen', 'video', 'seq', 'clips-in').valid).toBe(true);
+  });
+
+  it('port metadata: direction data type, direction-in required', () => {
+    const inputs = getStudioPortMetadata(sequence, 'input');
+    expect(inputs.map((port) => [port.id, port.dataType, port.required, port.maxConnections])).toEqual([
+      ['direction-in', 'direction', true, 1],
+      ['clips-in', 'video', false, 60],
+    ]);
+    const outputs = getStudioPortMetadata(direction, 'output');
+    expect(outputs.map((port) => [port.id, port.dataType])).toEqual([
+      ['shots', 'text'],
+      ['direction', 'direction'],
+    ]);
+  });
+
+  it('a new direction is born valid; an invalid sequence is refused whole, named by shot', () => {
+    expect(Array.isArray(direction.data.sequence)).toBe(true);
+    const coerced = coerceNodeConfig('direction', {
+      sequence: [
+        { id: 'a', durationSec: 1, prompt: 'x', assetId: ASSET },
+        { id: 'a', durationSec: 1, prompt: 'y' },
+      ],
+    });
+    expect('sequence' in coerced.data).toBe(false);
+    expect(coerced.changes[0]).toContain('shot "a" · assetId');
+    const ok = coerceNodeConfig('direction', { sequence: [{ id: 'b', durationSec: 2, assetId: ASSET }] });
+    expect(ok.changes).toEqual([]);
+    expect(ok.data.sequence).toEqual([{ id: 'b', durationSec: 2, assetId: ASSET }]);
   });
 });

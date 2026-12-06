@@ -80,6 +80,8 @@ export const STUDIO_CANVAS_NODE_TYPES = [
   'unsplashSearch',
   'instagramPull',
   'pipeline',
+  'direction',
+  'sequence',
 ] as const satisfies readonly StudioNodeType[];
 
 export type StudioCanvasNodeType = (typeof STUDIO_CANVAS_NODE_TYPES)[number];

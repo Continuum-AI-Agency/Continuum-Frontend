@@ -2666,5 +2666,20 @@
   "pipelinePortMarkInput": "Marcar {name} como entrada",
   "pipelinePortMarkNodeInput": "Marcar este nodo como entrada",
   "pipelinePortMarkOutput": "Marcar como salida",
-  "pipelinePortRename": "Renombrar puertos…"
+  "pipelinePortRename": "Renombrar puertos…",
+  "directionNodeTitle": "Dirección",
+  "directionLibraryClip": "Clip de la biblioteca",
+  "directionTotal": "{count, plural, one {# toma} other {# tomas}} · {seconds}",
+  "directionEditJson": "Editar JSON",
+  "directionEditorLabel": "Secuencia de la dirección en JSON",
+  "directionSave": "Guardar secuencia",
+  "directionCancel": "Descartar",
+  "directionValid": "Válida",
+  "directionChangedUnderneath": "La secuencia cambió mientras editabas. Guardar reemplaza ese cambio con tu texto.",
+  "directionLoadLatest": "Cargar la versión nueva",
+  "directionStoredInvalid": "La secuencia guardada no es válida. Abre Editar JSON para corregirla.",
+  "sequenceNodeTitle": "Secuencia",
+  "sequenceNoDirection": "Conecta una Dirección para definir el corte.",
+  "sequenceShotGenerated": "Se genera al ejecutar",
+  "sequenceShotPending": "Aún sin cortar"
 }

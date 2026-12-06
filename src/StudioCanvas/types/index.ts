@@ -21,6 +21,7 @@ import type {
   ElementUseIntent,
   ImageGeneratorModel,
   ImageSize,
+  SequenceRunData,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -51,6 +52,7 @@ export type {
   EdgeChange,
   ImageGeneratorModel,
   ImageSize,
+  SequenceRunData,
   Node,
   NodeChange,
   OnConnect,
@@ -789,6 +791,23 @@ export interface BatchNodeData extends BaseNodeData {
   splitSeparator?: string;
 }
 
+/** The cut as editable JSON: an ordered list of shots, each with its exact duration (plan 079).
+ *  `sequence` is whatever was stored; the node validates it with the contracts schema. */
+export interface DirectionNodeData extends BaseNodeData {
+  sequence: unknown;
+}
+
+/** Splices the clips of its wired direction, in direction order. The run writes
+ *  `resolvedShots` (storage coordinates); the re-sign pass fills `resolvedShotUrls`. */
+export interface SequenceNodeData extends BaseNodeData, Partial<SequenceRunData> {
+  /** Signed clip URL per shot id. Runtime only: expires, stripped on save. */
+  resolvedShotUrls?: Record<string, string>;
+  generatedVideo?: string | Blob;
+  generatedVideoUrl?: string;
+  generatedVideoStoragePath?: string;
+  generatedVideoBucket?: string;
+}
+
 /** Identity pass-through. The fan-out is many edges off one output, not many handles. */
 export interface RouterNodeData extends BaseNodeData {
   /** Stamped from contracts' `routerLockedType` on first connect; pins the modality. */
@@ -931,6 +950,8 @@ export type StudioNodeData =
   | StringNodeData
   | ActionNodeData
   | BatchNodeData
+  | DirectionNodeData
+  | SequenceNodeData
   | RouterNodeData
   | ExportNodeData
   | ElementNodeData

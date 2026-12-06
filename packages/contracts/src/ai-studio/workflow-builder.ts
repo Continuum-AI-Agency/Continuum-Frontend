@@ -5,6 +5,7 @@ import { simplifyAspectRatio, snapNodeDimensionsToAspectRatio } from './node-siz
 import {
   PIPELINE_PORT_MARKS_KEY,
   type PipelinePortKind,
+  pipelinePlaceholderPortKind,
   type PipelinePortMark,
   pipelinePortMarkSchema,
   pipelinePortMarksSchema,
@@ -13,6 +14,7 @@ import {
 import {
   batchLockedType,
   coerceNodeConfig,
+  directionLengthProblems,
   createNodeDataChecked,
   type GraphEdgeLike,
   type GraphNodeLike,
@@ -105,6 +107,7 @@ function inferDataType(sourceHandle?: string | null): string {
     case 'video':
     case 'audio':
     case 'document':
+    case 'direction':
       return sourceHandle;
     default:
       return 'text';
@@ -160,7 +163,6 @@ export function resolveConnection(
   if (sourceHandles.length === 0) {
     return { ok: false, reason: `node ${sourceNode.id} (${sourceNode.type}) produces no output` };
   }
-  const sourceHandle = sourceHandles[0];
   const candidates = candidatesForRole(getAllowedTargetHandles(targetNode), opts.roleHint);
   const edges = opts.edges ?? [];
   // The pair alone was enough while every rule read only the two endpoints. A batch's
@@ -168,13 +170,17 @@ export function resolveConnection(
   // caller that has the whole graph passes it; callers that do not are unchanged.
   const nodes = opts.nodes ?? [sourceNode, targetNode];
 
-  for (const targetHandle of candidates) {
-    const valid = isValidConnection(
-      { source: sourceNode.id, sourceHandle, target: targetNode.id, targetHandle },
-      edges,
-      nodes,
-    );
-    if (valid) return { ok: true, sourceHandle, targetHandle };
+  // The first output wins; a later one is tried only when it cannot land — a direction's
+  // `shots` feeds a prompt, its `direction` feeds a sequence, and the target decides which.
+  for (const sourceHandle of sourceHandles) {
+    for (const targetHandle of candidates) {
+      const valid = isValidConnection(
+        { source: sourceNode.id, sourceHandle, target: targetNode.id, targetHandle },
+        edges,
+        nodes,
+      );
+      if (valid) return { ok: true, sourceHandle, targetHandle };
+    }
   }
 
   // A full handle is a limit, not a wrong pair: name the cap so the caller drops an input.
@@ -422,8 +428,11 @@ export function buildWorkflowGraph(
     }
     nodes.push(made.node);
     // A build is all-or-nothing under `failOnError`, so a coerced config is reported
-    // here rather than aborting the whole fragment over one dropped key.
-    warnings.push(...made.changes);
+    // here rather than aborting the whole fragment over one dropped key. A direction's sequence
+    // is the exception: it is refused whole, never coerced, so building on without it would
+    // write a different cut than the one asked for.
+    if (spec.type === 'direction') errors.push(...made.changes);
+    else warnings.push(...made.changes);
   }
 
   const edges: WorkflowEdge[] = [];
@@ -447,6 +456,7 @@ export function buildWorkflowGraph(
   for (const node of nodes) {
     if (nodeIsMissingPrompt(node, edges)) warnings.push(missingPromptMessage(node));
   }
+  errors.push(...directionLengthProblems(nodes, edges).map((problem) => problem.reason));
 
   const graph: WorkflowGraph = { nodes: autoLayout(stampDerivedLocks(nodes, edges), edges), edges };
   if (opts.metadata) graph.metadata = opts.metadata;
@@ -603,13 +613,6 @@ export interface ApplyResult {
 // The wire shape is flat and snake_case for a model; what lands on the node is the
 // camelCase `PipelinePortMark` the canvas and the drafter read (pipeline-draft.ts).
 
-/** A placeholder stands in for the value while drafting: the node itself is the input. */
-const PLACEHOLDER_PORT_KIND: Record<string, PipelinePortKind> = {
-  string: 'text',
-  image: 'image',
-  element: 'element',
-};
-
 const portKindFits = (kind: PipelinePortKind, dataType: string): boolean =>
   dataType === kind ||
   (kind === 'element' && dataType === 'image') ||
@@ -646,7 +649,8 @@ export function markPipelinePort(node: WorkflowNode, spec: PipelinePortSpec): Ma
       return refuse('this node produces nothing to return.');
     mark = { direction: 'output', id: spec.port_id, label: spec.label };
   } else {
-    if (!spec.kind) return refuse('an input needs kind (text, image, video, audio or element).');
+    if (!spec.kind)
+      return refuse('an input needs kind (text, image, video, audio, element or direction).');
     if (spec.kind === 'element' && !spec.element_categories?.length) {
       return refuse(
         'an element input needs element_categories, e.g. ["product"] or ["character"].',
@@ -658,7 +662,7 @@ export function markPipelinePort(node: WorkflowNode, spec: PipelinePortSpec): Ma
     const handles = getAllowedTargetHandles(node);
     const listed = handles.length ? handles.join(', ') : 'none';
     if (spec.handle_id === undefined) {
-      const own = PLACEHOLDER_PORT_KIND[node.type];
+      const own = pipelinePlaceholderPortKind(node.type);
       if (!own) {
         return refuse(
           `needs handle_id — this is not a placeholder node. Its input handles: ${listed}.`,
@@ -1173,6 +1177,21 @@ export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResu
         reason: errors.slice(refusedBefore).join('; '),
       });
     }
+  }
+
+  // The length rule reads the whole graph (a model change on the generator, a longer shot on the
+  // direction, a new wire), so it is judged once on the result. Only what these ops introduced
+  // refuses: a canvas that already broke it stays editable.
+  const standing = new Set(
+    directionLengthProblems(graph.nodes, graph.edges).map((problem) => problem.reason),
+  );
+  const introduced = directionLengthProblems(nodes, edges).filter(
+    (problem) => !standing.has(problem.reason),
+  );
+  if (introduced.length > 0) {
+    const reasons = introduced.map((problem) => problem.reason);
+    errors.push(...reasons);
+    failedOps.push({ index: ops.length - 1, op: 'direction length rule', reason: reasons.join('; ') });
   }
 
   const graphOut: WorkflowGraph = {

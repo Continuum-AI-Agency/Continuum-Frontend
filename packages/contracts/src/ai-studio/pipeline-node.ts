@@ -21,7 +21,7 @@ export const pipelineInputHandle = (portId: string): string =>
 export const pipelineOutputHandle = (portId: string): string =>
   `${PIPELINE_OUTPUT_HANDLE_PREFIX}${portId}`;
 
-/** The same six values as `studioPortDataTypeSchema` (workflow-graph), which this cannot import. */
+/** The same values as `studioPortDataTypeSchema` (workflow-graph), which this cannot import. */
 export const pipelineNodePortKindSchema = z.enum([
   'text',
   'image',
@@ -29,6 +29,7 @@ export const pipelineNodePortKindSchema = z.enum([
   'audio',
   'document',
   'media',
+  'direction',
 ]);
 export type PipelineNodePortKind = z.infer<typeof pipelineNodePortKindSchema>;
 

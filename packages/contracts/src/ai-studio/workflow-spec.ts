@@ -14,6 +14,7 @@ const PORT_KINDS = [
   'video',
   'audio',
   'element',
+  'direction',
 ] as const satisfies readonly PipelinePortKind[];
 
 export const pipelinePortSpecSchema = z

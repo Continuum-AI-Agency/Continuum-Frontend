@@ -10,6 +10,19 @@ import { actionDef, actionInputPort, actionOutputModality, isActionId } from './
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
 import {
+  DEFAULT_DIRECTION_SEQUENCE,
+  DIRECTION_MAX_SHOTS,
+  DIRECTION_OUTPUT_HANDLE,
+  DIRECTION_SEQUENCE_KEY,
+  DIRECTION_SHOTS_OUTPUT_HANDLE,
+  directionShotRenderSeconds,
+  generatedShots,
+  parseDirectionSequence,
+  SEQUENCE_CLIPS_INPUT_HANDLE,
+  SEQUENCE_DIRECTION_INPUT_HANDLE,
+  SEQUENCE_VIDEO_OUTPUT_HANDLE,
+} from './direction';
+import {
   coerceImageSize,
   DEFAULT_IMAGE_GENERATOR_MODEL,
   DEFAULT_IMAGE_SIZE,
@@ -84,6 +97,9 @@ export const STUDIO_NODE_TYPES = [
   'instagramPull',
   // A published pipeline, pinned to a revision, as one collapsed box (pipeline-node.ts).
   'pipeline',
+  // Direction: the cut as an editable JSON sequence, and the node that makes it (direction.ts).
+  'direction',
+  'sequence',
 ] as const;
 
 export type StudioNodeType = (typeof STUDIO_NODE_TYPES)[number];
@@ -141,6 +157,8 @@ export const studioPortDataTypeSchema = z.enum([
   'audio',
   'document',
   'media',
+  // A direction's sequence: wires only from a direction into a sequence (or a pipeline port).
+  'direction',
 ]);
 export type StudioPortDataType = z.infer<typeof studioPortDataTypeSchema>;
 
@@ -340,6 +358,18 @@ export function videoModelOptionGroups(): readonly VideoModelOptionGroup[] {
  */
 export const VIDEO_GENERATOR_DURATIONS = [4, 6, 8] as const;
 export type VideoGeneratorDurationSeconds = (typeof VIDEO_GENERATOR_DURATIONS)[number];
+
+/**
+ * Omni's clip lengths on a server run. Omni 1.2 renders up to 15 s in one generation and
+ * reaches 30 s by extending its own take (3–10 s a turn, 30 s in all), so 30 s is one
+ * generation followed by extend turns (ai.google.dev/gemini-api/docs/omni).
+ */
+export const OMNI_VIDEO_DURATIONS = [4, 6, 8, 15, 30] as const;
+
+/** The clip lengths a model renders: Veo's 4/6/8 ladder, or Omni's longer one. */
+export const getVideoGeneratorDurations = (model: VideoGeneratorModel): readonly number[] =>
+  model === 'gemini-omni-flash' ? OMNI_VIDEO_DURATIONS : VIDEO_GENERATOR_DURATIONS;
+
 export const DEFAULT_VIDEO_GENERATOR_DURATION: VideoGeneratorDurationSeconds = 8;
 export const VIDEO_GENERATOR_DURATION_NOTE =
   'Veo renders 4, 6 or 8 seconds only. 1080p and above render at 8 seconds, and so does any render carrying a reference image or a first/last frame.';
@@ -503,6 +533,7 @@ const VIDEO_OUTPUT_NODE_TYPES = new Set([
   'extendVideo',
   'timelineEditor',
   'fastCut',
+  'sequence',
 ]);
 
 /** Can this node's output be applied as the post's image creative? */
@@ -705,6 +736,7 @@ const isVideoProducingSource = (node: GraphNodeLike, sourceHandle?: string | nul
   node.type === 'extendVideo' ||
   node.type === 'timelineEditor' ||
   node.type === 'fastCut' ||
+  node.type === 'sequence' ||
   node.type === 'hyperframesAgent' ||
   node.type === 'omniGen' ||
   isVideoGeneratorNodeType(node.type) ||
@@ -723,6 +755,10 @@ const isTextProducingSource = (node: GraphNodeLike, sourceHandle?: string | null
   node.type === 'videoDecode' ||
   sourceModality(node, sourceHandle) === 'text';
 
+/** A direction's `direction` output: the sequence itself, which only a sequence (or a pipeline port) takes. */
+const carriesDirection = (node: GraphNodeLike, sourceHandle?: string | null): boolean =>
+  node.type === 'direction' && sourceHandle === DIRECTION_OUTPUT_HANDLE;
+
 /** What a pipeline input port of this kind takes: its own modality; `media` takes a still or a clip. */
 const pipelinePortAccepts = (
   kind: StudioPortDataType,
@@ -733,6 +769,7 @@ const pipelinePortAccepts = (
   if (kind === 'image') return isImageProducingSource(source, sourceHandle);
   if (kind === 'video') return isVideoProducingSource(source, sourceHandle);
   if (kind === 'audio' || kind === 'document') return source.type === kind;
+  if (kind === 'direction') return carriesDirection(source, sourceHandle);
   return isImageProducingSource(source, sourceHandle) || isVideoProducingSource(source, sourceHandle);
 };
 
@@ -933,6 +970,11 @@ function sourceModality(
       return 'image';
     case 'pipeline':
       return pipelineOutputModality(node.data, sourceHandle);
+    case 'direction':
+      // `shots` is a text collection (one prompt per generated shot); `direction` is no modality.
+      return sourceHandle === DIRECTION_OUTPUT_HANDLE ? undefined : 'text';
+    case 'sequence':
+      return 'video';
     case 'designRef':
       // Two outputs, two modalities. With no handle named there is nothing to tell them
       // apart, so we refuse rather than guess — guessing 'image' is how a token summary
@@ -1195,6 +1237,10 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
       return ['video'];
     case 'fastCut':
       return [FAST_CUT_VIDEO_OUTPUT_HANDLE];
+    case 'direction':
+      return [DIRECTION_SHOTS_OUTPUT_HANDLE, DIRECTION_OUTPUT_HANDLE];
+    case 'sequence':
+      return [SEQUENCE_VIDEO_OUTPUT_HANDLE];
     case 'omniGen':
       return ['video'];
     case 'apiRender': {
@@ -1258,6 +1304,8 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
       return [TIMELINE_MEDIA_INPUT_HANDLE];
     case 'fastCut':
       return [FAST_CUT_MEDIA_INPUT_HANDLE, FAST_CUT_AUDIO_INPUT_HANDLE];
+    case 'sequence':
+      return [SEQUENCE_DIRECTION_INPUT_HANDLE, SEQUENCE_CLIPS_INPUT_HANDLE];
     case 'hyperframesAgent':
       return [HYPERFRAMES_PROMPT_INPUT_HANDLE, ...HYPERFRAMES_MEDIA_INPUT_HANDLES];
     case 'plannerDraft':
@@ -1295,6 +1343,7 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
     case 'element':
     case 'designRef':
     case 'note':
+    case 'direction':
     case 'image':
     case 'video':
     case 'audio':
@@ -1331,6 +1380,10 @@ export function getTargetHandleConnectionLimit(
     return TIMELINE_MEDIA_POOL_LIMIT;
   if (node.type === 'fastCut' && targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE)
     return FAST_CUT_MEDIA_POOL_LIMIT;
+  // One direction per cut; one clip per shot at most.
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 1;
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE)
+    return DIRECTION_MAX_SHOTS;
   // One bed: the cuts sit on its grid.
   if (node.type === 'fastCut' && targetHandle === FAST_CUT_AUDIO_INPUT_HANDLE) return 1;
   if (node.type === 'hyperframesAgent' && targetHandle === HYPERFRAMES_PROMPT_INPUT_HANDLE)
@@ -1418,6 +1471,13 @@ function isConnectionCompatible(
   // A batch or router that has not been stamped yet still knows what it carries if something
   // is wired into it. Resolved once, here, so every predicate below sees the same lock.
   const sourceNode = withResolvedSourceLock(rawSource, edges, nodes);
+  // The sequence itself is not text, media or a prompt: it goes into a sequence or a pipeline port.
+  if (
+    carriesDirection(sourceNode, sourceHandle) &&
+    targetNode.type !== 'sequence' &&
+    targetNode.type !== 'pipeline'
+  )
+    return false;
 
   if (
     isTextProducingSource(sourceNode, sourceHandle) &&
@@ -1461,6 +1521,14 @@ function isConnectionCompatible(
     } else if (targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE) {
       const kind = timelineMediaKind(sourceNode, sourceHandle);
       if (kind !== 'video' && kind !== 'image') return false;
+    } else {
+      return false;
+    }
+  } else if (targetNode.type === 'sequence') {
+    if (targetHandle === SEQUENCE_DIRECTION_INPUT_HANDLE) {
+      if (!carriesDirection(sourceNode, sourceHandle)) return false;
+    } else if (targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE) {
+      if (!isVideoProducingSource(sourceNode, sourceHandle)) return false;
     } else {
       return false;
     }
@@ -1657,6 +1725,11 @@ const portName = (handle: string): string =>
 // falling through to 'text'.
 const portDataType = (handle: string, node?: GraphNodeLike): StudioPortDataType => {
   if (node) {
+    if (node.type === 'direction' && handle === DIRECTION_OUTPUT_HANDLE) return 'direction';
+    if (node.type === 'sequence') {
+      if (handle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 'direction';
+      if (handle === SEQUENCE_CLIPS_INPUT_HANDLE) return 'video';
+    }
     const emitted = sourceModality(node, handle);
     if (emitted) return emitted;
     if (node.type === 'action') {
@@ -1695,6 +1768,8 @@ const isRequiredInputPort = (node: GraphNodeLike, handle: string): boolean => {
   if (node.type === 'batch') return handle === BATCH_ITEMS_INPUT_HANDLE;
   if (node.type === 'export') return handle === EXPORT_MEDIA_INPUT_HANDLE;
   if (node.type === 'layerEditor') return handle === LAYER_EDITOR_IMAGE_INPUT_HANDLE;
+  // A cut needs its direction; clips are optional when every shot is a Library clip.
+  if (node.type === 'sequence') return handle === SEQUENCE_DIRECTION_INPUT_HANDLE;
   if (node.type === 'pipeline') return pipelineNodePort(node.data, handle, 'input')?.required ?? false;
   return false;
 };
@@ -2279,6 +2354,13 @@ function baseNodeData(type: StudioNodeType): NodeCreationResult {
         data: { handle: '', count: SOURCE_NODE_DEFAULT_COUNT },
         style: { width: 280, height: 260 },
       };
+    case 'direction':
+      return {
+        data: { [DIRECTION_SEQUENCE_KEY]: DEFAULT_DIRECTION_SEQUENCE.map((shot) => ({ ...shot })) },
+        style: { width: 420, height: 220 },
+      };
+    case 'sequence':
+      return { data: {}, style: { width: 320, height: 260 } };
     case 'pipeline':
       // Born unpinned: the palette's Templates section is what places a pipeline, with the
       // revision and ports of the row it was picked from. An unpinned one has no handles.
@@ -2532,6 +2614,21 @@ function coerceFastCutConfig(patch: Record<string, unknown>): NodeConfigCoercion
   return { data: next, changes };
 }
 
+/**
+ * A sequence that fails the contract is refused whole, every problem named by shot and field:
+ * half a cut is not a cut, and keeping the node's previous sequence is what "nothing written" means.
+ */
+function coerceDirectionConfig(patch: Record<string, unknown>): NodeConfigCoercion {
+  if (!(DIRECTION_SEQUENCE_KEY in patch)) return { data: patch, changes: [] };
+  const parsed = parseDirectionSequence(patch[DIRECTION_SEQUENCE_KEY]);
+  if (parsed.ok) return { data: { ...patch, [DIRECTION_SEQUENCE_KEY]: parsed.sequence }, changes: [] };
+  const { [DIRECTION_SEQUENCE_KEY]: _refused, ...rest } = patch;
+  return {
+    data: rest,
+    changes: parsed.problems.map((problem) => `direction sequence refused — ${problem}`),
+  };
+}
+
 export function coerceNodeConfig(
   type: StudioNodeType,
   patch: Record<string, unknown>,
@@ -2540,6 +2637,7 @@ export function coerceNodeConfig(
   if (isVideoGeneratorNodeType(type)) return coerceVideoGeneratorConfig(type, patch, current);
   if (type === 'action') return coerceActionConfig(patch, current);
   if (type === 'fastCut') return coerceFastCutConfig(patch);
+  if (type === 'direction') return coerceDirectionConfig(patch);
   if (type !== 'nanoGen') return { data: patch, changes: [] };
 
   const changes: string[] = [];
@@ -2610,4 +2708,72 @@ export function nodeStyleFor(
   const aspectRatio = typeof data.aspectRatio === 'string' ? data.aspectRatio : '16:9';
   const { width, height } = generatorNodeStyle(aspectRatio, bounds);
   return { width, height };
+}
+
+// ---------------------------------------------------------------------------
+// Direction: the shot-vs-model length rule (plan 079)
+// ---------------------------------------------------------------------------
+
+export interface DirectionLengthProblem {
+  /** The generator fanned out over the direction's shots. */
+  readonly nodeId: string;
+  readonly directionId: string;
+  /** The shot that cannot be rendered; absent when the direction has no generated shot at all. */
+  readonly shotId?: string;
+  /** Quoted to the caller as it stands. */
+  readonly reason: string;
+}
+
+/** The lengths a node renders at, or undefined for a node with no length ladder. */
+const renderLadderOf = (node: GraphNodeLike): readonly number[] | undefined => {
+  if (isVideoGeneratorNodeType(node.type))
+    return getVideoGeneratorDurations(resolveVideoGeneratorModel(node));
+  if (node.type === 'omniGen') return OMNI_VIDEO_DURATIONS;
+  return undefined;
+};
+
+/**
+ * Every generator wired to a direction's `shots` that cannot make its clips: a direction with no
+ * generated shot gives it nothing to generate, and a shot longer than the model's longest render
+ * cannot be covered (each shot renders at the shortest length that covers it, then is trimmed).
+ * The same rule at write time (workflow-builder), in pipeline_check and in the run plan.
+ */
+export function directionLengthProblems(
+  nodes: readonly GraphNodeLike[],
+  edges: readonly GraphEdgeLike[],
+): DirectionLengthProblem[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const problems: DirectionLengthProblem[] = [];
+  for (const edge of edges) {
+    const direction = byId.get(edge.source);
+    const target = byId.get(edge.target);
+    if (direction?.type !== 'direction' || !target) continue;
+    if ((edge.sourceHandle ?? DIRECTION_SHOTS_OUTPUT_HANDLE) !== DIRECTION_SHOTS_OUTPUT_HANDLE)
+      continue;
+    const parsed = parseDirectionSequence(direction.data?.[DIRECTION_SEQUENCE_KEY]);
+    if (!parsed.ok) continue;
+    const shots = generatedShots(parsed.sequence);
+    const named = `${target.type} "${target.id}"`;
+    if (shots.length === 0) {
+      problems.push({
+        nodeId: target.id,
+        directionId: direction.id,
+        reason: `${named} takes its prompts from direction "${direction.id}", which has no generated shot (every shot cuts a Library clip), so it has nothing to generate.`,
+      });
+      continue;
+    }
+    const ladder = renderLadderOf(target);
+    if (!ladder) continue;
+    const longest = Math.max(...ladder);
+    for (const shot of shots) {
+      if (directionShotRenderSeconds(shot.durationSec, ladder) !== undefined) continue;
+      problems.push({
+        nodeId: target.id,
+        directionId: direction.id,
+        shotId: shot.id,
+        reason: `shot "${shot.id}" of direction "${direction.id}" runs ${shot.durationSec} s, but ${named} renders at most ${longest} s. Shorten the shot or generate it on a model that renders longer (Omni reaches 30 s).`,
+      });
+    }
+  }
+  return problems;
 }

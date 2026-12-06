@@ -50,6 +50,8 @@ function inputValueSchema(
     const selected = z.string().uuid(t('choose_an_element_a5f12fb6'));
     return input.required ? selected : z.union([selected, z.literal('')]);
   }
+  // The sequence JSON; empty runs the published cut. The server refuses a bad one by shot.
+  if (input.kind === 'direction') return z.string();
   let text = z.string();
   const minimum = input.required ? Math.max(1, input.min_length ?? 0) : (input.min_length ?? 0);
   if (minimum > 0) text = text.min(minimum, t('validationInputTooShort', { label: input.label }));
@@ -317,6 +319,15 @@ function PipelineReceipt({
   );
 }
 
+/** Unparseable text goes as-is, so the server's refusal names what is wrong with it. */
+function parsedJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
 function invocationInputs(
   capability: PipelineCapabilityV2,
   values: FormValues,
@@ -330,6 +341,8 @@ function invocationInputs(
       resolved[input.input_id] = { kind: 'element', element_id: value };
     } else if (input.kind === 'text' && typeof value === 'string' && value.trim()) {
       resolved[input.input_id] = { kind: 'text', value: value.trim() };
+    } else if (input.kind === 'direction' && typeof value === 'string' && value.trim()) {
+      resolved[input.input_id] = { kind: 'direction', sequence: parsedJson(value) };
     }
   }
   return resolved;
@@ -423,10 +436,11 @@ export function PipelineInvocationForm({
                 {input.description ? (
                   <p className="text-xs text-muted-foreground">{input.description}</p>
                 ) : null}
-                {input.kind === 'text' ? (
+                {input.kind === 'text' || input.kind === 'direction' ? (
                   <Textarea
                     id={`pipeline-input-${input.input_id}`}
-                    rows={3}
+                    rows={input.kind === 'direction' ? 8 : 3}
+                    className={input.kind === 'direction' ? 'font-mono text-xs' : undefined}
                     value={String(field.value)}
                     onChange={field.onChange}
                   />

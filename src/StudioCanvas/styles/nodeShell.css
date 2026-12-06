@@ -11,6 +11,8 @@
   --edge-media: var(--edge-image);
   /* A brand Element: arrives as an image, but a caller picks it, so it reads apart. */
   --edge-element: oklch(0.68 0.13 40);
+  /* A Direction's cut (plan 079): the sequence itself, wired only into a Sequence. */
+  --edge-direction: oklch(0.68 0.11 195);
 }
 
 /* ── Typed handles ─────────────────────────────────────────────────────────────────── */
@@ -111,6 +113,9 @@
 }
 :is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="element"] {
   --port-color: var(--edge-element, oklch(0.68 0.13 40));
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="direction"] {
+  --port-color: var(--edge-direction);
 }
 
 /* At its handle: just outside the node, level with the handle. */
@@ -289,4 +294,18 @@
     animation: none;
     opacity: 0.35;
   }
+}
+
+/* ── Direction strip ───────────────────────────────────────────────────────────────── */
+/*
+ * One block per shot, as wide as its share of the cut. A generated shot carries the video
+ * hue it will become; a Library shot sits on the neutral surface of footage that exists.
+ */
+
+.direction-shot {
+  background: var(--muted);
+}
+
+.direction-shot[data-source="prompt"] {
+  background: color-mix(in srgb, var(--edge-video) 16%, var(--card));
 }
