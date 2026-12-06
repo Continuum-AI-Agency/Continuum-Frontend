@@ -164,6 +164,26 @@ export const STUDIO_NODE_REGISTRY = {
     runnable: false,
     producesMedia: false,
   },
+  unsplashSearch: {
+    label: 'Unsplash Search',
+    description: 'Fresh Unsplash photos for a query on every run, credited and saved to the Library',
+    category: 'image',
+    provider: 'continuum',
+    purpose:
+      'a re-runnable Unsplash source — `data.query` and `data.count` (1–24). Every run searches again and emits the photos as a collection on `image`, hotlinked with their photographer credit (never stored: Unsplash requires its urls be used as returned), so generators wired to it run once per photo',
+    runnable: true,
+    producesMedia: true,
+  },
+  instagramPull: {
+    label: 'Instagram Pull',
+    description: "An account's latest posts on every run, saved to the Library",
+    category: 'image',
+    provider: 'continuum',
+    purpose:
+      "a re-runnable Instagram source — `data.handle` (empty = the brand's own connected account; otherwise a public business or creator account) and `data.count` (1–24). Every run reads the latest posts, saves each cover to the Library, and emits them as a collection on `image`",
+    runnable: true,
+    producesMedia: true,
+  },
   layerEditor: {
     label: 'Layer Editor',
     description: 'Stack, place and blend stills into one composed image',
@@ -395,6 +415,17 @@ export const STUDIO_NODE_REGISTRY = {
     runnable: false,
     producesMedia: false,
     sink: 'paid',
+  },
+  pipeline: {
+    label: 'Pipeline',
+    description: 'A published pipeline as one box — pinned to a revision, run on the server',
+    category: 'action',
+    provider: 'continuum',
+    purpose:
+      'a published pipeline pinned to one revision, shown collapsed. Its handles are the revision\'s declared ports (`in:<port>` / `out:<port>`); a run executes the whole pinned pipeline on the server and files each output port\'s result. Placed from the Templates section with its pin; never created empty',
+    runnable: true,
+    // The pipeline's own generators register what they make; the box files those refs.
+    producesMedia: false,
   },
   apiRender: {
     label: 'Forge Render',

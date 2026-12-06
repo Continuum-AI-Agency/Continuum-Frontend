@@ -102,10 +102,13 @@ describe('node type enum + schema', () => {
       'element',
       'designRef',
       'fastCut',
+      'unsplashSearch',
+      'instagramPull',
+      'pipeline',
     ]) {
       expect(STUDIO_NODE_TYPES).toContain(type);
     }
-    expect(STUDIO_NODE_TYPES).toHaveLength(28);
+    expect(STUDIO_NODE_TYPES).toHaveLength(31);
   });
 
   it('rejects an unknown node type', () => {
@@ -1342,7 +1345,7 @@ describe('Canvas V3 handles', () => {
       getTargetHandleConnectionLimit(node('a', 'action', { actionId: 'video.stitch' }), 'in', []),
     ).toBe(20);
     expect(getTargetHandleConnectionLimit(node('r', 'router'), 'in', [])).toBe(1);
-    expect(getTargetHandleConnectionLimit(node('b', 'batch'), 'items', [])).toBe(100);
+    expect(getTargetHandleConnectionLimit(node('b', 'batch'), 'items', [])).toBe(500);
   });
 
   it('reports the modality a data-driven port actually carries', () => {

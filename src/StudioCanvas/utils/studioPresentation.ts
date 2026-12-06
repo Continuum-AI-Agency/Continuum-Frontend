@@ -301,6 +301,15 @@ export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMe
   'One section of the brand design system, as a live reference':
     'one_section_of_the_brand_design_sys_a560dec3',
   'Layer Editor': 'layer_editor_328aef07',
+  'Unsplash Search': 'unsplash_search_de8993f2',
+  'Fresh Unsplash photos for a query on every run, credited and saved to the Library':
+    'fresh_unsplash_photos_for_a_query_o_00b6e66b',
+  'Instagram Pull': 'instagram_pull_46353622',
+  "An account's latest posts on every run, saved to the Library":
+    'an_account_s_latest_posts_on_every__f8d19913',
+  Pipeline: 'pipeline_37e1c775',
+  'A published pipeline as one box — pinned to a revision, run on the server':
+    'a_published_pipeline_as_one_box_pin_165b63ac',
   'Stack, place and blend stills into one composed image':
     'stack_place_and_blend_stills_into_o_9a2bda51',
   Video: 'video_d534be82',

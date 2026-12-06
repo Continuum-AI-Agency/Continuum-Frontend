@@ -100,7 +100,10 @@ export const createNodeConfig = (
     type === 'element' ||
     type === 'designRef' ||
     type === 'batch' ||
-    type === 'layerEditor'
+    type === 'layerEditor' ||
+    type === 'unsplashSearch' ||
+    type === 'instagramPull' ||
+    type === 'pipeline'
   ) {
     return createNodeData(type);
   }

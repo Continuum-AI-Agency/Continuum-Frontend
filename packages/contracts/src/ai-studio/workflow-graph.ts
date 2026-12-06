@@ -25,6 +25,17 @@ import {
   VIDEO_GENERATOR_NODE_BOUNDS,
 } from './node-sizing';
 import { OMNI_GEN_BACKEND_MODEL } from './omni-gen';
+import {
+  pipelineInputHandle,
+  pipelineNodePort,
+  pipelineOutputHandle,
+  pipelineOutputModality,
+  readPipelineNodeData,
+} from './pipeline-node';
+import {
+  SOURCE_NODE_DEFAULT_COUNT,
+  SOURCE_NODE_IMAGE_OUTPUT_HANDLE,
+} from './source-nodes';
 
 // Canonical AI Studio canvas graph rules — node-type vocabulary, handle
 // compatibility, connection limits, and media↔handle compatibility. Ported from
@@ -68,6 +79,11 @@ export const STUDIO_NODE_TYPES = [
   'designRef',
   // A beat-cut montage of the media wired into it, cut to a music bed (cutPlan.ts).
   'fastCut',
+  // Re-runnable sources: fresh Unsplash results or Instagram posts on every run (source-nodes.ts).
+  'unsplashSearch',
+  'instagramPull',
+  // A published pipeline, pinned to a revision, as one collapsed box (pipeline-node.ts).
+  'pipeline',
 ] as const;
 
 export type StudioNodeType = (typeof STUDIO_NODE_TYPES)[number];
@@ -707,6 +723,19 @@ const isTextProducingSource = (node: GraphNodeLike, sourceHandle?: string | null
   node.type === 'videoDecode' ||
   sourceModality(node, sourceHandle) === 'text';
 
+/** What a pipeline input port of this kind takes: its own modality; `media` takes a still or a clip. */
+const pipelinePortAccepts = (
+  kind: StudioPortDataType,
+  source: GraphNodeLike,
+  sourceHandle: string | null,
+): boolean => {
+  if (kind === 'text') return isTextProducingSource(source, sourceHandle);
+  if (kind === 'image') return isImageProducingSource(source, sourceHandle);
+  if (kind === 'video') return isVideoProducingSource(source, sourceHandle);
+  if (kind === 'audio' || kind === 'document') return source.type === kind;
+  return isImageProducingSource(source, sourceHandle) || isVideoProducingSource(source, sourceHandle);
+};
+
 // Timeline Editor (timelineEditor) input pool: a single multi-connection target
 // handle `media-in` that accepts many video-producing sources, images, and
 // audio beds/voiceovers.
@@ -899,7 +928,11 @@ function sourceModality(
       if (sourceHandle === ELEMENT_IMAGE_OUTPUT_HANDLE) return 'image';
       return node.data?.useIntent === 'motion' ? 'video' : 'image';
     case 'layerEditor':
+    case 'unsplashSearch':
+    case 'instagramPull':
       return 'image';
+    case 'pipeline':
+      return pipelineOutputModality(node.data, sourceHandle);
     case 'designRef':
       // Two outputs, two modalities. With no handle named there is nothing to tell them
       // apart, so we refuse rather than guess — guessing 'image' is how a token summary
@@ -1199,6 +1232,13 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
         : [ELEMENT_IMAGE_OUTPUT_HANDLE];
     case 'designRef':
       return [DESIGN_REF_IMAGE_OUTPUT_HANDLE, DESIGN_REF_TEXT_OUTPUT_HANDLE];
+    case 'unsplashSearch':
+    case 'instagramPull':
+      return [SOURCE_NODE_IMAGE_OUTPUT_HANDLE];
+    case 'pipeline':
+      return (readPipelineNodeData(node.data)?.outputs ?? []).map((port) =>
+        pipelineOutputHandle(port.id),
+      );
     // `export` is terminal and `note` is an annotation — neither produces anything.
     case 'export':
     case 'note':
@@ -1248,6 +1288,10 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
       return [LAYER_EDITOR_IMAGE_INPUT_HANDLE];
     // Sources and annotations: `element` and `designRef` emit a saved reference, `note`
     // is for the human reading the canvas.
+    case 'pipeline':
+      return (readPipelineNodeData(node.data)?.inputs ?? []).map((port) =>
+        pipelineInputHandle(port.id),
+      );
     case 'element':
     case 'designRef':
     case 'note':
@@ -1255,6 +1299,8 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
     case 'video':
     case 'audio':
     case 'document':
+    case 'unsplashSearch':
+    case 'instagramPull':
       return [];
     default:
       return isVideoGeneratorNode(node)
@@ -1326,6 +1372,8 @@ export function getTargetHandleConnectionLimit(
     return EXPORT_MEDIA_POOL_LIMIT;
   if (node.type === 'layerEditor' && targetHandle === LAYER_EDITOR_IMAGE_INPUT_HANDLE)
     return LAYER_EDITOR_LAYER_LIMIT;
+  // A pipeline input port takes one value, the way `pipeline_invoke` takes one per port.
+  if (node.type === 'pipeline' && pipelineNodePort(node.data, targetHandle, 'input')) return 1;
 
   if (!isVideoGeneratorNode(node)) return undefined;
 
@@ -1513,6 +1561,9 @@ function isConnectionCompatible(
   } else if (targetNode.type === 'layerEditor') {
     if (targetHandle !== LAYER_EDITOR_IMAGE_INPUT_HANDLE) return false;
     if (!isImageProducingSource(sourceNode, sourceHandle)) return false;
+  } else if (targetNode.type === 'pipeline') {
+    const port = pipelineNodePort(targetNode.data, targetHandle, 'input');
+    if (!port || !pipelinePortAccepts(port.kind, sourceNode, sourceHandle)) return false;
   } else if (targetNode.type === 'omniGen') {
     if (targetHandle === 'prompt' || targetHandle === 'prompt-in') {
       if (!isTextProducingSource(sourceNode, sourceHandle)) return false;
@@ -1617,6 +1668,8 @@ const portDataType = (handle: string, node?: GraphNodeLike): StudioPortDataType 
     // collection-ness is a runtime output shape rather than a port type.
     if (node.type === 'batch' && handle === BATCH_ITEMS_INPUT_HANDLE) return 'media';
     if (node.type === 'router') return 'media';
+    const pipelinePort = node.type === 'pipeline' && pipelineNodePort(node.data, handle, 'input');
+    if (pipelinePort) return pipelinePort.kind;
   }
   const mediaKind = mediaKindForHandle(handle);
   if (mediaKind) return mediaKind;
@@ -1642,6 +1695,7 @@ const isRequiredInputPort = (node: GraphNodeLike, handle: string): boolean => {
   if (node.type === 'batch') return handle === BATCH_ITEMS_INPUT_HANDLE;
   if (node.type === 'export') return handle === EXPORT_MEDIA_INPUT_HANDLE;
   if (node.type === 'layerEditor') return handle === LAYER_EDITOR_IMAGE_INPUT_HANDLE;
+  if (node.type === 'pipeline') return pipelineNodePort(node.data, handle, 'input')?.required ?? false;
   return false;
 };
 
@@ -1668,7 +1722,9 @@ export function getStudioPortMetadata(
 
     return {
       id: handle,
-      name: portName(handle),
+      name:
+        (node.type === 'pipeline' ? pipelineNodePort(node.data, handle, direction)?.label : undefined) ??
+        portName(handle),
       direction,
       dataType: portDataType(handle, node),
       required: direction === 'input' && isRequiredInputPort(node, handle),
@@ -2213,6 +2269,20 @@ function baseNodeData(type: StudioNodeType): NodeCreationResult {
       };
     case 'designRef':
       return { data: { section: null, mode: 'both' }, style: { width: 240, height: 200 } };
+    case 'unsplashSearch':
+      return {
+        data: { query: '', count: SOURCE_NODE_DEFAULT_COUNT },
+        style: { width: 280, height: 260 },
+      };
+    case 'instagramPull':
+      return {
+        data: { handle: '', count: SOURCE_NODE_DEFAULT_COUNT },
+        style: { width: 280, height: 260 },
+      };
+    case 'pipeline':
+      // Born unpinned: the palette's Templates section is what places a pipeline, with the
+      // revision and ports of the row it was picked from. An unpinned one has no handles.
+      return { data: { collapsed: true }, style: { width: 280, height: 180 } };
   }
 }
 

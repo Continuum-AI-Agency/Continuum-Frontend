@@ -7,7 +7,9 @@ mock.module('@/lib/api/http', () => ({
   http: { request: requestMock },
 }));
 
+import { PIPELINE_CHECK_ROUTE, pipelineCheckResponseSchema } from '@continuum/contracts';
 import {
+  checkPipeline,
   fetchPipelineCapabilities,
   readPipelineRun,
   startPipelineRun,
@@ -99,5 +101,33 @@ describe('pipeline capability api', () => {
 
     expect(receipt.status).toBe('completed');
     expect(requestMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('checks a publish candidate against the dry-run route and parses the verdict', async () => {
+    requestMock.mockResolvedValueOnce({} as never);
+    const candidate = {
+      brand_profile_id: invocation.brand_profile_id,
+      name: 'Launch stills',
+      nodes: [],
+      edges: [],
+      pipeline: { version: 1, kind: 'generation', inputPorts: [], outputPorts: [] },
+    };
+
+    await checkPipeline(candidate);
+
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: PIPELINE_CHECK_ROUTE,
+        method: 'POST',
+        body: candidate,
+        schema: pipelineCheckResponseSchema,
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('refuses a malformed candidate before any request', async () => {
+    await expect(checkPipeline({ name: 'no brand' })).rejects.toThrow();
+    expect(requestMock).not.toHaveBeenCalled();
   });
 });

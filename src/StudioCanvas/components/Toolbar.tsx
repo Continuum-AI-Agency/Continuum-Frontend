@@ -1,20 +1,33 @@
 import { History, Play, RotateCw, Square } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useCanvasRun } from '../hooks/useCanvasRun';
+import { type CanvasRunOptions, useCanvasRun } from '../hooks/useCanvasRun';
+import { useStudioStore } from '../stores/useStudioStore';
 import { RunHistoryDrawer } from './RunHistoryDrawer';
+import { RunPriceChip } from './RunPriceChip';
 
-/** Run, Rerun and Abort for the open canvas. Every run executes on the server. */
+/**
+ * Run, Rerun and Abort for the open canvas. Every run executes on the server. With nodes
+ * selected, Run runs the selection (and says so); the price chip beside it prices exactly that.
+ */
 export function Toolbar() {
   const translateUi = useUiTranslations('studio');
   const { run, start, cancel } = useCanvasRun();
   const [starting, setStarting] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const selectedIds = useStudioStore(
+    useShallow((state) => state.nodes.filter((node) => node.selected).map((node) => node.id)),
+  );
+  const runOptions = useMemo<CanvasRunOptions>(
+    () => (selectedIds.length > 0 ? { nodeIds: selectedIds } : {}),
+    [selectedIds],
+  );
 
-  const launch = async (options: { rerun?: boolean } = {}) => {
+  const launch = async (options: CanvasRunOptions = {}) => {
     setStarting(true);
     try {
       await start(options);
@@ -34,10 +47,14 @@ export function Toolbar() {
             variant="default"
             size="sm"
             disabled={starting}
-            onClick={() => launch()}
+            onClick={() => launch(runOptions)}
           >
-            <Play className="w-4 h-4 mr-2" /> {translateUi('run_flow_63465f6d')}
+            <Play className="w-4 h-4 mr-2" />{' '}
+            {selectedIds.length > 0
+              ? translateUi('runSelection', { count: selectedIds.length })
+              : translateUi('run_flow_63465f6d')}
           </Button>
+          <RunPriceChip options={runOptions} />
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger

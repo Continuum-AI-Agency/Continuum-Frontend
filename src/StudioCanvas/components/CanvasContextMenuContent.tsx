@@ -1,6 +1,7 @@
 import {
   FolderOpen,
   Plus,
+  Send,
   ScanLine,
   ShieldCheck,
   Trash2,
@@ -21,8 +22,9 @@ import {
   ContextMenuSubTrigger,
 } from '@/components/ui/context-menu';
 
-import type { InteractionMode } from '../stores/useStudioStore';
+import { type InteractionMode, useStudioStore } from '../stores/useStudioStore';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
+import { openPublishPanel } from './publish/publishPanelStore';
 
 // The canvas menu's CONTENT only. The ContextMenu root stays in the canvas shell:
 // Base UI's trigger has no disabled prop of its own — it reads the root's
@@ -73,6 +75,22 @@ export function CanvasContextMenuContent({
       <ContextMenuItem inset onSelect={openSave}>
         <Upload className="mr-2 h-4 w-4" />
         {hasSelection ? translateUi('save_selection_dd183ea6') : translateUi('save_1509f561')}
+      </ContextMenuItem>
+
+      <ContextMenuItem
+        inset
+        data-testid="canvas-menu-publish"
+        onSelect={() =>
+          openPublishPanel(
+            useStudioStore
+              .getState()
+              .nodes.filter((node) => node.selected)
+              .map((node) => node.id),
+          )
+        }
+      >
+        <Send className="mr-2 h-4 w-4" />
+        {hasSelection ? translateUi('publishSelection') : translateUi('publish_pipeline_a760fceb')}
       </ContextMenuItem>
 
       <ContextMenuItem inset disabled={!hasSelection} onSelect={enforceBrandBookOnSelection}>

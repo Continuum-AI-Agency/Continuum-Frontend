@@ -64,6 +64,11 @@ import { useStructuralNodes } from '../hooks/useStructuralNodes';
 import { useTimelineRenderContinuations } from '../hooks/useTimelineRenderContinuations';
 import { useCanvasRun } from '../hooks/useCanvasRun';
 import { LibraryContextSync } from '../library/LibraryContextSync';
+import { pipelineNodeFor } from '../nodes/pipeline/pipelineNodes';
+import {
+  listCuratedPipelineTemplates,
+  pipelineTemplatePin,
+} from '../nodes/pipeline/pipelineTemplates.client';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { FULL_BRAND_BOOK_PIECES } from '../utils/brandEnforcement';
@@ -87,6 +92,7 @@ import { edgeTypes } from './canvasNodeTypes';
 import { InteractionModeToggle } from './InteractionModeToggle';
 import { LoadWorkflowDialog } from './LoadWorkflowDialog';
 import { NodeInspectorPanel } from './NodeInspectorPanel';
+import { PublishPipelinePanel } from './publish/PublishPipelinePanel';
 import { SaveWorkflowDialog } from './SaveWorkflowDialog';
 import { StudioCanvasHeader } from './StudioCanvasHeader';
 
@@ -482,11 +488,27 @@ function Flow({
     (item: AddPaletteTemplate, { collapsed }: { collapsed: boolean }) => {
       if (!palette) return;
       const position = screenToFlowPosition(palette.anchor);
-      void (item.kind === 'technique'
-        ? applyWorkflow(item.technique.workflow, techniqueApplyOptions(position, collapsed))
-        : applyWorkflow(item.workflow, { position }));
+      if (item.kind === 'technique') {
+        void applyWorkflow(item.technique.workflow, techniqueApplyOptions(position, collapsed));
+        return;
+      }
+      if (item.kind === 'workflow') {
+        void applyWorkflow(item.workflow, { position });
+        return;
+      }
+      // A pipeline lands as ONE pinned node, never as its sub-graph; a curated one is adopted
+      // into the brand's pipelines first.
+      void pipelineTemplatePin(item, brandProfileId)
+        .then((pin) => {
+          if (!pin) throw new Error('Not a published pipeline');
+          const store = useStudioStore.getState();
+          store.takeSnapshot();
+          store.setNodes(store.nodes.concat(pipelineNodeFor(pin, uuidv4(), position)));
+          store.triggerSave();
+        })
+        .catch(() => show({ title: translateUi('pipelineTemplateFailed'), variant: 'error' }));
     },
-    [applyWorkflow, palette, screenToFlowPosition],
+    [applyWorkflow, brandProfileId, palette, screenToFlowPosition, show, translateUi],
   );
 
   // An Element or Library asset picked in the palette is placed exactly as if it had
@@ -807,6 +829,7 @@ function Flow({
         roomId={activeRoomId}
         selection={saveSelectionNodes}
       />
+      <PublishPipelinePanel brandProfileId={brandProfileId} roomId={activeRoomId} />
     </div>
   );
 }
@@ -835,6 +858,11 @@ function CanvasAddPalette(props: Omit<AddPaletteProps, 'elements' | 'templates'>
     queryFn: () => listAiStudioWorkflowsAction(brandProfileId as string),
     enabled: Boolean(brandProfileId),
   });
+  const curated = useQuery({
+    queryKey: ['add-palette-curated-pipelines', brandProfileId],
+    queryFn: () => listCuratedPipelineTemplates(brandProfileId as string),
+    enabled: Boolean(brandProfileId),
+  });
   const templates = useMemo(() => {
     // A published pipeline leaves the saved list (see partitionSavedWorkflows); a technique
     // is already listed through useTechniques with its ports.
@@ -845,9 +873,13 @@ function CanvasAddPalette(props: Omit<AddPaletteProps, 'elements' | 'templates'>
         .filter((workflow) => !isTechnique(workflow))
         .map((workflow) => ({ kind: 'workflow' as const, workflow })),
       ...pipelines.map((workflow) => ({ kind: 'pipeline' as const, workflow })),
+      ...(curated.data ?? []).map((template) => ({ kind: 'curated' as const, template })),
     ];
-    return { items, isLoading: techniques.isLoading || workflows.isLoading };
-  }, [techniques, workflows.data, workflows.isLoading]);
+    return {
+      items,
+      isLoading: techniques.isLoading || workflows.isLoading || curated.isLoading,
+    };
+  }, [techniques, workflows.data, workflows.isLoading, curated.data, curated.isLoading]);
 
   return (
     <AddPalette

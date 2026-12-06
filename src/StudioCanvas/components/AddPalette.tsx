@@ -20,14 +20,17 @@
 // callback, which keeps it renderable in a test with no canvas around it. The three source
 // browsers own their own fetches, and only mount when their chip is chosen.
 
-import type {
-  ActionModality,
-  ElementRecord,
-  MediaAsset,
-  UnfurlMediaItem,
-  UnsplashPhoto,
+import {
+  type ActionModality,
+  type CuratedPipelineTemplate,
+  type ElementRecord,
+  type MediaAsset,
+  parsePipelineMetadata,
+  type UnfurlMediaItem,
+  type UnsplashPhoto,
 } from '@continuum/contracts';
 import {
+  Aperture,
   AtSign,
   Blocks,
   Braces,
@@ -122,6 +125,9 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   batch: Table,
   element: Layers,
   designRef: Gem,
+  unsplashSearch: Aperture,
+  instagramPull: AtSign,
+  pipeline: Plug,
 };
 
 const FAMILY_ICONS: Record<ActionModality, IconComponent> = {
@@ -156,17 +162,41 @@ export type AddPaletteSection = (typeof ADD_PALETTE_SECTIONS)[number];
 
 const BROWSER_SECTIONS = new Set<AddPaletteSection>(['library', 'unsplash', 'instagram']);
 
-/** A template is anything saved that lands as a sub-graph: a technique, a whole saved
- *  workflow, or a published pipeline. */
+/** A template is anything saved that lands on the canvas: a technique or a whole saved
+ *  workflow (as a sub-graph), or a pipeline (as ONE pinned pipeline node) — the brand's own
+ *  published one, or a curated one adopted on pick. */
 export type AddPaletteTemplate =
   | { kind: 'technique'; technique: TechniqueItem }
-  | { kind: 'workflow' | 'pipeline'; workflow: AiStudioWorkflow };
+  | { kind: 'workflow' | 'pipeline'; workflow: AiStudioWorkflow }
+  | { kind: 'curated'; template: CuratedPipelineTemplate };
 
 const templateId = (item: AddPaletteTemplate): string =>
-  item.kind === 'technique' ? item.technique.id : item.workflow.id;
+  item.kind === 'technique'
+    ? item.technique.id
+    : item.kind === 'curated'
+      ? item.template.id
+      : item.workflow.id;
 
 const templateName = (item: AddPaletteTemplate): string =>
-  item.kind === 'technique' ? item.technique.name : item.workflow.name;
+  item.kind === 'technique'
+    ? item.technique.name
+    : item.kind === 'curated'
+      ? item.template.name
+      : item.workflow.name;
+
+/** The ports a template exposes, when it declares them. */
+const templatePorts = (item: AddPaletteTemplate): { inputs: number; outputs: number } | null => {
+  if (item.kind === 'technique') {
+    return { inputs: item.technique.inputPorts.length, outputs: item.technique.outputPorts.length };
+  }
+  if (item.kind === 'curated') {
+    return { inputs: item.template.inputs.length, outputs: item.template.outputs.length };
+  }
+  const pipeline = item.kind === 'pipeline' ? parsePipelineMetadata(item.workflow.metadata) : null;
+  return pipeline
+    ? { inputs: pipeline.inputPorts.length, outputs: pipeline.outputPorts.length }
+    : null;
+};
 
 /** Set when a dropped wire opened the palette. */
 export type AddPaletteWire = {
@@ -301,6 +331,7 @@ export function AddPalette({
   const renderTemplateRow = (item: AddPaletteTemplate) => {
     const id = templateId(item);
     const technique = item.kind === 'technique' ? item.technique : null;
+    const ports = templatePorts(item);
     return (
       <CommandItem
         key={`${item.kind}:${id}`}
@@ -310,25 +341,28 @@ export function AddPalette({
         data-template-kind={item.kind}
         onSelect={() => pick(() => onApplyTemplate(item, { collapsed: dropCollapsed }))}
       >
-        <RowIcon icon={item.kind === 'pipeline' ? Plug : item.kind === 'workflow' ? Workflow : Blocks} />
+        <RowIcon
+          icon={
+            item.kind === 'pipeline' || item.kind === 'curated'
+              ? Plug
+              : item.kind === 'workflow'
+                ? Workflow
+                : Blocks
+          }
+        />
         <RowText
           title={templateName(item)}
           detail={
             technique
               ? metadata(technique.kind.charAt(0).toUpperCase() + technique.kind.slice(1))
-              : item.kind === 'pipeline'
-                ? translateUi('pipeline_37e1c775')
-                : translateUi('workflow_2e2d5c56')
+              : item.kind === 'curated'
+                ? translateUi('curatedPipeline')
+                : item.kind === 'pipeline'
+                  ? translateUi('pipeline_37e1c775')
+                  : translateUi('workflow_2e2d5c56')
           }
         />
-        {technique ? (
-          <CommandShortcut>
-            {translateUi('techniquePorts', {
-              inputs: technique.inputPorts.length,
-              outputs: technique.outputPorts.length,
-            })}
-          </CommandShortcut>
-        ) : null}
+        {ports ? <CommandShortcut>{translateUi('techniquePorts', ports)}</CommandShortcut> : null}
       </CommandItem>
     );
   };
@@ -376,7 +410,8 @@ export function AddPalette({
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors',
                   'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  active && 'bg-foreground text-background hover:bg-foreground hover:text-background',
+                  active &&
+                    'bg-foreground text-background hover:bg-foreground hover:text-background',
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />
@@ -416,7 +451,10 @@ export function AddPalette({
               onValueChange={setQuery}
             />
             {wire ? (
-              <p className="border-b px-3 py-1.5 text-xs text-muted-foreground" data-testid="add-palette-wire-hint">
+              <p
+                className="border-b px-3 py-1.5 text-xs text-muted-foreground"
+                data-testid="add-palette-wire-hint"
+              >
                 {wire.compatibleOnly
                   ? translateUi('addPaletteWireCompatibleOnly')
                   : translateUi('addPaletteWireHint')}
@@ -464,7 +502,9 @@ export function AddPalette({
                       />
                     </CommandItem>
                   ))}
-                  {elements.isLoading ? <LoadingRow label={translateUi('loading_ba3bbbe1')} /> : null}
+                  {elements.isLoading ? (
+                    <LoadingRow label={translateUi('loading_ba3bbbe1')} />
+                  ) : null}
                   <CommandItem
                     value="manage elements create new element"
                     onSelect={() => pick(onManageElements)}
@@ -477,7 +517,9 @@ export function AddPalette({
               {shows('templates') && !wire ? (
                 <CommandGroup heading={sectionLabels.templates} data-testid="add-palette-templates">
                   {templates.items.map(renderTemplateRow)}
-                  {templates.isLoading ? <LoadingRow label={translateUi('loading_ba3bbbe1')} /> : null}
+                  {templates.isLoading ? (
+                    <LoadingRow label={translateUi('loading_ba3bbbe1')} />
+                  ) : null}
                   {hasTechniques ? (
                     <CommandItem
                       value="drop techniques collapsed"

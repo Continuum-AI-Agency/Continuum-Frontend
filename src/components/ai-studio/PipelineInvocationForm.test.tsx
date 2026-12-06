@@ -319,4 +319,20 @@ describe('PipelineInvocationForm', () => {
     await waitFor(() => expect(executePipelineMock).toHaveBeenCalledTimes(1));
     expect(executePipelineMock.mock.calls[0]?.[0]).toMatchObject({ inputs: {} });
   });
+
+  it('previews the form a caller will fill, with no way to run it', () => {
+    render(
+      <PipelineInvocationForm
+        brandId="22222222-2222-4222-8222-222222222222"
+        capability={capability}
+        executePipeline={executePipelineMock}
+        preview
+      />,
+    );
+
+    expect(screen.getByLabelText(/Creative brief/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Run pipeline' })).toBeNull();
+    fireEvent.submit(screen.getByTestId('pipeline-invocation-form'));
+    expect(executePipelineMock).not.toHaveBeenCalled();
+  });
 });

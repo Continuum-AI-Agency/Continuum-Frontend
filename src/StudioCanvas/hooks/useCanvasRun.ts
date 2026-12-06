@@ -25,20 +25,36 @@ import { downstreamOf, type ServerRunProgress } from '../utils/serverRunProgress
 // saves, posts the request, and shows the per-node status the run's row broadcasts
 // (useCanvasRunRequests → serverRunProgress); the server files each output into the graph.
 
+type ConfirmationRequired = Extract<CanvasRunStartResponse, { status: 'confirmation_required' }>;
+
+/** A run the server priced over the confirm threshold, waiting on the person's yes. */
+export type PendingRunConfirmation = {
+  response: ConfirmationRequired;
+  options: CanvasRunOptions;
+};
+
 type CanvasRunState = {
   /** The open room, published by the canvas (the Toolbar renders outside its provider). */
   runtime: CanvasRuntime | null;
   /** The room's live run, or null when nothing is running. */
   run: ServerRunProgress | null;
+  /** Whatever started it (Run, Enter, the composer), the price chip asks for the confirm. */
+  confirmation: PendingRunConfirmation | null;
 };
 
-export const useCanvasRunStore = create<CanvasRunState>(() => ({ runtime: null, run: null }));
+export const useCanvasRunStore = create<CanvasRunState>(() => ({
+  runtime: null,
+  run: null,
+  confirmation: null,
+}));
 
 export function startCanvasRun(body: {
   brandProfileId: string;
   roomId: string;
   nodeIds?: string[];
   rerun?: boolean;
+  quote?: boolean;
+  confirmToken?: string;
 }): Promise<CanvasRunStartResponse> {
   return http.request({
     path: CANVAS_RUNS_ROUTE,
@@ -87,7 +103,37 @@ export type CanvasRunOptions = {
   downstream?: boolean;
   /** Regenerate every node, outputs or not (Rerun all). */
   rerun?: boolean;
+  /** The token a quote or a `confirmation_required` answer minted for this same run. */
+  confirmToken?: string;
 };
+
+const runBody = (runtime: CanvasRuntime, options: CanvasRunOptions) => {
+  const nodeIds =
+    options.nodeIds && options.downstream
+      ? downstreamOf(options.nodeIds, useStudioStore.getState().edges)
+      : options.nodeIds;
+  return {
+    brandProfileId: runtime.brandProfileId,
+    roomId: runtime.roomId,
+    ...(nodeIds ? { nodeIds } : {}),
+    ...(options.rerun ? { rerun: true } : {}),
+    ...(options.confirmToken ? { confirmToken: options.confirmToken } : {}),
+  };
+};
+
+/**
+ * What `start(options)` would run and charge, queueing nothing. Null with no open room or
+ * nothing to run. The server plans against the saved room, so the last edit is saved first.
+ */
+export async function quoteCanvasRun(
+  options: CanvasRunOptions = {},
+): Promise<Extract<CanvasRunStartResponse, { status: 'quoted' }> | null> {
+  const { runtime } = useCanvasRunStore.getState();
+  if (!runtime) return null;
+  await runtime.flushSave();
+  const response = await startCanvasRun({ ...runBody(runtime, options), quote: true });
+  return response.status === 'quoted' ? response : null;
+}
 
 /** Run, Rerun, run-from-node and Cancel for the open canvas. */
 export function useCanvasRun() {
@@ -100,19 +146,18 @@ export function useCanvasRun() {
     async (options: CanvasRunOptions = {}): Promise<CanvasRunStartResponse | null> => {
       const { runtime } = useCanvasRunStore.getState();
       if (!runtime) return null;
-      const nodeIds =
-        options.nodeIds && options.downstream
-          ? downstreamOf(options.nodeIds, useStudioStore.getState().edges)
-          : options.nodeIds;
+      useCanvasRunStore.setState({ confirmation: null });
       try {
         // The server plans against the saved room, so the last edit has to be in it.
         await runtime.flushSave();
-        const response = await startCanvasRun({
-          brandProfileId: runtime.brandProfileId,
-          roomId: runtime.roomId,
-          ...(nodeIds ? { nodeIds } : {}),
-          ...(options.rerun ? { rerun: true } : {}),
-        });
+        const response = await startCanvasRun(runBody(runtime, options));
+        if (response.status === 'confirmation_required') {
+          // Nothing started: the price chip shows the quote and takes the yes.
+          const { confirmToken: _spent, ...rest } = options;
+          useCanvasRunStore.setState({ confirmation: { response, options: rest } });
+          return response;
+        }
+        if (response.status === 'quoted') return response;
         if (response.status !== 'nothing_to_run') {
           const total = response.status === 'queued' ? response.node_ids.length : 0;
           useCanvasRunStore.setState((state) =>
@@ -165,5 +210,16 @@ export function useCanvasRun() {
     }
   }, [show, translateUi, uiErrorText]);
 
-  return { run, start, cancel };
+  /** Starts the pending run with its token: the person said yes to the price they saw. */
+  const confirm = useCallback(async () => {
+    const pending = useCanvasRunStore.getState().confirmation;
+    if (!pending) return null;
+    return start({ ...pending.options, confirmToken: pending.response.confirm_token });
+  }, [start]);
+
+  const dismissConfirmation = useCallback(() => {
+    useCanvasRunStore.setState({ confirmation: null });
+  }, []);
+
+  return { run, start, cancel, confirm, dismissConfirmation };
 }

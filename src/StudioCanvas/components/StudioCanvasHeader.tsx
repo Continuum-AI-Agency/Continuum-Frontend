@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import type { useApplyBackToPlanner } from '../hooks/useApplyBackToPlanner';
 import { LoadWorkflowDialog } from './LoadWorkflowDialog';
+import { openPublishPanel } from './publish/publishPanelStore';
 import { SaveWorkflowDialog } from './SaveWorkflowDialog';
 import { Toolbar } from './Toolbar';
 
@@ -151,6 +152,14 @@ export function StudioCanvasHeader({
             that tab renders. */}
         <LoadWorkflowDialog brandProfileId={brandProfileId} />
         <SaveWorkflowDialog brandProfileId={brandProfileId} roomId={activeRoomId} />
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="publish-pipeline-open"
+          onClick={() => openPublishPanel([])}
+        >
+          {translateUi('publish_pipeline_a760fceb')}
+        </Button>
         <Toolbar />
       </div>
     </div>

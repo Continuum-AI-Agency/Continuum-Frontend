@@ -77,6 +77,9 @@ export const STUDIO_CANVAS_NODE_TYPES = [
   'batch',
   'element',
   'designRef',
+  'unsplashSearch',
+  'instagramPull',
+  'pipeline',
 ] as const satisfies readonly StudioNodeType[];
 
 export type StudioCanvasNodeType = (typeof STUDIO_CANVAS_NODE_TYPES)[number];
@@ -90,15 +93,14 @@ export type StudioCanvasNodeType = (typeof STUDIO_CANVAS_NODE_TYPES)[number];
 export const LEGACY_VIDEO_ALIAS_NODE_TYPES = ['veoDirector', 'veoFast'] as const;
 
 /**
- * Mountable types the palette holds back on purpose. EMPTY today, and kept as the one
- * declared home for that state: `action` used to sit here because an op-less action node
- * is born with no `actionId`, and contracts gives it no handles and refuses every
- * connection. It graduated as one row PER OP (the way `videoGen` is one row per model) —
- * see `actionOpRows` below — so there is nothing left to hold back. A type that mounts
- * but must not be offered belongs here with the reason, never silently missing from
- * `plainRows`; `addNodeCatalog.test.ts` proves every entry still mounts.
+ * Mountable types the palette holds back on purpose, each with its reason. A type that
+ * mounts but must not be offered belongs here, never silently missing from `plainRows`;
+ * `addNodeCatalog.test.ts` proves every entry still mounts.
+ *
+ * `pipeline`: a pipeline node IS its pin (pipeline id, revision, typed ports). An empty one
+ * has no handles and nothing to run, so it is placed from Templates, pinned, never from here.
  */
-export const PENDING_PALETTE_NODE_TYPES = [] as const;
+export const PENDING_PALETTE_NODE_TYPES = ['pipeline'] as const;
 
 /** A category is a menu group. */
 export type AddNodeGroup = StudioNodeCategory;

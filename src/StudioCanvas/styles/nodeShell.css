@@ -1,0 +1,157 @@
+/*
+ * NodeShell: the status rail, the meta row, the zoomed-out card and the typed handles.
+ *
+ * The rail borrows the edge's language. A queued node shows the dashes a wire draws
+ * before current arrives; a running node shows the same dash travelling; done settles to
+ * a hairline. A node's status reads as the wire's current reaching it.
+ */
+
+.react-flow {
+  /* A port that takes more than one kind (router, batch, timeline clips). */
+  --edge-media: var(--edge-image);
+}
+
+/* ── Typed handles ─────────────────────────────────────────────────────────────────── */
+
+.port-handle {
+  background-color: var(--edge-color) !important;
+  border-color: var(--edge-handle-border) !important;
+  transition:
+    filter 160ms ease,
+    opacity 160ms ease;
+}
+
+.port-handle[data-port-type="media"] {
+  background: conic-gradient(var(--edge-image) 0 50%, var(--edge-video) 0) !important;
+}
+
+.port-handle:hover,
+.port-handle:focus-visible,
+.react-flow__handle-connecting.port-handle,
+.react-flow__handle-valid.port-handle {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--edge-color) 45%, transparent));
+}
+
+.port-handle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.port-handle[data-at-limit] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Status rail ───────────────────────────────────────────────────────────────────── */
+
+.node-shell-rail {
+  position: absolute;
+  top: -1px;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.node-shell-rail[data-status="queued"] {
+  background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 6px, transparent 6px 11px);
+}
+
+.node-shell-rail[data-status="running"] {
+  background: repeating-linear-gradient(90deg, var(--primary) 0 14px, transparent 14px 20px);
+  background-size: 40px 100%;
+  animation: node-shell-current 0.9s linear infinite;
+}
+
+.node-shell-rail[data-status="done"] {
+  background: var(--success);
+  animation: node-shell-settle 1.6s ease-out forwards;
+}
+
+.node-shell-rail[data-status="error"] {
+  background: var(--destructive);
+  height: 3px;
+}
+
+@keyframes node-shell-current {
+  to {
+    background-position: 40px 0;
+  }
+}
+
+@keyframes node-shell-settle {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* ── Meta row ──────────────────────────────────────────────────────────────────────── */
+
+.node-shell-status-label {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.node-shell-status-label[data-status="running"] {
+  color: var(--primary);
+}
+
+.node-shell-status-label[data-status="error"] {
+  color: var(--destructive-ink);
+}
+
+.node-shell-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.25rem;
+  color: var(--muted-foreground);
+}
+
+.node-shell-icon-button:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.node-shell-icon-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.node-shell-icon-button:disabled {
+  opacity: 0.35;
+}
+
+.node-shell-icon-button[aria-pressed="true"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* ── Zoomed-out card ───────────────────────────────────────────────────────────────── */
+
+/* Seen from far away: the rail is the status, so it is drawn thick enough to read. */
+.node-shell-card .node-shell-rail {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  border-radius: 0;
+}
+
+.node-shell-card-title {
+  background: linear-gradient(to top, var(--card) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-shell-rail[data-status="running"] {
+    animation: none;
+  }
+
+  .node-shell-rail[data-status="done"] {
+    animation: none;
+    opacity: 0.35;
+  }
+}

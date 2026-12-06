@@ -20,8 +20,11 @@ import { OmniGenBlock } from '../nodes/OmniGenBlock';
 import { OrganicPublishBlock } from '../nodes/OrganicPublishBlock';
 import { PlannerDraftBlock } from '../nodes/PlannerDraftBlock';
 import { PaidPublisherBlock } from '../nodes/PublishingBlock';
+import { PipelineNode } from '../nodes/pipeline/PipelineNode';
 import { RouterNode } from '../nodes/RouterNode';
 import { StringNode } from '../nodes/StringNode';
+import { InstagramPullNode } from '../nodes/source/InstagramPullNode';
+import { UnsplashSearchNode } from '../nodes/source/UnsplashSearchNode';
 import { TimelineEditorBlock } from '../nodes/TimelineEditorBlock';
 import { VideoDecoderBlock } from '../nodes/VideoDecoderBlock';
 import { VideoGenBlock } from '../nodes/VideoGenBlock';
@@ -73,6 +76,10 @@ export const NODE_TYPES = new Set<StudioNodeType>([
   // this file exists to catch.
   'element',
   'designRef',
+  // Re-runnable sources and the published-pipeline box: each run fills them on the server.
+  'unsplashSearch',
+  'instagramPull',
+  'pipeline',
 ]);
 
 export const isStudioCanvasNodeType = (value: string): value is StudioNodeType =>
@@ -112,6 +119,9 @@ export const nodeTypes = {
   router: withNodeShell(RouterNode),
   batch: withNodeShell(BatchNode),
   layerEditor: withNodeShell(LayerEditorBlock, { library: true }),
+  unsplashSearch: withNodeShell(UnsplashSearchNode, { library: true }),
+  instagramPull: withNodeShell(InstagramPullNode, { library: true }),
+  pipeline: withNodeShell(PipelineNode),
 };
 
 export const edgeTypes = {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pipelineQuoteSchema } from '../ai-studio/pipeline-quote';
 import { type CanvasRunNodeEvent, canvasRunNodeEventSchema } from '../mcp/workflow';
 
 /**
@@ -248,6 +249,10 @@ export const canvasRunStartRequestSchema = z
     nodeIds: z.array(z.string().min(1)).min(1).max(1000).optional(),
     /** Regenerate every node, whether or not it already holds an output. */
     rerun: z.boolean().optional(),
+    /** Price the run and queue nothing (the Run button's price chip). */
+    quote: z.boolean().optional(),
+    /** From a quote or a `confirmation_required` answer for this same run (5 minutes). */
+    confirmToken: z.string().min(1).max(200).optional(),
   })
   .strict();
 export type CanvasRunStartRequest = z.infer<typeof canvasRunStartRequestSchema>;
@@ -257,6 +262,19 @@ export const canvasRunBlockerSchema = z
   .object({ node_id: z.string(), type: z.string(), reason: z.string() })
   .strict();
 export type CanvasRunBlocker = z.infer<typeof canvasRunBlockerSchema>;
+
+/**
+ * A run whose worst case is above this many credits (1 credit = USD $0.01 billed), or that holds
+ * a cost the quote cannot state, starts only with the confirm token its quote returned.
+ */
+export const CANVAS_RUN_CONFIRM_THRESHOLD_MINOR = 100;
+
+const canvasRunQuotedFields = {
+  quote: pipelineQuoteSchema,
+  /** What the run would execute, and what it would leave out. */
+  node_ids: z.array(z.string()),
+  blocked: z.array(canvasRunBlockerSchema),
+};
 
 export const canvasRunStartResponseSchema = z.discriminatedUnion('status', [
   z
@@ -278,6 +296,24 @@ export const canvasRunStartResponseSchema = z.discriminatedUnion('status', [
     .object({
       status: z.literal('nothing_to_run'),
       blocked: z.array(canvasRunBlockerSchema),
+    })
+    .strict(),
+  z
+    .object({
+      /** `quote: true`: nothing queued. The token is present when starting needs it. */
+      status: z.literal('quoted'),
+      ...canvasRunQuotedFields,
+      confirm_token: z.string().optional(),
+      expires_at: z.string().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      /** Over the threshold with no valid token: nothing queued; repeat with this token. */
+      status: z.literal('confirmation_required'),
+      ...canvasRunQuotedFields,
+      confirm_token: z.string(),
+      expires_at: z.string(),
     })
     .strict(),
 ]);

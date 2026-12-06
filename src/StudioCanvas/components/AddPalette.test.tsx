@@ -90,9 +90,7 @@ describe('AddPalette — open', () => {
       );
       expect(chips).toEqual(['nodes', 'elements', 'templates', 'library', 'unsplash', 'instagram']);
       expect(screen.getByTestId('add-palette-elements').textContent).toContain('Aria');
-      expect(screen.getByTestId('add-palette-templates').textContent).toContain(
-        'Palette smash-up',
-      );
+      expect(screen.getByTestId('add-palette-templates').textContent).toContain('Palette smash-up');
     },
     RENDER_TIMEOUT_MS,
   );
@@ -218,6 +216,100 @@ describe('AddPalette — place', () => {
     RENDER_TIMEOUT_MS,
   );
 });
+
+describe('AddPalette — source nodes and pipelines', () => {
+  const PIPELINE: AddPaletteTemplate = {
+    kind: 'pipeline',
+    workflow: {
+      id: '11111111-1111-4111-8111-111111111111',
+      brandProfileId: 'brand-1',
+      name: 'Product hero',
+      nodes: [{ id: 'brief', type: 'string', position: { x: 0, y: 0 }, data: {} }],
+      edges: [],
+      metadata: {
+        pipeline: {
+          version: 1,
+          kind: 'generation',
+          inputPorts: [{ id: 'brief', nodeRef: 'brief', origin: 'open' }],
+          outputPorts: [],
+        },
+      },
+      createdAt: '2026-12-01T00:00:00.000Z',
+    },
+  };
+  const CURATED: AddPaletteTemplate = {
+    kind: 'curated',
+    template: {
+      id: '33333333-3333-4333-8333-333333333333',
+      name: 'Lookbook from a brief',
+      description: null,
+      inputs: [{ id: 'brief', label: 'Brief', kind: 'text', required: true }],
+      outputs: [
+        { id: 'still', label: 'Still', kind: 'image', required: false },
+        { id: 'reel', label: 'Reel', kind: 'video', required: false },
+      ],
+    },
+  };
+
+  it(
+    'lists the two source nodes in Nodes and never offers an empty pipeline node',
+    () => {
+      renderPalette();
+
+      expect(document.querySelector('[data-node-type="unsplashSearch"]')?.textContent).toContain(
+        'Unsplash Search',
+      );
+      expect(document.querySelector('[data-node-type="instagramPull"]')?.textContent).toContain(
+        'Instagram Pull',
+      );
+      expect(document.querySelector('[data-node-type="pipeline"]')).toBeNull();
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  it(
+    'hands a brand pipeline template to onApplyTemplate, showing its port counts',
+    () => {
+      const props = renderPalette({ templates: { items: [PIPELINE], isLoading: false } });
+      const row = document.querySelector(
+        `[data-template-id="${templateIdOf(PIPELINE)}"]`,
+      ) as HTMLElement;
+
+      expect(row.getAttribute('data-template-kind')).toBe('pipeline');
+      expect(row.textContent).toContain('1 in · 0 out');
+      fireEvent.click(row);
+
+      expect(props.onApplyTemplate.mock.calls[0]).toEqual([PIPELINE, { collapsed: false }]);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  it(
+    'renders curated pipelines as their own rows and picks them the same way',
+    () => {
+      const props = renderPalette({ templates: { items: [CURATED], isLoading: false } });
+      const row = document.querySelector(
+        `[data-template-id="${templateIdOf(CURATED)}"]`,
+      ) as HTMLElement;
+
+      expect(row.getAttribute('data-template-kind')).toBe('curated');
+      expect(row.textContent).toContain('Lookbook from a brief');
+      expect(row.textContent).toContain('Curated pipeline');
+      expect(row.textContent).toContain('1 in · 2 out');
+      fireEvent.click(row);
+
+      expect(props.onApplyTemplate.mock.calls[0][0]).toBe(CURATED);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+});
+
+const templateIdOf = (item: AddPaletteTemplate) =>
+  item.kind === 'curated'
+    ? item.template.id
+    : item.kind === 'technique'
+      ? item.technique.id
+      : item.workflow.id;
 
 describe('AddPalette — wire drop', () => {
   // Stands in for the connection validator: a wire from a text output fits generators.

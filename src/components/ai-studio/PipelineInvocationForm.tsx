@@ -349,10 +349,13 @@ export function PipelineInvocationForm({
   brandId,
   capability,
   executePipeline = executePipelineRun,
+  preview = false,
 }: {
   brandId: string;
   capability: PipelineCapabilityV2;
   executePipeline?: PipelineRunExecutor;
+  /** The form as publishing would ship it: fillable, never submitted (nothing is published yet). */
+  preview?: boolean;
 }) {
   const validationErrorMap = useValidationErrorMap();
 
@@ -371,6 +374,7 @@ export function PipelineInvocationForm({
   useEffect(() => () => runAbort.current?.abort(), []);
 
   const submit = form.handleSubmit(async (values) => {
+    if (preview) return;
     setRunning(true);
     setRunError(null);
     runAbort.current?.abort();
@@ -459,10 +463,12 @@ export function PipelineInvocationForm({
           {runError}
         </p>
       ) : null}
-      <Button type="submit" size="sm" disabled={running}>
-        {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-        {running ? translateUi('running_46c54136') : translateUi('run_pipeline_c415e404')}
-      </Button>
+      {preview ? null : (
+        <Button type="submit" size="sm" disabled={running}>
+          {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {running ? translateUi('running_46c54136') : translateUi('run_pipeline_c415e404')}
+        </Button>
+      )}
       {receipt ? <PipelineReceipt capability={capability} receipt={receipt} /> : null}
     </form>
   );

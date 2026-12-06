@@ -37,6 +37,12 @@ const renderToolbar = () => {
   );
 };
 
+/** The run requests, without the price chip's quotes (same route, `quote: true`). */
+const startCalls = () =>
+  requestMock.mock.calls.filter(
+    (call) => (call as unknown as [{ body?: { quote?: boolean } }])[0]?.body?.quote !== true,
+  );
+
 // Base UI waits on a MutationObserver when a popup opens; happy-dom's, lifted per file.
 // Installing it globally backfires — it drops other specs on an unhandled AbortError.
 installPickerDomGlobals();
@@ -76,9 +82,9 @@ describe('Toolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Flow' }));
 
-    await waitFor(() => expect(requestMock).toHaveBeenCalled());
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
     expect(flushSave).toHaveBeenCalled();
-    expect(requestMock.mock.calls[0]).toEqual([
+    expect(startCalls()[0]).toEqual([
       expect.objectContaining({
         path: CANVAS_RUNS_ROUTE,
         method: 'POST',
@@ -98,9 +104,31 @@ describe('Toolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rerun all' }));
 
-    await waitFor(() => expect(requestMock).toHaveBeenCalled());
-    expect(requestMock.mock.calls[0]).toEqual([
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toEqual([
       expect.objectContaining({ body: { brandProfileId: 'brand-1', roomId: 'room-1', rerun: true } }),
+    ] as never);
+  });
+
+  it('runs the selection when nodes are selected, and says so', async () => {
+    useStudioStore.setState({
+      nodes: [
+        { id: 'a', type: 'nanoGen', position: { x: 0, y: 0 }, data: {}, selected: true },
+        { id: 'b', type: 'nanoGen', position: { x: 0, y: 0 }, data: {} },
+      ] as never,
+    });
+    useCanvasRunStore.setState({
+      runtime: { brandProfileId: 'brand-1', roomId: 'room-1', flushSave: async () => undefined },
+      run: null,
+    });
+    requestMock.mockResolvedValue({ status: 'nothing_to_run', blocked: [] } as never);
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run selection (1)' }));
+
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toEqual([
+      expect.objectContaining({ body: { brandProfileId: 'brand-1', roomId: 'room-1', nodeIds: ['a'] } }),
     ] as never);
   });
 

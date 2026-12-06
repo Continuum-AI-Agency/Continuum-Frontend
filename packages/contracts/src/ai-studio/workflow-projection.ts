@@ -55,6 +55,11 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
   // the agent gets ids from the `list_elements` tool. `elementName` is display-only
   // (a label fallback), carried so a projection reads as a name and not a bare uuid.
   element: ['elementId', 'elementName'],
+  // A source's settings; what its last run fetched rides on the node as `sourceRun`.
+  unsplashSearch: ['query', 'count', 'orientation'],
+  instagramPull: ['handle', 'count'],
+  // The pin and the ports it exposes; the pin is set by placing the template, not by edit.
+  pipeline: ['pipelineId', 'familyId', 'revision', 'name', 'inputs', 'outputs'],
   // The cut is the node's settings; `durationSec` is what the last run rendered, read-only.
   fastCut: ['pacing', 'rung', 'bars', 'transients', 'durationSec'],
   videoDecode: ['value'],
