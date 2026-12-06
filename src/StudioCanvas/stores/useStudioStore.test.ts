@@ -1115,3 +1115,48 @@ describe('an agent turn undoes as one step', () => {
     expect(useStudioStore.getState().history.past).toHaveLength(0);
   });
 });
+
+describe('undo and redo round-trip (plan 037)', () => {
+  const node = (id: string, label = id): StudioNode => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: { label },
+    type: 'default',
+  });
+
+  beforeEach(() => {
+    useStudioStore.setState({ nodes: [], edges: [], history: { past: [], future: [] }, undoGroup: null });
+  });
+
+  const edit = (apply: () => void) => {
+    useStudioStore.getState().takeSnapshot();
+    apply();
+  };
+
+  it('undo restores the snapshot before an edit and redo re-applies it', () => {
+    edit(() => useStudioStore.getState().setNodes([node('a')]));
+    edit(() => useStudioStore.getState().updateNodeData('a', { label: 'changed' }));
+    const changed = useStudioStore.getState().nodes;
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes).toEqual([node('a')]);
+    useStudioStore.getState().redo();
+    expect(useStudioStore.getState().nodes).toEqual(changed);
+  });
+
+  it('undo with no history and redo with no future change nothing', () => {
+    useStudioStore.setState({ nodes: [node('a')] });
+    const before = useStudioStore.getState().nodes;
+    useStudioStore.getState().undo();
+    useStudioStore.getState().redo();
+    expect(useStudioStore.getState().nodes).toBe(before);
+  });
+
+  it('a new edit after an undo clears the redo stack', () => {
+    edit(() => useStudioStore.getState().setNodes([node('a')]));
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().history.future).toHaveLength(1);
+    edit(() => useStudioStore.getState().setNodes([node('b')]));
+    expect(useStudioStore.getState().history.future).toHaveLength(0);
+  });
+});
