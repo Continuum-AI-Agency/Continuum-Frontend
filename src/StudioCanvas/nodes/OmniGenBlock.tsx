@@ -1,7 +1,6 @@
 import type { BrandBookPieceKind, DesignSection } from '@continuum/contracts';
 import { VIDEO_REFERENCE_VIDEO_HANDLE } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -40,9 +39,9 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OmniGenNodeData, OmniVariation } from '../types';
@@ -50,9 +49,9 @@ import { OMNI_GENERATOR_NODE_BOUNDS } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
 import { type AssistFailure, omniEditTurn } from '../utils/nodeAssist';
-import { LimitedHandle } from './LimitedHandle';
 import { NodeDownloadButton } from './NodeDownloadButton';
 import { OmniGenDialog } from './omni/OmniGenDialog';
+import { PortHandle } from './PortHandle';
 
 const newVariationId = (): string => {
   try {
@@ -509,11 +508,11 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                        className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                       />
                     }
                   />
@@ -533,13 +532,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
                           nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
                           maxConnections={1}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('prompt_5c391238')}
@@ -561,13 +560,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
                           nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="ref-images"
                           maxConnections={3}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('ref_images_max_3_8852cf8e')}
@@ -589,13 +588,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
                           nodeId={id}
                           type="target"
                           position={Position.Left}
                           id={VIDEO_REFERENCE_VIDEO_HANDLE}
                           maxConnections={1}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('clip_in_1_a1483dbe')}

@@ -3,6 +3,8 @@ import type { StudioNode } from '@/StudioCanvas/types';
 
 const runtimeDataKeys = [
   'isExecuting',
+  'runPhase',
+  'runCost',
   'isComplete',
   'error',
   'executionTime',

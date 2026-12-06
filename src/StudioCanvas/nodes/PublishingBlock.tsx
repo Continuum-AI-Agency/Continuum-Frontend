@@ -6,13 +6,7 @@ import {
   PUBLISH_IMAGE_INPUT_HANDLE,
   PUBLISH_VIDEO_INPUT_HANDLE,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Copy, Megaphone, Send, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -29,6 +23,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { PublisherNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 import { publishingApi } from './publish/publishingApi';
 import { resolvePublishingAssets } from './publish/resolvePublishingAssets';
 
@@ -475,11 +470,11 @@ export function PaidPublisherBlock({
           style={{ top: `${((index + 1) / (handles.length + 1)) * 100}%` }}
           title={handle.label}
         >
-          <Handle
+          <PortHandle
             type="target"
             position={Position.Left}
             id={handle.id}
-            className="studio-handle !h-4 !w-4 !border-2"
+            className="!h-4 !w-4 !border-2"
           />
         </div>
       ))}

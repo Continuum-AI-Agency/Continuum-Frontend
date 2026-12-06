@@ -1,5 +1,4 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -28,8 +27,8 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/ToastProvider';
+import { Textarea } from '@/components/ui/textarea';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
@@ -43,6 +42,7 @@ import type { StringNodeData } from '../types';
 import { buildEnrichPayload, resolveInheritedGrounding } from '../utils/buildNodePayload';
 import { enrichPrompt } from '../utils/nodeAssist';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { PortHandle } from './PortHandle';
 
 export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<StringNodeData>>) {
   const uiErrorText = useUiErrorMessage();
@@ -295,43 +295,43 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
 
             <div className="absolute -left-2 top-8 flex flex-col gap-3 z-10">
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="image"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="audio"
                   style={{
                     ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio, #10b981)',
                   }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="video"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="document"
                   style={{
                     ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-document, #f59e0b)',
                   }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
             </div>
@@ -340,12 +340,12 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
               className="absolute -right-2 top-1/2 -translate-y-1/2 flex flex-col items-center group/handle pointer-events-none"
               style={{ ['--edge-color' as keyof React.CSSProperties]: context.edgeColor }}
             >
-              <Handle
+              <PortHandle
                 type="source"
                 position={Position.Right}
                 id="text"
                 className={cn(
-                  'studio-handle !w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto',
+                  '!w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto',
                 )}
               />
             </div>

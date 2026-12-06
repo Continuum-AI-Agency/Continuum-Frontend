@@ -15,7 +15,6 @@ import {
   variationIndexFromHandle,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -57,7 +56,6 @@ import { useBrandDirectionPieces } from '@/lib/brands/useBrandDirectionPieces.cl
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
-import { NodeStatus } from '../components/NodeStatus';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
@@ -77,7 +75,7 @@ import { generationErrorCopy } from '../utils/generationErrorCopy';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
-import { LimitedHandle } from './LimitedHandle';
+import { PortHandle } from './PortHandle';
 
 // One or a full quadrant. Anything between would leave the 2x2 grid ragged and
 // buys nothing: the ceiling is IMAGE_VARIATION_LIMIT either way.
@@ -436,10 +434,6 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
           >
-            {/* Legible at any zoom, and it survives the toast: a run that failed is not
-                the same as a node nobody has run yet. */}
-            <NodeStatus status={errorCopy ? 'error' : 'idle'} errorMessage={generationError} />
-
             {/* Inside the card's top-left, not straddling its border: `-top-3` against a
                 24px chip put exactly half of it outside the node (Airtable #229). */}
             <div className="absolute left-2 top-2 z-10" data-testid="studio-grounding-chip">
@@ -649,11 +643,11 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             >
               {outputHandleIds.map((handleId, index) => (
                 <div key={handleId} className="relative pointer-events-auto group/handle">
-                  <Handle
+                  <PortHandle
                     type="source"
                     position={Position.Right}
                     id={handleId}
-                    className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   {outputHandleIds.length > 1 ? (
                     <span className="studio-handle-pill absolute right-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
@@ -670,13 +664,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
-                <LimitedHandle
+                <PortHandle
                   nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="prompt"
                   maxConnections={1}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('prompt_5c391238')}
@@ -687,13 +681,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
-                <LimitedHandle
+                <PortHandle
                   nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="negative"
                   maxConnections={1}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('negative_prompt_e2203ddc')}
@@ -704,13 +698,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
               >
-                <LimitedHandle
+                <PortHandle
                   nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="ref-image"
                   maxConnections={refImageLimit}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('ref_image_d2845994')}

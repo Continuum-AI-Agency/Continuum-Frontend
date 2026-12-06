@@ -1,7 +1,5 @@
 import { isStudioNodeType, type StudioNodeType } from '@continuum/contracts';
-import { memo } from 'react';
 import { Edge as AiElementsEdge } from '@/components/ai-elements/edge';
-import { withLibraryStatus } from '../library/withLibraryStatus';
 import { ApiRenderBlock } from '../nodes/ApiRenderBlock';
 import { AudioNode } from '../nodes/AudioNode';
 import { ActionNode } from '../nodes/action/ActionNode';
@@ -28,6 +26,7 @@ import { TimelineEditorBlock } from '../nodes/TimelineEditorBlock';
 import { VideoDecoderBlock } from '../nodes/VideoDecoderBlock';
 import { VideoGenBlock } from '../nodes/VideoGenBlock';
 import { VideoReferenceNode } from '../nodes/VideoReferenceNode';
+import { withNodeShell } from './NodeShell';
 
 // Typed on the contracts registry's `StudioNodeType`, NOT on the palette catalog's own
 // hand-rolled union: the registry is what decides which node types exist, and taking the
@@ -79,39 +78,40 @@ export const NODE_TYPES = new Set<StudioNodeType>([
 export const isStudioCanvasNodeType = (value: string): value is StudioNodeType =>
   isStudioNodeType(value) && NODE_TYPES.has(value);
 
-// Nodes that can hold Library media draw the Library strip (status, version, comments,
-// drift, revision) under themselves — see library/withLibraryStatus, which memoizes too.
-// Every entry is memoized: on a large canvas a node must re-render for its own changes
-// only, never because React Flow re-rendered its wrapper.
+// Every node type is framed by the one NodeShell (status rail, run cost, output versions,
+// typed handles, the zoomed-out card). `library` adds the Library strip (status, version,
+// comments, drift, revision) under nodes that can hold Library media. The shell memoizes:
+// on a large canvas a node must re-render for its own changes only, never because React
+// Flow re-rendered its wrapper.
 export const nodeTypes = {
-  nanoGen: withLibraryStatus(ImageGenBlock),
-  videoGen: withLibraryStatus(VideoGenBlock),
-  veoDirector: withLibraryStatus(VideoGenBlock),
-  veoFast: withLibraryStatus(VideoGenBlock),
-  omniGen: withLibraryStatus(OmniGenBlock),
-  extendVideo: withLibraryStatus(ExtendVideoBlock),
-  hyperframesAgent: withLibraryStatus(HyperframesAgentBlock),
-  timelineEditor: memo(TimelineEditorBlock),
-  fastCut: withLibraryStatus(FastCutNode),
-  plannerDraft: memo(PlannerDraftBlock),
-  organicPublish: memo(OrganicPublishBlock),
-  paidPublisher: memo(PaidPublisherBlock),
-  apiRender: memo(ApiRenderBlock),
-  string: memo(StringNode),
-  note: memo(NoteNode),
-  image: withLibraryStatus(ImageNode),
-  audio: withLibraryStatus(AudioNode),
-  document: withLibraryStatus(DocumentNode),
-  video: withLibraryStatus(VideoReferenceNode),
-  videoDecode: memo(VideoDecoderBlock),
-  frameExtract: memo(FrameExtractBlock),
-  action: withLibraryStatus(ActionNode),
-  designRef: memo(DesignRefNode),
-  element: memo(ElementNode),
-  export: memo(ExportNode),
-  router: memo(RouterNode),
-  batch: memo(BatchNode),
-  layerEditor: withLibraryStatus(LayerEditorBlock),
+  nanoGen: withNodeShell(ImageGenBlock, { library: true }),
+  videoGen: withNodeShell(VideoGenBlock, { library: true }),
+  veoDirector: withNodeShell(VideoGenBlock, { library: true }),
+  veoFast: withNodeShell(VideoGenBlock, { library: true }),
+  omniGen: withNodeShell(OmniGenBlock, { library: true }),
+  extendVideo: withNodeShell(ExtendVideoBlock, { library: true }),
+  hyperframesAgent: withNodeShell(HyperframesAgentBlock, { library: true }),
+  timelineEditor: withNodeShell(TimelineEditorBlock),
+  fastCut: withNodeShell(FastCutNode, { library: true }),
+  plannerDraft: withNodeShell(PlannerDraftBlock),
+  organicPublish: withNodeShell(OrganicPublishBlock),
+  paidPublisher: withNodeShell(PaidPublisherBlock),
+  apiRender: withNodeShell(ApiRenderBlock),
+  string: withNodeShell(StringNode),
+  note: withNodeShell(NoteNode),
+  image: withNodeShell(ImageNode, { library: true }),
+  audio: withNodeShell(AudioNode, { library: true }),
+  document: withNodeShell(DocumentNode, { library: true }),
+  video: withNodeShell(VideoReferenceNode, { library: true }),
+  videoDecode: withNodeShell(VideoDecoderBlock),
+  frameExtract: withNodeShell(FrameExtractBlock),
+  action: withNodeShell(ActionNode, { library: true }),
+  designRef: withNodeShell(DesignRefNode),
+  element: withNodeShell(ElementNode),
+  export: withNodeShell(ExportNode),
+  router: withNodeShell(RouterNode),
+  batch: withNodeShell(BatchNode),
+  layerEditor: withNodeShell(LayerEditorBlock, { library: true }),
 };
 
 export const edgeTypes = {

@@ -1,5 +1,4 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -43,6 +42,7 @@ import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
 import { stageAndUploadReferenceFile } from '../utils/uploadReferenceFile';
 import { MediaTrimStrip } from './media/MediaTrimStrip';
 import { CLEARED_TRIM } from './media/mediaTrim';
+import { PortHandle } from './PortHandle';
 
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
@@ -373,14 +373,14 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="audio"
                       style={{
                         ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio, #10b981)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />

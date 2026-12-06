@@ -9,7 +9,7 @@
 // there is no destination abstraction here to extend, on purpose.
 
 import { EXPORT_MEDIA_INPUT_HANDLE } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Download, Loader2, Package } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -36,6 +36,7 @@ import {
 } from '../../utils/export/runExport';
 import { EDGE_COLOR_BY_MODALITY, MODALITY_LABEL } from '../modalityPreview';
 import { NodeBadge, NodeTitleBar } from '../NodeChrome';
+import { PortHandle } from '../PortHandle';
 
 export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<ExportNodeData>>) {
   const uiErrorText = useUiErrorMessage();
@@ -214,11 +215,11 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
           ) : null}
         </NodeContent>
       </CanvasNode>
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={EXPORT_MEDIA_INPUT_HANDLE}
-        className="studio-handle !size-3"
+        className="!size-3"
         style={{
           ['--edge-color' as never]: kind ? EDGE_COLOR_BY_MODALITY[kind] : 'var(--edge-text)',
         }}

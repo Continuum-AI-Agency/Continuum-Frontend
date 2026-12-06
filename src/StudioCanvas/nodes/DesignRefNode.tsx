@@ -37,7 +37,7 @@ import {
   designSectionTokenSummary,
   pickSectionExemplar,
 } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Gem, Loader2, Sparkles } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -52,6 +52,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import { toBackendPayload } from '../utils/buildNodePayload';
 import { generateImage } from '../utils/nodeAssist';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const SPECIMEN_BUCKET = 'brand-docs';
 const SPECIMEN_SIGNED_URL_TTL_SECONDS = 60 * 60 * 8;
@@ -334,7 +335,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
         ) : null}
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={DESIGN_REF_IMAGE_OUTPUT_HANDLE}
@@ -342,9 +343,9 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
           top: '38%',
           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
         }}
-        className="studio-handle !size-3"
+        className="!size-3"
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={DESIGN_REF_TEXT_OUTPUT_HANDLE}
@@ -352,7 +353,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
           top: '62%',
           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
         }}
-        className="studio-handle !size-3"
+        className="!size-3"
       />
     </div>
   );

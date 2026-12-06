@@ -10,7 +10,6 @@
 
 import { ELEMENT_IMAGE_OUTPUT_HANDLE, ELEMENT_VIDEO_OUTPUT_HANDLE } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -69,6 +68,7 @@ import { useNodeSelection } from '../contexts/PresenceContext';
 import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ElementNodeData } from '../types';
+import { PortHandle } from './PortHandle';
 
 export type { ElementNodeData } from '../types';
 
@@ -310,7 +310,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id={outputHandle}
@@ -318,7 +318,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
                         ['--edge-color' as keyof React.CSSProperties]:
                           intent === 'motion' ? 'var(--edge-video)' : 'var(--edge-image)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />

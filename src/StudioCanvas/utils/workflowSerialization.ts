@@ -16,6 +16,8 @@ export type SerializeWorkflowSnapshotOptions = { mode?: SerializeMode };
 
 const runtimeNodeKeys = [
   'isExecuting',
+  'runPhase',
+  'runCost',
   'isComplete',
   'error',
   'errorCode',

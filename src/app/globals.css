@@ -724,23 +724,6 @@ body {
   animation: studio-connection-drift 1.9s linear infinite;
 }
 
-.studio-handle {
-  background-color: var(--edge-color) !important;
-  border-color: var(--edge-handle-border) !important;
-  transition:
-    filter 180ms ease,
-    opacity 180ms ease;
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--edge-color) 22%, transparent));
-  animation: studio-handle-pulse 2.6s ease-in-out infinite;
-}
-
-.studio-handle:hover,
-.react-flow__handle-connecting.studio-handle,
-.react-flow__handle-valid.studio-handle {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--edge-color) 34%, transparent));
-  animation-duration: 1.45s;
-}
-
 .studio-handle-pill {
   background-color: color-mix(in srgb, var(--surface-accent) 90%, transparent);
   border: 1px solid color-mix(in srgb, var(--edge-color) 28%, transparent);
@@ -778,18 +761,6 @@ body {
   }
 }
 
-@keyframes studio-handle-pulse {
-  0%,
-  100% {
-    opacity: 0.92;
-    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--edge-color) 22%, transparent));
-  }
-  50% {
-    opacity: 1;
-    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--edge-color) 34%, transparent));
-  }
-}
-
 @keyframes studio-connection-drift {
   from {
     stroke-dashoffset: 0;
@@ -808,10 +779,6 @@ body {
   .studio-connection-line {
     animation: none;
     stroke-dasharray: none;
-  }
-
-  .studio-handle {
-    animation: none;
   }
 }
 

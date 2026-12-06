@@ -6,7 +6,6 @@ import {
   LAYER_EDITOR_LAYER_LIMIT,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -39,8 +38,8 @@ import { readFrame } from '../../utils/layers/frameModel';
 import type { LayerDoc } from '../../utils/layers/layerDocReducer';
 import { layerSourcesFromGraph } from '../../utils/layers/layerSources';
 import { persistLayerComposite } from '../../utils/layers/persistLayerComposite';
-import { LimitedHandle } from '../LimitedHandle';
 import { NodeDownloadButton } from '../NodeDownloadButton';
+import { PortHandle } from '../PortHandle';
 import { type ComposeResult, LayerEditorDialog } from './LayerEditorDialog';
 
 /**
@@ -227,14 +226,14 @@ export function LayerEditorBlock({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <LimitedHandle
+                    <PortHandle
                       nodeId={id}
                       type="target"
                       position={Position.Left}
                       id={LAYER_EDITOR_IMAGE_INPUT_HANDLE}
                       maxConnections={LAYER_EDITOR_LAYER_LIMIT}
                       style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
-                      className="studio-handle !-left-2 !h-4 !w-4 !border-2 top-1/2 shadow-sm transition-transform hover:scale-125"
+                      className="!-left-2 !h-4 !w-4 !border-2 top-1/2 shadow-sm transition-transform hover:scale-125"
                     />
                   }
                 />
@@ -251,12 +250,12 @@ export function LayerEditorBlock({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id={LAYER_EDITOR_IMAGE_OUTPUT_HANDLE}
                       style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
-                      className="studio-handle !-right-2 !h-4 !w-4 !border-2 top-1/2 shadow-sm transition-transform hover:scale-125"
+                      className="!-right-2 !h-4 !w-4 !border-2 top-1/2 shadow-sm transition-transform hover:scale-125"
                     />
                   }
                 />

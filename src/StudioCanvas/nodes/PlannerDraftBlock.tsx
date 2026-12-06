@@ -8,13 +8,7 @@ import {
   PUBLISH_IMAGE_INPUT_HANDLE,
   PUBLISH_VIDEO_INPUT_HANDLE,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { CalendarRange, Copy, ExternalLink, Save, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -35,6 +29,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 import { describeDraftWriteError } from './publish/draftWriteErrors';
 import { PlannerDraftBrowser } from './publish/PlannerDraftBrowser';
 import { publishingApi } from './publish/publishingApi';
@@ -476,11 +471,11 @@ export function PlannerDraftBlock({
       </CanvasNode>
 
       <div className="absolute -left-2 top-3" title={translateUi('caption_87d296ec')}>
-        <Handle
+        <PortHandle
           type="target"
           position={Position.Left}
           id={PLANNER_DRAFT_TEXT_INPUT_HANDLE}
-          className="studio-handle !h-4 !w-4 !border-2"
+          className="!h-4 !w-4 !border-2"
         />
       </div>
       {handles.map((handle, index) => (
@@ -490,20 +485,20 @@ export function PlannerDraftBlock({
           style={{ top: `${((index + 1) / (handles.length + 1)) * 100}%` }}
           title={handle.label}
         >
-          <Handle
+          <PortHandle
             type="target"
             position={Position.Left}
             id={handle.id}
-            className="studio-handle !h-4 !w-4 !border-2"
+            className="!h-4 !w-4 !border-2"
           />
         </div>
       ))}
       <div className="absolute -right-2 top-1/2" title={translateUi('planner_draft_32cbb428')}>
-        <Handle
+        <PortHandle
           type="source"
           position={Position.Right}
           id={DRAFT_OUTPUT_HANDLE}
-          className="studio-handle !h-4 !w-4 !border-2"
+          className="!h-4 !w-4 !border-2"
         />
       </div>
     </div>

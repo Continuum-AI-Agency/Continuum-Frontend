@@ -12,6 +12,7 @@ import type {
   CanvasPublishingFormat,
   CanvasPublishingSlot,
   CanvasRenderContinuation,
+  CanvasRunCost,
   CanvasTimelineRenderRequest,
   FastCutNodeData as ContractFastCutNodeData,
   HyperframesAgentNodeData as ContractHyperframesAgentNodeData,
@@ -67,6 +68,10 @@ export interface ConnectorData {
 export interface BaseNodeData extends Record<string, unknown> {
   label?: string;
   isExecuting?: boolean;
+  // While a server run holds the node: waiting its turn, or running now (serverRunProgress).
+  runPhase?: 'queued' | 'running';
+  // The node's own share of the last server run's cost, once that run settled it.
+  runCost?: CanvasRunCost | null;
   isComplete?: boolean;
   error?: string;
   // The Backend's classification of `error`, when it sent one. Drives the node's

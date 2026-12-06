@@ -12,7 +12,7 @@ const callOrder: string[] = [];
 const takeSnapshot = mock(() => {
   callOrder.push('takeSnapshot');
 });
-const deleteElements = mock((_payload: unknown) => {
+const deleteElements = mock(async (_payload: unknown) => {
   callOrder.push('deleteElements');
 });
 const undo = mock(() => {});
@@ -21,12 +21,31 @@ const setInteractionMode = mock((_mode: string) => {});
 const copySelectedNodes = mock(() => {});
 const cutSelectedNodes = mock(() => {});
 const pasteNodes = mock(() => {});
+const setEdges = mock((edges: StoreShape['edges']) => {
+  store.edges = edges;
+});
 const openAddPalette = mock(() => {});
 const startRun = mock(async (_options: { nodeIds?: string[]; downstream?: boolean }) => null);
 
 type StoreShape = {
-  nodes: { id: string; position: { x: number; y: number }; data: unknown; selected?: boolean }[];
-  edges: { id: string; source: string; target: string; selected?: boolean }[];
+  nodes: {
+    id: string;
+    type?: string;
+    position: { x: number; y: number };
+    data: unknown;
+    selected?: boolean;
+  }[];
+  edges: {
+    id: string;
+    source: string;
+    target: string;
+    sourceHandle?: string;
+    targetHandle?: string;
+    selected?: boolean;
+  }[];
+  clipboard: unknown[];
+  clipboardEdges: unknown[];
+  setEdges: (edges: StoreShape['edges']) => void;
   keyboardScope: string;
   takeSnapshot: typeof takeSnapshot;
   undo: typeof undo;
@@ -40,6 +59,9 @@ type StoreShape = {
 const store: StoreShape = {
   nodes: [],
   edges: [],
+  clipboard: [],
+  clipboardEdges: [],
+  setEdges: (edges) => setEdges(edges),
   keyboardScope: 'canvas',
   takeSnapshot,
   undo,
@@ -52,6 +74,7 @@ const store: StoreShape = {
 
 const useStudioStoreMock = () => store;
 useStudioStoreMock.getState = () => store;
+useStudioStoreMock.setState = (patch: Partial<StoreShape>) => Object.assign(store, patch);
 
 // A plain copy taken BEFORE the mocks: bun re-points an imported namespace at the mock.
 const actualRunHooks = { ...(await import('./useCanvasRun')) };
@@ -66,7 +89,11 @@ mock.module('../stores/useStudioStore', () => ({
   useStudioStore: useStudioStoreMock,
 }));
 
-const { useCanvasKeyboardShortcuts } = await import('./useCanvasKeyboardShortcuts');
+const { bridgesAround, duplicateEdges, useCanvasKeyboardShortcuts } = await import(
+  './useCanvasKeyboardShortcuts'
+);
+const { createNodeConfig } = await import('../utils/createNodeConfig');
+const { ROUTER_INPUT_HANDLE, ROUTER_OUTPUT_HANDLE } = await import('@continuum/contracts');
 
 const node = (id: string, selected: boolean) => ({
   id,
@@ -122,11 +149,15 @@ describe('useCanvasKeyboardShortcuts', () => {
       pasteNodes,
       openAddPalette,
       startRun,
+      setEdges,
     ]) {
       spy.mockClear();
     }
+    pasteNodes.mockImplementation(() => {});
     store.nodes = [];
     store.edges = [];
+    store.clipboard = [];
+    store.clipboardEdges = [];
     store.keyboardScope = 'canvas';
     document.body.innerHTML = '';
   });
@@ -340,6 +371,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       press({ key });
 
       expect(callOrder).toEqual(['takeSnapshot', 'deleteElements']);
+      expect(setEdges).not.toHaveBeenCalled();
       expect(deleteElements).toHaveBeenCalledWith({
         nodes: [store.nodes[1]],
         edges: [store.edges[1]],
@@ -411,6 +443,154 @@ describe('useCanvasKeyboardShortcuts', () => {
       press({ key: 'Enter' }, appendTarget('button'));
 
       expect(startRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('⇧Delete keeps the flow connected', () => {
+    // An image feeding a router feeding a generator's reference: with the router gone, the
+    // image feeds the generator directly. A text prompt cannot take an image's place.
+    const realNode = (id: string, type: 'image' | 'router' | 'nanoGen' | 'string') => ({
+      id,
+      type,
+      position: { x: 0, y: 0 },
+      data: createNodeConfig(type).data,
+    });
+    const wire = (source: string, sourceHandle: string, target: string, targetHandle: string) => ({
+      id: `${source}-${target}`,
+      source,
+      sourceHandle,
+      target,
+      targetHandle,
+    });
+    const graph = () => ({
+      nodes: [
+        realNode('picture', 'image'),
+        realNode('prompt', 'string'),
+        realNode('hub', 'router'),
+        realNode('gen', 'nanoGen'),
+      ],
+      edges: [
+        wire('picture', 'image', 'hub', ROUTER_INPUT_HANDLE),
+        wire('hub', ROUTER_OUTPUT_HANDLE, 'gen', 'ref-image'),
+        wire('prompt', 'text', 'gen', 'prompt'),
+      ],
+    });
+
+    it('joins what fed the removed node to what it fed', () => {
+      const { nodes, edges } = graph();
+      const bridges = bridgesAround(nodes as never, edges as never, ['hub']);
+      expect(
+        bridges.map(({ source, sourceHandle, target, targetHandle }) => ({
+          source,
+          sourceHandle,
+          target,
+          targetHandle,
+        })),
+      ).toEqual([
+        { source: 'picture', sourceHandle: 'image', target: 'gen', targetHandle: 'ref-image' },
+      ]);
+    });
+
+    it('bridges nothing when no input fits the downstream port', () => {
+      const { nodes } = graph();
+      // The router is fed a text prompt this time: text cannot take an image port's place.
+      const edges = [
+        wire('prompt', 'text', 'hub', ROUTER_INPUT_HANDLE),
+        wire('hub', ROUTER_OUTPUT_HANDLE, 'gen', 'ref-image'),
+      ];
+      expect(bridgesAround(nodes as never, edges as never, ['hub'])).toEqual([]);
+    });
+
+    it('deletes on Shift+Delete, then adds the bridge after the delete settles', async () => {
+      const { nodes, edges } = graph();
+      store.nodes = nodes.map((entry) => ({ ...entry, selected: entry.id === 'hub' }));
+      store.edges = edges;
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'Delete', shiftKey: true });
+      await act(async () => {});
+
+      expect(callOrder).toEqual(['takeSnapshot', 'deleteElements']);
+      expect(setEdges).toHaveBeenCalledTimes(1);
+      const added = setEdges.mock.calls[0][0].at(-1);
+      expect(added).toMatchObject({ source: 'picture', target: 'gen', targetHandle: 'ref-image' });
+    });
+
+    it('plain Delete never bridges', async () => {
+      const { nodes, edges } = graph();
+      store.nodes = nodes.map((entry) => ({ ...entry, selected: entry.id === 'hub' }));
+      store.edges = edges;
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'Delete' });
+      await act(async () => {});
+
+      expect(setEdges).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('⌘⇧D duplicates with connections', () => {
+    it('moves inner wires onto the copies, feeds the copies from outside, and drops outputs', () => {
+      const copies = new Map([
+        ['a', 'a-copy'],
+        ['b', 'b-copy'],
+      ]);
+      const copied = duplicateEdges(
+        [
+          { id: 'in', source: 'outside', target: 'a', targetHandle: 'prompt' },
+          { id: 'inner', source: 'a', target: 'b' },
+          { id: 'out', source: 'b', target: 'downstream' },
+        ],
+        copies,
+        7,
+      );
+      expect(copied.map(({ source, target }) => [source, target])).toEqual([
+        ['outside', 'a-copy'],
+        ['a-copy', 'b-copy'],
+      ]);
+      expect(new Set(copied.map((entry) => entry.id)).size).toBe(2);
+    });
+
+    it('pastes a copy, keeps the clipboard, and wires the copy to what fed the original', () => {
+      const userClipboard = [{ id: 'kept-on-clipboard' }];
+      store.clipboard = userClipboard;
+      store.nodes = [node('source', false), node('target', true)];
+      store.edges = [{ id: 'feed', source: 'source', target: 'target', targetHandle: 'prompt' }];
+      pasteNodes.mockImplementation(() => {
+        store.clipboard = ['overwritten'];
+        store.nodes = [...store.nodes, node('target-paste', true)];
+      });
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'D',
+        metaKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(copySelectedNodes).toHaveBeenCalledTimes(1);
+      expect(pasteNodes).toHaveBeenCalledTimes(1);
+      expect(store.clipboard).toBe(userClipboard);
+      expect(store.edges.at(-1)).toMatchObject({
+        source: 'source',
+        target: 'target-paste',
+        targetHandle: 'prompt',
+      });
+    });
+
+    it('does nothing without a selection', () => {
+      store.nodes = [node('a', false)];
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'd', metaKey: true, shiftKey: true });
+
+      expect(pasteNodes).not.toHaveBeenCalled();
     });
   });
 

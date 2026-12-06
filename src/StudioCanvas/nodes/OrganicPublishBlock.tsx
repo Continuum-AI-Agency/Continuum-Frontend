@@ -1,13 +1,7 @@
 'use client';
 
 import { DRAFT_INPUT_HANDLE, type PublishEvent } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { CalendarClock, Copy, Send, Share2, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -39,6 +33,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { OrganicPublishNodeData, PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 import {
   fetchOrganicPublishIntent,
   type OrganicPublishIntent,
@@ -353,11 +348,11 @@ export function OrganicPublishBlock({
       </CanvasNode>
 
       <div className="absolute -left-2 top-1/2" title={translateUi('planner_draft_32cbb428')}>
-        <Handle
+        <PortHandle
           type="target"
           position={Position.Left}
           id={DRAFT_INPUT_HANDLE}
-          className="studio-handle !h-4 !w-4 !border-2"
+          className="!h-4 !w-4 !border-2"
         />
       </div>
 

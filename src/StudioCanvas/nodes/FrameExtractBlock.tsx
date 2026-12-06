@@ -1,5 +1,4 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -19,6 +18,7 @@ import type { FrameExtractNodeData } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 export function FrameExtractBlock({
   id,
@@ -117,18 +117,18 @@ export function FrameExtractBlock({
           ) : null}
         </NodeContent>
       </CanvasNode>
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id="video"
-        className="studio-handle !size-3"
+        className="!size-3"
         style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id="image"
-        className="studio-handle !size-3"
+        className="!size-3"
         style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
       />
     </div>

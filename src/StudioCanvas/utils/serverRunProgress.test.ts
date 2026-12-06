@@ -28,13 +28,13 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('serverRunProgress', () => {
-  it('shows every planned node as executing while the run is live', () => {
+  it('shows the running node as running and the rest as queued while the run is live', () => {
     const progress = serverRunProgress(row({ node_events: [event('a', 'running')] }));
     expect(progress).toMatchObject({ runRequestId: 'run-1', roomId: 'room-1', live: true });
     expect(progress?.nodes).toEqual({
-      a: { isExecuting: true, isComplete: false, error: undefined },
-      b: { isExecuting: true, isComplete: false, error: undefined },
-      c: { isExecuting: true, isComplete: false, error: undefined },
+      a: { isExecuting: true, isComplete: false, error: undefined, runPhase: 'running' },
+      b: { isExecuting: true, isComplete: false, error: undefined, runPhase: 'queued' },
+      c: { isExecuting: true, isComplete: false, error: undefined, runPhase: 'queued' },
     });
     expect(progress).toMatchObject({ done: 0, total: 3 });
   });
@@ -43,11 +43,19 @@ describe('serverRunProgress', () => {
     const progress = serverRunProgress(
       row({ node_events: [event('a', 'completed'), event('b', 'failed', 'no image returned')] }),
     );
-    expect(progress?.nodes.a).toEqual({ isExecuting: false, isComplete: true, error: undefined });
+    expect(progress?.nodes.a).toEqual({
+      isExecuting: false,
+      isComplete: true,
+      error: undefined,
+      runPhase: undefined,
+      runCost: null,
+    });
     expect(progress?.nodes.b).toEqual({
       isExecuting: false,
       isComplete: false,
       error: 'no image returned',
+      runPhase: undefined,
+      runCost: null,
     });
     expect(progress?.nodes.c?.isExecuting).toBe(true);
     expect(progress).toMatchObject({ done: 2, total: 3, live: true });
@@ -64,8 +72,23 @@ describe('serverRunProgress', () => {
     expect(progress?.live).toBe(false);
     expect(progress?.error).toBe('Cancelled from the canvas.');
     expect(progress?.nodes.a?.isComplete).toBe(true);
-    expect(progress?.nodes.b).toEqual({ isExecuting: false });
-    expect(progress?.nodes.c).toEqual({ isExecuting: false });
+    expect(progress?.nodes.b).toEqual({ isExecuting: false, runPhase: undefined });
+    expect(progress?.nodes.c).toEqual({ isExecuting: false, runPhase: undefined });
+  });
+
+  it("carries each settled node's own share of the run's cost", () => {
+    const share = { credits: 8, billed_usd: 0.08, generations: 1 };
+    const progress = serverRunProgress(
+      row({
+        node_events: [event('a', 'completed'), event('b', 'failed', 'blocked')],
+        cost_so_far: {
+          total: { credits: 11, billed_usd: 0.11, generations: 2 },
+          by_node: { a: share, b: { credits: 3, billed_usd: 0.03, generations: 1 } },
+        },
+      }),
+    );
+    expect(progress?.nodes.a?.runCost).toEqual(share);
+    expect(progress?.nodes.b?.runCost?.credits).toBe(3);
   });
 
   it('ignores a row it cannot read rather than guessing', () => {

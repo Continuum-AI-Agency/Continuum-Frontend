@@ -24,7 +24,7 @@ import {
   combineBatches,
   MAX_BATCH_ITEMS,
 } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Layers, Table, Upload, X } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -52,6 +52,7 @@ import { resolveCreativeAssetDrop } from '../../utils/resolveCreativeAssetDrop';
 import { stageAndUploadReferenceFile } from '../../utils/uploadReferenceFile';
 import { EDGE_COLOR_BY_MODALITY } from '../modalityPreview';
 import { NodeBadge, NodeTitleBar } from '../NodeChrome';
+import { PortHandle } from '../PortHandle';
 
 /** Items the node built from a connected upstream node carry this id prefix, so the sync
  *  can tell its own rows from the ones a person added by hand and never clobber theirs. */
@@ -670,18 +671,18 @@ export function BatchNode({ id, data, selected }: NodeProps<ReactFlowNode<BatchN
         </NodeContent>
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={BATCH_ITEMS_INPUT_HANDLE}
-        className="studio-handle !size-3"
+        className="!size-3"
         style={handleStyle}
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={BATCH_COLLECTION_OUTPUT_HANDLE}
-        className="studio-handle !size-3"
+        className="!size-3"
         style={handleStyle}
       />
     </div>

@@ -18,7 +18,6 @@ import {
   STUDIO_NODE_REGISTRY,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -56,12 +55,13 @@ import { formatDecimal } from '@/lib/format/decimal';
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { useNodeSelection } from '../contexts/PresenceContext';
-import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useCanvasRun } from '../hooks/useCanvasRun';
+import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { FastCutNodeData } from '../types';
 import { FAST_CUT_PREVIEW_BPM, fastCutPreview, fastCutSettings } from './fastCutPreview';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const PACING_LABELS: Record<CutPacing, string> = {
   steady: 'Steady',
@@ -425,11 +425,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                   className="group/handle relative flex flex-col items-center"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id={FAST_CUT_MEDIA_INPUT_HANDLE}
-                    className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   <span className="studio-handle-pill pointer-events-none absolute left-6 top-1/2 z-50 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100">
                     {translateUi('footage_pool_clips_stills_elements_10303071')}
@@ -439,11 +439,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                   className="group/handle relative flex flex-col items-center"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id={FAST_CUT_AUDIO_INPUT_HANDLE}
-                    className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   <span className="studio-handle-pill pointer-events-none absolute left-6 top-1/2 z-50 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100">
                     {translateUi('music_bed_one_audio_node_3ec39200')}
@@ -458,11 +458,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id={FAST_CUT_VIDEO_OUTPUT_HANDLE}
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />

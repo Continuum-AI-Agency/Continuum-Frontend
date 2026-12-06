@@ -11,7 +11,6 @@ import {
   videoResolutionRequiresEightSeconds,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -53,8 +52,8 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
-import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
 import { useCanvasRun } from '../hooks/useCanvasRun';
+import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoGenNodeData } from '../types';
 import {
@@ -77,7 +76,7 @@ import {
   videoModelOptionGroups,
 } from '../utils/videoModel';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
-import { LimitedHandle } from './LimitedHandle';
+import { PortHandle } from './PortHandle';
 
 // Computed once: the catalog is static, so re-deriving it per render buys nothing.
 const MODEL_GROUPS = videoModelOptionGroups();
@@ -547,11 +546,11 @@ export function VideoGenBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                        className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                       />
                     }
                   />
@@ -571,13 +570,13 @@ export function VideoGenBlock({
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
                           nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
                           maxConnections={1}
-                          className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                           {translateUi('prompt_5c391238')}
@@ -601,13 +600,13 @@ export function VideoGenBlock({
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
                           nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="negative"
                           maxConnections={1}
-                          className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                           {translateUi('negative_prompt_e2203ddc')}
@@ -633,13 +632,13 @@ export function VideoGenBlock({
                               ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                             }}
                           >
-                            <LimitedHandle
+                            <PortHandle
                               nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="first-frame"
                               maxConnections={1}
-                              className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                              className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                             />
                             <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                               {translateUi('first_frame_c5cf3d9e')}
@@ -663,13 +662,13 @@ export function VideoGenBlock({
                               ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                             }}
                           >
-                            <LimitedHandle
+                            <PortHandle
                               nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="last-frame"
                               maxConnections={1}
-                              className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                              className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                             />
                             <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                               {translateUi('last_frame_1f3800e3')}
@@ -696,13 +695,13 @@ export function VideoGenBlock({
                             ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                           }}
                         >
-                          <LimitedHandle
+                          <PortHandle
                             nodeId={id}
                             type="target"
                             position={Position.Left}
                             id={referenceImageHandle}
                             maxConnections={imageLimit}
-                            className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                            className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                           />
                           <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                             {translateUi('ref_images_b23274eb')}
@@ -737,13 +736,13 @@ export function VideoGenBlock({
                             ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)',
                           }}
                         >
-                          <LimitedHandle
+                          <PortHandle
                             nodeId={id}
                             type="target"
                             position={Position.Left}
                             id="ref-video"
                             maxConnections={1}
-                            className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                            className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                           />
                           <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                             {translateUi('ref_video_max_1_353289d0')}

@@ -7,7 +7,6 @@ import {
   timelineDocumentFingerprint,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -61,7 +60,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { TimelineEditorNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
 import { workflowNodeError } from '../utils/workflowUiFailure';
-import { LimitedHandle } from './LimitedHandle';
+import { PortHandle } from './PortHandle';
 import { useCanvasTimelineAdapter } from './timeline/useCanvasTimelineAdapter';
 import { useTimelineRender } from './timeline/useTimelineRender';
 
@@ -655,13 +654,13 @@ export function TimelineEditorBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <LimitedHandle
+                      <PortHandle
                         nodeId={id}
                         type="target"
                         position={Position.Left}
                         id={TIMELINE_MEDIA_INPUT_HANDLE}
                         maxConnections={TIMELINE_MEDIA_POOL_LIMIT}
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />
@@ -678,11 +677,11 @@ export function TimelineEditorBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />

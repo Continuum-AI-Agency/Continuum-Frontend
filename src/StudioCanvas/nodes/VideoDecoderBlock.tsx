@@ -1,5 +1,4 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -24,11 +23,12 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
-import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useCanvasRun } from '../hooks/useCanvasRun';
+import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoDecodeNodeData } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { PortHandle } from './PortHandle';
 
 export function VideoDecoderBlock({
   id,
@@ -143,12 +143,12 @@ export function VideoDecoderBlock({
             </CanvasNode>
 
             <div className="absolute -left-2 top-10 flex flex-col gap-3 z-10">
-              <Handle
+              <PortHandle
                 type="target"
                 position={Position.Left}
                 id="video"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
-                className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
               />
             </div>
 
@@ -156,11 +156,11 @@ export function VideoDecoderBlock({
               className="absolute -right-2 top-1/2 -translate-y-1/2 flex flex-col items-center group/handle pointer-events-none"
               style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
             >
-              <Handle
+              <PortHandle
                 type="source"
                 position={Position.Right}
                 id="text"
-                className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto"
+                className="!w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto"
               />
             </div>
           </div>

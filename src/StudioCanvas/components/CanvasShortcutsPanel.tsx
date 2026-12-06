@@ -5,7 +5,7 @@ import { Panel } from '@/components/ai-elements/panel';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-// The canvas keymap, mirrored from useCanvasKeyboardShortcuts. Static by design —
+// The canvas keymap, mirrored from useCanvasKeyboardShortcuts (and React Flow's ⇧F). Static by design —
 // there is no shortcut registry to derive it from, so the two are kept in step by hand.
 export function CanvasShortcutsPanel() {
   const translateUi = useUiTranslations('studio');
@@ -32,15 +32,20 @@ export function CanvasShortcutsPanel() {
           </p>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-xs">
             {[
-              ['Copy selected nodes', '⌘ C'],
-              ['Paste nodes', '⌘ V'],
-              ['Cut selected nodes', '⌘ X'],
-              ['Delete selected nodes', 'Delete'],
-              ['Run selected nodes', 'Enter'],
-              ['Run selected and downstream', 'Shift Enter'],
-              ['Pan mode', 'H'],
-              ['Select mode', 'V'],
-              ['Fit view', 'Shift F'],
+              [translateUi('open_the_add_palette_2c4e6a8b'), 'Tab  /'],
+              [translateUi('run_selected_nodes_0a2c4e6f'), 'Enter'],
+              [translateUi('run_selected_and_downstream_1b3d5f7a'), '⇧ Enter'],
+              [translateUi('copy_selected_nodes_a1c3e5f7'), '⌘ C'],
+              [translateUi('paste_nodes_b2d4f6a8'), '⌘ V'],
+              [translateUi('cut_selected_nodes_c3e5a7b9'), '⌘ X'],
+              [translateUi('duplicate_with_connections_f6b8d0e2'), '⌘ ⇧ D'],
+              [translateUi('delete_selected_nodes_d4f6b8c0'), 'Delete'],
+              [translateUi('delete_and_keep_the_flow_e5a7c9d1'), '⇧ Delete'],
+              [translateUi('undo_a8283ade'), '⌘ Z'],
+              [translateUi('redo_74273989'), '⌘ Y'],
+              [translateUi('pan_mode_5f7b9d1e'), 'H'],
+              [translateUi('select_mode_6a8c0e2f'), 'V'],
+              [translateUi('fit_view_7b9d1f3a'), '⇧ F'],
             ].map(([label, shortcut]) => (
               <div key={label} className="contents">
                 <dt className="text-muted-foreground">{label}</dt>

@@ -1,5 +1,4 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
@@ -46,6 +45,7 @@ import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { CanvasDocument, DocumentNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
+import { PortHandle } from './PortHandle';
 
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
@@ -658,7 +658,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="document"
@@ -666,7 +666,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
                         ['--edge-color' as keyof React.CSSProperties]:
                           'var(--edge-document, #f59e0b)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />

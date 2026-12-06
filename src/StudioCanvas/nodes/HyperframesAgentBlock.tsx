@@ -12,13 +12,7 @@ import {
   hyperframesStoryboardInputKey,
   type MotionTarget,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import {
   AlertTriangle,
   Check,
@@ -62,10 +56,14 @@ import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
 import { toggleBrandPiece, toggleSkillId } from '../utils/brandEnforcement';
-import { inspectHyperframesInputs, startHyperframesAgentNode } from '../utils/startHyperframesAgent';
+import {
+  inspectHyperframesInputs,
+  startHyperframesAgentNode,
+} from '../utils/startHyperframesAgent';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 const STATUS_KEYS = {
   queued: 'queued_661ff40a',
@@ -1094,35 +1092,35 @@ export function HyperframesAgentBlock({
         </NodeContent>
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_PROMPT_INPUT_HANDLE}
         style={{ top: '20%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-slate-400"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_IMAGE_INPUT_HANDLE}
         style={{ top: '40%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-pink-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_VIDEO_INPUT_HANDLE}
         style={{ top: '60%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-blue-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_AUDIO_INPUT_HANDLE}
         style={{ top: '80%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-amber-500"
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={HYPERFRAMES_VIDEO_OUTPUT_HANDLE}

@@ -15,20 +15,14 @@ import {
   STUDIO_NODE_REGISTRY,
   type StudioNodeType,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { ChevronDown, ChevronUp, Loader2, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
-import { useStudioMetadata } from '../../hooks/useStudioMetadata';
 import { useCanvasRun } from '../../hooks/useCanvasRun';
+import { useStudioMetadata } from '../../hooks/useStudioMetadata';
 import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ActionNodeData } from '../../types';
@@ -37,6 +31,7 @@ import { isImplementedAction } from '../../utils/actions/runAction';
 import { handleStyle, MODALITY_LABEL, ModalityPreview } from '../modalityPreview';
 import { NodeBadge, NodeOverlayNote, NodeTitleBar } from '../NodeChrome';
 import { NodeDownloadButton } from '../NodeDownloadButton';
+import { PortHandle } from '../PortHandle';
 import { ActionBrandNote } from './ActionBrandNote';
 import { ActionConfigPopover } from './ActionConfigPopover';
 
@@ -228,12 +223,12 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
         </NodeContent>
       </CanvasNode>
       {targetHandles.map((handle, index) => (
-        <Handle
+        <PortHandle
           key={handle}
           type="target"
           position={Position.Left}
           id={handle}
-          className="studio-handle !size-3"
+          className="!size-3"
           style={handleStyle(
             actionInputPort(data.actionId, handle)?.modality,
             targetHandles.length > 1
@@ -243,12 +238,12 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
         />
       ))}
       {sourceHandles.map((handle) => (
-        <Handle
+        <PortHandle
           key={handle}
           type="source"
           position={Position.Right}
           id={handle}
-          className="studio-handle !size-3"
+          className="!size-3"
           style={handleStyle(outputModality)}
         />
       ))}

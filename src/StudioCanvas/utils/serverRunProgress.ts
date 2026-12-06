@@ -21,7 +21,10 @@ const broadcastRowSchema = canvasRunQueueRowSchema.pick({
   error: true,
 });
 
-export type NodeRunStatus = Pick<BaseNodeData, 'isExecuting' | 'isComplete' | 'error'>;
+export type NodeRunStatus = Pick<
+  BaseNodeData,
+  'isExecuting' | 'isComplete' | 'error' | 'runPhase' | 'runCost'
+>;
 
 export interface ServerRunProgress {
   runRequestId: string;
@@ -36,32 +39,51 @@ export interface ServerRunProgress {
   nodes: Record<string, NodeRunStatus>;
 }
 
-const WAITING: NodeRunStatus = { isExecuting: true, isComplete: false, error: undefined };
+const live = (runPhase: 'queued' | 'running'): NodeRunStatus => ({
+  isExecuting: true,
+  isComplete: false,
+  error: undefined,
+  runPhase,
+});
 
 /** Null for a row that is not a readable run: never guess a node's status. */
 export function serverRunProgress(raw: unknown): ServerRunProgress | null {
   const parsed = broadcastRowSchema.safeParse(raw);
   if (!parsed.success) return null;
   const row = parsed.data;
-  const live = row.status === 'pending' || row.status === 'running';
+  const isLive = row.status === 'pending' || row.status === 'running';
   const nodes: Record<string, NodeRunStatus> = {};
   let done = 0;
   for (const frame of canvasRunFramesFromRow(row)) {
     if (frame.type === 'run.settled') continue;
     if (frame.type === 'node.output') {
-      nodes[frame.node_id] = { isExecuting: false, isComplete: true, error: undefined };
+      nodes[frame.node_id] = {
+        isExecuting: false,
+        isComplete: true,
+        error: undefined,
+        runPhase: undefined,
+        runCost: frame.cost,
+      };
       done += 1;
     } else if (frame.type === 'node.error') {
-      nodes[frame.node_id] = { isExecuting: false, isComplete: false, error: frame.error };
+      nodes[frame.node_id] = {
+        isExecuting: false,
+        isComplete: false,
+        error: frame.error,
+        runPhase: undefined,
+        runCost: frame.cost,
+      };
       done += 1;
+    } else if (!isLive) {
+      nodes[frame.node_id] = { isExecuting: false, runPhase: undefined };
     } else {
-      nodes[frame.node_id] = live ? WAITING : { isExecuting: false };
+      nodes[frame.node_id] = live(frame.type === 'node.running' ? 'running' : 'queued');
     }
   }
   return {
     runRequestId: row.id,
     roomId: row.room_id,
-    live,
+    live: isLive,
     error: row.error,
     done,
     total: Object.keys(nodes).length,

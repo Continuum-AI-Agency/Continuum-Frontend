@@ -8,9 +8,16 @@ import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
 import { type NodeRunStatus, serverRunProgress } from '@/StudioCanvas/utils/serverRunProgress';
 
+// A broadcast repeats every node, and its cost shares are fresh objects each time: compared
+// by content, or every node would re-render on every broadcast.
+const sameValue = (a: unknown, b: unknown): boolean =>
+  a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
 const changes = (node: StudioNode | undefined, status: NodeRunStatus): boolean =>
   node !== undefined &&
-  (Object.keys(status) as (keyof NodeRunStatus)[]).some((key) => node.data[key] !== status[key]);
+  (Object.keys(status) as (keyof NodeRunStatus)[]).some(
+    (key) => !sameValue(node.data[key], status[key]),
+  );
 
 /** Apply one broadcast row: each node's status, and whether the room has a live run. */
 export function applyServerRunRow(row: Record<string, unknown>, roomId: string): void {

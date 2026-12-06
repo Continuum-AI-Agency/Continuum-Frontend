@@ -42,15 +42,10 @@ import type {
   VideoGenNodeData,
 } from '../types';
 import { moduleIdForNode } from '../utils/moduleFold';
+import { BulkInspector, bulkEditableType } from './BulkInspector';
 import { CanvasFloatingPanel } from './CanvasFloatingPanel';
-import { ActionSection } from './inspector/ActionSection';
-import { ApiRenderSection } from './inspector/ApiRenderSection';
-import { ExtendVideoSection } from './inspector/ExtendVideoSection';
-import { GenericSection } from './inspector/GenericSection';
+import { ConfigSection } from './inspector/ConfigSection';
 import { GroundingSection } from './inspector/GroundingSection';
-import { ImageGenSection } from './inspector/ImageGenSection';
-import { OmniGenSection } from './inspector/OmniGenSection';
-import { VideoGenSection } from './inspector/VideoGenSection';
 import { SaveTechniqueDialog } from './SaveTechniqueDialog';
 
 /** Only the types with a hand-written section; everything else is humanized. */
@@ -84,46 +79,6 @@ function nodeTitle(node: StudioNode, metadata: (source: string) => string): stri
       humanizeType(type) ??
       'Node',
   );
-}
-
-function ConfigSection({
-  node,
-  onPatch,
-}: {
-  node: StudioNode;
-  onPatch: (patch: Record<string, unknown>) => void;
-}) {
-  switch (node.type) {
-    case 'action':
-      return <ActionSection nodeId={node.id} data={node.data as ActionNodeData} />;
-    case 'apiRender':
-      return (
-        <ApiRenderSection
-          nodeId={node.id}
-          data={node.data as ApiRenderNodeData}
-          onPatch={onPatch}
-        />
-      );
-    case 'nanoGen':
-      return <ImageGenSection data={node.data as NanoGenNodeData} onPatch={onPatch} />;
-    case 'videoGen':
-    case 'veoDirector':
-    case 'veoFast':
-      return (
-        <VideoGenSection
-          nodeId={node.id}
-          nodeType={node.type}
-          data={node.data as VideoGenNodeData}
-          onPatch={onPatch}
-        />
-      );
-    case 'omniGen':
-      return <OmniGenSection data={node.data as OmniGenNodeData} onPatch={onPatch} />;
-    case 'extendVideo':
-      return <ExtendVideoSection data={node.data as ExtendVideoNodeData} onPatch={onPatch} />;
-    default:
-      return <GenericSection node={node} onPatch={onPatch} />;
-  }
 }
 
 function BulkAction({
@@ -235,9 +190,13 @@ export function NodeInspectorPanel({
 
         {multiple ? (
           <>
-            <p className="text-xs text-muted-foreground">
-              {translateUi('per_node_settings_stay_on_the_node__d98d8127')}
-            </p>
+            {bulkEditableType(selected) ? (
+              <BulkInspector nodes={selected} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {translateUi('per_node_settings_stay_on_the_node__d98d8127')}
+              </p>
+            )}
             <div className="flex flex-col gap-1.5">
               {onRunSelection ? (
                 <BulkAction

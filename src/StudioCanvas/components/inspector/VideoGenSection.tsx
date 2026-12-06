@@ -77,6 +77,7 @@ export function VideoGenSection({
         {VIDEO_GENERATOR_MODEL_GROUPS.map((group) => (
           <OptionRow<VideoGeneratorModel>
             key={group.provider}
+            field="model"
             label={group.label}
             value={model}
             options={group.models.map((option) => ({
@@ -90,6 +91,7 @@ export function VideoGenSection({
 
       <InspectorSection title={translateUi('inputs_7abc49df')}>
         <OptionRow<VideoGeneratorReferenceMode>
+          field="referenceMode"
           label={translateUi('reference_mode_aa5925c1')}
           value={referenceMode}
           options={referenceModes.map((option) => ({
@@ -109,6 +111,7 @@ export function VideoGenSection({
 
       <InspectorSection title={translateUi('output_b2439bcb')}>
         <OptionRow
+          field="aspectRatio"
           label={translateUi('aspect_ratio_d7ad336f')}
           value={data.aspectRatio ?? '16:9'}
           options={[
@@ -118,6 +121,7 @@ export function VideoGenSection({
           onChange={(value) => onPatch({ aspectRatio: value })}
         />
         <OptionRow<Resolution>
+          field="resolution"
           label={translateUi('resolution_d4055faf')}
           value={resolution}
           options={getVideoGeneratorResolutions(model).map((value) => ({ value, label: value }))}
@@ -131,6 +135,7 @@ export function VideoGenSection({
         ) : (
           <>
             <OptionRow<string>
+              field="durationSeconds"
               label={translateUi('duration_4fc52a3c')}
               value={String(durationSeconds)}
               options={VIDEO_GENERATOR_DURATIONS.map((seconds) => ({
