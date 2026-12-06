@@ -36,6 +36,8 @@ export function CanvasShortcutsPanel() {
               ['Paste nodes', '⌘ V'],
               ['Cut selected nodes', '⌘ X'],
               ['Delete selected nodes', 'Delete'],
+              ['Run selected nodes', 'Enter'],
+              ['Run selected and downstream', 'Shift Enter'],
               ['Pan mode', 'H'],
               ['Select mode', 'V'],
               ['Fit view', 'Shift F'],

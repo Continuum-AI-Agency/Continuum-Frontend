@@ -13,10 +13,9 @@ import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
 import { NumberScrubField } from '@/components/ui/number-field';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { FrameExtractNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
@@ -28,21 +27,14 @@ export function FrameExtractBlock({
 }: NodeProps<ReactFlowNode<FrameExtractNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
-  const brandId = useStudioStore((state) => state.brandId);
-  const roomId = useStudioStore((state) => state.activeRoomId);
   const hasVideo = useNodeConnections({ id, handleType: 'target', handleId: 'video' }).length > 0;
   const selector = data.selector ?? 'last';
 
   const extract = useCallback(async () => {
-    await executeWorkflow(executionControls, {
-      targetNodeId: id,
-      clearDownstream: false,
-      brandId,
-      roomId,
-    });
-  }, [brandId, executionControls, id, roomId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   return (
     <div className="relative size-full min-h-[220px] min-w-[280px]">

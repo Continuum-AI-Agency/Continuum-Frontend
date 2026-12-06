@@ -1,9 +1,9 @@
 // Folding an applied Technique down to one node, and back.
 //
 // The fold is a PURE DERIVATION that sits between the store and <Canvas>. It never
-// writes `state.nodes` / `state.edges`, which is the whole design: `executeWorkflow`
-// opens with `useStudioStore.getState()`, so a run over a collapsed module and a run
-// over the expanded one read the identical arrays. Unfolding is therefore not an
+// writes `state.nodes` / `state.edges`, which is the whole design: a run is planned from
+// the saved room, which is those arrays, so a run over a collapsed module and a run over
+// the expanded one read the identical graph. Unfolding is therefore not an
 // inverse operation that has to be kept honest — it is simply "stop folding", and
 // the round trip is byte-equal by construction.
 //

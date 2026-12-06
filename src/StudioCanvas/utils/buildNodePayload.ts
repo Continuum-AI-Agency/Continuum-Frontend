@@ -1,59 +1,34 @@
 import {
-  coerceImageSize,
   coerceVideoGeneratorDuration,
   DESIGN_REF_IMAGE_OUTPUT_HANDLE,
-  DESIGN_REF_TEXT_OUTPUT_HANDLE,
   type DesignRefNodeData,
   designRefEmission,
-  imageResolutionFor,
   isVideoGeneratorModel,
   resolveAmbientDesignSections,
   suppressedDesignSections,
   variationIndexFromHandle,
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
+import type { BackendChatImageRequestPayload } from '@/lib/types/chatImage';
 import type {
-  BackendChatImageRequestPayload,
-  BackendExtendVideoRequestPayload,
-} from '@/lib/types/chatImage';
-import type {
-  ExtendVideoNodeData,
   ImageNodeData,
   NanoGenNodeData,
   StringNodeData,
   StudioNode,
   VideoGenNodeData,
 } from '../types';
-import type {
-  EnrichPromptPayload,
-  ExtendVideoInput,
-  ExtendVideoPayload,
-  GenerationPayload,
-  NodeOutput,
-} from '../types/execution';
+import type { EnrichPromptPayload, GenerationPayload, NodeOutput } from '../types/execution';
 import { effectiveBrandBookPieces } from './brandEnforcement';
 import { compositeImages } from './compositeImages';
 import { parseDataUrl } from './dataUrl';
-import {
-  getVideoGeneratorBackendModel,
-  isVideoGeneratorNodeType,
-  resolveVideoGeneratorModel,
-  resolveVideoGeneratorReferenceMode,
-  supportsVideoGeneratorFrameInputs,
-  supportsVideoGeneratorReferenceVideo,
-} from './videoModel';
+import { isVideoGeneratorNodeType } from './videoModel';
 
-// A reference image for a generation/enrich payload. A signed `imageUrl` is the
-// source of truth; base64 `data` is the emergency fallback (un-uploaded media).
-// `storageBucket`/`storagePath` accompany a generated canvas image so the Backend
-// can download the bytes via the service-role client instead of fetching a signed
-// URL that may have expired or is not publicly reachable.
+// A reference image for an enrich payload. A signed `imageUrl` is the source of
+// truth; base64 `data` is the emergency fallback (un-uploaded media).
 type ImageRef = {
   data?: string;
   imageUrl?: string;
   mimeType: string;
-  storageBucket?: string;
-  storagePath?: string;
 };
 
 const isHttpUrl = (value?: string | null): value is string =>
@@ -61,8 +36,7 @@ const isHttpUrl = (value?: string | null): value is string =>
 
 // The one place an upstream image output becomes a reference, for both the
 // single-image and multi-variation shapes. A variation is chosen by the edge's
-// source handle and then resolved identically — routing lives here rather than
-// being re-derived at each of the four call sites.
+// source handle and then resolved identically.
 const imageRefFromOutput = (
   output: NodeOutput | undefined,
   sourceHandle?: string | null,
@@ -76,29 +50,9 @@ const imageRefFromOutput = (
   if (!item) return undefined;
   if (item.base64) return { data: item.base64, mimeType: item.mimeType };
   if (isHttpUrl(item.url)) {
-    return {
-      imageUrl: item.url.trim(),
-      mimeType: item.mimeType,
-      storageBucket: item.storageBucket,
-      storagePath: item.storagePath,
-    };
+    return { imageUrl: item.url.trim(), mimeType: item.mimeType };
   }
   return undefined;
-};
-
-// The Library asset ids behind a node's reference images. Reference nodes carry
-// `assetId` once they come from the Library (dragged in, uploaded, or seeded by
-// "Open in Canvas"); a node with no assetId is a loose file with no performance
-// history, and is simply omitted rather than guessed at.
-export const collectReferenceAssetIds = (
-  edges: Edge[],
-  allNodes: { id: string; data?: unknown }[],
-): string[] => {
-  const ids = edges
-    .map((edge) => allNodes.find((n) => n.id === edge.source))
-    .map((node) => (node?.data as ImageNodeData | undefined)?.assetId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
-  return [...new Set(ids)];
 };
 
 const imageRefFromValue = (
@@ -114,100 +68,14 @@ const imageRefFromValue = (
 // A `designRef` is a SOURCE, like an `image` node: it never runs, so nothing ever puts
 // it in `resolvedData` and the builder reads its emission straight off the node.
 //
-// WHICH port the edge left decides what comes out — the section specimen on `image`,
-// the section's token summary on `text`. Asking the wrong port yields NOTHING rather
-// than the other one, which is what stops a token summary from being handed to a
-// reference-image port as though it were a picture.
+// Only the `image` port carries the section specimen; the `text` port carries the
+// token summary, which must never be handed to a reference-image port as though it
+// were a picture (see `resolveImageInput`).
 const designRefImageRef = (node: StudioNode): ImageRef | undefined => {
   const data = node.data as unknown as DesignRefNodeData;
   if (!designRefEmission(data)?.emitsImage) return undefined;
   return imageRefFromValue(data.specimenUrl, data.specimenMimeType || 'image/png');
 };
-
-const designRefText = (node: StudioNode): string | undefined => {
-  const data = node.data as unknown as DesignRefNodeData;
-  if (!designRefEmission(data)?.emitsText) return undefined;
-  return data.tokenSummary?.trim() || undefined;
-};
-
-// One edge → one reference image, for the two generator arms that resolve references
-// SYNCHRONOUSLY (`buildNanoGenPayload` and `buildVeoPayload`).
-//
-// Both arms used to read `resolvedData` and stop there. That is enough for every source
-// the executor seeds — an `image` node is written into the output map before the run
-// walks the graph — but a `designRef` is never seeded, because it never runs. Falling
-// back to the SOURCE NODE is the same two-step `resolveImageInput` takes one function
-// over; it just cannot do the async markup compositing these arms have no await for.
-//
-// Behaviour for every non-designRef source is byte-identical to before.
-const referenceImageForEdge = (
-  edge: Edge,
-  resolvedData: Map<string, NodeOutput>,
-  sourceNode: StudioNode | undefined,
-): ImageRef | undefined => {
-  const fromOutput = imageRefFromOutput(resolvedData.get(edge.source), edge.sourceHandle);
-  if (fromOutput) return fromOutput;
-  if (sourceNode?.type === 'designRef') {
-    return edge.sourceHandle === DESIGN_REF_IMAGE_OUTPUT_HANDLE
-      ? designRefImageRef(sourceNode)
-      : undefined;
-  }
-  return undefined;
-};
-
-function resolveInputValue(
-  nodeId: string,
-  handleId: string,
-  resolvedData: Map<string, NodeOutput>,
-  nodes: StudioNode[],
-  edges: Edge[],
-): { text?: string; image?: string; imageUrl?: string; fileName?: string } | undefined {
-  const incomingEdge = edges.find((e) => e.target === nodeId && e.targetHandle === handleId);
-
-  if (!incomingEdge) return undefined;
-
-  const sourceOutput = resolvedData.get(incomingEdge.source);
-  if (sourceOutput) {
-    if (sourceOutput.type === 'text') {
-      return { text: sourceOutput.value };
-    }
-    if (sourceOutput.type === 'image' || sourceOutput.type === 'images') {
-      const ref = imageRefFromOutput(sourceOutput, incomingEdge.sourceHandle);
-      return ref ? { image: ref.data, imageUrl: ref.imageUrl } : undefined;
-    }
-    return undefined;
-  }
-
-  const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
-  if (sourceNode) {
-    if (sourceNode.type === 'string' && sourceNode.data.value) {
-      return { text: sourceNode.data.value as string };
-    }
-    if (sourceNode.type === 'image') {
-      const ref = imageRefFromValue((sourceNode.data as any).image as string | undefined);
-      if (ref) {
-        return {
-          image: ref.data,
-          imageUrl: ref.imageUrl,
-          fileName: (sourceNode.data as any).fileName,
-        };
-      }
-    }
-    if (sourceNode.type === 'designRef') {
-      if (incomingEdge.sourceHandle === DESIGN_REF_TEXT_OUTPUT_HANDLE) {
-        const text = designRefText(sourceNode);
-        return text ? { text } : undefined;
-      }
-      if (incomingEdge.sourceHandle === DESIGN_REF_IMAGE_OUTPUT_HANDLE) {
-        const ref = designRefImageRef(sourceNode);
-        return ref ? { image: ref.data, imageUrl: ref.imageUrl } : undefined;
-      }
-      return undefined;
-    }
-  }
-
-  return undefined;
-}
 
 function resolveVideoInput(
   nodeId: string,
@@ -267,64 +135,6 @@ function resolveVideoInput(
         sourcePath: (sourceNode.data as any).sourcePath,
         sourceUrl,
       };
-    }
-  }
-
-  return undefined;
-}
-
-function resolveExtendVideoInput(
-  nodeId: string,
-  handleId: string,
-  resolvedData: Map<string, NodeOutput>,
-  nodes: StudioNode[],
-  edges: Edge[],
-): ExtendVideoInput | undefined {
-  const incomingEdge = edges.find((e) => e.target === nodeId && e.targetHandle === handleId);
-
-  if (!incomingEdge) return undefined;
-
-  const sourceOutput = resolvedData.get(incomingEdge.source);
-  if (sourceOutput?.type === 'video') {
-    const parsed = parseDataUrl(sourceOutput.url);
-    if (parsed?.base64) {
-      return { data: parsed.base64, mimeType: parsed.mimeType };
-    }
-    if (typeof sourceOutput.url === 'string' && sourceOutput.url.trim()) {
-      return { uri: sourceOutput.url.trim() };
-    }
-    return undefined;
-  }
-
-  const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
-  if (sourceNode?.type === 'video') {
-    const rawVideo = (sourceNode.data as any).video as string | undefined;
-    const parsed = parseDataUrl(rawVideo);
-    if (parsed?.base64) {
-      return {
-        data: parsed.base64,
-        mimeType: parsed.mimeType,
-        filename: (sourceNode.data as any).fileName,
-      };
-    }
-    if (typeof rawVideo === 'string' && rawVideo.trim()) {
-      return { uri: rawVideo.trim() };
-    }
-    return undefined;
-  }
-
-  if (isVideoGeneratorNodeType(sourceNode?.type) || sourceNode?.type === 'extendVideo') {
-    const generatedVideo = (sourceNode.data as any).generatedVideo as string | undefined;
-    const generatedVideoUrl = (sourceNode.data as any).generatedVideoUrl as string | undefined;
-    const parsed = parseDataUrl(generatedVideo);
-    if (parsed?.base64) {
-      return { data: parsed.base64, mimeType: parsed.mimeType };
-    }
-    const fallbackUri =
-      (typeof generatedVideo === 'string' && generatedVideo.trim()) ||
-      (typeof generatedVideoUrl === 'string' && generatedVideoUrl.trim());
-    if (fallbackUri) {
-      return { uri: fallbackUri };
     }
   }
 
@@ -458,16 +268,6 @@ function resolveDocumentInput(
 
   return documents.length > 0 ? documents : undefined;
 }
-
-const normalizeVeoResolution = (model: VideoGenNodeData['model'], resolution?: string): string => {
-  if (
-    (model === 'veo-3.1' || model === 'veo-3.1-fast' || model === 'veo-3.1-lite') &&
-    resolution === '4K'
-  ) {
-    return '4k';
-  }
-  return resolution || '720p';
-};
 
 // Enrichment inherits its grounding from the generation node the text box feeds:
 // the same skills + brand-book pieces that node would generate with, so the
@@ -603,365 +403,6 @@ export async function buildEnrichPayload(
   };
 }
 
-export function buildNanoGenPayload(
-  node: StudioNode,
-  resolvedData: Map<string, NodeOutput>,
-  allNodes: StudioNode[],
-  allEdges: Edge[],
-  brandId: string,
-): GenerationPayload | null {
-  const data = node.data as NanoGenNodeData;
-
-  let prompt = data.positivePrompt || '';
-  const promptInput = resolveInputValue(node.id, 'prompt', resolvedData, allNodes, allEdges);
-  if (promptInput?.text) {
-    prompt = promptInput.text;
-  }
-
-  if (!prompt.trim()) {
-    return null;
-  }
-
-  const refImageEdges = allEdges.filter(
-    (e) =>
-      e.target === node.id && (e.targetHandle === 'ref-image' || e.targetHandle === 'ref-images'),
-  );
-
-  const injectionParts: string[] = [];
-
-  const referenceImages = refImageEdges
-    .map((edge, index) => {
-      const sourceNode = allNodes.find((n) => n.id === edge.source);
-      const refType = (sourceNode?.data as ImageNodeData)?.referenceType || 'default';
-
-      if (refType !== 'default') {
-        const refNumber = index + 1;
-        if (refType === 'product') {
-          injectionParts.push(`Ref. Image #${refNumber} is the primary Product to feature.`);
-        } else if (refType === 'color') {
-          injectionParts.push(
-            `Ref. Image #${refNumber} provides the Color/Theme to generate in compliance with.`,
-          );
-        } else if (refType === 'person') {
-          injectionParts.push(
-            `Ref. Image #${refNumber} is a Person/Character that must appear in the generation.`,
-          );
-        }
-      }
-
-      const ref = referenceImageForEdge(edge, resolvedData, sourceNode);
-      if (ref) {
-        return {
-          data: ref.data,
-          imageUrl: ref.imageUrl,
-          mimeType: ref.mimeType,
-          storageBucket: ref.storageBucket,
-          storagePath: ref.storagePath,
-          weight: 1,
-          referenceType: 'asset' as const,
-        };
-      }
-      return null;
-    })
-    .filter(Boolean) as GenerationPayload['referenceImages'];
-
-  if (injectionParts.length > 0) {
-    prompt += `\n\n[System Context Injection]\n${injectionParts.join('\n')}`;
-  }
-
-  // The Library ids of the creatives feeding this generation. The Backend looks up
-  // what they actually EARNED and folds it into the prompt (<asset_performance>),
-  // so a variant is made knowing how the original performed instead of blind.
-  const referenceAssetIds = collectReferenceAssetIds(refImageEdges, allNodes);
-
-  const backendModel =
-    data.model === 'nano-banana'
-      ? 'gemini-2.5-flash-image'
-      : data.model === 'nano-banana-pro'
-        ? 'gemini-3-pro-image'
-        : data.model === 'nano-banana-2'
-          ? 'gemini-3.1-flash-image'
-          : data.model === 'nano-banana-2-lite'
-            ? 'gemini-3.1-flash-lite-image'
-            : data.model === 'gpt-image-2'
-              ? 'gpt-image-2'
-              : data.model === 'flux-2-pro'
-                ? 'fal-ai/flux-2-pro/edit'
-                : data.model === 'flux-2-max'
-                  ? 'fal-ai/flux-2-max/edit'
-                  : data.model;
-  // The size the model will actually be sent. Every value that is not legal FOR THIS
-  // MODEL — an agent-written "1024px", a 512px left behind by a switch to Pro — is
-  // corrected here rather than travelling on to a 400. `undefined` means the model
-  // takes no size at all (gemini-2.5-flash-image always renders 1024px).
-  const imageSize = coerceImageSize(data.model, data.imageSize);
-  const resolution = imageResolutionFor(data.model, imageSize, data.aspectRatio);
-
-  let negativePrompt = typeof data.negativePrompt === 'string' ? data.negativePrompt : '';
-  const negativeInput = resolveInputValue(node.id, 'negative', resolvedData, allNodes, allEdges);
-  if (negativeInput?.text) {
-    negativePrompt = negativeInput.text;
-  }
-
-  return {
-    brandId,
-    model: backendModel,
-    medium: 'image',
-    prompt,
-    negativePrompt: negativePrompt.trim() ? negativePrompt : undefined,
-    aspectRatio: data.aspectRatio || '16:9',
-    resolution,
-    imageSize,
-    numImages: data.variationCount && data.variationCount > 1 ? data.variationCount : undefined,
-    referenceImages: referenceImages && referenceImages.length > 0 ? referenceImages : undefined,
-    referenceAssetIds: referenceAssetIds.length > 0 ? referenceAssetIds : undefined,
-    skillIds: data.skillIds && data.skillIds.length > 0 ? data.skillIds : undefined,
-    brandBookPieces: effectiveBrandBookPieces(data.brandBookPieces),
-    /*
-     * The v2 creative-direction selection, passed through UNTOUCHED.
-     *
-     * Every other link in this chain already existed — the node stores it, the popover
-     * renders it, `toBackendPayload` maps it to `brand_direction_pieces`, the wire schema
-     * declares it and the Backend reads it on both compiler arms — and it was dropped here,
-     * so `request.brandPieces` was `undefined` on every production generation and the
-     * Creative direction toggle changed nothing at all.
-     *
-     * NOT run through a `??` or an `effective…` helper: this is a TRI-STATE. `undefined`
-     * means "no preference" and lets the plan admit everything; `[]` means the user
-     * switched every piece off. Coercing the empty array to `undefined` would turn "off"
-     * into "all", which is the one mistake this field cannot survive.
-     */
-    brandDirectionPieces: data.brandDirectionPieces,
-    /*
-     * The CONTEXTUAL design-system selection.
-     *
-     * Same tri-state discipline as the line above — `[]` is the user switching the design
-     * system off for this node, `undefined` is the Backend resolving it from the rigor
-     * tier, and collapsing one into the other silently swaps "off" for "apply everything".
-     * `resolveAmbientDesignSections` is written to preserve both ends exactly.
-     *
-     * What it adds is the middle: an unselected node now grounds on its node type's row
-     * of `SECTION_AUTO_APPLY` (an image generator gets palette/imagery/logo, not the
-     * brand's motion easing), and any section arriving through a wired `designRef` is
-     * removed because that node supplies it explicitly. Explicit beats blanket.
-     */
-    designSystemSections: resolveAmbientDesignSections(
-      node.type,
-      data.designSystemSections,
-      suppressedDesignSections(node.id, allNodes, allEdges),
-    ),
-  };
-}
-
-export function buildVeoPayload(
-  node: StudioNode,
-  resolvedData: Map<string, NodeOutput>,
-  allNodes: StudioNode[],
-  allEdges: Edge[],
-  brandId: string,
-): GenerationPayload | null {
-  const data = node.data as VideoGenNodeData;
-  const model = resolveVideoGeneratorModel(node);
-  const referenceMode = resolveVideoGeneratorReferenceMode(node);
-
-  let prompt = data.prompt || '';
-  const promptInput =
-    resolveInputValue(node.id, 'prompt', resolvedData, allNodes, allEdges) ||
-    resolveInputValue(node.id, 'prompt-in', resolvedData, allNodes, allEdges);
-  if (promptInput?.text) {
-    prompt = promptInput.text;
-  }
-
-  let negativePrompt = data.negativePrompt || '';
-  const negativeInput = resolveInputValue(node.id, 'negative', resolvedData, allNodes, allEdges);
-  if (negativeInput?.text) {
-    negativePrompt = negativeInput.text;
-  }
-
-  if (!prompt.trim()) {
-    return null;
-  }
-
-  let firstFrame: GenerationPayload['firstFrame'];
-  let lastFrame: GenerationPayload['lastFrame'];
-  let referenceVideo: GenerationPayload['referenceVideo'];
-  let imageReferences: GenerationPayload['imageReferences'];
-
-  const frameFromInput = (
-    input: { image?: string; imageUrl?: string; fileName?: string } | undefined,
-    filename: string,
-  ): GenerationPayload['firstFrame'] | undefined => {
-    if (input?.image)
-      return { data: input.image, mimeType: 'image/png', filename: input.fileName || filename };
-    if (input?.imageUrl)
-      return {
-        imageUrl: input.imageUrl,
-        mimeType: 'image/png',
-        filename: input.fileName || filename,
-      };
-    return undefined;
-  };
-
-  if (supportsVideoGeneratorFrameInputs(model, referenceMode)) {
-    firstFrame = frameFromInput(
-      resolveInputValue(node.id, 'first-frame', resolvedData, allNodes, allEdges),
-      'first-frame.png',
-    );
-    lastFrame = frameFromInput(
-      resolveInputValue(node.id, 'last-frame', resolvedData, allNodes, allEdges),
-      'last-frame.png',
-    );
-  }
-
-  if (supportsVideoGeneratorReferenceVideo(model)) {
-    const refVideoInput = resolveVideoInput(node.id, 'ref-video', resolvedData, allNodes, allEdges);
-    if (refVideoInput?.data || refVideoInput?.sourceUrl) {
-      referenceVideo = {
-        data: refVideoInput.data,
-        videoUrl: refVideoInput.sourceUrl,
-        mimeType: refVideoInput.mimeType,
-        filename: refVideoInput.filename || 'reference-video.mp4',
-      };
-    }
-  }
-
-  const referenceImages =
-    referenceMode === 'images' || model === 'kling-omni'
-      ? (() => {
-          const edges = allEdges.filter(
-            (e) =>
-              e.target === node.id &&
-              (e.targetHandle === 'ref-image' || e.targetHandle === 'ref-images'),
-          );
-          const injectionParts: string[] = [];
-
-          const refs = edges
-            .map((edge, index) => {
-              const sourceNode = allNodes.find((n) => n.id === edge.source);
-              const refType = (sourceNode?.data as ImageNodeData)?.referenceType || 'default';
-
-              if (refType !== 'default') {
-                const refNumber = index + 1;
-                if (refType === 'product') {
-                  injectionParts.push(
-                    `Ref. Image #${refNumber} is the primary Product to feature.`,
-                  );
-                } else if (refType === 'color') {
-                  injectionParts.push(
-                    `Ref. Image #${refNumber} provides the Color/Theme to generate in compliance with.`,
-                  );
-                } else if (refType === 'person') {
-                  injectionParts.push(
-                    `Ref. Image #${refNumber} is a Person/Character that must appear in the generation.`,
-                  );
-                }
-              }
-
-              const ref = referenceImageForEdge(edge, resolvedData, sourceNode);
-              if (ref) {
-                return {
-                  data: ref.data,
-                  imageUrl: ref.imageUrl,
-                  mimeType: ref.mimeType,
-                  weight: 1,
-                  referenceType: 'asset' as const,
-                };
-              }
-              return null;
-            })
-            .filter(Boolean) as GenerationPayload['referenceImages'];
-
-          if (injectionParts.length > 0) {
-            prompt += `\n\n[System Context Injection]\n${injectionParts.join('\n')}`;
-          }
-          return refs;
-        })()
-      : undefined;
-
-  if (model === 'seedance-2.0') {
-    const mappedImageReferences = referenceImages?.map((image, index) => ({
-      data: image.data,
-      imageUrl: image.imageUrl,
-      mimeType: image.mimeType,
-      filename: image.filename ?? `seedance-ref-${index + 1}.png`,
-    }));
-
-    imageReferences =
-      mappedImageReferences && mappedImageReferences.length > 0 ? mappedImageReferences : undefined;
-  }
-
-  const backendModel = getVideoGeneratorBackendModel(model);
-
-  // Veo refuses both families in one request and the Backend now 400s on it. The
-  // reference mode is supposed to make that unreachable, so arriving here means the
-  // builder disagreed with the handle table — fail loudly rather than ship a request
-  // whose references would be discarded.
-  const isVeoModel = model.startsWith('veo-');
-  if (isVeoModel && (firstFrame || lastFrame) && referenceImages && referenceImages.length > 0) {
-    throw new Error(
-      `video node ${node.id}: resolved both frames and reference images for ${model} — Veo accepts only one reference mode per request`,
-    );
-  }
-
-  return {
-    brandId,
-    model: backendModel,
-    medium: 'video',
-    prompt,
-    negativePrompt: negativePrompt || undefined,
-    aspectRatio: data.aspectRatio || '16:9',
-    resolution: normalizeVeoResolution(model, data.resolution),
-    durationSeconds: data.durationSeconds ? Number(data.durationSeconds) : 8,
-    firstFrame,
-    lastFrame,
-    referenceVideo,
-    imageReferences,
-    // seedance-2.0 uses imageReferences (data/mimeType/filename); original referenceImages intentionally omitted to avoid duplicate payload
-    referenceImages:
-      model !== 'seedance-2.0' && referenceImages && referenceImages.length > 0
-        ? referenceImages
-        : undefined,
-    skillIds: data.skillIds && data.skillIds.length > 0 ? data.skillIds : undefined,
-    brandBookPieces: effectiveBrandBookPieces(data.brandBookPieces),
-    // Contextual, exactly as on the image arm above. The video row is palette/motion/
-    // imagery: `motion` is meaningless to a still and load-bearing here, and the brand's
-    // type scale is neither — a diffusion model cannot set type.
-    designSystemSections: resolveAmbientDesignSections(
-      node.type,
-      data.designSystemSections,
-      suppressedDesignSections(node.id, allNodes, allEdges),
-    ),
-  };
-}
-
-export function buildExtendVideoPayload(
-  node: StudioNode,
-  resolvedData: Map<string, NodeOutput>,
-  allNodes: StudioNode[],
-  allEdges: Edge[],
-  brandId: string,
-): ExtendVideoPayload | null {
-  const data = node.data as ExtendVideoNodeData;
-
-  const promptInput = resolveInputValue(node.id, 'prompt', resolvedData, allNodes, allEdges);
-  const prompt = (promptInput?.text ?? data.prompt ?? '').trim();
-
-  const videoInput = resolveExtendVideoInput(node.id, 'video', resolvedData, allNodes, allEdges);
-  if (!videoInput) {
-    return null;
-  }
-
-  return {
-    brandId,
-    service: 'veo-3.1',
-    model: 'veo-3.1-generate-preview',
-    prompt,
-    aspectRatio: '16:9',
-    resolution: '720p',
-    video: videoInput,
-  };
-}
-
 /**
  * The length the request will ACTUALLY be accepted at.
  *
@@ -970,8 +411,8 @@ export function buildExtendVideoPayload(
  * reference was wired looks configured and 400s at Run. The UI disables 4s/6s once a
  * reference is attached, but the UI is not the only writer: an agent, a loaded
  * workflow, or a reference added AFTER the duration was chosen all reach here with a
- * stale value. This is the one funnel every canvas run passes through, and it is the
- * only place that sees the duration and the references together.
+ * stale value. This is the only place that sees the duration and the references
+ * together.
  */
 function effectiveDurationSeconds(payload: GenerationPayload): '4' | '6' | '8' | undefined {
   if (!payload.durationSeconds) return undefined;
@@ -1050,35 +491,5 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
     brand_direction_pieces: payload.brandDirectionPieces,
     design_system_sections: payload.designSystemSections,
     reference_asset_ids: payload.referenceAssetIds,
-  };
-}
-
-/**
- * The extension request as the endpoint reads it.
- *
- * Takes the clip's BYTES, because `videoExtensionRequestSchema` declares
- * `reference_video.data` as required base64 and has no URL field. The caller resolves a
- * signed URL to bytes before getting here; a payload that still carries only a URI is a
- * caller bug and is refused by name rather than sent to be 400'd (#291).
- */
-export function toBackendExtendVideoPayload(
-  payload: ExtendVideoPayload,
-): BackendExtendVideoRequestPayload {
-  if (!('data' in payload.video)) {
-    throw new Error('The clip wired to this node was never read into bytes');
-  }
-
-  return {
-    service: payload.service,
-    model: payload.model,
-    prompt: payload.prompt,
-    brand_id: payload.brandId,
-    aspect_ratio: payload.aspectRatio,
-    resolution: payload.resolution,
-    reference_video: {
-      data: payload.video.data,
-      mime_type: payload.video.mimeType,
-      filename: payload.video.filename,
-    },
   };
 }

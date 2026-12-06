@@ -6,13 +6,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun
 import { EXPORT_MEDIA_INPUT_HANDLE } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import * as transcode from '@/lib/export/transcode';
-import type { NodeOutput } from '../../types/execution';
 import {
   exportFormatForSource,
   exportKindForSources,
   exportSourceFromNodeData,
   exportSourcesFromGraph,
-  exportSourcesFromOutputs,
   resolveExportFormat,
   runExport,
 } from './runExport';
@@ -26,71 +24,6 @@ const edge = (id: string, source: string, target: string): Edge => ({
   source,
   target,
   targetHandle: EXPORT_MEDIA_INPUT_HANDLE,
-});
-
-describe('exportSourcesFromOutputs', () => {
-  it('prefers the durable URL over inline base64', () => {
-    const outputs: NodeOutput[] = [
-      { type: 'image', mimeType: 'image/png', base64: 'AAA', url: 'https://cdn/one.png' },
-    ];
-    expect(exportSourcesFromOutputs(outputs)).toEqual([
-      { kind: 'image', ref: 'https://cdn/one.png' },
-    ]);
-  });
-
-  it('falls back to base64 when there is no URL', () => {
-    const outputs: NodeOutput[] = [{ type: 'image', mimeType: 'image/png', base64: 'AAA' }];
-    expect(exportSourcesFromOutputs(outputs)).toEqual([{ kind: 'image', ref: 'AAA' }]);
-  });
-
-  it('flattens a collection to one source per item — the ZIP case', () => {
-    const outputs: NodeOutput[] = [
-      {
-        type: 'collection',
-        itemType: 'image',
-        items: [
-          { type: 'image', mimeType: 'image/png', url: 'https://cdn/a.png' },
-          { type: 'image', mimeType: 'image/png', url: 'https://cdn/b.png' },
-          { type: 'image', mimeType: 'image/png', url: 'https://cdn/c.png' },
-        ],
-      },
-    ];
-    expect(exportSourcesFromOutputs(outputs)).toHaveLength(3);
-  });
-
-  it('flattens a nested collection', () => {
-    const inner: NodeOutput = {
-      type: 'collection',
-      itemType: 'video',
-      items: [{ type: 'video', url: 'https://cdn/a.mp4' }],
-    };
-    const outputs: NodeOutput[] = [{ type: 'collection', itemType: 'video', items: [inner] }];
-    expect(exportSourcesFromOutputs(outputs)).toEqual([
-      { kind: 'video', ref: 'https://cdn/a.mp4' },
-    ]);
-  });
-
-  it('yields one source per variation of a multi-image generation', () => {
-    const outputs: NodeOutput[] = [
-      {
-        type: 'images',
-        items: [
-          { mimeType: 'image/png', url: 'https://cdn/v1.png' },
-          { mimeType: 'image/png', url: 'https://cdn/v2.png' },
-        ],
-      },
-    ];
-    expect(exportSourcesFromOutputs(outputs)).toHaveLength(2);
-  });
-
-  it('drops text — there is no file to hand a user for a string', () => {
-    expect(exportSourcesFromOutputs([{ type: 'text', value: 'hello' }])).toEqual([]);
-  });
-
-  it('drops an output that carries no bytes at all', () => {
-    const outputs: NodeOutput[] = [{ type: 'image', mimeType: 'image/png', base64: '' }];
-    expect(exportSourcesFromOutputs(outputs)).toEqual([]);
-  });
 });
 
 describe('exportSourceFromNodeData', () => {

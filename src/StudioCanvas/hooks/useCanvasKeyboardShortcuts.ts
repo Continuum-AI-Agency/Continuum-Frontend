@@ -2,6 +2,7 @@ import { useReactFlow } from '@xyflow/react';
 import { useEffect } from 'react';
 
 import { useStudioStore } from '../stores/useStudioStore';
+import { useCanvasRun } from './useCanvasRun';
 
 /**
  * Tab and / open the Add palette only where the canvas has the keyboard: nothing focused,
@@ -11,8 +12,12 @@ import { useStudioStore } from '../stores/useStudioStore';
 const isCanvasFocus = (target: HTMLElement | null): boolean =>
   !target || target === document.body || Boolean(target.closest?.('.react-flow'));
 
-// Canvas-level keyboard: undo/redo, clipboard, the pan/select mode letters, Delete, and
-// the Add palette's Tab and /. Lifted out of StudioCanvas so the shell holds wiring
+/** Enter on a focused control is that control's own press (a node's Run button among them). */
+const isControlFocus = (target: HTMLElement | null): boolean =>
+  Boolean(target?.closest?.('button, a[href], [role="button"]'));
+
+// Canvas-level keyboard: undo/redo, clipboard, the pan/select mode letters, Delete, the
+// Add palette's Tab and /, and Enter / Shift+Enter to run the selection on the server. Lifted out of StudioCanvas so the shell holds wiring
 // rather than key codes; it reads the store itself rather than taking ten props.
 export function useCanvasKeyboardShortcuts(onOpenAddPalette: () => void): void {
   const {
@@ -28,6 +33,7 @@ export function useCanvasKeyboardShortcuts(onOpenAddPalette: () => void): void {
     pasteNodes,
   } = useStudioStore();
   const { deleteElements } = useReactFlow();
+  const { start } = useCanvasRun();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -52,6 +58,20 @@ export function useCanvasKeyboardShortcuts(onOpenAddPalette: () => void): void {
       if (unmodified && (event.key === 'Tab' || event.key === '/') && isCanvasFocus(target)) {
         event.preventDefault();
         onOpenAddPalette();
+        return;
+      }
+
+      const plainOrShift = !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (
+        plainOrShift &&
+        event.key === 'Enter' &&
+        isCanvasFocus(target) &&
+        !isControlFocus(target)
+      ) {
+        const nodeIds = nodes.filter((node) => node.selected).map((node) => node.id);
+        if (nodeIds.length === 0) return;
+        event.preventDefault();
+        void start(event.shiftKey ? { nodeIds, downstream: true } : { nodeIds });
         return;
       }
 
@@ -123,6 +143,7 @@ export function useCanvasKeyboardShortcuts(onOpenAddPalette: () => void): void {
     pasteNodes,
     redo,
     setInteractionMode,
+    start,
     takeSnapshot,
     undo,
   ]);

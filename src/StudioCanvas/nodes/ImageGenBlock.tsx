@@ -59,7 +59,7 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeStatus } from '../components/NodeStatus';
 import { useNodeSelection } from '../contexts/PresenceContext';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { NanoGenNodeData, StudioNode } from '../types';
 import {
@@ -73,7 +73,6 @@ import {
   toggleSkillId,
 } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { generationErrorCopy } from '../utils/generationErrorCopy';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
@@ -105,7 +104,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   const brandId = useStudioStore((state) => state.brandId);
   const setEdges = useStudioStore((state) => state.setEdges);
   const updateNodeInternals = useUpdateNodeInternals();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -315,8 +314,8 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run image node', { nodeId: id });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   // A failed run leaves the node with no preview at all (the run clears it before
   // regenerating), so the failure is the ONLY thing left to show — and it stays

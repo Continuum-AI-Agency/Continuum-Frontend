@@ -14,7 +14,7 @@ const { ReactFlowProvider } = await import('@xyflow/react');
 const { installPickerDomGlobals } = await import(
   '@/components/automations/workspace/pickers/pickerTestHarness'
 );
-const { useCanvasRunStore } = await import('../hooks/useWorkflowExecution');
+const { useCanvasRunStore } = await import('../hooks/useCanvasRun');
 const { Toolbar } = await import('./Toolbar');
 
 installPickerDomGlobals();

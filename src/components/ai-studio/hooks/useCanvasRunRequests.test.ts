@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { useCanvasRunStore } from '@/StudioCanvas/hooks/useWorkflowExecution';
+import { useCanvasRunStore } from '@/StudioCanvas/hooks/useCanvasRun';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
 import { applyServerRunRow } from './useCanvasRunRequests';

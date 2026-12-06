@@ -1,7 +1,7 @@
 import { workflowNodeError } from '../utils/workflowUiFailure';
 // The Fast Cut block: footage on `media-in`, one music bed on `audio-in`, a montage out.
-// The cut is planned and rendered on the server from the saved room (executeWorkflow's
-// fastCut branch); this node holds the settings, previews what they do to the ladder with
+// The cut is planned and rendered on the server from the saved room (the server run's
+// fastCut step); this node holds the settings, previews what they do to the ladder with
 // the real planner, and plays what the server filed back.
 
 import {
@@ -57,10 +57,9 @@ import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { FastCutNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { FAST_CUT_PREVIEW_BPM, fastCutPreview, fastCutSettings } from './fastCutPreview';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 
@@ -117,7 +116,7 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const patch = useNodeConfigPatch();
 
   const { pacing, rung, bars, transients, layout } = data;
@@ -161,8 +160,8 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
     .join(' · ');
 
   const handleRun = useCallback(async () => {
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const maxRungCuts = preview.ok ? Math.max(1, ...preview.rungs.map((row) => row.cuts)) : 1;
   const isToolbarVisible = selected || isHovered || Boolean(data.isToolbarVisible);

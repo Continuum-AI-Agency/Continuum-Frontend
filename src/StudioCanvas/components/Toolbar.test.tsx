@@ -18,7 +18,7 @@ import {
   screen,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-import { useCanvasRunStore } from '../hooks/useWorkflowExecution';
+import { useCanvasRunStore } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import { Toolbar } from './Toolbar';
 

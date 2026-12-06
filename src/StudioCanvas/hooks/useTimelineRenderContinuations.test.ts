@@ -2,7 +2,6 @@ import { describe, expect, it, mock } from 'bun:test';
 import type {
   CanvasRenderContinuationClaimRequest,
   CanvasRenderContinuationFinishRequest,
-  CanvasRenderContinuationRenewRequest,
 } from '@continuum/contracts';
 import { resumeTimelineRenderContinuation } from './useTimelineRenderContinuations';
 
@@ -13,88 +12,87 @@ const request: CanvasRenderContinuationClaimRequest = {
   nodeId: 'timeline-1',
   claimantId: 'dc77a29f-299b-4d82-8c28-5a655584f427',
 };
+const claimToken = '55446d22-ab20-469f-996f-a2e7d325bcdf';
+const claimed = (completedLeafIds: string[] = []) => ({
+  claimed: true,
+  downstreamLeafIds: ['leaf-a', 'leaf-b'],
+  completedLeafIds,
+  claimToken,
+});
+const finishMock = () =>
+  mock(async (_body: CanvasRenderContinuationFinishRequest) => ({ updated: true }));
 
 describe('resumeTimelineRenderContinuation', () => {
-  it('claims once, executes downstream leaves in order, and marks the handoff done', async () => {
-    const executed: string[] = [];
-    const finish = mock(async (_body: CanvasRenderContinuationFinishRequest) => ({
-      updated: true,
-    }));
+  it('claims once, queues the unfinished leaves as one server run, and marks the handoff done', async () => {
+    const runOnServer = mock(async (_nodeIds: string[]) => true);
+    const finish = finishMock();
 
     await expect(
       resumeTimelineRenderContinuation(request, {
-        claim: async () => ({
-          claimed: true,
-          downstreamLeafIds: ['leaf-a', 'leaf-b'],
-          completedLeafIds: [],
-          claimToken: '55446d22-ab20-469f-996f-a2e7d325bcdf',
-        }),
-        executeTarget: async (nodeId) => {
-          executed.push(nodeId);
-        },
+        claim: async () => claimed(['leaf-a']),
+        runOnServer,
         finish,
-        renew: async (_body: CanvasRenderContinuationRenewRequest) => ({
-          renewed: true,
-          leaseExpiresAt: '2026-07-26T12:01:00.000Z',
-        }),
       }),
     ).resolves.toBe(true);
 
-    expect(executed).toEqual(['leaf-a', 'leaf-b']);
+    expect(runOnServer).toHaveBeenCalledWith(['leaf-b']);
     expect(finish).toHaveBeenCalledWith({
       ...request,
-      claimToken: '55446d22-ab20-469f-996f-a2e7d325bcdf',
+      claimToken,
       completedLeafIds: ['leaf-a', 'leaf-b'],
       status: 'done',
     });
   });
 
-  it('records a claimed downstream failure before surfacing it', async () => {
-    const finish = mock(async (_body: CanvasRenderContinuationFinishRequest) => ({
-      updated: true,
-    }));
+  it('leaves the claim to lapse when another run holds the room, so a later pass retries', async () => {
+    const finish = finishMock();
 
     await expect(
       resumeTimelineRenderContinuation(request, {
-        claim: async () => ({
-          claimed: true,
-          downstreamLeafIds: ['leaf-a'],
-          completedLeafIds: [],
-          claimToken: '55446d22-ab20-469f-996f-a2e7d325bcdf',
-        }),
-        executeTarget: async () => {
-          throw new Error('generation failed');
+        claim: async () => claimed(),
+        runOnServer: async () => false,
+        finish,
+      }),
+    ).resolves.toBe(false);
+
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('records a run that could not start before surfacing it', async () => {
+    const finish = finishMock();
+
+    await expect(
+      resumeTimelineRenderContinuation(request, {
+        claim: async () => claimed(),
+        runOnServer: async () => {
+          throw new Error('run refused');
         },
         finish,
-        renew: async () => ({ renewed: true }),
       }),
-    ).rejects.toThrow('generation failed');
+    ).rejects.toThrow('run refused');
 
     expect(finish).toHaveBeenCalledWith({
       ...request,
-      claimToken: '55446d22-ab20-469f-996f-a2e7d325bcdf',
+      claimToken,
       completedLeafIds: [],
       status: 'error',
-      error: 'generation failed',
+      error: 'run refused',
     });
   });
 
   it('does nothing when another client already claimed the continuation', async () => {
-    const executeTarget = mock(async (_nodeId: string) => undefined);
-    const finish = mock(async (_body: CanvasRenderContinuationFinishRequest) => ({
-      updated: true,
-    }));
+    const runOnServer = mock(async (_nodeIds: string[]) => true);
+    const finish = finishMock();
 
     await expect(
       resumeTimelineRenderContinuation(request, {
         claim: async () => ({ claimed: false, downstreamLeafIds: [], completedLeafIds: [] }),
-        executeTarget,
+        runOnServer,
         finish,
-        renew: async () => ({ renewed: false }),
       }),
     ).resolves.toBe(false);
 
-    expect(executeTarget).not.toHaveBeenCalled();
+    expect(runOnServer).not.toHaveBeenCalled();
     expect(finish).not.toHaveBeenCalled();
   });
 });

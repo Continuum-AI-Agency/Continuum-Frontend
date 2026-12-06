@@ -54,7 +54,7 @@ import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoGenNodeData } from '../types';
 import {
@@ -63,7 +63,6 @@ import {
 } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import {
   getVideoGeneratorImageLimit,
   getVideoGeneratorImageReferenceHandle,
@@ -99,7 +98,7 @@ export function VideoGenBlock({
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
   const incoming = useNodeConnections({ id, handleType: 'target' });
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -342,8 +341,8 @@ export function VideoGenBlock({
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run video node', { nodeId: id, model });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId, model]);
+    await start({ nodeIds: [id] });
+  }, [start, id, model]);
 
   const fileBaseName = `video-${id}`;
 

@@ -29,6 +29,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
@@ -36,12 +37,11 @@ import { GroundingChip } from '../components/GroundingChip';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useNodeTitler } from '../hooks/useNodeTitler';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { selectNodeNeighborhood, useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StringNodeData } from '../types';
-import { resolveInheritedGrounding } from '../utils/buildNodePayload';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { buildEnrichPayload, resolveInheritedGrounding } from '../utils/buildNodePayload';
+import { enrichPrompt } from '../utils/nodeAssist';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 
 export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<StringNodeData>>) {
@@ -55,7 +55,7 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
   const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
   const { isTitling } = useNodeTitler({ id, value: data.value, isExecuting: !!data.isExecuting });
@@ -139,6 +139,8 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
     }
   }, [draft, data.value, id, updateNodeData, debouncedSave]);
 
+  // A node-local assist, not a run: it rewrites this box's own text from what is wired into
+  // it now. Upstream nodes are read as they stand; nothing executes.
   const handleEnrich = useCallback(
     async (e?: React.MouseEvent) => {
       if (e) {
@@ -146,30 +148,38 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
         e.stopPropagation();
       }
 
-      if (data.isExecuting) return;
+      if (data.isExecuting || !brandId) return;
+      const { nodes, edges } = useStudioStore.getState();
+      const node = nodes.find((candidate) => candidate.id === id);
+      if (!node) return;
 
       // Clear the previous attempt's message so a retry does not look like it
       // failed again with a stale error.
-      updateNodeData(id, { error: undefined });
-
-      try {
-        await executeWorkflow(executionControls, {
-          targetNodeId: id,
-          clearDownstream: false,
-          brandId,
-        });
-      } catch (err) {
-        // A throw here never reached the user — the console was the only report.
-        const message = uiErrorText(err);
+      updateNodeData(id, { error: undefined, isExecuting: true, isComplete: false });
+      const fail = (message: string, billingRefused = false) => {
         updateNodeData(id, { isExecuting: false, error: message });
-        executionControls.show?.({
+        if (billingRefused) return;
+        show({
           title: translateUi('enrich_prompt_failed_7c9fc9b4'),
           description: message,
           variant: 'error',
         });
+      };
+
+      try {
+        const payload = await buildEnrichPayload(node, new Map(), nodes, edges, brandId, {
+          ignoreLiteralMode: true,
+        });
+        if (!payload) return fail(translateUi('enrich_prompt_failed_7c9fc9b4'));
+        const result = await enrichPrompt(payload, (text) => updateNodeData(id, { value: text }));
+        if (!result.ok) return fail(result.error, result.billingRefused);
+        updateNodeData(id, { isExecuting: false, isComplete: true });
+        debouncedSave();
+      } catch (err) {
+        fail(uiErrorText(err));
       }
     },
-    [id, executionControls, data.isExecuting, brandId, updateNodeData, uiErrorText, translateUi],
+    [id, data.isExecuting, brandId, updateNodeData, debouncedSave, show, uiErrorText, translateUi],
   );
 
   return (

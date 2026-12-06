@@ -62,14 +62,13 @@ import { CANVAS_NODE_TYPES_WITH_FOLD, useFoldedGraph } from '../hooks/useFoldedG
 import { usePlannerSeedHydration } from '../hooks/usePlannerSeedHydration';
 import { useStructuralNodes } from '../hooks/useStructuralNodes';
 import { useTimelineRenderContinuations } from '../hooks/useTimelineRenderContinuations';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { LibraryContextSync } from '../library/LibraryContextSync';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { FULL_BRAND_BOOK_PIECES } from '../utils/brandEnforcement';
 import { buildReferenceNodes, type ReferenceMediaItem } from '../utils/buildReferenceNodes';
 import { computeReadyNodeIds, computeStyledEdges } from '../utils/edgeStyling';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
 import { arrivalFrameKey } from '../utils/frameArrival';
 import { inlineReferenceImageNodes } from '../utils/inlineReferenceImageNodes';
@@ -161,8 +160,8 @@ function Flow({
     if (event) userSteeredCameraRef.current = true;
   }, []);
 
-  // Pick up MCP-issued run requests for this room and execute them on the open
-  // canvas (results persist + broadcast through the normal autosave path).
+  // Follow this room's server runs, whoever started them (Run, an MCP agent, another tab):
+  // per-node status from the run row; the server files each output into the graph.
   useCanvasRunRequests(brandProfileId || '', activeRoomId);
   useTimelineRenderContinuations(brandProfileId, activeRoomId);
 
@@ -307,14 +306,14 @@ function Flow({
 
   // The Composer builds; the user runs. Same execution path as the toolbar's Run
   // Flow — the composed workflow is an ordinary canvas, with nothing special about it.
-  const composerExecutionControls = useWorkflowExecution();
+  const { start: runFlow } = useCanvasRun();
   const selectedNodeIds = useMemo(
     () => nodes.filter((node) => node.selected).map((node) => node.id),
     [nodes],
   );
   const handleComposerRun = useCallback(() => {
-    void executeWorkflow(composerExecutionControls, { brandId: brandProfileId });
-  }, [composerExecutionControls, brandProfileId]);
+    void runFlow();
+  }, [runFlow]);
 
   // Applies full brand-book enforcement to every selected generation node at once,
   // so the user can brand-enforce a whole flow in one action. Reference/text nodes

@@ -6,7 +6,7 @@ import {
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import type { StudioNode } from '../types';
-import { computeGenerationSignature, isSignatureTracked, nodeIsStale } from './generationSignature';
+import { computeGenerationSignature } from './generationSignature';
 
 const nano = (id: string, data: Record<string, unknown>): StudioNode => ({
   id,
@@ -127,114 +127,6 @@ describe('computeGenerationSignature', () => {
   });
 });
 
-describe('isSignatureTracked', () => {
-  it('tracks generator nodes with knobs and not special media nodes', () => {
-    expect(isSignatureTracked('nanoGen')).toBe(true);
-    expect(isSignatureTracked('videoGen')).toBe(true);
-    expect(isSignatureTracked('veoFast')).toBe(true);
-    expect(isSignatureTracked('action')).toBe(true);
-    expect(isSignatureTracked('extendVideo')).toBe(false);
-    expect(isSignatureTracked('timelineEditor')).toBe(false);
-    expect(isSignatureTracked('image')).toBe(false);
-    expect(isSignatureTracked(undefined)).toBe(false);
-  });
-});
-
-describe('nodeIsStale', () => {
-  it('is false when no signature was stored (legacy / never generated with this feature)', () => {
-    const node = nano('n', { generatedImage: 'data:image/png;base64,x' });
-    expect(nodeIsStale(node, [], lookup(node))).toBe(false);
-  });
-
-  it('is false when the stored signature still matches current settings', () => {
-    const node = nano('n', {});
-    const sig = computeGenerationSignature(node, [], lookup(node));
-    const stamped = nano('n', { generationSignature: sig });
-    expect(nodeIsStale(stamped, [], lookup(stamped))).toBe(false);
-  });
-
-  it('is true when settings changed since the stored signature', () => {
-    const old = nano('n', { positivePrompt: 'OLD' });
-    const sig = computeGenerationSignature(old, [], lookup(old));
-    const edited = nano('n', { positivePrompt: 'NEW', generationSignature: sig });
-    expect(nodeIsStale(edited, [], lookup(edited))).toBe(true);
-  });
-
-  // Bug #221: the sig1 -> sig2 bump added `negativePrompt` and `brandBookPieces`
-  // to nanoGen's recipe. Every node stamped before the bump then looked edited,
-  // so running a video regenerated the untouched image feeding it. A stored
-  // signature must be judged against the recipe of ITS OWN version.
-  describe('signature-version tolerance', () => {
-    const SIG1_NANO_FIELDS = [
-      'positivePrompt',
-      'model',
-      'aspectRatio',
-      'imageSize',
-      'stylePreset',
-      'skillIds',
-      'seed',
-      'steps',
-      'guidance',
-      'scheduler',
-      'promptEnhancement',
-    ];
-
-    // Reproduces exactly what the sig1 build wrote to `generationSignature`.
-    const sig1SignatureFor = (node: StudioNode): string => {
-      const data = node.data as Record<string, unknown>;
-      const own = SIG1_NANO_FIELDS.map(
-        (field) => `${field}=${data[field] === undefined ? '' : String(data[field])}`,
-      ).join('|');
-      return `sig1:nanoGen|${own}|refs()`;
-    };
-
-    it('is NOT stale when an unedited node still carries its sig1 signature', () => {
-      const node = nano('n', { generatedImage: 'data:image/png;base64,x' });
-      const stamped = nano('n', {
-        generatedImage: 'data:image/png;base64,x',
-        generationSignature: sig1SignatureFor(node),
-      });
-      expect(stamped.data.generationSignature).toStartWith('sig1:');
-      // The old rule was a raw string compare against the CURRENT signature. This
-      // asserts that rule would have called an untouched node stale — so the test
-      // below is load-bearing, not vacuously green.
-      expect(stamped.data.generationSignature).not.toBe(
-        computeGenerationSignature(stamped, [], lookup(stamped)),
-      );
-      expect(nodeIsStale(stamped, [], lookup(stamped))).toBe(false);
-    });
-
-    it('is still stale when a sig1-stamped node was genuinely edited', () => {
-      const old = nano('n', { positivePrompt: 'OLD' });
-      const edited = nano('n', {
-        positivePrompt: 'NEW',
-        generationSignature: sig1SignatureFor(old),
-      });
-      expect(nodeIsStale(edited, [], lookup(edited))).toBe(true);
-    });
-
-    it('re-stamps at the CURRENT version, never at the stored one', () => {
-      const node = nano('n', {});
-      expect(computeGenerationSignature(node, [], lookup(node))).toStartWith('sig2:');
-    });
-
-    it('is not stale when the signature came from a version this build cannot read', () => {
-      const node = nano('n', { generationSignature: 'sig9:from-a-newer-build' });
-      expect(nodeIsStale(node, [], lookup(node))).toBe(false);
-    });
-  });
-
-  it('is false for non-tracked node types even with a mismatched signature', () => {
-    const node: StudioNode = {
-      id: 'n',
-      position: { x: 0, y: 0 },
-      type: 'extendVideo',
-      data: { prompt: 'now different', generationSignature: 'sig1:stale' },
-    };
-    expect(nodeIsStale(node, [], lookup(node))).toBe(false);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // The sig2 recipe pin
 // ---------------------------------------------------------------------------
@@ -250,6 +142,14 @@ describe('nodeIsStale', () => {
 // source looking for a literal `nanoGen: [ … ]` array — a literal that no longer
 // exists, so that check now warn-skips and must be retired.
 describe('sig2 recipes are the registry recipes', () => {
+  // The `field=value` run between the type and the refs; empty when the type signs no
+  // own settings.
+  const ownFieldsOf = (type: string): string => {
+    const node = { id: 'x', position: { x: 0, y: 0 }, type, data: {} } as StudioNode;
+    const signature = computeGenerationSignature(node, [], lookup(node));
+    return signature.slice(`sig2:${type}|`.length, signature.indexOf('|refs('));
+  };
+
   it('gives nanoGen the registry recipe, in order', () => {
     const node = nano('n', {});
     const signature = computeGenerationSignature(node, [], lookup(node));
@@ -270,11 +170,11 @@ describe('sig2 recipes are the registry recipes', () => {
     }
   });
 
-  it('tracks exactly the types the registry gives signatureFields', () => {
-    // The guard against quietly signature-tracking a Canvas V3 type: staleness for an
-    // action or a batch is a different question (see nodeHasUsableOutput in the
-    // executor), and answering it here by accident would reuse a stale action output.
-    const tracked = STUDIO_NODE_TYPES.filter((type) => isSignatureTracked(type));
+  it('signs own fields for exactly the types the registry gives signatureFields', () => {
+    // The guard against quietly signing a Canvas V3 type's own settings: staleness for a
+    // router or a batch is a different question, and answering it here by accident would
+    // reuse a stale output.
+    const tracked = STUDIO_NODE_TYPES.filter((type) => ownFieldsOf(type) !== '');
     expect([...tracked].sort()).toEqual([
       'action',
       'fastCut',
@@ -285,9 +185,17 @@ describe('sig2 recipes are the registry recipes', () => {
     ]);
   });
 
-  it('leaves the Canvas V3 types untracked', () => {
-    for (const type of ['router', 'batch', 'export', 'layerEditor'] as const) {
-      expect(isSignatureTracked(type), type).toBe(false);
+  it('leaves the Canvas V3 types and special media nodes unsigned', () => {
+    for (const type of [
+      'router',
+      'batch',
+      'export',
+      'layerEditor',
+      'extendVideo',
+      'timelineEditor',
+      'image',
+    ] as const) {
+      expect(ownFieldsOf(type), type).toBe('');
     }
   });
 

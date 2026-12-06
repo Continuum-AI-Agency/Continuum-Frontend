@@ -25,10 +25,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoDecodeNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 
 export function VideoDecoderBlock({
@@ -41,8 +40,7 @@ export function VideoDecoderBlock({
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
-  const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
 
@@ -64,18 +62,9 @@ export function VideoDecoderBlock({
         e.stopPropagation();
       }
       if (data.isExecuting) return;
-
-      try {
-        await executeWorkflow(executionControls, {
-          targetNodeId: id,
-          clearDownstream: false,
-          brandId,
-        });
-      } catch (err) {
-        console.error('Video decode trigger failed', err);
-      }
+      await start({ nodeIds: [id] });
     },
-    [id, executionControls, data.isExecuting, brandId],
+    [id, start, data.isExecuting],
   );
 
   return (

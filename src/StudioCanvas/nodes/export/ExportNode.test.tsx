@@ -18,7 +18,7 @@ const updateNodeData = mock(() => {});
 
 // Airtable #302 is a CALL COUNT, so the two calls a press can make are counted here.
 // Wall-clock cannot tell a cache hit from a re-run; these can.
-const executeWorkflowSpy = mock(async () => {});
+const startRunSpy = mock(async (_options: { nodeIds?: string[] }) => null);
 const runExportSpy = mock(async () => ({
   files: [{ name: 'out.png', blob: new Blob() }],
   zipped: false,
@@ -26,7 +26,12 @@ const runExportSpy = mock(async () => ({
   format: 'png' as const,
 }));
 
-mock.module('../../utils/executeWorkflow', () => ({ executeWorkflow: executeWorkflowSpy }));
+// A plain copy taken BEFORE the mock: bun re-points an imported namespace at the mock.
+const actualRunHooks = { ...(await import('../../hooks/useCanvasRun')) };
+mock.module('../../hooks/useCanvasRun', () => ({
+  ...actualRunHooks,
+  useCanvasRun: () => ({ run: null, start: startRunSpy, cancel: async () => {} }),
+}));
 // Spread the real module: the node also reads `exportSourcesFromGraph` and the format
 // helpers from here, and a bare stub would make it render "nothing is connected".
 mock.module('../../utils/export/runExport', () => ({
@@ -80,11 +85,17 @@ describe('ExportNode', () => {
   beforeEach(() => {
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1', updateNodeData });
     updateNodeData.mockClear();
-    executeWorkflowSpy.mockClear();
+    startRunSpy.mockClear();
     runExportSpy.mockClear();
   });
 
-  afterEach(cleanup);
+  // The store is one module for the whole bun process: hand the real action back, or
+  // every later test file writes node data into this mock.
+  const realUpdateNodeData = useStudioStore.getState().updateNodeData;
+  afterEach(() => {
+    cleanup();
+    useStudioStore.setState({ updateNodeData: realUpdateNodeData });
+  });
 
   it('draws exactly one input handle and no output — it is terminal', () => {
     const { container } = renderNode({ format: null });
@@ -139,19 +150,19 @@ describe('ExportNode', () => {
 
   // ── Airtable #302 — exporting what exists must not re-derive it ──────────────
 
-  it('makes ZERO workflow runs when every input already holds its artifact', async () => {
+  it('makes ZERO canvas runs when every input already holds its artifact', async () => {
     wire([{ id: 'gen', type: 'nanoGen', data: { generatedImageUrl: 'https://cdn/a.png' } }]);
     const { getByTestId, findByTestId } = renderNode({ format: 'png' });
 
     fireEvent.click(getByTestId('studio-export-download'));
     await findByTestId('studio-export-wrote');
 
-    expect(executeWorkflowSpy).toHaveBeenCalledTimes(0);
+    expect(startRunSpy).toHaveBeenCalledTimes(0);
     // And it still wrote the file — the skip is a skip of the RUN, not of the export.
     expect(runExportSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('still runs an upstream that has produced nothing yet', async () => {
+  it('runs the upstreams on the server, and writes nothing, while one has produced nothing yet', async () => {
     wire([{ id: 'gen', type: 'nanoGen', data: { prompt: 'a red car' } }]);
     // Un-produced upstream: the node cannot offer a format, so the run is reached
     // through the same button once anything at all is on the pool.
@@ -163,11 +174,13 @@ describe('ExportNode', () => {
 
     fireEvent.click(getByTestId('studio-export-download'));
 
-    await waitFor(() => expect(executeWorkflowSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(startRunSpy).toHaveBeenCalledTimes(1));
+    expect(startRunSpy).toHaveBeenCalledWith({ nodeIds: ['ready', 'pending'] });
+    expect(runExportSpy).toHaveBeenCalledTimes(0);
   });
 
   it('runs nothing at all when the pool is empty — there is no upstream to blame', async () => {
     renderNode({ format: null });
-    expect(executeWorkflowSpy).toHaveBeenCalledTimes(0);
+    expect(startRunSpy).toHaveBeenCalledTimes(0);
   });
 });

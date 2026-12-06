@@ -22,6 +22,7 @@ const copySelectedNodes = mock(() => {});
 const cutSelectedNodes = mock(() => {});
 const pasteNodes = mock(() => {});
 const openAddPalette = mock(() => {});
+const startRun = mock(async (_options: { nodeIds?: string[]; downstream?: boolean }) => null);
 
 type StoreShape = {
   nodes: { id: string; position: { x: number; y: number }; data: unknown; selected?: boolean }[];
@@ -52,6 +53,12 @@ const store: StoreShape = {
 const useStudioStoreMock = () => store;
 useStudioStoreMock.getState = () => store;
 
+// A plain copy taken BEFORE the mocks: bun re-points an imported namespace at the mock.
+const actualRunHooks = { ...(await import('./useCanvasRun')) };
+mock.module('./useCanvasRun', () => ({
+  ...actualRunHooks,
+  useCanvasRun: () => ({ run: null, start: startRun, cancel: async () => {} }),
+}));
 mock.module('@xyflow/react', () => ({
   useReactFlow: () => ({ deleteElements }),
 }));
@@ -98,6 +105,7 @@ const noCallsAtAll = () => {
   expect(takeSnapshot).not.toHaveBeenCalled();
   expect(deleteElements).not.toHaveBeenCalled();
   expect(openAddPalette).not.toHaveBeenCalled();
+  expect(startRun).not.toHaveBeenCalled();
 };
 
 describe('useCanvasKeyboardShortcuts', () => {
@@ -113,6 +121,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       cutSelectedNodes,
       pasteNodes,
       openAddPalette,
+      startRun,
     ]) {
       spy.mockClear();
     }
@@ -144,6 +153,8 @@ describe('useCanvasKeyboardShortcuts', () => {
       press({ key: 'Backspace' });
       press({ key: 'Tab' }, document.body);
       press({ key: '/' }, document.body);
+      press({ key: 'Enter' }, document.body);
+      press({ key: 'Enter', shiftKey: true }, document.body);
 
       noCallsAtAll();
     });
@@ -213,6 +224,7 @@ describe('useCanvasKeyboardShortcuts', () => {
       press({ key: 'v', metaKey: true }, target);
       press({ key: 'h' }, target);
       press({ key: 'Delete' }, target);
+      press({ key: 'Enter' }, target);
 
       noCallsAtAll();
     });
@@ -355,6 +367,50 @@ describe('useCanvasKeyboardShortcuts', () => {
 
       expect(takeSnapshot).not.toHaveBeenCalled();
       expect(deleteElements).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Enter runs the selection on the server', () => {
+    it('runs the selected nodes on Enter and them plus everything downstream on Shift+Enter', () => {
+      store.nodes = [node('a', true), node('b', false), node('c', true)];
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'Enter' }, document.body);
+      press({ key: 'Enter', shiftKey: true }, document.body);
+
+      expect(startRun.mock.calls).toEqual([
+        [{ nodeIds: ['a', 'c'] }],
+        [{ nodeIds: ['a', 'c'], downstream: true }],
+      ]);
+    });
+
+    it('runs nothing when no node is selected', () => {
+      store.nodes = [node('a', false)];
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'Enter' }, document.body);
+      press({ key: 'Enter', shiftKey: true }, document.body);
+
+      expect(startRun).not.toHaveBeenCalled();
+    });
+
+    it('leaves Enter with Meta, Ctrl or Alt, and Enter on a focused button, to the browser', () => {
+      store.nodes = [node('a', true)];
+      renderHook(() => useCanvasKeyboardShortcuts(openAddPalette));
+
+      press({ key: 'Enter', metaKey: true }, document.body);
+      press({ key: 'Enter', ctrlKey: true }, document.body);
+      press({ key: 'Enter', altKey: true }, document.body);
+      // A node's own Run button already runs on Enter; a second run would be a double charge.
+      const pane = document.createElement('div');
+      pane.className = 'react-flow';
+      const runButton = document.createElement('button');
+      pane.append(runButton);
+      document.body.append(pane);
+      press({ key: 'Enter' }, runButton);
+      press({ key: 'Enter' }, appendTarget('button'));
+
+      expect(startRun).not.toHaveBeenCalled();
     });
   });
 

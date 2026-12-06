@@ -24,11 +24,10 @@ import {
 } from '@/components/ui/select';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { EXPORT_FORMATS, formatsForKind, isExportFormatId } from '@/lib/export/transcode';
-import { useWorkflowExecution } from '../../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../../hooks/useCanvasRun';
 import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ExportNodeData } from '../../types';
-import { executeWorkflow } from '../../utils/executeWorkflow';
 import {
   exportKindForSources,
   exportSourcesFromGraph,
@@ -43,9 +42,7 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
 
   const translateUi = useUiTranslations('studio');
 
-  const executionControls = useWorkflowExecution();
-  const brandId = useStudioStore((state) => state.brandId);
-  const roomId = useStudioStore((state) => state.activeRoomId);
+  const { start } = useCanvasRun();
   const { nodes, edges } = useNodeNeighborhood(id);
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
 
@@ -81,13 +78,11 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
       // EXPORTING AN ARTIFACT THAT EXISTS COSTS NOTHING (Airtable #302: "when you want
       // to download something it re-does the video or imagen").
       //
-      // This used to run every upstream unconditionally and leave the skip decision to
-      // `executeWorkflow`. That reads fine for an upstream holding a file it uploaded —
-      // #304's screenshot, where Export worked — and is a regeneration for an upstream
-      // that GENERATES, which re-derives bytes the node already has and bills a provider
-      // for the privilege. `exportSourcesFromGraph` maps at most one source per wired
-      // edge, so "as many sources as edges" is exactly "every input already produced".
-      // Only what has NOT produced is worth running.
+      // Running every upstream unconditionally is a regeneration for an upstream that
+      // GENERATES: it re-derives bytes the node already has and bills a provider for the
+      // privilege. `exportSourcesFromGraph` maps at most one source per wired edge, so
+      // "as many sources as edges" is exactly "every input already produced". Only what
+      // has NOT produced is worth running.
       const wired = useStudioStore
         .getState()
         .edges.filter(
@@ -101,19 +96,15 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
         exportSourcesFromGraph(id, before.edges, before.nodes).length === wired.length;
 
       if (!alreadyRendered) {
-        // The executor's OWN run-skip still decides whether an upstream re-runs, which
-        // is what lets two export nodes hanging off one source share ONE execution.
-        for (const upstreamId of Array.from(new Set(wired.map((edge) => edge.source)))) {
-          await executeWorkflow(executionControls, {
-            targetNodeId: upstreamId,
-            clearDownstream: false,
-            brandId,
-            roomId,
-          });
-        }
+        // The server run returns once it is queued, and its outputs reach node data later
+        // through the run broadcast, so there is nothing to write yet: the upstream nodes
+        // show their own progress and the next press exports what they produced. The
+        // server's own run-skip decides whether an upstream re-runs, which is what lets
+        // two export nodes hanging off one source share ONE execution.
+        await start({ nodeIds: Array.from(new Set(wired.map((edge) => edge.source))) });
+        return;
       }
 
-      // Re-read after the run: the outputs it produced were mirrored into node data.
       const fresh = useStudioStore.getState();
       const resolved = exportSourcesFromGraph(id, fresh.edges, fresh.nodes);
       const resolvedKind = exportKindForSources(resolved);
@@ -134,16 +125,7 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
     } finally {
       setBusy(false);
     }
-  }, [
-    brandId,
-    data.format,
-    executionControls,
-    id,
-    roomId,
-    updateNodeData,
-    translateUi,
-    uiErrorText,
-  ]);
+  }, [data.format, id, start, updateNodeData, translateUi, uiErrorText]);
 
   return (
     // `size-full`, never a hardcoded box — see RouterNode. The node is created 280x200.

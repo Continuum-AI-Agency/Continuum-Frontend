@@ -42,14 +42,14 @@ import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OmniGenNodeData, OmniVariation } from '../types';
 import { OMNI_GENERATOR_NODE_BOUNDS } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { type AssistFailure, omniEditTurn } from '../utils/nodeAssist';
 import { LimitedHandle } from './LimitedHandle';
 import { NodeDownloadButton } from './NodeDownloadButton';
 import { OmniGenDialog } from './omni/OmniGenDialog';
@@ -88,7 +88,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
     handleId: VIDEO_REFERENCE_VIDEO_HANDLE,
   });
   const patch = useNodeConfigPatch();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -186,8 +186,8 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
   );
 
   const handleRun = useCallback(async () => {
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const handleGenerate = useCallback(
     async (prompt: string) => {
@@ -262,43 +262,55 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
         },
       }));
 
-      const result = await executionControls.executeOmniTurn(id, {
+      const result = await omniEditTurn({
         brandId,
         turn: 'edit',
         prompt: instruction,
         aspectRatio,
         resolution,
         previousInteractionId: base.interactionId,
-      });
+      }).catch(
+        (error: unknown): AssistFailure => ({
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+          billingRefused: false,
+        }),
+      );
+      if (!result.ok && !result.billingRefused) {
+        show({
+          title: translateUi('omni_generation_failed_0c757f6c'),
+          description: result.error,
+          variant: 'error',
+        });
+      }
 
       updateNode(id, (node) => {
         const current = (node.data as OmniGenNodeData).variations ?? [];
         const patched = current.map((variation): OmniVariation => {
           if (variation.id !== variationId) return variation;
-          if (result.success && result.output) {
+          if (result.ok) {
             return {
               ...variation,
               status: 'done',
-              videoUrl: result.output.url,
-              storagePath: result.output.storagePath,
-              bucket: result.output.storageBucket,
+              videoUrl: result.video.url,
+              storagePath: result.video.storagePath,
+              bucket: result.video.bucket,
               interactionId: result.interactionId,
             };
           }
-          return { ...variation, status: 'error', error: result.error ?? 'Edit failed' };
+          return { ...variation, status: 'error', error: result.error };
         });
-        const succeeded = result.success && result.output;
         return {
           ...node,
           data: {
             ...(node.data as OmniGenNodeData),
             variations: patched,
-            ...(succeeded
+            ...(result.ok
               ? {
-                  generatedVideo: result.output!.url,
-                  generatedVideoUrl: result.output!.url,
-                  generatedVideoStoragePath: result.output!.storagePath,
-                  generatedVideoBucket: result.output!.storageBucket,
+                  generatedVideo: result.video.url,
+                  generatedVideoUrl: result.video.url,
+                  generatedVideoStoragePath: result.video.storagePath,
+                  generatedVideoBucket: result.video.bucket,
                   previousInteractionId: result.interactionId,
                 }
               : {}),
@@ -311,13 +323,11 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
       activeVariation,
       aspectRatio,
       brandId,
-      executionControls,
       id,
       resolution,
       show,
       triggerSave,
       updateNode,
-
       translateUi,
     ],
   );

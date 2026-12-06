@@ -6,12 +6,43 @@ import type { useTranslations } from 'next-intl';
 // matrix that disagrees hangs the right picture under the wrong pair of thumbnails and
 // looks perfectly plausible while doing it.
 
-import type { BatchCombine, BatchItem } from '@continuum/contracts';
+import type { BatchCombine, BatchItem, BatchItemKind } from '@continuum/contracts';
 import { MAX_BATCH_ITEMS } from '@continuum/contracts';
 
 import type { NodeOutput } from '../../types/execution';
 import { batchItemLabel } from './addItems';
-import type { BatchAxisEntry, BatchRunRecord } from './generationFanout';
+
+/** A matrix axis header, persisted on the consuming node so the grid survives a reload. */
+export interface BatchAxisEntry {
+  readonly index: number;
+  readonly label: string;
+  readonly url?: string;
+}
+
+export interface BatchResultItem {
+  readonly pairIndex: number;
+  readonly leftIndex: number;
+  readonly rightIndex?: number;
+  readonly label: string;
+  readonly status: 'completed' | 'failed';
+  readonly url?: string;
+  readonly assetId?: string;
+  readonly mimeType?: string;
+  readonly text?: string;
+  readonly error?: string;
+}
+
+/** What a finished batch run leaves on the consuming node. */
+export interface BatchRunRecord {
+  readonly combine: BatchCombine;
+  readonly itemType: BatchItemKind;
+  readonly left: BatchAxisEntry[];
+  readonly right: BatchAxisEntry[];
+  readonly items: BatchResultItem[];
+  readonly completed: number;
+  readonly failed: number;
+  readonly truncated: boolean;
+}
 
 export interface MatrixAxisEntry {
   readonly index: number;

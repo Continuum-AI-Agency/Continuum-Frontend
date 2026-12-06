@@ -7,11 +7,13 @@ let designState: Record<string, unknown> = {};
 const createSignedUrlMock = mock(() =>
   Promise.resolve({ data: { signedUrl: 'https://storage/exemplar.png' }, error: null }),
 );
-const executeGenerationMock = mock(() =>
-  Promise.resolve({
-    success: true,
-    output: { type: 'image', url: 'https://storage/plate.png', mimeType: 'image/png' },
-  }),
+// The plate request goes over the real nodeAssist client to a stubbed fetch: the body the
+// Backend would receive is what these tests assert on.
+const generateImageMock = mock(
+  async (_url: string, _init: RequestInit) =>
+    new Response(
+      'event: image\ndata: {"signed_url":"https://storage/plate.png","mime_type":"image/png"}\n\n',
+    ),
 );
 
 mock.module('@/lib/brands/useBrandDesignSections.client', () => ({
@@ -22,8 +24,8 @@ mock.module('@/lib/supabase/client', () => ({
     storage: { from: () => ({ createSignedUrl: createSignedUrlMock }) },
   }),
 }));
-mock.module('../hooks/useWorkflowExecution', () => ({
-  useWorkflowExecution: () => ({ executeGeneration: executeGenerationMock }),
+mock.module('@/lib/api/sseHeaders', () => ({
+  authedSseHeaders: async () => ({ 'Content-Type': 'application/json' }),
 }));
 
 import type { DesignSection, DesignSystemSnapshot } from '@continuum/contracts';
@@ -139,18 +141,21 @@ describe('DesignRefNode', () => {
   // a mocked store ACTION left in place leaks into the next file: ElementNode.test.tsx's
   // writes landed in this file's `updateNodeData` mock and its assertions timed out.
   let originalUpdateNodeData: typeof updateNodeData | undefined;
+  const realFetch = globalThis.fetch;
 
   beforeEach(() => {
     originalUpdateNodeData = useStudioStore.getState().updateNodeData as typeof updateNodeData;
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1', updateNodeData });
     updateNodeData.mockClear();
-    executeGenerationMock.mockClear();
+    generateImageMock.mockClear();
+    globalThis.fetch = generateImageMock as unknown as typeof fetch;
     createSignedUrlMock.mockClear();
     noSystem();
   });
 
   afterEach(() => {
     if (originalUpdateNodeData) useStudioStore.setState({ updateNodeData: originalUpdateNodeData });
+    globalThis.fetch = realFetch;
     cleanup();
   });
 
@@ -192,7 +197,7 @@ describe('DesignRefNode', () => {
     expect(written().specimenUrl).toBe('https://storage/exemplar.png');
     expect(written().specimenMimeType).toBe('image/png');
     // Rung 1 is free.
-    expect(executeGenerationMock).not.toHaveBeenCalled();
+    expect(generateImageMock).not.toHaveBeenCalled();
   });
 
   it('refuses an HTML preview card and offers to generate instead', async () => {
@@ -221,9 +226,9 @@ describe('DesignRefNode', () => {
     renderNode({ section: 'palette', mode: 'both' });
 
     fireEvent.click(screen.getByRole('button', { name: /Generate/ }));
-    await waitFor(() => expect(executeGenerationMock).toHaveBeenCalled());
+    await waitFor(() => expect(generateImageMock).toHaveBeenCalled());
 
-    const payload = executeGenerationMock.mock.calls[0]?.[1] as {
+    const payload = JSON.parse(String(generateImageMock.mock.calls[0]?.[1].body)) as {
       prompt: string;
       medium: string;
       design_system_sections?: unknown;
@@ -283,7 +288,7 @@ describe('DesignRefNode', () => {
   // frame and the reporter read that as a broken promise. The owner's ruling is that the
   // palette informs the generation and its critique and never constrains it — so the node
   // has to SAY which of the two it is. The other half of the rule (a designRef never
-  // blocks a run) is held in `executeWorkflow.designref.test.ts`.
+  // blocks a run) is the server run's to hold.
   it('says the reference informs the generation rather than constraining it', () => {
     systemOf([card('palette')]);
     renderNode({ section: 'palette', mode: 'both', specimenSource: 'generated' });

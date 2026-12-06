@@ -4,7 +4,7 @@ import type { CanvasRunHistoryEntry, CanvasRunNodeEvent } from '@continuum/contr
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { listCanvasRuns, useCanvasRunStore } from '../hooks/useWorkflowExecution';
+import { listCanvasRuns, useCanvasRunStore } from '../hooks/useCanvasRun';
 
 /** The run route's own wording for a cancel (App/ai-studio/canvas/runRoutes.ts). */
 const CANCELLED = 'Cancelled from the canvas.';

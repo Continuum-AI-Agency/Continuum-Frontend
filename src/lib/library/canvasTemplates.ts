@@ -4,11 +4,11 @@
 // picker all build the exact same graph with no store and no React.
 //
 // The shapes here are NOT invented: they mirror what the canvas already persists
-// and executes (StudioCanvas/components/StudioCanvas.tsx seed builders,
-// utils/executeWorkflow.ts handle resolution). A reference node carries DURABLE
+// and the server run reads (StudioCanvas/components/StudioCanvas.tsx seed builders,
+// the Backend's headless/nodeSupport.ts handles). A reference node carries DURABLE
 // storage coordinates (bucket + sourcePath) and no signed URL — resignCanvasNodes
-// mints a fresh preview URL on canvas load and rehydrateWorkflowMedia inlines the
-// bytes at run time, so the seed never rots the way a stored signed URL would.
+// mints a fresh preview URL on canvas load and the server reads the bytes from
+// Storage at run time, so the seed never rots the way a stored signed URL would.
 
 import type { BrandBookPieceKind, CanvasLibraryNodeType } from '@continuum/contracts';
 import { snapNodeDimensionsToAspectRatio } from '@/StudioCanvas/utils/aspectRatioSizing';

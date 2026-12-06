@@ -35,7 +35,7 @@ import type {
   OnNodesChange,
 } from '@xyflow/react';
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
-import type { BatchRunRecord } from '../utils/batch/generationFanout';
+import type { BatchRunRecord } from '../utils/batch/matrix';
 import type { BlendMode, ClipEffectSpec } from '../utils/render/effectSpec';
 import type { ClipTransition } from '../utils/render/transitions';
 import type { CaptionCue, CaptionWord } from '../utils/splice/captionCues';

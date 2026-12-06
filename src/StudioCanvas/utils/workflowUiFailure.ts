@@ -1,6 +1,5 @@
 import { isStudioGenerationErrorCode } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
-import { ApiError } from '@/lib/api/errors';
 import { generationErrorCopy } from './generationErrorCopy';
 import { translateStudioMetadata } from './studioPresentation';
 
@@ -99,17 +98,6 @@ export function workflowFailure(
   return { code, ...(values ? { values } : {}), ...(metadataValues ? { metadataValues } : {}) };
 }
 
-/** Diagnostic prose stays on Error.message; neutral UI metadata is never persisted or broadcast. */
-export class WorkflowUiError extends Error {
-  constructor(
-    message: string,
-    readonly uiFailure: WorkflowUiFailure,
-  ) {
-    super(message);
-    this.name = 'WorkflowUiError';
-  }
-}
-
 export function workflowUiText(failure: WorkflowUiFailure, t: WorkflowText): string {
   const values = { ...failure.values };
   for (const [name, source] of Object.entries(failure.metadataValues ?? {}))
@@ -146,22 +134,6 @@ function isWorkflowUiFailure(value: unknown): value is WorkflowUiFailure {
       return false;
   }
   return true;
-}
-
-export function workflowFailureFromError(
-  error: unknown,
-  fallback = workflowFailure('workflow_this_node_could_not_complete_r_4bbf0954'),
-): WorkflowUiFailure {
-  if (error instanceof WorkflowUiError) return error.uiFailure;
-  if (error instanceof ApiError) {
-    if (error.status === 401)
-      return workflowFailure('workflow_your_session_expired_sign_in_a_14f32048');
-    if (error.status === 403)
-      return workflowFailure('workflow_you_don_t_have_permission_to_r_6fbeb6b7');
-    if (error.status === 429 || error.status >= 500)
-      return workflowFailure('workflow_the_service_is_busy_wait_a_mom_814cd728');
-  }
-  return fallback;
 }
 
 /** Uses the current translator at render time; raw diagnostics remain on the node. */

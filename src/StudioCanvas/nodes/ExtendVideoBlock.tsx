@@ -28,11 +28,10 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ExtendVideoNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
 
 // Mirrors the NodeResizer minimums below: a snap under them would produce a style
 // the node cannot actually render at, which is the ratio-lying bug this guards.
@@ -49,14 +48,13 @@ export function ExtendVideoBlock({
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
-  const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run extend video node', { nodeId: id });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const displayVideo = (data.generatedVideo as string | Blob | undefined) ?? data.generatedVideoUrl;
 

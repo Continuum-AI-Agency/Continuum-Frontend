@@ -1,12 +1,5 @@
 import type { ShaderStackV1 } from '@continuum/contracts';
-import type {
-  BrandBookPieceKind,
-  BrandDirectionPiece,
-  DesignSection,
-  Edge,
-  ImageSize,
-  StudioNode,
-} from './index';
+import type { BrandBookPieceKind, BrandDirectionPiece, DesignSection, ImageSize } from './index';
 
 export type ExecutionStatus = 'idle' | 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -72,18 +65,6 @@ export type NodeOutput =
       /** Item labels, when the source batch named them — a matrix view reads these. */
       labels?: string[];
     };
-
-export interface WorkflowExecutionContext {
-  brandProfileId: string;
-  nodes: StudioNode[];
-  edges: Edge[];
-  nodeStates: Map<string, NodeExecutionState>;
-  resolvedData: Map<string, NodeOutput>;
-  updateNodeState: (nodeId: string, state: Partial<NodeExecutionState>) => void;
-  setNodeOutput: (nodeId: string, output: NodeOutput) => void;
-  abortController: AbortController;
-  isCancelled: () => boolean;
-}
 
 export type DependencyGraph = {
   dependents: Map<string, string[]>;
@@ -214,18 +195,4 @@ export interface GenerationPayload {
   seed?: number;
   cfgScale?: number;
   steps?: number;
-}
-
-export type ExtendVideoInput =
-  | { data: string; mimeType: string; filename?: string }
-  | { uri: string };
-
-export interface ExtendVideoPayload {
-  brandId: string;
-  service: string;
-  model: string;
-  prompt: string;
-  aspectRatio?: string;
-  resolution?: string;
-  video: ExtendVideoInput;
 }

@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useCanvasRuntime } from '@/StudioCanvas/contexts/CanvasRuntimeContext';
-import { useCanvasRunStore } from '@/StudioCanvas/hooks/useWorkflowExecution';
+import { useCanvasRunStore } from '@/StudioCanvas/hooks/useCanvasRun';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
 import { type NodeRunStatus, serverRunProgress } from '@/StudioCanvas/utils/serverRunProgress';

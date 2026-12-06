@@ -1,13 +1,12 @@
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 
-// Headers for the hand-rolled SSE POSTs (AI Studio generation, canvas node runs).
+// Headers for the hand-rolled SSE POSTs (AI Studio generation, the canvas node assists).
 //
 // These calls stream the response themselves, so they cannot go through
-// http.request — but they still hit the backend directly. resolveWorkflowInitUrl
-// only routes via the bearer-attaching Next proxy when NEXT_PUBLIC_API_URL is
-// same-origin, and in production it is api.trycontinuum.ai, so nothing upstream
-// adds the Authorization header for us. The backend's brand-access guard rejects
-// the call without it.
+// http.request — but they still hit the backend directly. In production
+// NEXT_PUBLIC_API_URL is api.trycontinuum.ai, so no same-origin proxy adds the
+// Authorization header for us. The backend's brand-access guard rejects the call
+// without it.
 //
 // One helper so the two callers cannot drift apart on this again.
 //
