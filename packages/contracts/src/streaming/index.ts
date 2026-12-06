@@ -37,3 +37,4 @@ export * from './organic-pipeline';
 export * from './paid-creative';
 export * from './trends';
 export * from './video-editor';
+export * from './canvas-run';

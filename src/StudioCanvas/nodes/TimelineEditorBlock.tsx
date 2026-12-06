@@ -8,13 +8,11 @@ import {
 } from '@continuum/contracts';
 import {
   Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import {
   Copy,
@@ -63,6 +61,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { TimelineEditorNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { LimitedHandle } from './LimitedHandle';
 import { useCanvasTimelineAdapter } from './timeline/useCanvasTimelineAdapter';
 import { useTimelineRender } from './timeline/useTimelineRender';
 
@@ -71,28 +70,6 @@ import { useTimelineRender } from './timeline/useTimelineRender';
 // input pool, a clip count, the awaiting gate, and the rendered output. Inputs
 // land on a single multi-connection `media-in` pool handle. `view=motion` opens
 // Assembly on the property timeline; `view=assembly` skips the production funnel.
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
 
 export function TimelineEditorBlock({
   id,
@@ -127,7 +104,11 @@ export function TimelineEditorBlock({
   const seedSetup = useRef(false);
   const handledRenderRequests = useRef(new Set<string>());
 
-  const edges = useEdges();
+  const mediaConnections = useNodeConnections({
+    id,
+    handleType: 'target',
+    handleId: TIMELINE_MEDIA_INPUT_HANDLE,
+  });
   const openStudio = (view: 'assembly' | 'motion' = 'assembly') => {
     if (!data.videoProjectId) return;
     router.push(
@@ -372,16 +353,8 @@ export function TimelineEditorBlock({
   }, [adapter, data.agentRenderRequest, id, render, support, triggerSave, updateNode]);
 
   const inputCount = useMemo(
-    () =>
-      new Set(
-        edges
-          .filter(
-            (edge) =>
-              edge.target === id && (edge.targetHandle ?? '') === TIMELINE_MEDIA_INPUT_HANDLE,
-          )
-          .map((edge) => edge.source),
-      ).size,
-    [edges, id],
+    () => new Set(mediaConnections.map((connection) => connection.source)).size,
+    [mediaConnections],
   );
 
   const clipCount = (data.items ?? []).length;
@@ -683,6 +656,7 @@ export function TimelineEditorBlock({
                   <TooltipTrigger
                     render={
                       <LimitedHandle
+                        nodeId={id}
                         type="target"
                         position={Position.Left}
                         id={TIMELINE_MEDIA_INPUT_HANDLE}

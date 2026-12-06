@@ -2,13 +2,11 @@ import type { BrandBookPieceKind, DesignSection } from '@continuum/contracts';
 import { VIDEO_REFERENCE_VIDEO_HANDLE } from '@continuum/contracts';
 import {
   Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Download, Play, SquarePen, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -45,36 +43,16 @@ import { useNodeSelection } from '../contexts/PresenceContext';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
 import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OmniGenNodeData, OmniVariation } from '../types';
 import { OMNI_GENERATOR_NODE_BOUNDS } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
 import { executeWorkflow } from '../utils/executeWorkflow';
+import { LimitedHandle } from './LimitedHandle';
 import { NodeDownloadButton } from './NodeDownloadButton';
 import { OmniGenDialog } from './omni/OmniGenDialog';
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
 
 const newVariationId = (): string => {
   try {
@@ -103,8 +81,12 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useEdges();
+  const { nodes } = useNodeNeighborhood(id);
+  const [videoEdge] = useNodeConnections({
+    id,
+    handleType: 'target',
+    handleId: VIDEO_REFERENCE_VIDEO_HANDLE,
+  });
   const patch = useNodeConfigPatch();
   const executionControls = useWorkflowExecution();
   const { show } = useToast();
@@ -133,12 +115,8 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
 
   // A clip wired into ref-video turns a run into an edit or extend of THAT clip.
   const videoInput = useMemo(() => {
-    const edge = edges.find(
-      (candidate) =>
-        candidate.target === id && candidate.targetHandle === VIDEO_REFERENCE_VIDEO_HANDLE,
-    );
-    if (!edge) return undefined;
-    const source = nodes.find((node) => node.id === edge.source);
+    if (!videoEdge) return undefined;
+    const source = nodes.find((node) => node.id === videoEdge.source);
     if (!source) return undefined;
     const sourceData = (source.data ?? {}) as Record<string, unknown>;
     const label =
@@ -146,7 +124,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
       source.type ||
       translateUi('wired_clip_a10ad7e4');
     return { label, previewUrl: videoSourceOf(sourceData) };
-  }, [edges, id, nodes, translateUi]);
+  }, [nodes, translateUi, videoEdge]);
 
   // Re-snap the box to whatever the model actually returned — the requested
   // `data.aspectRatio` stays untouched, it is what the next run will ask for.
@@ -546,6 +524,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                         }}
                       >
                         <LimitedHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
@@ -573,6 +552,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                         }}
                       >
                         <LimitedHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="ref-images"
@@ -600,6 +580,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                         }}
                       >
                         <LimitedHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id={VIDEO_REFERENCE_VIDEO_HANDLE}

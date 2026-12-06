@@ -6,8 +6,9 @@
 // reload. The previous room's post-load timer is the observed way isLoading gets there
 // early, which is why the regression below drives a room switch rather than a mount.
 
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, jest, mock } from 'bun:test';
+import { act, cleanup } from '@testing-library/react';
+import { renderHook } from '@/i18n/__tests__/render';
 import { useSyncExternalStore } from 'react';
 import { useCanvasRealtime } from './useCanvasRealtime';
 
@@ -263,5 +264,121 @@ describe('useCanvasRealtime — first write into a room with no canvas_sessions 
     });
 
     expect(canvasWrites()).toHaveLength(0);
+  });
+});
+
+/** The trigger-fed canvas_sessions topic's handler, fed one row UPDATE. */
+const deliverRow = (record: Record<string, unknown>) => {
+  const call = (mockChannel.on as any).mock.calls.find(
+    (c: any) => c[0] === 'broadcast' && c[1]?.event === '*',
+  );
+  if (!call) throw new Error('no row-broadcast binding registered');
+  call[2]({ event: 'UPDATE', payload: { operation: 'UPDATE', record, old_record: {} } });
+};
+
+const peerRow = (revision: number, nodes: any[], extra: Record<string, unknown> = {}) => ({
+  brand_profile_id: 'brand-1',
+  room_id: 'room-1',
+  nodes,
+  edges: [],
+  updated_at: `2026-08-24T00:00:${String(revision).padStart(2, '0')}.000Z`,
+  revision,
+  editor_session_id: 'agent-session',
+  ...extra,
+});
+
+const node = (id: string, value: string) => ({
+  id,
+  type: 'string',
+  position: { x: 0, y: 0 },
+  data: { value },
+});
+
+describe('useCanvasRealtime — remote bursts and the autosave window', () => {
+  let nodeWrites = 0;
+  let stopCounting: () => void = () => {};
+
+  beforeEach(() => {
+    reads = [roomOneSession, null, null, null];
+    writes = [];
+    writeResponse = { updated_at: '2026-08-24T01:00:00.000Z', revision: 99, editor_session_id: 's' };
+    readGate = null;
+    listeners.clear();
+    storeState.nodes = [];
+    storeState.edges = [];
+    storeState.saveTrigger = 0;
+    mockChannel.on.mockClear();
+    nodeWrites = 0;
+    let lastNodes = storeState.nodes;
+    const counter = () => {
+      if (storeState.nodes !== lastNodes) nodeWrites += 1;
+      lastNodes = storeState.nodes;
+    };
+    listeners.add(counter);
+    stopCounting = () => listeners.delete(counter);
+  });
+
+  afterEach(() => {
+    stopCounting();
+    jest.useRealTimers();
+    cleanup();
+  });
+
+  const mountLoaded = async () => {
+    const view = renderHook(() => useCanvasRealtime('brand-1', 'room-1'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    nodeWrites = 0;
+    writes = [];
+    return view;
+  };
+
+  it('applies the rows of one animation frame once, newest revision first', async () => {
+    await mountLoaded();
+    storeState.nodes = [node('mine', 'local only')];
+
+    await act(async () => {
+      deliverRow(peerRow(4, [node('a', 'rev 4')]));
+      deliverRow(peerRow(6, [node('a', 'rev 6')]));
+      // Out of order on the wire: the stale row must not win just by arriving last.
+      deliverRow(peerRow(5, [node('a', 'rev 5')], { deleted_node_ids: ['mine'] }));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+
+    expect(nodeWrites).toBe(1);
+    expect(storeState.nodes.map((n: any) => [n.id, n.data.value])).toEqual([['a', 'rev 6']]);
+  });
+
+  it('never answers a remote revision with an autosave of its own', async () => {
+    await mountLoaded();
+    jest.useFakeTimers();
+    await act(async () => {
+      deliverRow(peerRow(4, [node('a', 'agent wrote this')]));
+      jest.advanceTimersByTime(20);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    expect(storeState.nodes.map((n: any) => n.id)).toEqual(['a']);
+    expect(canvasWrites()).toHaveLength(0);
+  });
+
+  it('lands a save within the max-wait while edits never pause for the debounce window', async () => {
+    await mountLoaded();
+    storeState.nodes = [node('typed', 'still typing')];
+    jest.useFakeTimers();
+
+    // An edit every 500ms for 6s: a pure trailing 1s debounce would never fire.
+    for (let tick = 0; tick < 12; tick += 1) {
+      await act(async () => {
+        storeState.triggerSave();
+        jest.advanceTimersByTime(500);
+        await Promise.resolve();
+      });
+    }
+
+    expect(canvasWrites().length).toBeGreaterThan(0);
   });
 });

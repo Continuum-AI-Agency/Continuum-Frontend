@@ -275,7 +275,11 @@ export function ApiRenderSection({
           referenceStatus: 'ready',
         },
       };
-      store.setNodes(resolveCollisions([...store.nodes, derivedNode]) as StudioNode[]);
+      store.setNodes(
+        resolveCollisions([...store.nodes, derivedNode], {
+          movedIds: new Set([derivedNode.id]),
+        }) as StudioNode[],
+      );
       store.triggerSave();
       show({
         title: translateUi('added_as_reference_e536354c'),

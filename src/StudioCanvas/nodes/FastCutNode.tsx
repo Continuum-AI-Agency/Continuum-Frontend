@@ -23,7 +23,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Play, Scissors, Trash2 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
@@ -119,7 +119,6 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const brandId = useStudioStore((state) => state.brandId);
   const executionControls = useWorkflowExecution();
   const patch = useNodeConfigPatch();
-  const edges = useEdges();
 
   const { pacing, rung, bars, transients, layout } = data;
   const settings = useMemo(
@@ -129,12 +128,14 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const preview = useMemo(() => fastCutPreview(settings), [settings]);
   const write = (change: Partial<FastCutNodeData>) => patch(id, 'fastCut', change);
 
-  const poolCount = edges.filter(
-    (edge) => edge.target === id && edge.targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE,
-  ).length;
-  const hasBed = edges.some(
-    (edge) => edge.target === id && edge.targetHandle === FAST_CUT_AUDIO_INPUT_HANDLE,
-  );
+  const poolCount = useNodeConnections({
+    id,
+    handleType: 'target',
+    handleId: FAST_CUT_MEDIA_INPUT_HANDLE,
+  }).length;
+  const hasBed =
+    useNodeConnections({ id, handleType: 'target', handleId: FAST_CUT_AUDIO_INPUT_HANDLE }).length >
+    0;
 
   // Signed from the Library asset the server filed, so a saved montage still plays once the
   // URL the run handed back has expired; that URL covers the wait.

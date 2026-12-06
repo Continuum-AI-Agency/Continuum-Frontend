@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { PublisherNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
@@ -86,8 +87,7 @@ export function PaidPublisherBlock({
   const [actionPending, setActionPending] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const format = data.format ?? 'image';
   const handles = inputHandles({ ...data, format });
 

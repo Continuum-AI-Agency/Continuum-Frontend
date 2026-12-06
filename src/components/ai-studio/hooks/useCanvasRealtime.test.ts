@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
+import { renderHook } from '@/i18n/__tests__/render';
+import { registerToastSink } from '@/components/ui/toast-imperative';
 import { useCanvasRealtime } from './useCanvasRealtime';
 
 let subscribeStatusSequence: string[] = ['SUBSCRIBED'];
@@ -136,6 +138,9 @@ useStudioStoreMock.getState = () => mockStore;
 mock.module('@/StudioCanvas/stores/useStudioStore', () => ({
   useStudioStore: useStudioStoreMock,
 }));
+
+/** Realtime rows are applied on the next animation frame (16ms timer in the test setup). */
+const waitForFrame = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('useCanvasRealtime', () => {
   beforeEach(() => {
@@ -342,6 +347,7 @@ describe('useCanvasRealtime', () => {
           updated_at: '2026-02-18T10:00:01.000Z',
         },
       });
+      await waitForFrame();
     });
 
     const latestSetNodesPayload = (mockSetNodes as any).mock.calls.at(-1)?.[0];
@@ -406,6 +412,7 @@ describe('useCanvasRealtime', () => {
           updated_at: '2026-02-18T10:00:01.000Z',
         },
       });
+      await waitForFrame();
     });
 
     const latestSetNodesPayload = (mockSetNodes as any).mock.calls.at(-1)?.[0];
@@ -565,6 +572,7 @@ describe('useCanvasRealtime', () => {
           revision: 3,
         },
       });
+      await waitForFrame();
     });
 
     const setNodesCallCountAfterRevision3 = (mockSetNodes as any).mock.calls.length;
@@ -641,6 +649,44 @@ describe('useCanvasRealtime', () => {
     expect(broadcastImageNode?.data?.sourceUrl).toBe('https://cdn.continuum.test/big.png');
 
     expect((mockStore.nodes[0] as any).data.image).toBe(base64Image);
+  });
+
+  it('tells the user, once, which nodes hold media the save could not keep', async () => {
+    const shown: Array<{ title: string; description?: unknown; variant?: string }> = [];
+    const unregister = registerToastSink((options) => shown.push(options as any));
+    mockStore.nodes = [
+      {
+        id: 'img-inline',
+        type: 'image',
+        position: { x: 0, y: 0 },
+        data: { label: 'Pasted mood board', image: `data:image/png;base64,${'A'.repeat(128)}` },
+      },
+      { id: 'txt', type: 'string', position: { x: 0, y: 0 }, data: { value: 'fine' } },
+    ];
+    upsertSingleResponse = {
+      updated_at: '2026-02-18T10:00:05.000Z',
+      revision: 2,
+      editor_session_id: 'sess-x',
+    };
+    const { result } = renderHook(() => useCanvasRealtime('brand-1', 'room-1'));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+
+    await act(async () => {
+      await result.current.saveCanvasToDatabase();
+    });
+    await act(async () => {
+      await result.current.saveCanvasToDatabase();
+    });
+    unregister();
+
+    // The imperative sink also flushes what earlier cases raised before any sink existed.
+    const warnings = shown.filter(
+      (toast) => toast.variant === 'warning' && toast.description === 'Pasted mood board',
+    );
+    expect(warnings).toHaveLength(1);
+    expect(shown.some((toast) => String(toast.description).includes('txt'))).toBe(false);
   });
 
   it('a save asked for mid-save resolves only once the follow-up save has written', async () => {

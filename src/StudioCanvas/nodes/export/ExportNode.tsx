@@ -25,6 +25,7 @@ import {
 import { useUiErrorMessage } from '@/i18n/errors';
 import { EXPORT_FORMATS, formatsForKind, isExportFormatId } from '@/lib/export/transcode';
 import { useWorkflowExecution } from '../../hooks/useWorkflowExecution';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ExportNodeData } from '../../types';
 import { executeWorkflow } from '../../utils/executeWorkflow';
@@ -45,8 +46,7 @@ export function ExportNode({ id, data, selected }: NodeProps<ReactFlowNode<Expor
   const executionControls = useWorkflowExecution();
   const brandId = useStudioStore((state) => state.brandId);
   const roomId = useStudioStore((state) => state.activeRoomId);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
 
   const [busy, setBusy] = useState(false);

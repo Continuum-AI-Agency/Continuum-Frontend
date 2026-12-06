@@ -9,7 +9,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import {
   CheckCircle2,
@@ -75,6 +75,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ImageNodeData, ImageReferenceType, StudioNode } from '../types';
 import { simplifyAspectRatio, snapNodeDimensionsToAspectRatio } from '../utils/aspectRatioSizing';
@@ -112,9 +113,8 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const [preview, setPreview] = useState<string | undefined>(data.image);
   const [refType, setRefType] = useState<string>(data.referenceType || 'default');
   const [markupOpen, setMarkupOpen] = useState(false);
@@ -132,9 +132,11 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     [id, updateNodeData, triggerSave],
   );
 
-  const imageConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'image',
-  ).length;
+  const imageConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'image',
+  }).length;
 
   const snapNodeToAspectRatio = useCallback(
     (value: string) => {
@@ -516,7 +518,11 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
           referenceStatus: 'ready',
         },
       };
-      store.setNodes(resolveCollisions([...store.nodes, derivedNode]) as StudioNode[]);
+      store.setNodes(
+        resolveCollisions([...store.nodes, derivedNode], {
+          movedIds: new Set([derivedNode.id]),
+        }) as StudioNode[],
+      );
       store.triggerSave();
       show({
         title: translateUi('value0_copy_added_562d8295', { value0: String(result.aspectRatio) }),
@@ -923,10 +929,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

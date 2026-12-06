@@ -16,6 +16,7 @@ import { useBrandBook } from '@/lib/brands/useBrandBook.client';
 import { getCreativeAssetsBucket } from '@/lib/creative-assets/config';
 import { createSignedAssetUrl } from '@/lib/creative-assets/storageClient';
 import { useNodeConfigPatch } from '../../hooks/useNodeConfigPatch';
+import { selectNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { StudioNode } from '../../types';
 import { parseActionConfig } from '../../utils/actions/actionConfig';
@@ -181,8 +182,6 @@ export function OverlayConfig({
   const translateUi = useUiTranslations('studio');
 
   const patch = useNodeConfigPatch();
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
   const setNodes = useStudioStore((state) => state.setNodes);
   const setEdges = useStudioStore((state) => state.setEdges);
   const defaultEdgeType = useStudioStore((state) => state.defaultEdgeType);
@@ -206,9 +205,12 @@ export function OverlayConfig({
   // worse than no knob.
   const isWatermark = actionId === 'video.watermark';
 
-  const connectedCount = edges.filter(
-    (edge) => edge.target === nodeId && edge.targetHandle === 'overlay-in',
-  ).length;
+  const connectedCount = useStudioStore(
+    (state) =>
+      selectNodeNeighborhood(state, nodeId).edges.filter(
+        (edge) => edge.target === nodeId && edge.targetHandle === 'overlay-in',
+      ).length,
+  );
 
   const logo = useMemo(
     () => resolveBrandLogoSource(brandTokens, getCreativeAssetsBucket()),
@@ -221,6 +223,7 @@ export function OverlayConfig({
 
   const attachImage = useCallback(
     (image: string, label: string) => {
+      const { nodes, edges } = useStudioStore.getState();
       const actionNode = nodes.find((node) => node.id === nodeId);
       const built = buildOverlayImageNode({
         actionNodeId: nodeId,
@@ -232,7 +235,7 @@ export function OverlayConfig({
       setNodes([...nodes, built.node]);
       setEdges([...edges, built.edge]);
     },
-    [defaultEdgeType, edges, nodeId, nodes, setEdges, setNodes],
+    [defaultEdgeType, nodeId, setEdges, setNodes],
   );
 
   const useBrandLogo = useCallback(async () => {

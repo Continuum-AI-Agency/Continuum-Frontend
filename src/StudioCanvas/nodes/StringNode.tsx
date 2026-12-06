@@ -4,12 +4,13 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Sparkles, Trash2, Unlink, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreWithEqualityFn } from 'zustand/traditional';
 import {
   Node as CanvasNode,
   NodeContent,
@@ -36,6 +37,7 @@ import { useNodeSelection } from '../contexts/PresenceContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useNodeTitler } from '../hooks/useNodeTitler';
 import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { selectNodeNeighborhood, useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StringNodeData } from '../types';
 import { resolveInheritedGrounding } from '../utils/buildNodePayload';
@@ -51,25 +53,28 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const executionControls = useWorkflowExecution();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
   const { isTitling } = useNodeTitler({ id, value: data.value, isExecuting: !!data.isExecuting });
 
-  const connectedEdge = edges.find((e) => e.source === id);
-  const incomingEdges = edges.filter((e) => e.target === id);
-  const hasInputs = incomingEdges.length > 0;
+  const [connectedEdge] = useNodeConnections({ id, handleType: 'source' });
+  const hasInputs = useNodeConnections({ id, handleType: 'target' }).length > 0;
 
   // Grounding the Enrich button will apply, inherited from the downstream
   // generator (fallback: default-ON brand book). Surfaces that "tele-fill" is
-  // brand-guarded + skill-aware right next to the button.
-  const nodes = useStudioStore((state) => state.nodes);
-  const inheritedGrounding = useMemo(
-    () => resolveInheritedGrounding(id, nodes, edges),
-    [id, nodes, edges],
+  // brand-guarded + skill-aware right next to the button. Two hops of the store graph
+  // reach the generator and the design references wired into it; compared by value, so
+  // the generator's own progress writes do not re-render this text box.
+  const inheritedGrounding = useStoreWithEqualityFn(
+    useStudioStore,
+    (state) => {
+      const local = selectNodeNeighborhood(state, id, 2);
+      return resolveInheritedGrounding(id, local.nodes, local.edges);
+    },
+    (left, right) => JSON.stringify(left) === JSON.stringify(right),
   );
 
   const context = useMemo(() => {
@@ -348,10 +353,7 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
           <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
-        <ContextMenuItem
-          disabled={getConnectedEdges(id).length === 0}
-          onClick={() => detachNodeConnections(id)}
-        >
+        <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
           <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
         </ContextMenuItem>
         <ContextMenuSeparator />

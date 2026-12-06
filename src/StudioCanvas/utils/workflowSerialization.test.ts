@@ -5,6 +5,7 @@ import {
   normalizeWorkflowSnapshot,
   serializeForBroadcast,
   serializeWorkflowSnapshot,
+  strippedInlineMedia,
 } from './workflowSerialization';
 import { workflowFailure } from './workflowUiFailure';
 
@@ -444,5 +445,45 @@ describe('workflowSerialization', () => {
       expect(data.image).toBeUndefined();
       expect(data.sourcePath).toBe('brand/ref.png');
     }
+  });
+});
+
+describe('autosave serializes only what changed', () => {
+  it('reuses the serialized node for a node object it has already seen', () => {
+    const kept = buildNode({ id: 'kept' });
+    const moved = buildNode({ id: 'moved' });
+    const first = serializeWorkflowSnapshot([kept, moved], [], 'bezier');
+
+    const movedAgain = { ...moved, position: { x: 50, y: 50 } };
+    const second = serializeWorkflowSnapshot([kept, movedAgain], [], 'bezier');
+
+    expect(second.nodes[0]).toBe(first.nodes[0]);
+    expect(second.nodes[1]).not.toBe(first.nodes[1]);
+    expect(second.nodes[1].position).toEqual({ x: 50, y: 50 });
+  });
+
+  it('keeps persist and broadcast results apart for the same node', () => {
+    const node = buildNode({
+      id: 'gen',
+      type: 'nanoGen',
+      data: { generatedImageUrl: 'https://signed.example/x.png' } as any,
+    });
+    const persisted = serializeWorkflowSnapshot([node], [], 'bezier');
+    const broadcast = serializeForBroadcast([node], [], 'bezier');
+    expect((persisted.nodes[0].data as any).generatedImageUrl).toBeUndefined();
+    expect((broadcast.nodes[0].data as any).generatedImageUrl).toBe('https://signed.example/x.png');
+  });
+});
+
+describe('strippedInlineMedia', () => {
+  it('names each node whose inline media the save dropped, and only those', () => {
+    const inline = buildNode({
+      id: 'img',
+      type: 'image',
+      data: { label: 'Hero shot', image: `data:image/png;base64,${'A'.repeat(64)}` } as any,
+    });
+    const plain = buildNode({ id: 'txt' });
+    const report = strippedInlineMedia([inline, plain]);
+    expect(report).toEqual([{ nodeId: 'img', label: 'Hero shot', paths: ['image (86b)'] }]);
   });
 });

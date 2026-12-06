@@ -34,6 +34,7 @@ import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { describePublishError, parseSSE, publishPlatformLabel } from '@/lib/organic/publish-utils';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OrganicPublishNodeData, PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
@@ -103,8 +104,7 @@ export function OrganicPublishBlock({
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { show } = useToast();
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const brandId = useStudioStore((state) => state.brandId);
 
   const [busy, setBusy] = useState(false);

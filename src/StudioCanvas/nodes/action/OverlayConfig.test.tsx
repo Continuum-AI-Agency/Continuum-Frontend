@@ -16,7 +16,11 @@ const setNodes = mock();
 const setEdges = mock();
 let storeState: Record<string, unknown> = {};
 mock.module('../../stores/useStudioStore', () => ({
-  useStudioStore: (selector: (state: Record<string, unknown>) => unknown) => selector(storeState),
+  // Attaching an image reads the graph at click time, through getState.
+  useStudioStore: Object.assign(
+    (selector: (state: Record<string, unknown>) => unknown) => selector(storeState),
+    { getState: () => storeState },
+  ),
 }));
 
 let brandTokens: unknown = null;

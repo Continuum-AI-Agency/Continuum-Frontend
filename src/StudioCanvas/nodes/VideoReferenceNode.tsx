@@ -4,7 +4,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import {
   CheckCircle2,
@@ -47,6 +47,7 @@ import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
@@ -77,9 +78,8 @@ export function VideoReferenceNode({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const [preview, setPreview] = useState<string | undefined>(data.video);
   const videoRef = useRef<HTMLVideoElement>(null);
   const { show } = useToast();
@@ -87,9 +87,11 @@ export function VideoReferenceNode({
   const refBadge = referenceStatusBadge(data.referenceStatus, translateUi);
 
   // Calculate connection counts for tooltips
-  const videoConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'video',
-  ).length;
+  const videoConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'video',
+  }).length;
 
   // Detection and snapping are shared with the generator nodes (the four of them
   // never re-snapped at all until this hook existed). A reference node has no
@@ -468,10 +470,7 @@ export function VideoReferenceNode({
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

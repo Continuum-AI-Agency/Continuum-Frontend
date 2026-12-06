@@ -4,6 +4,7 @@ import {
   isStudioNodeType,
   type StudioNodeType,
 } from '@continuum/contracts';
+import { memo } from 'react';
 import { Edge as AiElementsEdge } from '@/components/ai-elements/edge';
 import { withLibraryStatus } from '../library/withLibraryStatus';
 import { ApiRenderBlock } from '../nodes/ApiRenderBlock';
@@ -217,7 +218,9 @@ export const createNodeConfig = (
 };
 
 // Nodes that can hold Library media draw the Library strip (status, version, comments,
-// drift, revision) under themselves — see library/withLibraryStatus.
+// drift, revision) under themselves — see library/withLibraryStatus, which memoizes too.
+// Every entry is memoized: on a large canvas a node must re-render for its own changes
+// only, never because React Flow re-rendered its wrapper.
 export const nodeTypes = {
   nanoGen: withLibraryStatus(ImageGenBlock),
   videoGen: withLibraryStatus(VideoGenBlock),
@@ -226,26 +229,26 @@ export const nodeTypes = {
   omniGen: withLibraryStatus(OmniGenBlock),
   extendVideo: withLibraryStatus(ExtendVideoBlock),
   hyperframesAgent: withLibraryStatus(HyperframesAgentBlock),
-  timelineEditor: TimelineEditorBlock,
+  timelineEditor: memo(TimelineEditorBlock),
   fastCut: withLibraryStatus(FastCutNode),
-  plannerDraft: PlannerDraftBlock,
-  organicPublish: OrganicPublishBlock,
-  paidPublisher: PaidPublisherBlock,
-  apiRender: ApiRenderBlock,
-  string: StringNode,
-  note: NoteNode,
+  plannerDraft: memo(PlannerDraftBlock),
+  organicPublish: memo(OrganicPublishBlock),
+  paidPublisher: memo(PaidPublisherBlock),
+  apiRender: memo(ApiRenderBlock),
+  string: memo(StringNode),
+  note: memo(NoteNode),
   image: withLibraryStatus(ImageNode),
   audio: withLibraryStatus(AudioNode),
   document: withLibraryStatus(DocumentNode),
   video: withLibraryStatus(VideoReferenceNode),
-  videoDecode: VideoDecoderBlock,
-  frameExtract: FrameExtractBlock,
+  videoDecode: memo(VideoDecoderBlock),
+  frameExtract: memo(FrameExtractBlock),
   action: withLibraryStatus(ActionNode),
-  designRef: DesignRefNode,
-  element: ElementNode,
-  export: ExportNode,
-  router: RouterNode,
-  batch: BatchNode,
+  designRef: memo(DesignRefNode),
+  element: memo(ElementNode),
+  export: memo(ExportNode),
+  router: memo(RouterNode),
+  batch: memo(BatchNode),
   layerEditor: withLibraryStatus(LayerEditorBlock),
 };
 

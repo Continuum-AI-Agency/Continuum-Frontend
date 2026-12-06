@@ -5,6 +5,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useMemo, useMemo as useUiConfigMemo } from 'react';
 import { completeCanvasRender } from '@/lib/api/canvasRender.client';
 import { useCanvasRuntime } from '../../contexts/CanvasRuntimeContext';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { StudioNode, TimelineEditorNodeData, TimelineItem, TimelineTrack } from '../../types';
 import type { NodeOutput } from '../../types/execution';
@@ -147,8 +148,7 @@ export function useCanvasTimelineAdapter(nodeId: string): TimelineEditorAdapter 
 
   const translateUi = useUiTranslations('studio');
 
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(nodeId);
   const brandId = useStudioStore((state) => state.brandId);
   const updateNode = useStudioStore((state) => state.updateNode);
   const triggerSave = useStudioStore((state) => state.triggerSave);

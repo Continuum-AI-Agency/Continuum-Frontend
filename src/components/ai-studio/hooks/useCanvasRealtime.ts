@@ -2,7 +2,9 @@
 
 import { migrateStudioWorkflowGraph } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
+import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from '@/components/ui/toast-imperative';
 import { useSession } from '@/hooks/useSession';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
@@ -14,6 +16,7 @@ import { resignCanvasNodes } from '@/StudioCanvas/utils/resignCanvasNodes';
 import {
   serializeForBroadcast,
   serializeWorkflowSnapshot,
+  strippedInlineMedia,
 } from '@/StudioCanvas/utils/workflowSerialization';
 import { mergeEdges, mergeNodes } from './merge-strategy';
 
@@ -98,6 +101,50 @@ const reconcileStaleExecutingNodes = (nodes: StudioNode[]): StudioNode[] =>
 // text-editing nodes already used via useDebouncedSave, so typing behaves as before —
 // what changes is that drag, connect, delete, undo and inspector edits coalesce too.
 const SAVE_COALESCE_MS = 1000;
+// A canvas that never goes quiet for a full window (a long drag session, a stream of
+// inspector edits) still lands a save at least this often.
+const SAVE_MAX_WAIT_MS = 5000;
+
+const nextFrame = (callback: () => void): (() => void) => {
+  if (typeof requestAnimationFrame === 'function') {
+    const handle = requestAnimationFrame(callback);
+    return () => cancelAnimationFrame(handle);
+  }
+  const handle = setTimeout(callback, 16);
+  return () => clearTimeout(handle);
+};
+
+const isNewerUpdate = (candidate: CanvasUpdatePayload, current: CanvasUpdatePayload): boolean => {
+  const candidateRevision = toFiniteNumber(candidate.revision);
+  const currentRevision = toFiniteNumber(current.revision);
+  if (candidateRevision !== null && currentRevision !== null) {
+    return candidateRevision > currentRevision;
+  }
+  const candidateTime = Date.parse(candidate.updated_at);
+  const currentTime = Date.parse(current.updated_at);
+  if (Number.isFinite(candidateTime) && Number.isFinite(currentTime)) {
+    return candidateTime >= currentTime;
+  }
+  return true;
+};
+
+/**
+ * One frame's worth of remote rows folded into the one worth applying: the newest
+ * revision (each row is a whole document, so older rows add nothing), carrying the
+ * deletions every row in the batch announced so a skipped row's delete still lands.
+ */
+const coalesceRemoteUpdates = (batch: CanvasUpdatePayload[]): CanvasUpdatePayload | null => {
+  if (batch.length <= 1) return batch[0] ?? null;
+  let newest = batch[0];
+  for (const payload of batch) if (isNewerUpdate(payload, newest)) newest = payload;
+  const deletedNodeIds = new Set(batch.flatMap((payload) => toStringArray(payload.deleted_node_ids)));
+  const deletedEdgeIds = new Set(batch.flatMap((payload) => toStringArray(payload.deleted_edge_ids)));
+  return {
+    ...newest,
+    deleted_node_ids: [...deletedNodeIds],
+    deleted_edge_ids: [...deletedEdgeIds],
+  };
+};
 
 const buildCanvasSessionId = (): string => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -162,25 +209,11 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
   const [arrivedNodeIds, setArrivedNodeIds] = useState<string[]>([]);
 
   const handleRemoteUpdate = useCallback(
-    (payload: CanvasUpdatePayload, source: RemoteUpdateSource = 'realtime') => {
+    (payload: CanvasUpdatePayload, source: RemoteUpdateSource) => {
       const remoteTimestamp = payload.updated_at;
       const localTimestamp = lastUpdateRef.current;
       const remoteRevision = toFiniteNumber(payload.revision);
       const localRevision = lastRevisionRef.current;
-
-      // Self-echo immunity: a row broadcast has no self-filter, so this client
-      // receives its OWN persist-stripped UPDATE. Applying it would merge a row
-      // with the media fields removed over the freshly generated local node. Drop
-      // any live event we authored. Catch-up is an explicit re-read we still want
-      // (its missing URLs are refilled by the re-sign pass below).
-      const incomingEditorSessionId = payload.editor_session_id ?? null;
-      if (
-        source !== 'catchup' &&
-        incomingEditorSessionId !== null &&
-        incomingEditorSessionId === localSessionIdRef.current
-      ) {
-        return;
-      }
 
       const hasNodeArray = Array.isArray(payload.nodes);
       const hasEdgeArray = Array.isArray(payload.edges);
@@ -300,6 +333,44 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
     },
     [],
   );
+
+  // Realtime rows are applied at most once per animation frame. An agent build lands many
+  // revisions in a burst; merging each into the whole graph (and re-rendering the canvas
+  // for each) is the main-thread cost, and every row but the newest is superseded anyway.
+  const pendingRemoteRef = useRef<CanvasUpdatePayload[]>([]);
+  const cancelRemoteFrameRef = useRef<(() => void) | null>(null);
+
+  const queueRemoteUpdate = useCallback(
+    (payload: CanvasUpdatePayload) => {
+      // Self-echo immunity: a row broadcast has no self-filter, so this client
+      // receives its OWN persist-stripped UPDATE. Applying it would merge a row
+      // with the media fields removed over the freshly generated local node. Drop
+      // any live event we authored. Catch-up is an explicit re-read we still want
+      // (its missing URLs are refilled by the re-sign pass), so it never comes here.
+      const incomingEditorSessionId = payload.editor_session_id ?? null;
+      if (incomingEditorSessionId !== null && incomingEditorSessionId === localSessionIdRef.current) {
+        return;
+      }
+      pendingRemoteRef.current.push(payload);
+      if (cancelRemoteFrameRef.current) return;
+      cancelRemoteFrameRef.current = nextFrame(() => {
+        cancelRemoteFrameRef.current = null;
+        const newest = coalesceRemoteUpdates(pendingRemoteRef.current.splice(0));
+        if (newest) handleRemoteUpdate(newest, 'realtime');
+      });
+    },
+    [handleRemoteUpdate],
+  );
+
+  // Rows queued for a room being left are that room's, never the next one's.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the room is the trigger, the refs are the payload
+  useEffect(() => {
+    return () => {
+      cancelRemoteFrameRef.current?.();
+      cancelRemoteFrameRef.current = null;
+      pendingRemoteRef.current = [];
+    };
+  }, [brandProfileId, roomId]);
 
   const syncLatestCanvasSession = useCallback(async () => {
     if (!brandProfileId || !roomId) return;
@@ -566,8 +637,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
 
     channel
       .on('broadcast' as any, { event: 'canvas_updated' }, ({ payload }: any) => {
-        console.log('[Canvas Sync] Broadcast update received');
-        handleRemoteUpdate(payload);
+        queueRemoteUpdate(payload);
       })
       .on('broadcast' as any, { event: 'cursor' }, ({ payload }: any) => {
         setRemoteCursors((prev) => ({
@@ -626,7 +696,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       broadcastChannelRef.current = null;
       pendingBroadcastPayloadRef.current = null;
     };
-  }, [brandProfileId, roomId, supabase, handleRemoteUpdate]);
+  }, [brandProfileId, roomId, supabase, queueRemoteUpdate]);
 
   useEffect(() => {
     if (!brandProfileId || !roomId) return;
@@ -637,7 +707,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
 
     const applySession = (row: Record<string, unknown>) => {
       if (!inRoom(row)) return;
-      handleRemoteUpdate({
+      queueRemoteUpdate({
         nodes: row.nodes,
         edges: row.edges,
         deleted_node_ids: row.deleted_node_ids,
@@ -645,7 +715,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
         updated_at: row.updated_at,
         revision: row.revision,
         editor_session_id: row.editor_session_id,
-      } as Parameters<typeof handleRemoteUpdate>[0]);
+      } as CanvasUpdatePayload);
     };
 
     // The db half: the trigger-fed `canvas_sessions:<brand>` topic. The sibling
@@ -684,7 +754,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
         }
       },
     });
-  }, [brandProfileId, roomId, handleRemoteUpdate, syncLatestCanvasSession]);
+  }, [brandProfileId, roomId, queueRemoteUpdate, syncLatestCanvasSession]);
 
   useEffect(() => {
     // Presence tracked before the join throws "tried to push 'presence' ... before joining".
@@ -705,6 +775,24 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       });
     }
   }, [status, user]);
+
+  // Inline media (base64, data URLs) never reaches the saved row, so it is gone on reload.
+  // The user hears about each node once, when it starts losing media, not on every save.
+  const translateUi = useUiTranslations('studio');
+  const warnedStrippedNodeIdsRef = useRef<Set<string>>(new Set());
+  const warnStrippedInlineMedia = useCallback(
+    (nodes: StudioNode[]) => {
+      const report = strippedInlineMedia(nodes);
+      const fresh = report.filter((entry) => !warnedStrippedNodeIdsRef.current.has(entry.nodeId));
+      warnedStrippedNodeIdsRef.current = new Set(report.map((entry) => entry.nodeId));
+      if (fresh.length === 0) return;
+      console.warn('[Canvas Sync] inline media left out of the saved canvas', fresh);
+      toast.warning(translateUi('not_saved_in_the_library_yet_69d75871'), {
+        description: fresh.map((entry) => entry.label ?? entry.nodeId).join(', '),
+      });
+    },
+    [translateUi],
+  );
 
   const saveCanvasToDatabase = useCallback(async () => {
     if (!brandProfileId || !roomId) return;
@@ -815,6 +903,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
 
         lastUpdateRef.current = resolvedTimestamp;
         lastRevisionRef.current = resolvedRevision;
+        warnStrippedInlineMedia(currentNodes);
 
         // Broadcast a base64-stripped snapshot that KEEPS signed URLs — never the
         // raw store nodes. Inlined media (base64 data URIs) would blow past
@@ -868,7 +957,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
         void saveCanvasToDatabase().finally(settle);
       } else settle();
     }
-  }, [brandProfileId, roomId, supabase, status, user?.id]);
+  }, [brandProfileId, roomId, supabase, status, user?.id, warnStrippedInlineMedia]);
 
   useEffect(() => {
     saveCanvasToDatabaseRef.current = saveCanvasToDatabase;
@@ -889,27 +978,32 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
   // the very re-render the trigger causes, which is not a debounce.
   const saveTrigger = useStudioStore((state) => state.saveTrigger);
   const coalesceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxWaitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushCoalescedSave = useCallback(() => {
+    if (coalesceTimerRef.current) clearTimeout(coalesceTimerRef.current);
+    if (maxWaitTimerRef.current) clearTimeout(maxWaitTimerRef.current);
+    coalesceTimerRef.current = null;
+    maxWaitTimerRef.current = null;
+    void saveCanvasToDatabaseRef.current?.();
+  }, []);
 
   useEffect(() => {
     if (saveTrigger <= 0) return;
     if (coalesceTimerRef.current) clearTimeout(coalesceTimerRef.current);
-    coalesceTimerRef.current = setTimeout(() => {
-      coalesceTimerRef.current = null;
-      void saveCanvasToDatabaseRef.current?.();
-    }, SAVE_COALESCE_MS);
-  }, [saveTrigger]);
+    coalesceTimerRef.current = setTimeout(flushCoalescedSave, SAVE_COALESCE_MS);
+    // Started by the first edit of a window and never pushed back by later ones.
+    maxWaitTimerRef.current ??= setTimeout(flushCoalescedSave, SAVE_MAX_WAIT_MS);
+  }, [saveTrigger, flushCoalescedSave]);
 
   // Unmount only — leaving the room or closing the tab is exactly when the user expects
   // their last edit to have landed, so a coalescing window in flight is flushed, never
-  // dropped. Empty deps: this must not re-run when the save closure changes identity.
+  // dropped. The flush reads refs only, so its identity never re-runs this.
   useEffect(() => {
     return () => {
-      if (!coalesceTimerRef.current) return;
-      clearTimeout(coalesceTimerRef.current);
-      coalesceTimerRef.current = null;
-      void saveCanvasToDatabaseRef.current?.();
+      if (coalesceTimerRef.current) flushCoalescedSave();
     };
-  }, []);
+  }, [flushCoalescedSave]);
 
   useEffect(() => {
     if (

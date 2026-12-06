@@ -276,7 +276,13 @@ const normalizeEdges = (edges: Edge[], nodes: StudioNode[]): Edge[] => {
     };
   });
 
+  // Accepted edges are tallied per target and per (target, pool) as they land, so the
+  // cap check is a map read instead of a rescan of everything accepted so far — the
+  // rescan made a 650-node agent build quadratic. The limit function only ever reads the
+  // target's own incoming edges, so it is handed that list, not the whole graph.
   const nextEdges: Edge[] = [];
+  const acceptedByTarget = new Map<string, Edge[]>();
+  const acceptedPerPool = new Map<string, number>();
 
   for (const edge of normalizedCandidates) {
     if (!edge.targetHandle) {
@@ -287,42 +293,23 @@ const normalizeEdges = (edges: Edge[], nodes: StudioNode[]): Edge[] => {
     const targetNode = nodeById.get(edge.target);
     if (!targetNode) continue;
 
-    const limit = getTargetHandleConnectionLimit(targetNode, edge.targetHandle, nextEdges);
-    if (limit === undefined) {
-      nextEdges.push(edge);
-      continue;
-    }
-
-    if (limit <= 0) {
-      continue;
-    }
-
-    const existingForHandle = nextEdges.filter(
-      (candidate) =>
-        candidate.target === edge.target && candidate.targetHandle === edge.targetHandle,
-    ).length;
-
-    const shouldCountAsImageReference =
-      edge.targetHandle === 'ref-image' || edge.targetHandle === 'ref-images';
-
-    if (shouldCountAsImageReference) {
-      const imageReferenceCount = nextEdges.filter(
-        (candidate) =>
-          candidate.target === edge.target &&
-          (candidate.targetHandle === 'ref-image' || candidate.targetHandle === 'ref-images'),
-      ).length;
-      if (imageReferenceCount >= limit) {
-        continue;
-      }
-      nextEdges.push(edge);
-      continue;
-    }
-
-    if (existingForHandle >= limit) {
-      continue;
+    const targetEdges = acceptedByTarget.get(edge.target) ?? [];
+    const limit = getTargetHandleConnectionLimit(targetNode, edge.targetHandle, targetEdges);
+    if (limit !== undefined) {
+      // ref-image and ref-images draw from one shared image-reference pool.
+      const pool =
+        edge.targetHandle === 'ref-image' || edge.targetHandle === 'ref-images'
+          ? 'ref-image*'
+          : edge.targetHandle;
+      const poolKey = `${edge.target}\u0000${pool}`;
+      const used = acceptedPerPool.get(poolKey) ?? 0;
+      if (used >= limit) continue;
+      acceptedPerPool.set(poolKey, used + 1);
     }
 
     nextEdges.push(edge);
+    targetEdges.push(edge);
+    acceptedByTarget.set(edge.target, targetEdges);
   }
 
   return nextEdges;
@@ -401,7 +388,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const hasDimensions = newNodes.some((n) => n.measured?.width || n.width);
 
       return {
-        nodes: hasDimensions ? resolveCollisions(newNodes) : newNodes,
+        nodes: hasDimensions
+          ? resolveCollisions(newNodes, {
+              movedIds: new Set(positionChanges.map((change) => change.id)),
+            })
+          : newNodes,
         deletedNodeIds:
           deletedNodes.length > 0
             ? [...state.deletedNodeIds, ...deletedNodes]

@@ -98,11 +98,11 @@ const expiringOutputKeys = [
 
 function stripRuntimeNodeData(
   data: StudioNodeData,
-  options: SerializeWorkflowSnapshotOptions = {},
+  options: SerializeWorkflowSnapshotOptions,
+  droppedPaths: string[],
 ): StudioNodeData {
   const mode: SerializeMode = options.mode ?? 'persist';
   const next = { ...data } as Record<string, unknown>;
-  const droppedPaths: string[] = [];
 
   runtimeNodeKeys.forEach((key) => {
     delete next[key];
@@ -207,32 +207,83 @@ function stripRuntimeNodeData(
     }
   }
 
-  if (droppedPaths.length > 0) {
-    console.warn('[studio] dropped base64 fields from save payload', {
-      count: droppedPaths.length,
-      paths: droppedPaths.slice(0, 10),
-    });
-  }
-
   return next as StudioNodeData;
 }
 
-function sanitizeNode(
-  node: StudioNode,
-  options: SerializeWorkflowSnapshotOptions = {},
-): StudioNode {
-  const width = node.width ?? node.measured?.width;
-  const height = node.height ?? node.measured?.height;
+type SanitizedNode = { node: StudioNode; droppedPaths: string[] };
 
+function sanitizeNodeReporting(
+  node: StudioNode,
+  options: SerializeWorkflowSnapshotOptions,
+): SanitizedNode {
+  const droppedPaths: string[] = [];
+  const data = stripRuntimeNodeData(node.data, options, droppedPaths);
   return {
-    id: node.id,
-    type: node.type,
-    position: node.position,
-    style: node.style,
-    width,
-    height,
-    data: stripRuntimeNodeData(node.data, options),
+    node: {
+      id: node.id,
+      type: node.type,
+      position: node.position,
+      style: node.style,
+      width: node.width ?? node.measured?.width,
+      height: node.height ?? node.measured?.height,
+      data,
+    },
+    droppedPaths,
   };
+}
+
+// The store replaces a node object whenever anything about it changes and keeps it
+// otherwise (merges, drags and data edits all preserve untouched nodes), so the node
+// object itself is the cache key: an autosave re-walks only the nodes that changed since
+// the last one, not every string of every node. Weak, so a dropped node frees its entry.
+// Only the live-store paths below use it; a snapshot being applied is fresh JSON anyway.
+const sanitizedByMode: Record<SerializeMode, WeakMap<StudioNode, SanitizedNode>> = {
+  persist: new WeakMap(),
+  broadcast: new WeakMap(),
+};
+
+function sanitizeStoreNode(node: StudioNode, mode: SerializeMode): SanitizedNode {
+  const cache = sanitizedByMode[mode];
+  const hit = cache.get(node);
+  if (hit) return hit;
+  const fresh = sanitizeNodeReporting(node, { mode });
+  cache.set(node, fresh);
+  return fresh;
+}
+
+function serializeStoreSnapshot(
+  nodes: StudioNode[],
+  edges: Edge[],
+  defaultEdgeType: EdgeType,
+  mode: SerializeMode,
+): WorkflowSnapshot {
+  return withSanitizedEdges(
+    nodes.map((node) => sanitizeStoreNode(node, mode).node),
+    edges,
+    defaultEdgeType,
+  );
+}
+
+export type StrippedInlineMedia = { nodeId: string; label: string | null; paths: string[] };
+
+/**
+ * The nodes whose inline media (base64, data URLs) a persisted save leaves out — media
+ * that exists only in this tab and is gone on reload. Read from the same cache the save
+ * just filled, so asking costs a lookup per node.
+ */
+export function strippedInlineMedia(nodes: StudioNode[]): StrippedInlineMedia[] {
+  const report: StrippedInlineMedia[] = [];
+  for (const node of nodes) {
+    const { droppedPaths } = sanitizeStoreNode(node, 'persist');
+    if (droppedPaths.length === 0) continue;
+    const label = (node.data as { label?: unknown }).label;
+    report.push({
+      nodeId: node.id,
+      label: typeof label === 'string' && label.trim().length > 0 ? label : null,
+      paths: droppedPaths,
+    });
+  }
+  return report;
 }
 
 function inferDataType(handleId?: string | null): string {
@@ -275,14 +326,25 @@ export function normalizeWorkflowSnapshot(
   defaultEdgeType: EdgeType,
   options: SerializeWorkflowSnapshotOptions = {},
 ): WorkflowSnapshot {
-  const nodes = snapshot.nodes.map((node) => sanitizeNode(node, options));
+  return withSanitizedEdges(
+    snapshot.nodes.map((node) => sanitizeNodeReporting(node, options).node),
+    snapshot.edges,
+    defaultEdgeType,
+  );
+}
+
+function withSanitizedEdges(
+  nodes: StudioNode[],
+  edges: Edge[],
+  defaultEdgeType: EdgeType,
+): WorkflowSnapshot {
   const nodeIds = new Set(nodes.map((node) => node.id));
-
-  const edges = snapshot.edges
-    .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
-    .map((edge) => sanitizeEdge(edge, defaultEdgeType));
-
-  return { nodes, edges };
+  return {
+    nodes,
+    edges: edges
+      .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
+      .map((edge) => sanitizeEdge(edge, defaultEdgeType)),
+  };
 }
 
 // Persist variant (default): safe to store in canvas_sessions — base64 and
@@ -292,7 +354,7 @@ export function serializeWorkflowSnapshot(
   edges: Edge[],
   defaultEdgeType: EdgeType,
 ): WorkflowSnapshot {
-  return normalizeWorkflowSnapshot({ nodes, edges }, defaultEdgeType, { mode: 'persist' });
+  return serializeStoreSnapshot(nodes, edges, defaultEdgeType, 'persist');
 }
 
 // Broadcast variant: base64 dropped (avoids WS 1009) but signed URLs kept so
@@ -302,5 +364,5 @@ export function serializeForBroadcast(
   edges: Edge[],
   defaultEdgeType: EdgeType,
 ): WorkflowSnapshot {
-  return normalizeWorkflowSnapshot({ nodes, edges }, defaultEdgeType, { mode: 'broadcast' });
+  return serializeStoreSnapshot(nodes, edges, defaultEdgeType, 'broadcast');
 }

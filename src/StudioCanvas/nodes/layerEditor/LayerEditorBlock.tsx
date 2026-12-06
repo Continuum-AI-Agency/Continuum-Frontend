@@ -7,13 +7,11 @@ import {
 } from '@continuum/contracts';
 import {
   Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
   useReactFlow,
 } from '@xyflow/react';
 import { Copy, Layers, SquarePen, Trash2 } from 'lucide-react';
@@ -41,6 +39,7 @@ import { readFrame } from '../../utils/layers/frameModel';
 import type { LayerDoc } from '../../utils/layers/layerDocReducer';
 import { layerSourcesFromGraph } from '../../utils/layers/layerSources';
 import { persistLayerComposite } from '../../utils/layers/persistLayerComposite';
+import { LimitedHandle } from '../LimitedHandle';
 import { NodeDownloadButton } from '../NodeDownloadButton';
 import { type ComposeResult, LayerEditorDialog } from './LayerEditorDialog';
 
@@ -54,27 +53,6 @@ import { type ComposeResult, LayerEditorDialog } from './LayerEditorDialog';
  * Like the Video Editor, this is a MANUAL break-point: the composite is produced here,
  * by a person pressing Compose, and a run surfaces the result rather than generating it.
  */
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  return <Handle {...props} isConnectable={(isConnectable ?? true) && withinLimit} />;
-};
 
 export function LayerEditorBlock({
   id,
@@ -91,7 +69,7 @@ export function LayerEditorBlock({
   const setKeyboardScope = useStudioStore((state) => state.setKeyboardScope);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { getNodes, getEdges } = useReactFlow();
-  const edges = useEdges();
+  const incoming = useNodeConnections({ id, handleType: 'target' });
   const [open, setOpen] = useState(false);
 
   const frame = readFrame(data as unknown as Record<string, unknown>);
@@ -99,16 +77,16 @@ export function LayerEditorBlock({
   const preview = data.generatedImageUrl ?? data.generatedImage;
 
   // Read the graph at open time rather than subscribing: the pool changes when an edge
-  // is added, and `useEdges()` above is already the re-render trigger for that.
+  // is added, and this node's own incoming connections are the re-render trigger for that.
   const sources = useMemo(
     () => layerSourcesFromGraph(id, getEdges(), getNodes()),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: `edges` IS the signal that
-    // the graph moved; getEdges/getNodes are stable readers of the live store.
-    [id, edges, getEdges, getNodes],
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `incoming` IS the signal
+    // that the pool moved; getEdges/getNodes are stable readers of the live store.
+    [id, incoming, getEdges, getNodes],
   );
 
-  const inputConnections = edges.filter(
-    (edge) => edge.target === id && (edge.targetHandle ?? null) === LAYER_EDITOR_IMAGE_INPUT_HANDLE,
+  const inputConnections = incoming.filter(
+    (connection) => connection.targetHandle === LAYER_EDITOR_IMAGE_INPUT_HANDLE,
   ).length;
 
   /**
@@ -250,6 +228,7 @@ export function LayerEditorBlock({
                 <TooltipTrigger
                   render={
                     <LimitedHandle
+                      nodeId={id}
                       type="target"
                       position={Position.Left}
                       id={LAYER_EDITOR_IMAGE_INPUT_HANDLE}

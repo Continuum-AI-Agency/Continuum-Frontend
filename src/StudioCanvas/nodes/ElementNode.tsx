@@ -15,7 +15,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { AlertTriangle, Copy, Layers, Plus, Trash2, Unlink } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -66,6 +66,7 @@ import {
 } from '@/lib/ai-studio/elements';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ElementNodeData } from '../types';
 
@@ -77,11 +78,10 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
   const { elements, isLoading } = useElements(brandId);
@@ -132,9 +132,11 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
 
   const outputHandle =
     intent === 'motion' ? ELEMENT_VIDEO_OUTPUT_HANDLE : ELEMENT_IMAGE_OUTPUT_HANDLE;
-  const outputConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === outputHandle,
-  ).length;
+  const outputConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: outputHandle,
+  }).length;
 
   return (
     <TooltipProvider>
@@ -340,10 +342,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

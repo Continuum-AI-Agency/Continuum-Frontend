@@ -4,7 +4,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Clapperboard, Copy, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -42,12 +42,12 @@ export function VideoDecoderBlock({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const executionControls = useWorkflowExecution();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
 
-  const hasVideoInput = edges.some((edge) => edge.target === id && edge.targetHandle === 'video');
+  const hasVideoInput =
+    useNodeConnections({ id, handleType: 'target', handleId: 'video' }).length > 0;
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {

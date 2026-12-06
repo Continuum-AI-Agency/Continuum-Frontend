@@ -57,6 +57,7 @@ import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
 import { toggleBrandPiece, toggleSkillId } from '../utils/brandEnforcement';
@@ -112,8 +113,7 @@ export function HyperframesAgentBlock({
   const runtime = useCanvasRuntime();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const runRecord = useAgentRunStore((state) =>
     data.activeRunId ? state.runs[data.activeRunId] : undefined,
   );

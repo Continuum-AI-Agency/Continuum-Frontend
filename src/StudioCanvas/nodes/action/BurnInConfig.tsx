@@ -33,7 +33,7 @@ import type { Edge } from '@xyflow/react';
 import { X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
-
+import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import { ColorField } from '@/components/ui/color-field';
 import { Label } from '@/components/ui/label';
@@ -41,6 +41,7 @@ import { SliderField } from '@/components/ui/slider-field';
 import { Switch } from '@/components/ui/switch';
 import { useBrandType } from '@/lib/brands/useBrandType.client';
 import { useNodeConfigPatch } from '../../hooks/useNodeConfigPatch';
+import { selectNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { StudioNode } from '../../types';
 import { parseActionConfig } from '../../utils/actions/actionConfig';
@@ -333,8 +334,6 @@ export function BurnInConfig({
   const translateUi = useUiTranslations('studio');
 
   const patch = useNodeConfigPatch();
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
   const brandId = useStudioStore((state) => state.brandId);
   const { inputs: brand, snapshot, facesReady } = useBrandType(brandId);
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
@@ -357,9 +356,12 @@ export function BurnInConfig({
   // there is never a selected token AND a selected custom colour to disagree about.
   const inkHex = typeof current.inkHex === 'string' ? current.inkHex : null;
 
-  const sources = useMemo(
-    () => resolveBurnInPreviewSources(nodeId, nodes, edges),
-    [nodeId, nodes, edges],
+  // Two strings, compared shallowly: the preview re-renders when what it shows changes.
+  const sources = useStudioStore(
+    useShallow((state) => {
+      const local = selectNodeNeighborhood(state, nodeId);
+      return resolveBurnInPreviewSources(nodeId, local.nodes, local.edges);
+    }),
   );
 
   const frame = imageSize ?? { width: 1080, height: 1350 };

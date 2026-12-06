@@ -16,6 +16,7 @@ import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@x
 import { Blocks, Maximize2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
+import { memo } from 'react';
 
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { useModuleFoldStore } from '../stores/useModuleFoldStore';
@@ -66,7 +67,10 @@ function PortColumn({ ports, side }: { ports: CanvasTechniquePort[]; side: 'inpu
   );
 }
 
-export function TechniqueNode({ data, selected }: NodeProps<ReactFlowNode<CollapsedModuleData>>) {
+export const TechniqueNode = memo(function TechniqueNode({
+  data,
+  selected,
+}: NodeProps<ReactFlowNode<CollapsedModuleData>>) {
   const translateUi = useUiTranslations('studio');
 
   const expandModule = useModuleFoldStore((state) => state.expandModule);
@@ -107,7 +111,7 @@ export function TechniqueNode({ data, selected }: NodeProps<ReactFlowNode<Collap
       <PortColumn ports={data.outputPorts} side="output" />
     </div>
   );
-}
+});
 
 /**
  * Composed into the canvas node map at the shell, NOT added to `canvasNodeTypes`:

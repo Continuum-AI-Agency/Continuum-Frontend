@@ -12,13 +12,11 @@ import {
 } from '@continuum/contracts';
 import {
   Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import { ChevronDown, Clock, Copy, Download, Play, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -80,31 +78,7 @@ import {
   videoModelOptionGroups,
 } from '../utils/videoModel';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
+import { LimitedHandle } from './LimitedHandle';
 
 // Computed once: the catalog is static, so re-deriving it per render buys nothing.
 const MODEL_GROUPS = videoModelOptionGroups();
@@ -124,7 +98,7 @@ export function VideoGenBlock({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const flowEdges = useEdges();
+  const incoming = useNodeConnections({ id, handleType: 'target' });
   const executionControls = useWorkflowExecution();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
@@ -146,26 +120,14 @@ export function VideoGenBlock({
   const supportsReferenceVideo = targetHandles.includes('ref-video');
   const referenceImageHandle = getVideoGeneratorImageReferenceHandle(model, referenceMode);
 
-  const promptConnections = flowEdges.filter(
-    (edge) => edge.target === id && ['prompt-in', 'prompt'].includes(edge.targetHandle ?? ''),
-  ).length;
-  const negativeConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'negative',
-  ).length;
-  const firstFrameConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'first-frame',
-  ).length;
-  const lastFrameConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'last-frame',
-  ).length;
-  const referenceVideoConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'ref-video',
-  ).length;
-  const refImageCount = flowEdges.filter(
-    (edge) =>
-      edge.target === id &&
-      (edge.targetHandle === 'ref-images' || edge.targetHandle === 'ref-image'),
-  ).length;
+  const wiredInto = (...handles: string[]) =>
+    incoming.filter((connection) => handles.includes(connection.targetHandle ?? '')).length;
+  const promptConnections = wiredInto('prompt-in', 'prompt');
+  const negativeConnections = wiredInto('negative');
+  const firstFrameConnections = wiredInto('first-frame');
+  const lastFrameConnections = wiredInto('last-frame');
+  const referenceVideoConnections = wiredInto('ref-video');
+  const refImageCount = wiredInto('ref-images', 'ref-image');
 
   // What the node will ACTUALLY render at, not what is merely stored: above 720p Veo
   // renders 8s whatever the node says, and so does any render carrying a reference, so
@@ -611,6 +573,7 @@ export function VideoGenBlock({
                         }}
                       >
                         <LimitedHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
@@ -640,6 +603,7 @@ export function VideoGenBlock({
                         }}
                       >
                         <LimitedHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="negative"
@@ -671,6 +635,7 @@ export function VideoGenBlock({
                             }}
                           >
                             <LimitedHandle
+                              nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="first-frame"
@@ -700,6 +665,7 @@ export function VideoGenBlock({
                             }}
                           >
                             <LimitedHandle
+                              nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="last-frame"
@@ -732,6 +698,7 @@ export function VideoGenBlock({
                           }}
                         >
                           <LimitedHandle
+                            nodeId={id}
                             type="target"
                             position={Position.Left}
                             id={referenceImageHandle}
@@ -772,6 +739,7 @@ export function VideoGenBlock({
                           }}
                         >
                           <LimitedHandle
+                            nodeId={id}
                             type="target"
                             position={Position.Left}
                             id="ref-video"

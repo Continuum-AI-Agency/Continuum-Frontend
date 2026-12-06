@@ -4,7 +4,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Pause, Play, Trash2, Unlink, Volume2 } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
@@ -36,6 +36,7 @@ import { resolveDroppedBase64 } from '@/lib/ai-studio/referenceDropClient';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { AudioNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
@@ -59,17 +60,18 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
-  const edges = useEdges();
+  const hasEdges = useNodeHasEdges(id);
   const [audioSrc, setAudioSrc] = useState<string | undefined>(data.audio);
   const { show } = useToast();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
-  const audioConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'audio',
-  ).length;
+  const audioConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'audio',
+  }).length;
 
   useEffect(() => {
     if (data.audio) {
@@ -399,10 +401,7 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

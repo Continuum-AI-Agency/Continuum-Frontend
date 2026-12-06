@@ -21,7 +21,6 @@ export function Toolbar() {
   const lastRunRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const run = async (options: { forceRegenerateAll?: boolean } = {}) => {
-    console.warn('[studio] RUNFLOW-CLICK', { brandId, options });
     const runId = ++runIdRef.current;
     setIsRunning(true);
     try {

@@ -4,7 +4,7 @@ import {
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Camera, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -28,12 +28,11 @@ export function FrameExtractBlock({
 }: NodeProps<ReactFlowNode<FrameExtractNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
-  const edges = useEdges();
   const executionControls = useWorkflowExecution();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const brandId = useStudioStore((state) => state.brandId);
   const roomId = useStudioStore((state) => state.activeRoomId);
-  const hasVideo = edges.some((edge) => edge.target === id && edge.targetHandle === 'video');
+  const hasVideo = useNodeConnections({ id, handleType: 'target', handleId: 'video' }).length > 0;
   const selector = data.selector ?? 'last';
 
   const extract = useCallback(async () => {

@@ -42,6 +42,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { resolveDroppedBase64 } from '@/lib/ai-studio/referenceDropClient';
 import { STUDIO_ASSET_DROP_MIME } from '@/lib/creative-assets/studioAssetDrop';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { BatchNodeData, StudioNode } from '../../types';
 import { splitText } from '../../utils/actions/textOps';
@@ -148,8 +149,7 @@ export function BatchNode({ id, data, selected }: NodeProps<ReactFlowNode<BatchN
 
   const translateUi = useUiTranslations('studio');
 
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id, 2);
   const brandId = useStudioStore((state) => state.brandId);
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);

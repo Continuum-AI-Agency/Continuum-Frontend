@@ -30,6 +30,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
@@ -117,8 +118,7 @@ export function PlannerDraftBlock({
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { show } = useToast();
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const [saving, setSaving] = useState(false);
 
   const format = data.format ?? 'image';

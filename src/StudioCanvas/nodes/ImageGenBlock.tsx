@@ -16,13 +16,10 @@ import {
 } from '@continuum/contracts';
 import {
   Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
   useUpdateNodeInternals,
 } from '@xyflow/react';
 import { Copy, Download, Image, Play, Trash2, TriangleAlert } from 'lucide-react';
@@ -81,6 +78,7 @@ import { generationErrorCopy } from '../utils/generationErrorCopy';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
+import { LimitedHandle } from './LimitedHandle';
 
 // One or a full quadrant. Anything between would leave the 2x2 grid ragged and
 // buys nothing: the ceiling is IMAGE_VARIATION_LIMIT either way.
@@ -97,31 +95,6 @@ type VariationCount = (typeof VARIATION_COUNTS)[number];
  */
 const sessionUnavailableModels = new Set<string>();
 
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
-
 export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<NanoGenNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
@@ -131,7 +104,6 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
   const setEdges = useStudioStore((state) => state.setEdges);
-  const currentEdges = useStudioStore((state) => state.edges);
   const updateNodeInternals = useUpdateNodeInternals();
   const executionControls = useWorkflowExecution();
   const { show } = useToast();
@@ -303,6 +275,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
       // and say how many went, so the deletion is the user's news rather than a
       // surprise the next time they run the graph.
       if (count < previousCount) {
+        const currentEdges = useStudioStore.getState().edges;
         const survivingEdges = currentEdges.filter(
           (edge) => edge.source !== id || variationIndexFromHandle(edge.sourceHandle) < count,
         );
@@ -328,7 +301,6 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
       updateNodeInternals(id);
     },
     [
-      currentEdges,
       data.variationCount,
       id,
       setEdges,
@@ -700,6 +672,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
                 <LimitedHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="prompt"
@@ -716,6 +689,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
                 <LimitedHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="negative"
@@ -732,6 +706,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
               >
                 <LimitedHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="ref-image"

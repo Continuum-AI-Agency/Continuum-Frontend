@@ -29,6 +29,7 @@ import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
 import { useStudioMetadata } from '../../hooks/useStudioMetadata';
 import { useWorkflowExecution } from '../../hooks/useWorkflowExecution';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ActionNodeData } from '../../types';
 import { configFieldsFor } from '../../utils/actions/actionConfig';
@@ -61,8 +62,7 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
   const executionControls = useWorkflowExecution();
   const brandId = useStudioStore((state) => state.brandId);
   const roomId = useStudioStore((state) => state.activeRoomId);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
 
   const run = useCallback(async () => {
     await executeWorkflow(executionControls, {

@@ -1000,3 +1000,52 @@ describe('duplicateNode carries the inputs', () => {
     expect(intoOriginal[0].source).toBe('src-a');
   });
 });
+
+describe('normalizeEdges scales with the edge count', () => {
+  // 10,000 limited ref-image edges across 5,000 nanoGen targets. The old pass re-counted
+  // every accepted edge for each new one (O(E²), ~seconds here); a per-handle tally is
+  // linear and lands in milliseconds.
+  it('normalizes 10,000 pooled edges in well under a second', () => {
+    const nodes: StudioNode[] = [
+      { id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' },
+    ];
+    const edges: Edge[] = [];
+    for (let i = 0; i < 5000; i++) {
+      nodes.push({ id: `nano${i}`, position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' });
+      for (let j = 0; j < 2; j++) {
+        edges.push({
+          id: `e${i}-${j}`,
+          source: 'img',
+          sourceHandle: 'image',
+          target: `nano${i}`,
+          targetHandle: 'ref-image',
+        });
+      }
+    }
+    useStudioStore.setState({ nodes, edges: [] });
+
+    const started = performance.now();
+    useStudioStore.getState().setEdges(edges);
+    const elapsed = performance.now() - started;
+
+    expect(useStudioStore.getState().edges).toHaveLength(10_000);
+    expect(elapsed).toBeLessThan(300);
+  });
+
+  it('still caps a pooled handle at its limit', () => {
+    const nodes: StudioNode[] = [
+      { id: 'nano', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
+      { id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' },
+    ];
+    const edges: Edge[] = Array.from({ length: 20 }, (_, i) => ({
+      id: `e${i}`,
+      source: 'img',
+      sourceHandle: 'image',
+      target: 'nano',
+      targetHandle: i % 2 === 0 ? 'ref-image' : 'ref-images',
+    }));
+    useStudioStore.setState({ nodes, edges: [] });
+    useStudioStore.getState().setEdges(edges);
+    expect(useStudioStore.getState().edges).toHaveLength(14);
+  });
+});
