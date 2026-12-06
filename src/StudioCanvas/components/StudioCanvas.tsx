@@ -51,6 +51,7 @@ import { useCanvasKeyboardShortcuts } from '../hooks/useCanvasKeyboardShortcuts'
 import { useEdgeDropNode } from '../hooks/useEdgeDropNode';
 import { CANVAS_NODE_TYPES_WITH_FOLD, useFoldedGraph } from '../hooks/useFoldedGraph';
 import { usePlannerSeedHydration } from '../hooks/usePlannerSeedHydration';
+import { useStructuralNodes } from '../hooks/useStructuralNodes';
 import { useTimelineRenderContinuations } from '../hooks/useTimelineRenderContinuations';
 import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { LibraryContextSync } from '../library/LibraryContextSync';
@@ -138,6 +139,18 @@ function Flow({
 
   const { remoteCursors, updateCursor, isLoading } = realtime;
 
+  // Only ids, types and data feed what is derived from the graph, so a drag frame
+  // re-derives nothing.
+  const structuralNodes = useStructuralNodes(nodes);
+
+  // Once the user has moved the camera, they are steering. Framing every agent write
+  // after that yanks the view away from what they are doing and, zoomed out on a large
+  // room, mounts every node at once.
+  const userSteeredCameraRef = useRef(false);
+  const onMoveStart = useCallback((event: MouseEvent | TouchEvent | null) => {
+    if (event) userSteeredCameraRef.current = true;
+  }, []);
+
   // Pick up MCP-issued run requests for this room and execute them on the open
   // canvas (results persist + broadcast through the normal autosave path).
   useCanvasRunRequests(brandProfileId || '', activeRoomId);
@@ -179,6 +192,7 @@ function Flow({
     cameraRoomRef.current = activeRoomId;
     focusedNodeRef.current = null;
     framedArrivalRef.current = null;
+    userSteeredCameraRef.current = false;
   }, [activeRoomId]);
   useEffect(() => {
     if (!targetNodeId || isLoading || !canvasReady) return;
@@ -225,11 +239,11 @@ function Flow({
   // arrival plus what is already in view, or lower minZoom, if that becomes the complaint.
   const { arrivedNodeIds } = realtime;
   useEffect(() => {
-    if (targetNodeId) return;
+    if (targetNodeId || userSteeredCameraRef.current) return;
     const key = arrivalFrameKey(
       framedArrivalRef.current,
       arrivedNodeIds,
-      new Set(nodes.map((node) => node.id)),
+      new Set(structuralNodes.map((node) => node.id)),
     );
     if (!key) return;
     const handle = requestAnimationFrame(() => {
@@ -237,7 +251,7 @@ function Flow({
       fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 350 });
     });
     return () => cancelAnimationFrame(handle);
-  }, [arrivedNodeIds, nodes, fitView, targetNodeId]);
+  }, [arrivedNodeIds, structuralNodes, fitView, targetNodeId]);
 
   // When the walkthrough seeds starter nodes, frame them so the tour's node
   // steps always have an on-screen target. Runs once per Flow instance.
@@ -493,20 +507,23 @@ function Flow({
 
   useCanvasKeyboardShortcuts();
 
-  const readyNodeIds = useMemo(() => computeReadyNodeIds(nodes, edges), [edges, nodes]);
+  const readyNodeIds = useMemo(
+    () => computeReadyNodeIds(structuralNodes, edges),
+    [edges, structuralNodes],
+  );
 
   const styledEdges = useMemo(
-    () => computeStyledEdges(edges, nodes, readyNodeIds),
-    [edges, nodes, readyNodeIds],
+    () => computeStyledEdges(edges, structuralNodes, readyNodeIds),
+    [edges, structuralNodes, readyNodeIds],
   );
 
   const { onDragOver, onDrop, onNodeDragStart, onNodeDragStop } = useCanvasDnD();
 
   const isValidConnectionCallback = useCallback(
     (connection: ReactFlowConnection | Edge) => {
-      return isValidConnection(connection, edges, nodes);
+      return isValidConnection(connection, edges, structuralNodes);
     },
-    [edges, nodes],
+    [edges, structuralNodes],
   );
 
   // Collapsed-technique fold: a pure display derivation between the store and the
@@ -518,8 +535,8 @@ function Flow({
     isValidConnection: isValidConnectionCallback,
   });
   const validationIssues = useMemo(
-    () => validateWorkflowGraph({ nodes, edges }).issues,
-    [edges, nodes],
+    () => validateWorkflowGraph({ nodes: structuralNodes, edges }).issues,
+    [edges, structuralNodes],
   );
 
   // xyflow only fires onReconnect when the dragged endpoint lands on a handle. Dropping it
@@ -594,6 +611,7 @@ function Flow({
             // viewport is the difference between work that is seen and work that is not.
             // Off-screen nodes unmount, which is why useDebouncedSave flushes on unmount.
             onlyRenderVisibleElements
+            onMoveStart={onMoveStart}
             nodes={folded.nodes}
             edges={folded.edges}
             onNodesChange={folded.onNodesChange}

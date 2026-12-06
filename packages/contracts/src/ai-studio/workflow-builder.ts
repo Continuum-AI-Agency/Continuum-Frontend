@@ -18,7 +18,7 @@ import {
   TIMELINE_MEDIA_INPUT_HANDLE,
   type TimelineItemSpec,
   timelineItemSpecSchema,
-  validateConnection,
+  validateGraphConnections,
   type WorkflowMediaKind,
 } from './workflow-graph';
 
@@ -934,6 +934,7 @@ export function validateWorkflowGraph(graph: {
     }
   }
 
+  const connections = validateGraphConnections(graph.edges, graph.nodes);
   graph.edges.forEach((edge, index) => {
     const edgeId = edge.id ?? `edge[${index}]`;
     if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
@@ -946,8 +947,7 @@ export function validateWorkflowGraph(graph: {
       });
       return;
     }
-    const others = graph.edges.filter((e) => e !== edge);
-    const validation = validateConnection(edge, others, graph.nodes);
+    const validation = connections[index];
     if (!validation.valid) {
       const issueCode =
         validation.code === 'cycle' ||

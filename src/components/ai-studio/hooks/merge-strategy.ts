@@ -104,6 +104,36 @@ const mergeExecutionFlags = (
   }
 };
 
+// Rows arrive as parsed JSON, so an untouched node is a new object with the same values.
+// Handing that to React Flow as-is re-renders every node on every agent write; comparing
+// values first keeps the canvas's own object for anything the write did not change.
+function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  // A key set to undefined and a missing key say the same thing once persisted.
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  for (const key of new Set([...Object.keys(aRecord), ...Object.keys(bRecord)])) {
+    if (!jsonEqual(aRecord[key], bRecord[key])) return false;
+  }
+  return true;
+}
+
+// `measured` and friends are React Flow's own bookkeeping on the local copy; a remote row
+// never carries them, so they must not make an unchanged node look changed.
+const LOCAL_ONLY_NODE_FIELDS = new Set(['measured', 'internals', 'resizing']);
+
+function sameNode(local: StudioNode, next: StudioNode): boolean {
+  const localRecord = local as unknown as Record<string, unknown>;
+  const nextRecord = next as unknown as Record<string, unknown>;
+  for (const key of new Set([...Object.keys(localRecord), ...Object.keys(nextRecord)])) {
+    if (LOCAL_ONLY_NODE_FIELDS.has(key)) continue;
+    if (!jsonEqual(localRecord[key], nextRecord[key])) return false;
+  }
+  return true;
+}
+
 export function mergeNodes(
   local: StudioNode[],
   remote: StudioNode[],
@@ -162,12 +192,13 @@ export function mergeNodes(
       mergeExecutionFlags(localData, mergedData);
     }
 
-    merged.set(remoteNode.id, {
+    const next = {
       ...remoteNode,
       selected: localNode?.selected,
       dragging: localNode?.dragging,
       data: mergedData as StudioNode['data'],
-    } as StudioNode);
+    } as StudioNode;
+    merged.set(remoteNode.id, localNode && sameNode(localNode, next) ? localNode : next);
   }
 
   // 2. Handle local nodes that are not in the remote update
@@ -202,10 +233,8 @@ export function mergeEdges(
 
   for (const remoteEdge of remote) {
     const localEdge = localMap.get(remoteEdge.id);
-    merged.set(remoteEdge.id, {
-      ...remoteEdge,
-      selected: localEdge?.selected,
-    });
+    const next = { ...remoteEdge, selected: localEdge?.selected };
+    merged.set(remoteEdge.id, localEdge && jsonEqual(localEdge, next) ? localEdge : next);
   }
 
   for (const localEdge of localFiltered) {

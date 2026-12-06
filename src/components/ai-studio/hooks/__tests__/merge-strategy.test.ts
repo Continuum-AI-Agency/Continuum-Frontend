@@ -645,3 +645,37 @@ describe('mergeEdges', () => {
     expect(result[0].selected).toBe(true);
   });
 });
+
+describe('identity across an unchanged remote write', () => {
+  const local = {
+    id: 'n1',
+    type: 'nanoGen',
+    position: { x: 10, y: 20 },
+    measured: { width: 300, height: 200 },
+    selected: true,
+    data: { positivePrompt: 'a cat', inputs: [{ src: 'https://x/y.png' }] },
+  } as unknown as StudioNode;
+  const remoteCopy = () =>
+    JSON.parse(
+      JSON.stringify({ id: 'n1', type: 'nanoGen', position: { x: 10, y: 20 }, data: local.data }),
+    ) as StudioNode;
+
+  it('keeps the canvas own node object when the row says the same thing', () => {
+    const [merged] = mergeNodes([local], [remoteCopy()], []);
+    expect(merged).toBe(local);
+  });
+
+  it('hands over a new object when the row changed the node', () => {
+    const moved = { ...remoteCopy(), position: { x: 99, y: 20 } } as StudioNode;
+    const [merged] = mergeNodes([local], [moved], []);
+    expect(merged).not.toBe(local);
+    expect(merged.position).toEqual({ x: 99, y: 20 });
+    expect(merged.selected).toBe(true);
+  });
+
+  it('keeps an unchanged edge and replaces a changed one', () => {
+    const edge = { id: 'e1', source: 'a', target: 'b', targetHandle: 'prompt' } as Edge;
+    expect(mergeEdges([edge], [JSON.parse(JSON.stringify(edge))], [])[0]).toBe(edge);
+    expect(mergeEdges([edge], [{ ...edge, targetHandle: 'negative' }], [])[0]).not.toBe(edge);
+  });
+});

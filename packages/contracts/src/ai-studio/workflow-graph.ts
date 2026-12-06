@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import {
+  cutLayoutSchema,
   cutPacingSchema,
   cutRungSchema,
-  cutLayoutSchema,
   cutTransientKindSchema,
   DEFAULT_CUT_TRANSIENTS,
 } from '../headless-content/cutEdit';
+import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
 import {
@@ -772,7 +772,10 @@ export const fastCutNodeDataSchema = z.object({
   /** Steady's rung, or stutter's base rung (cutPlan.ts). */
   rung: cutRungSchema.optional(),
   bars: z.number().int().min(2).max(16).default(4),
-  transients: z.array(cutTransientKindSchema).max(4).default([...DEFAULT_CUT_TRANSIENTS]),
+  transients: z
+    .array(cutTransientKindSchema)
+    .max(4)
+    .default([...DEFAULT_CUT_TRANSIENTS]),
   /** `collage`: the cuts pile up as tiles on one canvas instead of each filling the frame. */
   layout: cutLayoutSchema.default('cut'),
   durationSec: z.number().positive().optional(),
@@ -1810,6 +1813,126 @@ export function validateConnection(
   }
 
   return validationResult(connection, 'valid', 'Connection is valid.');
+}
+
+/**
+ * Node ids that sit on a directed cycle together, as one strongly-connected-component id
+ * per node (iterative Tarjan, O(N+E)). An edge a→b closes a loop exactly when a and b
+ * share a component: a path b→…→a exists, and a simple path ending at a never uses a→b.
+ */
+function componentByNode(edges: GraphEdgeLike[]): Map<string, number> {
+  const outgoing = new Map<string, string[]>();
+  for (const edge of edges) {
+    const targets = outgoing.get(edge.source);
+    if (targets) targets.push(edge.target);
+    else outgoing.set(edge.source, [edge.target]);
+  }
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const component = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  let nextIndex = 0;
+  let nextComponent = 0;
+
+  for (const root of outgoing.keys()) {
+    if (index.has(root)) continue;
+    const frames: Array<{ id: string; next: number }> = [{ id: root, next: 0 }];
+    index.set(root, nextIndex);
+    low.set(root, nextIndex++);
+    stack.push(root);
+    onStack.add(root);
+    while (frames.length > 0) {
+      const frame = frames[frames.length - 1];
+      const targets = outgoing.get(frame.id) ?? [];
+      if (frame.next < targets.length) {
+        const target = targets[frame.next++];
+        if (!index.has(target)) {
+          index.set(target, nextIndex);
+          low.set(target, nextIndex++);
+          stack.push(target);
+          onStack.add(target);
+          frames.push({ id: target, next: 0 });
+        } else if (onStack.has(target)) {
+          low.set(frame.id, Math.min(low.get(frame.id) ?? 0, index.get(target) ?? 0));
+        }
+        continue;
+      }
+      frames.pop();
+      const parent = frames[frames.length - 1];
+      if (parent) low.set(parent.id, Math.min(low.get(parent.id) ?? 0, low.get(frame.id) ?? 0));
+      if (low.get(frame.id) === index.get(frame.id)) {
+        let member: string | undefined;
+        do {
+          member = stack.pop();
+          if (member === undefined) break;
+          onStack.delete(member);
+          component.set(member, nextComponent);
+        } while (member !== frame.id);
+        nextComponent++;
+      }
+    }
+  }
+  return component;
+}
+
+// Only these read past the target's own inputs (lock resolution walks upstream), so an
+// edge touching one is checked against the whole graph instead of its neighbourhood.
+const needsWholeGraph = (node: GraphNodeLike): boolean =>
+  node.type === 'router' || node.type === 'batch';
+
+/**
+ * `validateConnection` for every edge already on the canvas, each judged against all the
+ * OTHER edges — the same answers as calling it per edge, in O(N+E) for ordinary edges
+ * instead of O(E·(N+E)). Every per-edge check except the loop check reads only the edges
+ * into the target, so that is all an ordinary edge is handed; loops come from one
+ * component pass.
+ *
+ * Edges whose endpoints are missing come back as `missing_node`, as before.
+ */
+export function validateGraphConnections(
+  edges: GraphEdgeLike[],
+  nodes: GraphNodeLike[],
+): ConnectionValidationResult[] {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const incoming = new Map<string, GraphEdgeLike[]>();
+  for (const edge of edges) {
+    const into = incoming.get(edge.target);
+    if (into) into.push(edge);
+    else incoming.set(edge.target, [edge]);
+  }
+  const component = componentByNode(edges);
+
+  return edges.map((edge) => {
+    const source = nodeById.get(edge.source);
+    const target = nodeById.get(edge.target);
+    const wholeGraph = !source || !target || needsWholeGraph(source) || needsWholeGraph(target);
+    const others = wholeGraph
+      ? edges.filter((other) => other !== edge)
+      : (incoming.get(edge.target) ?? []).filter((other) => other !== edge);
+    const result = validateConnection(
+      edge,
+      others,
+      wholeGraph || !source || !target ? nodes : [source, target],
+    );
+    if (wholeGraph) return result;
+    // The neighbourhood cannot see a loop that runs through the rest of the graph, so the
+    // component pass answers it, in the same precedence slot validateConnection gives it.
+    const precedesLoopCheck =
+      result.code === 'missing_node' ||
+      result.code === 'self_connection' ||
+      result.code === 'duplicate_connection' ||
+      result.code === 'cycle';
+    const closesLoop = component.get(edge.source) === component.get(edge.target);
+    if (!precedesLoopCheck && closesLoop) {
+      return validationResult(
+        edge,
+        'cycle',
+        'This connection would create a loop in the workflow.',
+      );
+    }
+    return result;
+  });
 }
 
 export function isValidConnection(
