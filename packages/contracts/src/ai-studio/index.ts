@@ -50,6 +50,7 @@ export * from './node-sizing';
 export * from './omni-gen';
 export * from './pipeline-batch';
 export * from './pipeline-manifest';
+export * from './pipeline-draft';
 export * from './pipeline-node';
 export * from './pipeline-publication';
 export * from './pipeline-quote';

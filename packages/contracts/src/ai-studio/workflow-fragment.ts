@@ -14,7 +14,7 @@ const fragmentIdSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9_-]*$/i);
 
-const fragmentPortIdSchema = z
+export const fragmentPortIdSchema = z
   .string()
   .min(1)
   .max(64)
