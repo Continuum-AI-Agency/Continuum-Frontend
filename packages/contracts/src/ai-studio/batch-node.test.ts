@@ -26,8 +26,8 @@ describe('batchItemSchema', () => {
 });
 
 describe('combining two batches', () => {
-  it('caps a batch at 100 items', () => {
-    expect(MAX_BATCH_ITEMS).toBe(100);
+  it('caps a batch at 500 items', () => {
+    expect(MAX_BATCH_ITEMS).toBe(500);
   });
 
   it('zips position-wise and stops at the shorter list', () => {
@@ -54,9 +54,9 @@ describe('combining two batches', () => {
     expect(truncated).toBe(false);
   });
 
-  // A silent cap reads downstream as "everything ran". 11x11 is 121 real generations.
+  // A silent cap reads downstream as "everything ran". 23x23 is 529 real generations.
   it('says so out loud when the cap cuts a cross product short', () => {
-    const { pairs, truncated } = crossBatches(many(11), many(11));
+    const { pairs, truncated } = crossBatches(many(23), many(23));
     expect(pairs).toHaveLength(MAX_BATCH_ITEMS);
     expect(truncated).toBe(true);
   });

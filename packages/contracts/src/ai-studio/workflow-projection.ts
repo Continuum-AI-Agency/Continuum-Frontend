@@ -258,7 +258,7 @@ function isEmpty(value: unknown): boolean {
 
 const MAX_PROJECTED_TIMELINE_ITEMS = 40;
 
-// A batch is capped at 100 items and each one can carry a signed URL and storage
+// A batch is capped at MAX_BATCH_ITEMS items and each one can carry a signed URL and storage
 // coordinates. The agent needs to know WHAT is in the batch and HOW MANY — never the
 // bytes-level identity of every item.
 const MAX_PROJECTED_BATCH_ITEMS = 20;

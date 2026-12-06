@@ -325,7 +325,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'action',
     provider: 'continuum',
     purpose:
-      'holds a LIST of inputs (text, images or videos, one kind per batch) and fans the nodes downstream of it out over every item. Two batches can be combined pairwise ("zip") or as every combination ("cross"). Capped at 100 items',
+      'holds a LIST of inputs (text, images or videos, one kind per batch) and fans the nodes downstream of it out over every item. Two batches can be combined pairwise ("zip") or as every combination ("cross"). Capped at 500 items',
     runnable: true,
     // A batch emits references to items that already exist. Nothing new to register.
     producesMedia: false,
