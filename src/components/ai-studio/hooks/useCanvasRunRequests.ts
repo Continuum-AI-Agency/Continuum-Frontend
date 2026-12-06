@@ -1,86 +1,57 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useEffect } from 'react';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
-import { useWorkflowExecution } from '@/StudioCanvas/hooks/useWorkflowExecution';
+import { useCanvasRuntime } from '@/StudioCanvas/contexts/CanvasRuntimeContext';
+import { useCanvasRunStore } from '@/StudioCanvas/hooks/useWorkflowExecution';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
-import { executeWorkflow } from '@/StudioCanvas/utils/executeWorkflow';
-import { type RunNode, type RunRequestStore, runCanvasRequest } from '../canvasRunRequests';
+import type { StudioNode } from '@/StudioCanvas/types';
+import { type NodeRunStatus, serverRunProgress } from '@/StudioCanvas/utils/serverRunProgress';
 
-type BrowserClient = ReturnType<typeof createSupabaseBrowserClient>;
+const changes = (node: StudioNode | undefined, status: NodeRunStatus): boolean =>
+  node !== undefined &&
+  (Object.keys(status) as (keyof NodeRunStatus)[]).some((key) => node.data[key] !== status[key]);
 
-// Adapter binding the testable RunRequestStore to the live canvas_run_requests table.
-function createSupabaseRunRequestStore(supabase: BrowserClient): RunRequestStore {
-  const table = () => supabase.schema('brand_profiles').from('canvas_run_requests');
-  return {
-    async claim(runRequestId) {
-      const { data, error } = await table()
-        .update({ status: 'running' })
-        .eq('id', runRequestId)
-        .eq('status', 'pending')
-        .select('id');
-      if (error)
-        throw new Error(`Failed to claim canvas run request ${runRequestId}: ${error.message}`);
-      return Array.isArray(data) && data.length > 0;
-    },
-    async markDone(runRequestId, result) {
-      const { error } = await table().update({ status: 'done', result }).eq('id', runRequestId);
-      if (error)
-        throw new Error(`Failed to finalize canvas run request ${runRequestId}: ${error.message}`);
-    },
-    async markError(runRequestId, message) {
-      const { error } = await table()
-        .update({ status: 'error', error: message })
-        .eq('id', runRequestId);
-      if (error) console.error('[Canvas Runs] Failed to record run error', error);
-    },
-  };
+/** Apply one broadcast row: each node's status, and whether the room has a live run. */
+export function applyServerRunRow(row: Record<string, unknown>, roomId: string): void {
+  const progress = serverRunProgress(row);
+  if (!progress || progress.roomId !== roomId) return;
+  const { nodes, updateNodeData } = useStudioStore.getState();
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  for (const [nodeId, status] of Object.entries(progress.nodes)) {
+    // A broadcast repeats every node; only what changed re-renders.
+    if (changes(byId.get(nodeId), status)) updateNodeData(nodeId, status);
+  }
+  useCanvasRunStore.setState((state) => {
+    if (progress.live) return { run: progress };
+    return state.run?.runRequestId === progress.runRequestId ? { run: null } : state;
+  });
 }
 
-// Subscribes the open canvas to MCP-issued run requests for the active room and
-// executes them locally, persisting + broadcasting results through the normal
-// autosave path. A pending->running claim guard ensures only one open client runs
-// a given request when several have the room open.
+/**
+ * Follow the room's server runs, whoever started them (Run, an MCP agent, another tab).
+ *
+ * Every run executes on the server and files its outputs into the graph; this shows each
+ * node's status from the canvas_run_requests row the run updates (the progress trigger in
+ * supabase/migrations/20261206120000_canvas_run_queue.sql), and publishes the open room so
+ * the run controls can save and post a run from anywhere on the page.
+ */
 export function useCanvasRunRequests(brandProfileId: string, roomId: string | undefined): void {
-  const supabase = createSupabaseBrowserClient();
-  const controls = useWorkflowExecution();
-  const controlsRef = useRef(controls);
-  controlsRef.current = controls;
-  const handledRef = useRef<Set<string>>(new Set());
+  const runtime = useCanvasRuntime();
+
+  useEffect(() => {
+    useCanvasRunStore.setState({ runtime });
+    return () => useCanvasRunStore.setState({ runtime: null, run: null });
+  }, [runtime]);
 
   useEffect(() => {
     if (!brandProfileId || !roomId) return;
-
-    const store = createSupabaseRunRequestStore(supabase);
-
-    // The topic is the brand's; this room's requests are picked out here.
+    // The topic is the brand's; this room's runs are picked out by the row.
     return subscribeToRowBroadcasts({
       topic: `canvas_run_requests:${brandProfileId}`,
       bindings: [
-        {
-          event: 'INSERT',
-          onRow: (row) => {
-            if (row.brand_profile_id !== brandProfileId || row.room_id !== roomId) return;
-            if (row.status !== 'pending') return;
-            const runRequestId = typeof row.id === 'string' ? row.id : null;
-            if (!runRequestId || handledRef.current.has(runRequestId)) return;
-            handledRef.current.add(runRequestId);
-
-            const requestedNodeIds = Array.isArray(row.node_ids)
-              ? (row.node_ids as string[])
-              : null;
-            void runCanvasRequest({
-              store,
-              runRequestId,
-              requestedNodeIds,
-              roomId,
-              brandId: useStudioStore.getState().brandId ?? brandProfileId,
-              getNodes: () => useStudioStore.getState().nodes as RunNode[],
-              execute: (opts) => executeWorkflow(controlsRef.current, opts),
-            });
-          },
-        },
+        { event: 'INSERT', onRow: (row) => applyServerRunRow(row, roomId) },
+        { event: 'UPDATE', onRow: (row) => applyServerRunRow(row, roomId) },
       ],
       onStatus: (status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -88,5 +59,5 @@ export function useCanvasRunRequests(brandProfileId: string, roomId: string | un
         }
       },
     });
-  }, [brandProfileId, roomId, supabase]);
+  }, [brandProfileId, roomId]);
 }

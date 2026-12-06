@@ -229,3 +229,89 @@ export function canvasRunFramesFromRow(row: FramesRow): CanvasRunFrame[] {
   }
   return frames;
 }
+
+// ─── The browser's run controls (Continuum-Backend/App/ai-studio/canvas/runRoutes.ts) ────────
+
+/** POST starts a run (Run, Rerun, Enter, Shift+Enter); GET lists the room's past runs. */
+export const CANVAS_RUNS_ROUTE = '/ai-studio/canvas/runs';
+/** POST stops a pending or running run. */
+export const CANVAS_RUN_CANCEL_ROUTE = '/ai-studio/canvas/runs/:runRequestId/cancel';
+
+export const canvasRunStartRequestSchema = z
+  .object({
+    brandProfileId: z.string().min(1),
+    roomId: z.string().min(1),
+    /**
+     * Run exactly these nodes, plus any producer upstream of them that holds no output yet.
+     * Absent: every node that has no output yet (Run), or every node (Rerun).
+     */
+    nodeIds: z.array(z.string().min(1)).min(1).max(1000).optional(),
+    /** Regenerate every node, whether or not it already holds an output. */
+    rerun: z.boolean().optional(),
+  })
+  .strict();
+export type CanvasRunStartRequest = z.infer<typeof canvasRunStartRequestSchema>;
+
+/** A node the server left out of the run, with the reason to show. */
+export const canvasRunBlockerSchema = z
+  .object({ node_id: z.string(), type: z.string(), reason: z.string() })
+  .strict();
+export type CanvasRunBlocker = z.infer<typeof canvasRunBlockerSchema>;
+
+export const canvasRunStartResponseSchema = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('queued'),
+      run_request_id: z.string(),
+      node_ids: z.array(z.string()),
+      blocked: z.array(canvasRunBlockerSchema),
+    })
+    .strict(),
+  z
+    .object({
+      /** The room already has a run in flight; nothing new started. */
+      status: z.literal('already_running'),
+      run_request_id: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('nothing_to_run'),
+      blocked: z.array(canvasRunBlockerSchema),
+    })
+    .strict(),
+]);
+export type CanvasRunStartResponse = z.infer<typeof canvasRunStartResponseSchema>;
+
+export const canvasRunCancelRequestSchema = z
+  .object({ brandProfileId: z.string().min(1) })
+  .strict();
+export type CanvasRunCancelRequest = z.infer<typeof canvasRunCancelRequestSchema>;
+
+export const canvasRunCancelResponseSchema = z
+  .object({
+    /** False when the run had already settled. */
+    cancelled: z.boolean(),
+  })
+  .strict();
+export type CanvasRunCancelResponse = z.infer<typeof canvasRunCancelResponseSchema>;
+
+/** One past run of a room, as the run history drawer lists it. */
+export const canvasRunHistoryEntrySchema = z
+  .object({
+    id: z.string(),
+    status: z.enum(['pending', 'running', 'done', 'error']),
+    origin: canvasRunQueueOriginSchema,
+    created_at: z.string(),
+    started_at: z.string().nullable(),
+    finished_at: z.string().nullable(),
+    error: z.string().nullable(),
+    node_events: z.array(canvasRunNodeEventSchema),
+  })
+  .strict();
+export type CanvasRunHistoryEntry = z.infer<typeof canvasRunHistoryEntrySchema>;
+
+export const canvasRunHistoryResponseSchema = z
+  .object({ runs: z.array(canvasRunHistoryEntrySchema) })
+  .strict();
+export type CanvasRunHistoryResponse = z.infer<typeof canvasRunHistoryResponseSchema>;

@@ -1,11 +1,25 @@
 'use client';
 
-import { type OmniGenRequest, omniGenStreamFrameSchema } from '@continuum/contracts';
+import {
+  CANVAS_RUN_CANCEL_ROUTE,
+  CANVAS_RUNS_ROUTE,
+  type CanvasRunCancelResponse,
+  type CanvasRunHistoryResponse,
+  type CanvasRunStartResponse,
+  canvasRunCancelResponseSchema,
+  canvasRunHistoryResponseSchema,
+  canvasRunStartResponseSchema,
+  type OmniGenRequest,
+  omniGenStreamFrameSchema,
+} from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
+import { create } from 'zustand';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { getApiUrl } from '@/lib/api/config';
+import { ApiError } from '@/lib/api/errors';
+import { http } from '@/lib/api/http';
 import { authedSseHeaders } from '@/lib/api/sseHeaders';
 import {
   notifyPaymentRequiredResponse,
@@ -17,10 +31,12 @@ import type {
   BackendExtendVideoRequestPayload,
   StreamState,
 } from '@/lib/types/chatImage';
-import { useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
+import { type CanvasRuntime, useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
+import { useStudioStore } from '../stores/useStudioStore';
 import type { ImageOutputItem, NodeOutput } from '../types/execution';
 import { parseDataUrl } from '../utils/dataUrl';
 import { generationErrorCopy } from '../utils/generationErrorCopy';
+import { downstreamOf, type ServerRunProgress } from '../utils/serverRunProgress';
 import { resolveWorkflowInitUrl } from './resolveWorkflowInitUrl';
 
 export type OmniTurnResult = {
@@ -675,4 +691,153 @@ export function useWorkflowExecution() {
     show,
     flushSave,
   };
+}
+
+// ─── Server runs ──────────────────────────────────────────────────────────────────────────
+//
+// Every canvas run executes on the server (App/ai-studio/canvas/runRoutes.ts). The browser
+// saves, posts the request, and shows the per-node status the run's row broadcasts
+// (useCanvasRunRequests → serverRunProgress); the server files each output into the graph.
+
+type CanvasRunState = {
+  /** The open room, published by the canvas (the Toolbar renders outside its provider). */
+  runtime: CanvasRuntime | null;
+  /** The room's live run, or null when nothing is running. */
+  run: ServerRunProgress | null;
+};
+
+export const useCanvasRunStore = create<CanvasRunState>(() => ({ runtime: null, run: null }));
+
+export function startCanvasRun(body: {
+  brandProfileId: string;
+  roomId: string;
+  nodeIds?: string[];
+  rerun?: boolean;
+}): Promise<CanvasRunStartResponse> {
+  return http.request({
+    path: CANVAS_RUNS_ROUTE,
+    method: 'POST',
+    body,
+    schema: canvasRunStartResponseSchema,
+  });
+}
+
+export async function cancelCanvasRun(
+  brandProfileId: string,
+  runRequestId: string,
+): Promise<boolean> {
+  const { cancelled } = await http.request<CanvasRunCancelResponse>({
+    path: CANVAS_RUN_CANCEL_ROUTE.replace(':runRequestId', encodeURIComponent(runRequestId)),
+    method: 'POST',
+    body: { brandProfileId },
+    schema: canvasRunCancelResponseSchema,
+  });
+  return cancelled;
+}
+
+export async function listCanvasRuns(brandProfileId: string, roomId: string) {
+  const query = new URLSearchParams({ brandProfileId, roomId });
+  const { runs } = await http.request<CanvasRunHistoryResponse>({
+    path: `${CANVAS_RUNS_ROUTE}?${query.toString()}`,
+    schema: canvasRunHistoryResponseSchema,
+  });
+  return runs;
+}
+
+const pendingRun = (runRequestId: string, roomId: string, total: number): ServerRunProgress => ({
+  runRequestId,
+  roomId,
+  live: true,
+  error: null,
+  done: 0,
+  total,
+  nodes: {},
+});
+
+export type CanvasRunOptions = {
+  /** Run these nodes (Enter). Absent: every node without an output (Run Flow). */
+  nodeIds?: string[];
+  /** With nodeIds: also everything wired downstream of them (Shift+Enter, run from here). */
+  downstream?: boolean;
+  /** Regenerate every node, outputs or not (Rerun all). */
+  rerun?: boolean;
+};
+
+/** Run, Rerun, run-from-node and Cancel for the open canvas. */
+export function useCanvasRun() {
+  const translateUi = useUiTranslations('studio');
+  const uiErrorText = useUiErrorMessage();
+  const { show } = useToast();
+  const run = useCanvasRunStore((state) => state.run);
+
+  const start = useCallback(
+    async (options: CanvasRunOptions = {}): Promise<CanvasRunStartResponse | null> => {
+      const { runtime } = useCanvasRunStore.getState();
+      if (!runtime) return null;
+      const nodeIds =
+        options.nodeIds && options.downstream
+          ? downstreamOf(options.nodeIds, useStudioStore.getState().edges)
+          : options.nodeIds;
+      try {
+        // The server plans against the saved room, so the last edit has to be in it.
+        await runtime.flushSave();
+        const response = await startCanvasRun({
+          brandProfileId: runtime.brandProfileId,
+          roomId: runtime.roomId,
+          ...(nodeIds ? { nodeIds } : {}),
+          ...(options.rerun ? { rerun: true } : {}),
+        });
+        if (response.status !== 'nothing_to_run') {
+          const total = response.status === 'queued' ? response.node_ids.length : 0;
+          useCanvasRunStore.setState((state) =>
+            state.run?.runRequestId === response.run_request_id
+              ? state
+              : { run: pendingRun(response.run_request_id, runtime.roomId, total) },
+          );
+        }
+        if (response.status !== 'already_running' && response.blocked.length > 0) {
+          show({
+            title:
+              response.status === 'nothing_to_run'
+                ? translateUi('workflow_nothing_to_run_170a141e')
+                : translateUi('cannot_run_0316aea2'),
+            description: response.blocked
+              .map((blocker) => `${blocker.node_id}: ${blocker.reason}`)
+              .join('\n'),
+            variant: 'warning',
+          });
+        } else if (response.status === 'nothing_to_run') {
+          show({ title: translateUi('workflow_nothing_to_run_170a141e'), variant: 'info' });
+        }
+        return response;
+      } catch (error) {
+        // A billing 402 already has its Buy credits / Upgrade toast (lib/api/errors).
+        if (!(error instanceof ApiError && error.status === 402)) {
+          show({
+            title: translateUi('runFailedFallback'),
+            description: uiErrorText(error),
+            variant: 'error',
+          });
+        }
+        return null;
+      }
+    },
+    [show, translateUi, uiErrorText],
+  );
+
+  const cancel = useCallback(async () => {
+    const { runtime, run: live } = useCanvasRunStore.getState();
+    if (!runtime || !live) return;
+    try {
+      await cancelCanvasRun(runtime.brandProfileId, live.runRequestId);
+    } catch (error) {
+      show({
+        title: translateUi('runFailedFallback'),
+        description: uiErrorText(error),
+        variant: 'error',
+      });
+    }
+  }, [show, translateUi, uiErrorText]);
+
+  return { run, start, cancel };
 }

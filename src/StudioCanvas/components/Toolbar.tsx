@@ -1,54 +1,41 @@
-import { Play, RotateCw, Square } from 'lucide-react';
+import { History, Play, RotateCw, Square } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
-import { useStudioStore } from '../stores/useStudioStore';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { useCanvasRun } from '../hooks/useWorkflowExecution';
+import { RunHistoryDrawer } from './RunHistoryDrawer';
 
+/** Run, Rerun and Abort for the open canvas. Every run executes on the server. */
 export function Toolbar() {
   const translateUi = useUiTranslations('studio');
+  const { run, start, cancel } = useCanvasRun();
+  const [starting, setStarting] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
-  const [isRunning, setIsRunning] = useState(false);
-  const { brandId } = useStudioStore();
-  const executionControls = useWorkflowExecution();
-  const { streamState, cancel, reset } = executionControls;
-  const runIdRef = useRef(0);
-  const lastRunRef = useRef<Promise<unknown>>(Promise.resolve());
-
-  const run = async (options: { forceRegenerateAll?: boolean } = {}) => {
-    const runId = ++runIdRef.current;
-    setIsRunning(true);
+  const launch = async (options: { rerun?: boolean } = {}) => {
+    setStarting(true);
     try {
-      // Abort latches cancel so an aborted run's remaining nodes do not start. Clear it only
-      // once that run has settled, or its nodes would run alongside this one.
-      await lastRunRef.current;
-      if (runIdRef.current !== runId) return;
-      reset();
-      const current = executeWorkflow(executionControls, { brandId, ...options });
-      lastRunRef.current = current.catch(() => undefined);
-      await current;
+      await start(options);
     } finally {
-      if (runIdRef.current === runId) setIsRunning(false);
+      setStarting(false);
     }
   };
 
-  const handleRun = () => run();
-  const handleRerunAll = () => run({ forceRegenerateAll: true });
-
-  const handleAbort = () => {
-    runIdRef.current += 1;
-    cancel();
-    setIsRunning(false);
-  };
+  const progressPct = run && run.total > 0 ? (run.done / run.total) * 100 : undefined;
 
   return (
     <div className="flex gap-2 items-center">
-      {!isRunning ? (
+      {!run ? (
         <div className="flex items-center gap-1">
-          <Button data-tour-id="studio-run-flow" variant="default" size="sm" onClick={handleRun}>
+          <Button
+            data-tour-id="studio-run-flow"
+            variant="default"
+            size="sm"
+            disabled={starting}
+            onClick={() => launch()}
+          >
             <Play className="w-4 h-4 mr-2" /> {translateUi('run_flow_63465f6d')}
           </Button>
           <TooltipProvider>
@@ -60,7 +47,8 @@ export function Toolbar() {
                     variant="destructive"
                     size="icon"
                     className="h-8 w-8"
-                    onClick={handleRerunAll}
+                    disabled={starting}
+                    onClick={() => launch({ rerun: true })}
                   >
                     <RotateCw className="w-4 h-4" />
                   </Button>
@@ -74,16 +62,26 @@ export function Toolbar() {
         </div>
       ) : (
         <div className="flex items-center gap-2">
-          <Button variant="destructive" size="sm" onClick={handleAbort}>
+          <Button variant="destructive" size="sm" onClick={() => void cancel()}>
             <Square className="w-4 h-4 mr-2" /> {translateUi('abort_7a3a94a8')}
           </Button>
-          {streamState.progressPct !== undefined && (
+          {progressPct !== undefined && (
             <div className="flex items-center gap-2 w-24">
-              <Progress value={streamState.progressPct} className="h-2 w-full" />
+              <Progress value={progressPct} className="h-2 w-full" />
             </div>
           )}
         </div>
       )}
+      <Button
+        aria-label={translateUi('history_0e769600')}
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        onClick={() => setHistoryOpen(true)}
+      >
+        <History className="w-4 h-4" />
+      </Button>
+      <RunHistoryDrawer open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
 }

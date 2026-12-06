@@ -68,3 +68,4 @@ export * from './workflow-fragment';
 export * from './workflow-graph';
 export * from './workflow-migration';
 export * from './workflow-projection';
+export * from './pipeline-quote';

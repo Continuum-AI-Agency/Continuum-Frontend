@@ -10,12 +10,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import React from 'react';
 import { installPickerDomGlobals } from '@/components/automations/workspace/pickers/pickerTestHarness';
+import { CANVAS_RUNS_ROUTE } from '@continuum/contracts';
+import { fireEvent, waitFor } from '@testing-library/react';
 import {
   cleanup,
   render,
   screen,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { useCanvasRunStore } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import { Toolbar } from './Toolbar';
 
@@ -43,6 +46,7 @@ describe('Toolbar', () => {
     requestMock.mockReset();
     requestMock.mockResolvedValue({ elements: [] } as never);
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1' });
+    useCanvasRunStore.setState({ runtime: null, run: null });
   });
 
   afterEach(() => {
@@ -54,6 +58,50 @@ describe('Toolbar', () => {
 
     expect(screen.getByRole('button', { name: 'Run Flow' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Rerun all' })).toBeTruthy();
+  });
+
+  it('posts Run Flow to the server run route after saving the canvas', async () => {
+    const flushSave = mock(() => Promise.resolve());
+    useCanvasRunStore.setState({
+      runtime: { brandProfileId: 'brand-1', roomId: 'room-1', flushSave },
+      run: null,
+    });
+    requestMock.mockResolvedValue({
+      status: 'queued',
+      run_request_id: 'run-1',
+      node_ids: ['a'],
+      blocked: [],
+    } as never);
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run Flow' }));
+
+    await waitFor(() => expect(requestMock).toHaveBeenCalled());
+    expect(flushSave).toHaveBeenCalled();
+    expect(requestMock.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        path: CANVAS_RUNS_ROUTE,
+        method: 'POST',
+        body: { brandProfileId: 'brand-1', roomId: 'room-1' },
+      }),
+    ] as never);
+    expect(await screen.findByRole('button', { name: 'Abort' })).toBeTruthy();
+  });
+
+  it('asks the server to regenerate everything on Rerun all', async () => {
+    useCanvasRunStore.setState({
+      runtime: { brandProfileId: 'brand-1', roomId: 'room-1', flushSave: async () => undefined },
+      run: null,
+    });
+    requestMock.mockResolvedValue({ status: 'nothing_to_run', blocked: [] } as never);
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rerun all' }));
+
+    await waitFor(() => expect(requestMock).toHaveBeenCalled());
+    expect(requestMock.mock.calls[0]).toEqual([
+      expect.objectContaining({ body: { brandProfileId: 'brand-1', roomId: 'room-1', rerun: true } }),
+    ] as never);
   });
 
   // Elements moved into the Add palette: the toolbar carries only the run controls now.
