@@ -679,3 +679,27 @@ describe('identity across an unchanged remote write', () => {
     expect(mergeEdges([edge], [{ ...edge, targetHandle: 'negative' }], [])[0]).not.toBe(edge);
   });
 });
+
+describe('mergeNodes identity', () => {
+  const node = (data: Record<string, unknown>) =>
+    ({ id: 'n1', type: 'string', position: { x: 0, y: 0 }, data }) as StudioNode;
+
+  it('keeps the local object when a remote key is undefined and the local one is missing', () => {
+    const local = [node({ value: 'a', tags: ['x'] })];
+    const result = mergeNodes(local, [node({ value: 'a', tags: ['x'], extra: undefined })], []);
+    expect(result[0]).toBe(local[0]);
+  });
+
+  it('takes the remote node when it adds a key with a value', () => {
+    const local = [node({ value: 'a' })];
+    const result = mergeNodes(local, [node({ value: 'a', extra: 1 })], []);
+    expect(result[0]).not.toBe(local[0]);
+    expect(result[0].data).toEqual({ value: 'a', extra: 1 });
+  });
+
+  it('takes the remote node when an array grows', () => {
+    const local = [node({ tags: ['x'] })];
+    const result = mergeNodes(local, [node({ tags: ['x', 'y'] })], []);
+    expect(result[0]).not.toBe(local[0]);
+  });
+});

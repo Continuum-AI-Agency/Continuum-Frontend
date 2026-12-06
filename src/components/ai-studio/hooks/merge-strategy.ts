@@ -116,8 +116,22 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   // A key set to undefined and a missing key say the same thing once persisted.
   const aRecord = a as Record<string, unknown>;
   const bRecord = b as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(aRecord), ...Object.keys(bRecord)])) {
-    if (!jsonEqual(aRecord[key], bRecord[key])) return false;
+  return recordsEqual(aRecord, bRecord);
+}
+
+/** Compares without allocating a key set: b's keys missing from a must hold undefined. */
+function recordsEqual(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  skip?: ReadonlySet<string>,
+): boolean {
+  for (const key in a) {
+    if (skip?.has(key)) continue;
+    if (!jsonEqual(a[key], b[key])) return false;
+  }
+  for (const key in b) {
+    if (skip?.has(key) || key in a) continue;
+    if (b[key] !== undefined) return false;
   }
   return true;
 }
@@ -129,11 +143,7 @@ const LOCAL_ONLY_NODE_FIELDS = new Set(['measured', 'internals', 'resizing']);
 function sameNode(local: StudioNode, next: StudioNode): boolean {
   const localRecord = local as unknown as Record<string, unknown>;
   const nextRecord = next as unknown as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(localRecord), ...Object.keys(nextRecord)])) {
-    if (LOCAL_ONLY_NODE_FIELDS.has(key)) continue;
-    if (!jsonEqual(localRecord[key], nextRecord[key])) return false;
-  }
-  return true;
+  return recordsEqual(localRecord, nextRecord, LOCAL_ONLY_NODE_FIELDS);
 }
 
 export function mergeNodes(
