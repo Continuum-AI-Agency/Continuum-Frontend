@@ -33,6 +33,7 @@ import { warmLaya } from '@/lib/api/layaWarm';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
 import { LoadWorkflowDialog } from '@/StudioCanvas/components/LoadWorkflowDialog';
+import { AgentModeToggle, AgentPlan, AgentRunCard } from './AgentPanel';
 import { createCanvasComposerMentionProvider } from './canvasContextProvider';
 import {
   expandElementMentions,
@@ -43,6 +44,7 @@ import { PipelineProposalCard } from './PipelineProposalCard';
 import {
   type CanvasComposerState,
   type ComposerPipelineProposal,
+  type ComposerRunRequest,
   type ComposerTurn,
   useCanvasComposer,
 } from './useCanvasComposer';
@@ -107,8 +109,16 @@ export function CanvasComposer({
     brandId: brandProfileId,
     sessionId: roomId,
   });
-  const { state, turns, submit, cancel, clear, dismiss, resolvePipelineProposal } =
-    useCanvasComposer(brandProfileId, roomId);
+  const {
+    state,
+    turns,
+    submit,
+    cancel,
+    clear,
+    dismiss,
+    resolvePipelineProposal,
+    resolveRunRequest,
+  } = useCanvasComposer(brandProfileId, roomId);
 
   // Pressing Run hands the graph to the canvas executor, which then owns the
   // feedback (node spinners, or a preflight toast naming the blocked node). The
@@ -285,6 +295,7 @@ export function CanvasComposer({
           >
             {thinking ? translateUi('thinking_a20d12c5') : translateUi('fast_6c582b62')}
           </Button>
+          <AgentModeToggle />
         </>
       }
     />
@@ -364,6 +375,7 @@ export function CanvasComposer({
                       onRun={runAndRetireCard}
                       onCancel={cancel}
                       onResolveProposal={(outcome) => resolvePipelineProposal(turn.id, outcome)}
+                      onResolveRunRequest={(outcome) => resolveRunRequest(turn.id, outcome)}
                     />
                   ))
                 )}
@@ -383,6 +395,10 @@ export function CanvasComposer({
               onResolveProposal={(outcome) => {
                 const turnId = turns.at(-1)?.id;
                 if (turnId) resolvePipelineProposal(turnId, outcome);
+              }}
+              onResolveRunRequest={(outcome) => {
+                const turnId = turns.at(-1)?.id;
+                if (turnId) resolveRunRequest(turnId, outcome);
               }}
             />
             {inputRow}
@@ -409,6 +425,7 @@ export function CanvasComposer({
 }
 
 type ProposalOutcome = NonNullable<ComposerPipelineProposal['outcome']>;
+type RunRequestOutcome = NonNullable<ComposerRunRequest['outcome']>;
 
 function ProposalSlot({
   proposal,
@@ -433,12 +450,14 @@ function TurnMessages({
   onRun,
   onCancel,
   onResolveProposal,
+  onResolveRunRequest,
 }: {
   turn: ComposerTurn;
   isLast: boolean;
   onRun: () => void;
   onCancel: () => void;
   onResolveProposal: (outcome: ProposalOutcome) => void;
+  onResolveRunRequest: (outcome: RunRequestOutcome) => void;
 }) {
   const translateUi = useUiTranslations('studio');
 
@@ -477,6 +496,8 @@ function TurnMessages({
               </Button>
             ) : null}
           </div>
+
+          <AgentPlan plan={state.plan} />
 
           {state.status === 'error' ? (
             <span className="flex items-start gap-2 text-destructive">
@@ -521,6 +542,10 @@ function TurnMessages({
           ) : null}
 
           <ProposalSlot proposal={state.pipelineProposal} onResolve={onResolveProposal} />
+
+          {state.runRequest ? (
+            <AgentRunCard request={state.runRequest} onResolve={onResolveRunRequest} />
+          ) : null}
         </div>
       </Message>
       {graphChanged && state.graph ? (
@@ -656,12 +681,14 @@ function ComposerProgress({
   onDismiss,
   onRun,
   onResolveProposal,
+  onResolveRunRequest,
 }: {
   state: CanvasComposerState;
   references?: AgentMentionReference[];
   onDismiss: () => void;
   onRun: () => void;
   onResolveProposal: (outcome: ProposalOutcome) => void;
+  onResolveRunRequest: (outcome: RunRequestOutcome) => void;
 }) {
   const translateUi = useUiTranslations('studio');
 
@@ -678,6 +705,10 @@ function ComposerProgress({
               <TraceStep status="running" title={latestStep ?? translateUi('thinking_a02f1cea')} />
             </Trace>
           ) : null}
+
+          <div className="mt-2 empty:hidden">
+            <AgentPlan plan={state.plan} />
+          </div>
 
           {state.status === 'error' ? (
             <p className="flex items-start gap-2 text-destructive">
@@ -715,6 +746,12 @@ function ComposerProgress({
           <div className="mt-2 empty:hidden">
             <ProposalSlot proposal={state.pipelineProposal} onResolve={onResolveProposal} />
           </div>
+
+          {state.runRequest ? (
+            <div className="mt-2">
+              <AgentRunCard request={state.runRequest} onResolve={onResolveRunRequest} />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">

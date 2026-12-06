@@ -544,5 +544,11 @@
     "kind": "text",
     "text": "Tab",
     "reason": "Keyboard shortcut syntax; the action label is translated separately."
+  },
+  {
+    "file": "src/components/ai-studio/composer/AgentPanel.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard shortcut syntax; the action label is translated separately."
   }
 ]

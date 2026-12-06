@@ -57,12 +57,12 @@ import { useApplyBackToPlanner } from '../hooks/useApplyBackToPlanner';
 import { useApplyWorkflow } from '../hooks/useApplyWorkflow';
 import { useCanvasDnD } from '../hooks/useCanvasDnD';
 import { useCanvasKeyboardShortcuts } from '../hooks/useCanvasKeyboardShortcuts';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { type PendingWire, useEdgeDropNode, wireEdgeFor } from '../hooks/useEdgeDropNode';
 import { CANVAS_NODE_TYPES_WITH_FOLD, useFoldedGraph } from '../hooks/useFoldedGraph';
 import { usePlannerSeedHydration } from '../hooks/usePlannerSeedHydration';
 import { useStructuralNodes } from '../hooks/useStructuralNodes';
 import { useTimelineRenderContinuations } from '../hooks/useTimelineRenderContinuations';
-import { useCanvasRun } from '../hooks/useCanvasRun';
 import { LibraryContextSync } from '../library/LibraryContextSync';
 import { pipelineNodeFor } from '../nodes/pipeline/pipelineNodes';
 import {
@@ -73,17 +73,18 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { FULL_BRAND_BOOK_PIECES } from '../utils/brandEnforcement';
 import { buildReferenceNodes, type ReferenceMediaItem } from '../utils/buildReferenceNodes';
+import { createNodeConfig } from '../utils/createNodeConfig';
 import { computeReadyNodeIds, computeStyledEdges } from '../utils/edgeStyling';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
 import { arrivalFrameKey } from '../utils/frameArrival';
 import { inlineReferenceImageNodes } from '../utils/inlineReferenceImageNodes';
 import { isValidConnection } from '../utils/isValidConnection';
 import { layoutInRow } from '../utils/layoutImportedNodes';
-import { createNodeConfig } from '../utils/createNodeConfig';
 import { seedFocusNodeId } from '../utils/seedStarterFlow';
 import { partitionSavedWorkflows } from '../utils/workflowList';
 import { AddPalette, type AddPaletteProps, type AddPaletteTemplate } from './AddPalette';
 import type { AddNodeRow, StudioCanvasNodeType } from './addNodeCatalog';
+import { AgentPresenceLayer } from './agent/AgentPresenceLayer';
 import { CanvasContextMenuContent } from './CanvasContextMenuContent';
 import { CanvasFloatingPanel } from './CanvasFloatingPanel';
 import { CanvasShortcutsPanel } from './CanvasShortcutsPanel';
@@ -746,6 +747,8 @@ function Flow({
             {/* Same corner as Controls; the left margin clears the control bar so they sit side by side. */}
             <MiniMap position="bottom-left" className="!ml-14 !border !bg-background/95" />
 
+            <AgentPresenceLayer brandProfileId={brandProfileId} roomId={activeRoomId} />
+
             {Object.entries(remoteCursors).map(([userId, cursor]) => (
               <Cursor
                 key={userId}
@@ -814,7 +817,11 @@ function Flow({
           }
         />
       ) : null}
-      <ElementsPanel open={isElementsOpen} onOpenChange={setIsElementsOpen} brandId={brandProfileId} />
+      <ElementsPanel
+        open={isElementsOpen}
+        onOpenChange={setIsElementsOpen}
+        brandId={brandProfileId}
+      />
       <LoadWorkflowDialog
         brandProfileId={brandProfileId}
         open={isLoadWorkflowOpen}

@@ -83,6 +83,13 @@ interface StudioState {
     future: Array<{ nodes: StudioNode[]; edges: Edge[] }>;
   };
   takeSnapshot: () => void;
+  /**
+   * An agent turn undoes as ONE step: the graph as it stood when the turn began, held until
+   * the turn's first edit records it. Null outside a turn, and after it is recorded.
+   */
+  undoGroup: { nodes: StudioNode[]; edges: Edge[] } | null;
+  beginUndoGroup: () => void;
+  recordUndoGroup: () => void;
   undo: () => void;
   redo: () => void;
   resetForRoomSwitch: () => void;
@@ -619,6 +626,22 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     });
   },
 
+  undoGroup: null,
+
+  beginUndoGroup: () => {
+    set((state) => ({ undoGroup: { nodes: state.nodes, edges: state.edges } }));
+  },
+
+  recordUndoGroup: () => {
+    set((state) => {
+      if (!state.undoGroup) return state;
+      return {
+        undoGroup: null,
+        history: { past: [...state.history.past, state.undoGroup].slice(-50), future: [] },
+      };
+    });
+  },
+
   undo: () => {
     set((state) => {
       if (state.history.past.length === 0) return state;
@@ -794,6 +817,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       clipboard: [],
       clipboardEdges: [],
       history: { past: [], future: [] },
+      undoGroup: null,
     }),
 
   resetForRoomSwitch: () =>
@@ -805,6 +829,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       clipboard: [],
       clipboardEdges: [],
       history: { past: [], future: [] },
+      undoGroup: null,
     }),
 }));
 

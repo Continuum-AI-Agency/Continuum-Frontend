@@ -1006,9 +1006,7 @@ describe('normalizeEdges scales with the edge count', () => {
   // every accepted edge for each new one (O(E²), ~seconds here); a per-handle tally is
   // linear and lands in milliseconds.
   it('normalizes 10,000 pooled edges in well under a second', () => {
-    const nodes: StudioNode[] = [
-      { id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' },
-    ];
+    const nodes: StudioNode[] = [{ id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' }];
     const edges: Edge[] = [];
     for (let i = 0; i < 5000; i++) {
       nodes.push({ id: `nano${i}`, position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' });
@@ -1047,5 +1045,73 @@ describe('normalizeEdges scales with the edge count', () => {
     useStudioStore.setState({ nodes, edges: [] });
     useStudioStore.getState().setEdges(edges);
     expect(useStudioStore.getState().edges).toHaveLength(14);
+  });
+});
+
+describe('an agent turn undoes as one step', () => {
+  const node = (id: string): StudioNode => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: { label: id },
+    type: 'default',
+  });
+
+  beforeEach(() => {
+    useStudioStore.setState({
+      nodes: [node('before')],
+      edges: [],
+      history: { past: [], future: [] },
+      undoGroup: null,
+    });
+  });
+
+  // What the composer does per patch frame: record the group, then apply the graph.
+  const applyAgentPatch = (nodes: StudioNode[]) => {
+    const store = useStudioStore.getState();
+    store.recordUndoGroup();
+    store.setNodes(nodes);
+  };
+
+  it('restores the pre-turn graph in one undo, however many patches the turn streamed', () => {
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('before'), node('a')]);
+    applyAgentPatch([node('before'), node('a'), node('b')]);
+    applyAgentPatch([node('b')]);
+
+    expect(useStudioStore.getState().history.past).toHaveLength(1);
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('keeps the graph from before the turn even when Realtime applied an edit first', () => {
+    useStudioStore.getState().beginUndoGroup();
+    // The row broadcast can beat the stream's patch frame; neither may move the checkpoint.
+    useStudioStore.getState().setNodes([node('before'), node('a')]);
+    applyAgentPatch([node('before'), node('a')]);
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('adds no history for a turn that changed nothing', () => {
+    useStudioStore.getState().beginUndoGroup();
+    expect(useStudioStore.getState().history.past).toHaveLength(0);
+  });
+
+  it('opens a fresh group per turn, so two turns are two steps', () => {
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('a')]);
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('b')]);
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['a']);
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('records nothing outside a turn', () => {
+    applyAgentPatch([node('a')]);
+    expect(useStudioStore.getState().history.past).toHaveLength(0);
   });
 });

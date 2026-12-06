@@ -358,3 +358,37 @@ describe('toCanvasComposerReferences', () => {
     ]);
   });
 });
+
+describe('applyComposerFrame — the agent panel', () => {
+  const PLAN = {
+    steps: [
+      { action: 'add', label: 'Lay out three shots', nodeIds: [] },
+      { action: 'run', label: 'Generate them', nodeIds: ['gen'] },
+    ],
+  };
+  const result = (toolName: string, payload: unknown, ok = true) =>
+    ({
+      type: 'tool.result',
+      data: { toolCallId: `call-${toolName}`, toolName, ok, result: payload },
+    }) as AiStudioComposerFrame;
+
+  it('takes the plan from plan_turn', () => {
+    expect(fold([result('plan_turn', PLAN)]).plan).toEqual(PLAN);
+  });
+
+  it('takes the nodes to run from run_nodes', () => {
+    expect(fold([result('run_nodes', { nodeIds: ['gen'] })]).runRequest).toEqual({
+      nodeIds: ['gen'],
+    });
+  });
+
+  it('ignores a refused call and a result the contract does not accept', () => {
+    const state = fold([
+      result('plan_turn', PLAN, false),
+      result('run_nodes', { nodeIds: [] }),
+      result('build_canvas', { nodeIds: ['gen'] }),
+    ]);
+    expect(state.plan).toBeNull();
+    expect(state.runRequest).toBeNull();
+  });
+});

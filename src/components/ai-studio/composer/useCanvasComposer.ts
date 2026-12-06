@@ -4,6 +4,8 @@ import type {
   AgentAttachment,
   AgentDelegatedFrameData,
   AgentMentionReference,
+  AgentRunRequest,
+  AgentTurnPlan,
   AiStudioComposerDoneFrame,
   AiStudioComposerFrame,
   AiStudioComposerPipelineProposalFrame,
@@ -12,6 +14,10 @@ import type {
   ComposerHistoryMessage,
 } from '@continuum/contracts';
 import {
+  AGENT_PLAN_TOOL,
+  AGENT_RUN_TOOL,
+  agentRunRequestSchema,
+  agentTurnPlanSchema,
   CANVAS_COMPOSER_MAX_REFERENCES,
   CANVAS_NO_CHANGE_WARNING_CODE,
   COMPOSER_HISTORY_MAX_MESSAGES,
@@ -51,6 +57,12 @@ export type ComposerPipelineProposal = AiStudioComposerPipelineProposalFrame['da
   outcome?: 'published' | 'dismissed';
 };
 
+/**
+ * Nodes the agent asked to run. The panel prices them and the person's mode decides; `outcome`
+ * records what happened so a remounted card never prices or starts the same run twice.
+ */
+export type ComposerRunRequest = AgentRunRequest & { outcome?: 'started' | 'cancelled' };
+
 export interface ComposerGraphSummary {
   nodeCount: number;
   edgeCount: number;
@@ -77,6 +89,9 @@ export interface CanvasComposerState {
   changed: AiStudioComposerDoneFrame['data']['changed'] | null;
   /** The latest pipeline proposal this turn made, if any. */
   pipelineProposal: ComposerPipelineProposal | null;
+  /** What the agent said it will add, change or run, shown before it acts. */
+  plan: AgentTurnPlan | null;
+  runRequest: ComposerRunRequest | null;
   error: string | null;
 }
 
@@ -97,6 +112,8 @@ export const IDLE_COMPOSER_STATE: CanvasComposerState = {
   graph: null,
   changed: null,
   pipelineProposal: null,
+  plan: null,
+  runRequest: null,
   error: null,
 };
 
@@ -143,6 +160,20 @@ export function applyComposerFrame(
       return { ...previous, delegations: foldDelegation(previous.delegations, frame.data) };
     case 'composer.pipeline_proposal':
       return { ...previous, pipelineProposal: frame.data };
+    // The panel's two tools carry their payload on their own result; anything else, or a
+    // result the contract does not accept, leaves the turn as it was.
+    case 'tool.result': {
+      if (!frame.data.ok) return previous;
+      if (frame.data.toolName === AGENT_PLAN_TOOL) {
+        const plan = agentTurnPlanSchema.safeParse(frame.data.result);
+        return plan.success ? { ...previous, plan: plan.data } : previous;
+      }
+      if (frame.data.toolName === AGENT_RUN_TOOL) {
+        const run = agentRunRequestSchema.safeParse(frame.data.result);
+        return run.success ? { ...previous, runRequest: run.data } : previous;
+      }
+      return previous;
+    }
     case 'response.done':
       return {
         ...previous,
@@ -406,6 +437,8 @@ export function useCanvasComposer(brandProfileId: string | undefined, roomId: st
           onFrame: (frame) => {
             // composer.started names the durable run this stream is a view of; that is
             // the moment the run becomes registerable (and cancellable) app-wide.
+            // Everything this turn changes undoes as one step, back to the graph as it stood now.
+            if (frame.type === 'composer.started') useStudioStore.getState().beginUndoGroup();
             if (frame.type === 'composer.started' && frame.data.runId) {
               const active = { runId: frame.data.runId, roomId: frame.data.roomId };
               activeRunRef.current = active;
@@ -424,9 +457,8 @@ export function useCanvasComposer(brandProfileId: string | undefined, roomId: st
             }
             if (frame.type === 'composer.patch') {
               const store = useStudioStore.getState();
-              // One undo checkpoint per streamed agent mutation. The authoritative
-              // patch still replaces the graph, but the user can roll it back.
-              store.takeSnapshot();
+              // The turn's one checkpoint lands with its first patch; later patches add none.
+              store.recordUndoGroup();
               store.setNodes(frame.data.nodes as StudioNode[]);
               store.setEdges(frame.data.edges);
             }
@@ -457,6 +489,22 @@ export function useCanvasComposer(brandProfileId: string | undefined, roomId: st
     [brandProfileId, roomId, updateLastTurn, cancel, uiErrorText],
   );
 
+  const resolveRunRequest = useCallback(
+    (turnId: string, outcome: NonNullable<ComposerRunRequest['outcome']>) => {
+      setTurns((previous) =>
+        previous.map((turn) =>
+          turn.id === turnId && turn.state.runRequest
+            ? {
+                ...turn,
+                state: { ...turn.state, runRequest: { ...turn.state.runRequest, outcome } },
+              }
+            : turn,
+        ),
+      );
+    },
+    [],
+  );
+
   const state = turns.at(-1)?.state ?? IDLE_COMPOSER_STATE;
 
   return {
@@ -467,5 +515,6 @@ export function useCanvasComposer(brandProfileId: string | undefined, roomId: st
     clear,
     dismiss,
     resolvePipelineProposal,
+    resolveRunRequest,
   };
 }
