@@ -1,18 +1,21 @@
 'use client';
 
 import {
+  type CanvasPipelinePort,
+  type CanvasTechniquePort,
+  declaredPipelinePorts,
   editorProjectSourceSlots,
   isElementPersonCategory,
   type PipelineAgentGuide,
   type PipelineCheckResponse,
+  type PipelinePortBinding,
   type PipelinePublishCheck,
 } from '@continuum/contracts';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, Loader2, Plus, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PipelineInvocationForm } from '@/components/ai-studio/PipelineInvocationForm';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { coerceToastOptions, useToast } from '@/components/ui/ToastProvider';
@@ -23,6 +26,14 @@ import { getVideoProject } from '@/lib/api/videoProjects.client';
 import { cn } from '@/lib/utils';
 import { selectCanvasNode, useNodeTitles } from '../../hooks/useNodeTitles';
 import { useStudioStore } from '../../stores/useStudioStore';
+import {
+  draftPipelinePorts,
+  markForPort,
+  markPipelinePort,
+  relabelPipelinePort,
+  setPipelineInputElement,
+  unmarkPipelinePort,
+} from '../../utils/pipelinePortMarks';
 import { inferTechniquePorts } from '../../utils/techniqueFragment';
 import { serializeWorkflowSnapshot } from '../../utils/workflowSerialization';
 import {
@@ -30,7 +41,7 @@ import {
   type PipelineBindings,
   PipelinePortBindingEditor,
 } from './PortBindingEditor';
-import { declaredPipeline, portKey } from './pipelineCandidate';
+import { declaredPipeline } from './pipelineCandidate';
 import { closePublishPanel, usePublishPanelStore } from './publishPanelStore';
 import { QuoteBreakdown } from './QuoteBreakdown';
 import { useGraphSettled } from './useGraphSettled';
@@ -59,6 +70,26 @@ type CheckState =
   | { kind: 'checking'; last: PipelineCheckResponse | null }
   | { kind: 'checked'; result: PipelineCheckResponse }
   | { kind: 'failed'; message: string };
+
+const consumersOf = (port: CanvasPipelinePort) => [
+  `${port.nodeRef}::${port.handleId ?? ''}`,
+  ...(port.alsoFeeds ?? []).map((entry) => `${entry.nodeRef}::${entry.handleId ?? ''}`),
+];
+
+/** Inferred candidates no mark already covers: offered to the author, never declared for them. */
+function unmarkedSuggestions(
+  inferred: { inputPorts: CanvasTechniquePort[]; outputPorts: CanvasTechniquePort[] },
+  draft: { inputPorts: CanvasPipelinePort[]; outputPorts: CanvasPipelinePort[] },
+) {
+  const fed = new Set(draft.inputPorts.flatMap(consumersOf));
+  const returned = new Set(draft.outputPorts.map((port) => port.nodeRef));
+  return {
+    inputPorts: inferred.inputPorts.filter(
+      (port) => !fed.has(`${port.nodeRef}::${port.handleId ?? ''}`),
+    ),
+    outputPorts: inferred.outputPorts.filter((port) => !returned.has(port.nodeRef)),
+  };
+}
 
 function NodeChip({ nodeId }: { nodeId: string }) {
   const titleOf = useNodeTitles();
@@ -128,7 +159,6 @@ function PublishPipelineBody({
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [unmarked, setUnmarked] = useState<ReadonlySet<string>>(new Set());
   const [bindings, setBindings] = useState<PipelineBindings>({});
   const [editorConfigurations, setEditorConfigurations] = useState<
     Record<string, EditorPortConfiguration>
@@ -141,21 +171,26 @@ function PublishPipelineBody({
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
 
-  // The graph as of the last settle: scoped nodes, the edges wholly inside them (what is
-  // persisted), and the full edge list (a boundary is only visible from both sides).
+  // The graph as of the last settle. The ports are the marks on its nodes (node.data
+  // .pipelinePorts), exactly what an agent reads and writes; the placeholders an input is
+  // marked on leave what publishes. Open handles and boundary edges are only SUGGESTED.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `settled` is the re-read signal.
   const graph = useMemo(() => {
     const { nodes, edges, defaultEdgeType } = useStudioStore.getState();
     const scope = scopeNodeIds ? new Set(scopeNodeIds) : null;
     const scopedNodes = scope ? nodes.filter((node) => scope.has(node.id)) : nodes;
-    const ids = new Set(scopedNodes.map((node) => node.id));
-    const scopedEdges = scope
-      ? edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target))
-      : edges;
+    const declared = declaredPipelinePorts(scopedNodes);
+    const draft = draftPipelinePorts(declared, scopedNodes, edges);
+    const published = scopedNodes.filter((node) => !draft.lifted.has(node.id));
+    const ids = new Set(published.map((node) => node.id));
+    const publishedEdges = edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target));
     return {
       scopedNodes,
-      snapshot: serializeWorkflowSnapshot(scopedNodes, scopedEdges, defaultEdgeType),
-      ports: inferTechniquePorts(scopedNodes, edges),
+      declared,
+      ports: { inputPorts: draft.inputPorts, outputPorts: draft.outputPorts },
+      problems: [...declared.problems, ...draft.problems],
+      suggestions: unmarkedSuggestions(inferTechniquePorts(scopedNodes, edges), draft),
+      snapshot: serializeWorkflowSnapshot(published, publishedEdges, defaultEdgeType),
       timelineProjects: scopedNodes.flatMap((node) => {
         if (node.type !== 'timelineEditor') return [];
         const projectId = (node.data as { videoProjectId?: unknown }).videoProjectId;
@@ -205,8 +240,8 @@ function PublishPipelineBody({
   }, [timelineKey, uiErrorText]);
 
   const pipeline = useMemo(
-    () => declaredPipeline({ ports: graph.ports, unmarked, bindings, editorConfigurations }),
-    [graph.ports, unmarked, bindings, editorConfigurations],
+    () => declaredPipeline({ ports: graph.ports, bindings, editorConfigurations }),
+    [graph.ports, bindings, editorConfigurations],
   );
 
   const trimmedName = name.trim();
@@ -270,23 +305,25 @@ function PublishPipelineBody({
     ? translateUi('select_a_brand_before_saving_a_work_b22b9186')
     : declaredCount === 0
       ? translateUi('a_pipeline_needs_at_least_one_decla_3099f745')
-      : needsRights
-        ? translateUi('a_person_element_candidate_needs_a__0f368e01')
-        : loadingEditors
-          ? translateUi('loading_the_saved_editor_configurat_3c75b58d')
-          : editorMissing
-            ? translateUi('choose_a_reusable_editor_source_slo_b886ea9c')
-            : check.kind !== 'checked'
-              ? translateUi('publishWaitingForChecks')
-              : !check.result.publishable
-                ? translateUi('publishFixChecks')
-                : !trimmedName
-                  ? translateUi('validationWorkflowNameRequired')
-                  : !description.trim()
-                    ? translateUi('describe_what_this_pipeline_makes_a_21abf041')
-                    : !agentGuide
-                      ? translateUi('draft_and_review_the_agent_guide_be_b1cfeeac')
-                      : null;
+      : graph.problems.length > 0
+        ? translateUi('publishFixPortMarks')
+        : needsRights
+          ? translateUi('a_person_element_candidate_needs_a__0f368e01')
+          : loadingEditors
+            ? translateUi('loading_the_saved_editor_configurat_3c75b58d')
+            : editorMissing
+              ? translateUi('choose_a_reusable_editor_source_slo_b886ea9c')
+              : check.kind !== 'checked'
+                ? translateUi('publishWaitingForChecks')
+                : !check.result.publishable
+                  ? translateUi('publishFixChecks')
+                  : !trimmedName
+                    ? translateUi('validationWorkflowNameRequired')
+                    : !description.trim()
+                      ? translateUi('describe_what_this_pipeline_makes_a_21abf041')
+                      : !agentGuide
+                        ? translateUi('draft_and_review_the_agent_guide_be_b1cfeeac')
+                        : null;
 
   const draftGuide = async () => {
     if (!candidate) return;
@@ -337,40 +374,115 @@ function PublishPipelineBody({
     }
   };
 
-  const togglePort = (key: string, marked: boolean) =>
-    setUnmarked((current) => {
-      const next = new Set(current);
-      if (marked) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const takenIds = new Set([
+    ...graph.declared.inputs.map((port) => port.id),
+    ...graph.declared.outputs.map((port) => port.id),
+  ]);
 
   const portRows = (direction: 'input' | 'output') => {
-    const inferred = direction === 'input' ? graph.ports.inputPorts : graph.ports.outputPorts;
-    if (inferred.length === 0) {
+    const marked =
+      direction === 'input'
+        ? graph.declared.inputs.map((port) => ({ ...port, kind: port.kind as string }))
+        : graph.declared.outputs.map((port) => ({
+            ...port,
+            kind:
+              graph.ports.outputPorts.find((entry) => entry.id === port.id)?.dataType ?? 'image',
+          }));
+    const suggested =
+      direction === 'input' ? graph.suggestions.inputPorts : graph.suggestions.outputPorts;
+    if (marked.length === 0 && suggested.length === 0) {
       return <p className="text-xs text-muted-foreground">{translateUi('publishNoPortsFound')}</p>;
     }
     return (
-      <ul className="grid gap-1.5">
-        {inferred.map((port) => {
-          const key = portKey(port);
-          const id = `publish-port-${direction}-${key}`;
-          return (
-            <li key={key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-              <Checkbox
-                id={id}
-                checked={!unmarked.has(key)}
-                onCheckedChange={(checked) => togglePort(key, checked === true)}
-              />
-              <Label htmlFor={id} className="min-w-0 truncate text-sm font-normal">
-                {port.label ?? port.handleId ?? port.id}
-              </Label>
-              <NodeChip nodeId={port.nodeRef} />
-            </li>
-          );
-        })}
-      </ul>
+      <div className="grid gap-2">
+        {marked.length > 0 ? (
+          <ul className="grid gap-1.5">
+            {marked.map((port) => (
+              <li
+                key={port.id}
+                data-port={port.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2"
+              >
+                <span className="pipeline-port-dot" data-kind={port.kind} aria-hidden />
+                <Input
+                  key={port.label}
+                  defaultValue={port.label}
+                  maxLength={120}
+                  aria-label={translateUi('publishPortName', { id: port.id })}
+                  className="h-7 text-sm"
+                  onBlur={(event) => {
+                    if (event.target.value.trim()) {
+                      relabelPipelinePort(direction, port.id, event.target.value);
+                    } else {
+                      event.target.value = port.label;
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                />
+                <NodeChip nodeId={port.nodeRef} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label={translateUi('publishUnmarkPort', { name: port.label })}
+                  onClick={() => unmarkPipelinePort(direction, port.id)}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {suggested.length > 0 ? (
+          <div className="grid gap-1.5">
+            <p className="text-xs text-muted-foreground">{translateUi('publishSuggested')}</p>
+            <ul className="grid gap-1.5">
+              {suggested.map((port) => {
+                const name = port.label ?? port.handleId ?? port.id;
+                return (
+                  <li
+                    key={`${port.nodeRef}::${port.handleId ?? ''}`}
+                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"
+                  >
+                    <span className="truncate text-sm text-muted-foreground">{name}</span>
+                    <NodeChip nodeId={port.nodeRef} />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7"
+                      aria-label={translateUi('publishMarkPortLabel', { name })}
+                      onClick={() =>
+                        markPipelinePort(port.nodeRef, markForPort(direction, port, takenIds))
+                      }
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                      {translateUi('publishMarkPort')}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     );
+  };
+
+  /** Asset or Element is what the input mark declares; an editor slot and an output's meaning stay here. */
+  const changeBinding = (key: string, binding: PipelinePortBinding) => {
+    if (key.startsWith('input:') && (binding.kind === 'asset' || binding.kind === 'element')) {
+      setPipelineInputElement(
+        key.slice('input:'.length),
+        binding.kind === 'element' ? binding.allowedCategories : null,
+      );
+      setBindings(({ [key]: _replaced, ...rest }) => rest);
+      return;
+    }
+    setBindings((current) => ({ ...current, [key]: binding }));
   };
 
   return (
@@ -426,6 +538,17 @@ function PublishPipelineBody({
           </div>
         </div>
 
+        {graph.problems.length > 0 ? (
+          <ul
+            className="grid gap-1 text-xs text-warning"
+            aria-label={translateUi('publishPortProblems')}
+          >
+            {graph.problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        ) : null}
+
         <Section title={translateUi('publishInputs')}>
           {portRows('input')}
           <PipelinePortBindingEditor
@@ -433,7 +556,7 @@ function PublishPipelineBody({
             ports={pipeline.inputPorts}
             bindings={bindings}
             editorConfigurations={editorConfigurations}
-            onChange={(key, binding) => setBindings((current) => ({ ...current, [key]: binding }))}
+            onChange={changeBinding}
           />
         </Section>
 
@@ -444,13 +567,8 @@ function PublishPipelineBody({
             ports={pipeline.outputPorts}
             bindings={bindings}
             editorConfigurations={editorConfigurations}
-            onChange={(key, binding) => setBindings((current) => ({ ...current, [key]: binding }))}
+            onChange={changeBinding}
           />
-          {graph.ports.truncated ? (
-            <p className="text-xs text-warning">
-              {translateUi('more_ports_than_a_pipeline_can_decl_1e9440cd')}
-            </p>
-          ) : null}
         </Section>
 
         <Section

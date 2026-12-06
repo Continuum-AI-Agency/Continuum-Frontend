@@ -137,13 +137,38 @@ const coalesceRemoteUpdates = (batch: CanvasUpdatePayload[]): CanvasUpdatePayloa
   if (batch.length <= 1) return batch[0] ?? null;
   let newest = batch[0];
   for (const payload of batch) if (isNewerUpdate(payload, newest)) newest = payload;
-  const deletedNodeIds = new Set(batch.flatMap((payload) => toStringArray(payload.deleted_node_ids)));
-  const deletedEdgeIds = new Set(batch.flatMap((payload) => toStringArray(payload.deleted_edge_ids)));
+  const deletedNodeIds = new Set(
+    batch.flatMap((payload) => toStringArray(payload.deleted_node_ids)),
+  );
+  const deletedEdgeIds = new Set(
+    batch.flatMap((payload) => toStringArray(payload.deleted_edge_ids)),
+  );
   return {
     ...newest,
     deleted_node_ids: [...deletedNodeIds],
     deleted_edge_ids: [...deletedEdgeIds],
   };
+};
+
+/**
+ * The row's edges the canvas declined to draw, read right after they were handed to the
+ * store. The save writes the whole edge list, so an edge left out of it is deleted for
+ * everyone: these ride every save until a later row stops carrying them.
+ */
+const refusedRemoteEdges = (remoteEdges: Edge[]): Edge[] => {
+  const { nodes, edges } = useStudioStore.getState();
+  const drawn = new Set(edges.map((edge) => edge.id));
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  const refused = remoteEdges.filter(
+    (edge) => !drawn.has(edge.id) && nodeIds.has(edge.source) && nodeIds.has(edge.target),
+  );
+  if (refused.length > 0) {
+    console.warn(
+      '[Canvas Sync] keeping remote edges the canvas refused to draw; they stay saved',
+      refused.map((edge) => edge.id),
+    );
+  }
+  return refused;
 };
 
 const buildCanvasSessionId = (): string => {
@@ -181,6 +206,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
   const hasLoadedInitialDataRef = useRef<boolean>(false);
   const lastRemoteNodeIdsRef = useRef<Set<string>>(new Set());
   const lastRemoteEdgeIdsRef = useRef<Set<string>>(new Set());
+  const refusedRemoteEdgesRef = useRef<Edge[]>([]);
   const pendingSaveRef = useRef<boolean>(false);
   const saveInFlightRef = useRef<boolean>(false);
   // Callers that asked for a save while one was in flight: they wait for the follow-up save
@@ -317,6 +343,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       isRemoteChangeRef.current = true;
       store.setNodes(mergedNodes);
       store.setEdges(mergedEdges);
+      refusedRemoteEdgesRef.current = refusedRemoteEdges(remoteEdges);
       // A merged row may carry durable storage pointers but no signed URL (the
       // persisted snapshot strips expiring URLs). Re-sign those so generated media
       // never renders blank after a sync round-trip.
@@ -348,7 +375,10 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       // any live event we authored. Catch-up is an explicit re-read we still want
       // (its missing URLs are refilled by the re-sign pass), so it never comes here.
       const incomingEditorSessionId = payload.editor_session_id ?? null;
-      if (incomingEditorSessionId !== null && incomingEditorSessionId === localSessionIdRef.current) {
+      if (
+        incomingEditorSessionId !== null &&
+        incomingEditorSessionId === localSessionIdRef.current
+      ) {
         return;
       }
       pendingRemoteRef.current.push(payload);
@@ -517,6 +547,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       lastRevisionRef.current = null;
       lastRemoteNodeIdsRef.current = new Set();
       lastRemoteEdgeIdsRef.current = new Set();
+      refusedRemoteEdgesRef.current = [];
       useStudioStore.getState().resetForRoomSwitch();
     }
 
@@ -589,6 +620,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
           store.setNodes(resignedNodes);
           store.setEdges(migrated.graph.edges as Edge[]);
         }
+        refusedRemoteEdgesRef.current = refusedRemoteEdges(migrated.graph.edges as Edge[]);
         lastUpdateRef.current = session.updated_at;
         lastRevisionRef.current = toFiniteNumber(session.revision);
 
@@ -825,7 +857,11 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         const state = useStudioStore.getState();
         const currentNodes = state.nodes;
-        const currentEdges = state.edges;
+        const drawnEdgeIds = new Set(state.edges.map((edge) => edge.id));
+        const currentEdges = [
+          ...state.edges,
+          ...refusedRemoteEdgesRef.current.filter((edge) => !drawnEdgeIds.has(edge.id)),
+        ];
         const defaultEdgeType = state.defaultEdgeType;
         const deletedNodeIds = state.getDeletedNodeIds();
         const deletedEdgeIds = state.getDeletedEdgeIds();

@@ -1,11 +1,16 @@
 'use client';
 
-import { getStudioPortMetadata, type StudioPortDataType } from '@continuum/contracts';
+import {
+  getStudioPortMetadata,
+  readPipelinePortMarks,
+  type StudioPortDataType,
+} from '@continuum/contracts';
 import { Handle, type HandleProps, useNodeConnections, useNodeId } from '@xyflow/react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { type CSSProperties, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { type NodeShellValue, useNodeShell } from './nodeShellContext';
+import { PipelinePortBadge } from './pipeline/PipelinePortBadge';
 
 /** A handle id read on its own, for a handle drawn outside a shell (a node's unit test). */
 const typeFromHandleId = (handleId: string): StudioPortDataType => {
@@ -76,6 +81,17 @@ export function PortHandle({
     () => dataType ?? portTypeOf(handleId, props.type, node),
     [dataType, handleId, props.type, node],
   );
+  // A draft-pipeline input marked on THIS handle is drawn at it (the card hides it: there the
+  // shell stacks every mark on the input side).
+  const marks = useMemo(
+    () =>
+      props.type === 'target' && node
+        ? readPipelinePortMarks(node.data).flatMap((mark) =>
+            mark.direction === 'input' && mark.handleId === handleId ? [mark] : [],
+          )
+        : [],
+    [handleId, props.type, node],
+  );
   const withinLimit = maxConnections === undefined || connectionCount < maxConnections;
   const label = translateUi('port_handle_label_5c0e1a77', {
     name: name ?? handleId.replaceAll('-', ' '),
@@ -94,6 +110,10 @@ export function PortHandle({
       data-at-limit={withinLimit ? undefined : true}
       className={cn('port-handle', className)}
       style={{ ['--edge-color' as keyof CSSProperties]: `var(--edge-${portType})`, ...style }}
-    />
+    >
+      {marks.map((mark) => (
+        <PipelinePortBadge key={mark.id} label={mark.label} kind={mark.kind} direction="input" />
+      ))}
+    </Handle>
   );
 }

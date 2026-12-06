@@ -41,6 +41,12 @@ const richTextDataKeys = ['positivePrompt', 'prompt', 'negativePrompt', 'value']
 
 const localOnlyDataKeys = ['isToolbarVisible'] as const;
 
+// LibraryContextSync stamps these locally and lets them ride the next save, so a row
+// written meanwhile (an agent, a peer) arrives without them. Dropping them made the node a
+// new object on every merge, and the sync then re-stamped it: every Library node rendered
+// twice per remote revision.
+const libraryStampDataKeys = ['libraryAckReviewStatus', 'libraryLineagePinnedFor'] as const;
+
 const isRemoteValueEffectivelyMissing = (
   key: (typeof richInputDataKeys)[number],
   value: unknown,
@@ -174,7 +180,7 @@ export function mergeNodes(
         }
       });
 
-      runtimeDataKeys.forEach((key) => {
+      [...runtimeDataKeys, ...libraryStampDataKeys].forEach((key) => {
         const localValue = localData[key];
         if (localValue === undefined) return;
         const remoteValue = mergedData[key];
@@ -206,6 +212,8 @@ export function mergeNodes(
 
     const next = {
       ...remoteNode,
+      // A node the person is dragging stays under their pointer; the rest of the write lands.
+      ...(localNode?.dragging ? { position: localNode.position } : {}),
       selected: localNode?.selected,
       dragging: localNode?.dragging,
       data: mergedData as StudioNode['data'],

@@ -539,8 +539,15 @@ function Flow({
     [placeTransfer],
   );
 
+  const [contextNodeId, setContextNodeId] = useState<string | null>(null);
   const handleCanvasContextMenu = useCallback((event: MouseEvent | React.MouseEvent) => {
     contextMenuAnchorRef.current = { x: event.clientX, y: event.clientY };
+    setContextNodeId(null);
+  }, []);
+  // A node without a menu of its own bubbles its right-click to the canvas menu.
+  const handleNodeContextMenu = useCallback((event: React.MouseEvent, node: { id: string }) => {
+    contextMenuAnchorRef.current = { x: event.clientX, y: event.clientY };
+    setContextNodeId(node.id);
   }, []);
 
   const openPaletteAtPointer = useCallback(() => {
@@ -700,6 +707,7 @@ function Flow({
             selectionMode={SelectionMode.Partial}
             className="studio-canvas"
             onPaneContextMenu={handleCanvasContextMenu}
+            onNodeContextMenu={handleNodeContextMenu}
             defaultEdgeOptions={{
               type: 'dataType',
               animated: false,
@@ -783,6 +791,7 @@ function Flow({
           enforceBrandBookOnSelection={enforceBrandBookOnSelection}
           clearCanvas={clearCanvas}
           hasSelection={nodes.some((node) => node.selected)}
+          contextNodeId={contextNodeId}
           interactionMode={interactionMode}
           setInteractionMode={setInteractionMode}
           zoomIn={zoomIn}

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { elementCategorySchema } from '../media/element';
+import { studioNodeTypeEnum, studioPortDataTypeSchema } from './workflow-graph';
 import {
   type ConnectSpec,
   connectSpecSchema,
   type NodeSpec,
   nodeSpecSchema,
-} from './workflow-builder';
-import { studioNodeTypeEnum, studioPortDataTypeSchema } from './workflow-graph';
+} from './workflow-spec';
 
 const fragmentIdSchema = z
   .string()

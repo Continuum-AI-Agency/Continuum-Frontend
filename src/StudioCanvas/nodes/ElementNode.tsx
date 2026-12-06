@@ -69,6 +69,7 @@ import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ElementNodeData } from '../types';
 import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 export type { ElementNodeData } from '../types';
 
@@ -90,8 +91,10 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
     : undefined;
 
   const emission = elementNodeEmission(element);
-  const intent =
-    data.useIntent ?? (element ? defaultElementUseIntent(element.category) : 'subject');
+  // The live Element once loaded, else what binding stamped: a stamped category must pick the
+  // same placement (and output handle) the loaded one will, or an agent's edge loses its handle.
+  const category = (element?.category ?? data.elementCategory) as ElementCategory | undefined;
+  const intent = data.useIntent ?? (category ? defaultElementUseIntent(category) : 'subject');
   const previewAssetId = element
     ? (elementDefaultReferenceAssetId(element) ?? element.members[0]?.assetId)
     : undefined;
@@ -127,7 +130,6 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
     triggerSave();
   };
   const name = element?.name ?? data.elementName ?? translateUi('element_4e5b548d');
-  const category = (element?.category ?? data.elementCategory) as ElementCategory | undefined;
   const categoryLabel = category ? elementCategoryLabel(category, translateUi) : undefined;
 
   const outputHandle =
@@ -352,6 +354,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

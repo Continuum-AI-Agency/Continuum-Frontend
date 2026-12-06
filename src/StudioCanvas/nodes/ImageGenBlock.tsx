@@ -76,6 +76,7 @@ import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
 import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 // One or a full quadrant. Anything between would leave the 2x2 grid ragged and
 // buys nothing: the ceiling is IMAGE_VARIATION_LIMIT either way.
@@ -807,6 +808,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
           <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
           <ContextMenuShortcut>⌫</ContextMenuShortcut>
         </ContextMenuItem>
+        <PipelinePortSubmenu nodeId={id} />
       </ContextMenuContent>
     </ContextMenu>
   );

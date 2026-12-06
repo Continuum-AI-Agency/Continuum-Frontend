@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, cleanup } from '@testing-library/react';
-import { renderHook } from '@/i18n/__tests__/render';
 import { registerToastSink } from '@/components/ui/toast-imperative';
+import { renderHook } from '@/i18n/__tests__/render';
 import { useCanvasRealtime } from './useCanvasRealtime';
 
 let subscribeStatusSequence: string[] = ['SUBSCRIBED'];
@@ -1061,5 +1061,82 @@ describe('useCanvasRealtime', () => {
     );
     expect(emptyCall).toBeUndefined();
     expect(mockStore.triggerSave as any).toHaveBeenCalled();
+  });
+
+  // The canvas may refuse to draw a remote edge (its handle check, a pooled cap), but the
+  // save writes the whole edge list: an edge missing from it is deleted for everyone.
+  it('keeps a remote edge the canvas refused in the next save, and names it in a warning', async () => {
+    const remoteNodes = [
+      { id: 'a', type: 'string', position: { x: 0, y: 0 }, data: { value: 'a' } },
+      { id: 'b', type: 'nanoGen', position: { x: 0, y: 0 }, data: {} },
+    ];
+    const kept = {
+      id: 'e-kept',
+      source: 'a',
+      sourceHandle: 'text',
+      target: 'b',
+      targetHandle: 'prompt',
+    };
+    const refused = {
+      id: 'e-refused',
+      source: 'a',
+      sourceHandle: 'text',
+      target: 'b',
+      targetHandle: 'text',
+    };
+    // The store as it behaves: it holds what it is given, minus what normalization refuses.
+    mockSetNodes.mockImplementation((nodes: any) => {
+      mockStore.nodes = nodes;
+    });
+    mockSetEdges.mockImplementation((edges: any) => {
+      mockStore.edges = edges.filter((edge: any) => edge.id !== refused.id);
+    });
+    upsertSingleResponse = {
+      updated_at: '2026-02-18T11:00:00.000Z',
+      revision: 4,
+      editor_session_id: 'sess-x',
+    };
+    const warnings: unknown[][] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args);
+
+    try {
+      const { result } = renderHook(() => useCanvasRealtime('brand-1', 'room-1'));
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 60));
+      });
+
+      await act(async () => {
+        dbHandlerFor('UPDATE')({
+          eventType: 'UPDATE',
+          new: {
+            brand_profile_id: 'brand-1',
+            room_id: 'room-1',
+            nodes: remoteNodes,
+            edges: [kept, refused],
+            updated_at: '2026-02-18T10:30:00.000Z',
+            revision: 3,
+            editor_session_id: 'peer-session',
+          },
+        });
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(mockStore.edges.map((edge: any) => edge.id)).toEqual(['e-kept']);
+
+      await act(async () => {
+        await result.current.saveCanvasToDatabase();
+      });
+    } finally {
+      console.warn = originalWarn;
+      mockSetNodes.mockImplementation(() => {});
+      mockSetEdges.mockImplementation(() => {});
+    }
+
+    expect(lastUpsertPayload.edges.map((edge: any) => edge.id).sort()).toEqual([
+      'e-kept',
+      'e-refused',
+    ]);
+    expect(lastUpsertPayload.deleted_edge_ids).not.toContain('e-refused');
+    expect(warnings.some((args) => JSON.stringify(args).includes('e-refused'))).toBe(true);
   });
 });

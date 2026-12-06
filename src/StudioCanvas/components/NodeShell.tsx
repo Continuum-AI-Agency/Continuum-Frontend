@@ -31,6 +31,7 @@ import { useStudioMetadata } from '../hooks/useStudioMetadata';
 import { LibraryNodeStatus } from '../library/LibraryNodeStatus';
 import { NodeShellContext } from '../nodes/nodeShellContext';
 import { PortHandle } from '../nodes/PortHandle';
+import { PipelinePortMarks } from '../nodes/pipeline/PipelinePortBadge';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
@@ -632,6 +633,7 @@ export function withNodeShell<P extends NodeProps>(
             {library ? <LibraryNodeStatus nodeId={props.id} data={props.data} /> : null}
           </>
         )}
+        <PipelinePortMarks node={node} compact={compact} />
       </NodeShellContext.Provider>
     );
   }

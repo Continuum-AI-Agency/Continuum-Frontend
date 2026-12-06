@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  type CanvasTechniquePort,
+  type CanvasPipelinePort,
   type EditorPipelineConfiguration,
   type EditorProjectSourceSlot,
   ELEMENT_CATEGORIES,
@@ -32,20 +32,24 @@ export type EditorPortConfiguration = EditorPipelineConfiguration & {
   slots: EditorProjectSourceSlot[];
 };
 
-export const bindingKey = (direction: PipelinePortDirection, portId: string) => `${direction}:${portId}`;
+export const bindingKey = (direction: PipelinePortDirection, portId: string) =>
+  `${direction}:${portId}`;
 
-export const canConfigurePipelinePort = (direction: PipelinePortDirection, port: CanvasTechniquePort) =>
+export const canConfigurePipelinePort = (
+  direction: PipelinePortDirection,
+  port: CanvasPipelinePort,
+) =>
   direction === 'input'
     ? ['image', 'video', 'audio', 'media'].includes(port.dataType ?? '')
     : port.dataType === 'image';
 
 export const bindingForPort = (
   direction: PipelinePortDirection,
-  port: CanvasTechniquePort,
+  port: CanvasPipelinePort,
   bindings: PipelineBindings,
   editorConfigurations: Readonly<Record<string, EditorPortConfiguration>>,
 ): PipelinePortBinding => {
-  const explicit = bindings[bindingKey(direction, port.id)];
+  const explicit = bindings[bindingKey(direction, port.id)] ?? port.pipelineBinding;
   if (explicit) return explicit;
   const slot = direction === 'input' ? editorConfigurations[port.nodeRef]?.slots[0] : undefined;
   return slot
@@ -61,7 +65,7 @@ export function PipelinePortBindingEditor({
   onChange,
 }: {
   direction: PipelinePortDirection;
-  ports: CanvasTechniquePort[];
+  ports: CanvasPipelinePort[];
   bindings: PipelineBindings;
   editorConfigurations: Readonly<Record<string, EditorPortConfiguration>>;
   onChange: (key: string, binding: PipelinePortBinding) => void;

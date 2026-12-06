@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import type { CanvasLibraryAssetContext } from '@continuum/contracts';
 import { act } from '@testing-library/react';
+import { mergeNodes } from '@/components/ai-studio/hooks/merge-strategy';
 import { cleanup, render } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
@@ -61,5 +62,31 @@ describe('LibraryContextSync', () => {
     });
 
     expect(useStudioStore.getState().nodes[0]).toBe(acked);
+  });
+});
+
+describe('LibraryContextSync after a remote merge', () => {
+  beforeEach(() => {
+    useStudioStore.setState({ nodes: [], edges: [], saveTrigger: 0, brandId: undefined });
+    useLibraryContextStore.setState({ brandId: null, assets: {}, versions: {}, error: null });
+  });
+  afterEach(cleanup);
+
+  it('leaves a stamped node the same object when a row without the stamp merges in', () => {
+    useStudioStore.setState({ nodes: [libraryNode('n0', 'a0')] });
+    useLibraryContextStore.setState({ assets: { a0: asset('a0') } });
+    act(() => {
+      render(<LibraryContextSync />);
+    });
+    const [stamped] = useStudioStore.getState().nodes;
+    expect(stamped.data.libraryAckReviewStatus).toBe('approved');
+
+    // The row as an agent or peer writes it: same node, the local-only stamp not saved yet.
+    act(() => {
+      const store = useStudioStore.getState();
+      store.setNodes(mergeNodes(store.nodes, [libraryNode('n0', 'a0')], []));
+    });
+
+    expect(useStudioStore.getState().nodes[0]).toBe(stamped);
   });
 });

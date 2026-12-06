@@ -9,6 +9,8 @@
 .react-flow {
   /* A port that takes more than one kind (router, batch, timeline clips). */
   --edge-media: var(--edge-image);
+  /* A brand Element: arrives as an image, but a caller picks it, so it reads apart. */
+  --edge-element: oklch(0.68 0.13 40);
 }
 
 /* ── Typed handles ─────────────────────────────────────────────────────────────────── */
@@ -40,6 +42,139 @@
 .port-handle[data-at-limit] {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ── Draft pipeline ports ──────────────────────────────────────────────────────────── */
+/*
+ * A mark on node.data.pipelinePorts, drawn where it attaches. Quiet: a hairline and a dot in
+ * the hue its wire carries, the name in the body colour. On the zoomed-out card it scales up
+ * with the card title so it still reads at 30%.
+ */
+
+.pipeline-port-badge {
+  --port-color: var(--edge-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  max-width: 168px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--port-color) 55%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--port-color) 9%, var(--card));
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.pipeline-port-badge[data-direction="input"]::before,
+.pipeline-port-dot {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--port-color);
+}
+
+.pipeline-port-dot {
+  --port-color: var(--edge-text);
+  display: inline-block;
+}
+
+.pipeline-port-badge-arrow {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--port-color);
+}
+
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="image"] {
+  --port-color: var(--edge-image);
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="video"] {
+  --port-color: var(--edge-video);
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="audio"] {
+  --port-color: var(--edge-audio);
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="document"] {
+  --port-color: var(--edge-document);
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="media"] {
+  --port-color: var(--edge-media, var(--edge-image));
+}
+:is(.pipeline-port-badge, .pipeline-port-dot)[data-kind="element"] {
+  --port-color: var(--edge-element, oklch(0.68 0.13 40));
+}
+
+/* At its handle: just outside the node, level with the handle. */
+.port-handle > .pipeline-port-badge {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+}
+
+/* The card stacks every mark on its side instead (its handles may be unmeasured). */
+.node-shell-card .port-handle > .pipeline-port-badge {
+  display: none;
+}
+
+[data-slot="pipeline-port-marks"] {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+
+[data-slot="pipeline-port-marks"][data-side="header"] {
+  top: 0;
+  left: 12px;
+  transform: translateY(-50%);
+}
+
+[data-slot="pipeline-port-marks"][data-side="input"] {
+  top: 8px;
+  right: calc(100% + 10px);
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+[data-slot="pipeline-port-marks"][data-side="output"] {
+  top: 8px;
+  left: calc(100% + 10px);
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-slot="pipeline-port-marks"][data-compact] {
+  gap: 10px;
+}
+
+[data-compact] .pipeline-port-badge {
+  gap: 12px;
+  height: 46px;
+  max-width: 440px;
+  padding: 0 18px;
+  border-width: 2px;
+  font-size: 30px;
+}
+
+[data-compact] .pipeline-port-badge[data-direction="input"]::before {
+  width: 14px;
+  height: 14px;
+}
+
+[data-compact] .pipeline-port-badge-arrow {
+  width: 28px;
+  height: 28px;
 }
 
 /* ── Status rail ───────────────────────────────────────────────────────────────────── */

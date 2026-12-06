@@ -52,6 +52,7 @@ import { type AssistFailure, omniEditTurn } from '../utils/nodeAssist';
 import { NodeDownloadButton } from './NodeDownloadButton';
 import { OmniGenDialog } from './omni/OmniGenDialog';
 import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 const newVariationId = (): string => {
   try {
@@ -647,6 +648,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

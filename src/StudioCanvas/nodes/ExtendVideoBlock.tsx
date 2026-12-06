@@ -27,6 +27,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { ExtendVideoNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
 import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 // Mirrors the NodeResizer minimums below: a snap under them would produce a style
 // the node cannot actually render at, which is the ratio-lying bug this guards.
@@ -249,6 +250,7 @@ export function ExtendVideoBlock({
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

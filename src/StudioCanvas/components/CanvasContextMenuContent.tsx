@@ -1,8 +1,8 @@
 import {
   FolderOpen,
   Plus,
-  Send,
   ScanLine,
+  Send,
   ShieldCheck,
   Trash2,
   Upload,
@@ -21,7 +21,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from '@/components/ui/context-menu';
-
+import { PipelinePortSubmenu } from '../nodes/pipeline/PipelinePortMenu';
 import { type InteractionMode, useStudioStore } from '../stores/useStudioStore';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
 import { openPublishPanel } from './publish/publishPanelStore';
@@ -36,6 +36,7 @@ export function CanvasContextMenuContent({
   enforceBrandBookOnSelection,
   clearCanvas,
   hasSelection,
+  contextNodeId,
   interactionMode,
   setInteractionMode,
   zoomIn,
@@ -50,6 +51,8 @@ export function CanvasContextMenuContent({
   enforceBrandBookOnSelection: () => void;
   clearCanvas: () => void;
   hasSelection: boolean;
+  /** The node right-clicked, when the click landed on one: its pipeline ports are offered. */
+  contextNodeId?: string | null;
   interactionMode: InteractionMode;
   setInteractionMode: (mode: InteractionMode) => void;
   zoomIn: (options?: { duration?: number }) => void;
@@ -92,6 +95,8 @@ export function CanvasContextMenuContent({
         <Send className="mr-2 h-4 w-4" />
         {hasSelection ? translateUi('publishSelection') : translateUi('publish_pipeline_a760fceb')}
       </ContextMenuItem>
+
+      {contextNodeId ? <PipelinePortSubmenu nodeId={contextNodeId} /> : null}
 
       <ContextMenuItem inset disabled={!hasSelection} onSelect={enforceBrandBookOnSelection}>
         <ShieldCheck className="mr-2 h-4 w-4" />{' '}

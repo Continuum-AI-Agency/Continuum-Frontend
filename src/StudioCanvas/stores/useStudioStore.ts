@@ -17,12 +17,7 @@ import { toast } from '@/components/ui/toast-imperative';
 import { registerBrandScopedStore } from '@/lib/brands/brand-switch';
 import type { StudioNode, StudioNodeData } from '../types';
 import { type EdgeSourceNode, resolveEdgeDataType } from '../utils/handleResolution';
-import {
-  getAllowedSourceHandles,
-  getAllowedTargetHandles,
-  getTargetHandleConnectionLimit,
-  validateConnection,
-} from '../utils/isValidConnection';
+import { getTargetHandleConnectionLimit, validateConnection } from '../utils/isValidConnection';
 import { remapNodeIdsInData } from '../utils/namespaceWorkflowSnapshot';
 import { resolveCollisions } from '../utils/nodeCollisions';
 import {
@@ -139,35 +134,14 @@ const getEdgeStyle = (sourceHandle: string | null, sourceNode?: EdgeSourceNode) 
   };
 };
 
-// Legacy target-handle names that existed before the canonical handle vocabulary
-// was locked in @continuum/contracts. Remapped on load so stored workflows
-// survive across schema updates. Keys are the old handle name; values are
-// functions that return the canonical handle for a given node type, or null
-// when the handle genuinely has no mapping (edge should be dropped).
-const remapLegacyTargetHandle = (handle: string, targetNode: StudioNode): string | null => {
-  const targetNodeType = targetNode.type;
-
-  // 'text' was used as a target handle before the string-node vocabulary was
-  // locked. The canonical vocabulary is: nanoGen uses 'prompt', video generators
-  // use 'prompt-in'. There is no 'text' target on any current node type.
-  if (handle === 'text') {
-    if (targetNodeType === 'nanoGen') return 'prompt';
-    if (isVideoGeneratorNodeType(targetNodeType)) return 'prompt-in';
-    // extendVideo and string nodes don't accept 'text' as an input — drop.
-    return null;
-  }
-
-  // 'prompt' was used for video-generator prompt before 'prompt-in' was
-  // introduced as the canonical name.
-  if (handle === 'prompt' && isVideoGeneratorNodeType(targetNodeType)) {
-    return 'prompt-in';
-  }
-
-  // Single 'ref-image' was used before video generators standardised on
-  // 'ref-images' (plural). Remap to whichever id THIS node actually renders, not to
-  // the plural unconditionally: pixverse-v6 allows only the singular, so the blanket
-  // rewrite pushed its edges outside their own allowed set and dropped every one.
-  if (handle === 'ref-image' && isVideoGeneratorNodeType(targetNodeType)) {
+// Contracts accepts both spellings of a video generator's prompt and image-reference
+// ports, but the node draws one dot per port, so an edge on the other spelling is legal
+// and invisible. Only an edge the contracts check has ALREADY accepted is re-seated, onto
+// an id the same check accepts: this never decides whether an edge stays.
+const drawnTargetHandle = (handle: string, targetNode: StudioNode): string => {
+  if (!isVideoGeneratorNodeType(targetNode.type)) return handle;
+  if (handle === 'prompt') return 'prompt-in';
+  if (handle === 'ref-image') {
     return (
       getVideoGeneratorImageReferenceHandle(
         resolveVideoGeneratorModel(targetNode),
@@ -175,18 +149,26 @@ const remapLegacyTargetHandle = (handle: string, targetNode: StudioNode): string
       ) ?? handle
     );
   }
-
-  // 'frame-N' came from a per-slot frame strip that no longer exists. The payload
-  // builder used to prefer frame-0 as the first frame and the HIGHEST frame-N as the
-  // last, so that preference order is reproduced here rather than left to chance.
-  if (/^frame-\d+$/.test(handle) && isVideoGeneratorNodeType(targetNodeType)) {
-    return handle === 'frame-0' ? 'first-frame' : 'last-frame';
-  }
-
-  // 'input' was an early alias for the string node's image slot.
-  if (handle === 'input' && targetNodeType === 'string') return 'image';
-
   return handle;
+};
+
+// The verdicts of the contracts' validateConnection that are about the handles
+// themselves. The Backend runs that same function over every canvas edge
+// (validateWorkflowGraph → validateGraphConnections), so these are the only grounds on
+// which the canvas refuses a stored edge.
+const HANDLE_REFUSALS: ReadonlySet<string> = new Set([
+  'source_has_no_output',
+  'unknown_source_port',
+  'unknown_target_port',
+]);
+
+const handleRefusal = (edge: Edge, nodeById: Map<string, StudioNode>): string | null => {
+  const source = nodeById.get(edge.source);
+  const target = nodeById.get(edge.target);
+  if (!source || !target) return null;
+  // Judged against no other edges, so capacity, duplicates and loops cannot answer first.
+  const verdict = validateConnection(edge, [], [source, target]);
+  return HANDLE_REFUSALS.has(verdict.code) ? verdict.message : null;
 };
 
 // Edges with BOTH endpoints inside the selection. A dangling edge (one endpoint
@@ -225,62 +207,15 @@ const normalizeEdges = (edges: Edge[], nodes: StudioNode[]): Edge[] => {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
 
   const normalizedCandidates = edges.flatMap((edge) => {
+    const refusal = handleRefusal(edge, nodeById);
+    if (refusal) {
+      console.warn(`[normalizeEdges] dropping edge ${edge.id}: ${refusal}`);
+      return [];
+    }
     const targetNode = nodeById.get(edge.target);
     if (!targetNode || !edge.targetHandle) return edge;
-
-    const remapped = remapLegacyTargetHandle(edge.targetHandle, targetNode);
-    if (remapped === null) {
-      console.warn(
-        `[normalizeEdges] dropping edge ${edge.id}: target handle '${edge.targetHandle}' has no canonical mapping for node type '${targetNode.type}'`,
-      );
-      return [];
-    }
-    const targetHandle = remapped;
-
-    const allowedTargets = getAllowedTargetHandles(targetNode);
-    // clip-<slotId> handles are genuinely dynamic (one per timeline clip slot) and
-    // migrateSplicer still reads them, so they cannot be enumerated. 'frame-N' used
-    // to ride this escape hatch too; it is now remapped above to the contract
-    // vocabulary, so it must face the allowed set like every other handle.
-    const isDynamicHandle = targetHandle.startsWith('clip-');
-    // An apiRender node's handle vocabulary IS its template contract, and the contract is
-    // fetched AFTER the node mounts. At hydration variableDefinitions is not there yet, so
-    // getAllowedTargetHandles honestly returns [] — 'unknown', not 'none' — and the saved
-    // variable-* edge was dropped before the node could ever prove it legal, then autosaved
-    // away. Hold such an edge only while the set is genuinely unknowable: once
-    // variableDefinitions is an array (even the empty one a brand switch leaves behind) the
-    // contract HAS spoken, and the handle faces the allowed set like every other.
-    const hasUnknowableApiRenderContract =
-      targetNode.type === 'apiRender' &&
-      targetHandle.startsWith('variable-') &&
-      !Array.isArray((targetNode.data as { variableDefinitions?: unknown })?.variableDefinitions);
-    const isValidTarget =
-      allowedTargets.includes(targetHandle) || isDynamicHandle || hasUnknowableApiRenderContract;
-
-    if (!isValidTarget) {
-      console.warn(
-        `[normalizeEdges] dropping edge ${edge.id}: target handle '${targetHandle}' is not in the allowed set [${allowedTargets.join(', ')}] for node type '${targetNode.type}'`,
-      );
-      return [];
-    }
-
-    const sourceNode = nodeById.get(edge.source);
-    if (edge.sourceHandle && sourceNode) {
-      const allowedSources = getAllowedSourceHandles(sourceNode);
-      if (allowedSources.length > 0 && !allowedSources.includes(edge.sourceHandle)) {
-        console.warn(
-          `[normalizeEdges] dropping edge ${edge.id}: source handle '${edge.sourceHandle}' is not in the allowed set [${allowedSources.join(', ')}] for node type '${sourceNode.type}'`,
-        );
-        return [];
-      }
-    }
-
-    if (targetHandle === edge.targetHandle) return edge;
-
-    return {
-      ...edge,
-      targetHandle,
-    };
+    const targetHandle = drawnTargetHandle(edge.targetHandle, targetNode);
+    return targetHandle === edge.targetHandle ? edge : { ...edge, targetHandle };
   });
 
   // Accepted edges are tallied per target and per (target, pool) as they land, so the

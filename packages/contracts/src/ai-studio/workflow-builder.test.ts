@@ -8,6 +8,7 @@ import {
   namespaceGraphIds,
   nodeIsMissingPrompt,
   resolveConnection,
+  unrenderableEdges,
   validateWorkflowGraph,
   workflowEditOpSchema,
 } from './workflow-builder';
@@ -1134,5 +1135,228 @@ describe('namespaceGraphIds', () => {
       'brief→gen',
       'x1:brief→x1:gen',
     ]);
+  });
+});
+
+describe('pipeline port marks', () => {
+  const draft = () =>
+    buildWorkflowGraph(
+      [
+        { ref: 'brief', type: 'string', data: { value: 'a mug' } },
+        { ref: 'gen', type: 'nanoGen' },
+        { ref: 'persona', type: 'element', data: { elementId: 'e-1' } },
+      ],
+      [{ from_ref: 'brief', to_ref: 'gen' }],
+    ).graph;
+  const marksOn = (
+    graph: { nodes: Array<{ id: string; data: Record<string, unknown> }> },
+    id: string,
+  ) => graph.nodes.find((n) => n.id === id)?.data.pipelinePorts;
+
+  it('writes an input and an output mark onto node.data.pipelinePorts', () => {
+    const { graph, errors } = applyOps(draft(), [
+      {
+        op: 'mark_port',
+        id: 'gen',
+        direction: 'input',
+        port_id: 'product_photo',
+        label: 'Product photo',
+        kind: 'image',
+        handle_id: 'ref-image',
+      },
+      { op: 'mark_port', id: 'gen', direction: 'output', port_id: 'ad', label: 'Ad' },
+    ]);
+    expect(errors).toEqual([]);
+    expect(marksOn(graph, 'gen')).toEqual([
+      {
+        direction: 'input',
+        id: 'product_photo',
+        label: 'Product photo',
+        kind: 'image',
+        handleId: 'ref-image',
+      },
+      { direction: 'output', id: 'ad', label: 'Ad' },
+    ]);
+  });
+
+  it('re-marking the same port replaces it, and unmark_port removes it', () => {
+    const marked = applyOps(draft(), [
+      { op: 'mark_port', id: 'gen', direction: 'output', port_id: 'ad', label: 'Ad' },
+      { op: 'mark_port', id: 'gen', direction: 'output', port_id: 'ad', label: 'Hero ad' },
+    ]).graph;
+    expect(marksOn(marked, 'gen')).toEqual([{ direction: 'output', id: 'ad', label: 'Hero ad' }]);
+    const cleared = applyOps(marked, [{ op: 'unmark_port', id: 'gen', port_id: 'ad' }]);
+    expect(cleared.errors).toEqual([]);
+    expect(marksOn(cleared.graph, 'gen')).toBeUndefined();
+  });
+
+  it('refuses a handle the node does not have, naming the port and the handles it has', () => {
+    const { errors } = applyOps(draft(), [
+      {
+        op: 'mark_port',
+        id: 'gen',
+        direction: 'input',
+        port_id: 'clip',
+        label: 'Clip',
+        kind: 'video',
+        handle_id: 'ref-video',
+      },
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('"Clip" (clip)');
+    expect(errors[0]).toContain('ref-video');
+    expect(errors[0]).toContain('prompt');
+  });
+
+  it('refuses an element input with no categories', () => {
+    const { errors } = applyOps(draft(), [
+      {
+        op: 'mark_port',
+        id: 'gen',
+        direction: 'input',
+        port_id: 'persona',
+        label: 'Persona',
+        kind: 'element',
+        handle_id: 'ref-image',
+      },
+    ]);
+    expect(errors[0]).toContain('element_categories');
+  });
+
+  it('refuses a kind that does not match the handle data type', () => {
+    const { errors } = applyOps(draft(), [
+      {
+        op: 'mark_port',
+        id: 'gen',
+        direction: 'input',
+        port_id: 'brief',
+        label: 'Brief',
+        kind: 'image',
+        handle_id: 'prompt',
+      },
+    ]);
+    expect(errors[0]).toContain('"Brief" (brief)');
+    expect(errors[0]).toContain('text');
+  });
+
+  it('lets a placeholder be the input without a handle, of its own kind only', () => {
+    const ok = applyOps(draft(), [
+      {
+        op: 'mark_port',
+        id: 'persona',
+        direction: 'input',
+        port_id: 'persona',
+        label: 'Persona',
+        kind: 'element',
+        element_categories: ['character'],
+      },
+    ]);
+    expect(ok.errors).toEqual([]);
+    const wrong = applyOps(draft(), [
+      { op: 'mark_port', id: 'gen', direction: 'input', port_id: 'x', label: 'X', kind: 'text' },
+    ]);
+    expect(wrong.errors[0]).toContain('handle_id');
+  });
+
+  it('refuses pipelinePorts written raw through node data', () => {
+    const { errors } = applyOps(draft(), [
+      { op: 'update_node', id: 'gen', data: { pipelinePorts: [] } },
+    ]);
+    expect(errors[0]).toContain('mark_port');
+  });
+
+  it('build nodes take the same marks, and refuse a bad one', () => {
+    const built = buildWorkflowGraph(
+      [
+        {
+          ref: 'gen',
+          type: 'nanoGen',
+          ports: [{ direction: 'output', port_id: 'ad', label: 'Ad' }],
+        },
+        {
+          ref: 'bad',
+          type: 'nanoGen',
+          ports: [
+            { direction: 'input', port_id: 'v', label: 'V', kind: 'video', handle_id: 'nope' },
+          ],
+        },
+      ],
+      [],
+    );
+    expect(marksOn(built.graph, 'gen')).toEqual([{ direction: 'output', id: 'ad', label: 'Ad' }]);
+    expect(built.errors.some((e) => e.includes('"V" (v)'))).toBe(true);
+  });
+});
+
+describe('applyOps names every failing op', () => {
+  it('reports each refused op by its position and summary', () => {
+    const base = buildWorkflowGraph([{ ref: 'gen', type: 'nanoGen' }], []).graph;
+    const { failedOps } = applyOps(base, [
+      { op: 'rename', id: 'gen', label: 'ok' },
+      { op: 'rename', id: 'ghost', label: 'x' },
+      { op: 'connect', from: 'gen', to: 'nowhere' },
+    ]);
+    expect(failedOps.map((f) => f.index)).toEqual([1, 2]);
+    expect(failedOps[0]?.reason).toContain('ghost');
+  });
+});
+
+describe('placing a node an edit wires in', () => {
+  it('lands beside its upstream, not below the whole graph', () => {
+    const base = buildWorkflowGraph(
+      [
+        { ref: 'brief', type: 'string', data: { value: 'a mug' } },
+        { ref: 'gen', type: 'nanoGen' },
+        { ref: 'far', type: 'string', data: { value: 'x' } },
+        { ref: 'far2', type: 'nanoGen' },
+        { ref: 'far3', type: 'nanoGen' },
+      ],
+      [{ from_ref: 'brief', to_ref: 'gen' }],
+    ).graph;
+    const gen = base.nodes.find((n) => n.id === 'gen');
+    const { graph } = applyOps(base, [
+      { op: 'add_node', ref: 'reel', type: 'veoFast', data: { prompt: 'move' } },
+      { op: 'connect', from: 'gen', to: 'reel' },
+    ]);
+    const reel = graph.nodes.find((n) => n.id === 'reel');
+    const lowest = Math.max(...base.nodes.map((n) => n.position.y));
+    expect(reel?.position.x).toBeGreaterThan(gen?.position.x ?? 0);
+    expect(reel?.position.y).toBeLessThanOrEqual(lowest);
+    // Never on top of another node.
+    for (const other of graph.nodes) {
+      if (other.id === 'reel') continue;
+      expect(`${other.position.x},${other.position.y}`).not.toBe(
+        `${reel?.position.x},${reel?.position.y}`,
+      );
+    }
+  });
+});
+
+describe('unrenderableEdges', () => {
+  it('names an edge whose target handle the node does not render, and only the new ones', () => {
+    const before = buildWorkflowGraph(
+      [
+        { ref: 'gen', type: 'nanoGen' },
+        { ref: 'p', type: 'string', data: { value: 'x' } },
+      ],
+      [],
+    ).graph;
+    const after = {
+      ...before,
+      edges: [
+        {
+          id: 'bad',
+          source: 'p',
+          target: 'gen',
+          sourceHandle: 'text',
+          targetHandle: 'first-frame',
+        },
+      ],
+    };
+    const found = unrenderableEdges(before, after);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.edgeId).toBe('bad');
+    expect(found[0]?.reason).toContain('first-frame');
+    expect(unrenderableEdges(after, after)).toEqual([]);
   });
 });

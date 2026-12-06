@@ -351,3 +351,53 @@ describe('render isolation through the shell', () => {
     expect(rerendered).toEqual([]);
   });
 });
+
+describe('pipeline port marks', () => {
+  const marked = shellNode('gen', {
+    pipelinePorts: [
+      { direction: 'input', id: 'brief', label: 'Brief', kind: 'text', handleId: 'prompt' },
+      { direction: 'input', id: 'persona', label: 'Persona', kind: 'element' },
+      { direction: 'output', id: 'still', label: 'Still' },
+    ],
+  });
+  const badge = (selector: string) => document.querySelector(selector) as HTMLElement | null;
+
+  it('shows an input at its handle, a handle-less one on the header, the output on its side', async () => {
+    await mount([marked]);
+
+    const atHandle = badge('[data-handleid="prompt"] .pipeline-port-badge');
+    expect(atHandle?.textContent).toBe('Brief');
+    expect(atHandle?.dataset.kind).toBe('text');
+
+    const header = badge(
+      '[data-slot="pipeline-port-marks"][data-side="header"] .pipeline-port-badge',
+    );
+    expect(header?.textContent).toBe('Persona');
+    expect(header?.dataset.kind).toBe('element');
+
+    const output = badge(
+      '[data-slot="pipeline-port-marks"][data-side="output"] .pipeline-port-badge',
+    );
+    expect(output?.textContent).toBe('Still');
+    expect(output?.dataset.kind).toBe('image');
+  });
+
+  it('keeps every mark on the zoomed-out card', async () => {
+    await mount([marked], 0.3);
+
+    expect(screen.getByTestId('node-card')).toBeTruthy();
+    const inputs = document.querySelectorAll(
+      '[data-slot="pipeline-port-marks"][data-side="input"] .pipeline-port-badge',
+    );
+    expect([...inputs].map((entry) => entry.textContent)).toEqual(['Brief', 'Persona']);
+    expect(
+      badge('[data-slot="pipeline-port-marks"][data-side="output"] .pipeline-port-badge')
+        ?.textContent,
+    ).toBe('Still');
+  });
+
+  it('draws nothing for a node with no marks', async () => {
+    await mount([shellNode('plain')]);
+    expect(document.querySelector('.pipeline-port-badge')).toBeNull();
+  });
+});

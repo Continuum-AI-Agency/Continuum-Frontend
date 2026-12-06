@@ -55,12 +55,36 @@ const PROMPT = {
   position: { x: 0, y: 0 },
   data: { label: 'Brief' },
 } as StoreNode;
+const BRIEF_MARK = {
+  direction: 'input',
+  id: 'brief',
+  label: 'Brief',
+  kind: 'text',
+  handleId: 'prompt',
+} as const;
+const STILL_MARK = { direction: 'output', id: 'still', label: 'Still' } as const;
 const GEN = {
   id: 'gen',
   type: 'nanoGen',
   position: { x: 200, y: 0 },
-  data: { label: 'Hero still' },
+  data: { label: 'Hero still', pipelinePorts: [BRIEF_MARK, STILL_MARK] },
 } as StoreNode;
+
+const marksOf = (id: string) =>
+  (
+    useStudioStore.getState().nodes.find((node) => node.id === id)?.data as {
+      pipelinePorts?: Array<{ direction: string; id: string; label: string }>;
+    }
+  ).pipelinePorts;
+
+type Candidate = {
+  nodes: Array<{ id: string }>;
+  pipeline: {
+    inputPorts: Array<{ id: string; nodeRef: string; handleId?: string }>;
+    outputPorts: Array<{ id: string; nodeRef: string }>;
+  };
+};
+const lastCandidate = () => checkPipeline.mock.calls.at(-1)?.[0] as Candidate;
 
 const capability = {
   contract_version: 2,
@@ -217,23 +241,72 @@ describe('PublishPipelinePanel', () => {
     expect(publishButton().disabled).toBe(true);
   });
 
-  it('re-checks when a port is unmarked', async () => {
+  it('seeds its ports from the marks on the canvas', async () => {
     checkPipeline.mockResolvedValue(blocked);
     renderPanel();
     await screen.findByText('6 of 7 passing', undefined, SLOW);
-    const before = checkPipeline.mock.calls.length;
 
-    const inputs = screen.getAllByRole('checkbox');
-    fireEvent.click(inputs[0] as HTMLElement);
+    expect(lastCandidate().pipeline.inputPorts).toEqual([
+      expect.objectContaining({ id: 'brief', nodeRef: 'gen', handleId: 'prompt' }),
+    ]);
+    expect(lastCandidate().pipeline.outputPorts).toEqual([
+      expect.objectContaining({ id: 'still', nodeRef: 'gen' }),
+    ]);
+    expect((screen.getByLabelText('Name of port brief') as HTMLInputElement).value).toBe('Brief');
+  });
 
-    await waitFor(() => expect(checkPipeline.mock.calls.length).toBeGreaterThan(before), SLOW);
-    const latest = checkPipeline.mock.calls.at(-1)?.[0] as {
-      pipeline: { inputPorts: unknown[]; outputPorts: unknown[] };
-    };
-    const first = checkPipeline.mock.calls[0]?.[0] as typeof latest;
-    expect(latest.pipeline.inputPorts.length + latest.pipeline.outputPorts.length).toBe(
-      first.pipeline.inputPorts.length + first.pipeline.outputPorts.length - 1,
+  it('never publishes an inferred port silently: it is offered, and accepting it marks the node', async () => {
+    checkPipeline.mockResolvedValue(blocked);
+    useStudioStore.setState({ nodes: [PROMPT, { ...GEN, data: { label: 'Hero still' } }] });
+    renderPanel();
+    await screen.findByText('6 of 7 passing', undefined, SLOW);
+
+    expect(lastCandidate().pipeline.inputPorts).toEqual([]);
+    expect(lastCandidate().pipeline.outputPorts).toEqual([]);
+    expect(screen.getByText('A pipeline needs at least one declared port.')).toBeDefined();
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /^Mark Image as a port/ })[0] as HTMLElement,
     );
+    expect(marksOf('gen')).toEqual([{ direction: 'output', id: 'image', label: 'Image' }]);
+    await waitFor(
+      () => expect(lastCandidate().pipeline.outputPorts.map((port) => port.id)).toEqual(['image']),
+      SLOW,
+    );
+  });
+
+  it('unmarks and relabels through the store, so the save and an MCP reader see it', async () => {
+    checkPipeline.mockResolvedValue(blocked);
+    renderPanel();
+    await screen.findByText('6 of 7 passing', undefined, SLOW);
+
+    const name = screen.getByLabelText('Name of port brief');
+    fireEvent.change(name, { target: { value: 'Creative brief' } });
+    fireEvent.blur(name);
+    expect(marksOf('gen')?.find((mark) => mark.id === 'brief')?.label).toBe('Creative brief');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unmark Still' }));
+    expect(marksOf('gen')?.map((mark) => mark.id)).toEqual(['brief']);
+    await waitFor(() => expect(lastCandidate().pipeline.outputPorts).toEqual([]), SLOW);
+  });
+
+  it('lists what is wrong with the marks by name and will not publish them', async () => {
+    checkPipeline.mockResolvedValue(publishable);
+    const twin = {
+      ...GEN,
+      id: 'gen-2',
+      data: { label: 'Second still', pipelinePorts: [STILL_MARK] },
+    } as StoreNode;
+    useStudioStore.setState({ nodes: [PROMPT, GEN, twin] });
+    openPublishPanel(['gen', 'gen-2']);
+    renderPanel();
+
+    expect(
+      await screen.findByText(/Output "Still" \(still\) is marked on both "gen" and "gen-2"/),
+    ).toBeDefined();
+    await screen.findByText('7 of 7 passing', undefined, SLOW);
+    expect(screen.getByText('Fix the port marks to publish.')).toBeDefined();
+    expect(publishButton().disabled).toBe(true);
   });
 
   it('shows the per-run price and the app form once every check passes, then publishes', async () => {

@@ -77,6 +77,7 @@ import {
 } from '../utils/videoModel';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
 import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 // Computed once: the catalog is static, so re-deriving it per render buys nothing.
 const MODEL_GROUPS = videoModelOptionGroups();
@@ -868,6 +869,7 @@ export function VideoGenBlock({
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

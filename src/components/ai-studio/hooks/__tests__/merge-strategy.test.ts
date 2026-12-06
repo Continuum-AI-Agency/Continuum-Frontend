@@ -703,3 +703,52 @@ describe('mergeNodes identity', () => {
     expect(result[0]).not.toBe(local[0]);
   });
 });
+
+describe('a remote write during a local drag', () => {
+  const node = (position: { x: number; y: number }, data: Record<string, unknown>) =>
+    ({ id: 'n1', type: 'string', position, data }) as StudioNode;
+
+  it('keeps the dragged node under the pointer and still merges the remote data', () => {
+    const local = [{ ...node({ x: 400, y: 300 }, { value: 'mine' }), dragging: true }];
+    const [merged] = mergeNodes(local, [node({ x: 0, y: 0 }, { value: 'theirs' })], []);
+    expect(merged.position).toEqual({ x: 400, y: 300 });
+    expect(merged.data.value).toBe('theirs');
+  });
+
+  it('takes the remote position once the node is no longer being dragged', () => {
+    const local = [{ ...node({ x: 400, y: 300 }, { value: 'mine' }), dragging: false }];
+    const [merged] = mergeNodes(local, [node({ x: 0, y: 0 }, { value: 'mine' })], []);
+    expect(merged.position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('Library stamps the row does not carry yet', () => {
+  // LibraryContextSync stamps these locally and lets them ride the next save, so a remote
+  // row (an agent, a peer) arrives without them. Dropping them made every such node a new
+  // object on every merge, and the sync then re-stamped it: two re-renders per node.
+  const stamped = {
+    id: 'n1',
+    type: 'image',
+    position: { x: 0, y: 0 },
+    data: {
+      assetId: 'a1',
+      libraryAckReviewStatus: 'approved',
+      libraryLineagePinnedFor: 'v1',
+    },
+  } as StudioNode;
+
+  it('keeps the local object when the row is the same node without the stamps', () => {
+    const remote = { ...stamped, data: { assetId: 'a1' } } as StudioNode;
+    expect(mergeNodes([stamped], [remote], [])[0]).toBe(stamped);
+  });
+
+  it('takes a stamp the row does carry', () => {
+    const remote = {
+      ...stamped,
+      data: { ...stamped.data, libraryAckReviewStatus: 'changes_requested' },
+    } as StudioNode;
+    expect(mergeNodes([stamped], [remote], [])[0].data.libraryAckReviewStatus).toBe(
+      'changes_requested',
+    );
+  });
+});

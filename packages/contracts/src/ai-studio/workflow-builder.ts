@@ -3,6 +3,14 @@ import { batchItemType } from './batch-node';
 import { nodeCarriesMedia } from './canvas-render';
 import { simplifyAspectRatio, snapNodeDimensionsToAspectRatio } from './node-sizing';
 import {
+  PIPELINE_PORT_MARKS_KEY,
+  type PipelinePortKind,
+  type PipelinePortMark,
+  pipelinePortMarkSchema,
+  pipelinePortMarksSchema,
+  readPipelinePortMarks,
+} from './pipeline-draft';
+import {
   batchLockedType,
   coerceNodeConfig,
   createNodeDataChecked,
@@ -10,6 +18,8 @@ import {
   type GraphNodeLike,
   getAllowedSourceHandles,
   getAllowedTargetHandles,
+  getStudioPortMetadata,
+  getTargetHandleConnectionLimit,
   isTimelineMediaHandle,
   isValidConnection,
   routerLockedType,
@@ -21,6 +31,23 @@ import {
   validateGraphConnections,
   type WorkflowMediaKind,
 } from './workflow-graph';
+import {
+  type ConnectSpec,
+  connectSpecSchema,
+  type NodeSpec,
+  nodeSpecSchema,
+  type PipelinePortSpec,
+  pipelinePortSpecSchema,
+} from './workflow-spec';
+
+export {
+  type ConnectSpec,
+  connectSpecSchema,
+  type NodeSpec,
+  nodeSpecSchema,
+  type PipelinePortSpec,
+  pipelinePortSpecSchema,
+};
 
 // Construct + surgically edit AI Studio workflow graphs from a structured spec,
 // auto-resolving valid handles, laying out positions, and validating against the
@@ -150,6 +177,23 @@ export function resolveConnection(
     if (valid) return { ok: true, sourceHandle, targetHandle };
   }
 
+  // A full handle is a limit, not a wrong pair: name the cap so the caller drops an input.
+  const full = candidates.find((handle) => {
+    const limit = getTargetHandleConnectionLimit(targetNode, handle, edges);
+    return (
+      limit !== undefined &&
+      edges.filter((edge) => edge.target === targetNode.id && edge.targetHandle === handle)
+        .length >= limit
+    );
+  });
+  if (full) {
+    const limit = getTargetHandleConnectionLimit(targetNode, full, edges);
+    return {
+      ok: false,
+      reason: `${targetNode.type ?? '?'} "${targetNode.id}" takes at most ${limit} on ${full}; drop an input`,
+    };
+  }
+
   return {
     ok: false,
     reason: opts.roleHint
@@ -271,18 +315,6 @@ export function autoLayout(nodes: WorkflowNode[], edges: WorkflowEdge[]): Workfl
 // Build
 // ---------------------------------------------------------------------------
 
-export interface NodeSpec {
-  ref: string;
-  type: string;
-  data?: Record<string, unknown>;
-}
-
-export interface ConnectSpec {
-  from_ref: string;
-  to_ref: string;
-  role?: string;
-}
-
 export interface BuildResult {
   graph: WorkflowGraph;
   warnings: string[];
@@ -314,7 +346,7 @@ function makeNode(
 // prompt landed silently on the canvas. These predicates are the check.
 
 /** Generator types and the own-data field carrying their prompt. */
-const PROMPT_FIELD_BY_GENERATOR: Record<string, string> = {
+export const PROMPT_FIELD_BY_GENERATOR: Record<string, string> = {
   nanoGen: 'positivePrompt',
   videoGen: 'prompt',
   veoDirector: 'prompt',
@@ -376,7 +408,18 @@ export function buildWorkflowGraph(
       continue;
     }
     seen.add(spec.ref);
+    const raw = rawMarksRefusal(spec.ref, spec.data);
+    if (raw) {
+      errors.push(raw);
+      continue;
+    }
     const made = makeNode(spec.ref, spec.type, spec.data);
+    for (const port of spec.ports ?? []) {
+      const marked = markPipelinePort(made.node, port);
+      if (marked.ok)
+        made.node.data = { ...made.node.data, [PIPELINE_PORT_MARKS_KEY]: marked.marks };
+      else errors.push(marked.reason);
+    }
     nodes.push(made.node);
     // A build is all-or-nothing under `failOnError`, so a coerced config is reported
     // here rather than aborting the whole fragment over one dropped key.
@@ -510,7 +553,7 @@ export interface AttachMediaInput {
   storagePath: string;
   fileName?: string;
   mediaKind: WorkflowMediaKind;
-  referenceType?: string;
+  referenceType?: ImageReferenceType;
   /** The asset's real pixel size, when the Library knows it — see `attach_media`. */
   width?: number;
   height?: number;
@@ -533,13 +576,215 @@ export type WorkflowEditOp =
   | { op: 'attach_media'; id: string; media: AttachMediaInput }
   | { op: 'detach_media'; id: string }
   | { op: 'rename'; id: string; label: string }
-  | { op: 'set_timeline'; id: string; items: TimelineItemSpec[] };
+  | { op: 'set_timeline'; id: string; items: TimelineItemSpec[] }
+  | ({ op: 'mark_port'; id: string } & PipelinePortSpec)
+  | { op: 'unmark_port'; id: string; port_id: string };
+
+/** One op that was refused: its position in the call, what it was, and why. */
+export interface FailedOp {
+  index: number;
+  op: string;
+  reason: string;
+}
 
 export interface ApplyResult {
   graph: WorkflowGraph;
   errors: string[];
+  /** The same refusals as `errors`, grouped by the op that caused each. */
+  failedOps: FailedOp[];
   /** Applied, but worth saying out loud — the caller reports these without refusing. */
   warnings: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Pipeline port marks
+// ---------------------------------------------------------------------------
+//
+// The wire shape is flat and snake_case for a model; what lands on the node is the
+// camelCase `PipelinePortMark` the canvas and the drafter read (pipeline-draft.ts).
+
+/** A placeholder stands in for the value while drafting: the node itself is the input. */
+const PLACEHOLDER_PORT_KIND: Record<string, PipelinePortKind> = {
+  string: 'text',
+  image: 'image',
+  element: 'element',
+};
+
+const portKindFits = (kind: PipelinePortKind, dataType: string): boolean =>
+  dataType === kind ||
+  (kind === 'element' && dataType === 'image') ||
+  (dataType === 'media' && kind !== 'text');
+
+const rawMarksRefusal = (nodeId: string, data: Record<string, unknown> | undefined) =>
+  data && PIPELINE_PORT_MARKS_KEY in data
+    ? `node "${nodeId}": pipeline ports are marked with the mark_port op, not written into data`
+    : null;
+
+export type MarkResult = { ok: true; marks: PipelinePortMark[] } | { ok: false; reason: string };
+
+/**
+ * The node's marks with this port added (or replaced, by direction + id), or the sentence
+ * naming why the port cannot sit there. One check for every writer — studio_workflow edit
+ * and build, the pipeline tools' declared ports — so what an agent marks is what publishes.
+ */
+export function markPipelinePort(node: WorkflowNode, spec: PipelinePortSpec): MarkResult {
+  const named = `${spec.direction === 'input' ? 'Input' : 'Output'} "${spec.label}" (${spec.port_id})`;
+  const where = `${node.type} "${node.id}"`;
+  const refuse = (why: string): MarkResult => ({
+    ok: false,
+    reason: `${named} on ${where}: ${why}`,
+  });
+  let mark: unknown;
+
+  if (spec.direction === 'output') {
+    const extras = (['kind', 'handle_id', 'required', 'element_categories'] as const).filter(
+      (key) => spec[key] !== undefined,
+    );
+    if (extras.length > 0)
+      return refuse(`an output takes only port_id and label, not ${extras.join(', ')}.`);
+    if (getAllowedSourceHandles(node).length === 0)
+      return refuse('this node produces nothing to return.');
+    mark = { direction: 'output', id: spec.port_id, label: spec.label };
+  } else {
+    if (!spec.kind) return refuse('an input needs kind (text, image, video, audio or element).');
+    if (spec.kind === 'element' && !spec.element_categories?.length) {
+      return refuse(
+        'an element input needs element_categories, e.g. ["product"] or ["character"].',
+      );
+    }
+    if (spec.kind !== 'element' && spec.element_categories) {
+      return refuse('element_categories belong to an element input only.');
+    }
+    const handles = getAllowedTargetHandles(node);
+    const listed = handles.length ? handles.join(', ') : 'none';
+    if (spec.handle_id === undefined) {
+      const own = PLACEHOLDER_PORT_KIND[node.type];
+      if (!own) {
+        return refuse(
+          `needs handle_id — this is not a placeholder node. Its input handles: ${listed}.`,
+        );
+      }
+      if (own !== spec.kind)
+        return refuse(`a ${node.type} placeholder carries ${own}, not ${spec.kind}.`);
+    } else {
+      if (!handles.includes(spec.handle_id)) {
+        return refuse(`it has no input handle "${spec.handle_id}". Its input handles: ${listed}.`);
+      }
+      const dataType =
+        getStudioPortMetadata(node, 'input').find((port) => port.id === spec.handle_id)?.dataType ??
+        'text';
+      if (!portKindFits(spec.kind, dataType)) {
+        return refuse(`handle "${spec.handle_id}" takes ${dataType}, not ${spec.kind}.`);
+      }
+    }
+    mark = {
+      direction: 'input',
+      id: spec.port_id,
+      label: spec.label,
+      kind: spec.kind,
+      ...(spec.handle_id === undefined ? {} : { handleId: spec.handle_id }),
+      ...(spec.required === undefined ? {} : { required: spec.required }),
+      ...(spec.element_categories ? { elementCategories: spec.element_categories } : {}),
+    };
+  }
+
+  const parsed = pipelinePortMarkSchema.safeParse(mark);
+  if (!parsed.success) {
+    return refuse(
+      parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('; '),
+    );
+  }
+  const marks = [
+    ...readPipelinePortMarks(node.data).filter(
+      (existing) => !(existing.direction === spec.direction && existing.id === spec.port_id),
+    ),
+    parsed.data,
+  ];
+  if (!pipelinePortMarksSchema.safeParse(marks).success) {
+    return refuse('a node carries at most 8 ports.');
+  }
+  return { ok: true, marks };
+}
+
+/** Node data with these marks, the key dropped when none are left. */
+function withMarks(
+  data: Record<string, unknown>,
+  marks: PipelinePortMark[],
+): Record<string, unknown> {
+  if (marks.length > 0) return { ...data, [PIPELINE_PORT_MARKS_KEY]: marks };
+  const { [PIPELINE_PORT_MARKS_KEY]: _dropped, ...rest } = data;
+  return rest;
+}
+
+/** The same graph with every pipeline mark removed. */
+export function clearPipelinePortMarks(graph: WorkflowGraph): WorkflowGraph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) =>
+      PIPELINE_PORT_MARKS_KEY in (node.data ?? {})
+        ? { ...node, data: withMarks(node.data, []) }
+        : node,
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Edges the canvas would not render
+// ---------------------------------------------------------------------------
+
+/**
+ * Why the open canvas would drop this edge, or null. The browser's `normalizeEdges` drops,
+ * silently, any edge whose target handle is outside the node's allowed set (bar the dynamic
+ * `clip-*` slots and an apiRender whose template contract has not loaded) or whose source
+ * handle the source does not emit.
+ */
+function edgeRenderProblem(
+  edge: WorkflowEdge,
+  byId: ReadonlyMap<string, WorkflowNode>,
+): string | null {
+  const target = byId.get(edge.target);
+  const source = byId.get(edge.source);
+  const wire = `${edge.source}.${edge.sourceHandle ?? 'out'} → ${edge.target}.${edge.targetHandle ?? 'in'}`;
+  if (target && edge.targetHandle) {
+    const handle = edge.targetHandle;
+    const allowed = getAllowedTargetHandles(target);
+    const unknowableTemplate =
+      target.type === 'apiRender' &&
+      handle.startsWith('variable-') &&
+      !Array.isArray(target.data?.['variableDefinitions']);
+    if (!allowed.includes(handle) && !handle.startsWith('clip-') && !unknowableTemplate) {
+      return `The wire ${wire} lands on "${handle}", which ${target.type} "${target.id}" does not render (its inputs: ${allowed.join(', ') || 'none'}); the canvas would drop it.`;
+    }
+  }
+  if (source && edge.sourceHandle) {
+    const emits = getAllowedSourceHandles(source);
+    if (emits.length > 0 && !emits.includes(edge.sourceHandle)) {
+      return `The wire ${wire} leaves "${edge.sourceHandle}", which ${source.type} "${source.id}" does not emit (its outputs: ${emits.join(', ')}); the canvas would drop it.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Edges `after` carries that the canvas would drop, limited to the ones this change made
+ * unrenderable — added, or valid before it. An edge already broken in `before` is the
+ * canvas's history, not this write's doing.
+ */
+export function unrenderableEdges(
+  before: WorkflowGraph,
+  after: WorkflowGraph,
+): Array<{ edgeId: string; reason: string }> {
+  const beforeById = new Map(before.nodes.map((node) => [node.id, node]));
+  const afterById = new Map(after.nodes.map((node) => [node.id, node]));
+  const brokenBefore = new Set(
+    before.edges.filter((edge) => edgeRenderProblem(edge, beforeById)).map((edge) => edge.id),
+  );
+  const known = new Set(before.edges.map((edge) => edge.id));
+  return after.edges.flatMap((edge) => {
+    if (known.has(edge.id) && brokenBefore.has(edge.id)) return [];
+    const reason = edgeRenderProblem(edge, afterById);
+    return reason ? [{ edgeId: edge.id, reason }] : [];
+  });
 }
 
 const REFERENCE_NODE_KIND: Record<string, WorkflowMediaKind> = {
@@ -578,13 +823,10 @@ const MEDIA_DATA_KEYS = [
  * later layout pass keeps the position of every node it already knows, so `autoLayout`
  * preserves the pile rather than resolving it.
  *
- * The rule is `mergeGraphs`', deliberately: a node that was already here keeps the
- * position the user gave it, and new work is laid out among itself and dropped clear
- * below everything that came before. Three placement rules on one canvas was the
- * defect; this leaves one.
- *
- * ponytail: a new node lands below the graph rather than beside the node it was wired
- * to in the same call. Give it its upstream's column if that reads wrong in practice.
+ * A node that was already here keeps the position the user gave it. A new node wired to
+ * one already placed lands beside it — right of its upstream, else left of its downstream —
+ * moved down past anything it would cover. New work wired to nothing placed is laid out
+ * among itself and dropped clear below everything that came before (`mergeGraphs`' rule).
  */
 function placeNewNodes(
   nodes: WorkflowNode[],
@@ -597,21 +839,70 @@ function placeNewNodes(
   const fresh = nodes.filter((node) => addedIds.has(node.id));
   if (fresh.length === 0) return nodes;
 
-  const settled = nodes.filter((node) => !addedIds.has(node.id));
-  const offsetY = lowestFreeY(settled);
-  const among = edges.filter((edge) => addedIds.has(edge.source) && addedIds.has(edge.target));
-  const laidOut = new Map(autoLayout(fresh, among).map((node) => [node.id, node.position]));
+  const placed = new Map(nodes.filter((node) => !addedIds.has(node.id)).map((n) => [n.id, n]));
+  let pending = fresh;
+  for (let progressed = true; progressed && pending.length > 0; ) {
+    progressed = false;
+    const unplaced: WorkflowNode[] = [];
+    for (const node of pending) {
+      const upstream = edges.find((e) => e.target === node.id && placed.has(e.source));
+      const downstream = edges.find((e) => e.source === node.id && placed.has(e.target));
+      const anchor = placed.get(upstream?.source ?? downstream?.target ?? '');
+      if (!anchor) {
+        unplaced.push(node);
+        continue;
+      }
+      const x = upstream
+        ? anchor.position.x + nodeBoxWidth(anchor) + LAYOUT_GUTTER
+        : anchor.position.x - nodeBoxWidth(node) - LAYOUT_GUTTER;
+      const position = clearSpot(node, x, anchor.position.y, [...placed.values()]);
+      placed.set(node.id, { ...node, position });
+      progressed = true;
+    }
+    pending = unplaced;
+  }
 
-  return nodes.map((node) => {
-    const position = laidOut.get(node.id);
-    return position ? { ...node, position: { x: position.x, y: position.y + offsetY } } : node;
-  });
+  const offsetY = lowestFreeY([...placed.values()]);
+  const loose = new Set(pending.map((node) => node.id));
+  const among = edges.filter((edge) => loose.has(edge.source) && loose.has(edge.target));
+  for (const node of autoLayout(pending, among)) {
+    placed.set(node.id, {
+      ...node,
+      position: { x: node.position.x, y: node.position.y + offsetY },
+    });
+  }
+  return nodes.map((node) => placed.get(node.id) ?? node);
+}
+
+/** The first spot at (x, y) or straight below it where `node` covers no other box. */
+function clearSpot(
+  node: WorkflowNode,
+  x: number,
+  y: number,
+  others: readonly WorkflowNode[],
+): { x: number; y: number } {
+  const width = nodeBoxWidth(node);
+  const height = nodeBoxHeight(node);
+  let top = y;
+  for (let guard = 0; guard <= others.length; guard += 1) {
+    const blocker = others.find(
+      (other) =>
+        x < other.position.x + nodeBoxWidth(other) &&
+        other.position.x < x + width &&
+        top < other.position.y + nodeBoxHeight(other) &&
+        other.position.y < top + height,
+    );
+    if (!blocker) break;
+    top = blocker.position.y + nodeBoxHeight(blocker) + LAYOUT_GUTTER;
+  }
+  return { x, y: top };
 }
 
 export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResult {
   let nodes: WorkflowNode[] = [...graph.nodes];
   let edges: WorkflowEdge[] = [...graph.edges];
   const errors: string[] = [];
+  const failedOps: FailedOp[] = [];
   const warnings: string[] = [];
   const addedIds = new Set<string>();
 
@@ -622,228 +913,265 @@ export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResu
     return true;
   };
 
-  for (const op of ops) {
-    switch (op.op) {
-      case 'add_node': {
-        if (nodes.some((n) => n.id === op.ref)) {
-          errors.push(`node "${op.ref}" already exists`);
+  for (const [opIndex, op] of ops.entries()) {
+    const refusedBefore = errors.length;
+    const raw =
+      op.op === 'add_node' || op.op === 'update_node'
+        ? rawMarksRefusal(op.op === 'add_node' ? op.ref : op.id, op.data)
+        : null;
+    if (raw) errors.push(raw);
+    else
+      switch (op.op) {
+        case 'add_node': {
+          if (nodes.some((n) => n.id === op.ref)) {
+            errors.push(`node "${op.ref}" already exists`);
+            break;
+          }
+          if (!isStudioNodeType(op.type)) {
+            errors.push(`unknown node type "${op.type}"`);
+            break;
+          }
+          const made = makeNode(op.ref, op.type, op.data);
+          // Rejections, not warnings: `update_node` has always reported a dropped config
+          // key this way, and an add that says nothing is how `{anchor:"bottom"}` became
+          // a stored `{}` nobody could see.
+          errors.push(...made.changes);
+          nodes = [...nodes, made.node];
+          addedIds.add(made.node.id);
           break;
         }
-        if (!isStudioNodeType(op.type)) {
-          errors.push(`unknown node type "${op.type}"`);
+        case 'remove_node': {
+          if (!nodes.some((n) => n.id === op.id)) {
+            errors.push(`node "${op.id}" not found`);
+            break;
+          }
+          nodes = nodes.filter((n) => n.id !== op.id);
+          edges = edges.filter((e) => e.source !== op.id && e.target !== op.id);
           break;
         }
-        const made = makeNode(op.ref, op.type, op.data);
-        // Rejections, not warnings: `update_node` has always reported a dropped config
-        // key this way, and an add that says nothing is how `{anchor:"bottom"}` became
-        // a stored `{}` nobody could see.
-        errors.push(...made.changes);
-        nodes = [...nodes, made.node];
-        addedIds.add(made.node.id);
-        break;
-      }
-      case 'remove_node': {
-        if (!nodes.some((n) => n.id === op.id)) {
-          errors.push(`node "${op.id}" not found`);
+        case 'update_node': {
+          // Timeline placements have their own validated op. Letting update_node
+          // write `items` raw invites exactly one failure mode: an agent mimicking
+          // the read-projection's compact strings, which renders three empty clips.
+          const target = nodes.find((n) => n.id === op.id);
+          if (target?.type === 'timelineEditor' && 'items' in op.data) {
+            errors.push(`set "${op.id}" timeline items with the set_timeline op, not update_node`);
+            break;
+          }
+          // add_node coerces via createNodeData; without this an update_node was the one
+          // way an illegal enum-shaped config reached the node and sat there until Run.
+          const coerced = target
+            ? coerceNodeConfig(target.type as StudioNodeType, op.data, target.data ?? {})
+            : { data: op.data, changes: [] };
+          errors.push(...coerced.changes.map((change) => `node "${op.id}": ${change}`));
+          if (!replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, ...coerced.data } }))) {
+            errors.push(`node "${op.id}" not found`);
+          }
           break;
         }
-        nodes = nodes.filter((n) => n.id !== op.id);
-        edges = edges.filter((e) => e.source !== op.id && e.target !== op.id);
-        break;
-      }
-      case 'update_node': {
-        // Timeline placements have their own validated op. Letting update_node
-        // write `items` raw invites exactly one failure mode: an agent mimicking
-        // the read-projection's compact strings, which renders three empty clips.
-        const target = nodes.find((n) => n.id === op.id);
-        if (target?.type === 'timelineEditor' && 'items' in op.data) {
-          errors.push(`set "${op.id}" timeline items with the set_timeline op, not update_node`);
+        case 'rename': {
+          if (!replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, label: op.label } }))) {
+            errors.push(`node "${op.id}" not found`);
+          }
           break;
         }
-        // add_node coerces via createNodeData; without this an update_node was the one
-        // way an illegal enum-shaped config reached the node and sat there until Run.
-        const coerced = target
-          ? coerceNodeConfig(target.type as StudioNodeType, op.data, target.data ?? {})
-          : { data: op.data, changes: [] };
-        errors.push(...coerced.changes.map((change) => `node "${op.id}": ${change}`));
-        if (!replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, ...coerced.data } }))) {
-          errors.push(`node "${op.id}" not found`);
-        }
-        break;
-      }
-      case 'rename': {
-        if (!replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, label: op.label } }))) {
-          errors.push(`node "${op.id}" not found`);
-        }
-        break;
-      }
-      case 'connect': {
-        const result = connectNodes(nodes, edges, op.from, op.to, op.role);
-        if (!result.ok) errors.push(result.reason);
-        else {
-          edges = [...edges, result.edge];
-        }
-        break;
-      }
-      case 'rewire': {
-        // Resolve against the post-detach edge list (occupancy is what makes the new
-        // handle free), but do not COMMIT the detach until the new edge is legal.
-        // Filtering first and only then validating is how one rejected rewire deleted
-        // all 25 outgoing edges of a node and reported persisted: true.
-        const detached = edges.filter((e) => e.source !== op.from);
-        const result = connectNodes(nodes, detached, op.from, op.to, op.role);
-        if (!result.ok) errors.push(result.reason);
-        else {
-          edges = [...detached, result.edge];
-        }
-        break;
-      }
-      case 'disconnect': {
-        if (op.from === undefined && op.to === undefined && op.targetHandle === undefined) {
-          errors.push('disconnect requires at least one of from / to / targetHandle');
+        case 'connect': {
+          const result = connectNodes(nodes, edges, op.from, op.to, op.role);
+          if (!result.ok) errors.push(result.reason);
+          else {
+            edges = [...edges, result.edge];
+          }
           break;
         }
-        edges = edges.filter(
-          (e) =>
-            !(
-              (op.from === undefined || e.source === op.from) &&
-              (op.to === undefined || e.target === op.to) &&
-              (op.targetHandle === undefined || e.targetHandle === op.targetHandle)
-            ),
-        );
-        break;
-      }
-      case 'attach_media': {
-        const node = nodes.find((n) => n.id === op.id);
-        if (!node) {
-          errors.push(`node "${op.id}" not found`);
+        case 'rewire': {
+          // Resolve against the post-detach edge list (occupancy is what makes the new
+          // handle free), but do not COMMIT the detach until the new edge is legal.
+          // Filtering first and only then validating is how one rejected rewire deleted
+          // all 25 outgoing edges of a node and reported persisted: true.
+          const detached = edges.filter((e) => e.source !== op.from);
+          const result = connectNodes(nodes, detached, op.from, op.to, op.role);
+          if (!result.ok) errors.push(result.reason);
+          else {
+            edges = [...detached, result.edge];
+          }
           break;
         }
-        const expected = REFERENCE_NODE_KIND[node.type];
-        if (!expected) {
-          errors.push(`node "${op.id}" (${node.type}) cannot hold an attached asset`);
+        case 'disconnect': {
+          if (op.from === undefined && op.to === undefined && op.targetHandle === undefined) {
+            errors.push('disconnect requires at least one of from / to / targetHandle');
+            break;
+          }
+          edges = edges.filter(
+            (e) =>
+              !(
+                (op.from === undefined || e.source === op.from) &&
+                (op.to === undefined || e.target === op.to) &&
+                (op.targetHandle === undefined || e.targetHandle === op.targetHandle)
+              ),
+          );
           break;
         }
-        if (expected !== op.media.mediaKind) {
-          errors.push(`cannot attach ${op.media.mediaKind} to a ${node.type} node`);
-          break;
-        }
-        // An `image` node is born 1:1 and the browser only re-snaps when the ratio it
-        // DETECTS disagrees with `data.aspectRatio` — so a 9:16 photo attached under a
-        // stale 1:1 renders square forever. The Library knows the real pixels here.
-        const ratio =
-          node.type === 'image' && op.media.width && op.media.height
-            ? simplifyAspectRatio(op.media.width, op.media.height)
+        case 'attach_media': {
+          const node = nodes.find((n) => n.id === op.id);
+          if (!node) {
+            errors.push(`node "${op.id}" not found`);
+            break;
+          }
+          const expected = REFERENCE_NODE_KIND[node.type];
+          if (!expected) {
+            errors.push(`node "${op.id}" (${node.type}) cannot hold an attached asset`);
+            break;
+          }
+          if (expected !== op.media.mediaKind) {
+            errors.push(`cannot attach ${op.media.mediaKind} to a ${node.type} node`);
+            break;
+          }
+          // An `image` node is born 1:1 and the browser only re-snaps when the ratio it
+          // DETECTS disagrees with `data.aspectRatio` — so a 9:16 photo attached under a
+          // stale 1:1 renders square forever. The Library knows the real pixels here.
+          const ratio =
+            node.type === 'image' && op.media.width && op.media.height
+              ? simplifyAspectRatio(op.media.width, op.media.height)
+              : null;
+          // Mirrors ImageNode.tsx's own snap so the agent and the canvas size the node
+          // the same way.
+          const box = ratio
+            ? snapNodeDimensionsToAspectRatio({
+                aspectRatio: ratio,
+                currentWidth: node.style?.width ?? node.width,
+                currentHeight: node.style?.height ?? node.height,
+                minWidth: 200,
+                minHeight: 200,
+                fallbackWidth: 200,
+              })
             : null;
-        // Mirrors ImageNode.tsx's own snap so the agent and the canvas size the node
-        // the same way.
-        const box = ratio
-          ? snapNodeDimensionsToAspectRatio({
-              aspectRatio: ratio,
-              currentWidth: node.style?.width ?? node.width,
-              currentHeight: node.style?.height ?? node.height,
-              minWidth: 200,
-              minHeight: 200,
-              fallbackWidth: 200,
-            })
-          : null;
-        replaceNode(op.id, (n) => ({
-          ...n,
-          ...(box ? { style: { ...n.style, ...box }, width: box.width, height: box.height } : {}),
-          data: {
-            ...n.data,
-            // Written even when undefined: attaching different media to a node
-            // that already held a Library asset must not leave the old id behind.
-            assetId: op.media.assetId,
-            assetVersionId: op.media.versionId,
-            sourcePath: op.media.storagePath,
-            bucket: op.media.bucket,
-            fileName: op.media.fileName,
-            // Written even when undefined, like assetId: the canvas must know it shows a
-            // rendition, and new media must not inherit the old one's flag.
-            renditionRole: op.media.renditionRole,
-            // Storage media replaces a hotlinked Unsplash photo whole — its URL and its
-            // photographer credit must not outlive it.
-            image: undefined,
-            attribution: undefined,
-            ...(ratio ? { aspectRatio: ratio } : {}),
-            ...(node.type === 'image'
-              ? { referenceType: op.media.referenceType ?? 'default' }
-              : {}),
-          },
-        }));
-        break;
-      }
-      case 'attach_library_asset': {
-        errors.push(
-          `attach_library_asset for node "${op.id}" must be resolved through the Library boundary`,
-        );
-        break;
-      }
-      case 'attach_unsplash_photo': {
-        errors.push(
-          `attach_unsplash_photo for node "${op.id}" must be resolved through the Unsplash boundary`,
-        );
-        break;
-      }
-      case 'detach_media': {
-        if (!replaceNode(op.id, (n) => ({ ...n, data: dropKeys(n.data, MEDIA_DATA_KEYS) }))) {
-          errors.push(`node "${op.id}" not found`);
-        }
-        break;
-      }
-      case 'set_timeline': {
-        const node = nodes.find((n) => n.id === op.id);
-        if (!node) {
-          errors.push(`node "${op.id}" not found`);
-          break;
-        }
-        if (node.type !== 'timelineEditor') {
-          errors.push(`node "${op.id}" (${node.type}) has no timeline; only timelineEditor does`);
-          break;
-        }
-
-        // Wiring a clip into the pool is what makes it placeable. An item naming a
-        // node that is not connected to `media-in` renders nothing at all — and
-        // renders nothing SILENTLY, which is the worst way for this to fail.
-        const pooled = new Set(
-          edges
-            .filter((e) => e.target === op.id && isTimelineMediaHandle(e.targetHandle))
-            .map((e) => e.source),
-        );
-        const orphans = op.items.filter((item) => !pooled.has(item.sourceNodeId));
-        if (orphans.length > 0) {
-          const names = [...new Set(orphans.map((o) => o.sourceNodeId))].join(', ');
-          errors.push(
-            `cannot place ${names} on "${op.id}": connect each clip to its ${TIMELINE_MEDIA_INPUT_HANDLE} handle first`,
-          );
-          break;
-        }
-
-        // Pooled but empty: a clip whose generator has not run yet. Legitimate order of
-        // work, so this does not refuse — but assembling a timeline out of nodes that
-        // hold nothing produced a cut that LOOKED built and rendered empty.
-        const empty = [...new Set(op.items.map((item) => item.sourceNodeId))].filter((id) =>
-          nodes.some((n) => n.id === id && !nodeCarriesMedia(n.data)),
-        );
-        if (empty.length > 0) {
-          warnings.push(
-            `timeline "${op.id}" places ${empty.join(', ')}, which hold no media yet — run those nodes before rendering or the cut comes out empty`,
-          );
-        }
-
-        const items = [...op.items]
-          .sort((a, b) => a.order - b.order)
-          .map((item, index) => ({
-            ...item,
-            id: `ti:${op.id}:${index}:${item.sourceNodeId}`,
-            order: index,
+          replaceNode(op.id, (n) => ({
+            ...n,
+            ...(box ? { style: { ...n.style, ...box }, width: box.width, height: box.height } : {}),
+            data: {
+              ...n.data,
+              // Written even when undefined: attaching different media to a node
+              // that already held a Library asset must not leave the old id behind.
+              assetId: op.media.assetId,
+              assetVersionId: op.media.versionId,
+              sourcePath: op.media.storagePath,
+              bucket: op.media.bucket,
+              fileName: op.media.fileName,
+              // Written even when undefined, like assetId: the canvas must know it shows a
+              // rendition, and new media must not inherit the old one's flag.
+              renditionRole: op.media.renditionRole,
+              // Storage media replaces a hotlinked Unsplash photo whole — its URL and its
+              // photographer credit must not outlive it.
+              image: undefined,
+              attribution: undefined,
+              ...(ratio ? { aspectRatio: ratio } : {}),
+              ...(node.type === 'image'
+                ? { referenceType: op.media.referenceType ?? 'default' }
+                : {}),
+            },
           }));
-        // `committed: false` re-arms the manual gate: the human opens the editor,
-        // reviews the cut the agent laid down, and presses Render & Continue.
-        replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, items, committed: false } }));
-        break;
+          break;
+        }
+        case 'attach_library_asset': {
+          errors.push(
+            `attach_library_asset for node "${op.id}" must be resolved through the Library boundary`,
+          );
+          break;
+        }
+        case 'attach_unsplash_photo': {
+          errors.push(
+            `attach_unsplash_photo for node "${op.id}" must be resolved through the Unsplash boundary`,
+          );
+          break;
+        }
+        case 'detach_media': {
+          if (!replaceNode(op.id, (n) => ({ ...n, data: dropKeys(n.data, MEDIA_DATA_KEYS) }))) {
+            errors.push(`node "${op.id}" not found`);
+          }
+          break;
+        }
+        case 'set_timeline': {
+          const node = nodes.find((n) => n.id === op.id);
+          if (!node) {
+            errors.push(`node "${op.id}" not found`);
+            break;
+          }
+          if (node.type !== 'timelineEditor') {
+            errors.push(`node "${op.id}" (${node.type}) has no timeline; only timelineEditor does`);
+            break;
+          }
+
+          // Wiring a clip into the pool is what makes it placeable. An item naming a
+          // node that is not connected to `media-in` renders nothing at all — and
+          // renders nothing SILENTLY, which is the worst way for this to fail.
+          const pooled = new Set(
+            edges
+              .filter((e) => e.target === op.id && isTimelineMediaHandle(e.targetHandle))
+              .map((e) => e.source),
+          );
+          const orphans = op.items.filter((item) => !pooled.has(item.sourceNodeId));
+          if (orphans.length > 0) {
+            const names = [...new Set(orphans.map((o) => o.sourceNodeId))].join(', ');
+            errors.push(
+              `cannot place ${names} on "${op.id}": connect each clip to its ${TIMELINE_MEDIA_INPUT_HANDLE} handle first`,
+            );
+            break;
+          }
+
+          // Pooled but empty: a clip whose generator has not run yet. Legitimate order of
+          // work, so this does not refuse — but assembling a timeline out of nodes that
+          // hold nothing produced a cut that LOOKED built and rendered empty.
+          const empty = [...new Set(op.items.map((item) => item.sourceNodeId))].filter((id) =>
+            nodes.some((n) => n.id === id && !nodeCarriesMedia(n.data)),
+          );
+          if (empty.length > 0) {
+            warnings.push(
+              `timeline "${op.id}" places ${empty.join(', ')}, which hold no media yet — run those nodes before rendering or the cut comes out empty`,
+            );
+          }
+
+          const items = [...op.items]
+            .sort((a, b) => a.order - b.order)
+            .map((item, index) => ({
+              ...item,
+              id: `ti:${op.id}:${index}:${item.sourceNodeId}`,
+              order: index,
+            }));
+          // `committed: false` re-arms the manual gate: the human opens the editor,
+          // reviews the cut the agent laid down, and presses Render & Continue.
+          replaceNode(op.id, (n) => ({ ...n, data: { ...n.data, items, committed: false } }));
+          break;
+        }
+        case 'mark_port': {
+          const node = nodes.find((n) => n.id === op.id);
+          if (!node) {
+            errors.push(`node "${op.id}" not found`);
+            break;
+          }
+          const { op: _op, id: _id, ...spec } = op;
+          const marked = markPipelinePort(node, spec);
+          if (!marked.ok) errors.push(marked.reason);
+          else replaceNode(op.id, (n) => ({ ...n, data: withMarks(n.data, marked.marks) }));
+          break;
+        }
+        case 'unmark_port': {
+          const node = nodes.find((n) => n.id === op.id);
+          const marks = readPipelinePortMarks(node?.data);
+          if (!node || !marks.some((mark) => mark.id === op.port_id)) {
+            errors.push(`node "${op.id}" has no pipeline port "${op.port_id}"`);
+            break;
+          }
+          const kept = marks.filter((mark) => mark.id !== op.port_id);
+          replaceNode(op.id, (n) => ({ ...n, data: withMarks(n.data, kept) }));
+          break;
+        }
       }
+    if (errors.length > refusedBefore) {
+      failedOps.push({
+        index: opIndex,
+        op: describeOp(op),
+        reason: errors.slice(refusedBefore).join('; '),
+      });
     }
   }
 
@@ -852,7 +1180,16 @@ export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResu
     edges,
   };
   if (graph.metadata) graphOut.metadata = graph.metadata;
-  return { graph: graphOut, errors, warnings };
+  return { graph: graphOut, errors, failedOps, warnings };
+}
+
+/** An op as one short phrase: `connect a→b`, `update_node gen`. */
+export function describeOp(op: WorkflowEditOp): string {
+  if (op.op === 'add_node') return `add_node ${op.ref}`;
+  if (op.op === 'connect' || op.op === 'rewire' || op.op === 'disconnect')
+    return `${op.op} ${op.from ?? '*'}→${op.to ?? '*'}`;
+  if (op.op === 'mark_port' || op.op === 'unmark_port') return `${op.op} ${op.id}.${op.port_id}`;
+  return `${op.op} ${op.id}`;
 }
 
 function connectNodes(
@@ -978,24 +1315,9 @@ export function validateWorkflowGraph(graph: {
 
 const dataRecordSchema = z.record(z.string(), z.unknown());
 
-export const nodeSpecSchema = z
-  .object({
-    ref: z.string().min(1).describe('Your name for this node; also becomes its id.'),
-    type: z.string().min(1).describe('One of the canvas node types.'),
-    data: dataRecordSchema.optional().describe('Config overrides, e.g. { model, positivePrompt }.'),
-  })
-  .strict();
-
-export const connectSpecSchema = z
-  .object({
-    from_ref: z.string().min(1),
-    to_ref: z.string().min(1),
-    role: z
-      .string()
-      .optional()
-      .describe('What the input is for — "prompt", "negative", "first-frame", "ref-images".'),
-  })
-  .strict();
+/** The reference roles an image node renders (the canvas's `ImageReferenceType`). */
+export const imageReferenceTypeSchema = z.enum(['default', 'product', 'color', 'person']);
+export type ImageReferenceType = z.infer<typeof imageReferenceTypeSchema>;
 
 export const attachMediaSchema = z
   .object({
@@ -1011,7 +1333,7 @@ export const attachMediaSchema = z
     storagePath: z.string(),
     fileName: z.string().optional(),
     mediaKind: z.enum(['image', 'video', 'audio', 'document']),
-    referenceType: z.string().optional(),
+    referenceType: imageReferenceTypeSchema.optional(),
   })
   .strict();
 
@@ -1075,4 +1397,6 @@ export const workflowEditOpSchema = z.discriminatedUnion('op', [
       items: z.array(timelineItemSpecSchema).max(40),
     })
     .strict(),
+  pipelinePortSpecSchema.extend({ op: z.literal('mark_port'), id: z.string() }).strict(),
+  z.object({ op: z.literal('unmark_port'), id: z.string(), port_id: z.string() }).strict(),
 ]);
