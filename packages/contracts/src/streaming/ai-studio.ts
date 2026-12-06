@@ -10,7 +10,6 @@
 
 import { z } from 'zod';
 import { agentDelegatedFrameSchema } from '../agents/cross-agent';
-import { canvasGraphChangeSetSchema } from '../ai-studio/canvas-graph-change';
 import { pipelineCapabilityV2Schema } from '../ai-studio/pipeline-manifest';
 import { pipelinePublicationRequestSchema } from '../ai-studio/pipeline-publication';
 import {
@@ -137,11 +136,6 @@ const composerPatchSchema = z.object({
   data: z.object({ nodes: z.array(studioNodeSchema), edges: z.array(studioEdgeSchema) }).strict(),
 });
 
-const composerProposalSchema = z.object({
-  type: z.literal('composer.proposal'),
-  data: canvasGraphChangeSetSchema,
-});
-
 /**
  * A Pipeline the composer built and checked, awaiting the user's approval. Nothing is
  * written until the user approves: the card POSTs `request` verbatim to
@@ -214,7 +208,6 @@ export const aiStudioComposerFrameSchema = z.discriminatedUnion('type', [
   composerStatusSchema,
   composerGraphSchema,
   composerPatchSchema,
-  composerProposalSchema,
   composerPipelineProposalSchema,
   composerWarningSchema,
   agentDelegatedFrameSchema,
