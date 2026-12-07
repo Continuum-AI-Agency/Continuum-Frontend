@@ -74,6 +74,17 @@ describe('buildLipSyncRequest', () => {
     expect(built.request.resolution).toBe('1080p');
   });
 
+  it('uses the selected fresh image instead of the stale node asset', () => {
+    const built = buildLipSyncRequest({
+      brandId: 'brand', node: lipSync(),
+      edges: [{ ...edge('face', 'faces'), sourceHandle: 'image-1' }, edge('line', 'lines')],
+      nodeById: nodes([{ id: 'face', type: 'image', data: { assetId: 'old' } }, { id: 'line', type: 'audio', data: { assetId: 'audio' } }]),
+      resolvedOutputs: new Map([['face', { type: 'images', items: [{ type: 'image', assetId: 'first', mimeType: 'image/png', url: 'https://cdn/1' }, { type: 'image', assetId: 'second', mimeType: 'image/png', url: 'https://cdn/2' }] }]]),
+    });
+    if (!built.ok) throw new Error(built.reason);
+    expect(built.request.speakers[0].image).toEqual({ assetId: 'second' });
+  });
+
   it('names what is missing instead of sending a partial request', () => {
     const base = { brandId: 'brand', node: lipSync(), resolvedOutputs: new Map() };
     expect(

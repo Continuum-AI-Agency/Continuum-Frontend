@@ -10,6 +10,7 @@ import {
   type ElevenLabsMediaInput,
   LIP_SYNC_FACES_HANDLE,
   LIP_SYNC_LINES_HANDLE,
+  variationIndexFromHandle,
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import type { NodeOutput } from '../types/execution';
@@ -31,19 +32,20 @@ function mediaFrom(
   sourceNode: NodeLike | undefined,
   output: NodeOutput | undefined,
   kind: 'image' | 'audio',
+  sourceHandle?: string | null,
 ): ElevenLabsMediaInput | null {
   if (!sourceNode) return null;
   const data = (sourceNode.data ?? {}) as Record<string, unknown>;
-  const ref = readNodeAssetRef(data);
-  if (ref?.assetId) return { assetId: ref.assetId };
-
   if (kind === 'image') {
-    const item =
-      output?.type === 'image' ? output : output?.type === 'images' ? output.items[0] : undefined;
+    const item = output?.type === 'image' ? output : output?.type === 'images'
+      ? (output.items[variationIndexFromHandle(sourceHandle)] ?? output.items[0]) : undefined;
     if (item?.assetId) return { assetId: item.assetId };
     if (isHttps(item?.url)) return { url: item.url };
     if (item?.base64) return { base64: item.base64, mimeType: item.mimeType };
   }
+
+  const ref = readNodeAssetRef(data);
+  if (ref?.assetId) return { assetId: ref.assetId };
 
   for (const value of kind === 'image'
     ? [data.image, data.imageUrl]
@@ -87,6 +89,7 @@ export function buildLipSyncRequest(params: {
       params.nodeById.get(edge.source),
       params.resolvedOutputs.get(edge.source),
       'image',
+      edge.sourceHandle,
     );
     if (!image) return { ok: false, reason: 'face_missing', index };
     speakers.push({ id: SPEAKER_LABELS[index] ?? String(index), image });

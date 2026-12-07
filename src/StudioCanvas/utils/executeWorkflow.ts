@@ -2757,10 +2757,11 @@ export async function executeWorkflow(
           edges,
           nodeById,
           resolvedOutputs,
-          onJob: (jobId) =>
-            useStudioStore
-              .getState()
-              .updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined }),
+          onJob: (jobId) => {
+            const store = useStudioStore.getState();
+            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined });
+            store.triggerSave();
+          },
           onProgress: (completed, total) =>
             useStudioStore
               .getState()

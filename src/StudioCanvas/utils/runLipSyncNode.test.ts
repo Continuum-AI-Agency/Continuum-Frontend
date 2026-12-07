@@ -79,6 +79,13 @@ describe('runLipSyncNode', () => {
     expect(h.sent).toHaveLength(0);
   });
 
+  it('keeps an accepted job when polling fails', async () => {
+    const h = harness({ id: 'ls', type: 'lipSync', data: {} });
+    const result = await runLipSyncNode({ ...h.params, api: h.api(async () => { throw new Error('unavailable'); }) });
+    expect(result.ok).toBe(false);
+    expect(h.jobs).toEqual(['ell_g1']);
+  });
+
   it('names a missing key as a settings fix, not a generic failure', async () => {
     const h = harness({ id: 'ls', type: 'lipSync', data: {} });
     const api = {

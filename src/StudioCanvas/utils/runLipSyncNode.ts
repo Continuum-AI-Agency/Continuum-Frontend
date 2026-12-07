@@ -4,7 +4,7 @@
 // A run that outlives the poll ceiling leaves `lipSyncPendingJobId` on the node; the next run
 // resumes that job instead of paying ElevenLabs for the same clips twice.
 import type { Edge } from '@xyflow/react';
-import { elevenLabsApi, LipSyncTimeoutError, waitForLipSync } from '@/lib/api/elevenlabs.client';
+import { elevenLabsApi, waitForLipSync } from '@/lib/api/elevenlabs.client';
 import { ApiError } from '@/lib/api/errors';
 import type { NodeOutput } from '../types/execution';
 import { buildLipSyncRequest } from './lipSyncRequest';
@@ -82,7 +82,6 @@ export async function runLipSyncNode(params: {
       },
     };
   } catch (error) {
-    if (!(error instanceof LipSyncTimeoutError)) params.onJob(null);
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof ApiError && error.payload?.error === 'elevenlabs_key_missing') {
       return {
