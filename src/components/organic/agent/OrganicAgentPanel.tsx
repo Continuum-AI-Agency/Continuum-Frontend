@@ -887,9 +887,9 @@ export function OrganicAgentPanel({
   );
 
   const handlePlanDecision = useCallback(
-    (decision: PlanApprovalDecision) => {
+    (decision: PlanApprovalDecision): Promise<void> => {
       const currentSessionId = state.sessionId ?? activeSessionId;
-      if (!currentSessionId) return;
+      if (!currentSessionId) return Promise.resolve();
 
       // Optimistically flip every approved card to executing — the group approve
       // (itemIds) and the per-card approve (itemId) both land here.
@@ -911,7 +911,8 @@ export function OrganicAgentPanel({
             : 'Create copy drafts'
           : 'Dismiss plan';
 
-      startControl({
+      // Returned so the card that asked can stop waiting once the decision is answered.
+      return startControl({
         brandId,
         sessionId: currentSessionId,
         messages: [
@@ -925,24 +926,28 @@ export function OrganicAgentPanel({
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
         platformAccountIds: scopedPlatformAccountIds,
-      })
-        .then(() => debouncedRefreshSessions())
-        .catch((error: unknown) => {
-          // The Backend refused the decision (a 409 plan_approval_failed when the plan the
-          // card showed was never persisted). Undo the flip: a refused approval must not
-          // keep reading as a run in progress.
-          for (const itemId of executingIds) {
-            dispatch({
-              type: 'PLAN_STATUS',
-              event: { planId: decision.planId, itemId, status: 'pending' },
-            });
-          }
-          show({
-            title: uiText('could_not_apply_the_plan_decision_49a00dc'),
-            description: formatUiError(error),
-            variant: 'error',
+      }).then(({ error }) => {
+        // `startControl` resolves with the error rather than rejecting, so a refusal
+        // arrives here, never in a `.catch`.
+        if (error === undefined) {
+          debouncedRefreshSessions();
+          return;
+        }
+        // The Backend refused the decision (a 409 plan_approval_failed when the plan the
+        // card showed was never persisted). Undo the flip: a refused approval must not
+        // keep reading as a run in progress.
+        for (const itemId of executingIds) {
+          dispatch({
+            type: 'PLAN_STATUS',
+            event: { planId: decision.planId, itemId, status: 'pending' },
           });
+        }
+        show({
+          title: uiText('could_not_apply_the_plan_decision_49a00dc'),
+          description: formatUiError(new Error(error)),
+          variant: 'error',
         });
+      });
     },
     [
       state.sessionId,

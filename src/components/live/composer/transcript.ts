@@ -1,0 +1,164 @@
+// How one Live chat holds two agents' transcripts.
+//
+// The Live session is ONE id. Jaina and the Organic agent each keep their own conversation under
+// that same id (jaina.jaina_conversation_sessions and organic.organic_chat_sessions), so the
+// Sessions list, the session's modules and "open it again" all key on the one id. On screen the
+// chat keeps its own ordered lines; the k-th turn sent to an agent is answered by whatever that
+// agent's transcript holds after its k-th user message — each agent's hook stays the one owner of
+// its own messages, and nothing here re-folds a stream.
+
+import type {
+  LiveLocalized,
+  LiveRoutedAgent,
+  LiveRouteResponse,
+  LiveSelection,
+} from '@continuum/contracts';
+
+export type ChatTurn = {
+  kind: 'turn';
+  id: string;
+  /** What the person typed (or what a pointed-at module asked). */
+  text: string;
+  selection?: LiveSelection;
+  /** What Live already narrowed the selection to (POST /api/live/ask/scope), told to the agent. */
+  scope?: string;
+  /** Null while routing or while the person picks between the two chips. */
+  agent: LiveRoutedAgent | null;
+  /** The router's answer; null while it runs or when the person picked the agent. */
+  routing: LiveRouteResponse | null;
+  /** The person chose the agent (an `ask` chip or a switch) instead of the router. */
+  picked: boolean;
+  status: 'routing' | 'asking' | 'sent' | 'failed';
+  error?: string;
+  /** This turn is the n-th (0-based) user message in its agent's transcript. */
+  agentIndex: number;
+};
+
+export type ChatNote = {
+  kind: 'note';
+  id: string;
+  moduleId: string;
+  note: LiveLocalized;
+};
+
+export type ChatLine = ChatTurn | ChatNote;
+
+export type TurnAnswer = {
+  text: string;
+  /** Tools the agent read for this turn, in order, once each. */
+  tools: string[];
+  streaming: boolean;
+  error?: string;
+};
+
+type MessageLike = { role: string };
+type JainaMessageLike = MessageLike & { parts: ReadonlyArray<unknown>; metadata?: unknown };
+type OrganicMessageLike = MessageLike & {
+  content: string;
+  toolCalls?: ReadonlyArray<{ toolName: string }>;
+  error?: string;
+  id: string;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const isSilent = (message: JainaMessageLike) =>
+  isRecord(message.metadata) && message.metadata.silent === true;
+
+/** The messages after the k-th user message and before the next one. */
+function answerSlice<T extends MessageLike>(
+  messages: readonly T[],
+  index: number,
+  skip: (m: T) => boolean,
+): T[] | null {
+  let seen = -1;
+  let start = -1;
+  for (let i = 0; i < messages.length; i += 1) {
+    const message = messages[i];
+    if (!message || message.role !== 'user' || skip(message)) continue;
+    seen += 1;
+    if (seen === index) {
+      start = i + 1;
+      break;
+    }
+  }
+  if (start < 0) return null;
+  const out: T[] = [];
+  for (let i = start; i < messages.length; i += 1) {
+    const message = messages[i];
+    if (!message) continue;
+    if (message.role === 'user' && !skip(message)) break;
+    if (message.role === 'assistant') out.push(message);
+  }
+  return out;
+}
+
+const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
+
+function jainaPartText(part: unknown): string {
+  return isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? part.text : '';
+}
+
+function jainaPartTool(part: unknown): string {
+  if (!isRecord(part) || typeof part.type !== 'string') return '';
+  if (part.type === 'dynamic-tool') return typeof part.toolName === 'string' ? part.toolName : '';
+  return part.type.startsWith('tool-') ? part.type.slice('tool-'.length) : '';
+}
+
+/** Jaina's answer to the `index`-th turn sent to it, or null before its user message lands. */
+export function jainaAnswer(
+  messages: readonly JainaMessageLike[],
+  index: number,
+  live: { busy: boolean; isLastTurn: boolean; error?: string },
+): TurnAnswer | null {
+  const slice = answerSlice(messages, index, isSilent);
+  if (!slice) return null;
+  const parts = slice.flatMap((message) => [...message.parts]);
+  return {
+    text: parts.map(jainaPartText).join('').trim(),
+    tools: unique(parts.map(jainaPartTool)),
+    streaming: live.busy && live.isLastTurn,
+    ...(live.isLastTurn && live.error ? { error: live.error } : {}),
+  };
+}
+
+/** The Organic agent's answer to the `index`-th turn sent to it. */
+export function organicAnswer(
+  messages: readonly OrganicMessageLike[],
+  index: number,
+  streamingMessageId: string | null,
+): TurnAnswer | null {
+  const slice = answerSlice(messages, index, () => false);
+  if (!slice) return null;
+  const error = slice.find((message) => message.error)?.error;
+  return {
+    text: slice
+      .map((message) => message.content)
+      .join('\n\n')
+      .trim(),
+    tools: unique(
+      slice.flatMap((message) => (message.toolCalls ?? []).map((call) => call.toolName)),
+    ),
+    streaming: slice.some((message) => message.id === streamingMessageId),
+    ...(error ? { error } : {}),
+  };
+}
+
+/** The agent the next follow-up continues with: the last turn that reached one. */
+export function lastAgentOf(lines: readonly ChatLine[]): LiveRoutedAgent | undefined {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (line?.kind === 'turn' && line.agent && line.status === 'sent') return line.agent;
+  }
+  return undefined;
+}
+
+/** How many turns an agent's transcript already holds — the index the next turn will answer at. */
+export function jainaTurnCount(messages: readonly JainaMessageLike[]): number {
+  return messages.filter((message) => message.role === 'user' && !isSilent(message)).length;
+}
+
+export function organicTurnCount(messages: readonly OrganicMessageLike[]): number {
+  return messages.filter((message) => message.role === 'user').length;
+}

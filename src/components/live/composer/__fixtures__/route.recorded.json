@@ -1,0 +1,1189 @@
+{
+  "brandId": "00000000-0000-4000-8000-200000000002",
+  "recordedAt": "2026-12-03T01:52:23.377Z",
+  "decisions": [
+    {
+      "text": "¿Qué campañas lideran en este KPI?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Campañas principales · campan",
+          "en": "A paid question → Jaina: Top campaigns · campan"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 2,
+            "evidence": "paid-top-campaigns"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "campan"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué conjuntos aguantan más presupuesto?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Margen para escalar (Meta) · conjunto, presupuest",
+          "en": "A paid question → Jaina: Headroom (Meta) · conjunto, presupuest"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 6,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "opt-meta-headroom"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "conjunto, presupuest"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué hace cada portafolio y qué tiene pendiente?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Portafolios · portafolio",
+          "en": "A paid question → Jaina: Portfolios · portafolio"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 4.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "paid-portfolio-lanes"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "portafolio"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué públicos guardados hay y a quién apuntan?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Públicos guardados",
+          "en": "A paid question → Jaina: Saved audiences"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "paid-saved-audiences"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Dónde cuesta menos mostrar los anuncios?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Ubicaciones más baratas · anunci",
+          "en": "A paid question → Jaina: Cheapest placements · anunci"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 4.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "paid-cheapest-placements"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "anunci"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué busca la gente antes de hacer clic?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Términos de búsqueda",
+          "en": "A paid question → Jaina: Search terms"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "paid-google-search-terms"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cuántos resultados y a qué costo?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Resultado · costo",
+          "en": "A paid question → Jaina: Result · costo"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 2,
+            "evidence": "opt-result"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "costo"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cuántas vistas tuvieron las historias?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Vistas de historias · historias",
+          "en": "A organic question → Organic agent: Story views · historias"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 4.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 3,
+            "evidence": "organic-stories-views-hero"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "historias"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué formato (reel, carrusel, imagen) se lleva el alcance?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Alcance por formato · reel, carrusel",
+          "en": "A organic question → Organic agent: Reach by format · reel, carrusel"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 6
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 3,
+            "evidence": "organic-format-mix"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 3,
+            "evidence": "reel, carrusel"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué publicaciones compartió más la gente?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Publicaciones más compartidas · publicacion",
+          "en": "A organic question → Organic agent: Most shared posts · publicacion"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 3.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 2,
+            "evidence": "organic-most-shared-posts"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "publicacion"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cuánta gente se salta nuestros reels al inicio?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Tasa de salto en reels · reel",
+          "en": "A organic question → Organic agent: Reels skip rate · reel"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 4.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 3,
+            "evidence": "organic-skip-rate-hero"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "reel"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué publicación ganó esta semana?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Publicación de la semana · publicacion",
+          "en": "A organic question → Organic agent: Post of the week · publicacion"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 3.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 2,
+            "evidence": "organic-post-of-week"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "publicacion"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué borradores no tienen día?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Borradores sin fecha · borrador",
+          "en": "A organic question → Organic agent: Unscheduled drafts · borrador"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 3.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 2,
+            "evidence": "planner-unscheduled"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "borrador"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué está en tendencia que le queda a la marca?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: Tendencias para nosotros · tendencia",
+          "en": "A organic question → Organic agent: Trends for us · tendencia"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 3.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 2,
+            "evidence": "brand-trends"
+          },
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "tendencia"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cómo va la campaña Campaign I?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.83,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: campan · Mezcla de campañas (Google)",
+          "en": "A paid question → Jaina: campan · Campaign mix (Google)"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 2,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "campan"
+          },
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 0.5,
+            "evidence": "opt-google-mix"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cuánto gastamos en Campaign A y a qué costo por resultado?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: gastamos, costo · Resultado",
+          "en": "A paid question → Jaina: gastamos, costo · Result"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "gastamos, costo"
+          },
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 2,
+            "evidence": "opt-result"
+          }
+        ]
+      }
+    },
+    {
+      "text": "Which ad sets in Campaign J bring the cheapest leads?",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: Qué compra cada campaña · leads",
+          "en": "A paid question → Jaina: What each campaign buys · leads"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 2,
+            "evidence": "paid-campaign-results-mix"
+          },
+          {
+            "kind": "word",
+            "agent": "jaina",
+            "weight": 1.5,
+            "evidence": "leads"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cómo le fue al post “Post 1”?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.92,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: post · Detalle de publicación",
+          "en": "A organic question → Organic agent: post · Post deep-dive"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 2.5
+        },
+        "signals": [
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "post"
+          },
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 1,
+            "evidence": "organic-post-detail"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Cuántos comentarios tuvo “Post 2”?",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.75,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: comentari",
+          "en": "A organic question → Organic agent: comentari"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 1.5
+        },
+        "signals": [
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "comentari"
+          }
+        ]
+      }
+    },
+    {
+      "text": "Haz un reel parecido a “No siempre tendrás las mismas ganas, pero hacer…”",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.75,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: reel",
+          "en": "A organic question → Organic agent: reel"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 1.5
+        },
+        "signals": [
+          {
+            "kind": "word",
+            "agent": "organic",
+            "weight": 1.5,
+            "evidence": "reel"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Y la semana pasada?",
+      "lastAgent": "jaina",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.5,
+        "why": {
+          "es": "Sigue la conversación con Jaina: la pregunta no dice si es pauta u orgánico.",
+          "en": "Continues the conversation with Jaina: the question does not say paid or organic."
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0.5,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "follow_up",
+            "agent": "jaina",
+            "weight": 0.5,
+            "evidence": "jaina"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Por qué bajó?",
+      "lastAgent": "jaina",
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.5,
+        "why": {
+          "es": "Sigue la conversación con Jaina: la pregunta no dice si es pauta u orgánico.",
+          "en": "Continues the conversation with Jaina: the question does not say paid or organic."
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0.5,
+          "organic": 0.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "organic",
+            "weight": 0.5,
+            "evidence": "organic-period-compare"
+          },
+          {
+            "kind": "follow_up",
+            "agent": "jaina",
+            "weight": 0.5,
+            "evidence": "jaina"
+          }
+        ]
+      }
+    },
+    {
+      "text": "Compáralo con el mes anterior",
+      "lastAgent": "organic",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.5,
+        "why": {
+          "es": "Sigue la conversación con Agente orgánico: la pregunta no dice si es pauta u orgánico.",
+          "en": "Continues the conversation with Organic agent: the question does not say paid or organic."
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 0
+        },
+        "signals": []
+      }
+    },
+    {
+      "text": "¿Y eso en qué días pasó?",
+      "lastAgent": "organic",
+      "response": {
+        "agent": "organic",
+        "confidence": 0.5,
+        "why": {
+          "es": "Sigue la conversación con Agente orgánico: la pregunta no dice si es pauta u orgánico.",
+          "en": "Continues the conversation with Organic agent: the question does not say paid or organic."
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0.5,
+          "organic": 0.5
+        },
+        "signals": [
+          {
+            "kind": "catalog",
+            "agent": "jaina",
+            "weight": 0.5,
+            "evidence": "paid-timeline"
+          },
+          {
+            "kind": "follow_up",
+            "agent": "organic",
+            "weight": 0.5,
+            "evidence": "organic"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Por qué esta va arriba?",
+      "selection": {
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "moduleId": "bench-paid-top-campaigns",
+        "type": "paid-top-campaigns",
+        "title": "Campañas principales",
+        "params": {},
+        "elements": [
+          {
+            "kind": "row",
+            "label": "Campaign I"
+          }
+        ],
+        "surface": "web"
+      },
+      "response": {
+        "agent": "jaina",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de pauta → Jaina: paid-top-campaigns",
+          "en": "A paid question → Jaina: paid-top-campaigns"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 3,
+          "organic": 0
+        },
+        "signals": [
+          {
+            "kind": "selection",
+            "agent": "jaina",
+            "weight": 3,
+            "evidence": "paid-top-campaigns"
+          }
+        ]
+      }
+    },
+    {
+      "text": "¿Qué tiene de especial?",
+      "selection": {
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "moduleId": "bench-organic-top-posts",
+        "type": "organic-top-posts",
+        "title": "Mejores publicaciones",
+        "params": {},
+        "elements": [
+          {
+            "kind": "row",
+            "label": "Post 1"
+          }
+        ],
+        "surface": "web"
+      },
+      "response": {
+        "agent": "organic",
+        "confidence": 0.99,
+        "why": {
+          "es": "Pregunta de orgánico → Agente orgánico: organic-top-posts",
+          "en": "A organic question → Organic agent: organic-top-posts"
+        },
+        "chips": [
+          {
+            "agent": "jaina",
+            "label": {
+              "es": "Pauta · Jaina",
+              "en": "Paid · Jaina"
+            }
+          },
+          {
+            "agent": "organic",
+            "label": {
+              "es": "Orgánico · Agente orgánico",
+              "en": "Organic · Organic agent"
+            }
+          }
+        ],
+        "scores": {
+          "jaina": 0,
+          "organic": 3
+        },
+        "signals": [
+          {
+            "kind": "selection",
+            "agent": "organic",
+            "weight": 3,
+            "evidence": "organic-top-posts"
+          }
+        ]
+      }
+    }
+  ],
+  "ask": {
+    "agent": "ask",
+    "confidence": 0,
+    "why": {
+      "es": "¿Es sobre pauta o sobre orgánico? Elige quién responde.",
+      "en": "Is this about paid or organic? Pick who answers."
+    },
+    "chips": [
+      {
+        "agent": "jaina",
+        "label": {
+          "es": "Pauta · Jaina",
+          "en": "Paid · Jaina"
+        }
+      },
+      {
+        "agent": "organic",
+        "label": {
+          "es": "Orgánico · Agente orgánico",
+          "en": "Organic · Organic agent"
+        }
+      }
+    ],
+    "scores": {
+      "jaina": 0.5,
+      "organic": 0
+    },
+    "signals": [
+      {
+        "kind": "catalog",
+        "agent": "jaina",
+        "weight": 0.5,
+        "evidence": "home-pacing"
+      }
+    ]
+  }
+}

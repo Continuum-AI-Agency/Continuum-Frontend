@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
+import { useHasLive } from './LiveNavProvider';
 import { navigationMessageKeys } from './messageKeys';
 import {
   APP_NAVIGATION,
@@ -9,10 +10,12 @@ import {
   APP_NAVIGATION_GROUPS,
   type AppNavigationItem,
   getContextualSuggestions,
+  withLanding,
 } from './routes';
 
 export function useNavigation() {
   const t = useTranslations('navigation');
+  const hasLive = useHasLive();
   const label = useCallback(
     (source: string): string => {
       const key = Object.hasOwn(navigationMessageKeys, source)
@@ -33,16 +36,17 @@ export function useNavigation() {
         badge: value.badge ? { ...value.badge, label: label(value.badge.label) } : undefined,
       };
     }
-    const items = APP_NAVIGATION.map(item);
+    const items = withLanding(APP_NAVIGATION, hasLive).map(item);
     const footer = APP_NAVIGATION_FOOTER.map(item);
     const all = [...items, ...footer, ...items.flatMap((entry) => entry.items ?? [])];
     return {
+      hasLive,
       items,
       footer,
       groups: APP_NAVIGATION_GROUPS.map((group) => ({
         ...group,
         label: group.label ? label(group.label) : null,
-        items: group.items.map(item),
+        items: withLanding(group.items, hasLive).map(item),
       })),
       getSuggestions: (pathname: string) =>
         getContextualSuggestions(pathname).map((entry) => ({
@@ -52,5 +56,5 @@ export function useNavigation() {
       labelForHref: (href: string, fallback: string) =>
         all.find((entry) => entry.href === href)?.label ?? fallback,
     };
-  }, [label]);
+  }, [label, hasLive]);
 }

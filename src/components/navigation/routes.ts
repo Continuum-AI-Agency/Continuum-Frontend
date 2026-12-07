@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   MessageSquare,
   Plug,
+  Radio,
   Settings,
   ShieldCheck,
   Sprout,
@@ -125,6 +126,10 @@ const SCALE_ITEMS: AppNavigationItem[] = [
 export const APP_HEADER_MODULE_SLOT_ID = 'app-header-module-slot';
 
 const HOME: AppNavigationItem = { label: 'Home', href: '/dashboard', icon: Home };
+// The same /dashboard, named for what it renders: a brand in the Live beta lands on Live there,
+// every other brand on the classic Home. The Backend's allowlist decides which; the post-auth layout
+// reads its answer and the nav swaps this entry in only when it says Live is on (`withLanding`).
+const LIVE: AppNavigationItem = { label: 'Live', href: '/dashboard', icon: Radio };
 const CANVAS: AppNavigationItem = {
   label: 'Canvas',
   href: '/ai-studio',
@@ -236,6 +241,14 @@ export const APP_NAVIGATION_FOOTER: AppNavigationItem[] = [
   },
 ];
 
+/** `items` with the landing entry named Live when the active brand has Live, untouched otherwise. */
+export function withLanding(
+  items: readonly AppNavigationItem[],
+  hasLive: boolean,
+): AppNavigationItem[] {
+  return items.map((item) => (hasLive && item === HOME ? LIVE : item));
+}
+
 type SearchParamsLike = { get(key: string): string | null };
 
 /**
@@ -243,9 +256,10 @@ type SearchParamsLike = { get(key: string): string | null };
  * parent of it, the same prefix rule `isRouteActive` applies (Home only on itself). Null when no
  * area owns the path. Matching exactly sent every sub-route of a module — /scale/approvals,
  * /scale/campaign-canvas — to the "Home" fallback (PP-DT-C-header-pill-says-home-on-scale-subroutes).
+ * `hasLive` names /dashboard Live for a brand in the Live beta.
  */
-export function headerRouteFor(pathname: string): AppNavigationItem | null {
-  const areas = [...APP_NAVIGATION, ...APP_NAVIGATION_FOOTER];
+export function headerRouteFor(pathname: string, hasLive = false): AppNavigationItem | null {
+  const areas = withLanding([...APP_NAVIGATION, ...APP_NAVIGATION_FOOTER], hasLive);
   const noParams = { get: () => null };
   return (
     areas.find((area) => isRouteActive(pathname, noParams, area)) ??

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { Home, Radio } from 'lucide-react';
 
 import {
   APP_NAVIGATION,
@@ -7,6 +8,7 @@ import {
   getContextualSuggestions,
   headerRouteFor,
   isRouteActive,
+  withLanding,
 } from './routes';
 
 function params(query = ''): URLSearchParams {
@@ -178,6 +180,36 @@ describe('navigation structure', () => {
 
   it('carries no Beta badge anywhere', () => {
     expect(APP_NAVIGATION.every((i) => i.badge?.label !== 'Beta')).toBe(true);
+  });
+});
+
+// /dashboard renders Live only for a brand the Backend has in the Live beta; every other brand gets
+// the classic Home there. The entry names what the brand will actually land on.
+describe('the landing entry', () => {
+  it('stays Home with its house for a brand without Live', () => {
+    const [landing] = withLanding(APP_NAVIGATION, false);
+    expect(landing).toMatchObject({ label: 'Home', href: '/dashboard', icon: Home });
+    expect(withLanding(APP_NAVIGATION_GROUPS[0].items, false).map((i) => i.label)).toEqual([
+      'Home',
+      'Automations',
+    ]);
+  });
+
+  it('becomes Live with the radio for a brand in the Live beta, same destination', () => {
+    const [landing] = withLanding(APP_NAVIGATION, true);
+    expect(landing).toMatchObject({ label: 'Live', href: '/dashboard', icon: Radio });
+    expect(withLanding(APP_NAVIGATION_GROUPS[0].items, true).map((i) => i.label)).toEqual([
+      'Live',
+      'Automations',
+    ]);
+    // Only the landing entry changes.
+    expect(withLanding(APP_NAVIGATION, true).slice(1)).toEqual(APP_NAVIGATION.slice(1));
+  });
+
+  it('lets the header name /dashboard for what the brand lands on', () => {
+    expect(headerRouteFor('/dashboard', true)).toMatchObject({ label: 'Live', icon: Radio });
+    expect(headerRouteFor('/dashboard', false)).toMatchObject({ label: 'Home', icon: Home });
+    expect(headerRouteFor('/scale/approvals', true)?.label).toBe('Performance +');
   });
 });
 

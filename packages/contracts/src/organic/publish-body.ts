@@ -45,6 +45,12 @@ export const publishOptionsSchema = z
       ])
       .optional(),
     aiGenerated: z.boolean().optional(),
+    /**
+     * TikTok's commercial-content disclosure ("Your brand", shown as "Promotional content").
+     * Unset means automatic: on when the caption carries a price or a phone number
+     * (`captionLooksPromotional`). An explicit true or false is the user's choice and wins.
+     */
+    promotional: z.boolean().optional(),
     /** Instagram reels: false keeps the reel off the main profile grid and feed. Defaults to true. */
     shareToFeed: z.boolean().optional(),
     /**

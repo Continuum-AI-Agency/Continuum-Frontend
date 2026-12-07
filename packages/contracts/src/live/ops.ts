@@ -1,0 +1,150 @@
+// Continuum Live — the ops that change a canvas (A2UI-shaped).
+//
+//   place   ≈ createSurface/updateComponents — add a module, or replace one with the same id
+//   update  ≈ updateDataModel — patch a module in place (envelope, title, reason, size, zone)
+//   remove  ≈ deleteSurface — the module leaves the canvas (state `removed`)
+//   pin / lock — hold a module where it is / freeze its envelope
+//   refresh — re-run the module's spec and replace its envelope in place
+//
+// Two shapes:
+//   liveOpEnvelopeSchema — what the Backend service and the HTTP route accept (nested, typed).
+//   liveToolOpInputSchema — what an LLM tool takes: one flat object, no unions, string params, so
+//     Gemini and the MCP can carry it. `liveOpFromToolInput` lifts it into a LiveOp.
+
+import { z } from 'zod';
+import { liveSizeSchema } from './catalog';
+import { liveEnvelopeSchema } from './envelope';
+import {
+  liveModuleSpecSchema,
+  liveModuleStateSchema,
+  liveOriginSchema,
+  liveParamsSchema,
+  liveSessionRefSchema,
+  liveZoneSchema,
+} from './module';
+
+export const liveOpKindSchema = z.enum(['place', 'update', 'remove', 'pin', 'lock', 'refresh']);
+export type LiveOpKind = z.infer<typeof liveOpKindSchema>;
+
+/** A module to place. The Backend fills archetype from the catalog, and id/zone/turn/seq. */
+export const liveModuleDraftSchema = z.object({
+  /** Stable id: placing with an existing id transforms that module in place. */
+  id: z.string().uuid().optional(),
+  type: z.string().min(1),
+  title: z.string().min(1).optional(),
+  reason: z.string().optional(),
+  params: liveParamsSchema.optional(),
+  spec: liveModuleSpecSchema.optional(),
+  /** When the producer already holds the read (a tool just ran), the envelope it produced. */
+  envelope: liveEnvelopeSchema.optional(),
+  zone: liveZoneSchema.optional(),
+  size: liveSizeSchema.optional(),
+  pinned: z.boolean().optional(),
+  locked: z.boolean().optional(),
+});
+export type LiveModuleDraft = z.infer<typeof liveModuleDraftSchema>;
+
+export const liveModulePatchSchema = z.object({
+  title: z.string().min(1).optional(),
+  reason: z.string().optional(),
+  params: liveParamsSchema.optional(),
+  spec: liveModuleSpecSchema.optional(),
+  envelope: liveEnvelopeSchema.optional(),
+  zone: liveZoneSchema.optional(),
+  size: liveSizeSchema.optional(),
+  pinned: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  state: liveModuleStateSchema.optional(),
+});
+export type LiveModulePatch = z.infer<typeof liveModulePatchSchema>;
+
+export const liveOpSchema = z.object({
+  op: liveOpKindSchema,
+  /** Required for every op but `place`. */
+  moduleId: z.string().uuid().optional(),
+  /** Required for `place`. */
+  module: liveModuleDraftSchema.optional(),
+  /** For `update`; for `pin`/`lock` the Backend reads `patch.pinned` / `patch.locked` (default true). */
+  patch: liveModulePatchSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (value.op === 'place' && !value.module) {
+    ctx.addIssue({ code: 'custom', message: 'place needs module', path: ['module'] });
+  }
+  if (value.op !== 'place' && !value.moduleId) {
+    ctx.addIssue({ code: 'custom', message: `${value.op} needs moduleId`, path: ['moduleId'] });
+  }
+});
+export type LiveOp = z.infer<typeof liveOpSchema>;
+
+export const LIVE_OP_VERSION = '1' as const;
+
+export const liveOpEnvelopeSchema = z.object({
+  version: z.literal(LIVE_OP_VERSION),
+  brandId: z.string().uuid(),
+  /** Omitted = the brand's Now canvas. */
+  canvasId: z.string().uuid().optional(),
+  ops: z.array(liveOpSchema).min(1).max(20),
+  origin: liveOriginSchema,
+  sessionRef: liveSessionRefSchema.optional(),
+});
+export type LiveOpEnvelope = z.infer<typeof liveOpEnvelopeSchema>;
+
+/**
+ * The flat, union-free input an LLM tool takes to change the canvas. One op per call; `params`
+ * values are strings. Safe as a Gemini function declaration and as an MCP input schema.
+ */
+export const liveToolOpInputSchema = z.object({
+  op: liveOpKindSchema,
+  /** Required for every op but `place`. */
+  moduleId: z.string().optional(),
+  /** Catalog type, required for `place`. */
+  type: z.string().optional(),
+  title: z.string().optional(),
+  /** Why the module belongs on the canvas, citing the figure or the turn. */
+  reason: z.string().optional(),
+  params: z.record(z.string(), z.string()).optional(),
+  size: liveSizeSchema.optional(),
+  /** For `pin` / `lock`: false un-pins / un-locks. Defaults to true. */
+  value: z.boolean().optional(),
+});
+export type LiveToolOpInput = z.infer<typeof liveToolOpInputSchema>;
+
+/** Lifts a flat tool input into a typed op, or says what is missing. */
+export function liveOpFromToolInput(
+  input: LiveToolOpInput,
+): { ok: true; op: LiveOp } | { ok: false; error: string } {
+  const flag = input.value ?? true;
+  switch (input.op) {
+    case 'place': {
+      if (!input.type) return { ok: false, error: 'place needs type' };
+      const module: LiveModuleDraft = { type: input.type };
+      if (input.moduleId) module.id = input.moduleId;
+      if (input.title) module.title = input.title;
+      if (input.reason) module.reason = input.reason;
+      if (input.params) module.params = input.params;
+      if (input.size) module.size = input.size;
+      const parsed = liveOpSchema.safeParse({ op: 'place', module });
+      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+    }
+    case 'update': {
+      const patch: LiveModulePatch = {};
+      if (input.title) patch.title = input.title;
+      if (input.reason) patch.reason = input.reason;
+      if (input.params) patch.params = input.params;
+      if (input.size) patch.size = input.size;
+      const parsed = liveOpSchema.safeParse({ op: 'update', moduleId: input.moduleId, patch });
+      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+    }
+    case 'pin':
+    case 'lock': {
+      const patch: LiveModulePatch = input.op === 'pin' ? { pinned: flag } : { locked: flag };
+      const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId, patch });
+      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+    }
+    case 'remove':
+    case 'refresh': {
+      const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId });
+      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+    }
+  }
+}

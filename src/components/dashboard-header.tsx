@@ -42,13 +42,13 @@ const NotificationsBell = dynamic(
 );
 
 function DashboardHeaderInner({ changelogEntries }: { changelogEntries: ChangelogEntry[] }) {
-  const { labelForHref } = useNavigation();
+  const { labelForHref, hasLive } = useNavigation();
   useDashboardWelcomeToast();
   useInviteToast();
   const pathname = usePathname();
 
   // The area that owns this path, sub-routes included (/scale/approvals is Performance +).
-  const currentRoute = headerRouteFor(pathname);
+  const currentRoute = headerRouteFor(pathname, hasLive);
 
   const breadcrumbLabel = currentRoute
     ? labelForHref(currentRoute.href, currentRoute.label)

@@ -1,0 +1,995 @@
+{
+  "brandId": "00000000-0000-4000-8000-200000000001",
+  "module": {
+    "id": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+    "brandId": "00000000-0000-4000-8000-200000000001",
+    "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+    "type": "paid-cost-per-result",
+    "archetype": "metric_hero",
+    "title": "Costo por resultado",
+    "reason": "¿Cuánto nos cuesta cada resultado?",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "optimizer_get_account_platform_metrics",
+      "args": {}
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "figure": {
+          "label": "Cost per conversation",
+          "value": 40.03272300469484,
+          "unit": "currency",
+          "currency": "MXN",
+          "delta": {
+            "value": 15,
+            "kind": "percent",
+            "direction": "up",
+            "good": false,
+            "versus": "vs 2026-11-18 → 2026-11-24"
+          },
+          "asOf": "2026-12-01"
+        },
+        "context": "639 conversations on 25580.91 MXN spend, last 7 days."
+      },
+      "asOf": "2026-12-03T00:58:20.236725Z",
+      "source": {
+        "surface": "rpc",
+        "endpoint": "optimizer_get_account_platform_metrics"
+      }
+    },
+    "zone": "rail",
+    "size": "S",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-03T00:58:24.592Z",
+    "updatedAt": "2026-12-03T00:58:24.592Z",
+    "seq": 15
+  },
+  "recipe": {
+    "moduleId": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+    "brandId": "00000000-0000-4000-8000-200000000001",
+    "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+    "statement": {
+      "type": "paid-cost-per-result",
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "title": "Costo por resultado",
+      "reason": "¿Cuánto nos cuesta cada resultado?"
+    },
+    "question": {
+      "es": "¿Cuánto nos cuesta cada resultado? (últimos 7 días)",
+      "en": "What does each result cost us? (last 7 days)"
+    },
+    "ingredients": [
+      {
+        "kind": "metric",
+        "label": {
+          "es": "Métrica",
+          "en": "Metric"
+        },
+        "current": {
+          "value": "paid-cost-per-result",
+          "label": {
+            "es": "Costo por resultado",
+            "en": "Cost per result"
+          },
+          "type": "paid-cost-per-result",
+          "params": {}
+        },
+        "alternatives": [
+          {
+            "value": "paid-result-hero",
+            "label": {
+              "es": "Resultados",
+              "en": "Results"
+            },
+            "type": "paid-result-hero",
+            "params": {}
+          }
+        ]
+      },
+      {
+        "kind": "range",
+        "label": {
+          "es": "Rango",
+          "en": "Range"
+        },
+        "param": "window",
+        "current": {
+          "value": "d7",
+          "label": {
+            "es": "últimos 7 días",
+            "en": "last 7 days"
+          },
+          "type": "paid-cost-per-result",
+          "params": {}
+        },
+        "alternatives": [
+          {
+            "value": "d3",
+            "label": {
+              "es": "últimos 3 días",
+              "en": "last 3 days"
+            },
+            "type": "paid-cost-per-result",
+            "params": {
+              "window": "d3"
+            }
+          },
+          {
+            "value": "d14",
+            "label": {
+              "es": "últimos 14 días",
+              "en": "last 14 days"
+            },
+            "type": "paid-cost-per-result",
+            "params": {
+              "window": "d14"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "comparison",
+        "label": {
+          "es": "Comparación",
+          "en": "Comparison"
+        },
+        "current": {
+          "value": "none",
+          "label": {
+            "es": "sin comparación",
+            "en": "no comparison"
+          },
+          "type": "paid-cost-per-result",
+          "params": {}
+        },
+        "alternatives": [
+          {
+            "value": "paid-platform-comparison",
+            "label": {
+              "es": "plataforma contra plataforma",
+              "en": "platform vs platform"
+            },
+            "type": "paid-platform-comparison",
+            "params": {}
+          },
+          {
+            "value": "paid-period-compare",
+            "label": {
+              "es": "este periodo contra el anterior",
+              "en": "this period vs last"
+            },
+            "type": "paid-period-compare",
+            "params": {}
+          }
+        ]
+      }
+    ],
+    "editable": true,
+    "canUndo": false
+  },
+  "change": {
+    "module": {
+      "id": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+      "type": "paid-result-hero",
+      "archetype": "metric_hero",
+      "title": "Resultados",
+      "reason": "Cambié métrica a Resultados. Ahora: ¿Cuántos resultados reales tuvo la cuenta? (últimos 7 días)",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "figure": {
+            "label": "Conversations",
+            "value": 639,
+            "unit": "count",
+            "delta": {
+              "value": -8.3,
+              "kind": "percent",
+              "direction": "down",
+              "good": false,
+              "versus": "vs 2026-11-18 → 2026-11-24"
+            },
+            "asOf": "2026-12-01"
+          },
+          "context": "Last 7 days across Meta, 2026-11-25 → 2026-12-01. Cost per conversations: 40.03 MXN.",
+          "badge": {
+            "label": "Conversations",
+            "tone": "info"
+          }
+        },
+        "asOf": "2026-12-03T00:58:20.236725Z",
+        "source": {
+          "surface": "rpc",
+          "endpoint": "optimizer_get_account_platform_metrics"
+        }
+      },
+      "zone": "rail",
+      "size": "S",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T00:58:24.592Z",
+      "updatedAt": "2026-12-03T00:58:33.639Z",
+      "seq": 17
+    },
+    "recipe": {
+      "moduleId": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+      "statement": {
+        "type": "paid-result-hero",
+        "params": {},
+        "spec": {
+          "tool": "optimizer_get_account_platform_metrics",
+          "args": {}
+        },
+        "title": "Resultados",
+        "reason": "Cambié métrica a Resultados. Ahora: ¿Cuántos resultados reales tuvo la cuenta? (últimos 7 días)"
+      },
+      "question": {
+        "es": "¿Cuántos resultados reales tuvo la cuenta? (últimos 7 días)",
+        "en": "How many real results did the account get? (last 7 days)"
+      },
+      "ingredients": [
+        {
+          "kind": "metric",
+          "label": {
+            "es": "Métrica",
+            "en": "Metric"
+          },
+          "current": {
+            "value": "paid-result-hero",
+            "label": {
+              "es": "Resultados",
+              "en": "Results"
+            },
+            "type": "paid-result-hero",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "paid-cost-per-result",
+              "label": {
+                "es": "Costo por resultado",
+                "en": "Cost per result"
+              },
+              "type": "paid-cost-per-result",
+              "params": {}
+            }
+          ]
+        },
+        {
+          "kind": "range",
+          "label": {
+            "es": "Rango",
+            "en": "Range"
+          },
+          "param": "window",
+          "current": {
+            "value": "d7",
+            "label": {
+              "es": "últimos 7 días",
+              "en": "last 7 days"
+            },
+            "type": "paid-result-hero",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "d3",
+              "label": {
+                "es": "últimos 3 días",
+                "en": "last 3 days"
+              },
+              "type": "paid-result-hero",
+              "params": {
+                "window": "d3"
+              }
+            },
+            {
+              "value": "d14",
+              "label": {
+                "es": "últimos 14 días",
+                "en": "last 14 days"
+              },
+              "type": "paid-result-hero",
+              "params": {
+                "window": "d14"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "label": {
+            "es": "Comparación",
+            "en": "Comparison"
+          },
+          "current": {
+            "value": "none",
+            "label": {
+              "es": "sin comparación",
+              "en": "no comparison"
+            },
+            "type": "paid-result-hero",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "paid-platform-comparison",
+              "label": {
+                "es": "plataforma contra plataforma",
+                "en": "platform vs platform"
+              },
+              "type": "paid-platform-comparison",
+              "params": {}
+            },
+            {
+              "value": "paid-period-compare",
+              "label": {
+                "es": "este periodo contra el anterior",
+                "en": "this period vs last"
+              },
+              "type": "paid-period-compare",
+              "params": {}
+            }
+          ]
+        }
+      ],
+      "editable": true,
+      "canUndo": true
+    },
+    "previous": {
+      "type": "paid-cost-per-result",
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "title": "Costo por resultado",
+      "reason": "¿Cuánto nos cuesta cada resultado?"
+    },
+    "changed": {
+      "es": "Cambió métrica",
+      "en": "Changed metric"
+    },
+    "chatNote": {
+      "es": "Cambié métrica a Resultados. Ahora: ¿Cuántos resultados reales tuvo la cuenta? (últimos 7 días)",
+      "en": "Changed metric to Results. Now: How many real results did the account get? (last 7 days)"
+    },
+    "historyEntryId": "99437829-a496-4dad-a160-999b72bde711"
+  },
+  "undo": {
+    "module": {
+      "id": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+      "type": "paid-cost-per-result",
+      "archetype": "metric_hero",
+      "title": "Costo por resultado",
+      "reason": "¿Cuánto nos cuesta cada resultado?",
+      "origin": "user",
+      "sessionRef": null,
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "envelope": {
+        "status": "ready",
+        "data": {
+          "figure": {
+            "label": "Cost per conversation",
+            "value": 40.03272300469484,
+            "unit": "currency",
+            "currency": "MXN",
+            "delta": {
+              "value": 15,
+              "kind": "percent",
+              "direction": "up",
+              "good": false,
+              "versus": "vs 2026-11-18 → 2026-11-24"
+            },
+            "asOf": "2026-12-01"
+          },
+          "context": "639 conversations on 25580.91 MXN spend, last 7 days."
+        },
+        "asOf": "2026-12-03T00:58:20.236725Z",
+        "source": {
+          "surface": "rpc",
+          "endpoint": "optimizer_get_account_platform_metrics"
+        }
+      },
+      "zone": "rail",
+      "size": "S",
+      "pinned": false,
+      "locked": false,
+      "state": "active",
+      "turn": 0,
+      "createdAt": "2026-12-03T00:58:24.592Z",
+      "updatedAt": "2026-12-03T00:58:34.247Z",
+      "seq": 20
+    },
+    "recipe": {
+      "moduleId": "671ec074-0b92-5b92-8ee0-575a141bbee1",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "canvasId": "e8a637c8-ade2-4b41-9336-e2293dc34f0d",
+      "statement": {
+        "type": "paid-cost-per-result",
+        "params": {},
+        "spec": {
+          "tool": "optimizer_get_account_platform_metrics",
+          "args": {}
+        },
+        "title": "Costo por resultado",
+        "reason": "¿Cuánto nos cuesta cada resultado?"
+      },
+      "question": {
+        "es": "¿Cuánto nos cuesta cada resultado? (últimos 7 días)",
+        "en": "What does each result cost us? (last 7 days)"
+      },
+      "ingredients": [
+        {
+          "kind": "metric",
+          "label": {
+            "es": "Métrica",
+            "en": "Metric"
+          },
+          "current": {
+            "value": "paid-cost-per-result",
+            "label": {
+              "es": "Costo por resultado",
+              "en": "Cost per result"
+            },
+            "type": "paid-cost-per-result",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "paid-result-hero",
+              "label": {
+                "es": "Resultados",
+                "en": "Results"
+              },
+              "type": "paid-result-hero",
+              "params": {}
+            }
+          ]
+        },
+        {
+          "kind": "range",
+          "label": {
+            "es": "Rango",
+            "en": "Range"
+          },
+          "param": "window",
+          "current": {
+            "value": "d7",
+            "label": {
+              "es": "últimos 7 días",
+              "en": "last 7 days"
+            },
+            "type": "paid-cost-per-result",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "d3",
+              "label": {
+                "es": "últimos 3 días",
+                "en": "last 3 days"
+              },
+              "type": "paid-cost-per-result",
+              "params": {
+                "window": "d3"
+              }
+            },
+            {
+              "value": "d14",
+              "label": {
+                "es": "últimos 14 días",
+                "en": "last 14 days"
+              },
+              "type": "paid-cost-per-result",
+              "params": {
+                "window": "d14"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "label": {
+            "es": "Comparación",
+            "en": "Comparison"
+          },
+          "current": {
+            "value": "none",
+            "label": {
+              "es": "sin comparación",
+              "en": "no comparison"
+            },
+            "type": "paid-cost-per-result",
+            "params": {}
+          },
+          "alternatives": [
+            {
+              "value": "paid-platform-comparison",
+              "label": {
+                "es": "plataforma contra plataforma",
+                "en": "platform vs platform"
+              },
+              "type": "paid-platform-comparison",
+              "params": {}
+            },
+            {
+              "value": "paid-period-compare",
+              "label": {
+                "es": "este periodo contra el anterior",
+                "en": "this period vs last"
+              },
+              "type": "paid-period-compare",
+              "params": {}
+            }
+          ]
+        }
+      ],
+      "editable": true,
+      "canUndo": false
+    },
+    "previous": {
+      "type": "paid-result-hero",
+      "params": {},
+      "spec": {
+        "tool": "optimizer_get_account_platform_metrics",
+        "args": {}
+      },
+      "title": "Resultados",
+      "reason": "Cambié métrica a Resultados. Ahora: ¿Cuántos resultados reales tuvo la cuenta? (últimos 7 días)"
+    },
+    "changed": {
+      "es": "Deshice el cambio",
+      "en": "Undid the change"
+    },
+    "chatNote": {
+      "es": "Deshice el último cambio. De vuelta a: ¿Cuánto nos cuesta cada resultado? (últimos 7 días)",
+      "en": "Undid the last change. Back to: What does each result cost us? (last 7 days)"
+    },
+    "historyEntryId": "1afc4a3d-616c-4b4d-a571-f7fb10dbc3de"
+  },
+  "needsAgent": {
+    "needsAgent": true,
+    "text": "¿Por qué se cayó todo el martes?"
+  },
+  "template": {
+    "canvas": {
+      "id": "9b52545c-08ab-4c79-b33f-698e3e67ed3f",
+      "brandId": "00000000-0000-4000-8000-200000000003",
+      "name": "Plantilla Brand A",
+      "kind": "saved",
+      "locked": false,
+      "moduleIds": [
+        "aa8f4541-e7f9-5794-a0c5-945c6f01fc81",
+        "009e1633-b20f-503f-92fc-ec60ca00da0c",
+        "11777d62-6093-5f37-865a-86e16e1277bc"
+      ],
+      "turn": 0,
+      "createdBy": "00000000-0000-4000-8000-100000000001",
+      "createdAt": "2026-12-03T00:58:36.808Z",
+      "updatedAt": "2026-12-03T00:58:38.020Z"
+    },
+    "modules": [
+      {
+        "id": "aa8f4541-e7f9-5794-a0c5-945c6f01fc81",
+        "brandId": "00000000-0000-4000-8000-200000000003",
+        "canvasId": "9b52545c-08ab-4c79-b33f-698e3e67ed3f",
+        "type": "paid-cost-per-result",
+        "archetype": "metric_hero",
+        "title": "Costo por resultado",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Cuánto nos cuesta cada resultado?",
+        "origin": "user",
+        "sessionRef": null,
+        "params": {
+          "window": "d14"
+        },
+        "spec": {
+          "tool": "optimizer_get_account_platform_metrics",
+          "args": {
+            "window": "d14"
+          },
+          "range": "d14"
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "figure": {
+              "label": "Cost per purchase",
+              "value": 221.05967433333333,
+              "unit": "currency",
+              "currency": "MXN",
+              "delta": {
+                "value": -77.6,
+                "kind": "percent",
+                "direction": "down",
+                "good": true,
+                "versus": "vs 2026-11-03 → 2026-11-16"
+              },
+              "asOf": "2026-11-30"
+            },
+            "context": "3 purchases on 663.18 MXN spend, last 14 days."
+          },
+          "asOf": "2026-12-03T00:58:36.960528Z",
+          "source": {
+            "surface": "rpc",
+            "endpoint": "optimizer_get_account_platform_metrics"
+          }
+        },
+        "zone": "focus",
+        "size": "S",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-03T00:58:38.020Z",
+        "updatedAt": "2026-12-03T00:58:38.020Z",
+        "seq": 26
+      },
+      {
+        "id": "009e1633-b20f-503f-92fc-ec60ca00da0c",
+        "brandId": "00000000-0000-4000-8000-200000000003",
+        "canvasId": "9b52545c-08ab-4c79-b33f-698e3e67ed3f",
+        "type": "paid-top-campaigns",
+        "archetype": "ranked_list",
+        "title": "Campañas principales",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Qué campañas lideran en este KPI?",
+        "origin": "user",
+        "sessionRef": null,
+        "params": {
+          "kpi": "cost_per_conversion",
+          "range": "last_7d",
+          "locale": "es"
+        },
+        "spec": {
+          "tool": "analytics_query",
+          "action": "top_campaigns",
+          "args": {
+            "kpi": "cost_per_conversion",
+            "range": "last_7d",
+            "locale": "es"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "missing",
+          "reason": "Para resolver: Brand B no tiene una cuenta de Meta Ads conectada.",
+          "reasonCode": "needs_input",
+          "fix": {
+            "label": "Conectar la cuenta",
+            "action": "/settings/integrations"
+          },
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "top_campaigns"
+          }
+        },
+        "zone": "rail",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-03T00:58:38.020Z",
+        "updatedAt": "2026-12-03T00:58:38.020Z",
+        "seq": 27
+      },
+      {
+        "id": "11777d62-6093-5f37-865a-86e16e1277bc",
+        "brandId": "00000000-0000-4000-8000-200000000003",
+        "canvasId": "9b52545c-08ab-4c79-b33f-698e3e67ed3f",
+        "type": "organic-reach-hero",
+        "archetype": "metric_hero",
+        "title": "Alcance",
+        "reason": "De la plantilla «Recipe bench template» de Brand A: ¿Cuánta gente nos vio y hacia dónde va?",
+        "origin": "user",
+        "sessionRef": null,
+        "params": {
+          "platform": "instagram",
+          "window": "last_30d"
+        },
+        "spec": {
+          "tool": "analytics_query",
+          "action": "account",
+          "args": {
+            "platform": "instagram",
+            "window": "last_30d"
+          },
+          "range": "last_30d"
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "figure": {
+              "label": "Reach",
+              "value": 4848,
+              "unit": "count",
+              "delta": {
+                "value": 39.4,
+                "kind": "percent",
+                "direction": "up",
+                "good": true,
+                "versus": "vs previous 30 days"
+              },
+              "asOf": "2026-12-02"
+            },
+            "context": "Instagram @brand_account · Last 30 days (2026-11-03 – 2026-12-02)",
+            "spark": [
+              {
+                "t": "2026-11-03",
+                "value": 0
+              },
+              {
+                "t": "2026-11-04",
+                "value": 0
+              },
+              {
+                "t": "2026-11-05",
+                "value": 0
+              },
+              {
+                "t": "2026-11-06",
+                "value": 0
+              },
+              {
+                "t": "2026-11-07",
+                "value": 0
+              },
+              {
+                "t": "2026-11-08",
+                "value": 0
+              },
+              {
+                "t": "2026-11-09",
+                "value": 0
+              },
+              {
+                "t": "2026-11-10",
+                "value": 0
+              },
+              {
+                "t": "2026-11-11",
+                "value": 0
+              },
+              {
+                "t": "2026-11-12",
+                "value": 0
+              },
+              {
+                "t": "2026-11-13",
+                "value": 0
+              },
+              {
+                "t": "2026-11-14",
+                "value": 0
+              },
+              {
+                "t": "2026-11-15",
+                "value": 0
+              },
+              {
+                "t": "2026-11-16",
+                "value": 0
+              },
+              {
+                "t": "2026-11-17",
+                "value": 0
+              },
+              {
+                "t": "2026-11-18",
+                "value": 0
+              },
+              {
+                "t": "2026-11-19",
+                "value": 0
+              },
+              {
+                "t": "2026-11-20",
+                "value": 0
+              },
+              {
+                "t": "2026-11-21",
+                "value": 0
+              },
+              {
+                "t": "2026-11-22",
+                "value": 0
+              },
+              {
+                "t": "2026-11-23",
+                "value": 0
+              },
+              {
+                "t": "2026-11-24",
+                "value": 0
+              },
+              {
+                "t": "2026-11-25",
+                "value": 0
+              },
+              {
+                "t": "2026-11-26",
+                "value": 3
+              },
+              {
+                "t": "2026-11-27",
+                "value": 8
+              },
+              {
+                "t": "2026-11-28",
+                "value": 5
+              },
+              {
+                "t": "2026-11-29",
+                "value": 27
+              },
+              {
+                "t": "2026-11-30",
+                "value": 24
+              },
+              {
+                "t": "2026-12-01",
+                "value": 10
+              },
+              {
+                "t": "2026-12-02",
+                "value": 7
+              }
+            ]
+          },
+          "asOf": "2026-12-03T00:54:11.349Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "account"
+          }
+        },
+        "zone": "rail",
+        "size": "S",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-03T00:58:38.020Z",
+        "updatedAt": "2026-12-03T00:58:38.020Z",
+        "seq": 28
+      }
+    ],
+    "mapping": [
+      {
+        "sourceModuleId": "3f9efd28-7b5e-5e7e-bf41-723af5f2f12b",
+        "moduleId": "aa8f4541-e7f9-5794-a0c5-945c6f01fc81",
+        "type": "paid-cost-per-result",
+        "status": "mapped",
+        "params": [
+          {
+            "param": "window",
+            "from": "d14",
+            "to": "d14",
+            "status": "kept",
+            "note": {
+              "es": "Igual",
+              "en": "Same"
+            }
+          }
+        ]
+      },
+      {
+        "sourceModuleId": "4ec2f5eb-f2ad-5b4f-9252-1e93541c1ca1",
+        "moduleId": "009e1633-b20f-503f-92fc-ec60ca00da0c",
+        "type": "paid-top-campaigns",
+        "status": "needs_input",
+        "params": [
+          {
+            "param": "adAccountId",
+            "from": "act_100000000000001",
+            "to": null,
+            "status": "unmappable",
+            "note": {
+              "es": "Brand B no tiene una cuenta de Meta Ads conectada",
+              "en": "Brand B has no Meta Ads account connected"
+            }
+          },
+          {
+            "param": "kpi",
+            "from": "cost_per_conversion",
+            "to": "cost_per_conversion",
+            "status": "kept",
+            "note": {
+              "es": "Igual",
+              "en": "Same"
+            }
+          },
+          {
+            "param": "range",
+            "from": "last_7d",
+            "to": "last_7d",
+            "status": "kept",
+            "note": {
+              "es": "Igual",
+              "en": "Same"
+            }
+          },
+          {
+            "param": "locale",
+            "from": "es",
+            "to": "es",
+            "status": "kept",
+            "note": {
+              "es": "Igual",
+              "en": "Same"
+            }
+          }
+        ]
+      },
+      {
+        "sourceModuleId": "82bf43e1-0a47-5125-814b-8051600f763a",
+        "moduleId": "11777d62-6093-5f37-865a-86e16e1277bc",
+        "type": "organic-reach-hero",
+        "status": "mapped",
+        "params": [
+          {
+            "param": "platform",
+            "from": "instagram",
+            "to": "instagram",
+            "status": "kept",
+            "note": {
+              "es": "Instagram",
+              "en": "Instagram"
+            }
+          },
+          {
+            "param": "window",
+            "from": "last_30d",
+            "to": "last_30d",
+            "status": "kept",
+            "note": {
+              "es": "Igual",
+              "en": "Same"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "targets": {
+    "targets": [
+      {
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "name": "Brand A"
+      },
+      {
+        "brandId": "00000000-0000-4000-8000-200000000003",
+        "name": "Brand B"
+      }
+    ]
+  }
+}

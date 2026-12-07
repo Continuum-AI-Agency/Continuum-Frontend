@@ -11,8 +11,9 @@ const localize = createIntlMiddleware(routing);
 
 export async function proxy(request: NextRequest) {
   const pathname = externalPathname(request.nextUrl.pathname);
-  // Share pages remain anonymous; adding locale routing must not introduce auth work.
-  if (pathname.startsWith('/share/')) {
+  // Share pages remain anonymous; adding locale routing must not introduce auth work. A Live
+  // snapshot link (/live-share/<token>) is the same kind of page: the token is its only credential.
+  if (pathname.startsWith('/share/') || pathname.startsWith('/live-share/')) {
     return isLocalizedPage(pathname) ? localize(request) : NextResponse.next();
   }
   let supabaseResponse = NextResponse.next({

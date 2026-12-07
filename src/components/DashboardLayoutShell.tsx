@@ -11,6 +11,7 @@ import { useRowResolve } from '@/components/ui/use-row-resolve';
 import { DashboardHeader } from './dashboard-header';
 import { AppSidebar } from './navigation/AppSidebar';
 import { CommandPaletteProvider } from './navigation/CommandPaletteProvider';
+import { LiveNavProvider } from './navigation/LiveNavProvider';
 import { ActiveBrandProvider } from './providers/ActiveBrandProvider';
 
 // Cache Components: `next/dynamic` with `ssr: false` throws BAILOUT_TO_CLIENT_SIDE_RENDERING
@@ -93,6 +94,8 @@ type DashboardLayoutShellProps = {
   lockedProducts: ProductCode[];
   /** The sidebar's plan + credits widget. Null while billing is not live. */
   billing: SidebarBillingView | null;
+  /** Whether the active brand has Live (the Backend's beta answer), unawaited: names /dashboard. */
+  liveAccess: Promise<boolean>;
 };
 
 export default function DashboardLayoutShell({
@@ -105,6 +108,7 @@ export default function DashboardLayoutShell({
   automationEnvironment,
   lockedProducts,
   billing,
+  liveAccess,
 }: DashboardLayoutShellProps) {
   // The inset holds every page, so watching it gives every skeleton swap the row resolve.
   const insetRef = useRef<HTMLDivElement>(null);
@@ -124,41 +128,43 @@ export default function DashboardLayoutShell({
         {/* Above the route tree but inside the tenant boundary: detached runs survive
             navigation without ever leaking across an active-brand change. */}
         <LockedProductsProvider products={lockedProducts}>
-          <AgentRunsProvider>
-            <ClientRenderProvider>
-              <CommandPaletteProvider>
-                <StrategicAnalysisRealtimeListener brandId={activeBrandId} />
-                <StrategicAnalysisStatusPill brandId={activeBrandId} />
-                <div className="relative">
-                  <div className="particle-layer top" aria-hidden="true" />
-                  <div className="particle-layer bottom" aria-hidden="true" />
+          <LiveNavProvider brandId={activeBrandId} liveAccess={liveAccess}>
+            <AgentRunsProvider>
+              <ClientRenderProvider>
+                <CommandPaletteProvider>
+                  <StrategicAnalysisRealtimeListener brandId={activeBrandId} />
+                  <StrategicAnalysisStatusPill brandId={activeBrandId} />
+                  <div className="relative">
+                    <div className="particle-layer top" aria-hidden="true" />
+                    <div className="particle-layer bottom" aria-hidden="true" />
 
-                  <SidebarProvider defaultOpen={false}>
-                    <AppSidebar
-                      automationEnvironment={automationEnvironment}
-                      lockedProducts={lockedProducts}
-                      billing={billing}
-                    />
-                    <SidebarInset
-                      ref={insetRef}
-                      className="flex h-dvh flex-col overflow-hidden bg-transparent"
-                    >
-                      <DashboardHeader changelogEntries={changelogEntries} />
-                      {/* No inline gutter: surfaces are full-bleed panes and the
+                    <SidebarProvider defaultOpen={false}>
+                      <AppSidebar
+                        automationEnvironment={automationEnvironment}
+                        lockedProducts={lockedProducts}
+                        billing={billing}
+                      />
+                      <SidebarInset
+                        ref={insetRef}
+                        className="flex h-dvh flex-col overflow-hidden bg-transparent"
+                      >
+                        <DashboardHeader changelogEntries={changelogEntries} />
+                        {/* No inline gutter: surfaces are full-bleed panes and the
                         sidebar's own border-r is the separation. */}
-                      <main className="@container/app-main min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--shell-stack-gap)]">
-                        <ClientOnly>
-                          <BrandWelcomeBanner />
-                        </ClientOnly>
-                        {children}
-                      </main>
-                    </SidebarInset>
-                  </SidebarProvider>
-                </div>
-                <CommandPalette automationEnvironment={automationEnvironment} />
-              </CommandPaletteProvider>
-            </ClientRenderProvider>
-          </AgentRunsProvider>
+                        <main className="@container/app-main min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--shell-stack-gap)]">
+                          <ClientOnly>
+                            <BrandWelcomeBanner />
+                          </ClientOnly>
+                          {children}
+                        </main>
+                      </SidebarInset>
+                    </SidebarProvider>
+                  </div>
+                  <CommandPalette automationEnvironment={automationEnvironment} />
+                </CommandPaletteProvider>
+              </ClientRenderProvider>
+            </AgentRunsProvider>
+          </LiveNavProvider>
         </LockedProductsProvider>
       </ActiveProjectProvider>
     </ActiveBrandProvider>

@@ -1575,6 +1575,9 @@ export const apiRenderJobSchema = z
     id: z.string().uuid(),
     brandId: z.string().uuid(),
     templateKey: z.string().min(1),
+    // The key is a number per workspace: its binding says which template ran. The backend names
+    // it on every fleet job, so a strict job schema without it refuses the whole ledger.
+    bindingId: z.string().uuid().optional(),
     templateRevision: templateRevisionPinSchema.nullable().optional(),
     templateName: z.string().min(1),
     contractHash: z.string().min(1),

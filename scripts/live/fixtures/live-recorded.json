@@ -1,0 +1,4299 @@
+{
+  "recordedFrom": "Continuum-Backend App/live service (listNow, emitModuleFromTool, saveCanvas, listSessions) on an in-memory store; real mapper reads and session source, service role, read-only",
+  "brandId": "00000000-0000-4000-8000-200000000001",
+  "userId": "00000000-0000-4000-8000-100000000001",
+  "recordedAt": "2026-12-02T22:36:21.933Z",
+  "replays": [
+    {
+      "origin": "jaina",
+      "tool": "list_optimizer_actions"
+    },
+    {
+      "origin": "jaina",
+      "tool": "get_meta_overview"
+    },
+    {
+      "origin": "jaina",
+      "tool": "get_top_adsets"
+    },
+    {
+      "origin": "jaina",
+      "tool": "get_top_ads"
+    },
+    {
+      "origin": "jaina",
+      "tool": "list_optimizer_portfolios"
+    },
+    {
+      "origin": "mcp",
+      "tool": "home_manage",
+      "action": "read"
+    },
+    {
+      "origin": "mcp",
+      "tool": "billing_status"
+    },
+    {
+      "origin": "mcp",
+      "tool": "integration_health_check"
+    },
+    {
+      "origin": "mcp",
+      "tool": "account_map"
+    },
+    {
+      "origin": "mcp",
+      "tool": "connections_manage",
+      "action": "mcp_activity"
+    },
+    {
+      "origin": "mcp",
+      "tool": "brand_team_manage",
+      "action": "members"
+    }
+  ],
+  "now": {
+    "canvas": {
+      "id": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "name": "Now",
+      "kind": "now",
+      "locked": false,
+      "moduleIds": [
+        "72b32d67-eda8-5ebe-9db7-5bbe9bedf7d0",
+        "4c29adec-84a9-5bc1-a2da-a525c2f772f4",
+        "373ea8ff-8b4b-5006-96e7-2550abf1dc2a",
+        "5d6fa87f-147b-57cb-898d-042c09717bd6",
+        "e338f6fb-cb6e-5fe6-8d4a-e4eeccfa5e2e",
+        "c4669b93-53a7-54b6-8019-600c7da8252c",
+        "5b7515b1-375f-5c5c-b1d4-dad11da03b3e",
+        "01c6c814-74eb-5482-aecc-5c479dfedae7",
+        "621c8081-66e9-5169-866e-4364321db996",
+        "32c2a2bc-2380-58b5-afba-801fb8646835",
+        "a0d09cf1-fd7d-5e87-bacc-84e210221af3",
+        "9899a6d0-0160-5eeb-8371-68e7473dbce9",
+        "85b18888-f777-575e-b4bc-8cc132c3dc01",
+        "316082fd-8f18-55be-9f2a-2ffa1d9cd707",
+        "d8172687-df46-504d-b6cf-e765ff9d8417"
+      ],
+      "turn": 2,
+      "createdBy": "00000000-0000-4000-8000-100000000001",
+      "createdAt": "2026-12-02T22:36:21.933Z",
+      "updatedAt": "2026-12-02T22:36:26.779Z"
+    },
+    "modules": [
+      {
+        "id": "72b32d67-eda8-5ebe-9db7-5bbe9bedf7d0",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-brief",
+        "archetype": "narrative",
+        "title": "Resumen de Jaina",
+        "reason": "De Inicio: ¿Qué pasó y qué hago hoy?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/brief",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "paragraphs": [
+              "En los últimos 14 días, «Portfolio A» consiguió 1,336[1] conversaciones."
+            ],
+            "figures": [
+              {
+                "label": "conversaciones, 14d",
+                "value": 1336,
+                "unit": "count",
+                "asOf": "2026-12-02"
+              }
+            ],
+            "attribution": "Jaina brief"
+          },
+          "asOf": "2026-12-02T22:36:21.934Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/brief"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "updatedAt": "2026-12-02T22:36:23.600Z",
+        "seq": 1
+      },
+      {
+        "id": "4c29adec-84a9-5bc1-a2da-a525c2f772f4",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "team-roster",
+        "archetype": "table",
+        "title": "Equipo",
+        "reason": "Claude leyó brand_team_manage · members en este turno: ¿Quién tiene acceso a la marca?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "brand_team_manage",
+          "action": "members",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "person",
+                "label": "Person",
+                "kind": "text"
+              },
+              {
+                "key": "role",
+                "label": "Role",
+                "kind": "badge"
+              },
+              {
+                "key": "state",
+                "label": "State",
+                "kind": "badge"
+              }
+            ],
+            "rows": [
+              {
+                "key": "00000000-0000-4000-8000-100000000002",
+                "cells": {
+                  "person": {
+                    "text": "m***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000003",
+                "cells": {
+                  "person": {
+                    "text": "m***@continuumai.agency"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000004",
+                "cells": {
+                  "person": {
+                    "text": "m***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000005",
+                "cells": {
+                  "person": {
+                    "text": "j***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "operator",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000006",
+                "cells": {
+                  "person": {
+                    "text": "h***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "operator",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000007",
+                "cells": {
+                  "person": {
+                    "text": "m***@example.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "owner",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000008",
+                "cells": {
+                  "person": {
+                    "text": "a***@continuumai.agency"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000009",
+                "cells": {
+                  "person": {
+                    "text": "j***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000010",
+                "cells": {
+                  "person": {
+                    "text": "g***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000001",
+                "cells": {
+                  "person": {
+                    "text": "r***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.777Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "brand_team_manage",
+            "action": "members"
+          }
+        },
+        "zone": "rail",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.778Z",
+        "updatedAt": "2026-12-02T22:36:26.778Z",
+        "seq": 21
+      },
+      {
+        "id": "373ea8ff-8b4b-5006-96e7-2550abf1dc2a",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "mcp-activity",
+        "archetype": "feed",
+        "title": "Lo que hicieron las apps de IA",
+        "reason": "Claude leyó connections_manage · mcp_activity en este turno: ¿Qué hizo Claude con mi cuenta?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "connections_manage",
+          "action": "mcp_activity",
+          "args": {}
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "Reading your connector activity runs as the signed-in user, and this session has no user token. Reconnect the Continuum connector.",
+          "source": {
+            "surface": "mcp",
+            "tool": "connections_manage",
+            "action": "mcp_activity"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.577Z",
+        "updatedAt": "2026-12-02T22:36:26.577Z",
+        "seq": 20
+      },
+      {
+        "id": "5d6fa87f-147b-57cb-898d-042c09717bd6",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "account-topology",
+        "archetype": "table",
+        "title": "Mapa de cuentas",
+        "reason": "Claude leyó account_map en este turno: ¿Qué cuentas orgánicas tiene la marca?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "account_map",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "account",
+                "label": "Account",
+                "kind": "text"
+              },
+              {
+                "key": "platform",
+                "label": "Platform",
+                "kind": "badge"
+              },
+              {
+                "key": "type",
+                "label": "Type",
+                "kind": "text"
+              },
+              {
+                "key": "followers",
+                "label": "Followers",
+                "kind": "figure",
+                "align": "end"
+              }
+            ],
+            "rows": [
+              {
+                "key": "bb734bdb-9a78-4632-8d98-9f4878c3d4e8",
+                "cells": {
+                  "account": {
+                    "text": "Brand A City"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "facebook",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "meta page"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              },
+              {
+                "key": "8b6724b1-9efa-4465-9a53-2931caa7266e",
+                "cells": {
+                  "account": {
+                    "text": "Brand A City"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "facebook",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "meta page"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              },
+              {
+                "key": "0ef526ce-9fdc-4f1f-bf2b-91fc83eebc32",
+                "cells": {
+                  "account": {
+                    "text": "Brand A 2026"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "google",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "ads customer"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.574Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "account_map",
+            "action": "default"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.575Z",
+        "updatedAt": "2026-12-02T22:36:26.575Z",
+        "seq": 19
+      },
+      {
+        "id": "e338f6fb-cb6e-5fe6-8d4a-e4eeccfa5e2e",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "integration-health",
+        "archetype": "table",
+        "title": "Salud de las conexiones",
+        "reason": "Claude leyó integration_health_check en este turno: ¿Alguna conexión está caída?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "integration_health_check",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "platform",
+                "label": "Platform",
+                "kind": "text"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "kind": "badge"
+              }
+            ],
+            "rows": [
+              {
+                "key": "instagram",
+                "cells": {
+                  "platform": {
+                    "text": "instagram"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "facebook",
+                "cells": {
+                  "platform": {
+                    "text": "facebook"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "tiktok",
+                "cells": {
+                  "platform": {
+                    "text": "tiktok"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "google",
+                "cells": {
+                  "platform": {
+                    "text": "google"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "linkedin",
+                "cells": {
+                  "platform": {
+                    "text": "linkedin"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "youtube",
+                "cells": {
+                  "platform": {
+                    "text": "youtube"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "x",
+                "cells": {
+                  "platform": {
+                    "text": "x"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "threads",
+                "cells": {
+                  "platform": {
+                    "text": "threads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "not supported",
+                      "tone": "neutral"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "meta_ads",
+                "cells": {
+                  "platform": {
+                    "text": "meta_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "google_ads",
+                "cells": {
+                  "platform": {
+                    "text": "google_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "tiktok_ads",
+                "cells": {
+                  "platform": {
+                    "text": "tiktok_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "not supported",
+                      "tone": "neutral"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.452Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "integration_health_check",
+            "action": "default"
+          }
+        },
+        "zone": "rail",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.453Z",
+        "updatedAt": "2026-12-02T22:36:26.453Z",
+        "seq": 17
+      },
+      {
+        "id": "c4669b93-53a7-54b6-8019-600c7da8252c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "plan-and-credits",
+        "archetype": "kpi_strip",
+        "title": "Plan y créditos",
+        "reason": "Claude leyó billing_status en este turno: ¿Cuántos créditos me quedan?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "billing_status",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "figures": [
+              {
+                "label": "Credits available",
+                "value": 21741,
+                "unit": "count"
+              },
+              {
+                "label": "Images (nano-banana-2@1k)",
+                "value": 3244,
+                "unit": "count"
+              },
+              {
+                "label": "Video (veo-3)",
+                "value": 434,
+                "unit": "seconds"
+              },
+              {
+                "label": "Products active",
+                "value": 6,
+                "unit": "count"
+              }
+            ],
+            "window": "Plan grandfathered"
+          },
+          "asOf": "2026-12-02T22:36:26.335Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "billing_status",
+            "action": "default"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.336Z",
+        "seq": 22,
+        "updatedAt": "2026-12-02T22:36:26.778Z"
+      },
+      {
+        "id": "5b7515b1-375f-5c5c-b1d4-dad11da03b3e",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "paid-portfolio-lanes",
+        "archetype": "table",
+        "title": "Portafolios",
+        "reason": "Jaina leyó list_optimizer_portfolios en este turno: ¿Qué hace cada portafolio y qué tiene pendiente?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {},
+        "spec": {
+          "tool": "list_optimizer_portfolios",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "name",
+                "label": "Portfolio",
+                "kind": "text"
+              },
+              {
+                "key": "mode",
+                "label": "Runs on",
+                "kind": "badge"
+              },
+              {
+                "key": "daily",
+                "label": "Daily budget",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "adsets",
+                "label": "Ad sets",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "pending",
+                "label": "Waiting",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "next",
+                "label": "Next cycle",
+                "kind": "date"
+              }
+            ],
+            "rows": [
+              {
+                "key": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+                "cells": {
+                  "name": {
+                    "text": "Portfolio A · Conversations"
+                  },
+                  "mode": {
+                    "badge": {
+                      "label": "Autopilot",
+                      "tone": "good"
+                    }
+                  },
+                  "daily": {
+                    "figure": {
+                      "label": "Daily budget",
+                      "value": 2994.44,
+                      "unit": "currency",
+                      "currency": "MXN"
+                    }
+                  },
+                  "adsets": {
+                    "figure": {
+                      "label": "Ad sets",
+                      "value": 16,
+                      "unit": "count"
+                    }
+                  },
+                  "pending": {
+                    "figure": {
+                      "label": "Decisions",
+                      "value": 2,
+                      "unit": "count"
+                    }
+                  },
+                  "next": {
+                    "date": "2026-12-03T17:30:52.190908+00:00"
+                  }
+                },
+                "action": {
+                  "label": "Open",
+                  "kind": "execute",
+                  "value": "paid-portfolio-hero"
+                }
+              },
+              {
+                "key": "b9cebbcf-2832-440a-b326-3af20c19be37",
+                "cells": {
+                  "name": {
+                    "text": "Portfolio B · Lead"
+                  },
+                  "mode": {
+                    "badge": {
+                      "label": "Recommend",
+                      "tone": "info"
+                    }
+                  },
+                  "daily": {
+                    "figure": {
+                      "label": "Daily budget",
+                      "value": 1870,
+                      "unit": "currency",
+                      "currency": "MXN"
+                    }
+                  },
+                  "adsets": {
+                    "figure": {
+                      "label": "Ad sets",
+                      "value": 4,
+                      "unit": "count"
+                    }
+                  },
+                  "pending": {
+                    "figure": {
+                      "label": "Decisions",
+                      "value": 6,
+                      "unit": "count"
+                    }
+                  },
+                  "next": {
+                    "date": "2026-12-03T07:14:55.491578+00:00"
+                  }
+                },
+                "action": {
+                  "label": "Open",
+                  "kind": "execute",
+                  "value": "paid-portfolio-hero"
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:25.661Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "optimizer_query",
+            "action": "portfolios"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:25.662Z",
+        "updatedAt": "2026-12-02T22:36:25.662Z",
+        "seq": 13
+      },
+      {
+        "id": "01c6c814-74eb-5482-aecc-5c479dfedae7",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "paid-top-ads",
+        "archetype": "ranked_list",
+        "title": "Anuncios principales",
+        "reason": "Jaina leyó get_top_ads en este turno: ¿Qué anuncios ganan, con su nombre desglosado?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_top_ads",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "top_ads"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:25.559Z",
+        "seq": 18,
+        "updatedAt": "2026-12-02T22:36:26.453Z"
+      },
+      {
+        "id": "621c8081-66e9-5169-866e-4364321db996",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "paid-top-adsets",
+        "archetype": "ranked_list",
+        "title": "Conjuntos principales",
+        "reason": "Jaina leyó get_top_adsets en este turno: ¿Qué conjuntos de anuncios lideran?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_top_adsets",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "top_adsets"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:25.227Z",
+        "seq": 16,
+        "updatedAt": "2026-12-02T22:36:26.336Z"
+      },
+      {
+        "id": "32c2a2bc-2380-58b5-afba-801fb8646835",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "paid-google-period-compare",
+        "archetype": "comparison",
+        "title": "Google: este periodo vs el anterior",
+        "reason": "Jaina leyó get_meta_overview en este turno: ¿Qué se movió en Google contra el periodo anterior?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_meta_overview",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "overview"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:24.929Z",
+        "updatedAt": "2026-12-02T22:36:24.929Z",
+        "seq": 8
+      },
+      {
+        "id": "a0d09cf1-fd7d-5e87-bacc-84e210221af3",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-opportunities",
+        "archetype": "ranked_list",
+        "title": "Oportunidades",
+        "reason": "Claude leyó home_manage · read en este turno: ¿Dónde está el dinero que estamos dejando?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "home_manage",
+          "action": "read",
+          "args": {
+            "tile": "opportunities"
+          }
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "rankedBy": "Money per day",
+            "items": [
+              {
+                "key": "brief:b7b13365-d1f7-4f2c-a368-053604b6451e:rec:be5971b7-5bc6-43e0-84ad-66317fd8870c",
+                "label": "Creatives · Ad set 1",
+                "sublabel": "impact/day the engine sized on this ad set (F1_creative_fatigue)",
+                "figure": {
+                  "label": "Per day",
+                  "value": 85.99,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Better price",
+                  "tone": "good"
+                }
+              },
+              {
+                "key": "brief:b7b13365-d1f7-4f2c-a368-053604b6451e:budget:portfolio",
+                "label": "Budget · Ad set 2",
+                "sublabel": "12 budget moves, $138 MXN/day moved; 0.91 more conversations/day at each ad set's own cost, valued at $37.30 MXN per result",
+                "figure": {
+                  "label": "Per day",
+                  "value": 33.91,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Better price",
+                  "tone": "good"
+                }
+              },
+              {
+                "key": "platform_signal:87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+                "label": "Ready for a step up",
+                "sublabel": "Campaign A loses 22% of impressions to budget with results at $9.24 MXN, 91% under target. Raise to $438 MXN/day.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:8b3d9925-603a-4109-a3c4-928ccf5b154c",
+                "label": "Spending on nothing",
+                "sublabel": "Las búsquedas de otras marcas (station 24, smart fit, planet fitness, anytime fitness, sports world, golds gym, total fitness, ufc gym) gastaron $392 MXN sin ninguna conversión: quien busca a un competidor rara vez cambia por un anuncio.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+                "label": "Creatives die faster than they arrive",
+                "sublabel": "Campaign B in Campaign A has POOR ad strength and is missing 1 youtube video (horizontal), 1 youtube video (vertical), 1 youtube video (square).",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:d5e00edc-f90b-4571-b594-2b9b22588821",
+                "label": "The problem is after the click",
+                "sublabel": "9 palabras clave con QS 3 o menos gastaron $743 MXN (27% del gasto en palabras clave) en 1 servicio. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+                "label": "The funnel is not being refilled",
+                "sublabel": "53% del gasto en términos de búsqueda ($1,836 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir clientes nuevos. Las búsquedas de marca convierten barato y le quitan presupuesto a la c",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:f3713635-66ca-4c2e-a5ee-f6f80466b981",
+                "label": "Optimising for the wrong event",
+                "sublabel": "Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              }
+            ],
+            "more": 0
+          },
+          "asOf": "2026-12-02T22:36:25.662Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/opportunities"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "updatedAt": "2026-12-02T22:36:25.859Z",
+        "seq": 14
+      },
+      {
+        "id": "9899a6d0-0160-5eeb-8371-68e7473dbce9",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-overnight",
+        "archetype": "feed",
+        "title": "Anoche",
+        "reason": "Jaina leyó list_optimizer_actions en este turno: ¿Qué hizo el Optimizer anoche?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {},
+        "spec": {
+          "tool": "list_optimizer_actions",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "items": [
+              {
+                "id": "ae4c3f7a-bce2-4cab-b85d-e7fe3098afe5",
+                "at": "2026-12-02T17:36:46.189Z",
+                "title": "Ad set 1",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores disagree. Cost per result $42.57 MXN on 77 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000001",
+                  "name": "Ad set 1",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "cd915c83-7317-4edb-8f8f-40516af7cb5f",
+                "at": "2026-12-02T17:36:43.610Z",
+                "title": "Ad set 3",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $35.37 MXN on 109 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000002",
+                  "name": "Ad set 3",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "94e618db-f862-4dad-82ff-c405abce7183",
+                "at": "2026-12-02T17:36:41.411Z",
+                "title": "Ad set 4",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $36.21 MXN on 254 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000003",
+                  "name": "Ad set 4",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "79dedab3-9917-4d5f-b894-653cf5fdf852",
+                "at": "2026-12-02T17:36:39.293Z",
+                "title": "Ad set 5",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $34.37 MXN on 124 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000004",
+                  "name": "Ad set 5",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "186c31d0-ce68-47ef-97eb-e9c6b40571af",
+                "at": "2026-12-02T17:36:36.847Z",
+                "title": "Ad set 6",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $39.57 MXN on 137 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000005",
+                  "name": "Ad set 6",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "01c64453-5100-4579-a189-3c2a1f886c37",
+                "at": "2026-12-02T17:36:34.567Z",
+                "title": "Ad set 2",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $32.48 MXN on 292 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000006",
+                  "name": "Ad set 2",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "834a7608-737e-45aa-8c21-3e8eced4e2ac",
+                "at": "2026-12-02T17:36:32.369Z",
+                "title": "Ad set 7",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores disagree. Cost per result $45.23 MXN on 47 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000007",
+                  "name": "Ad set 7",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "73e25abe-c247-44c8-9125-19b405984784",
+                "at": "2026-12-02T17:36:29.514Z",
+                "title": "Ad set 8",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $39.21 MXN on 70 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000008",
+                  "name": "Ad set 8",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "2806391b-ef1b-48bc-85e3-60d39665d562",
+                "at": "2026-12-02T17:36:26.878Z",
+                "title": "Ad set 9",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $44.16 MXN on 56 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000009",
+                  "name": "Ad set 9",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "64cce361-f536-42ee-b881-18346ff7f6c7",
+                "at": "2026-12-02T17:36:24.592Z",
+                "title": "Ad set 10",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $38.34 MXN on 78 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000010",
+                  "name": "Ad set 10",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "2e790d5c-6766-4659-924d-ca96d728bff8",
+                "at": "2026-12-02T17:36:22.208Z",
+                "title": "Ad set 11",
+                "body": "Earned a larger share of the pool than its current budget. Cost per result $0.00 MXN on 0 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000011",
+                  "name": "Ad set 11",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+                "at": "2026-12-02T17:36:02.053Z",
+                "title": "Ad set 1",
+                "body": "CTR down 25% (3d 0.34% vs 14d 0.45%) with CPA up 101%: creative worn out — refresh.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "creative_refresh",
+                  "id": "120000000000000001",
+                  "name": "Ad set 1",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "budget",
+                "body": "Campaign A loses 22% of impressions to budget with results at $9.24 MXN, 91% under target. Raise to $438 MXN/day.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "budget",
+                  "name": "budget",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "8b3d9925-603a-4109-a3c4-928ccf5b154c",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "Las búsquedas de otras marcas (station 24, smart fit, planet fitness, anytime fitness, sports world, golds gym, total fitness, ufc gym) gastaron $392 MXN sin ninguna conversión: quien busca a un competidor rara vez cambia por un anuncio.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "coverage",
+                "body": "Campaign B in Campaign A has POOR ad strength and is missing 1 youtube video (horizontal), 1 youtube video (vertical), 1 youtube video (square).",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "coverage",
+                  "name": "coverage",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "d5e00edc-f90b-4571-b594-2b9b22588821",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "9 palabras clave con QS 3 o menos gastaron $743 MXN (27% del gasto en palabras clave) en 1 servicio. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "53% del gasto en términos de búsqueda ($1,836 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir clientes nuevos. Las búsquedas de marca convierten barato y le quitan presupuesto a la captación de clientes nuevos.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "f3713635-66ca-4c2e-a5ee-f6f80466b981",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              }
+            ],
+            "more": 0
+          },
+          "asOf": "2026-12-02T22:36:24.146Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/overnight-log"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "seq": 12,
+        "updatedAt": "2026-12-02T22:36:25.559Z"
+      },
+      {
+        "id": "85b18888-f777-575e-b4bc-8cc132c3dc01",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-health",
+        "archetype": "table",
+        "title": "Salud de la cuenta",
+        "reason": "De Inicio: ¿La cuenta está en orden?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/account-hygiene",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "check",
+                "label": "Check",
+                "kind": "text"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "kind": "badge"
+              },
+              {
+                "key": "failing",
+                "label": "Failing",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "detail",
+                "label": "Detail",
+                "kind": "text"
+              }
+            ],
+            "rows": [
+              {
+                "key": "naming",
+                "cells": {
+                  "check": {
+                    "text": "Naming convention"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "unknown",
+                      "tone": "neutral"
+                    }
+                  },
+                  "failing": {
+                    "figure": {
+                      "label": "of 68",
+                      "value": 12,
+                      "unit": "count",
+                      "asOf": "2026-11-24T07:04:24.250Z"
+                    }
+                  },
+                  "detail": {
+                    "text": "The convention is still the platform default, never set for this brand: 12 of 68 active names do not follow it."
+                  }
+                }
+              },
+              {
+                "key": "stale_ads",
+                "cells": {
+                  "check": {
+                    "text": "Ads running too long"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "ok",
+                      "tone": "good"
+                    }
+                  },
+                  "failing": {
+                    "figure": {
+                      "label": "of 56",
+                      "value": 0,
+                      "unit": "count",
+                      "asOf": "2026-11-24T07:04:24.250Z"
+                    }
+                  },
+                  "detail": {
+                    "text": "No active ad has run longer than 30 days (56 active)."
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:21.935Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/account-hygiene"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "seq": 10,
+        "updatedAt": "2026-12-02T22:36:25.227Z"
+      },
+      {
+        "id": "316082fd-8f18-55be-9f2a-2ffa1d9cd707",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-creative",
+        "archetype": "media_grid",
+        "title": "Creativos destacados",
+        "reason": "De Inicio: ¿Qué creativos están ganando?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/creative-spotlight",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "items": [
+              {
+                "id": "120000000000000012",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE1/",
+                "caption": "Ad 1",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1408.66,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 28.1732,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17320414040003113,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000012",
+                  "name": "Ad 1"
+                }
+              },
+              {
+                "id": "120000000000000013",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE2/",
+                "caption": "Ad 2",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1228.77,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 20.479499999999998,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.2537171781081936,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "winner",
+                  "tone": "good"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000013",
+                  "name": "Ad 2"
+                }
+              },
+              {
+                "id": "120000000000000014",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-2.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE3/",
+                "caption": "Ad 3",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1131.22,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 27.590731707317072,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.1741620704285108,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000014",
+                  "name": "Ad 3"
+                }
+              },
+              {
+                "id": "120000000000000015",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-3.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE4/",
+                "caption": "Ad 2",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 900.08,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 27.275151515151517,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17120299189694577,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000015",
+                  "name": "Ad 2"
+                }
+              },
+              {
+                "id": "120000000000000016",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-4.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE5/",
+                "caption": "Ad 4",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 888.56,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 30.639999999999997,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.13576783130945597,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000016",
+                  "name": "Ad 4"
+                }
+              },
+              {
+                "id": "120000000000000017",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-5.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE6/",
+                "caption": "Ad 5",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 854.06,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 20.334761904761905,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17108366086468277,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "winner",
+                  "tone": "good"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000017",
+                  "name": "Ad 5"
+                }
+              },
+              {
+                "id": "120000000000000018",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE7/",
+                "caption": "Ad 5",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 768.86,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 36.61238095238095,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.21402120855074902,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000018",
+                  "name": "Ad 5"
+                }
+              },
+              {
+                "id": "120000000000000019",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-6.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE8/",
+                "caption": "Ad 6",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 624.91,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 32.89,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17756825770968376,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000019",
+                  "name": "Ad 6"
+                }
+              }
+            ],
+            "orderedBy": "Spotlight over the last 7d",
+            "more": 48
+          },
+          "asOf": "2026-12-02T22:36:21.936Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/creative-spotlight"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "updatedAt": "2026-12-02T22:36:23.600Z",
+        "seq": 5
+      },
+      {
+        "id": "d8172687-df46-504d-b6cf-e765ff9d8417",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "type": "home-organic-week",
+        "archetype": "kpi_strip",
+        "title": "Semana orgánica",
+        "reason": "De Inicio: ¿Cómo le fue a lo orgánico esta semana?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/organic-week",
+          "args": {}
+        },
+        "envelope": {
+          "status": "missing",
+          "reasonCode": "no_data",
+          "reason": "Nothing was published, scheduled or drafted between 2026-11-30 and 2026-12-06 (UTC).",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/organic-week"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:23.600Z",
+        "updatedAt": "2026-12-02T22:36:23.600Z",
+        "seq": 6
+      }
+    ]
+  },
+  "savedCanvas": {
+    "canvas": {
+      "id": "26241fa0-9343-49bd-8064-292725bb70ab",
+      "brandId": "00000000-0000-4000-8000-200000000001",
+      "name": "Revisión semanal",
+      "kind": "saved",
+      "locked": true,
+      "moduleIds": [
+        "6ece0eb1-456f-5ab9-be98-d896d6446eee",
+        "00dc9d49-548a-5150-aae9-d3de21ce12bf",
+        "d49c122c-66e3-50f4-b216-1e55faa0d88c",
+        "cabb0669-c84d-5175-9efc-130be9ac29f5",
+        "6ec19ffc-fd78-5d7a-9bf8-2b869dd41bb4",
+        "e0eabeb0-6a2f-5645-abe6-8055fae0bb1e",
+        "4485c19d-f5f6-5a9a-92e4-4f8ff2ffdde0",
+        "1382dcfe-45e0-56e4-bcae-af07ca002199",
+        "07e700e0-1d76-51e4-8044-9fbb3487a9a4",
+        "8f59f0ce-03ef-53ee-9a8e-bc11f6d8f637",
+        "d3f09f9b-e309-5df0-8b30-390457839a4c",
+        "4c27ec3a-5823-5a10-a401-e9edd283713e",
+        "9e4ec7e7-d003-55af-980f-f0661fd9fb37",
+        "3117310d-d17a-5653-b17b-fcdd9a8c0c0f",
+        "195d8c02-4741-520d-b685-bf598b733aff"
+      ],
+      "turn": 2,
+      "createdBy": "00000000-0000-4000-8000-100000000001",
+      "createdAt": "2026-12-02T22:36:26.779Z",
+      "updatedAt": "2026-12-02T22:36:26.780Z"
+    },
+    "modules": [
+      {
+        "id": "6ece0eb1-456f-5ab9-be98-d896d6446eee",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-brief",
+        "archetype": "narrative",
+        "title": "Resumen de Jaina",
+        "reason": "De Inicio: ¿Qué pasó y qué hago hoy?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/brief",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "paragraphs": [
+              "En los últimos 14 días, «Portfolio A» consiguió 1,336[1] conversaciones."
+            ],
+            "figures": [
+              {
+                "label": "conversaciones, 14d",
+                "value": 1336,
+                "unit": "count",
+                "asOf": "2026-12-02"
+              }
+            ],
+            "attribution": "Jaina brief"
+          },
+          "asOf": "2026-12-02T22:36:21.934Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/brief"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 23
+      },
+      {
+        "id": "00dc9d49-548a-5150-aae9-d3de21ce12bf",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "team-roster",
+        "archetype": "table",
+        "title": "Equipo",
+        "reason": "Claude leyó brand_team_manage · members en este turno: ¿Quién tiene acceso a la marca?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "brand_team_manage",
+          "action": "members",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "person",
+                "label": "Person",
+                "kind": "text"
+              },
+              {
+                "key": "role",
+                "label": "Role",
+                "kind": "badge"
+              },
+              {
+                "key": "state",
+                "label": "State",
+                "kind": "badge"
+              }
+            ],
+            "rows": [
+              {
+                "key": "00000000-0000-4000-8000-100000000002",
+                "cells": {
+                  "person": {
+                    "text": "m***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000003",
+                "cells": {
+                  "person": {
+                    "text": "m***@continuumai.agency"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000004",
+                "cells": {
+                  "person": {
+                    "text": "m***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000005",
+                "cells": {
+                  "person": {
+                    "text": "j***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "operator",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000006",
+                "cells": {
+                  "person": {
+                    "text": "h***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "operator",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000007",
+                "cells": {
+                  "person": {
+                    "text": "m***@example.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "owner",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000008",
+                "cells": {
+                  "person": {
+                    "text": "a***@continuumai.agency"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000009",
+                "cells": {
+                  "person": {
+                    "text": "j***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000010",
+                "cells": {
+                  "person": {
+                    "text": "g***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "00000000-0000-4000-8000-100000000001",
+                "cells": {
+                  "person": {
+                    "text": "r***@gmail.com"
+                  },
+                  "role": {
+                    "badge": {
+                      "label": "admin",
+                      "tone": "neutral"
+                    }
+                  },
+                  "state": {
+                    "badge": {
+                      "label": "Member",
+                      "tone": "good"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.777Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "brand_team_manage",
+            "action": "members"
+          }
+        },
+        "zone": "rail",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 24
+      },
+      {
+        "id": "d49c122c-66e3-50f4-b216-1e55faa0d88c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "mcp-activity",
+        "archetype": "feed",
+        "title": "Lo que hicieron las apps de IA",
+        "reason": "Claude leyó connections_manage · mcp_activity en este turno: ¿Qué hizo Claude con mi cuenta?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "connections_manage",
+          "action": "mcp_activity",
+          "args": {}
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "Reading your connector activity runs as the signed-in user, and this session has no user token. Reconnect the Continuum connector.",
+          "source": {
+            "surface": "mcp",
+            "tool": "connections_manage",
+            "action": "mcp_activity"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 25
+      },
+      {
+        "id": "cabb0669-c84d-5175-9efc-130be9ac29f5",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "account-topology",
+        "archetype": "table",
+        "title": "Mapa de cuentas",
+        "reason": "Claude leyó account_map en este turno: ¿Qué cuentas orgánicas tiene la marca?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "account_map",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "account",
+                "label": "Account",
+                "kind": "text"
+              },
+              {
+                "key": "platform",
+                "label": "Platform",
+                "kind": "badge"
+              },
+              {
+                "key": "type",
+                "label": "Type",
+                "kind": "text"
+              },
+              {
+                "key": "followers",
+                "label": "Followers",
+                "kind": "figure",
+                "align": "end"
+              }
+            ],
+            "rows": [
+              {
+                "key": "bb734bdb-9a78-4632-8d98-9f4878c3d4e8",
+                "cells": {
+                  "account": {
+                    "text": "Brand A City"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "facebook",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "meta page"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              },
+              {
+                "key": "8b6724b1-9efa-4465-9a53-2931caa7266e",
+                "cells": {
+                  "account": {
+                    "text": "Brand A City"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "facebook",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "meta page"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              },
+              {
+                "key": "0ef526ce-9fdc-4f1f-bf2b-91fc83eebc32",
+                "cells": {
+                  "account": {
+                    "text": "Brand A 2026"
+                  },
+                  "platform": {
+                    "badge": {
+                      "label": "google",
+                      "tone": "neutral"
+                    }
+                  },
+                  "type": {
+                    "text": "ads customer"
+                  },
+                  "followers": {
+                    "figure": {
+                      "label": "Followers",
+                      "value": null,
+                      "unit": "count",
+                      "note": "Not reported by the platform."
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.574Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "account_map",
+            "action": "default"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 26
+      },
+      {
+        "id": "6ec19ffc-fd78-5d7a-9bf8-2b869dd41bb4",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "integration-health",
+        "archetype": "table",
+        "title": "Salud de las conexiones",
+        "reason": "Claude leyó integration_health_check en este turno: ¿Alguna conexión está caída?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "integration_health_check",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "platform",
+                "label": "Platform",
+                "kind": "text"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "kind": "badge"
+              }
+            ],
+            "rows": [
+              {
+                "key": "instagram",
+                "cells": {
+                  "platform": {
+                    "text": "instagram"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "facebook",
+                "cells": {
+                  "platform": {
+                    "text": "facebook"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "tiktok",
+                "cells": {
+                  "platform": {
+                    "text": "tiktok"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "google",
+                "cells": {
+                  "platform": {
+                    "text": "google"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "linkedin",
+                "cells": {
+                  "platform": {
+                    "text": "linkedin"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "youtube",
+                "cells": {
+                  "platform": {
+                    "text": "youtube"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "x",
+                "cells": {
+                  "platform": {
+                    "text": "x"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "disconnected",
+                      "tone": "bad"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "threads",
+                "cells": {
+                  "platform": {
+                    "text": "threads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "not supported",
+                      "tone": "neutral"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "meta_ads",
+                "cells": {
+                  "platform": {
+                    "text": "meta_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "google_ads",
+                "cells": {
+                  "platform": {
+                    "text": "google_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "connected",
+                      "tone": "good"
+                    }
+                  }
+                }
+              },
+              {
+                "key": "tiktok_ads",
+                "cells": {
+                  "platform": {
+                    "text": "tiktok_ads"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "not supported",
+                      "tone": "neutral"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:26.452Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "integration_health_check",
+            "action": "default"
+          }
+        },
+        "zone": "rail",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 27
+      },
+      {
+        "id": "e0eabeb0-6a2f-5645-abe6-8055fae0bb1e",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "plan-and-credits",
+        "archetype": "kpi_strip",
+        "title": "Plan y créditos",
+        "reason": "Claude leyó billing_status en este turno: ¿Cuántos créditos me quedan?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "billing_status",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "figures": [
+              {
+                "label": "Credits available",
+                "value": 21741,
+                "unit": "count"
+              },
+              {
+                "label": "Images (nano-banana-2@1k)",
+                "value": 3244,
+                "unit": "count"
+              },
+              {
+                "label": "Video (veo-3)",
+                "value": 434,
+                "unit": "seconds"
+              },
+              {
+                "label": "Products active",
+                "value": 6,
+                "unit": "count"
+              }
+            ],
+            "window": "Plan grandfathered"
+          },
+          "asOf": "2026-12-02T22:36:26.335Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "billing_status",
+            "action": "default"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 28
+      },
+      {
+        "id": "4485c19d-f5f6-5a9a-92e4-4f8ff2ffdde0",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "paid-portfolio-lanes",
+        "archetype": "table",
+        "title": "Portafolios",
+        "reason": "Jaina leyó list_optimizer_portfolios en este turno: ¿Qué hace cada portafolio y qué tiene pendiente?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {},
+        "spec": {
+          "tool": "list_optimizer_portfolios",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "name",
+                "label": "Portfolio",
+                "kind": "text"
+              },
+              {
+                "key": "mode",
+                "label": "Runs on",
+                "kind": "badge"
+              },
+              {
+                "key": "daily",
+                "label": "Daily budget",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "adsets",
+                "label": "Ad sets",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "pending",
+                "label": "Waiting",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "next",
+                "label": "Next cycle",
+                "kind": "date"
+              }
+            ],
+            "rows": [
+              {
+                "key": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+                "cells": {
+                  "name": {
+                    "text": "Portfolio A · Conversations"
+                  },
+                  "mode": {
+                    "badge": {
+                      "label": "Autopilot",
+                      "tone": "good"
+                    }
+                  },
+                  "daily": {
+                    "figure": {
+                      "label": "Daily budget",
+                      "value": 2994.44,
+                      "unit": "currency",
+                      "currency": "MXN"
+                    }
+                  },
+                  "adsets": {
+                    "figure": {
+                      "label": "Ad sets",
+                      "value": 16,
+                      "unit": "count"
+                    }
+                  },
+                  "pending": {
+                    "figure": {
+                      "label": "Decisions",
+                      "value": 2,
+                      "unit": "count"
+                    }
+                  },
+                  "next": {
+                    "date": "2026-12-03T17:30:52.190908+00:00"
+                  }
+                },
+                "action": {
+                  "label": "Open",
+                  "kind": "execute",
+                  "value": "paid-portfolio-hero"
+                }
+              },
+              {
+                "key": "b9cebbcf-2832-440a-b326-3af20c19be37",
+                "cells": {
+                  "name": {
+                    "text": "Portfolio B · Lead"
+                  },
+                  "mode": {
+                    "badge": {
+                      "label": "Recommend",
+                      "tone": "info"
+                    }
+                  },
+                  "daily": {
+                    "figure": {
+                      "label": "Daily budget",
+                      "value": 1870,
+                      "unit": "currency",
+                      "currency": "MXN"
+                    }
+                  },
+                  "adsets": {
+                    "figure": {
+                      "label": "Ad sets",
+                      "value": 4,
+                      "unit": "count"
+                    }
+                  },
+                  "pending": {
+                    "figure": {
+                      "label": "Decisions",
+                      "value": 6,
+                      "unit": "count"
+                    }
+                  },
+                  "next": {
+                    "date": "2026-12-03T07:14:55.491578+00:00"
+                  }
+                },
+                "action": {
+                  "label": "Open",
+                  "kind": "execute",
+                  "value": "paid-portfolio-hero"
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:25.661Z",
+          "source": {
+            "surface": "mcp",
+            "tool": "optimizer_query",
+            "action": "portfolios"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 29
+      },
+      {
+        "id": "1382dcfe-45e0-56e4-bcae-af07ca002199",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "paid-top-ads",
+        "archetype": "ranked_list",
+        "title": "Anuncios principales",
+        "reason": "Jaina leyó get_top_ads en este turno: ¿Qué anuncios ganan, con su nombre desglosado?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_top_ads",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "top_ads"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 30
+      },
+      {
+        "id": "07e700e0-1d76-51e4-8044-9fbb3487a9a4",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "paid-top-adsets",
+        "archetype": "ranked_list",
+        "title": "Conjuntos principales",
+        "reason": "Jaina leyó get_top_adsets en este turno: ¿Qué conjuntos de anuncios lideran?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_top_adsets",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "top_adsets"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 31
+      },
+      {
+        "id": "8f59f0ce-03ef-53ee-9a8e-bc11f6d8f637",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "paid-google-period-compare",
+        "archetype": "comparison",
+        "title": "Google: este periodo vs el anterior",
+        "reason": "Jaina leyó get_meta_overview en este turno: ¿Qué se movió en Google contra el periodo anterior?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {
+          "range": "last_7d"
+        },
+        "spec": {
+          "tool": "get_meta_overview",
+          "args": {
+            "date_preset": "last_7d"
+          },
+          "range": "last_7d"
+        },
+        "envelope": {
+          "status": "unavailable",
+          "reasonCode": "read_failed",
+          "reason": "No user access token is available to call the edge function. Re-authenticate the MCP session.",
+          "source": {
+            "surface": "mcp",
+            "tool": "analytics_query",
+            "action": "overview"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 32
+      },
+      {
+        "id": "d3f09f9b-e309-5df0-8b30-390457839a4c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-opportunities",
+        "archetype": "ranked_list",
+        "title": "Oportunidades",
+        "reason": "Claude leyó home_manage · read en este turno: ¿Dónde está el dinero que estamos dejando?",
+        "origin": "mcp",
+        "sessionRef": {
+          "agent": "mcp",
+          "sessionId": "mcp_1e9d05da74bb4d46b1017c298ef5d875"
+        },
+        "params": {},
+        "spec": {
+          "tool": "home_manage",
+          "action": "read",
+          "args": {
+            "tile": "opportunities"
+          }
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "rankedBy": "Money per day",
+            "items": [
+              {
+                "key": "brief:b7b13365-d1f7-4f2c-a368-053604b6451e:rec:be5971b7-5bc6-43e0-84ad-66317fd8870c",
+                "label": "Creatives · Ad set 1",
+                "sublabel": "impact/day the engine sized on this ad set (F1_creative_fatigue)",
+                "figure": {
+                  "label": "Per day",
+                  "value": 85.99,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Better price",
+                  "tone": "good"
+                }
+              },
+              {
+                "key": "brief:b7b13365-d1f7-4f2c-a368-053604b6451e:budget:portfolio",
+                "label": "Budget · Ad set 2",
+                "sublabel": "12 budget moves, $138 MXN/day moved; 0.91 more conversations/day at each ad set's own cost, valued at $37.30 MXN per result",
+                "figure": {
+                  "label": "Per day",
+                  "value": 33.91,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Better price",
+                  "tone": "good"
+                }
+              },
+              {
+                "key": "platform_signal:87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+                "label": "Ready for a step up",
+                "sublabel": "Campaign A loses 22% of impressions to budget with results at $9.24 MXN, 91% under target. Raise to $438 MXN/day.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:8b3d9925-603a-4109-a3c4-928ccf5b154c",
+                "label": "Spending on nothing",
+                "sublabel": "Las búsquedas de otras marcas (station 24, smart fit, planet fitness, anytime fitness, sports world, golds gym, total fitness, ufc gym) gastaron $392 MXN sin ninguna conversión: quien busca a un competidor rara vez cambia por un anuncio.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+                "label": "Creatives die faster than they arrive",
+                "sublabel": "Campaign B in Campaign A has POOR ad strength and is missing 1 youtube video (horizontal), 1 youtube video (vertical), 1 youtube video (square).",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:d5e00edc-f90b-4571-b594-2b9b22588821",
+                "label": "The problem is after the click",
+                "sublabel": "9 palabras clave con QS 3 o menos gastaron $743 MXN (27% del gasto en palabras clave) en 1 servicio. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+                "label": "The funnel is not being refilled",
+                "sublabel": "53% del gasto en términos de búsqueda ($1,836 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir clientes nuevos. Las búsquedas de marca convierten barato y le quitan presupuesto a la c",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              },
+              {
+                "key": "platform_signal:f3713635-66ca-4c2e-a5ee-f6f80466b981",
+                "label": "Optimising for the wrong event",
+                "sublabel": "Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.",
+                "figure": {
+                  "label": "Per day",
+                  "value": 0,
+                  "unit": "currency",
+                  "currency": "MXN",
+                  "note": "No goal counts a result for this account yet."
+                },
+                "badge": {
+                  "label": "Not yet lost",
+                  "tone": "info"
+                }
+              }
+            ],
+            "more": 0
+          },
+          "asOf": "2026-12-02T22:36:25.662Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/opportunities"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 2,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 33
+      },
+      {
+        "id": "4c27ec3a-5823-5a10-a401-e9edd283713e",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-overnight",
+        "archetype": "feed",
+        "title": "Anoche",
+        "reason": "Jaina leyó list_optimizer_actions en este turno: ¿Qué hizo el Optimizer anoche?",
+        "origin": "jaina",
+        "sessionRef": {
+          "agent": "jaina",
+          "sessionId": "e5174b71-a090-4652-9304-b1b3df1c192e"
+        },
+        "params": {},
+        "spec": {
+          "tool": "list_optimizer_actions",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "items": [
+              {
+                "id": "ae4c3f7a-bce2-4cab-b85d-e7fe3098afe5",
+                "at": "2026-12-02T17:36:46.189Z",
+                "title": "Ad set 1",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores disagree. Cost per result $42.57 MXN on 77 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000001",
+                  "name": "Ad set 1",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "cd915c83-7317-4edb-8f8f-40516af7cb5f",
+                "at": "2026-12-02T17:36:43.610Z",
+                "title": "Ad set 3",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $35.37 MXN on 109 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000002",
+                  "name": "Ad set 3",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "94e618db-f862-4dad-82ff-c405abce7183",
+                "at": "2026-12-02T17:36:41.411Z",
+                "title": "Ad set 4",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $36.21 MXN on 254 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000003",
+                  "name": "Ad set 4",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "79dedab3-9917-4d5f-b894-653cf5fdf852",
+                "at": "2026-12-02T17:36:39.293Z",
+                "title": "Ad set 5",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $34.37 MXN on 124 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000004",
+                  "name": "Ad set 5",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "186c31d0-ce68-47ef-97eb-e9c6b40571af",
+                "at": "2026-12-02T17:36:36.847Z",
+                "title": "Ad set 6",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $39.57 MXN on 137 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000005",
+                  "name": "Ad set 6",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "01c64453-5100-4579-a189-3c2a1f886c37",
+                "at": "2026-12-02T17:36:34.567Z",
+                "title": "Ad set 2",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $32.48 MXN on 292 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000006",
+                  "name": "Ad set 2",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "834a7608-737e-45aa-8c21-3e8eced4e2ac",
+                "at": "2026-12-02T17:36:32.369Z",
+                "title": "Ad set 7",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores disagree. Cost per result $45.23 MXN on 47 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000007",
+                  "name": "Ad set 7",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "73e25abe-c247-44c8-9125-19b405984784",
+                "at": "2026-12-02T17:36:29.514Z",
+                "title": "Ad set 8",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $39.21 MXN on 70 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000008",
+                  "name": "Ad set 8",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "2806391b-ef1b-48bc-85e3-60d39665d562",
+                "at": "2026-12-02T17:36:26.878Z",
+                "title": "Ad set 9",
+                "body": "Earned a smaller share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $44.16 MXN on 56 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000009",
+                  "name": "Ad set 9",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "64cce361-f536-42ee-b881-18346ff7f6c7",
+                "at": "2026-12-02T17:36:24.592Z",
+                "title": "Ad set 10",
+                "body": "Earned a larger share of the pool than its current budget. The 3d, 7d and 14d scores agree. Cost per result $38.34 MXN on 78 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000010",
+                  "name": "Ad set 10",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "2e790d5c-6766-4659-924d-ca96d728bff8",
+                "at": "2026-12-02T17:36:22.208Z",
+                "title": "Ad set 11",
+                "body": "Earned a larger share of the pool than its current budget. Cost per result $0.00 MXN on 0 events.",
+                "actor": "Autopilot",
+                "kind": "applied",
+                "tone": "good",
+                "entity": {
+                  "level": "budget",
+                  "id": "120000000000000011",
+                  "name": "Ad set 11",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+                "at": "2026-12-02T17:36:02.053Z",
+                "title": "Ad set 1",
+                "body": "CTR down 25% (3d 0.34% vs 14d 0.45%) with CPA up 101%: creative worn out — refresh.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "creative_refresh",
+                  "id": "120000000000000001",
+                  "name": "Ad set 1",
+                  "platform": "meta"
+                }
+              },
+              {
+                "id": "87c069e7-cf7a-465d-8c6f-7d84ce21ec3b",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "budget",
+                "body": "Campaign A loses 22% of impressions to budget with results at $9.24 MXN, 91% under target. Raise to $438 MXN/day.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "budget",
+                  "name": "budget",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "8b3d9925-603a-4109-a3c4-928ccf5b154c",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "Las búsquedas de otras marcas (station 24, smart fit, planet fitness, anytime fitness, sports world, golds gym, total fitness, ufc gym) gastaron $392 MXN sin ninguna conversión: quien busca a un competidor rara vez cambia por un anuncio.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "9b3f6154-9274-45a9-ad0f-c3a01863d7c4",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "coverage",
+                "body": "Campaign B in Campaign A has POOR ad strength and is missing 1 youtube video (horizontal), 1 youtube video (vertical), 1 youtube video (square).",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "coverage",
+                  "name": "coverage",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "d5e00edc-f90b-4571-b594-2b9b22588821",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "9 palabras clave con QS 3 o menos gastaron $743 MXN (27% del gasto en palabras clave) en 1 servicio. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "f1d2852c-40a9-4ee0-a1a0-a8c13f04eff8",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "53% del gasto en términos de búsqueda ($1,836 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir clientes nuevos. Las búsquedas de marca convierten barato y le quitan presupuesto a la captación de clientes nuevos.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              },
+              {
+                "id": "f3713635-66ca-4c2e-a5ee-f6f80466b981",
+                "at": "2026-12-02T07:15:01.788Z",
+                "title": "account",
+                "body": "Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.",
+                "actor": "Optimizer",
+                "kind": "pending_approval",
+                "tone": "warning",
+                "entity": {
+                  "level": "platform_signal",
+                  "id": "account",
+                  "name": "account",
+                  "platform": "google_ads"
+                }
+              }
+            ],
+            "more": 0
+          },
+          "asOf": "2026-12-02T22:36:24.146Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/overnight-log"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 1,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 34
+      },
+      {
+        "id": "9e4ec7e7-d003-55af-980f-f0661fd9fb37",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-health",
+        "archetype": "table",
+        "title": "Salud de la cuenta",
+        "reason": "De Inicio: ¿La cuenta está en orden?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/account-hygiene",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "columns": [
+              {
+                "key": "check",
+                "label": "Check",
+                "kind": "text"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "kind": "badge"
+              },
+              {
+                "key": "failing",
+                "label": "Failing",
+                "kind": "figure",
+                "align": "end"
+              },
+              {
+                "key": "detail",
+                "label": "Detail",
+                "kind": "text"
+              }
+            ],
+            "rows": [
+              {
+                "key": "naming",
+                "cells": {
+                  "check": {
+                    "text": "Naming convention"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "unknown",
+                      "tone": "neutral"
+                    }
+                  },
+                  "failing": {
+                    "figure": {
+                      "label": "of 68",
+                      "value": 12,
+                      "unit": "count",
+                      "asOf": "2026-11-24T07:04:24.250Z"
+                    }
+                  },
+                  "detail": {
+                    "text": "The convention is still the platform default, never set for this brand: 12 of 68 active names do not follow it."
+                  }
+                }
+              },
+              {
+                "key": "stale_ads",
+                "cells": {
+                  "check": {
+                    "text": "Ads running too long"
+                  },
+                  "status": {
+                    "badge": {
+                      "label": "ok",
+                      "tone": "good"
+                    }
+                  },
+                  "failing": {
+                    "figure": {
+                      "label": "of 56",
+                      "value": 0,
+                      "unit": "count",
+                      "asOf": "2026-11-24T07:04:24.250Z"
+                    }
+                  },
+                  "detail": {
+                    "text": "No active ad has run longer than 30 days (56 active)."
+                  }
+                }
+              }
+            ]
+          },
+          "asOf": "2026-12-02T22:36:21.935Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/account-hygiene"
+          }
+        },
+        "zone": "focus",
+        "size": "M",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 35
+      },
+      {
+        "id": "3117310d-d17a-5653-b17b-fcdd9a8c0c0f",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-creative",
+        "archetype": "media_grid",
+        "title": "Creativos destacados",
+        "reason": "De Inicio: ¿Qué creativos están ganando?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/creative-spotlight",
+          "args": {}
+        },
+        "envelope": {
+          "status": "ready",
+          "data": {
+            "items": [
+              {
+                "id": "120000000000000012",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE1/",
+                "caption": "Ad 1",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1408.66,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 28.1732,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17320414040003113,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000012",
+                  "name": "Ad 1"
+                }
+              },
+              {
+                "id": "120000000000000013",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE2/",
+                "caption": "Ad 2",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1228.77,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 20.479499999999998,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.2537171781081936,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "winner",
+                  "tone": "good"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000013",
+                  "name": "Ad 2"
+                }
+              },
+              {
+                "id": "120000000000000014",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-2.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE3/",
+                "caption": "Ad 3",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 1131.22,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 27.590731707317072,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.1741620704285108,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000014",
+                  "name": "Ad 3"
+                }
+              },
+              {
+                "id": "120000000000000015",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-3.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE4/",
+                "caption": "Ad 2",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 900.08,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 27.275151515151517,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17120299189694577,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000015",
+                  "name": "Ad 2"
+                }
+              },
+              {
+                "id": "120000000000000016",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-4.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE5/",
+                "caption": "Ad 4",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 888.56,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 30.639999999999997,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.13576783130945597,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000016",
+                  "name": "Ad 4"
+                }
+              },
+              {
+                "id": "120000000000000017",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-5.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE6/",
+                "caption": "Ad 5",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 854.06,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 20.334761904761905,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17108366086468277,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "winner",
+                  "tone": "good"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000017",
+                  "name": "Ad 5"
+                }
+              },
+              {
+                "id": "120000000000000018",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-2.xx.fbcdn.net/placeholder/media-1.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE7/",
+                "caption": "Ad 5",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 768.86,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 36.61238095238095,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.21402120855074902,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000018",
+                  "name": "Ad 5"
+                }
+              },
+              {
+                "id": "120000000000000019",
+                "kind": "video",
+                "thumbnailUrl": "https://scontent-sea5-1.xx.fbcdn.net/placeholder/media-6.jpg",
+                "mediaUrl": "https://www.instagram.com/p/EXAMPLE8/",
+                "caption": "Ad 6",
+                "figures": [
+                  {
+                    "label": "Spend",
+                    "value": 624.91,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "cost per conversation",
+                    "value": 32.89,
+                    "unit": "currency",
+                    "currency": "MXN",
+                    "asOf": "2026-11-24T07:04:24.250Z"
+                  },
+                  {
+                    "label": "Hook rate",
+                    "value": 0.17756825770968376,
+                    "unit": "ratio"
+                  }
+                ],
+                "badge": {
+                  "label": "steady",
+                  "tone": "neutral"
+                },
+                "entity": {
+                  "level": "ad",
+                  "id": "120000000000000019",
+                  "name": "Ad 6"
+                }
+              }
+            ],
+            "orderedBy": "Spotlight over the last 7d",
+            "more": 48
+          },
+          "asOf": "2026-12-02T22:36:21.936Z",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/creative-spotlight"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 36
+      },
+      {
+        "id": "195d8c02-4741-520d-b685-bf598b733aff",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "canvasId": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "type": "home-organic-week",
+        "archetype": "kpi_strip",
+        "title": "Semana orgánica",
+        "reason": "De Inicio: ¿Cómo le fue a lo orgánico esta semana?",
+        "origin": "system",
+        "sessionRef": null,
+        "params": {},
+        "spec": {
+          "tool": "/api/home/reads/organic-week",
+          "args": {}
+        },
+        "envelope": {
+          "status": "missing",
+          "reasonCode": "no_data",
+          "reason": "Nothing was published, scheduled or drafted between 2026-11-30 and 2026-12-06 (UTC).",
+          "source": {
+            "surface": "http",
+            "endpoint": "/api/home/reads/organic-week"
+          }
+        },
+        "zone": "focus",
+        "size": "L",
+        "pinned": false,
+        "locked": false,
+        "state": "active",
+        "turn": 0,
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z",
+        "seq": 37
+      }
+    ]
+  },
+  "canvases": {
+    "canvases": [
+      {
+        "id": "2bc3c79e-aba5-4290-a569-58ff5c696a9c",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "name": "Now",
+        "kind": "now",
+        "locked": false,
+        "moduleIds": [
+          "72b32d67-eda8-5ebe-9db7-5bbe9bedf7d0",
+          "4c29adec-84a9-5bc1-a2da-a525c2f772f4",
+          "373ea8ff-8b4b-5006-96e7-2550abf1dc2a",
+          "5d6fa87f-147b-57cb-898d-042c09717bd6",
+          "e338f6fb-cb6e-5fe6-8d4a-e4eeccfa5e2e",
+          "c4669b93-53a7-54b6-8019-600c7da8252c",
+          "5b7515b1-375f-5c5c-b1d4-dad11da03b3e",
+          "01c6c814-74eb-5482-aecc-5c479dfedae7",
+          "621c8081-66e9-5169-866e-4364321db996",
+          "32c2a2bc-2380-58b5-afba-801fb8646835",
+          "a0d09cf1-fd7d-5e87-bacc-84e210221af3",
+          "9899a6d0-0160-5eeb-8371-68e7473dbce9",
+          "85b18888-f777-575e-b4bc-8cc132c3dc01",
+          "316082fd-8f18-55be-9f2a-2ffa1d9cd707",
+          "d8172687-df46-504d-b6cf-e765ff9d8417"
+        ],
+        "turn": 2,
+        "createdBy": "00000000-0000-4000-8000-100000000001",
+        "createdAt": "2026-12-02T22:36:21.933Z",
+        "updatedAt": "2026-12-02T22:36:26.779Z"
+      },
+      {
+        "id": "26241fa0-9343-49bd-8064-292725bb70ab",
+        "brandId": "00000000-0000-4000-8000-200000000001",
+        "name": "Revisión semanal",
+        "kind": "saved",
+        "locked": true,
+        "moduleIds": [
+          "6ece0eb1-456f-5ab9-be98-d896d6446eee",
+          "00dc9d49-548a-5150-aae9-d3de21ce12bf",
+          "d49c122c-66e3-50f4-b216-1e55faa0d88c",
+          "cabb0669-c84d-5175-9efc-130be9ac29f5",
+          "6ec19ffc-fd78-5d7a-9bf8-2b869dd41bb4",
+          "e0eabeb0-6a2f-5645-abe6-8055fae0bb1e",
+          "4485c19d-f5f6-5a9a-92e4-4f8ff2ffdde0",
+          "1382dcfe-45e0-56e4-bcae-af07ca002199",
+          "07e700e0-1d76-51e4-8044-9fbb3487a9a4",
+          "8f59f0ce-03ef-53ee-9a8e-bc11f6d8f637",
+          "d3f09f9b-e309-5df0-8b30-390457839a4c",
+          "4c27ec3a-5823-5a10-a401-e9edd283713e",
+          "9e4ec7e7-d003-55af-980f-f0661fd9fb37",
+          "3117310d-d17a-5653-b17b-fcdd9a8c0c0f",
+          "195d8c02-4741-520d-b685-bf598b733aff"
+        ],
+        "turn": 2,
+        "createdBy": "00000000-0000-4000-8000-100000000001",
+        "createdAt": "2026-12-02T22:36:26.779Z",
+        "updatedAt": "2026-12-02T22:36:26.780Z"
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "id": "e5174b71-a090-4652-9304-b1b3df1c192e",
+      "agent": "jaina",
+      "title": "For the optimizer portfolio Leads Google Ads",
+      "startedAt": "2026-11-26T21:15:09.125669+00:00",
+      "lastActivityAt": "2026-11-26T21:16:27.494+00:00",
+      "status": "done",
+      "preview": "A complete impressions → clicks → results funnel comparison per ad set across the last 14 days (`2026-11-12`–`2026-11-25`), the prior 14 days (`2026-10-29`–`20…",
+      "moduleCount": 5
+    },
+    {
+      "id": "mcp_1e9d05da74bb4d46b1017c298ef5d875",
+      "agent": "mcp",
+      "title": "Google Ads cuenta 1000000001 Brand B Necesito para",
+      "startedAt": "2026-11-26T16:16:32.3734+00:00",
+      "lastActivityAt": "2026-11-26T16:17:05.852+00:00",
+      "status": "done",
+      "preview": "No es posible generar el post mortem ni el recap de la cuenta de Google Ads **1000000001 (Brand B)** porque esa cuenta no está en el alcance de esta conv…",
+      "moduleCount": 6
+    },
+    {
+      "id": "cbe9be22-606f-4afa-be61-c825d81e55e5",
+      "agent": "jaina",
+      "title": "New Campaign Structure Proposal",
+      "startedAt": "2026-11-23T23:59:13.488618+00:00",
+      "lastActivityAt": "2026-11-24T00:04:45.791+00:00",
+      "status": "done",
+      "preview": "To improve account acquisition efficiency, I recommend launching the newly structured messaging campaign **Campaign C** across fou…",
+      "moduleCount": 0
+    },
+    {
+      "id": "d156208a-7073-4aa9-91d0-2555db26f2b9",
+      "agent": "jaina",
+      "title": "Weekly Ad Account Performance Report",
+      "startedAt": "2026-11-23T23:46:52.049622+00:00",
+      "lastActivityAt": "2026-11-23T23:52:31.916+00:00",
+      "status": "done",
+      "preview": "{\"type\":\"checkpoint_report\",\"report\":{\"reasoning_trace\":\"Synthesis reasoning trace unavailable.\",\"language\":\"en\",\"executive_summary\":\"Last week (Monday–Sunday)…",
+      "moduleCount": 0
+    },
+    {
+      "id": "86eb93b7-41cf-4977-be48-44db8c765139",
+      "agent": "jaina",
+      "title": "Encuentra 5 oportunidades y utiliza 2 gráficos una",
+      "startedAt": "2026-11-23T23:35:10.967748+00:00",
+      "lastActivityAt": "2026-11-23T23:40:22.697+00:00",
+      "status": "done",
+      "preview": "On **Meta Ads (`act_100000000000001 — Brand A`)**, the five highest-impact opportunities to lower your cost per messaging conversation (`$32.00 MXN` in the las…",
+      "moduleCount": 0
+    },
+    {
+      "id": "7e35a569-fbec-423d-917e-b094c0ab840e",
+      "agent": "jaina",
+      "title": "Recommend a new campaign and show me the",
+      "startedAt": "2026-11-23T23:36:00.172798+00:00",
+      "lastActivityAt": "2026-11-23T23:39:27.538+00:00",
+      "status": "done",
+      "preview": "To improve performance on **Meta Ads · Brand A (`act_100000000000001`)**, launch a consolidated **Click-to-WhatsApp CBO \"Campaign D\"** …",
+      "moduleCount": 0
+    },
+    {
+      "id": "aa39c46f-634c-4da4-9fa3-4d93bde4c626",
+      "agent": "jaina",
+      "title": "Find churn-risk signals in the current ad account",
+      "startedAt": "2026-11-23T22:11:57.69713+00:00",
+      "lastActivityAt": "2026-11-23T22:17:45.634+00:00",
+      "status": "done",
+      "preview": "**Meta Ads · Brand A (`act_100000000000001`)** is growing spend faster than results: over the last 7 complete days (`2026-11-16..2026-11-22` vs. `2026-11-09..2…",
+      "moduleCount": 0
+    },
+    {
+      "id": "xagent_mcp_00000000-0000-4000-8000-200000000001",
+      "agent": "jaina",
+      "title": "Analyze audience performance in the current ad account",
+      "startedAt": "2026-11-02T02:11:45.928789+00:00",
+      "lastActivityAt": "2026-11-23T19:24:45.75+00:00",
+      "status": "done",
+      "preview": "On Meta Ads account **Brand A (`act_100000000000001`)**, **5% Lookalike (`Audience A`) audiences are the strongest scalable tier at `$30.00 MXN` per conver…",
+      "moduleCount": 0
+    },
+    {
+      "id": "ce46b263-a6cd-4a93-b9ed-4f56e85362b0",
+      "agent": "jaina",
+      "title": "Weekly Ad Account Performance Report",
+      "startedAt": "2026-11-05T13:44:55.377684+00:00",
+      "lastActivityAt": "2026-11-05T13:50:08.741+00:00",
+      "status": "done",
+      "preview": "{\"type\":\"checkpoint_report\",\"report\":{\"reasoning_trace\":\"The evaluation contrasted the prior 7-day period against the current period, highlighting CPM-driven s…",
+      "moduleCount": 0
+    },
+    {
+      "id": "7e197f30-7063-4fe3-ac5a-42f42b6814ec",
+      "agent": "jaina",
+      "title": "Conversations and Chat History",
+      "startedAt": "2026-10-30T23:16:05.485355+00:00",
+      "lastActivityAt": "2026-10-31T02:28:11.938+00:00",
+      "status": "done",
+      "preview": "Para optimizar la cuenta **Brand A**, se propone destinar el 30% del presupuesto diario configurado a dos nuevos conjuntos de anuncios por campaña para impulsa…",
+      "moduleCount": 0
+    }
+  ]
+}
