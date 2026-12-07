@@ -39,6 +39,7 @@ import {
 } from '@/lib/media/filters';
 import { fetchLibrarySavedViews } from '@/lib/media/saved-views.server.ts';
 import { parseLibrarySection } from '@/lib/media/sections';
+import { optionalUpstream, requiredUpstream } from '@/lib/observability/upstream';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -225,16 +226,35 @@ async function LibraryContent({ searchParams }: { searchParams: LibrarySearchPar
     if (value) overlayParams.set(key, value);
   }
   const initialDeepLink = parseCommentDeepLink(overlayParams);
+  // Only the grid itself is required. Every other read degrades to its empty value, so one
+  // failing table no longer turns the whole page into a 500. Each failure is logged with the
+  // route, brand and upstream status, because the page-level 500 left no server log at all.
+  const upstream = { route: '/library', brandId: activeBrandId };
   const [page, collections, savedViews, brandStyle, requestedAssets, viewConfig] =
     await Promise.all([
-      fetchLibraryBrowsePage(supabase, browseQuery),
-      fetchMediaCollections(activeBrandId),
-      fetchLibrarySavedViews(supabase, activeBrandId),
-      fetchBrandStyle(activeBrandId),
+      requiredUpstream('library_browse', fetchLibraryBrowsePage(supabase, browseQuery), upstream),
+      optionalUpstream('media_collections', fetchMediaCollections(activeBrandId), [], upstream),
+      optionalUpstream(
+        'library_saved_views',
+        fetchLibrarySavedViews(supabase, activeBrandId),
+        [],
+        upstream,
+      ),
+      optionalUpstream('brand_style', fetchBrandStyle(activeBrandId), null, upstream),
       isUuid(requestedAssetId)
-        ? fetchMediaAssets(activeBrandId, { assetId: requestedAssetId, limit: 1 })
+        ? optionalUpstream(
+            'media_asset',
+            fetchMediaAssets(activeBrandId, { assetId: requestedAssetId, limit: 1 }),
+            [],
+            upstream,
+          )
         : Promise.resolve([]),
-      readLibraryViewPreferences(supabase, activeBrandId),
+      optionalUpstream(
+        'library_view_preferences',
+        readLibraryViewPreferences(supabase, activeBrandId),
+        {},
+        upstream,
+      ),
     ]);
   // An explicit ?layout= wins (shared links, the tabs); otherwise the user's saved one.
   const initialBrowseQuery =

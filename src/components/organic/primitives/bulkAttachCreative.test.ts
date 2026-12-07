@@ -94,4 +94,26 @@ describe('bulk attach creative — shapeUserSuppliedMedia invariants', () => {
   it('throws when called with an empty creatives array', () => {
     expect(() => shapeUserSuppliedMedia([])).toThrow();
   });
+
+  // A Story is one asset, image or video: attaching to a Story draft must not relabel it a
+  // feed post or a reel.
+  it('keeps a story image a story', () => {
+    const { contentPatch, publishingAssets } = shapeUserSuppliedMedia(
+      [creativeRefFromAsset(makeAsset())],
+      { format: 'STORY' },
+    );
+    expect(contentPatch.format).toBe('STORY');
+    expect(publishingAssets).toHaveLength(1);
+    expect(publishingAssets[0].kind).toBe('image');
+  });
+
+  it('keeps a story video a story, with the video in the reel slot', () => {
+    const asset = makeAsset({ kind: 'video', mimeType: 'video/mp4', storagePath: 'brand/s.mp4' });
+    const { contentPatch, mediaSuggestionPatch } = shapeUserSuppliedMedia(
+      [creativeRefFromAsset(asset)],
+      { format: 'STORY' },
+    );
+    expect(contentPatch.format).toBe('STORY');
+    expect(mediaSuggestionPatch.reel?.url).toBe('brand/s.mp4');
+  });
 });

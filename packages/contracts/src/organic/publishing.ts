@@ -128,6 +128,11 @@ export interface PublishOptionCapability {
   readonly thumbnailOffset: boolean;
   /** A native "AI-generated" label on the post. Video (REEL) posts only. */
   readonly aiGeneratedLabel: boolean;
+  /**
+   * A native commercial-content disclosure for a brand promoting itself (TikTok's "Your brand",
+   * shown as "Promotional content"). Every format.
+   */
+  readonly promotionalLabel: boolean;
   /** A trial reel, shown to non-followers first. Video (REEL) posts only. */
   readonly trialReel: boolean;
   /** Whether an Instagram reel also appears in the main profile grid and feed. */
@@ -160,6 +165,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: true,
       thumbnailOffset: true,
       aiGeneratedLabel: false,
+      promotionalLabel: false,
       trialReel: true,
       shareToFeed: true,
     },
@@ -179,6 +185,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: false,
       thumbnailOffset: false,
       aiGeneratedLabel: false,
+      promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
     },
@@ -197,6 +204,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: false,
       thumbnailOffset: false,
       aiGeneratedLabel: false,
+      promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
     },
@@ -220,6 +228,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: false,
       thumbnailOffset: false,
       aiGeneratedLabel: false,
+      promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
     },
@@ -247,6 +256,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: true,
       thumbnailOffset: true,
       aiGeneratedLabel: true,
+      promotionalLabel: true,
       trialReel: false,
       shareToFeed: false,
     },
@@ -269,6 +279,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       thumbnailUrl: false,
       thumbnailOffset: false,
       aiGeneratedLabel: false,
+      promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
     },
@@ -393,6 +404,8 @@ export const publishErrorCodeSchema = z.enum([
   // The brand's prepaid X API wallet is empty and X auto-billing is off (or at its cap).
   // Terminal for the scheduled publish: the owner buys X credits, then reschedules.
   'credits_exhausted',
+  // A newer agent plan in the same chat replaced this unapproved draft (superseded_at); terminal.
+  'superseded',
   'unknown',
 ]);
 export type PublishErrorCode = z.infer<typeof publishErrorCodeSchema>;

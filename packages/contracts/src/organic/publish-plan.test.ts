@@ -4,6 +4,7 @@ import { plannerDraftFieldPatchSchema, retargetDraftPlatformRow } from './planne
 import type { PublishOptions } from './publish-body';
 import {
   boundAccountIdFromRow,
+  captionLooksPromotional,
   checkPublishability,
   draftFormatCandidates,
   type PublishPlan,
@@ -17,7 +18,9 @@ import {
   publishAccountLabel,
   publishPlanDraftFromRow,
   publishPlanSchema,
+  resolvePlacement,
   resolvePublishPlan,
+  withPlacement,
 } from './publish-plan';
 import type { PublishPlatform } from './publishing';
 
@@ -143,6 +146,24 @@ describe('resolvePublishPlan — format walk', () => {
     expect(plan(draft({ formats: ['Text', null, undefined] })).format).toBe('POST');
     expect(plan(draft({ formats: [] })).format).toBe('POST');
     expect(plan(draft({ formats: ['hyperframe'] })).format).toBe('REEL');
+  });
+
+  it('plans a Spanish "historia" as a story, and a "story video" as a story, not a reel', () => {
+    expect(plan(draft({ formats: ['Historia'] })).verb).toBe('story');
+    expect(plan(draft({ formats: ['story video'] })).verb).toBe('story');
+  });
+
+  it('blocks a spelling that names no format instead of sending it to the feed', () => {
+    const p = plan(draft({ formats: ['Text', 'estado'] }));
+    expect(p.unresolvedFormat).toBe('estado');
+    const blocker = checkPublishability(p).blockers.find((b) => b.fix === 'format');
+    expect(blocker?.message).toContain('"estado" is not a format we can publish');
+  });
+
+  it('keeps a draft that names no format at all a post, unblocked by format', () => {
+    const p = plan(draft({ formats: ['Text', null, ''] }));
+    expect(p.unresolvedFormat).toBeNull();
+    expect(checkPublishability(p).blockers.filter((b) => b.fix === 'format')).toEqual([]);
   });
 });
 
@@ -715,8 +736,60 @@ describe('resolvePublishPlan — cover', () => {
   });
 });
 
+describe('captionLooksPromotional', () => {
+  it('sees a price or a phone number, not years, dates or counts', () => {
+    for (const caption of [
+      'Desde $15.000 COP',
+      'Precio: 40.000 COP',
+      'Solo 20 mil pesos',
+      'Escribe al WhatsApp 312 840 4971',
+      'Pedidos +57 3128404971',
+      'wa.me/573128404971',
+      'Llámanos al (601) 555-1234',
+    ]) {
+      expect(captionLooksPromotional(caption)).toBe(true);
+    }
+    for (const caption of [
+      '5 años tejiendo con el corazón',
+      'Temporada 2025-2026',
+      'Abierto desde el 12/12/2026',
+      'Más de 1500 clientes felices #hechoamano',
+      '',
+    ]) {
+      expect(captionLooksPromotional(caption)).toBe(false);
+    }
+  });
+});
+
 describe('resolvePublishPlan — options', () => {
   const video = asset('clip.mp4', { kind: 'video' });
+
+  it('defaults to the feed and preserves a saved Reels-only choice for scheduled publishing', () => {
+    const reel = draft({ formats: ['reel'], publishingAssets: [video] });
+    expect(plan(reel).options.shareToFeed).toBe(true);
+    const saved = { ...reel, savedPublishOptions: { instagram: { shareToFeed: false } } };
+    expect(plan(saved).options.shareToFeed).toBe(false);
+    expect(
+      plan(saved, 'instagram', { publishOptions: { shareToFeed: true } }).options.shareToFeed,
+    ).toBe(true);
+    expect(plan(reel, 'facebook').options.shareToFeed).toBeNull();
+  });
+
+  it('refuses feed placement on another platform or format', () => {
+    for (const p of [
+      plan(draft({ formats: ['post'], publishingAssets: images(1) }), 'instagram', {
+        publishOptions: { shareToFeed: false },
+      }),
+      plan(draft({ formats: ['reel'], publishingAssets: [video] }), 'tiktok', {
+        publishOptions: { shareToFeed: false },
+      }),
+    ]) {
+      expect(p.unsupportedOptions).toEqual(['shareToFeed']);
+      expect(checkPublishability(p).blockers).toContainEqual(
+        expect.objectContaining({ reason: 'unsupported_format', fix: 'options' }),
+      );
+    }
+  });
 
   it('fills the YouTube defaults with the first caption line as the title', () => {
     const p = plan(
@@ -733,6 +806,28 @@ describe('resolvePublishPlan — options', () => {
       selfDeclaredMadeForKids: false,
     });
     expect(codes(p)).toContain('platform_defaults');
+  });
+
+  it('labels a TikTok post promotional when its caption sells, unless the user chose', () => {
+    const selling = draft({
+      formats: ['reel'],
+      caption: 'Desde $15.000 COP. Escribe QUIERO al WhatsApp 312 840 4971',
+      publishingAssets: [video],
+    });
+    const plain = draft({
+      formats: ['reel'],
+      caption: '5 años tejiendo',
+      publishingAssets: [video],
+    });
+    expect(plan(selling, 'tiktok').options.tiktok?.isBrandOrganic).toBe(true);
+    expect(plan(plain, 'tiktok').options.tiktok?.isBrandOrganic).toBe(false);
+    expect(
+      plan(selling, 'tiktok', { publishOptions: { promotional: false } }).options.tiktok
+        ?.isBrandOrganic,
+    ).toBe(false);
+    const savedOn = { ...plain, savedPublishOptions: { tiktok: { promotional: true } } };
+    expect(plan(savedOn, 'tiktok').options.tiktok?.isBrandOrganic).toBe(true);
+    expect(plan(selling, 'tiktok').options.tiktok?.isBrandedContent).toBe(false);
   });
 
   it('sets a TikTok privacy level on photo posts only', () => {
@@ -1110,5 +1205,236 @@ describe('alt text on a generated image', () => {
 
   it('is not claimed for TikTok, whose photo API has none', () => {
     expect(plan('tiktok').options.altText).toBeNull();
+  });
+});
+
+/**
+ * Four keys spell a draft's format and the walk used to take the freshest that named one — so a
+ * Story in one key and a Post in another published as whichever happened to be fresher. A
+ * disagreement is now a question for the user, not a guess.
+ */
+describe('resolvePlacement — every key must agree', () => {
+  const formatBlockers = (p: PublishPlan) =>
+    checkPublishability(p).blockers.filter((b) => b.fix === 'format');
+
+  it('pauses a draft whose keys say Story and Post, asking for the choice', () => {
+    expect(resolvePlacement(['Story', 'FeedPost'])).toMatchObject({
+      kind: 'conflict',
+      formats: ['STORY', 'POST'],
+    });
+    const p = plan(draft({ formats: ['Story', 'FeedPost'] }));
+    expect(p.formatConflict).toEqual({ formats: ['STORY', 'POST'], unreadable: [] });
+    const [blocker] = formatBlockers(p);
+    expect(blocker?.reason).toBe('unsupported_format');
+    expect(blocker?.message).toContain('Story or Post');
+  });
+
+  it('passes a draft whose keys all name the same format', () => {
+    expect(resolvePlacement(['STORY', 'Story', 'historia', 'stories'])).toEqual({
+      kind: 'format',
+      format: 'STORY',
+      isHyperframe: false,
+    });
+    const p = plan(draft({ formats: ['STORY', 'Story', 'Text', 'story'] }));
+    expect(p.verb).toBe('story');
+    expect(p.formatConflict).toBeNull();
+    expect(formatBlockers(p)).toEqual([]);
+  });
+
+  it('pauses a draft where an unreadable word sits beside a real format — the choice is unproven', () => {
+    expect(resolvePlacement(['estado', 'Text', 'post'])).toMatchObject({
+      kind: 'conflict',
+      formats: ['POST'],
+      unreadable: ['estado'],
+    });
+    const p = plan(draft({ formats: ['estado', 'post'] }));
+    expect(p.unresolvedFormat).toBeNull();
+    const blockers = formatBlockers(p);
+    expect(blockers).toHaveLength(1);
+    expect(blockers[0]?.message).toContain('"estado"');
+    expect(blockers[0]?.message).toContain('Story or Post');
+  });
+
+  it('treats spellings of the same publish format as agreement (reel / video / hyperframe)', () => {
+    expect(resolvePlacement(['Reel', 'video', 'HyperFrame'])).toMatchObject({
+      kind: 'format',
+      format: 'REEL',
+    });
+    expect(formatBlockers(plan(draft({ formats: ['Reel', 'video'] })))).toEqual([]);
+  });
+
+  it('derives from the media when every key is blank, unblocked by format', () => {
+    expect(resolvePlacement(['', 'Text', null, undefined])).toEqual({ kind: 'blank' });
+    expect(resolvePlacement([])).toEqual({ kind: 'blank' });
+    const p = plan(draft({ formats: ['Text', ''] }));
+    expect(p.format).toBe('POST');
+    expect(p.formatConflict).toBeNull();
+    expect(formatBlockers(p)).toEqual([]);
+  });
+
+  it('plans a blank draft carrying one video as a reel, not a blocked post', () => {
+    const p = plan(
+      draft({ formats: ['Text'], publishingAssets: [asset('clip.mp4', { kind: 'video' })] }),
+    );
+    expect(p.format).toBe('REEL');
+    expect(p.verb).toBe('reel');
+    expect(p.media.map((item) => item.kind)).toEqual(['video']);
+    expect(checkPublishability(p).blockers).toEqual([]);
+  });
+
+  it('plans a blank draft with a generated reel as a reel', () => {
+    const p = plan(
+      draft({
+        mediaSuggestion: ms({
+          reel: {
+            url: 'brand-1/reel.mp4',
+            bucket: 'reels',
+            signedUrl: null,
+            thumbnailUrl: null,
+            mimeType: 'video/mp4',
+          },
+        }),
+      }),
+    );
+    expect(p.format).toBe('REEL');
+  });
+
+  it('plans a blank draft with several images as a carousel, and one image as a post', () => {
+    expect(plan(draft({ publishingAssets: images(3) })).format).toBe('CAROUSEL');
+    expect(plan(draft({ mediaSuggestion: ms({ assets: generatedSlides(3) }) })).format).toBe(
+      'CAROUSEL',
+    );
+    expect(plan(draft({ publishingAssets: images(1) })).format).toBe('POST');
+  });
+});
+
+describe('withPlacement — one write reaches every key the reader walks', () => {
+  const rowOf = (content_json: unknown, slot_data: unknown) => ({
+    id: 'd',
+    content_json,
+    slot_data,
+  });
+  const merged = (row: ReturnType<typeof rowOf>, format: Parameters<typeof withPlacement>[1]) => ({
+    ...row,
+    ...withPlacement(row, format),
+  });
+
+  it('round-trips: a conflicted row resolves to the written format, unblocked', () => {
+    const row = rowOf(
+      { content: { format: 'FeedPost', type: 'post', cta: 'Shop now' } },
+      { format: 'post', draftSnapshot: { format: 'Story', caption: 'kept' } },
+    );
+    const fixed = merged(row, 'STORY');
+    expect(resolvePlacement(draftFormatCandidates(fixed))).toEqual({
+      kind: 'format',
+      format: 'STORY',
+      isHyperframe: false,
+    });
+    expect(formatBlockersOf(fixed)).toEqual([]);
+    // Everything beside the format survives.
+    expect(fixed.content_json).toMatchObject({ content: { cta: 'Shop now' } });
+    expect(fixed.slot_data).toMatchObject({ draftSnapshot: { caption: 'kept' } });
+  });
+
+  it('round-trips every format, and keeps a spelling that already agrees (HyperFrame stays)', () => {
+    for (const format of ['POST', 'REEL', 'CAROUSEL', 'STORY'] as const) {
+      const row = rowOf({ content: { format: 'HyperFrame', type: 'hyperframe' } }, null);
+      expect(resolvePlacement(draftFormatCandidates(merged(row, format)))).toMatchObject({
+        kind: 'format',
+        format,
+      });
+    }
+    const reel = rowOf({ content: { format: 'HyperFrame', type: 'hyperframe' } }, null);
+    expect(withPlacement(reel, 'REEL')).toEqual({});
+  });
+
+  it('writes content.format on a row that names nothing, and never mints a snapshot', () => {
+    const row = rowOf(null, { platform: 'instagram' });
+    const patch = withPlacement(row, 'STORY');
+    expect(patch).toEqual({ content_json: { content: { format: 'STORY' } } });
+    expect(resolvePlacement(draftFormatCandidates(merged(row, 'STORY')))).toMatchObject({
+      format: 'STORY',
+    });
+  });
+
+  const formatBlockersOf = (row: ReturnType<typeof rowOf>) =>
+    checkPublishability(plan(publishPlanDraftFromRow(row))).blockers.filter(
+      (b) => b.fix === 'format',
+    );
+});
+
+/**
+ * `content.type` is the generator's raw post type (calendarGenerator writes `brief.postType`:
+ * reel, carousel, post, story, linkedin_post, video, short, static, hyperframe), not a placement
+ * field. A type the matcher cannot read is ignored; a readable one that names a different format
+ * from the format keys still disagrees.
+ */
+describe('resolvePlacement — content.type is a hint, not a placement field', () => {
+  const rowPlan = (content: Record<string, unknown>, slot_data: unknown = null) =>
+    plan(publishPlanDraftFromRow({ id: 'd', content_json: { content }, slot_data }));
+  const formatBlockers = (p: PublishPlan) =>
+    checkPublishability(p).blockers.filter((b) => b.fix === 'format');
+
+  it('does not pause a real generator pair whose type the matcher cannot read', () => {
+    for (const type of ['tweet', 'thread', 'short']) {
+      const p = rowPlan({ format: 'FeedPost', type });
+      expect(p.format).toBe('POST');
+      expect(p.formatConflict).toBeNull();
+      expect(p.unresolvedFormat).toBeNull();
+      expect(formatBlockers(p)).toEqual([]);
+    }
+  });
+
+  it('treats an unreadable type with no format key as blank, not an unknown format', () => {
+    const p = rowPlan({ format: 'Text', type: 'tweet' });
+    expect(p.unresolvedFormat).toBeNull();
+    expect(formatBlockers(p)).toEqual([]);
+  });
+
+  it('still pauses when a readable type names a different format from the format keys', () => {
+    const p = rowPlan({ format: 'FeedPost', type: 'reel' });
+    expect(p.formatConflict).toEqual({ formats: ['POST', 'REEL'], unreadable: [] });
+    expect(formatBlockers(p)).toHaveLength(1);
+  });
+
+  it('agrees on every generator pair calendarGenerator writes', () => {
+    const pairs = [
+      ['Reel', 'reel'],
+      ['Story', 'story'],
+      ['Carousel', 'carousel'],
+      ['LinkedInPost', 'linkedin_post'],
+      ['Video', 'video'],
+      ['HyperFrame', 'hyperframe'],
+      ['FeedPost', 'post'],
+      ['FeedPost', 'static'],
+      ['FeedPost', 'short'],
+    ] as const;
+    for (const [format, type] of pairs) {
+      expect(formatBlockers(rowPlan({ format, type }))).toEqual([]);
+    }
+  });
+
+  it('still pauses an unreadable word in a format key beside a real format', () => {
+    const p = rowPlan({ format: 'FeedPost', type: 'post' }, { format: 'estado' });
+    expect(p.formatConflict).toEqual({ formats: ['POST'], unreadable: ['estado'] });
+  });
+
+  it('withPlacement leaves an unreadable type alone and rewrites a readable one that disagrees', () => {
+    const tweet = {
+      id: 'd',
+      content_json: { content: { format: 'FeedPost', type: 'tweet' } },
+      slot_data: null,
+    };
+    expect(withPlacement(tweet, 'STORY')).toEqual({
+      content_json: { content: { format: 'STORY', type: 'tweet' } },
+    });
+    const reel = {
+      id: 'd',
+      content_json: { content: { format: 'Reel', type: 'reel' } },
+      slot_data: null,
+    };
+    expect(withPlacement(reel, 'POST')).toEqual({
+      content_json: { content: { format: 'POST', type: 'POST' } },
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { templateCompSchema, templateMaskSourceGeometrySchema, templateParseSchema } from './template-source';
+import { templateCompSchema, templateMaskSourceGeometrySchema, templateParseSchema, templateSourceSummarySchema } from './template-source';
 
 it('keeps mask source geometry pinned, affine-verified, and separate from comp-space geometry', () => {
   const verified = {
@@ -102,4 +102,20 @@ it('keeps the legacy public comp shape strict while retaining unknown Rust geome
   expect(parsed.structure?.comps[0]?.width).toBeNull();
   expect(parsed.structure?.comps[0]?.supplementalGeometry).toEqual({ source: 'py-aep', fields: { width: 1080, height: 1920 } });
   expect(parsed.structure?.status).toBe('pending');
+});
+
+// The Backend's rowToTemplateSource sends every key below on every list item. The summary is
+// .strict(), so one key the Frontend's copy lacks fails the whole Templates tab (2026-12-03:
+// renderBindingId). Keep this the Backend's shape, not the Frontend's.
+it('accepts the list item the Backend sends', () => {
+  const item = {
+    assetId: '00000000-0000-4000-8000-000000000001', brandId: '00000000-0000-4000-8000-000000000002',
+    versionId: '00000000-0000-4000-8000-000000000003', family: 'after_effects', parseState: 'parsed',
+    parser: null, parse: null, fonts: [], ratios: [], slotCount: null, forgeRunId: null, forgeState: null,
+    templateKey: '133', renderBindingId: '00000000-0000-4000-8000-000000000004', displayName: null,
+    aepSha256: null, sourceChecksum: null, parseError: null, parsedAt: null,
+    createdAt: '2026-12-03T00:00:00Z', updatedAt: null, house: false,
+  };
+  expect(templateSourceSummarySchema.parse(item).renderBindingId).toBe(item.renderBindingId);
+  expect(templateSourceSummarySchema.parse({ ...item, renderBindingId: null }).renderBindingId).toBeNull();
 });

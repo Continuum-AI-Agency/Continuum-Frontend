@@ -70,11 +70,17 @@ function rowToStub(row: MediaAssetRow): MediaAsset {
   };
 }
 
+/** Which browse read failed: the first page (nothing to show) or the next one (pagination paused). */
+export type LibraryBrowseError = 'first-page' | 'next-page';
+
 export type UseMediaLibraryResult = {
   assets: MediaAsset[];
   hasMore: boolean;
   loadingMore: boolean;
   loadMore: () => void;
+  browseError: LibraryBrowseError | null;
+  /** Re-runs the failed read with the same filters and cursor. */
+  retry: () => void;
 };
 
 export function useMediaLibrary(params: {
@@ -105,6 +111,8 @@ export function useMediaLibrary(params: {
   const [assets, setAssets] = useState<MediaAsset[]>(seed);
   const [hasMore, setHasMore] = useState(initialNextCursor !== null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [browseError, setBrowseError] = useState<LibraryBrowseError | null>(null);
+  const [firstPageAttempt, setFirstPageAttempt] = useState(0);
   const cursorRef = useRef<string | null>(initialNextCursor);
 
   const buildCursorQuery = useCallback(
@@ -119,7 +127,9 @@ export function useMediaLibrary(params: {
     [query, activeFieldFilters, reviewStatesKey],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: firstPageAttempt is the retry trigger.
   useEffect(() => {
+    setBrowseError(null);
     if (!narrowed) {
       setAssets(seed);
       cursorRef.current = initialNextCursor;
@@ -144,6 +154,7 @@ export function useMediaLibrary(params: {
         console.error('[useMediaLibrary] filtered page 0 failed', err);
         setAssets([]);
         setHasMore(false);
+        setBrowseError('first-page');
       })
       .finally(() => {
         if (!cancelled) setLoadingMore(false);
@@ -151,11 +162,12 @@ export function useMediaLibrary(params: {
     return () => {
       cancelled = true;
     };
-  }, [seed, initialNextCursor, queryKey, narrowed, buildCursorQuery]);
+  }, [seed, initialNextCursor, queryKey, narrowed, buildCursorQuery, firstPageAttempt]);
 
-  const loadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return;
+  // The cursor only advances on success, so a failed page is fetched again from the same place.
+  const fetchNextPage = useCallback(() => {
     setLoadingMore(true);
+    setBrowseError(null);
     fetch(`/api/library/browse?${buildCursorQuery(cursorRef.current)}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`Library browse failed (${response.status})`);
@@ -172,10 +184,21 @@ export function useMediaLibrary(params: {
       })
       .catch((err: unknown) => {
         console.error('[useMediaLibrary] loadMore failed', err);
-        setHasMore(false);
+        setBrowseError('next-page');
       })
       .finally(() => setLoadingMore(false));
-  }, [buildCursorQuery, hasMore, loadingMore]);
+  }, [buildCursorQuery]);
+
+  const loadMore = useCallback(() => {
+    // After a failure only retry() fetches: the grid's scroll sentinel would otherwise re-fire it.
+    if (loadingMore || !hasMore || browseError) return;
+    fetchNextPage();
+  }, [browseError, fetchNextPage, hasMore, loadingMore]);
+
+  const retry = useCallback(() => {
+    if (browseError === 'first-page') setFirstPageAttempt((attempt) => attempt + 1);
+    else if (browseError === 'next-page') fetchNextPage();
+  }, [browseError, fetchNextPage]);
 
   // Fills a realtime-inserted asset's signed URL (INSERT payloads carry none).
   const hydrateSignedUrl = useCallback(
@@ -281,7 +304,7 @@ export function useMediaLibrary(params: {
   }, [brandId, queryKey, query, narrowed, hydrateSignedUrl]);
 
   return useMemo(
-    () => ({ assets, hasMore, loadingMore, loadMore }),
-    [assets, hasMore, loadingMore, loadMore],
+    () => ({ assets, hasMore, loadingMore, loadMore, browseError, retry }),
+    [assets, hasMore, loadingMore, loadMore, browseError, retry],
   );
 }

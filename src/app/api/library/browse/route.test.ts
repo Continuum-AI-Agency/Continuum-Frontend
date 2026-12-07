@@ -12,10 +12,19 @@ mock.module('@/lib/media/brand-access.server', () => ({
   callerHasBrandAccess: async () => true,
 }));
 const plainCalls: LibraryBrowseQuery[] = [];
+let browseFailure: Error | null = null;
 mock.module('@/lib/media/browse.server', () => ({
   fetchLibraryBrowsePage: async (_client: unknown, query: LibraryBrowseQuery) => {
     plainCalls.push(query);
+    if (browseFailure) throw browseFailure;
     return { items: [], nextCursor: null };
+  },
+}));
+const logged: Array<{ message: string; context: Record<string, unknown> }> = [];
+mock.module('@/lib/observability/logger', () => ({
+  log: {
+    error: (message: string, _error: unknown, context: Record<string, unknown>) =>
+      logged.push({ message, context }),
   },
 }));
 
@@ -63,6 +72,32 @@ describe('GET /api/library/browse — base status + custom state', () => {
       new Request(`http://localhost/api/library/browse?brandId=${BRAND}&ranges=4k`),
     );
     expect(response.status).toBe(422);
+  });
+
+  test('keeps the upstream status of a failed read in the 500 body and the log', async () => {
+    browseFailure = new Error('Library browse failed: canceling statement due to statement timeout', {
+      cause: { code: '57014' },
+    });
+    try {
+      const response = await GET(
+        new Request(`http://localhost/api/library/browse?brandId=${BRAND}`),
+      );
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: 'Query failed', upstreamStatus: '57014' });
+      expect(logged).toEqual([
+        {
+          message: 'upstream fetch failed',
+          context: {
+            'http.route': '/api/library/browse',
+            'brand.id': BRAND,
+            upstream: 'library_browse',
+            'upstream.status': '57014',
+          },
+        },
+      ]);
+    } finally {
+      browseFailure = null;
+    }
   });
 
   test('refuses a malformed state id rather than widening the result', async () => {

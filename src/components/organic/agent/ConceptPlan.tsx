@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plan,
   PlanContent,
@@ -33,7 +33,8 @@ type Props = {
   onGenerateItemAction: (itemId: string, clientKey: string) => void;
   // Group approve: the kept (pending, visible) cards in ONE action. The Backend
   // enqueues them in parallel — this replaces fanning out N per-card approvals.
-  onGenerateAllAction: (itemIds: string[]) => void;
+  // A returned promise is the approval's answer: when it settles the footer stops waiting.
+  onGenerateAllAction: (itemIds: string[]) => void | Promise<void>;
   onRejectAction: () => void;
   /** Open the planner on a draft; `null` opens the planner itself (the draft is gone). */
   onOpenDraftAction: (draftId: string | null) => void;
@@ -171,7 +172,9 @@ export function ConceptPlan({
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
   const [dismissed, setDismissed] = useState(false);
-  const [generatingAll, setGeneratingAll] = useState(false);
+  // The ids the group approve sent; non-null while the footer waits for its answer.
+  const [awaitingIds, setAwaitingIds] = useState<string[] | null>(null);
+  const generatingAll = awaitingIds !== null;
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   // Synchronous in-flight latch: the async `generatingAll` state updates too late
   // to stop a fast double-click, so this ref blocks the second dispatch at once.
@@ -197,6 +200,22 @@ export function ConceptPlan({
   const footerLocked =
     dismissed || generatingAll || pendingVisibleItems.length === 0 || allActioned;
 
+  const releaseGenerateAll = useCallback(() => {
+    generateAllInFlight.current = false;
+    setAwaitingIds(null);
+  }, []);
+  // The plan's own state also answers the approve: a card it sent leaving `pending`
+  // (flipped to executing, or a refused approve reverting it) or leaving the plan means the
+  // wait is over, whether or not the caller hands back a promise.
+  const awaitedItemMoved =
+    awaitingIds?.some((id) => {
+      const awaited = byId.get(id);
+      return !awaited || resolveStatus(awaited) !== 'pending';
+    }) ?? false;
+  useEffect(() => {
+    if (awaitedItemMoved) releaseGenerateAll();
+  }, [awaitedItemMoved, releaseGenerateAll]);
+
   const planStatus = resolvePlanStatus({ dismissed, statuses: items.map(resolveStatus) });
   const platforms = [...new Set(items.map((item) => item.platform))];
   const headerMeta = [
@@ -210,13 +229,15 @@ export function ConceptPlan({
 
   function handleGenerateAll() {
     if (footerLocked || generateAllInFlight.current) return;
+    const itemIds = pendingVisibleItems.map((item) => item.itemId);
     generateAllInFlight.current = true;
-    setGeneratingAll(true);
+    setAwaitingIds(itemIds);
     // ONE group approve of the kept (pending, visible) cards. The Backend enqueues
     // them in parallel and the count always equals the number of jobs created — this
     // replaces the old per-card fan-out (N separate approval messages). Dismissed
     // concepts are excluded because only pendingVisibleItems are sent.
-    onGenerateAllAction(pendingVisibleItems.map((item) => item.itemId));
+    const answer = onGenerateAllAction(itemIds);
+    if (answer instanceof Promise) answer.then(releaseGenerateAll, releaseGenerateAll);
   }
 
   function handleDismissAll() {

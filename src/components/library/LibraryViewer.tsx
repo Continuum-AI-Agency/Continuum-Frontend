@@ -290,7 +290,7 @@ export function LibraryViewer({
     pendingPathRef.current = null;
     setBrowseOpen(false);
   }, [initialBrowseQuery]);
-  const { assets, hasMore, loadingMore, loadMore } = useMediaLibrary({
+  const { assets, hasMore, loadingMore, loadMore, browseError, retry } = useMediaLibrary({
     query: initialBrowseQuery,
     fieldFilters,
     reviewStateIds,
@@ -358,6 +358,19 @@ export function LibraryViewer({
   const dragDepth = useRef(0);
 
   const isSearching = searchResults !== null;
+  // A failed browse read is said, with a Retry, never shown as the "no results" empty state.
+  const browseErrorNotice = (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border/60 px-4 py-8 text-center"
+    >
+      <p className="text-sm font-medium text-foreground">{translateUi('libraryErrorTitle')}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{translateUi('libraryErrorBody')}</p>
+      <Button variant="outline" size="sm" onClick={retry} disabled={loadingMore}>
+        {translateUi('retry_942087cc')}
+      </Button>
+    </div>
+  );
   const emptyHint = isSearching
     ? translateUi('librarySearchEmptyHint')
     : filteredProjectNames.length === 1
@@ -1436,6 +1449,8 @@ export function LibraryViewer({
                     onGroupByChange={(boardGroupBy) => pushFilters({ boardGroupBy })}
                   />
                 </>
+              ) : browseError === 'first-page' && !isSearching ? (
+                browseErrorNotice
               ) : optimisticLayout === 'list' ? (
                 <ListView
                   assets={displayedAssets}
@@ -1499,6 +1514,16 @@ export function LibraryViewer({
                   {...gridCardProps}
                 />
               )}
+              {browseError === 'next-page' &&
+              !isSearching &&
+              !trashOpen &&
+              !showTypography &&
+              !showPipelines &&
+              !showElements &&
+              !showTemplates &&
+              optimisticLayout !== 'board' ? (
+                <div className="mt-4">{browseErrorNotice}</div>
+              ) : null}
             </div>
 
             {fontReviewFiles.length > 0 ? (

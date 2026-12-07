@@ -1560,5 +1560,11 @@
   "linkedin_personal_profile": "{name} — perfil personal",
   "plannerTimezoneChange": "Cambia la zona horaria de la marca en Configuración",
   "postDeletedTitle": "Esta publicación fue eliminada",
-  "draftDeletedDescription": "{platform}: la publicación ya no existe, así que no se publicará. Actualiza el planificador para ver la programación actual."
+  "draftDeletedDescription": "{platform}: la publicación ya no existe, así que no se publicará. Actualiza el planificador para ver la programación actual.",
+  "promotionalContent": "Contenido promocional",
+  "promotionalAutoOn": "Activado automáticamente: el texto tiene un precio o un número de teléfono. TikTok muestra esta publicación como contenido promocional de tu marca.",
+  "promotionalAutoOff": "Actívalo cuando esta publicación promocione tus propios productos o servicios. Continuum lo activa automáticamente cuando el texto tiene un precio o un número de teléfono.",
+  "promotionalChosenOn": "Lo activaste tú. TikTok muestra esta publicación como contenido promocional de tu marca.",
+  "promotionalChosenOff": "Lo desactivaste tú, así que TikTok no muestra esta publicación como contenido promocional.",
+  "promotionalUseAutomatic": "Decidir según el texto"
 }

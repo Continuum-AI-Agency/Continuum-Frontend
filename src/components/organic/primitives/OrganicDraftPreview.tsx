@@ -66,6 +66,7 @@ import { platformVerdicts } from '@/lib/organic/platformSelection';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform, publishPlatformLabel } from '@/lib/organic/publish-utils';
+import { withPickedFormat } from '@/lib/organic/publishPlan';
 import { localizePublishNotice } from '@/lib/organic/publishPresentation';
 import {
   accountsForPlatform,
@@ -726,13 +727,15 @@ function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
 }
 
 function toPublishFormat(format: string): PostFormatOption {
-  const f = format.toLowerCase();
-  // Legacy 'hyperframe' drafts display as Reel — HyperFrames is a production
-  // method whose rendered MP4 publishes as a reel, not a selectable post type.
-  if (f === 'hyperframe' || f === 'reel' || f === 'video') return 'Reel';
-  if (f === 'carousel') return 'Carousel';
-  if (f === 'story') return 'Story';
-  return 'Post';
+  // Legacy 'hyperframe' drafts display as Reel: the publisher sends their MP4 as a reel.
+  const resolved = resolvePublishFormat(format);
+  return resolved === 'REEL'
+    ? 'Reel'
+    : resolved === 'CAROUSEL'
+      ? 'Carousel'
+      : resolved === 'STORY'
+        ? 'Story'
+        : 'Post';
 }
 
 function HashtagInput({ onAdd }: { onAdd: (tag: string) => void }) {
@@ -1104,9 +1107,10 @@ export function OrganicDraftPreview({
 
   const handleFormatChange = React.useCallback(
     (value: string) => {
-      void fieldEditor.editField({ format: value }, ['format'], { format: value });
+      const picked = withPickedFormat(resolveFrameDraft(storedDraft, framePlatform), value);
+      void fieldEditor.editField({ format: value }, ['format'], picked);
     },
-    [fieldEditor],
+    [fieldEditor, framePlatform, storedDraft],
   );
 
   const handleTimeChange = React.useCallback(

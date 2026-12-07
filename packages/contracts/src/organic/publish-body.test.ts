@@ -4,6 +4,7 @@ import {
   buildPublishBody,
   inferPostType,
   type PublishableDraft,
+  matchPublishFormat,
   resolvePublishFormat,
   savedPublishOptions,
   unsupportedPublishOptions,
@@ -31,9 +32,26 @@ describe('resolvePublishFormat', () => {
     ['story', 'STORY'],
     ['Story', 'STORY'],
     ['instagram_stories', 'STORY'],
+    ['historia', 'STORY'],
+    ['Historias', 'STORY'],
+    ['HISTORÍA', 'STORY'],
+    // Story wins over video: a video story is still a story, never a reel.
+    ['story video', 'STORY'],
+    ['Video Story', 'STORY'],
+    ['carrusel', 'CAROUSEL'],
+    ['post', 'POST'],
+    ['publicación', 'POST'],
+    ['', 'POST'],
     [undefined, 'POST'],
   ])('maps %s to %s', (format, expected) => {
     expect(resolvePublishFormat(format)).toBe(expected as 'POST' | 'REEL' | 'CAROUSEL' | 'STORY');
+  });
+});
+
+describe('matchPublishFormat', () => {
+  it('names nothing for an empty or unknown spelling', () => {
+    expect(matchPublishFormat('')).toBeNull();
+    expect(matchPublishFormat('estado')).toBeNull();
   });
 });
 
@@ -46,6 +64,14 @@ describe('inferPostType', () => {
 });
 
 describe('buildPublishBody', () => {
+  it('carries a Reels-only choice on the publish request', () => {
+    const body = buildPublishBody(draft({ format: 'reel' }), 'instagram', 'ig-1', 'brand-1', {
+      shareToFeed: false,
+    });
+    expect(body.publishOptions).toEqual({ shareToFeed: false });
+    expect(body.postType === 'REEL' && body.shareToFeed).toBe(false);
+  });
+
   it('carries the hashtag block into the caption', () => {
     const body = buildPublishBody(
       draft({ hashtags: { high: ['#pizza'], medium: ['#dough'], low: [] } }),
@@ -269,6 +295,18 @@ describe('unsupportedPublishOptions', () => {
     expect(unsupportedPublishOptions('tiktok', 'REEL', trial)).toEqual(['trial']);
   });
 
+  it('allows feed placement only on Instagram reels, including an explicit false', () => {
+    for (const shareToFeed of [false, true]) {
+      expect(unsupportedPublishOptions('instagram', 'REEL', { shareToFeed })).toEqual([]);
+      expect(unsupportedPublishOptions('instagram', 'POST', { shareToFeed })).toEqual([
+        'shareToFeed',
+      ]);
+      expect(unsupportedPublishOptions('facebook', 'REEL', { shareToFeed })).toEqual([
+        'shareToFeed',
+      ]);
+    }
+  });
+
   it('carries the options onto the body the planner sends', () => {
     const body = buildPublishBody(draft({ format: 'reel' }), 'tiktok', 'acct', null, {
       aiGenerated: true,
@@ -278,6 +316,11 @@ describe('unsupportedPublishOptions', () => {
 });
 
 describe('savedPublishOptions', () => {
+  it('preserves false when reading a saved Reels-only option', () => {
+    expect(savedPublishOptions({ instagram: { shareToFeed: false } }, 'instagram')).toEqual({
+      shareToFeed: false,
+    });
+  });
   const saved = {
     instagram: { firstComment: 'Link in bio', thumbnail: { offsetMs: 1500 } },
     tiktok: { aiGenerated: true },

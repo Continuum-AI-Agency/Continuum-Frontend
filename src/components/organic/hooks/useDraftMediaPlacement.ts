@@ -423,7 +423,10 @@ export function useDraftMediaPlacement(draftId: string): UseDraftMediaPlacementR
           publishingAssets: current.publishingAssets,
           format: current.format,
         });
-        const { mediaSuggestionPatch, publishingAssets } = shapeUserSuppliedMedia(refs);
+        // The draft's format breaks the shaper's tie, so a Story stays a Story.
+        const { mediaSuggestionPatch, publishingAssets } = shapeUserSuppliedMedia(refs, {
+          format: matchPublishFormat(current.format) ?? undefined,
+        });
 
         return {
           ...current,

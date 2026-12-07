@@ -47,7 +47,7 @@ export async function fetchLibraryBrowsePage(
     'library_browse_assets',
     libraryBrowseAssetsArgs(query, decodeLibraryBrowseCursor(query.cursor)),
   );
-  if (error) throw new Error(`Library browse failed: ${error.message}`);
+  if (error) throw new Error(`Library browse failed: ${error.message}`, { cause: error });
 
   const ranked = (data ?? []) as unknown as BrowseRow[];
   const hasMore = ranked.length > query.limit;
@@ -75,7 +75,8 @@ async function hydrateBrowseItems(
     .from('assets')
     .select(MEDIA_ASSET_SELECT)
     .in('id', ids);
-  if (assetsError) throw new Error(`Library hydration failed: ${assetsError.message}`);
+  if (assetsError)
+    throw new Error(`Library hydration failed: ${assetsError.message}`, { cause: assetsError });
   const rows = (assets ?? []) as unknown as MediaAssetRow[];
   const byId = new Map(rows.map((row) => [row.id, row]));
   const ordered = ids.flatMap((id) => {
@@ -109,7 +110,7 @@ export async function fetchLibraryBrowseFacets(
     'library_browse_facet_counts',
     libraryBrowseFacetArgs(query),
   );
-  if (error) throw new Error(`Library facets failed: ${error.message}`);
+  if (error) throw new Error(`Library facets failed: ${error.message}`, { cause: error });
 
   const rows = (data ?? []) as unknown as FacetRow[];
   const values = (facet: FacetRow['facet']) =>
