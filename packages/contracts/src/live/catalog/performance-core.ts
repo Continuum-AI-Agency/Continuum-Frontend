@@ -108,6 +108,7 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'paid-platform-comparison',
+    morphsFrom: ['paid-result-hero', 'paid-cost-per-result', 'paid-meta-funnel', 'paid-google-period-compare'],
     product: 'performance',
     archetype: 'comparison',
     title: { es: 'Plataforma contra plataforma', en: 'Platform vs platform' },
@@ -156,6 +157,7 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'paid-period-compare',
+    morphsFrom: ['paid-result-hero', 'paid-cost-per-result'],
     product: 'performance',
     archetype: 'comparison',
     title: { es: 'Este periodo contra el anterior', en: 'This period vs last' },
@@ -447,6 +449,7 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'paid-portfolio-period-compare',
+    morphsFrom: ['paid-portfolio-hero'],
     product: 'performance',
     archetype: 'comparison',
     title: { es: 'Portafolio: este periodo contra el anterior', en: 'Portfolio: this period vs last' },
@@ -785,6 +788,7 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
   // ── decisions and rule-family watches ───────────────────────────────────────
   {
     type: 'paid-decisions-queue',
+    morphsFrom: ['paid-decision-card'],
     product: 'performance',
     archetype: 'ranked_list',
     title: { es: 'Decisiones', en: 'Decisions' },
@@ -1111,6 +1115,7 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'paid-cross-platform-spend',
+    morphsFrom: ['paid-meta-funnel', 'paid-google-period-compare', 'paid-spend-trend', 'paid-campaign-trend', 'paid-google-campaign-trend', 'paid-daily-spend'],
     product: 'performance',
     archetype: 'timeseries',
     title: { es: 'Inversión por día', en: 'Spend by day' },

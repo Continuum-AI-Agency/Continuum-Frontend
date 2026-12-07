@@ -69,9 +69,10 @@ mock.module('next/navigation', () => ({
 let NowPanel: typeof NowPanelModule.NowPanel;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
 let ExplainLevelProvider: typeof import('@/components/live/share').ExplainLevelProvider;
+let ClientViewSwitch: typeof import('@/components/live/share').ClientViewSwitch;
 beforeAll(async () => {
   ({ NowPanel } = await import('./NowPanel'));
-  ({ ExplainLevelProvider } = await import('@/components/live/share'));
+  ({ ExplainLevelProvider, ClientViewSwitch } = await import('@/components/live/share'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
@@ -131,22 +132,29 @@ describe('NowPanel', () => {
     expect(nowReads).toBe(0);
   });
 
-  it('carries the V2 share tools: the canvas toolbar and every full module its controls', async () => {
+  // V3.1: the canvas toolbar (present, share, client view) moved to the header's "…" menu (the
+  // render bench drives it on the real page); each module's share controls moved from its footer
+  // into its own "…" menu.
+  it('carries the V2 share tools: every full module its body, and its menu the share controls', async () => {
     render(
       <Providers>
-        <NowPanel initialNow={recordedNow} userId={null} />
+        <NowPanel initialNow={recordedNow} />
       </Providers>,
     );
     await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
-    expect(screen.getByTestId('live-share-actions')).toBeTruthy();
-    expect(screen.getByTestId('live-present')).toBeTruthy();
-    expect(screen.getByTestId('live-share')).toBeTruthy();
-    expect(screen.getByTestId('live-client-view')).toBeTruthy();
     const bodies = screen.getAllByTestId('live-module-body');
-    expect(screen.getAllByTestId('live-module-share-controls').length).toBe(bodies.length);
-    expect(screen.getAllByTestId('live-explain-toggle').length).toBe(bodies.length);
+    expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies)
       expect(body.querySelector('[data-testid="live-explained-module"]')).toBeTruthy();
+    // No footer: the controls are not on the frame until its menu opens.
+    expect(screen.queryAllByTestId('live-module-share-controls')).toHaveLength(0);
+    const menus = screen.getAllByTestId('live-module-menu');
+    expect(menus.length).toBe(bodies.length);
+    fireEvent.click(menus[0] as HTMLElement);
+    const content = await screen.findByTestId('live-module-menu-content');
+    expect(content.querySelector('[data-testid="live-module-share-controls"]')).toBeTruthy();
+    expect(content.querySelector('[data-testid="live-explain-toggle"]')).toBeTruthy();
+    expect(content.textContent).toContain(MESSAGES.en.dashboard?.live_module_remove ?? '');
   });
 
   it('the client view keeps only client-visible modules and says why when none is', async () => {
@@ -157,6 +165,7 @@ describe('NowPanel', () => {
     render(
       <Providers locale="es">
         <ExplainLevelProvider>
+          <ClientViewSwitch />
           <NowPanel initialNow={agencyOnly} />
         </ExplainLevelProvider>
       </Providers>,

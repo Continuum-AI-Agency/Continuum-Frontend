@@ -23,8 +23,12 @@
  *     any frame, a ready frame never empty, every ready figure label of a kpi_strip / metric_hero
  *     on screen with a digit, and a missing / unavailable frame that says why.
  *   - The layout: no two module cells overlap, no frame overflows sideways, no sideways scroll.
+ *   - V3.1, the demo's canvas: on desktop the canvas is fitted to the stage and the page does not
+ *     scroll, every piece sits inside the stage, the focus holds at most LIVE_FOCUS_MAX unpinned
+ *     modules and the rail LIVE_RAIL_MAX (the rest are chips on the shelf strip).
  *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
- *     own score, the Watchman button opens its overlay, the context meter opens its drawer.
+ *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
+ *     opens its drawer, and "Chat" opens the chat drawer.
  *   - The Recipe: a chip opens with at most LIVE_RECIPE_MAX_ALTERNATIVES alternatives.
  *   - Point and ask: a bar (a mark of a breakdown, ranked list, comparison, chart or table) opens
  *     the "ask about this" popover naming what was pointed at.
@@ -51,7 +55,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   LIVE_ACTIONS_HTTP_PATHS,
+  LIVE_DEFAULT_NOW_TYPES,
+  LIVE_FOCUS_MAX,
   LIVE_HTTP_PATHS,
+  LIVE_RAIL_MAX,
   LIVE_RECIPE_MAX_ALTERNATIVES,
   type LiveModule,
   type LiveNowResponse,
@@ -350,9 +357,9 @@ type LiveMine = { canvases: Set<string>; modules: Set<string> };
  */
 async function restoreLive(
   mine: LiveMine,
-): Promise<{ modules: number; canvases: number; kept: string[] }> {
+): Promise<{ modules: number; canvases: number; kept: string[]; pruned: number }> {
   if (mine.modules.size === 0 && mine.canvases.size === 0)
-    return { modules: 0, canvases: 0, kept: [] };
+    return { modules: 0, canvases: 0, kept: [], pruned: 0 };
   const kept: string[] = [];
   const modules = [...mine.modules];
   if (modules.length > 0) {
@@ -386,7 +393,49 @@ async function restoreLive(
   const left = await snapshotLive();
   const leftover = modules.filter((id) => left.live_modules.has(id));
   if (leftover.length > 0) kept.push(`modules still present: ${leftover.length}`);
-  return { modules: modules.length - leftover.length, canvases, kept };
+  const pruned = await pruneCanvasOrder(new Set(modules.filter((id) => !leftover.includes(id))));
+  return { modules: modules.length - leftover.length, canvases, kept, pruned };
+}
+
+/**
+ * A deleted module's id stays in its canvas's module_ids (the order) unless taken out: the order
+ * of a canvas that outlives the run loses exactly the deleted ids, every other writer's entry kept.
+ */
+async function pruneCanvasOrder(deleted: ReadonlySet<string>): Promise<number> {
+  if (deleted.size === 0) return 0;
+  const { data, error } = await service()
+    .from('live_canvases')
+    .select('id,module_ids')
+    .eq('brand_id', BRAND_ID);
+  if (error) throw new Error(`live_canvases read: ${error.message}`);
+  let pruned = 0;
+  for (const row of (data ?? []) as { id: string; module_ids: string[] | null }[]) {
+    const order = row.module_ids ?? [];
+    const kept = order.filter((id) => !deleted.has(id));
+    if (kept.length === order.length) continue;
+    const { error: updateError } = await service()
+      .from('live_canvases')
+      .update({ module_ids: kept })
+      .eq('brand_id', BRAND_ID)
+      .eq('id', row.id);
+    if (updateError) throw new Error(`live_canvases order: ${updateError.message}`);
+    pruned += order.length - kept.length;
+  }
+  return pruned;
+}
+
+/** Modules of the given types that were not on the brand before the run. */
+async function newModulesOfTypes(before: LiveSnapshot, types: string[]): Promise<string[]> {
+  if (types.length === 0) return [];
+  const { data, error } = await service()
+    .from('live_modules')
+    .select('id')
+    .eq('brand_id', BRAND_ID)
+    .in('type', types);
+  if (error) throw new Error(`live_modules read: ${error.message}`);
+  return (data ?? [])
+    .map((row) => String((row as { id: string }).id))
+    .filter((id) => !before.live_modules.has(id));
 }
 
 /** Modules of the placed types created since the run started: a place the client gave up on can
@@ -532,6 +581,18 @@ async function readModules(page: Page): Promise<ModuleReading[]> {
   );
 }
 
+/** The Now grid's state, for the notes: `measuring` (the pre-hydration markup), `fitted` or `flow`. */
+async function gridState(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const grid = document.querySelector<HTMLElement>('[data-testid="live-grid"]');
+    if (!grid) return 'missing';
+    if (grid.dataset.measuring === 'true') {
+      return `measuring (visibility: ${getComputedStyle(grid).visibility})`;
+    }
+    return grid.dataset.fit === 'true' ? 'fitted' : 'flow';
+  });
+}
+
 /** Pairs of module cells whose boxes overlap by more than a pixel. */
 async function overlappingCells(page: Page): Promise<string[]> {
   return page.$$eval('[data-testid="live-cell"]', (nodes) => {
@@ -566,6 +627,88 @@ async function sidewaysScroll(page: Page): Promise<string | null> {
       return `live page ${frame.scrollWidth} > ${frame.clientWidth}`;
     return null;
   });
+}
+
+/**
+ * V3.1 (the demo's canvas): on a desktop-wide stage the page is one screen. Reads whether the
+ * Live frame scrolls, how many cells each zone holds, and any cell that leaves the stage.
+ */
+async function oneScreen(page: Page): Promise<{
+  fitted: boolean;
+  pageScroll: number;
+  focus: string[];
+  rail: number;
+  outside: string[];
+}> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
+    const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
+    const stage = grid?.getBoundingClientRect();
+    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="live-cell"]')];
+    const outside = stage
+      ? cells
+          .filter((cell) => cell.dataset.zone !== 'shelf')
+          .filter((cell) => {
+            const r = cell.getBoundingClientRect();
+            return (
+              r.left < stage.left - 1 ||
+              r.top < stage.top - 1 ||
+              r.right > stage.right + 1 ||
+              r.bottom > stage.bottom + 1
+            );
+          })
+          .map(
+            (cell) =>
+              cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-type') ??
+              '?',
+          )
+      : [];
+    return {
+      fitted: grid?.dataset.fit === 'true',
+      pageScroll: frame ? Math.max(0, frame.scrollHeight - frame.clientHeight) : 0,
+      focus: cells
+        .filter((cell) => cell.dataset.zone === 'focus')
+        .map(
+          (cell) =>
+            cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ?? '',
+        ),
+      rail: cells.filter((cell) => cell.dataset.zone === 'rail').length,
+      outside,
+    };
+  });
+}
+
+/** V3.1: the header's tools live in its "…" menu; opens it (idempotent). */
+async function openHeaderMenu(page: Page): Promise<void> {
+  const trigger = page.getByTestId('live-header-menu');
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await page.getByTestId('live-header-menu-panel').waitFor({ state: 'visible', timeout: 10_000 });
+}
+
+/** V3.1: the chat is a drawer the header's "Chat" opens (idempotent). */
+async function openChat(page: Page): Promise<void> {
+  const toggle = page.getByTestId('live-chat-toggle');
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await sleep(700);
+}
+
+async function closeChat(page: Page): Promise<void> {
+  const toggle = page.getByTestId('live-chat-toggle');
+  if ((await toggle.getAttribute('aria-pressed')) === 'true') await toggle.click();
+  await sleep(700);
+}
+
+/** V3.1: a module's share controls sit in its "…" menu; opens the first frame's that has them. */
+async function openModuleMenu(page: Page) {
+  const frame = page
+    .locator('[data-testid="live-module"]:has([data-testid="live-module-menu"])')
+    .first();
+  await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
+  await frame.hover();
+  await frame.getByTestId('live-module-menu').click({ timeout: 10_000 });
+  const content = page.getByTestId('live-module-menu-content');
+  await content.waitFor({ state: 'visible', timeout: 10_000 });
+  return { frame, content };
 }
 
 /** Waits until every module the Backend holds is drawn and none is still `pending`. */
@@ -709,6 +852,34 @@ async function benchVariant(
       return;
     }
 
+    // The server's markup already holds Now (initialNow), so the frames settle before the page
+    // hydrates. Until the grid's first measure (LiveGrid `data-measuring`) that markup is the flow
+    // layout, invisible from md up, and on a desktop the measure replaces those flow cells with the
+    // fitted ones (new nodes). Read the frames the page keeps: after the measure, and on a desktop
+    // after the fit — bounded, and named in the notes.
+    await settle(page, expected.moduleIds.size);
+    const firstRead = await gridState(page);
+    const measureStartedAt = Date.now();
+    const measured = await page
+      .waitForFunction(
+        (desktop) => {
+          const grids = [...document.querySelectorAll<HTMLElement>('[data-testid="live-grid"]')];
+          return (
+            grids.length > 0 &&
+            grids.every((grid) => grid.dataset.measuring !== 'true') &&
+            (!desktop || grids.some((grid) => grid.dataset.fit === 'true'))
+          );
+        },
+        !variant.mobile,
+        { timeout: 30_000, polling: 100 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    // A fitted piece enters with a short rise (LiveGrid's motion): let it land before boxes are read.
+    if (measured && !variant.mobile) await sleep(500);
+    notes.push(
+      `${tag}: first read on a ${firstRead} grid; the grid ${measured ? (variant.mobile ? 'measured' : 'fitted') : 'had not measured / fitted'} ${Date.now() - measureStartedAt} ms after the modules settled`,
+    );
     const modules = await settle(page, expected.moduleIds.size);
     // Other benches write the bench brand's Now too: a module is owed to the page only while the
     // Backend still holds it after the page settled.
@@ -825,6 +996,31 @@ async function benchVariant(
     const sideways = await sidewaysScroll(page);
     check(`${tag}: no sideways scroll`, sideways === null, sideways ?? undefined);
 
+    // V3.1 — the demo's canvas: one screen on desktop, the focus capped, the rest on the shelf.
+    // Read after the fit (awaited above, before the frames were read).
+    const screen = await oneScreen(page);
+    const unheldFocus = screen.focus.filter((id) => {
+      const module = expected.modules.get(id);
+      return !(module?.pinned || module?.locked);
+    });
+    check(
+      `${tag}: the focus holds at most ${LIVE_FOCUS_MAX} unpinned modules and the rail ${LIVE_RAIL_MAX}`,
+      unheldFocus.length <= LIVE_FOCUS_MAX && screen.rail <= LIVE_RAIL_MAX,
+      `focus ${screen.focus.length} (${unheldFocus.length} unpinned), rail ${screen.rail}`,
+    );
+    if (!variant.mobile) {
+      check(
+        `${tag}: the canvas is fitted to the stage and the page does not scroll`,
+        screen.fitted && screen.pageScroll <= 1,
+        `fitted ${screen.fitted}, page scrolls ${screen.pageScroll}px`,
+      );
+      check(
+        `${tag}: every piece sits inside the stage`,
+        screen.outside.length === 0,
+        screen.outside.join(', ') || undefined,
+      );
+    }
+
     // Header tools.
     const inbox = page.getByTestId('inbox-counter');
     await inbox.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
@@ -857,11 +1053,18 @@ async function benchVariant(
       shownScore !== null && Number(shownScore) === expected.score,
       `page ${shownScore ?? 'nothing'}`,
     );
+    // V3.1: Watchman and the other tools moved into the header's "…" menu.
+    await openHeaderMenu(page).catch(() => undefined);
     const watchmanVisible = await page.getByTestId('watchman-button').isVisible();
-    check(`${tag}: the Watchman button is on the header`, watchmanVisible);
+    check(`${tag}: the Watchman button is in the header menu`, watchmanVisible);
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT_DIR, `${tag}-header-menu.png`) });
+    await page.keyboard.press('Escape');
+    // V3.1: the chat is a drawer the header's "Chat" opens; its empty state holds the brief.
+    await openChat(page).catch(() => undefined);
     const chat = page.getByTestId('live-chat-input');
     const chatVisible = await chat.isVisible().catch(() => false);
-    check(`${tag}: the chat box is on the page`, chatVisible);
+    check(`${tag}: the chat drawer opens from the header with its box`, chatVisible);
 
     // The brief above Now (since your last visit, questions to ask) reads on its own; the shots
     // wait for it to settle so they show the page as a person sees it, not its skeletons.
@@ -875,7 +1078,9 @@ async function benchVariant(
       )
       .then(() => true)
       .catch(() => false);
-    if (!briefSettled) notes.push(`${tag}: the brief above Now was still loading at 45 s`);
+    if (!briefSettled) notes.push(`${tag}: the brief in the chat drawer was still loading at 45 s`);
+    await shoot(page, `${tag}-chat.png`, false, { width: variant.width, height: variant.height });
+    await closeChat(page).catch(() => undefined);
     await shoot(page, `${tag}.png`, false, { width: variant.width, height: variant.height });
     await shoot(page, `${tag}-full.png`, true, { width: variant.width, height: variant.height });
 
@@ -891,17 +1096,31 @@ async function benchVariant(
         }
       };
 
-      // Recipe: the first chip a person can press opens with at most the cap of alternatives.
-      const chips = page.locator('[data-testid="recipe-chip"]:not([disabled])');
+      // Recipe (V3.1): the chips live in each module's "…" menu, under "Ajustar". Open the menu of
+      // the first module that has an enabled chip, then press the first chip inside it: it opens
+      // with at most the cap of alternatives.
+      const withChips = page
+        .locator('[data-testid="live-module"]')
+        .filter({ has: page.locator('[data-testid="recipe-chip"]:not([disabled])') });
       await attempt(`${tag}: a Recipe chip opens`, async () => {
-        if ((await chips.count()) === 0) {
+        if ((await withChips.count()) === 0) {
           check(
             `${tag}: a Recipe chip is on a module`,
             false,
-            'no enabled recipe-chip on the page',
+            'no module with an enabled recipe-chip on the page',
           );
         } else {
-          await chips.first().click({ timeout: 15_000 });
+          const host = withChips.first();
+          await host.hover();
+          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
+          const menu = page.getByTestId('live-module-menu-content');
+          await menu.waitFor({ state: 'visible', timeout: 10_000 });
+          await menu
+            .locator(
+              '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
+            )
+            .first()
+            .click({ timeout: 15_000 });
           const options = page.getByTestId('recipe-chip-options');
           const opened = await options
             .waitFor({ state: 'visible', timeout: 10_000 })
@@ -917,6 +1136,8 @@ async function benchVariant(
           await page.screenshot({ path: path.join(OUT_DIR, `${tag}-recipe-chip.png`) });
           await page.keyboard.press('Escape');
           await options.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+          // The chip's popover closes first; a second Escape closes the module menu behind it.
+          await page.keyboard.press('Escape').catch(() => undefined);
         }
       });
 
@@ -963,6 +1184,7 @@ async function benchVariant(
         ['context-meter-button', 'context drawer'],
       ] as const) {
         await attempt(`${tag}: the ${label} opens`, async () => {
+          if (testId === 'watchman-button') await openHeaderMenu(page);
           await page.getByTestId(testId).click({ timeout: 15_000 });
           const dialog = page.getByRole('dialog').first();
           const opened = await dialog
@@ -979,6 +1201,7 @@ async function benchVariant(
 
       // The chat box takes text; nothing is sent.
       await attempt(`${tag}: the chat box takes text (not sent)`, async () => {
+        await openChat(page);
         if (chatVisible) {
           await chat.fill('¿Cuánto gastamos esta semana?');
           const value = await chat.inputValue();
@@ -988,6 +1211,7 @@ async function benchVariant(
           );
           await chat.fill('');
         }
+        await closeChat(page);
       });
     }
 
@@ -1223,22 +1447,21 @@ async function benchV2Surfaces(
       });
     }
 
-    // S — the canvas toolbar, a module's footer controls, compare, explain level, client view.
-    await attempt(`${tag}: the canvas share toolbar is on Now`, async () => {
+    // S — the canvas toolbar (V3.1: in the header's "…" menu), a module's share controls (V3.1:
+    // in its own "…" menu), compare, explain level, client view.
+    await attempt(`${tag}: the canvas share toolbar is in the header menu`, async () => {
+      await openHeaderMenu(page);
       const bar = page.getByTestId('live-share-actions');
-      await bar.scrollIntoViewIfNeeded({ timeout: 10_000 });
       await bar.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-share-toolbar.png`) });
-      check(`${tag}: the canvas share toolbar is on Now`, await bar.isVisible());
+      check(`${tag}: the canvas share toolbar is in the header menu`, await bar.isVisible());
+      await page.keyboard.press('Escape');
     });
     await attempt(`${tag}: a module's compare menu opens`, async () => {
-      const frame = page
-        .locator('[data-testid="live-module"]:has([data-testid="live-compare-trigger"])')
-        .first();
-      await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
-      await frame
+      const { content } = await openModuleMenu(page);
+      await content
         .getByTestId('live-module-share-controls')
         .screenshot({ path: path.join(V2_OUT_DIR, `${tag}-module-controls.png`) });
-      await frame.getByTestId('live-compare-trigger').click({ timeout: 10_000 });
+      await content.getByTestId('live-compare-trigger').click({ timeout: 10_000 });
       const menu = await page
         .getByTestId('live-compare-menu')
         .waitFor({ state: 'visible', timeout: 10_000 })
@@ -1250,16 +1473,16 @@ async function benchV2Surfaces(
       await page.keyboard.press('Escape');
     });
     await attempt(`${tag}: the explain toggle redraws a module at the client level`, async () => {
-      const frame = page
-        .locator('[data-testid="live-module"]:has([data-testid="live-explain-toggle"])')
-        .first();
-      await frame.scrollIntoViewIfNeeded({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      const { frame, content } = await openModuleMenu(page);
       // The toggle's items are buttons (expert, client), whatever role the primitive gives them.
-      await frame
+      await content
         .getByTestId('live-explain-toggle')
         .locator('button')
         .nth(1)
         .click({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
       const level = await frame
         .locator('[data-testid="live-explained-module"][data-explain-level="client"]')
         .waitFor({ state: 'attached', timeout: 5_000 })
@@ -1268,11 +1491,15 @@ async function benchV2Surfaces(
       await sleep(400);
       await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-explain-client.png`) });
       check(`${tag}: the explain toggle redraws a module at the client level`, level);
-      await frame.getByTestId('live-explain-toggle').locator('button').first().click();
+      const back = await openModuleMenu(page);
+      await back.content.getByTestId('live-explain-toggle').locator('button').first().click();
+      await page.keyboard.press('Escape');
     });
     await attempt(`${tag}: the client view keeps only client-visible modules`, async () => {
       const before = (await readModules(page)).length;
+      await openHeaderMenu(page);
       await page.getByTestId('live-client-view').getByRole('switch').click({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
       await sleep(1_000);
       const after = (await readModules(page)).length;
       await v2Shot(page, `${tag}-client-view.png`);
@@ -1281,7 +1508,9 @@ async function benchV2Surfaces(
         after <= before,
         `${before} → ${after} modules`,
       );
+      await openHeaderMenu(page);
       await page.getByTestId('live-client-view').getByRole('switch').click();
+      await page.keyboard.press('Escape');
       await sleep(600);
     });
     await attempt(`${tag}: presentation mode opens`, async () => {
@@ -1289,7 +1518,10 @@ async function benchV2Surfaces(
         page,
         tag,
         'presentation mode opens',
-        () => page.getByTestId('live-present').click({ timeout: 10_000 }),
+        async () => {
+          await openHeaderMenu(page);
+          await page.getByTestId('live-present').click({ timeout: 10_000 });
+        },
         '[data-testid="live-presentation"]',
         `${tag}-present.png`,
       );
@@ -1299,7 +1531,10 @@ async function benchV2Surfaces(
         page,
         tag,
         'the share dialog opens (no link is created)',
-        () => page.getByTestId('live-share').click({ timeout: 10_000 }),
+        async () => {
+          await openHeaderMenu(page);
+          await page.getByTestId('live-share').click({ timeout: 10_000 });
+        },
         '[data-testid="live-share-dialog"]',
         `${tag}-share-dialog.png`,
       );
@@ -1334,7 +1569,10 @@ async function benchV2Surfaces(
         page,
         tag,
         'the brand dates open from the header',
-        () => page.getByTestId('brand-dates-button').click({ timeout: 10_000 }),
+        async () => {
+          await openHeaderMenu(page);
+          await page.getByTestId('brand-dates-button').click({ timeout: 10_000 });
+        },
         '[data-slot="popover-content"], [role="dialog"]',
         `${tag}-brand-dates.png`,
         4_000,
@@ -1347,7 +1585,10 @@ async function benchV2Surfaces(
         page,
         tag,
         'the competition wall opens',
-        () => page.getByTestId('competition-button').click({ timeout: 10_000 }),
+        async () => {
+          await openHeaderMenu(page);
+          await page.getByTestId('competition-button').click({ timeout: 10_000 });
+        },
         '[data-testid="competition-wall"], [data-testid="competition-empty"], [data-testid="competition-error"]',
         `${tag}-competition.png`,
         3_000,
@@ -1357,6 +1598,7 @@ async function benchV2Surfaces(
 
     // A — the agency sheet: brands, handoff, a spoken rule, a call.
     await attempt(`${tag}: the agency tools open`, async () => {
+      await openHeaderMenu(page);
       await page.getByTestId('agency-tools-button').click({ timeout: 10_000 });
       const sheet = page.getByRole('dialog').first();
       await sheet.waitFor({ state: 'visible', timeout: 15_000 });
@@ -1521,14 +1763,17 @@ async function main(): Promise<void> {
       PLACED_TYPES.every((type) => placed.modules.some((m) => m.type === type)),
       placed.modules.map((m) => `${m.type}=${m.envelope.status}`).join(', '),
     );
-    // What this run created, for the cleanup: anything new since the snapshot, as of now.
+    // What this run created, for the cleanup: the canvas when there was none, the Home defaults
+    // that Now read seeds on an empty Now, and the placed reads. A row of another type that appeared
+    // in the same window is another writer's (MCP benches write this Now too) and stays.
     const afterSetup = await snapshotLive();
     mine.canvases = new Set(
       [...afterSetup.live_canvases].filter((id) => !before.live_canvases.has(id)),
     );
+    const seeded = await newModulesOfTypes(before, [...LIVE_DEFAULT_NOW_TYPES]);
     mine.modules = new Set([
-      ...[...afterSetup.live_modules].filter((id) => !before.live_modules.has(id)),
-      ...placed.modules.map((m) => m.id),
+      ...seeded,
+      ...placed.modules.map((m) => m.id).filter((id) => !before.live_modules.has(id)),
     ]);
     const base = backend.base;
     const ledger = () =>
@@ -1570,7 +1815,8 @@ async function main(): Promise<void> {
             ops: gone.map((type) => ({ op: 'place', module: { type, params: {} } })),
           }),
         });
-        for (const module of again.modules) mine.modules.add(module.id);
+        for (const module of again.modules)
+          if (!before.live_modules.has(module.id)) mine.modules.add(module.id);
         ledger();
       }
       // Let any two-part place land before the page reads.
@@ -1589,11 +1835,17 @@ async function main(): Promise<void> {
         token,
         `${LIVE_ACTIONS_HTTP_PATHS.count}${brandQuery}`,
       );
+      // Bounded: a meter read that never answers (seen 2026-12-07 on the booted Backend) stalled
+      // the whole run before any page opened. It is named instead, and the meter check fails.
       const meter = await api<{ meter: { score: number } }>(
         base,
         token,
         `${LIVE_HTTP_PATHS.contextMeter}${brandQuery}&locale=es`,
-      ).catch(() => null);
+        { signal: AbortSignal.timeout(45_000) },
+      ).catch((error: Error) => {
+        notes.push(`the Backend's context meter read failed: ${error.message.slice(0, 120)}`);
+        return null;
+      });
       return {
         moduleIds: new Set(visible.map((m) => m.id)),
         modules: new Map(visible.map((m) => [m.id, m])),
@@ -1667,7 +1919,8 @@ async function main(): Promise<void> {
           return null;
         });
         if (!placedV2) return null;
-        for (const module of placedV2.modules) mine.modules.add(module.id);
+        for (const module of placedV2.modules)
+          if (!before.live_modules.has(module.id)) mine.modules.add(module.id);
         ledger();
       }
       const v2Pending = () =>
@@ -1717,6 +1970,7 @@ async function main(): Promise<void> {
       modules: -1,
       canvases: -1,
       kept: [error.message],
+      pruned: 0,
     }));
     check(
       "cleanup: the Live rows this run created are deleted, nobody else's touched",

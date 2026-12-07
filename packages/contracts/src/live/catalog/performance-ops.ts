@@ -159,6 +159,7 @@ const exec = ({ integration, executable, params, ...rest }: ExecInput): LiveCata
 const META_ENTITIES: LiveCatalogEntry[] = [
   entry({
     type: 'paid-top-campaigns',
+    morphsFrom: ['paid-campaign-detail'],
     archetype: 'ranked_list',
     title: t('Campañas principales', 'Top campaigns'),
     question: t('¿Qué campañas lideran en este KPI?', 'Which campaigns lead on this KPI?'),
@@ -542,6 +543,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
 const GOOGLE_READS: LiveCatalogEntry[] = [
   entry({
     type: 'paid-google-top-campaigns',
+    morphsFrom: ['paid-google-campaign'],
     archetype: 'ranked_list',
     title: t('Google: campañas principales', 'Google: top campaigns'),
     question: t('¿Qué campañas de Google lideran?', 'Which Google campaigns lead?'),
@@ -828,6 +830,7 @@ const ASYNC_READS: LiveCatalogEntry[] = [
   }),
   entry({
     type: 'paid-cross-platform-totals',
+    morphsFrom: ['paid-meta-funnel', 'paid-google-period-compare'],
     archetype: 'comparison',
     title: t('Meta vs Google', 'Meta vs Google'),
     question: t(

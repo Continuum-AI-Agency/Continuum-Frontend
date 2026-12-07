@@ -2,7 +2,8 @@
 
 // The three envelope states that carry no payload, plus the one the Frontend adds when a ready
 // payload does not match its archetype's schema. Each says, honestly, why there is nothing drawn:
-//   pending      — a skeleton shaped like the archetype it becomes, so nothing moves when it lands
+//   pending      — the demo's skeleton (V3.1): shimmer lines shaped like the archetype it becomes,
+//                  so nothing moves when it lands; the frame around it adds the spinner and the tool
 //   missing      — the read ran and the brand lacks something; the fix says how to get it
 //   unavailable  — the read could not run; the reason says why
 //   invalid      — a ready payload this view cannot draw (a seam bug, never hidden)
@@ -11,7 +12,6 @@
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
 import { CircleDashed, CloudOff, Plug, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { fixToAction } from './actions';
 import { useArchetypeCopy } from './copy';
@@ -38,21 +38,35 @@ const FIGURE_SHAPED: ReadonlySet<LiveArchetype> = new Set([
 const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-20', M: 'h-32', L: 'h-48', XL: 'h-56' };
 const ROWS_SHOWN: Record<ArchetypeSize, number> = { S: 2, M: 3, L: 5, XL: 6 };
 
+/** One shimmer bar of the demo's skeleton: a soft gradient sweeping across. */
+function Shimmer({ className }: { className?: string }) {
+  return (
+    <i
+      aria-hidden="true"
+      className={cn(
+        'block rounded-md bg-[linear-gradient(90deg,var(--color-muted),color-mix(in_oklab,var(--color-primary)_18%,transparent),var(--color-muted))] bg-[length:200%_100%] animate-[skeleton-glint-inline_1.2s_linear_infinite] motion-reduce:animate-none',
+        className,
+      )}
+      data-slot="skeleton"
+    />
+  );
+}
+
 function PendingShape({ archetype, size }: { archetype: LiveArchetype; size: ArchetypeSize }) {
   if (FIGURE_SHAPED.has(archetype)) {
     return (
       <div className="flex flex-col gap-2">
-        <Skeleton className={cn('w-2/5', size === 'S' ? 'h-8' : 'h-11')} />
-        <Skeleton className="h-3 w-3/5" />
-        {archetype !== 'metric_hero' ? <Skeleton className="h-3 w-1/2" /> : null}
+        <Shimmer className={cn('w-2/5', size === 'S' ? 'h-8' : 'h-11')} />
+        <Shimmer className="h-3 w-3/5" />
+        {archetype !== 'metric_hero' ? <Shimmer className="h-3 w-1/2" /> : null}
       </div>
     );
   }
   if (CHART_SHAPED.has(archetype)) {
     return (
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-6 w-1/3" />
-        <Skeleton className={cn('w-full', CHART_HEIGHT[size])} />
+        <Shimmer className="h-6 w-1/3" />
+        <Shimmer className={cn('w-full', CHART_HEIGHT[size])} />
       </div>
     );
   }
@@ -60,15 +74,16 @@ function PendingShape({ archetype, size }: { archetype: LiveArchetype; size: Arc
     return (
       <div className="grid @md/archetype:grid-cols-3 grid-cols-2 gap-2">
         {Array.from({ length: size === 'S' ? 2 : size === 'M' ? 4 : 6 }, (_, index) => (
-          <Skeleton className="aspect-square w-full" key={index} />
+          <Shimmer className="aspect-square w-full" key={index} />
         ))}
       </div>
     );
   }
+  const rows = ROWS_SHOWN[size];
   return (
     <div className="flex flex-col gap-2.5">
-      {Array.from({ length: ROWS_SHOWN[size] }, (_, index) => (
-        <Skeleton className={cn('h-4', index % 2 === 0 ? 'w-full' : 'w-4/5')} key={index} />
+      {Array.from({ length: rows }, (_, index) => (
+        <Shimmer className={cn('h-2.5', index === rows - 1 ? 'w-[45%]' : 'w-4/5')} key={index} />
       ))}
     </div>
   );

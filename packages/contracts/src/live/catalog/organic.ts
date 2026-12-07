@@ -167,6 +167,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'organic-period-compare',
+    morphsFrom: ['organic-kpi-strip', 'organic-day-over-day'],
     product: 'organic',
     archetype: 'comparison',
     title: { es: 'Este periodo contra el anterior', en: 'This window vs the last' },
@@ -338,6 +339,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'organic-top-posts',
+    morphsFrom: ['organic-post-detail'],
     product: 'organic',
     archetype: 'media_grid',
     title: { es: 'Mejores publicaciones', en: 'Top posts' },
@@ -563,6 +565,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'organic-platform-compare',
+    morphsFrom: ['organic-kpi-strip', 'organic-facebook-page', 'organic-tiktok-account', 'organic-youtube-channel', 'organic-linkedin-page'],
     product: 'organic',
     archetype: 'comparison',
     title: { es: 'Plataforma contra plataforma', en: 'Platform vs platform' },

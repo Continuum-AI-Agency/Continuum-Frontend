@@ -7,7 +7,9 @@
 
 import type { BreakdownData } from '@continuum/contracts';
 import { breakdownSliceElement, SelectableRow } from '@/components/live/ask';
+import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
+import { fitClass } from '../fit';
 import { barPercent, maxMeasured } from '../format';
 import {
   ArchetypeRoot,
@@ -85,7 +87,7 @@ export function BreakdownView({ module, data, size }: ArchetypeViewProps<'breakd
             aria-label={shown
               .map((slice) => `${slice.label} ${shareLabel(slice.share, locale) ?? ''}`.trim())
               .join(', ')}
-            className="size-32 shrink-0 @lg/archetype:size-40"
+            className={cn('size-32 shrink-0 @lg/archetype:size-40', fitClass.donut)}
             role="img"
             viewBox="0 0 100 100"
           >

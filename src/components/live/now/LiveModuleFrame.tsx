@@ -9,9 +9,18 @@
 // or when a knowledge edit recomputed it (F32).
 //
 // V2: the title, reading sentence and body are drawn at the module's explanation level (F11,
-// expert / client); the footer carries the module's share controls — the level, the client
-// visibility (F40) and compare (F10). The body is LiveModuleBody (lane O's calendar, lane C's
-// creatives, lane M's scenario and threshold), and a funnel missing its sales offers the CSV (F37).
+// expert / client). The body is LiveModuleBody (lane O's calendar, lane C's creatives, lane M's
+// scenario and threshold), and a funnel missing its sales offers the CSV (F37).
+//
+// V3.1 (the demo's piece): no always-visible footer and no always-visible filter chips. The title,
+// a small source tag and the "…" menu sit on one line; the menu (shown on hover or focus) carries
+// the Recipe's chips (range, comparison, metric: "Ajustar"), pin / lock / refresh / size / remove
+// and the share controls that were the footer — the level, the client visibility (F40), compare
+// (F10) and the time of the read. The question stays on the card. The reason is the demo's "why" chip at the bottom. A
+// pending read is the demo's skeleton (dashed card, spinner, the tool it is reading); a module a
+// later question transformed in place wears the "Transformado" badge on that turn, and one that
+// folds several calls of one question says how many. The shelf draws a module as a chip that
+// brings it back.
 //
 // In the client view (F40) the frame keeps only the module explained for the client (origin, title,
 // reading sentence, the read-only archetype body, its age): the menu, the Recipe, the suggestion,
@@ -31,14 +40,16 @@ import {
   Pin,
   Radio,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Sprout,
   Trash2,
   Unlock,
   User,
+  Wand2,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { ComponentType } from 'react';
+import { type ComponentType, useState } from 'react';
 import { useArchetypeAction } from '@/components/live/archetypes/actions';
 import { LiveSelectionContext } from '@/components/live/ask/context';
 import { FunnelSalesOffer } from '@/components/live/funnel';
@@ -59,15 +70,7 @@ import {
 import { ModuleConnectionNotice, ModuleSuggestion } from '@/components/live/suggest';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
@@ -87,17 +90,29 @@ const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
 
 const SIZES: readonly LiveSize[] = ['S', 'M', 'L', 'XL'];
 
-export function LiveOriginChip({ origin }: { origin: LiveOrigin }) {
+export function LiveOriginChip({
+  origin,
+  compact = false,
+}: {
+  origin: LiveOrigin;
+  /** Icon only (the shelf's chips); the name stays for screen readers. */
+  compact?: boolean;
+}) {
   const t = useTranslations('dashboard');
   const Icon = ORIGIN_ICON[origin];
+  const label = t(`live_origin_${origin}`);
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-border/70 px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-full text-[10.5px] leading-4 text-muted-foreground',
+        compact ? 'p-0' : 'bg-muted/70 px-1.5 py-px',
+      )}
+      title={compact ? label : undefined}
       data-testid="live-origin-chip"
       data-origin={origin}
     >
       <Icon className="size-3" aria-hidden="true" />
-      {t(`live_origin_${origin}`)}
+      {compact ? <span className="sr-only">{label}</span> : label}
     </span>
   );
 }
@@ -108,9 +123,46 @@ function StatusBadge({ module }: { module: LiveModule }) {
   if (status === 'ready') return null;
   const variant = status === 'pending' ? 'teal' : status === 'missing' ? 'warning' : 'muted';
   return (
-    <Badge variant={variant} className="h-4 px-1.5 text-[10px]" data-testid="live-status-badge">
+    <Badge
+      variant={variant}
+      className="h-4 shrink-0 px-1.5 text-[10px]"
+      data-testid="live-status-badge"
+    >
       {t(`live_module_status_${status}`)}
     </Badge>
+  );
+}
+
+/** The demo's "Transformado" badge: this module was another question a moment ago. */
+function MorphedBadge({ module }: { module: LiveModule }) {
+  const t = useTranslations('dashboard');
+  const { canvasTurn } = useLiveContext();
+  const from = module.spec.morphedFrom;
+  if (!from || canvasTurn === undefined || module.turn < canvasTurn) return null;
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-px text-[10.5px] font-semibold text-primary-foreground shadow-sm motion-safe:animate-in motion-safe:fade-in"
+      title={t('live_module_morphed_from', { title: from })}
+      data-testid="live-module-morphed"
+    >
+      <Wand2 className="size-3" aria-hidden="true" />
+      {t('live_module_morphed')}
+    </span>
+  );
+}
+
+/** "N consultas": one module that folds several tool calls of one question. */
+function MergedNote({ module }: { module: LiveModule }) {
+  const t = useTranslations('dashboard');
+  const calls = module.spec.mergedCalls;
+  if (!calls || calls < 2) return null;
+  return (
+    <span
+      className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums"
+      data-testid="live-module-merged"
+    >
+      {t('live_module_merged_calls', { count: calls })}
+    </span>
   );
 }
 
@@ -125,36 +177,70 @@ function formatAsOf(asOf: string | undefined, locale: string): string | null {
   ).format(date);
 }
 
-function ModuleMenu({ module, compact = false }: { module: LiveModule; compact?: boolean }) {
+/**
+ * The Recipe is one component (lane R's RecipeBar); the frame splits where its parts show. On the
+ * card: the question (and its notices), without the chips. In the menu: the chips, their notice
+ * and undo, without the question. A Recipe with no chips leaves the menu section out.
+ */
+const RECIPE_ON_CARD = '[&_[data-testid=recipe-chips]]:hidden';
+const RECIPE_IN_MENU =
+  '[&_[data-testid=recipe-question]]:hidden [&_[data-testid=recipe-question-form]]:hidden [&_[data-testid=recipe-read-only]]:hidden [&_[data-testid=recipe-bar-loading]]:hidden';
+
+const MENU_ITEM =
+  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
+
+/**
+ * The module's "…" menu, shown on hover or focus: pin, lock, refresh, size, remove, and (V3.1,
+ * moved from the always-visible footer) the explanation level, the client visibility, compare and
+ * the time the read is from.
+ */
+function ModuleMenu({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
+  const locale = useLocale();
   const { brandId, canvasId, canvasLocked } = useLiveContext();
   const toast = useToastContext();
   const op = useLiveOp(brandId);
   const refresh = useRefreshLiveModule(brandId);
+  const [open, setOpen] = useState(false);
   const failed = () => toast?.show({ title: t('live_module_failed'), variant: 'error' });
-  const run = (input: Parameters<typeof op.mutate>[0]) => op.mutate(input, { onError: failed });
+  const run = (input: Parameters<typeof op.mutate>[0]) => {
+    op.mutate(input, { onError: failed });
+    setOpen(false);
+  };
+  const asOf = formatAsOf(module.envelope.asOf, locale);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             className={cn(
-              'text-muted-foreground opacity-70 group-hover/live-module:opacity-100',
-              // The shelf card's tighter padding leaves no room for the pull-out: the touch hit
-              // area would reach past the card's edge.
-              !compact && '-mr-1.5',
+              'shrink-0 text-muted-foreground transition-opacity',
+              // Shown on hover or focus, as the demo's pieces; always on touch screens and while open.
+              'opacity-0 group-hover/live-module:opacity-100 group-focus-within/live-module:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 [@media(hover:none)]:opacity-100',
             )}
             aria-label={t('live_module_menu')}
+            data-testid="live-module-menu"
           />
         }
       >
         <MoreHorizontal className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 p-1.5" data-testid="live-module-menu-content">
+        {module.archetype !== 'executable_form' ? (
+          <div
+            className="mb-1 hidden flex-col gap-1.5 border-b border-border/70 px-2 pt-1 pb-2 has-[[data-testid=recipe-chips]]:flex"
+            data-testid="live-module-adjust"
+          >
+            <span className="text-xs text-muted-foreground">{t('live_module_adjust')}</span>
+            <RecipeBar module={module} locked={canvasLocked} className={RECIPE_IN_MENU} />
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className={MENU_ITEM}
           disabled={canvasLocked}
           onClick={() =>
             run({
@@ -165,8 +251,10 @@ function ModuleMenu({ module, compact = false }: { module: LiveModule; compact?:
         >
           <Pin />
           {module.pinned ? t('live_module_unpin') : t('live_module_pin')}
-        </DropdownMenuItem>
-        <DropdownMenuItem
+        </button>
+        <button
+          type="button"
+          className={MENU_ITEM}
           disabled={canvasLocked}
           onClick={() =>
             run({
@@ -177,41 +265,63 @@ function ModuleMenu({ module, compact = false }: { module: LiveModule; compact?:
         >
           {module.locked ? <Unlock /> : <Lock />}
           {module.locked ? t('live_module_unlock') : t('live_module_lock')}
-        </DropdownMenuItem>
-        <DropdownMenuItem
+        </button>
+        <button
+          type="button"
+          className={MENU_ITEM}
           disabled={module.locked || refresh.isPending}
-          onClick={() => refresh.mutate(module.id, { onError: failed })}
+          onClick={() => {
+            refresh.mutate(module.id, { onError: failed });
+            setOpen(false);
+          }}
         >
           <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
           {t('live_module_refresh')}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup
-          value={module.size}
-          onValueChange={(size) =>
-            run({
-              canvasId,
-              op: { op: 'update', moduleId: module.id, patch: { size: size as LiveSize } },
-            })
-          }
-        >
+        </button>
+        <fieldset className="m-0 flex items-center gap-1 border-0 px-2 py-1.5">
+          <legend className="sr-only">{t('live_module_size')}</legend>
+          <span aria-hidden="true" className="mr-auto text-xs text-muted-foreground">
+            {t('live_module_size')}
+          </span>
           {SIZES.map((size) => (
-            <DropdownMenuRadioItem key={size} value={size} disabled={canvasLocked}>
+            <button
+              key={size}
+              type="button"
+              aria-pressed={module.size === size}
+              disabled={canvasLocked}
+              onClick={() =>
+                run({ canvasId, op: { op: 'update', moduleId: module.id, patch: { size } } })
+              }
+              className={cn(
+                'h-6 min-w-7 rounded-md border px-1.5 text-xs font-medium disabled:opacity-50',
+                module.size === size
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-border text-muted-foreground hover:border-primary/60',
+              )}
+            >
               {size}
-            </DropdownMenuRadioItem>
+            </button>
           ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
+        </fieldset>
+        <button
+          type="button"
+          className={cn(MENU_ITEM, 'text-destructive [&_svg]:text-destructive')}
           disabled={canvasLocked || module.locked}
           onClick={() => run({ canvasId, op: { op: 'remove', moduleId: module.id } })}
         >
           <Trash2 />
           {t('live_module_remove')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </button>
+        <div className="mt-1 flex flex-col gap-2 border-t border-border/70 px-2 pt-2 pb-1">
+          <ModuleShareControls brandId={brandId} module={module} />
+          {asOf ? (
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {t('live_module_as_of', { time: asOf })}
+            </span>
+          ) : null}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -270,34 +380,90 @@ function useApplySuggestion(module: LiveModule) {
 type LiveModuleFrameProps = {
   module: LiveModule;
   state: LiveEffectiveState;
-  /** `shelf` draws the compact card the shelf row holds. */
-  variant?: 'full' | 'shelf';
+  /** `headline` is the compact piece on top; `shelf` draws the shelf's chip. */
+  variant?: 'full' | 'headline' | 'shelf';
 };
 
-export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
+/** A shelved module: a chip on the shelf strip; a click brings it back to the canvas. */
+function ShelfChip({ module, state }: { module: LiveModule; state: LiveEffectiveState }) {
   const t = useTranslations('dashboard');
-  const locale = useLocale();
+  const { brandId, canvasId, canvasLocked } = useLiveContext();
+  const toast = useToastContext();
+  const op = useLiveOp(brandId);
+  const shown = useModuleExplain(module).explained.module;
+  const { clientView } = useExplainLevels();
+  // Pinning is the op the Backend un-shelves with: it brings the module back on this turn.
+  const restore = () =>
+    op.mutate(
+      { canvasId, op: { op: 'pin', moduleId: module.id, patch: { pinned: true } } },
+      { onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }) },
+    );
+  return (
+    <RecipeHighlight module={module} className="rounded-full">
+      <article
+        className="inline-flex h-7 max-w-[18rem] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:border-primary"
+        data-testid="live-module"
+        data-module-id={module.id}
+        data-module-type={module.type}
+        data-archetype={module.archetype}
+        data-state={state}
+        data-envelope={module.envelope.status}
+        data-client-view={clientView ? 'true' : undefined}
+        aria-label={shown.title}
+      >
+        <button
+          type="button"
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
+          onClick={restore}
+          disabled={clientView || canvasLocked || op.isPending}
+          title={t('live_shelf_restore')}
+          data-testid="live-shelf-restore"
+        >
+          <RotateCcw className="size-3 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">{shown.title}</span>
+        </button>
+        <LiveOriginChip origin={module.origin} compact />
+        <StatusBadge module={module} />
+      </article>
+    </RecipeHighlight>
+  );
+}
+
+export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
+  if (variant === 'shelf') return <ShelfChip module={module} state={state} />;
+  return <ModuleFrame module={module} state={state} headline={variant === 'headline'} />;
+}
+
+function ModuleFrame({
+  module,
+  state,
+  headline,
+}: {
+  module: LiveModule;
+  state: LiveEffectiveState;
+  headline: boolean;
+}) {
+  const t = useTranslations('dashboard');
   const { brandId, canvasLocked, onOpenSession } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
-  const asOf = formatAsOf(module.envelope.asOf, locale);
   const sessionRef = module.sessionRef;
-  const full = variant === 'full';
   const shown = useModuleExplain(module).explained.module;
   const recomputed = useKnowledgeHighlight(module.id);
   const { clientView } = useExplainLevels();
   const agency = !clientView;
+  const pending = module.envelope.status === 'pending';
 
   return (
-    <RecipeHighlight module={module}>
+    <RecipeHighlight module={module} className="rounded-[14px]">
       <article
         className={cn(
-          // relative + overflow-x-clip: whatever a body lays out past its frame (an absolutely placed
-          // label inside a horizontal scroller, a chart's hidden tooltip) is held by the frame and
-          // never widens the page, while vertical overflow stays visible.
-          '@container group/live-module relative flex h-full min-w-0 flex-col overflow-x-clip rounded-xl border border-border/70 bg-card text-card-foreground transition-[opacity,box-shadow] duration-300',
-          'hover:border-border hover:shadow-sm',
-          state === 'aging' && 'opacity-75',
-          variant === 'shelf' && 'bg-muted/30',
+          // The frame is a container, so a body adapts to the piece it was given. Its height is
+          // the cell's: only the body scrolls, never the canvas.
+          '@container group/live-module relative flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border bg-card text-card-foreground transition-[opacity,box-shadow,border-color] duration-300',
+          pending
+            ? 'border-dashed border-border bg-card/70'
+            : 'border-border/70 shadow-[0_1px_2px_rgba(22,22,42,.05)] hover:border-border hover:shadow-sm',
+          state === 'aging' && 'opacity-80',
           recomputed && 'ring-2 ring-primary/60',
         )}
         data-testid="live-module"
@@ -306,109 +472,115 @@ export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleF
         data-archetype={module.archetype}
         data-state={state}
         data-envelope={module.envelope.status}
+        data-variant={headline ? 'headline' : 'full'}
         data-knowledge-recomputed={recomputed ? 'true' : undefined}
         data-client-view={clientView ? 'true' : undefined}
+        aria-busy={pending || undefined}
         aria-label={shown.title}
       >
-        <header
-          className={cn(
-            'flex items-start gap-2 px-4 pt-3',
-            variant === 'shelf' && 'px-3 pt-2.5 pb-2.5',
-          )}
-        >
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {sessionRef && onOpenSession && agency ? (
-                <button
-                  type="button"
-                  className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  onClick={() => onOpenSession(sessionRef)}
-                  title={t('live_module_open_session')}
-                >
-                  <LiveOriginChip origin={module.origin} />
-                </button>
-              ) : (
-                <LiveOriginChip origin={module.origin} />
-              )}
-              <StatusBadge module={module} />
-              {module.pinned ? (
-                <Pin
-                  className="size-3 text-muted-foreground"
-                  aria-label={t('live_module_pinned')}
-                />
-              ) : null}
-              {module.locked ? (
-                <Lock
-                  className="size-3 text-muted-foreground"
-                  aria-label={t('live_module_locked')}
-                />
-              ) : null}
-              {state === 'aging' ? (
-                <span className="text-[11px] text-muted-foreground">{t('live_module_aging')}</span>
-              ) : null}
-            </div>
-            <h3
-              className={cn(
-                'truncate font-medium tracking-tight text-foreground',
-                variant === 'shelf' ? 'text-[13px]' : 'text-sm',
-              )}
-            >
-              {shown.title}
-            </h3>
-            {shown.reason ? (
-              <p
-                className={cn(
-                  'text-xs leading-snug text-muted-foreground',
-                  variant === 'shelf' ? 'line-clamp-1' : 'line-clamp-2',
-                )}
-                data-testid="live-module-reason"
-              >
-                {shown.reason}
-              </p>
-            ) : null}
-          </div>
-          {agency ? <ModuleMenu module={module} compact={variant === 'shelf'} /> : null}
-        </header>
-        {full && agency && module.archetype !== 'executable_form' ? (
-          <div className="px-4 pt-2 empty:hidden">
-            <RecipeBar module={module} locked={canvasLocked} />
-          </div>
-        ) : null}
-        {full && agency ? (
-          <div className="min-h-0 flex-1 px-4 pt-3 pb-4" data-testid="live-module-body">
-            <ExplainedModule
-              module={module}
-              showHeader={false}
-              renderBody={(atLevel) => <LiveModuleBody module={atLevel} brandId={brandId} />}
+        <header className="flex min-w-0 items-center gap-1.5 px-3.5 pt-3">
+          {pending ? (
+            <span
+              className="size-3 shrink-0 animate-spin rounded-full border-2 border-primary/20 border-t-primary motion-reduce:animate-none"
+              aria-hidden="true"
             />
-            <FunnelSalesOffer brandId={brandId} module={module} />
-          </div>
+          ) : null}
+          <h3
+            className={cn(
+              'min-w-0 truncate font-semibold tracking-tight text-foreground',
+              headline ? 'text-[15px]' : 'text-[13.5px]',
+            )}
+            title={headline && shown.reason ? `${shown.title} — ${shown.reason}` : shown.title}
+          >
+            {shown.title}
+          </h3>
+          <StatusBadge module={module} />
+          <MorphedBadge module={module} />
+          <MergedNote module={module} />
+          {module.pinned ? (
+            <Pin
+              className="size-3 shrink-0 text-muted-foreground"
+              aria-label={t('live_module_pinned')}
+            />
+          ) : null}
+          {module.locked ? (
+            <Lock
+              className="size-3 shrink-0 text-muted-foreground"
+              aria-label={t('live_module_locked')}
+            />
+          ) : null}
+          {state === 'aging' ? (
+            <span className="shrink-0 text-[10.5px] text-muted-foreground">
+              {t('live_module_aging')}
+            </span>
+          ) : null}
+          <span className="ml-auto flex shrink-0 items-center gap-0.5">
+            {sessionRef && onOpenSession && agency ? (
+              <button
+                type="button"
+                className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={() => onOpenSession(sessionRef)}
+                title={t('live_module_open_session')}
+              >
+                <LiveOriginChip origin={module.origin} />
+              </button>
+            ) : (
+              <LiveOriginChip origin={module.origin} />
+            )}
+            {agency ? <ModuleMenu module={module} /> : null}
+          </span>
+        </header>
+        {pending ? (
+          <p
+            className="truncate px-3.5 pt-1 text-[11px] text-muted-foreground"
+            data-testid="live-module-reading"
+          >
+            <span className="font-mono text-foreground/80">{module.spec.tool}</span>{' '}
+            {t('live_module_reading')}
+          </p>
         ) : null}
-        {full && clientView ? (
-          // The read-only archetype body, with nothing to point at: the chat is the team's.
-          <div className="min-h-0 flex-1 px-4 pt-3 pb-4" data-testid="live-module-body">
+        <div
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2',
+            shown.reason && !headline ? 'pb-1' : 'pb-3',
+          )}
+          data-testid="live-module-body"
+        >
+          {agency ? (
+            <>
+              {module.archetype !== 'executable_form' ? (
+                <div className="pb-2 empty:hidden">
+                  <RecipeBar module={module} locked={canvasLocked} className={RECIPE_ON_CARD} />
+                </div>
+              ) : null}
+              <ExplainedModule
+                module={module}
+                showHeader={false}
+                renderBody={(atLevel) => <LiveModuleBody module={atLevel} brandId={brandId} />}
+              />
+              <FunnelSalesOffer brandId={brandId} module={module} />
+              <div className="flex flex-col gap-2 pt-2 empty:hidden">
+                <ModuleConnectionNotice brandId={brandId} module={module} />
+                <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
+              </div>
+            </>
+          ) : (
+            // The read-only archetype body, with nothing to point at: the chat is the team's.
             <LiveSelectionContext.Provider value={null}>
               <ExplainedModule module={module} showHeader={false} />
             </LiveSelectionContext.Provider>
-          </div>
-        ) : null}
-        {full && agency ? (
-          <div className="flex flex-col gap-2 px-4 pb-3 empty:hidden">
-            <ModuleConnectionNotice brandId={brandId} module={module} />
-            <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
-          </div>
-        ) : null}
-        {full ? (
-          <footer className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/50 px-4 py-1.5 empty:hidden">
-            {asOf ? (
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {t('live_module_as_of', { time: asOf })}
-              </span>
-            ) : null}
-            {agency ? (
-              <ModuleShareControls brandId={brandId} module={module} className="ml-auto" />
-            ) : null}
-          </footer>
+          )}
+        </div>
+        {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
+        {shown.reason && !headline ? (
+          <p
+            className="mx-3 mt-1 mb-2.5 inline-flex max-w-[calc(100%-1.5rem)] shrink-0 items-center gap-1.5 self-start rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
+            title={shown.reason}
+            data-testid="live-module-reason"
+          >
+            <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{shown.reason}</span>
+          </p>
         ) : null}
       </article>
     </RecipeHighlight>

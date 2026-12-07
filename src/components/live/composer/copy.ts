@@ -21,6 +21,7 @@ type ChatCopy = {
   send: string;
   newSession: string;
   panel: string;
+  close: string;
   empty: string;
   emptyHint: string;
   routing: string;
@@ -47,6 +48,7 @@ const ES: ChatCopy = {
   send: 'Enviar',
   newSession: 'Nueva sesión',
   panel: 'Conversación',
+  close: 'Cerrar el chat',
   empty: 'Una sola conversación para todo',
   emptyHint:
     'Lo de pauta lo responde Jaina; lo orgánico, el agente orgánico. Lo que lean aparece en Now.',
@@ -74,6 +76,7 @@ const EN: ChatCopy = {
   send: 'Send',
   newSession: 'New session',
   panel: 'Conversation',
+  close: 'Close the chat',
   empty: 'One conversation for everything',
   emptyHint:
     'Paid questions go to Jaina; organic ones to the Organic agent. What they read lands on Now.',

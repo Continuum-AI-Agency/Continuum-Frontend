@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/chart';
 import { cn } from '@/lib/utils';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
+import { fitClass } from '../fit';
 import { formatAxisValue, formatInUnit, formatTick } from '../format';
 import {
   ArchetypeRoot,
@@ -144,7 +145,10 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
       {data.summary ? (
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-muted-foreground text-xs">{data.summary.label}</span>
-          <FigureValue className={figureValueClass('strip', size)} figure={data.summary} />
+          <FigureValue
+            className={cn(figureValueClass('strip', size), fitClass.figure)}
+            figure={data.summary}
+          />
           {data.summary.delta ? (
             <DeltaChip delta={data.summary.delta} figure={data.summary} />
           ) : null}
@@ -153,7 +157,7 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
       {measured ? (
         <ChartContainer
           aria-hidden="true"
-          className={cn('aspect-auto w-full', CHART_HEIGHT[size])}
+          className={cn('aspect-auto w-full', CHART_HEIGHT[size], fitClass.chart)}
           config={config}
           data-testid="live-timeseries-chart"
         >

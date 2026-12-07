@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/chart';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
+import { fitClass } from '../fit';
 import { formatAxisValue, formatInUnit, formatTick } from '../format';
 import { ArchetypeRoot, Caption, FigureValue, seriesColor } from '../primitives';
 import type { ArchetypeSize, ArchetypeViewProps } from '../types';
@@ -194,7 +195,7 @@ export function ScenarioView({ data, size }: ArchetypeViewProps<'scenario'>) {
       {size !== 'S' && measured ? (
         <ChartContainer
           aria-hidden="true"
-          className={cn('aspect-auto w-full', CHART_HEIGHT[size])}
+          className={cn('aspect-auto w-full', CHART_HEIGHT[size], fitClass.chart)}
           config={config}
           data-testid="live-scenario-chart"
         >

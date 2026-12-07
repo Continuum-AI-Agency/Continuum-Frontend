@@ -20,3 +20,34 @@
   --live-series-4: #c98500;
   --live-series-5: #d55181;
 }
+
+/* V3.1 — the demo's pieces. On the fitted Live canvas every cell is a size container named `piece`
+ * (LiveGrid), and what a module draws grows with the rectangle it was given, as the demo's
+ * `clamp(…, min(Ncqw, Ncqh), …)` figures do, instead of keeping its flow size and leaving the rest
+ * of the cell empty. Width units read the nearest inline container (a figure's own cell, the
+ * archetype root); height units read the piece. Outside a piece (a session's flowing modules, a
+ * phone, the gallery, a shared page) the query does not match and nothing here applies. */
+@container piece (min-height: 1px) {
+  /* A figure in a strip, a gauge or a chart summary: as wide as its cell allows, capped by height. */
+  .fitFigure {
+    font-size: clamp(1.25rem, min(16cqw, 11cqh), 2.75rem);
+    line-height: 1.08;
+  }
+
+  /* The one number of a metric hero. */
+  .fitHero {
+    font-size: clamp(1.875rem, min(14cqw, 19cqh), 4.5rem);
+    line-height: 1;
+  }
+
+  /* A chart takes what the piece has left after its header, question, summary, legend and "why". */
+  .fitChart {
+    height: clamp(5rem, calc(100cqh - 12rem), 32rem);
+  }
+
+  /* A breakdown's donut grows with the piece's height. */
+  .fitDonut {
+    width: clamp(7rem, 42cqh, 13rem);
+    height: clamp(7rem, 42cqh, 13rem);
+  }
+}

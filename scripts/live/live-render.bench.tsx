@@ -509,6 +509,10 @@ describe('V2: the agency tools and the client view on the real page', () => {
     'trends-button',
     'listening-button',
     'remake-dropzone',
+    // V3.1: the header's remake entry, the chat toggle and the sidebar are the team's too.
+    'live-menu-remake',
+    'live-chat-toggle',
+    'live-sidebar',
     'live-tab-sessions',
     'live-canvas-rail',
     'live-canvas-chips',
@@ -547,9 +551,21 @@ describe('V2: the agency tools and the client view on the real page', () => {
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
       expect(screen.getByTestId('trends-button')).toBeTruthy();
       expect(screen.getByTestId('listening-button')).toBeTruthy();
-      expect(screen.getByTestId('remake-dropzone')).toBeTruthy();
-      expect(screen.getAllByTestId('live-module-share-controls').length).toBeGreaterThan(0);
-      expect(screen.getAllByLabelText(dash(locale, 'live_module_menu')).length).toBeGreaterThan(0);
+      // V3.1: the remake gesture is a header-menu entry (and a drop on the canvas); a module's
+      // share controls live in its "…" menu.
+      expect(screen.getByTestId('live-menu-remake')).toBeTruthy();
+      expect(screen.getByTestId('live-chat-toggle')).toBeTruthy();
+      const menus = screen.getAllByLabelText(dash(locale, 'live_module_menu'));
+      expect(menus.length).toBeGreaterThan(0);
+      act(() => {
+        fireEvent.click(menus[0] as HTMLElement);
+      });
+      expect((await screen.findAllByTestId('live-module-share-controls')).length).toBeGreaterThan(
+        0,
+      );
+      act(() => {
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+      });
       expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
 
       const toggle = screen.getByTestId('live-client-view').querySelector('[role="switch"]');

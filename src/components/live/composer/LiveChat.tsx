@@ -13,6 +13,10 @@
 //
 // It also listens to "point and ask" (LIVE_ASK_EVENT: a selected module element and the question
 // about it) and to the Recipe's change/undo lines (LIVE_RECIPE_CHAT_EVENT).
+//
+// V3.1: the chat is the demo's drawer beside the canvas (the shell owns whether it is open and
+// toggles it from the header's "Chat"): the conversation on top, the composer at the bottom. Any
+// question handed in opens it. With nothing said yet it shows `emptyState` (the shell's brief).
 
 import {
   describeLiveSelection,
@@ -24,6 +28,7 @@ import { ArrowUpRight, Plus, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useReducer,
@@ -69,6 +74,11 @@ export type LiveChatProps = {
   onPromptConsumed?: () => void;
   /** The unified session id, whenever it starts or changes (the shell keeps it in the URL). */
   onSessionChange?: (sessionId: string) => void;
+  /** The drawer the chat lives in: a question asks the shell to open it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Drawn while nothing has been said yet (the shell's "since your last visit" and questions). */
+  emptyState?: ReactNode;
   className?: string;
 };
 
@@ -254,6 +264,9 @@ export function LiveChat({
   prompt = null,
   onPromptConsumed,
   onSessionChange,
+  open = true,
+  onOpenChange,
+  emptyState,
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
@@ -261,7 +274,10 @@ export function LiveChat({
   const [sessionId, setSessionId] = useState<string>(() => requestedSessionId ?? newId());
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState('');
-  const [open, setOpen] = useState(false);
+  // Read at call time, so a question opens the drawer without re-creating every callback.
+  const openRef = useRef(onOpenChange);
+  openRef.current = onOpenChange;
+  const setOpen = useCallback((next: boolean) => openRef.current?.(next), []);
 
   const jaina = useJainaChat({ sessionId });
   const [organicState, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
@@ -508,49 +524,28 @@ export function LiveChat({
   ];
 
   return (
-    <div className={cn('contents', className)} data-testid="live-chat" data-session-id={sessionId}>
-      <form
-        onSubmit={submit}
-        className="sticky bottom-3 z-20 mx-auto flex w-full max-w-3xl items-end gap-2 rounded-2xl border border-border/80 bg-background/95 p-2 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
-        data-testid="live-chat-form"
-      >
-        <span className="mb-2 ml-1.5 flex shrink-0 items-center -space-x-1" aria-hidden="true">
-          <Sparkles className="size-4 text-primary" />
-          <Sprout className="size-4 text-primary/70" />
-        </span>
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          rows={1}
-          placeholder={copy.placeholder}
-          aria-label={copy.placeholder}
-          className="max-h-40 min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-sm shadow-none focus-visible:ring-0"
-          data-testid="live-chat-input"
-        />
-        <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label={copy.send}>
-          <Send className="size-4" />
-        </Button>
-      </form>
-
-      <aside
-        className={cn(
-          'fixed inset-y-0 right-0 z-40 flex w-full max-w-[460px] flex-col border-l border-border bg-background shadow-2xl transition-transform duration-300 ease-out',
-          open ? 'translate-x-0' : 'pointer-events-none translate-x-full',
-        )}
-        aria-hidden={open ? undefined : true}
+    <div
+      className={cn('flex h-full min-h-0 flex-col bg-background', className)}
+      data-testid="live-chat"
+      data-session-id={sessionId}
+      data-open={open ? 'true' : 'false'}
+    >
+      <section
+        className="flex min-h-0 flex-1 flex-col"
         aria-label={copy.panel}
         data-testid="live-chat-panel"
       >
-        <header className="flex h-[var(--app-header-h,3.5rem)] shrink-0 items-center gap-2 border-b border-border px-4">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3.5">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
             {copy.panel}
-            <span className="ml-2 text-xs font-normal text-muted-foreground">{brandName}</span>
+            <span className="ml-2 text-[11.5px] font-normal text-muted-foreground">
+              {brandName}
+            </span>
           </span>
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1"
+            className="h-7 gap-1 px-2 text-xs"
             onClick={newSession}
             data-testid="live-chat-new"
           >
@@ -561,17 +556,21 @@ export function LiveChat({
             variant="ghost"
             size="icon-sm"
             onClick={() => setOpen(false)}
-            aria-label={copy.panel}
+            aria-label={copy.close}
+            data-testid="live-chat-close"
           >
             <X className="size-4" />
           </Button>
         </header>
 
-        <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-live="polite">
+        <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
           {lines.length === 0 ? (
-            <li className="mx-auto max-w-xs py-10 text-center">
-              <p className="text-sm font-medium text-foreground">{copy.empty}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{copy.emptyHint}</p>
+            <li className="flex flex-col gap-4">
+              <div className="mx-auto max-w-xs pt-2 text-center">
+                <p className="text-sm font-medium text-foreground">{copy.empty}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{copy.emptyHint}</p>
+              </div>
+              {emptyState}
             </li>
           ) : null}
           {lines.map((line) =>
@@ -641,7 +640,7 @@ export function LiveChat({
         </ol>
 
         {agentsInSession.length > 0 ? (
-          <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-4 py-2">
+          <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-3.5 py-2">
             {agentsInSession.map((agent) => (
               <Link
                 key={agent}
@@ -656,7 +655,31 @@ export function LiveChat({
             ))}
           </footer>
         ) : null}
-      </aside>
+      </section>
+
+      <form
+        onSubmit={submit}
+        className="mx-3 mb-3 flex shrink-0 items-end gap-1.5 rounded-xl border border-border bg-background p-1.5 pl-2.5 focus-within:border-primary/60"
+        data-testid="live-chat-form"
+      >
+        <span className="mb-2 flex shrink-0 items-center -space-x-1" aria-hidden="true">
+          <Sparkles className="size-3.5 text-primary" />
+          <Sprout className="size-3.5 text-primary/70" />
+        </span>
+        <Textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          rows={1}
+          placeholder={copy.placeholder}
+          aria-label={copy.placeholder}
+          className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[13px] shadow-none focus-visible:ring-0"
+          data-testid="live-chat-input"
+        />
+        <Button type="submit" size="icon-sm" disabled={busy || !text.trim()} aria-label={copy.send}>
+          <Send className="size-4" />
+        </Button>
+      </form>
     </div>
   );
 }

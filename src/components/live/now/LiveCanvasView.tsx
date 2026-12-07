@@ -1,7 +1,8 @@
 'use client';
 
 // One canvas, drawn: the solver places its modules and every module renders in its frame. Used
-// for Now, for an opened saved canvas, and for the modules one session produced.
+// for Now and an opened saved canvas (fitted to the stage, V3.1), and for the modules one session
+// produced (a scrolling flow).
 
 import type { LiveModule } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { cn } from '@/lib/utils';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveLayout } from '../layout/solver';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -33,6 +35,8 @@ type LiveCanvasViewProps = {
   canvasLocked?: boolean;
   emptyTitle?: string;
   emptyBody?: string;
+  /** Fit the canvas to its container's height (the Now stage); otherwise it flows and scrolls. */
+  fit?: boolean;
 };
 
 export function LiveCanvasView({
@@ -42,6 +46,7 @@ export function LiveCanvasView({
   canvasLocked = false,
   emptyTitle,
   emptyBody,
+  fit = false,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
@@ -62,17 +67,21 @@ export function LiveCanvasView({
       ),
     [pairing],
   );
-  const layout = useMemo(
-    () => solveLiveLayout(laidOut, { canvasTurn, canvasLocked, order }),
-    [laidOut, canvasTurn, canvasLocked, order],
+  const options = useMemo(
+    () => ({ canvasTurn, canvasLocked, order }),
+    [canvasTurn, canvasLocked, order],
   );
+  const layout = useMemo(() => solveLiveLayout(laidOut, options), [laidOut, options]);
 
   const placed =
     (layout.headline ? 1 : 0) + layout.focus.length + layout.rail.length + layout.shelf.length;
   if (placed === 0) {
     return (
       <Empty
-        className="rounded-xl border border-dashed border-border/80 py-16"
+        className={cn(
+          'rounded-xl border border-dashed border-border/80 py-16',
+          fit && 'm-4 md:absolute md:inset-0 md:m-6 md:border-transparent',
+        )}
         data-testid="live-empty"
       >
         <EmptyHeader>
@@ -98,15 +107,26 @@ export function LiveCanvasView({
     <LiveGrid
       layout={layout}
       modules={laidOut}
+      fit={fit}
+      options={options}
       renderModule={(module, placement) => {
         const pair = placement.zone === 'shelf' ? undefined : pairing.pairOf(module.id);
         return pair ? (
-          <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+          // A fitted cell has a fixed height: the pair scrolls inside it, as a module body does.
+          <div className="h-full min-h-0 overflow-y-auto">
+            <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+          </div>
         ) : (
           <LiveModuleFrame
             module={module}
             state={placement.state}
-            variant={placement.zone === 'shelf' ? 'shelf' : 'full'}
+            variant={
+              placement.zone === 'shelf'
+                ? 'shelf'
+                : placement.zone === 'headline'
+                  ? 'headline'
+                  : 'full'
+            }
           />
         );
       }}

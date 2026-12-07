@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { type ChartConfig, ChartContainer, ChartTooltip } from '@/components/ui/chart';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
+import { fitClass } from '../fit';
 import { formatAxisValue, formatFigureValue } from '../format';
 import { ArchetypeRoot, Caption, FigureValue, MoreLine, seriesColor } from '../primitives';
 import { type ArchetypeSize, type ArchetypeViewProps, ROWS_BY_SIZE } from '../types';
@@ -151,7 +152,7 @@ export function BubbleMapView({ module, data, size }: ArchetypeViewProps<'bubble
           <div className="relative">
             <ChartContainer
               aria-hidden="true"
-              className={cn('aspect-auto w-full', CHART_HEIGHT[size])}
+              className={cn('aspect-auto w-full', CHART_HEIGHT[size], fitClass.chart)}
               config={config}
               data-testid="live-bubble-chart"
             >

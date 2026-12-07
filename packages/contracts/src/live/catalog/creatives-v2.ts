@@ -348,6 +348,7 @@ export const LIVE_CREATIVES_V2_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'creative-life',
+    morphsFrom: ['creative-retention'],
     product: 'creative',
     archetype: 'ranked_list',
     title: t('Vida de los anuncios', 'Ad life'),

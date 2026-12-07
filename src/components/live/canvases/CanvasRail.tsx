@@ -427,8 +427,10 @@ export function CanvasChips({
         : 'border-border/70 text-muted-foreground hover:bg-muted/60',
     );
   return (
+    // No negative margin: the caller pads the strip, and a bleed past the padding is what made a
+    // phone-width page scroll sideways. Only the strip itself scrolls.
     <div
-      className={cn('-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1', className)}
+      className={cn('flex min-w-0 gap-1.5 overflow-x-auto pb-1', className)}
       data-testid="live-canvas-chips"
     >
       <button type="button" className={chip(canvasId === null)} onClick={() => onOpenCanvas(null)}>

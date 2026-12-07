@@ -3,7 +3,9 @@
 // metric_hero — one figure that matters, big: its value, its change, the goal it is read against,
 // one sentence of meaning and a small trend. Not a chart: the number is the message.
 
+import { cn } from '@/lib/utils';
 import { useArchetypeCopy } from '../copy';
+import { fitClass } from '../fit';
 import {
   ArchetypeRoot,
   DeltaChip,
@@ -26,7 +28,10 @@ export function MetricHeroView({ data, size }: ArchetypeViewProps<'metric_hero'>
           {badge ? <ToneBadge badge={badge} /> : null}
         </div>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <FigureValue className={figureValueClass('hero', size)} figure={figure} />
+          <FigureValue
+            className={cn(figureValueClass('hero', size), fitClass.hero)}
+            figure={figure}
+          />
           {figure.delta ? <DeltaChip delta={figure.delta} figure={figure} /> : null}
         </div>
         <NotMeasuredNote figure={figure} />

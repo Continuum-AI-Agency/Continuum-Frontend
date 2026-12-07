@@ -85,6 +85,9 @@ export const liveCatalogEntrySchema = z.object({
     })
     .optional(),
   executable: liveExecutableSpecSchema.optional(),
+  /** V3.1: catalog types this entry transforms in place when the same conversation asks for it
+   *  next (a platform module becomes the platform comparison instead of a second module). */
+  morphsFrom: z.array(z.string().min(1)).optional(),
 });
 export type LiveCatalogEntry = z.infer<typeof liveCatalogEntrySchema>;
 

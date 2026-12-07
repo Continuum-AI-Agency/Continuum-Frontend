@@ -2,7 +2,10 @@
 
 // table — dense rows the person can sort by any column. Figures sort by value (not measured last,
 // whichever the direction), dates by time, badges and text by their words. The read's own order is
-// the default. A narrow container scrolls the table sideways inside the module, never the page.
+// the default. A narrow container (the rail beside an open chat) never clips a column: headers wrap,
+// prose takes less room, and the trailing columns step out as the table narrows (the first ones
+// name the row, the rest add to it). Anything still too wide scrolls sideways inside the module,
+// never the page.
 
 import type { LiveModule, LiveTableCell, LiveTableColumn, TableData } from '@continuum/contracts';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
@@ -30,6 +33,19 @@ import {
 import type { ArchetypeSize, ArchetypeViewProps } from '../types';
 
 const TABLE_ROWS: Record<ArchetypeSize, number> = { S: 4, M: 6, L: 10, XL: 20 };
+
+/**
+ * Which columns a narrow table keeps, by position: two always, a third from 14rem, a fourth from
+ * 18rem (the rail beside an open chat sits just under it), a fifth from 24rem, the rest from 28rem.
+ * A header and its cells hide together.
+ */
+export function tableColumnFit(index: number): string | undefined {
+  if (index < 2) return undefined;
+  if (index === 2) return '@max-[14rem]/archetype:hidden';
+  if (index === 3) return '@max-2xs/archetype:hidden';
+  if (index === 4) return '@max-sm/archetype:hidden';
+  return '@max-md/archetype:hidden';
+}
 
 type Sort = { key: string; direction: 'asc' | 'desc' } | null;
 type Row = TableData['rows'][number];
@@ -153,7 +169,7 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
           <Table className="text-xs">
             <TableHeader>
               <TableRow>
-                {data.columns.map((column) => {
+                {data.columns.map((column, index) => {
                   const active = sort?.key === column.key ? sort.direction : null;
                   const Icon =
                     active === 'asc' ? ArrowUp : active === 'desc' ? ArrowDown : ArrowUpDown;
@@ -162,13 +178,18 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                       aria-sort={
                         active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'
                       }
-                      className={cn('h-8 px-1', column.align === 'end' && 'text-right')}
+                      className={cn(
+                        'h-8 px-1 whitespace-normal',
+                        column.align === 'end' && 'text-right',
+                        tableColumnFit(index),
+                      )}
+                      data-column-index={index}
                       key={column.key}
                     >
                       <button
                         aria-label={copy.sortBy(column.label)}
                         className={cn(
-                          'inline-flex items-center gap-1 rounded-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
+                          'inline-flex items-center gap-1 rounded-sm text-left font-medium leading-tight text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
                           active && 'text-foreground',
                           column.align === 'end' && 'flex-row-reverse',
                         )}
@@ -193,14 +214,17 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
             <TableBody>
               {shown.map((row) => (
                 <SelectableTableRow columns={data.columns} key={row.key} module={module} row={row}>
-                  {data.columns.map((column) => (
+                  {data.columns.map((column, index) => (
                     <TableCell
                       className={cn(
                         'max-w-64 px-1 py-1.5 align-top',
                         // Prose wraps to its two-line clamp instead of running off a narrow card.
-                        column.kind === 'text' && 'min-w-36 whitespace-normal',
+                        column.kind === 'text' &&
+                          'min-w-24 whitespace-normal @sm/archetype:min-w-36',
                         column.align === 'end' && 'text-right',
+                        tableColumnFit(index),
                       )}
+                      data-column-index={index}
                       key={column.key}
                     >
                       <Cell cell={row.cells[column.key]} column={column} />

@@ -35,6 +35,7 @@ type EntryCore = Pick<
   params?: string[];
   requires?: LiveCatalogEntry['requires'];
   executable?: LiveCatalogEntry['executable'];
+  morphsFrom?: LiveCatalogEntry['morphsFrom'];
 };
 
 /** One entry; title and question are [es, en]. */
@@ -265,6 +266,7 @@ const STRATEGY: LiveCatalogEntry[] = [
   }),
   entry({
     type: 'creative-verdicts',
+    morphsFrom: ['creative-dna', 'asset-ad-analysis'],
     product: 'creative',
     archetype: 'table',
     title: ['Veredicto por creativo', 'Verdict per creative'],

@@ -1,12 +1,12 @@
 'use client';
 
 // The Now tab: the brand's Now canvas (or an opened saved canvas), read through React Query and
-// kept current by the realtime tail the shell mounts.
+// kept current by the realtime tail the shell mounts. V3.1: the canvas fills the stage the shell
+// gives it (one screen, no page scroll); its share tools (present, share, client view) and the
+// locked note moved to the header (LiveCanvasMenu, the source chip).
 
 import type { LiveNowResponse } from '@continuum/contracts';
-import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { CanvasShareActions } from '@/components/live/share';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLiveCanvas } from '@/lib/live/api';
@@ -16,7 +16,7 @@ import { LiveCanvasView } from './LiveCanvasView';
 
 export function NowSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" data-testid="live-now-skeleton">
+    <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12" data-testid="live-now-skeleton">
       <Skeleton className="h-36 rounded-xl bg-muted/70 lg:col-span-12" />
       <Skeleton className="h-64 rounded-xl bg-muted/70 lg:col-span-8" />
       <Skeleton className="h-64 rounded-xl bg-muted/70 lg:col-span-4" />
@@ -28,11 +28,11 @@ export function NowSkeleton() {
 
 type NowPanelProps = {
   initialNow?: LiveNowResponse | null;
-  /** Who is looking: the email report is scheduled in their name. */
-  userId?: string | null;
+  /** Fit the canvas to the stage (the Live page); a test or a narrow host may let it flow. */
+  fit?: boolean;
 };
 
-export function NowPanel({ initialNow, userId = null }: NowPanelProps) {
+export function NowPanel({ initialNow, fit = true }: NowPanelProps) {
   const t = useTranslations('dashboard');
   const context = useLiveContext();
   const query = useLiveCanvas(context.brandId, context.canvasId, initialNow);
@@ -42,7 +42,7 @@ export function NowPanel({ initialNow, userId = null }: NowPanelProps) {
   if (query.isError) {
     return (
       <div
-        className="flex flex-col items-start gap-3 rounded-xl border border-border/80 p-6"
+        className="m-4 flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-card p-6"
         role="alert"
         data-testid="live-now-error"
       >
@@ -63,20 +63,8 @@ export function NowPanel({ initialNow, userId = null }: NowPanelProps) {
     <LiveContextProvider
       value={{ ...context, canvasLocked: canvas.locked, canvasTurn: canvas.turn }}
     >
-      {canvas.kind === 'saved' && canvas.locked ? (
-        <p className="mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Lock className="size-3" aria-hidden="true" />
-          {t('live_canvases_locked_note')}
-        </p>
-      ) : null}
-      <CanvasShareActions
-        brandId={context.brandId}
-        userId={userId}
-        canvas={canvas}
-        modules={modules}
-        className="mb-3"
-      />
       <LiveCanvasView
+        fit={fit}
         modules={modules}
         order={canvas.moduleIds}
         canvasTurn={canvas.turn}

@@ -53,6 +53,12 @@ export const liveModuleSpecSchema = z.object({
   args: z.record(z.string(), z.unknown()),
   /** Date range the read covers, when it has one: `last_7d`, `2026-11-01..2026-11-30`. */
   range: z.string().optional(),
+  /** V3.1: the title the module had before a later question transformed it in place (Meta →
+   *  Meta vs TikTok). The canvas shows a "transformed" badge while the module is on that turn. */
+  morphedFrom: z.string().optional(),
+  /** V3.1: how many tool calls of one question this module folds together (16 ad-set reads →
+   *  one ranking). Absent means one. */
+  mergedCalls: z.number().int().positive().optional(),
 });
 export type LiveModuleSpec = z.infer<typeof liveModuleSpecSchema>;
 
@@ -90,8 +96,11 @@ export const liveModuleSchema = z.object({
 export type LiveModule = z.infer<typeof liveModuleSchema>;
 
 /** Turns after which an unpinned module ages, then shelves. */
-export const LIVE_AGING_TURNS = 3;
-export const LIVE_SHELF_TURNS = 6;
+export const LIVE_AGING_TURNS = 1;
+export const LIVE_SHELF_TURNS = 2;
+/** V3.1: live modules the focus zone holds besides the headline. Past it, the least recently
+ *  touched unpinned module goes to the shelf at once, so the canvas stays one screen. */
+export const LIVE_FOCUS_MAX = 4;
 /** The right rail holds at most this many modules. */
 export const LIVE_RAIL_MAX = 2;
 export const LIVE_GRID_COLUMNS = 12;
