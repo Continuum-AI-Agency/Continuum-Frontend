@@ -103,7 +103,9 @@ export function BrandInvitesSection({ invites, canEdit }: BrandInvitesSectionPro
         const result = await createMagicLinkAction(activeBrandId, trimmed, inviteRole);
         setGeneratedLink(result.link);
         setInviteEmail('');
-        if (result.warning) {
+        if (result.alreadyMember) {
+          show({ title: tUi('alreadyMemberTitle', { email: trimmed }), variant: 'success' });
+        } else if (result.warning) {
           show({ title: tUi('m_20cfec91c6'), description: result.warning, variant: 'warning' });
         } else if (result.emailSent) {
           show({

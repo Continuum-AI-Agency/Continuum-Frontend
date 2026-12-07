@@ -1,6 +1,7 @@
 'use server';
 
 import 'server-only';
+import { strategicAnalysisRunRequestSchema } from '@continuum/contracts';
 import { z } from 'zod';
 import { httpServer } from '@/lib/api/http.server';
 import { readinessFindingSchema } from '@/lib/onboarding/agentClient';
@@ -35,11 +36,13 @@ export async function runStrategicAnalysisServer(
   const response = await httpServer.request({
     path: '/onboarding/strategic-analyses/run',
     method: 'POST',
-    body: {
+    // Parsed with the Backend's own request schema, so a drift fails here with the field named
+    // instead of as a bare 400 "Invalid payload" after the profile is already approved.
+    body: strategicAnalysisRunRequestSchema.parse({
       brand_id: parsedInput.brandId,
       readiness_score: parsedInput.readinessScore ?? null,
       readiness_findings: parsedInput.readinessFindings ?? null,
-    },
+    }),
     cache: 'no-store',
   });
 

@@ -469,5 +469,6 @@
   "brandLibraryBrandLogoFailed": "Na sua Biblioteca, mas não ficou como logo da marca. Tente de novo.",
   "brandLibraryMovedKnowledge": "Movido para Documentos da marca",
   "brandLibraryMovedFonts": "Movido para Fontes",
-  "brandLibraryMovedLibrary": "Salvo na sua Biblioteca"
+  "brandLibraryMovedLibrary": "Salvo na sua Biblioteca",
+  "alreadyMemberTitle": "{email} já faz parte desta marca"
 }

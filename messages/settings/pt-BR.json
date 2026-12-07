@@ -1191,5 +1191,6 @@
   "brandIntelVisibilityLabel": "Visibilidade observada",
   "brandIntelVisibilityExplanation": "Ainda não medida. A visibilidade nas respostas atual é uma estimativa simulada, não evidência observada dos mecanismos.",
   "brandIntelSimulatedLimitation": "O Continuum simula estas respostas; não são respostas observadas de mecanismos de resposta reais.",
-  "brandIntelCitationsLimitation": "As URLs citadas são candidatas geradas pelo modelo e não foram verificadas de forma independente."
+  "brandIntelCitationsLimitation": "As URLs citadas são candidatas geradas pelo modelo e não foram verificadas de forma independente.",
+  "alreadyMemberTitle": "{email} já faz parte desta marca"
 }

@@ -175,3 +175,16 @@ export function readinessIsAssessable(analysis: Pick<ReadinessAnalysis, 'dimensi
   const dimensions = Object.values(analysis.dimensions);
   return !(dimensions.length > 0 && dimensions.every((dimension) => dimension.coverage === 0));
 }
+
+/**
+ * POST /onboarding/strategic-analyses/run. The Frontend sends null for a brand with no readiness
+ * yet, so both readiness fields are nullable: `.optional()` alone turned that into a 400 at the
+ * end of onboarding, after the profile was already approved.
+ */
+export const strategicAnalysisRunRequestSchema = z.object({
+  brand_id: z.string().min(1, 'brand_id is required'),
+  additional_context: z.record(z.string(), z.unknown()).optional(),
+  readiness_score: z.number().int().min(0).max(100).nullish(),
+  readiness_findings: z.array(readinessFindingSchema).nullish(),
+});
+export type StrategicAnalysisRunRequest = z.infer<typeof strategicAnalysisRunRequestSchema>;

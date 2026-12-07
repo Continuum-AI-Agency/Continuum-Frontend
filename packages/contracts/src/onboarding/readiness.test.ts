@@ -5,6 +5,7 @@ import {
   readinessAnalysisSchema,
   readinessIsAssessable,
   readinessSeverity,
+  strategicAnalysisRunRequestSchema,
 } from './readiness';
 
 const legacyRow = {
@@ -91,5 +92,35 @@ describe('readinessIsAssessable', () => {
   test('any measured dimension, or a legacy row without coverage, is assessable', () => {
     expect(readinessIsAssessable(withCoverage(0.25))).toBe(true);
     expect(readinessIsAssessable(withCoverage(undefined))).toBe(true);
+  });
+});
+
+// Contract test: the bodies the Frontend's onboarding approve step and the MCP deepen tool send.
+describe('strategicAnalysisRunRequestSchema', () => {
+  test('accepts null readiness, which a brand with no readiness yet sends', () => {
+    expect(
+      strategicAnalysisRunRequestSchema.safeParse({
+        brand_id: 'brand-1',
+        readiness_score: null,
+        readiness_findings: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  test('accepts a scored brand with findings, and a bare brand id', () => {
+    expect(
+      strategicAnalysisRunRequestSchema.safeParse({
+        brand_id: 'brand-1',
+        readiness_score: legacyRow.overall_score,
+        readiness_findings: legacyRow.findings,
+      }).success,
+    ).toBe(true);
+    expect(strategicAnalysisRunRequestSchema.safeParse({ brand_id: 'brand-1' }).success).toBe(true);
+  });
+
+  test('still refuses a missing brand id', () => {
+    expect(strategicAnalysisRunRequestSchema.safeParse({ readiness_score: null }).success).toBe(
+      false,
+    );
   });
 });
