@@ -58,7 +58,7 @@ import {
   DesignTemplateImports,
   useDesignTemplateImports,
 } from '@/components/forge/DesignTemplateImports';
-import { isForgeDesignFile } from '@/components/forge/ForgeProjectDrop';
+import { isForgeDesignFile } from '@/components/forge/designFiles';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -844,16 +844,21 @@ export function LibraryViewer({
     [pushFilters, router],
   );
 
-  const { imports: designImports, start: importDesign } = useDesignTemplateImports(brandId, () => {
+  const {
+    imports: designImports,
+    start: importDesign,
+    offer: offerDesign,
+  } = useDesignTemplateImports(brandId, () => {
     setAssetRevision((revision) => revision + 1);
     router.refresh();
   });
 
-  // A Photoshop/Illustrator file dropped on Templates becomes one (anywhere else it is just a file).
+  // A design file dropped on Templates becomes one; anywhere else the import is offered, not run.
   const templateDesigns = useRef(new Set<File>());
   const onUploaded = useCallback(
     ({ file, uploaded }: { file: File; uploaded: { assetId: string } }) => {
       if (templateDesigns.current.delete(file)) void importDesign(file.name, uploaded.assetId);
+      else if (isForgeDesignFile(file.name)) offerDesign(file.name, uploaded.assetId);
       const collectionId = folderTargets.current.get(file);
       if (collectionId) {
         folderTargets.current.delete(file);
@@ -879,7 +884,7 @@ export function LibraryViewer({
         onSelectDestination('templates');
       }
     },
-    [brandId, importDesign, onSelectDestination, router, translateUi],
+    [brandId, importDesign, offerDesign, onSelectDestination, router, translateUi],
   );
   const { uploads, uploadFiles, pauseUpload, resumeUpload, retryUpload, cancelUpload, moveUpload } =
     useMediaUpload(brandId, { onUploaded });
@@ -1346,7 +1351,7 @@ export function LibraryViewer({
             </AnimatePresence>
             <DesignTemplateImports
               imports={designImports}
-              onRetry={importDesign}
+              onStart={importDesign}
               sourceIds={templateSources.map((source) => source.assetId)}
               onOpen={(assetId) => router.push(`/forge?template=${encodeURIComponent(assetId)}`)}
             />

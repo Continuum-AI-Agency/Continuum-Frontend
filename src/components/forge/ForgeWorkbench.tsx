@@ -11,12 +11,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  fileSha256,
-  isForgeDesignFile,
-  matchDroppedFile,
-  uploadRefusal,
-} from '@/components/forge/ForgeProjectDrop';
+import { isForgeDesignFile } from '@/components/forge/designFiles';
+import { fileSha256, matchDroppedFile, uploadRefusal } from '@/components/forge/ForgeProjectDrop';
 import { type ForgeDeepLink, readForgeDeepLink } from '@/components/forge/forgeDeepLink';
 import {
   forgeQueryKeys,
@@ -693,7 +689,7 @@ export function ForgeWorkbench({
 
       <DesignTemplateImports
         imports={imports}
-        onRetry={importDesign}
+        onStart={importDesign}
         sourceIds={sources.map((source) => source.assetId)}
         onOpen={open}
       />
