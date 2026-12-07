@@ -35,6 +35,12 @@ describe('computeGenerationSignature', () => {
     expect(sig(base)).not.toBe(sig(model));
   });
 
+  it('preserves the spoken order of lip-sync speaker assignments', () => {
+    const ab: StudioNode = { id: 'ls', type: 'lipSync', position: { x: 0, y: 0 }, data: { turnSpeakers: [0, 1] } };
+    const ba: StudioNode = { ...ab, data: { turnSpeakers: [1, 0] } };
+    expect(computeGenerationSignature(ab, [], lookup(ab))).not.toBe(computeGenerationSignature(ba, [], lookup(ba)));
+  });
+
   it('treats skillIds as an order-independent set', () => {
     const ab = nano('n', { skillIds: ['a', 'b'] });
     const ba = nano('n', { skillIds: ['b', 'a'] });
@@ -278,6 +284,7 @@ describe('sig2 recipes are the registry recipes', () => {
     expect([...tracked].sort()).toEqual([
       'action',
       'fastCut',
+      'lipSync',
       'nanoGen',
       'veoDirector',
       'veoFast',

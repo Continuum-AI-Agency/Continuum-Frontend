@@ -30,16 +30,18 @@ const done: ElevenLabsLipSyncStatus = {
 function harness(node: { id: string; type: string; data: Record<string, unknown> }) {
   const jobs: Array<string | null> = [];
   const sent: ElevenLabsLipSyncRequest[] = [];
+  const hashes: Array<string | undefined> = [];
   return {
     jobs,
     sent,
+    hashes,
     params: {
       brandId: 'brand',
       node,
       edges,
       nodeById,
       resolvedOutputs: new Map(),
-      onJob: (jobId: string | null) => jobs.push(jobId),
+      onJob: (jobId: string | null, hash?: string) => { jobs.push(jobId); hashes.push(hash); },
       onProgress: () => {},
       sleep: async () => {},
     },
@@ -72,11 +74,15 @@ describe('runLipSyncNode', () => {
     expect(h.jobs).toEqual(['ell_g1', null]);
   });
 
-  it('resumes a pending job instead of paying for the clips again', async () => {
-    const h = harness({ id: 'ls', type: 'lipSync', data: { lipSyncPendingJobId: 'ell_g1' } });
-    const run = await runLipSyncNode({ ...h.params, api: h.api(async () => done) });
-    expect(run.ok).toBe(true);
-    expect(h.sent).toHaveLength(0);
+  it('resumes only a pending job with matching inputs', async () => {
+    const first = harness({ id: 'ls', type: 'lipSync', data: {} });
+    await runLipSyncNode({ ...first.params, api: first.api(async () => { throw new Error('offline'); }) });
+    const same = harness({ id: 'ls', type: 'lipSync', data: { lipSyncPendingJobId: 'ell_g1', lipSyncPendingInputHash: first.hashes[0] } });
+    expect((await runLipSyncNode({ ...same.params, api: same.api(async () => done) })).ok).toBe(true);
+    expect(same.sent).toHaveLength(0);
+    const changed = harness({ id: 'ls', type: 'lipSync', data: { lipSyncPendingJobId: 'ell_g1', lipSyncPendingInputHash: first.hashes[0], resolution: '1080p' } });
+    expect((await runLipSyncNode({ ...changed.params, api: changed.api(async () => done) })).ok).toBe(true);
+    expect(changed.sent).toHaveLength(1);
   });
 
   it('keeps an accepted job when polling fails', async () => {

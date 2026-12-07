@@ -229,6 +229,7 @@ export const STUDIO_NODE_REGISTRY = {
       "lip sync on the brand's own ElevenLabs key — wire speaker face images into `faces` and audio lines into `lines` in spoken order; renders one talking video (a dialogue cuts the speakers in that order)",
     runnable: true,
     producesMedia: true,
+    signatureFields: ['model', 'resolution', 'turnSpeakers'],
   },
   extendVideo: {
     label: 'Extend Video',

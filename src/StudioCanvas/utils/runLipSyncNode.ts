@@ -28,7 +28,7 @@ export async function runLipSyncNode(params: {
   edges: Edge[];
   nodeById: Map<string, { id: string; type?: string; data: unknown }>;
   resolvedOutputs: Map<string, NodeOutput>;
-  onJob: (jobId: string | null) => void;
+  onJob: (jobId: string | null, inputHash?: string) => void;
   onProgress: (completed: number, total: number) => void;
   api?: Pick<typeof elevenLabsApi, 'startLipSync' | 'lipSyncStatus'>;
   sleep?: (ms: number) => Promise<void>;
@@ -36,10 +36,8 @@ export async function runLipSyncNode(params: {
   const api = params.api ?? elevenLabsApi;
   const data = (params.node.data ?? {}) as Record<string, unknown>;
   try {
-    let jobId = typeof data.lipSyncPendingJobId === 'string' ? data.lipSyncPendingJobId : null;
-    if (!jobId) {
-      const built = buildLipSyncRequest(params);
-      if (!built.ok) {
+    const built = buildLipSyncRequest(params);
+    if (!built.ok) {
         const position = String((built.index ?? 0) + 1);
         return {
           ok: false,
@@ -56,8 +54,14 @@ export async function runLipSyncNode(params: {
                 : workflowFailure('workflow_wire_a_face_into_faces_and_an_c4bf4715'),
         };
       }
+    const bytes = new TextEncoder().encode(JSON.stringify(built.request));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const inputHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    let jobId = typeof data.lipSyncPendingJobId === 'string' && data.lipSyncPendingInputHash === inputHash
+      ? data.lipSyncPendingJobId : null;
+    if (!jobId) {
       jobId = (await api.startLipSync(built.request)).jobId;
-      params.onJob(jobId);
+      params.onJob(jobId, inputHash);
     }
 
     const status = await waitForLipSync(params.brandId, jobId, {

@@ -346,6 +346,7 @@ export interface LipSyncNodeData extends BaseNodeData {
   /** Face index (0 = A) for each line, in wiring order; a missing entry alternates. */
   turnSpeakers?: number[];
   lipSyncPendingJobId?: string;
+  lipSyncPendingInputHash?: string;
   lipSyncProgress?: { completed: number; total: number };
   generatedVideo?: string | Blob;
   generatedVideoUrl?: string;

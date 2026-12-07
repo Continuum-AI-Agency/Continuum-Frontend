@@ -2757,9 +2757,9 @@ export async function executeWorkflow(
           edges,
           nodeById,
           resolvedOutputs,
-          onJob: (jobId) => {
+          onJob: (jobId, inputHash) => {
             const store = useStudioStore.getState();
-            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined });
+            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined, lipSyncPendingInputHash: inputHash });
             store.triggerSave();
           },
           onProgress: (completed, total) =>
@@ -2781,6 +2781,7 @@ export async function executeWorkflow(
           generatedVideoBucket: run.output.storageBucket,
           renderOutputAssetId: run.output.assetId,
           lipSyncProgress: undefined,
+          generationSignature: generationSignatureFor(nodeId),
         });
         updateNodeStatus(nodeId, 'completed');
         return true;

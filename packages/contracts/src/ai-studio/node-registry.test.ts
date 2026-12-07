@@ -164,12 +164,14 @@ describe('generation signature recipes', () => {
       expect(studioNodeDefinition(type).signatureFields).toEqual(VIDEO_GENERATOR_SIGNATURE_FIELDS);
     }
     expect(studioNodeDefinition('action').signatureFields).toEqual(['actionId', 'config']);
+    expect(studioNodeDefinition('lipSync').signatureFields).toEqual(['model', 'resolution', 'turnSpeakers']);
     const tracked = STUDIO_NODE_TYPES.filter(
       (type: StudioNodeType) => studioNodeDefinition(type).signatureFields !== undefined,
     );
     expect(sorted(tracked)).toEqual([
       'action',
       'fastCut',
+      'lipSync',
       'nanoGen',
       'veoDirector',
       'veoFast',
