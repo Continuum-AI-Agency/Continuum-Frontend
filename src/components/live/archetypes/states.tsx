@@ -118,6 +118,7 @@ function StateBlock({
   icon,
   title,
   reason,
+  detail,
   children,
   tone = 'muted',
 }: {
@@ -125,6 +126,8 @@ function StateBlock({
   icon: ReactNode;
   title: string;
   reason: string;
+  /** The raw reason, when the sentence shown replaced a machine code. */
+  detail?: string;
   children?: ReactNode;
   tone?: 'muted' | 'warning';
 }) {
@@ -143,7 +146,11 @@ function StateBlock({
         </span>
         <p className="font-medium text-foreground text-sm">{title}</p>
       </div>
-      <p className="text-muted-foreground text-xs leading-snug" data-envelope-reason="">
+      <p
+        className="text-muted-foreground text-xs leading-snug"
+        data-envelope-reason=""
+        title={detail}
+      >
         {reason}
       </p>
       {children}
@@ -151,14 +158,20 @@ function StateBlock({
   );
 }
 
+/**
+ * A machine code the Backend passed through as the reason ("edge_function_error:…:502"): one token,
+ * no spaces. A person reads the sentence for its code instead; the code stays in the tooltip.
+ */
+const MACHINE_REASON = /^[\w.:/-]+$/;
+
 function reasonOf(
   envelope: LiveEnvelope,
   fallback: string,
   reasons: Record<string, string>,
 ): string {
-  if (envelope.reason) return envelope.reason;
-  if (envelope.reasonCode) return reasons[envelope.reasonCode] ?? fallback;
-  return fallback;
+  const coded = envelope.reasonCode ? (reasons[envelope.reasonCode] ?? fallback) : fallback;
+  if (envelope.reason && !MACHINE_REASON.test(envelope.reason.trim())) return envelope.reason;
+  return coded;
 }
 
 export function MissingState({ module, envelope }: { module: LiveModule; envelope: LiveEnvelope }) {
@@ -204,6 +217,7 @@ export function UnavailableState({
     <StateBlock
       icon={<CloudOff />}
       reason={reasonOf(envelope, copy.reasons.read_failed, copy.reasons)}
+      detail={envelope.reason}
       state="unavailable"
       title={copy.unavailableTitle}
     >

@@ -133,6 +133,21 @@ function StatusBadge({ module }: { module: LiveModule }) {
   );
 }
 
+/**
+ * The demo's "why" chip is one short line. Modules stored before the Backend wrote it that way carry
+ * "<who> leyó <tool · action> en este turno: <question>" (the question is already on the card, and the
+ * tool name is internal): the chip keeps only where it came from. The full text stays in the tooltip.
+ */
+const LEGACY_EMIT_REASON = /^(.+?) (leyó|read) \S[\s\S]*? (en este turno|this turn):/;
+
+export function whyChip(reason: string): string {
+  const legacy = LEGACY_EMIT_REASON.exec(reason);
+  if (!legacy) return reason;
+  const named = legacy[1] ?? '';
+  const who = /^(El|The) /.test(named) ? named[0]?.toLowerCase() + named.slice(1) : named;
+  return legacy[2] === 'leyó' ? `Por tu conversación con ${who}` : `From your conversation with ${who}`;
+}
+
 /** The demo's "Transformado" badge: this module was another question a moment ago. */
 function MorphedBadge({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
@@ -579,7 +594,7 @@ function ModuleFrame({
             data-testid="live-module-reason"
           >
             <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{shown.reason}</span>
+            <span className="truncate">{whyChip(shown.reason)}</span>
           </p>
         ) : null}
       </article>

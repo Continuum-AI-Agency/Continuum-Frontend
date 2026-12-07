@@ -262,6 +262,21 @@ for (const archetype of LIVE_ARCHETYPES_LIST) {
       }
     });
 
+    it('never shows a machine code as the reason; the code stays in the tooltip', () => {
+      const carrier = stateModule(archetype, 'unavailable');
+      const raw = 'edge_function_error:paid-media-reporting/metrics:502';
+      const module: LiveModule = {
+        ...carrier,
+        envelope: liveUnavailable(carrier.envelope.source, 'platform_error', raw),
+      };
+      const { container, unmount } = draw(module, 'S', 'es');
+      const reason = container.querySelector('[data-envelope-reason]');
+      expect(reason?.textContent).not.toContain('edge_function_error');
+      expect(reason?.textContent?.length).toBeGreaterThan(0);
+      expect(reason?.getAttribute('title')).toBe(raw);
+      unmount();
+    });
+
     it('refuses a ready payload that does not match its schema', () => {
       const carrier = pendingModuleOf(archetype);
       const broken: LiveModule = {

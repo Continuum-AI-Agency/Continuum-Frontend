@@ -7,7 +7,7 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import type { LiveModule, LiveSize } from '@continuum/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -134,5 +134,59 @@ describe('LiveGrid — the fitted stage', () => {
     for (const cell of screen.getAllByTestId('live-cell')) {
       expect(cell.className).not.toContain('[container-type:size]');
     }
+  });
+});
+
+/** A module body that hides `hidden` px below its fitted height (happy-dom lays nothing out). */
+function Body({ hidden }: { hidden: number }) {
+  return (
+    <div
+      data-testid="live-module-body"
+      ref={(element) => {
+        if (!element) return;
+        Object.defineProperty(element, 'clientHeight', { configurable: true, value: 100 });
+        Object.defineProperty(element, 'scrollHeight', { configurable: true, value: 100 + hidden });
+      }}
+    >
+      <p>brief</p>
+    </div>
+  );
+}
+
+function HeadlineGrid({ hidden }: { hidden: number }) {
+  return (
+    <Providers>
+      <LiveGrid
+        fit
+        layout={layout}
+        modules={modules}
+        options={options}
+        renderModule={(module) =>
+          module.id === order[0] ? <Body hidden={hidden} /> : <div>{module.title}</div>
+        }
+      />
+    </Providers>
+  );
+}
+
+describe('LiveGrid — the headline opens only as far as its text', () => {
+  it('a brief that hides nothing offers no "show more"', () => {
+    stageOf(1280, 800);
+    render(<HeadlineGrid hidden={0} />);
+    expect(screen.queryByTestId('live-headline-more')).toBeNull();
+  });
+
+  it('an opened brief grows by what it hid, not to most of the stage', async () => {
+    stageOf(1280, 800);
+    render(<HeadlineGrid hidden={60} />);
+    const cell = screen
+      .getAllByTestId('live-cell')
+      .find((element) => element.getAttribute('data-zone') === 'headline');
+    const closed = Number.parseInt(cell?.style.height ?? '0', 10);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-headline-more'));
+    });
+    expect(cell?.getAttribute('data-expanded')).toBe('true');
+    expect(Number.parseInt(cell?.style.height ?? '0', 10)).toBe(closed + 60);
   });
 });

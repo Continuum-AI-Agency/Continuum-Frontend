@@ -100,6 +100,32 @@ function useStageSize(enabled: boolean) {
   return { ref, size };
 }
 
+/**
+ * How many pixels of the headline's body are hidden below its fitted height. "Ver más" exists only
+ * when this is positive, and opening grows the piece by exactly this much (capped): a one-line brief
+ * never offers to open, and an opened one never becomes a tall empty card over the canvas.
+ */
+function useHiddenBody(element: HTMLElement | null, watch: unknown) {
+  const [hidden, setHidden] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `watch` re-measures when the module or its fitted size changes
+  useLayoutEffect(() => {
+    if (!element) return;
+    const measure = () => {
+      const body = element.querySelector<HTMLElement>('[data-testid="live-module-body"]');
+      const next = body ? Math.max(0, body.scrollHeight - body.clientHeight) : 0;
+      setHidden((current) => (Math.abs(current - next) < 2 ? current : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    const body = element.querySelector('[data-testid="live-module-body"]');
+    if (body?.firstElementChild) observer.observe(body.firstElementChild);
+    return () => observer.disconnect();
+  }, [element, watch]);
+  return hidden;
+}
+
 function ShelfStrip({
   placements,
   byId,
@@ -156,11 +182,20 @@ export function LiveGrid({ layout, modules, fit = false, options, renderModule }
   const byId = useMemo(() => new Map(modules.map((module) => [module.id, module])), [modules]);
   const { ref, size } = useStageSize(fit);
   const [headlineOpen, setHeadlineOpen] = useState(false);
+  const [headlineCell, setHeadlineCell] = useState<HTMLElement | null>(null);
   const fitted = fit && size !== null && size.width >= LIVE_FIT_MIN_WIDTH && size.height > 0;
   const solved = useMemo(
     () => (fitted && size ? solveAndFit(modules, options ?? {}, size) : null),
     [fitted, size, modules, options],
   );
+  const headlineRect = solved?.rects.find((rect) => rect.zone === 'headline');
+  const headlineModule = headlineRect ? byId.get(headlineRect.id) : undefined;
+  const hiddenBody = useHiddenBody(headlineCell, `${headlineModule?.updatedAt}:${headlineRect?.h}`);
+  // Measured while closed: an opened brief that no longer hides anything still offers to close.
+  const [closedHidden, setClosedHidden] = useState(0);
+  useLayoutEffect(() => {
+    if (!headlineOpen) setClosedHidden(hiddenBody);
+  }, [headlineOpen, hiddenBody]);
 
   if (solved && size) {
     const placementOf = new Map<string, LivePlacement>();
@@ -180,8 +215,11 @@ export function LiveGrid({ layout, modules, fit = false, options, renderModule }
           const placement = placementOf.get(rect.id);
           if (!module || !placement) return null;
           const headline = rect.zone === 'headline';
-          const open = headline && headlineOpen;
-          const height = open ? Math.max(rect.h, Math.round(solved.height * 0.7)) : rect.h;
+          const canOpen = headline && (headlineOpen || closedHidden > 4);
+          const open = canOpen && headlineOpen;
+          const height = open
+            ? Math.max(rect.h, Math.min(rect.h + closedHidden, Math.round(solved.height * 0.7)))
+            : rect.h;
           return (
             <motion.div
               key={rect.id}
@@ -199,6 +237,7 @@ export function LiveGrid({ layout, modules, fit = false, options, renderModule }
             >
               {headline ? (
                 <section
+                  ref={setHeadlineCell}
                   aria-label={t('live_title')}
                   className="h-full"
                   data-testid="live-zone-headline"
@@ -208,7 +247,7 @@ export function LiveGrid({ layout, modules, fit = false, options, renderModule }
               ) : (
                 renderModule(module, placement)
               )}
-              {headline ? (
+              {canOpen ? (
                 <button
                   type="button"
                   onClick={() => setHeadlineOpen((value) => !value)}
