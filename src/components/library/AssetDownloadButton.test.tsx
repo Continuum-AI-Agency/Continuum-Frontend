@@ -76,13 +76,13 @@ const PLAYBACK: LibraryPlayback = {
 };
 
 // The sign route answers `signedUrl`; the playback route answers PLAYBACK.
-function stubRoutes(signedUrl: string) {
+function stubRoutes(signedUrl: string, playback: object = PLAYBACK) {
   const signBodies: unknown[] = [];
   const playbackUrls: string[] = [];
   globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
     if (String(url).startsWith('/api/library/playback')) {
       playbackUrls.push(String(url));
-      return Response.json(PLAYBACK);
+      return Response.json(playback);
     }
     signBodies.push(JSON.parse(init?.body ?? 'null'));
     return { ok: true, status: 200, json: async () => ({ signedUrl }) };
@@ -182,14 +182,44 @@ describe('AssetDownloadButton — labelled menu', () => {
     expect(screen.queryByTestId('download-still')).toBeNull();
   });
 
-  it('never looks playback up for an image', async () => {
-    const { playbackUrls } = stubRoutes('https://cdn.test/signed');
+  it('offers an image its delivery masters by profile, with the QC line, and no still', async () => {
+    const { playbackUrls } = stubRoutes('https://cdn.test/signed', {
+      ...PLAYBACK,
+      rungs: [],
+      audioProxy: null,
+      masters: [
+        {
+          role: 'master_tiktok_9x16',
+          profileId: 'tiktok-9x16',
+          label: 'TikTok 9:16',
+          extension: 'mp4',
+          mimeType: 'video/mp4',
+          sizeBytes: 1000,
+          width: 1080,
+          height: 1920,
+          signedUrl: 'https://cdn.test/master_tiktok_9x16.mp4',
+          loudnessLufs: -14.04,
+          qcPassed: true,
+        },
+      ],
+    });
+    const clicked = captureAnchor();
     render(<AssetDownloadButton brandId="brand-1" asset={libraryAsset()} />);
-
-    await openMenu();
     await act(async () => {});
     expect(playbackUrls).toEqual([]);
+
+    await openMenu();
+    await waitFor(() => expect(screen.queryByTestId('download-master_tiktok_9x16')).not.toBeNull());
+    const item = screen.getByTestId('download-master_tiktok_9x16');
+    expect(item.textContent).toBe('Master · TikTok 9:16');
+    expect(item.getAttribute('title')).toBe('-14.0 LUFS, QC passed');
     expect(screen.queryByTestId('download-still')).toBeNull();
+
+    fireEvent.click(item);
+    expect(clicked.at(-1)).toEqual({
+      href: 'https://cdn.test/master_tiktok_9x16.mp4?download=hero.tiktok-9x16.mp4',
+      download: 'hero.tiktok-9x16.mp4',
+    });
   });
 
   it('saves and downloads both PSD formats for the exact viewed version', async () => {
@@ -198,6 +228,8 @@ describe('AssetDownloadButton — labelled menu', () => {
     const versionId = '1c1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a33';
     const requests: unknown[] = [];
     globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
+      // The menu's playback lookup (masters) answers empty.
+      if (String(url).startsWith('/api/library/playback')) return Response.json(PLAYBACK);
       expect(String(url).endsWith(PSD_STATIC_EXPORT_ROUTE)).toBe(true);
       const body = JSON.parse(init?.body ?? '{}');
       requests.push(body);

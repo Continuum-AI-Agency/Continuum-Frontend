@@ -4,8 +4,38 @@
 // proxy), fetched once per version and shared: a grid of cards hovers the same asset
 // many times, and the detail stage and its download menu read the same answer.
 
-import { type LibraryPlayback, libraryPlaybackSchema } from '@continuum/contracts';
+import { libraryPlaybackSchema } from '@continuum/contracts';
 import { useEffect, useState } from 'react';
+import { z } from 'zod';
+
+// ponytail: local until @continuum/contracts' libraryPlaybackSchema carries `masters`; then
+// import it from there and drop these two schemas.
+/** A delivery master of the version (template-forge mastering): download-only, never played. */
+export const libraryMasterSchema = z
+  .object({
+    role: z.string().regex(/^master_[a-z0-9_]+$/),
+    /** The mastering profile, e.g. 'tiktok-9x16'; the saved file is <stem>.<profileId>.<ext>. */
+    profileId: z.string().regex(/^[A-Za-z0-9._-]+$/),
+    label: z.string().min(1),
+    extension: z.enum(['mp4', 'mov', 'mxf']),
+    mimeType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative().nullable(),
+    width: z.number().int().positive().nullable(),
+    height: z.number().int().positive().nullable(),
+    signedUrl: z.string().url(),
+    /** Integrated loudness of the delivered file, LUFS. */
+    loudnessLufs: z.number().nullable(),
+    /** The manifest's QC verdict; null when the row carries none. */
+    qcPassed: z.boolean().nullable(),
+  })
+  .strict();
+export type LibraryMaster = z.infer<typeof libraryMasterSchema>;
+
+/** GET /api/library/playback: the contract's playback plus the version's masters. */
+export const libraryPlaybackResponseSchema = libraryPlaybackSchema.extend({
+  masters: z.array(libraryMasterSchema).default([]),
+});
+type LibraryPlayback = z.infer<typeof libraryPlaybackResponseSchema>;
 
 type PlaybackKey = { brandId: string; assetId: string; versionId?: string | null };
 type VersionKey = Pick<PlaybackKey, 'assetId' | 'versionId'>;
@@ -43,7 +73,7 @@ export function fetchLibraryPlayback(key: PlaybackKey): Promise<LibraryPlayback 
     promise: fetch(`/api/library/playback?${query.toString()}`).then(async (response) => {
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`Playback lookup failed (${response.status})`);
-      return libraryPlaybackSchema.parse(await response.json());
+      return libraryPlaybackResponseSchema.parse(await response.json());
     }),
   };
   cache.set(id, entry);
