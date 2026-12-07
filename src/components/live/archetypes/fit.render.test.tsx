@@ -6,7 +6,8 @@
 //
 //   - figures, the hero number, charts and the donut carry the fit classes, whose rules live only
 //     inside `@container piece` (so a flowing canvas, the gallery or a shared page keep their size);
-//   - a KPI strip's figure cell is its own container, so a figure grows with its cell, not the row;
+//   - a KPI strip's figure cell is its own container, so a figure grows with its cell, not the row,
+//     and in a tall piece the strip spreads over the height in balanced rows;
 //   - a table's header and cells at one position hide together as the table narrows, the first two
 //     always stay, and headers wrap instead of pushing the last column out of the card.
 
@@ -20,6 +21,7 @@ import { moduleOf, recordedOf } from './__fixtures__';
 import { measureChartContainers } from './__fixtures__/measuredChart';
 import type { ArchetypeBodyProps } from './ArchetypeBody';
 import type { fitClass as FitClass } from './fit';
+import type { kpiFitColumns as KpiFitColumns } from './renderers/KpiStrip';
 import type { tableColumnFit as TableColumnFit } from './renderers/Table';
 
 const fitClass: typeof FitClass = {
@@ -27,6 +29,7 @@ const fitClass: typeof FitClass = {
   hero: 'fit-hero',
   chart: 'fit-chart',
   donut: 'fit-donut',
+  strip: 'fit-strip',
 };
 mock.module('./fit', () => ({ fitClass }));
 
@@ -35,11 +38,13 @@ const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
 let tableColumnFit: typeof TableColumnFit;
+let kpiFitColumns: typeof KpiFitColumns;
 let restoreMeasure: (() => void) | null = null;
 beforeAll(async () => {
   restoreMeasure = measureChartContainers();
   ({ ArchetypeBody } = await import('./ArchetypeBody'));
   ({ tableColumnFit } = await import('./renderers/Table'));
+  ({ kpiFitColumns } = await import('./renderers/KpiStrip'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 afterAll(() => restoreMeasure?.());
@@ -63,7 +68,7 @@ describe('fit classes', () => {
     const css = readFileSync(join(import.meta.dir, 'archetypes.module.css'), 'utf8');
     const piece = css.indexOf('@container piece');
     expect(piece).toBeGreaterThan(-1);
-    for (const rule of ['.fitFigure', '.fitHero', '.fitChart', '.fitDonut']) {
+    for (const rule of ['.fitFigure', '.fitHero', '.fitChart', '.fitDonut', '.fitStrip']) {
       expect(css.indexOf(rule)).toBeGreaterThan(piece);
     }
   });
@@ -79,8 +84,23 @@ describe('fit classes', () => {
       const cells = container.querySelectorAll('dl > div');
       expect(values.length).toBe(cells.length);
       for (const cell of cells) expect(cell.className).toContain('@container/kpi');
+      const strip = container.querySelector('dl');
+      expect(strip?.className).toContain(fitClass.strip);
+      expect(strip?.style.getPropertyValue('--kpi-fit-columns')).toBe(
+        String(kpiFitColumns(cells.length)),
+      );
       cleanup();
     }
+  });
+
+  it('a KPI strip in a tall piece spreads over its height in balanced rows', () => {
+    const css = readFileSync(join(import.meta.dir, 'archetypes.module.css'), 'utf8');
+    const strip = css.slice(css.indexOf('.fitStrip'));
+    expect(strip).toMatch(/min-height: clamp\(0px, calc\(100cqh - [0-9.]+rem\)/);
+    expect(strip).toContain('align-content: space-evenly');
+    // The wrapped columns apply only to a wide piece that is not a short band.
+    expect(css).toMatch(/@container piece \(min-width: [0-9.]+rem\) and \(max-aspect-ratio: 3 \/ 1\)/);
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(kpiFitColumns)).toEqual([1, 2, 3, 2, 3, 3, 4, 4]);
   });
 
   it('the hero number, the charts and the donut grow with the piece', () => {

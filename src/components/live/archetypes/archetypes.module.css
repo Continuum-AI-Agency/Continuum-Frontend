@@ -34,6 +34,14 @@
     line-height: 1.08;
   }
 
+  /* A KPI strip spends the piece's height instead of sitting on its top edge: the strip is as tall
+   * as the piece leaves after the frame's header, its question, the window caption and the "why"
+   * chip (~9rem together), and its rows spread across that height, as the demo's figures do. */
+  .fitStrip {
+    min-height: clamp(0px, calc(100cqh - 9rem), 40rem);
+    align-content: space-evenly;
+  }
+
   /* The one number of a metric hero. */
   .fitHero {
     font-size: clamp(1.875rem, min(14cqw, 19cqh), 4.5rem);
@@ -49,5 +57,15 @@
   .fitDonut {
     width: clamp(7rem, 42cqh, 13rem);
     height: clamp(7rem, 42cqh, 13rem);
+  }
+}
+
+/* A wide piece with height to spare draws its strip in fewer, wider columns (--kpi-fit-columns,
+ * set by the strip from its figure count), so each figure's own container is wide enough for the
+ * height-capped size above to bind instead of the width. A wide, short piece (a band) keeps every
+ * figure on one row, and a narrow one keeps the width-driven columns. */
+@container piece (min-width: 40rem) and (max-aspect-ratio: 3 / 1) {
+  .fitStrip {
+    grid-template-columns: repeat(var(--kpi-fit-columns, 3), minmax(0, 1fr));
   }
 }

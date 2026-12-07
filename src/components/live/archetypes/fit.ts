@@ -9,4 +9,5 @@ export const fitClass = {
   hero: styles.fitHero ?? '',
   chart: styles.fitChart ?? '',
   donut: styles.fitDonut ?? '',
+  strip: styles.fitStrip ?? '',
 } as const;
