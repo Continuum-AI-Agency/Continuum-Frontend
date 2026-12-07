@@ -2,7 +2,11 @@
 // running time. Drawn twice: in the node body, and at card scale on the zoomed-out canvas, where
 // the type grows with the card title so the shot count and the seconds still read at 30%.
 
-import { type DirectionShot, directionTotalSec } from '@continuum/contracts';
+import {
+  type DirectionShot,
+  type DirectionTransitionType,
+  directionTotalSec,
+} from '@continuum/contracts';
 import { Film, Sparkles } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
@@ -26,6 +30,13 @@ export function DirectionTotal({
   );
 }
 
+/** A shot's leading edge drawn as what it comes in through: a dissolve, black, or white. */
+const TRANSITION_SLIVER: Record<DirectionTransitionType, string> = {
+  crossDissolve: 'bg-gradient-to-r from-foreground/60 to-transparent',
+  fade: 'bg-black',
+  dipWhite: 'bg-white ring-1 ring-inset ring-border',
+};
+
 export function DirectionStrip({
   sequence,
   size = 'body',
@@ -47,19 +58,40 @@ export function DirectionStrip({
         const generated = shot.prompt !== undefined;
         const title = shotTitle(shot) ?? translateUi('directionLibraryClip');
         const Icon = generated ? Sparkles : Film;
+        const transition = shot.transition;
+        const transitionLabel =
+          transition &&
+          translateUi('directionTransition', {
+            type: transition.type,
+            seconds: shotSeconds(transition.durationSec),
+          });
         return (
           <li
             key={shot.id}
             data-testid="direction-shot"
             data-shot-id={shot.id}
             data-source={generated ? 'prompt' : 'library'}
+            data-transition={transition?.type}
             title={`${index + 1}. ${title} · ${shotSeconds(shot.durationSec)}`}
             style={{ flexGrow: shot.durationSec, flexBasis: 0 }}
             className={cn(
-              'direction-shot flex min-w-0 flex-col justify-between overflow-hidden',
+              'direction-shot relative flex min-w-0 flex-col justify-between overflow-hidden',
               card ? 'rounded-md px-3 py-2' : 'rounded-[3px] px-1.5 py-1',
             )}
           >
+            {transition ? (
+              <span
+                data-testid="direction-transition"
+                role="img"
+                aria-label={transitionLabel}
+                title={transitionLabel}
+                className={cn(
+                  'absolute inset-y-0 left-0',
+                  card ? 'w-2' : 'w-1',
+                  TRANSITION_SLIVER[transition.type],
+                )}
+              />
+            ) : null}
             <span
               className={cn(
                 'flex min-w-0 items-center gap-1 text-muted-foreground',

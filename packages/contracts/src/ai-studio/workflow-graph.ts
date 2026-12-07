@@ -20,7 +20,10 @@ import {
   parseDirectionSequence,
   SEQUENCE_CLIPS_INPUT_HANDLE,
   SEQUENCE_DIRECTION_INPUT_HANDLE,
+  SEQUENCE_AUDIO_INPUT_HANDLE,
+  SEQUENCE_CLIP_AUDIO_MODES,
   SEQUENCE_VIDEO_OUTPUT_HANDLE,
+  sequenceSoundSettingsSchema,
 } from './direction';
 import {
   coerceImageSize,
@@ -1305,7 +1308,7 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
     case 'fastCut':
       return [FAST_CUT_MEDIA_INPUT_HANDLE, FAST_CUT_AUDIO_INPUT_HANDLE];
     case 'sequence':
-      return [SEQUENCE_DIRECTION_INPUT_HANDLE, SEQUENCE_CLIPS_INPUT_HANDLE];
+      return [SEQUENCE_DIRECTION_INPUT_HANDLE, SEQUENCE_CLIPS_INPUT_HANDLE, SEQUENCE_AUDIO_INPUT_HANDLE];
     case 'hyperframesAgent':
       return [HYPERFRAMES_PROMPT_INPUT_HANDLE, ...HYPERFRAMES_MEDIA_INPUT_HANDLES];
     case 'plannerDraft':
@@ -1382,6 +1385,7 @@ export function getTargetHandleConnectionLimit(
     return FAST_CUT_MEDIA_POOL_LIMIT;
   // One direction per cut; one clip per shot at most.
   if (node.type === 'sequence' && targetHandle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 1;
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_AUDIO_INPUT_HANDLE) return 1;
   if (node.type === 'sequence' && targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE)
     return DIRECTION_MAX_SHOTS;
   // One bed: the cuts sit on its grid.
@@ -1529,6 +1533,8 @@ function isConnectionCompatible(
       if (!carriesDirection(sourceNode, sourceHandle)) return false;
     } else if (targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE) {
       if (!isVideoProducingSource(sourceNode, sourceHandle)) return false;
+    } else if (targetHandle === SEQUENCE_AUDIO_INPUT_HANDLE) {
+      if (sourceNode.type !== 'audio') return false;
     } else {
       return false;
     }
@@ -1729,6 +1735,7 @@ const portDataType = (handle: string, node?: GraphNodeLike): StudioPortDataType 
     if (node.type === 'sequence') {
       if (handle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 'direction';
       if (handle === SEQUENCE_CLIPS_INPUT_HANDLE) return 'video';
+      if (handle === SEQUENCE_AUDIO_INPUT_HANDLE) return 'audio';
     }
     const emitted = sourceModality(node, handle);
     if (emitted) return emitted;
@@ -2629,6 +2636,22 @@ function coerceDirectionConfig(patch: Record<string, unknown>): NodeConfigCoerci
   };
 }
 
+/** A sequence's sound settings are refused one by one, like a direction's sequence. */
+function coerceSequenceConfig(patch: Record<string, unknown>): NodeConfigCoercion {
+  const data = { ...patch };
+  const changes: string[] = [];
+  const refuse = (key: string, why: string) => {
+    changes.push(`${key} ${JSON.stringify(data[key])} refused: ${why}`);
+    delete data[key];
+  };
+  const { musicGainDb, clipAudio } = sequenceSoundSettingsSchema.shape;
+  if ('musicGainDb' in data && !musicGainDb.safeParse(data.musicGainDb).success)
+    refuse('musicGainDb', 'a level in dB from -40 to 6');
+  if ('clipAudio' in data && !clipAudio.safeParse(data.clipAudio).success)
+    refuse('clipAudio', SEQUENCE_CLIP_AUDIO_MODES.join(' or '));
+  return { data, changes };
+}
+
 export function coerceNodeConfig(
   type: StudioNodeType,
   patch: Record<string, unknown>,
@@ -2638,6 +2661,7 @@ export function coerceNodeConfig(
   if (type === 'action') return coerceActionConfig(patch, current);
   if (type === 'fastCut') return coerceFastCutConfig(patch);
   if (type === 'direction') return coerceDirectionConfig(patch);
+  if (type === 'sequence') return coerceSequenceConfig(patch);
   if (type !== 'nanoGen') return { data: patch, changes: [] };
 
   const changes: string[] = [];

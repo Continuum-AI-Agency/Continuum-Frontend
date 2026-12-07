@@ -2681,5 +2681,10 @@
   "sequenceNodeTitle": "Sequência",
   "sequenceNoDirection": "Conecte uma Direção para definir o corte.",
   "sequenceShotGenerated": "Gerado na execução",
-  "sequenceShotPending": "Ainda não cortado"
+  "sequenceShotPending": "Ainda não cortado",
+  "directionTransition": "{type, select, crossDissolve {Fusão} fade {Fade para preto} dipWhite {Fade para branco} other {Transição}} {seconds}",
+  "sequenceShotTransition": "{type, select, crossDissolve {fusão} fade {fade preto} dipWhite {fade branco} other {transição}} {seconds}",
+  "sequenceMusicGain": "Volume da trilha de fundo",
+  "sequenceMusicGainDb": "{db} dB",
+  "sequenceMuteClipAudio": "Silenciar os planos"
 }

@@ -100,6 +100,35 @@ describe('DirectionNode strip', () => {
     expect(screen.getByTestId('direction-total').textContent).toBe('3 shots · 4.47s');
   });
 
+  it('marks each transition at the leading edge of the shot it brings in', () => {
+    renderNode([
+      { ...SEQUENCE[0], transition: { type: 'fade', durationSec: 0.5 } },
+      { ...SEQUENCE[1], transition: { type: 'crossDissolve', durationSec: 0.2 } },
+      { ...SEQUENCE[2], transition: { type: 'dipWhite', durationSec: 0.3 } },
+    ]);
+    const blocks = screen.getAllByTestId('direction-shot');
+    expect(blocks.map((block) => block.dataset.transition)).toEqual([
+      'fade',
+      'crossDissolve',
+      'dipWhite',
+    ]);
+    expect(
+      blocks.map((block) =>
+        within(block).getByTestId('direction-transition').getAttribute('aria-label'),
+      ),
+    ).toEqual(['Fade through black 0.5s', 'Cross dissolve 0.2s', 'Dip to white 0.3s']);
+    // The dissolve overlaps the shot before it, so the cut runs 6 frames shorter.
+    expect(screen.getByTestId('direction-total').textContent).toBe('3 shots · 4.27s');
+  });
+
+  it('draws no marker on a hard cut', () => {
+    renderNode();
+    expect(screen.queryAllByTestId('direction-transition')).toHaveLength(0);
+    expect(
+      screen.getAllByTestId('direction-shot').every((block) => !block.dataset.transition),
+    ).toBe(true);
+  });
+
   it('says a stored sequence is invalid instead of drawing it', () => {
     renderNode([{ id: 'x', durationSec: 99, prompt: 'p' }]);
     expect(screen.queryByTestId('direction-strip')).toBeNull();

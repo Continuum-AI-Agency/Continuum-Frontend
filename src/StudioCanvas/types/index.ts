@@ -22,6 +22,7 @@ import type {
   ImageGeneratorModel,
   ImageSize,
   SequenceRunData,
+  SequenceSoundSettings,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -52,12 +53,12 @@ export type {
   EdgeChange,
   ImageGeneratorModel,
   ImageSize,
-  SequenceRunData,
   Node,
   NodeChange,
   OnConnect,
   OnEdgesChange,
   OnNodesChange,
+  SequenceRunData,
 };
 
 export type DataType = 'string' | 'image' | 'video' | 'audio' | 'document' | 'trigger';
@@ -798,8 +799,12 @@ export interface DirectionNodeData extends BaseNodeData {
 }
 
 /** Splices the clips of its wired direction, in direction order. The run writes
- *  `resolvedShots` (storage coordinates); the re-sign pass fills `resolvedShotUrls`. */
-export interface SequenceNodeData extends BaseNodeData, Partial<SequenceRunData> {
+ *  `resolvedShots` (storage coordinates) and `musicAssetId`; the re-sign pass fills
+ *  `resolvedShotUrls`. The sound settings are the node's own; absent reads as the defaults. */
+export interface SequenceNodeData
+  extends BaseNodeData,
+    Partial<SequenceRunData>,
+    Partial<SequenceSoundSettings> {
   /** Signed clip URL per shot id. Runtime only: expires, stripped on save. */
   resolvedShotUrls?: Record<string, string>;
   generatedVideo?: string | Blob;

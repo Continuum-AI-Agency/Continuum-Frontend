@@ -166,7 +166,8 @@ export const STUDIO_NODE_REGISTRY = {
   },
   unsplashSearch: {
     label: 'Unsplash Search',
-    description: 'Fresh Unsplash photos for a query on every run, credited and saved to the Library',
+    description:
+      'Fresh Unsplash photos for a query on every run, credited and saved to the Library',
     category: 'image',
     provider: 'continuum',
     purpose:
@@ -265,7 +266,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'video',
     provider: 'continuum',
     purpose:
-      'beat-cut montage — wire clips and stills (or Elements) into its `media-in` pool and ONE music bed into `audio-in`; it measures the bed\'s beat grid and cuts the footage on it at a pacing preset (steady, build, stutter, drop-hit), down to 0.05 s cuts. Renders a 1080×1920 master and registers the delivery copy',
+      "beat-cut montage — wire clips and stills (or Elements) into its `media-in` pool and ONE music bed into `audio-in`; it measures the bed's beat grid and cuts the footage on it at a pacing preset (steady, build, stutter, drop-hit), down to 0.05 s cuts. Renders a 1080×1920 master and registers the delivery copy",
     runnable: true,
     producesMedia: true,
     signatureFields: FAST_CUT_SIGNATURE_FIELDS,
@@ -276,7 +277,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'video',
     provider: 'continuum',
     purpose:
-      'the cut as an editable JSON sequence in `data.sequence`: an ordered list of shots, each `{id, durationSec, prompt}` (generate it) or `{id, durationSec, assetId, inSec?}` (cut it from a Library clip). `shots` fans every wired generator out once per generated shot, at the shortest length its model renders that covers the shot; `direction` wires into a `sequence` node, which makes the cut',
+      'the cut as an editable JSON sequence in `data.sequence`: an ordered list of shots, each `{id, durationSec, prompt}` (generate it) or `{id, durationSec, assetId, inSec?}` (cut it from a Library clip). `shots` fans every wired generator out once per generated shot, at the shortest length its model renders that covers the shot; `direction` wires into a `sequence` node, which makes the cut. A shot may come in with `transition: {type: crossDissolve|fade|dipWhite, durationSec}` (crossDissolve overlaps the shot before; fade/dipWhite dip through black/white)',
     // Settles at once, like a batch: its outputs are its own data.
     runnable: true,
     producesMedia: false,
@@ -287,7 +288,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'video',
     provider: 'continuum',
     purpose:
-      'makes the cut a `direction` describes: wire the direction into `direction-in` and the generators that fanned over its `shots` into `clips-in` (nothing, when every shot is a Library clip). Trims each shot to [inSec, inSec + durationSec] on a 30 fps grid, splices them in direction order and files one MP4 in the Library',
+      'makes the cut a `direction` describes: wire the direction into `direction-in` and the generators that fanned over its `shots` into `clips-in` (nothing, when every shot is a Library clip). Trims each shot to [inSec, inSec + durationSec] on a 30 fps grid, splices them in direction order and files one MP4 in the Library. ONE music bed may go into `audio-in` (data.musicGainDb, default -12; data.clipAudio keep|mute)',
     runnable: true,
     producesMedia: true,
   },
@@ -443,7 +444,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'action',
     provider: 'continuum',
     purpose:
-      'a published pipeline pinned to one revision, shown collapsed. Its handles are the revision\'s declared ports (`in:<port>` / `out:<port>`); a run executes the whole pinned pipeline on the server and files each output port\'s result. Placed from the Templates section with its pin; never created empty',
+      "a published pipeline pinned to one revision, shown collapsed. Its handles are the revision's declared ports (`in:<port>` / `out:<port>`); a run executes the whole pinned pipeline on the server and files each output port's result. Placed from the Templates section with its pin; never created empty",
     runnable: true,
     // The pipeline's own generators register what they make; the box files those refs.
     producesMedia: false,

@@ -1685,7 +1685,7 @@ describe('direction and sequence (plan 079)', () => {
   it('handles: direction emits shots + direction, sequence takes direction-in + clips-in', () => {
     expect(getAllowedSourceHandles(direction)).toEqual(['shots', 'direction']);
     expect(getAllowedTargetHandles(direction)).toEqual([]);
-    expect(getAllowedTargetHandles(sequence)).toEqual(['direction-in', 'clips-in']);
+    expect(getAllowedTargetHandles(sequence)).toEqual(['direction-in', 'clips-in', 'audio-in']);
     expect(getAllowedSourceHandles(sequence)).toEqual(['video']);
   });
 
@@ -1713,11 +1713,29 @@ describe('direction and sequence (plan 079)', () => {
     expect(check('gen', 'video', 'seq', 'clips-in').valid).toBe(true);
   });
 
+  it('a sequence refuses sound settings it cannot use, keeping the rest', () => {
+    const coerced = coerceNodeConfig('sequence', { musicGainDb: 20, clipAudio: 'mute' });
+    expect(coerced.data).toEqual({ clipAudio: 'mute' });
+    expect(coerced.changes[0]).toContain('musicGainDb 20 refused');
+  });
+
+  it('a sequence takes one audio node as its music bed', () => {
+    const bed = { id: 'bed', type: 'audio', position: { x: 0, y: 0 }, data: {} };
+    const result = validateConnection(
+      { source: 'bed', sourceHandle: 'audio', target: 'seq', targetHandle: 'audio-in' },
+      [],
+      [bed, sequence] as never,
+    );
+    expect(result.valid).toBe(true);
+    expect(check('gen', 'video', 'seq', 'audio-in').valid).toBe(false);
+  });
+
   it('port metadata: direction data type, direction-in required', () => {
     const inputs = getStudioPortMetadata(sequence, 'input');
     expect(inputs.map((port) => [port.id, port.dataType, port.required, port.maxConnections])).toEqual([
       ['direction-in', 'direction', true, 1],
       ['clips-in', 'video', false, 60],
+      ['audio-in', 'audio', false, 1],
     ]);
     const outputs = getStudioPortMetadata(direction, 'output');
     expect(outputs.map((port) => [port.id, port.dataType])).toEqual([

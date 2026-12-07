@@ -8,6 +8,7 @@ import {
   directionTotalSec,
   generatedShots,
   parseDirectionSequence,
+  sequenceSoundSettingsSchema,
 } from './direction';
 
 const ASSET = '11111111-1111-4111-8111-111111111111';
@@ -121,5 +122,43 @@ describe('directionShotRenderSeconds', () => {
     expect(directionShotRenderSeconds(6, [4, 6, 8])).toBe(6);
     expect(directionShotRenderSeconds(9, [4, 6, 8])).toBeUndefined();
     expect(directionShotRenderSeconds(9, [4, 6, 8, 15, 30])).toBe(15);
+  });
+});
+
+describe('direction transitions', () => {
+  const shot = (id: string, durationSec: number, transition?: unknown) => ({
+    id,
+    durationSec,
+    prompt: id,
+    ...(transition ? { transition } : {}),
+  });
+
+  test('a crossDissolve overlaps the shot before it; a dip keeps the running time', () => {
+    const sequence = [
+      shot('a', 2, { type: 'fade', durationSec: 0.5 }),
+      shot('b', 2, { type: 'crossDissolve', durationSec: 0.5 }),
+      shot('c', 2, { type: 'dipWhite', durationSec: 1 }),
+    ];
+    expect(directionSequenceSchema.safeParse(sequence).success).toBe(true);
+    expect(directionTotalSec(directionSequenceSchema.parse(sequence))).toBeCloseTo(5.5, 5);
+  });
+
+  test('the first shot cannot dissolve, and no transition runs past half a shot it joins', () => {
+    expect(issuePaths([shot('a', 2, { type: 'crossDissolve', durationSec: 0.5 })])).toEqual([
+      [0, 'transition'],
+    ]);
+    const parsed = parseDirectionSequence([
+      shot('a', 0.5),
+      shot('b', 4, { type: 'crossDissolve', durationSec: 1 }),
+    ]);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.problems[0]).toContain('half of shot "a"');
+  });
+});
+
+describe('sequenceSoundSettingsSchema', () => {
+  test("defaults a bed to -12 dB over the shots' own sound", () => {
+    expect(sequenceSoundSettingsSchema.parse({})).toEqual({ musicGainDb: -12, clipAudio: 'keep' });
+    expect(sequenceSoundSettingsSchema.safeParse({ clipAudio: 'duck' }).success).toBe(false);
   });
 });

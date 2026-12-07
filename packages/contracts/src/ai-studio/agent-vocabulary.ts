@@ -103,7 +103,7 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   'designRef.mode': designRefModeSchema.options.join('|'),
   'export.format': `${IMAGE_EXPORT_FORMATS.join('|')} for a still, ${VIDEO_EXPORT_FORMATS.join('|')} for a clip — ids are case-exact`,
   'element.elementId': ELEMENT_NODE_ELEMENT_ID_HINT,
-  'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s)`,
+  'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s). Optional per shot: transition {type: crossDissolve|fade|dipWhite, durationSec ≤ half of each shot it joins} INTO it; crossDissolve overlaps and shortens the cut`,
   'sequence.sequenceDurationSec': 'READ-ONLY — the length the last run cut',
 };
 

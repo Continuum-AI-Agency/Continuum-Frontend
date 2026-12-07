@@ -19,6 +19,20 @@ export const DIRECTION_MAX_SHOTS = 60;
 export const DIRECTION_MAX_TOTAL_SEC = 180;
 export const DIRECTION_MIN_SHOT_SEC = 0.25;
 export const DIRECTION_MAX_SHOT_SEC = 30;
+export const DIRECTION_MAX_TRANSITION_SEC = 2;
+
+/**
+ * How a shot comes in from the one before it (absent = a hard cut), named as the Video Editor's
+ * clip transitions are (`CLIP_TRANSITION_TYPES`).
+ * - `crossDissolve`: the shot starts `durationSec` before the previous one ends and the two
+ *   dissolve, picture and sound; the cut runs that much shorter. Not on the first shot.
+ * - `fade` / `dipWhite`: a dip through black / white that keeps the running time: the previous
+ *   shot fades out over the first half, this one fades in over the second. On the first shot, it
+ *   opens from black / white over the whole length.
+ * Any runs at most half of each shot it joins, so transitions never meet.
+ */
+export const DIRECTION_TRANSITION_TYPES = ['fade', 'dipWhite', 'crossDissolve'] as const;
+export type DirectionTransitionType = (typeof DIRECTION_TRANSITION_TYPES)[number];
 
 /** The node's data key that holds the sequence. */
 export const DIRECTION_SEQUENCE_KEY = 'sequence' as const;
@@ -36,6 +50,16 @@ const shotFieldsSchema = z
     /** Trim start inside that clip (assetId only). */
     inSec: z.number().min(0).optional(),
     label: z.string().max(80).optional(),
+    transition: z
+      .object({
+        type: z.enum(DIRECTION_TRANSITION_TYPES),
+        durationSec: z
+          .number()
+          .min(1 / DIRECTION_OUTPUT_FPS)
+          .max(DIRECTION_MAX_TRANSITION_SEC),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -86,6 +110,30 @@ export const directionSequenceSchema = z
           message: `id "${shot.id}" is already shot #${first + 1}; every shot needs its own id`,
         });
     });
+    shots.forEach((shot, index) => {
+      const transition = shot.transition;
+      if (!transition) return;
+      if (index === 0 && transition.type === 'crossDissolve') {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'transition'],
+          message: 'the first shot has nothing to dissolve from; use fade to open from black',
+        });
+        return;
+      }
+      const joined = index === 0 ? [shot] : [shots[index - 1], shot];
+      const tooLong = joined.find(
+        (neighbour) =>
+          2 * directionFrames(transition.durationSec) > directionFrames(neighbour.durationSec),
+      );
+      if (tooLong) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'transition'],
+          message: `a ${transition.durationSec} s ${transition.type} runs longer than half of shot "${tooLong.id}" (${tooLong.durationSec} s)`,
+        });
+      }
+    });
     const total = directionTotalSec(shots);
     if (total > DIRECTION_MAX_TOTAL_SEC) {
       ctx.addIssue({
@@ -97,12 +145,24 @@ export const directionSequenceSchema = z
   });
 export type DirectionSequence = z.infer<typeof directionSequenceSchema>;
 
-/** Σ snapped frames / 30: the length the cut comes out at. */
-export const directionTotalSec = (
-  sequence: readonly Pick<DirectionShot, 'durationSec'>[],
+/** Frames shot `index` overlaps the one before it: a crossDissolve's length, else 0. */
+export const directionOverlapFrames = (
+  shot: Pick<DirectionShot, 'transition'>,
+  index: number,
 ): number =>
-  sequence.reduce((frames, shot) => frames + directionFrames(shot.durationSec), 0) /
-  DIRECTION_OUTPUT_FPS;
+  index > 0 && shot.transition?.type === 'crossDissolve'
+    ? directionFrames(shot.transition.durationSec)
+    : 0;
+
+/** (Σ snapped frames − crossDissolve overlaps) / 30: the length the cut comes out at. */
+export const directionTotalSec = (
+  sequence: readonly Pick<DirectionShot, 'durationSec' | 'transition'>[],
+): number =>
+  sequence.reduce(
+    (frames, shot, index) =>
+      frames + directionFrames(shot.durationSec) - directionOverlapFrames(shot, index),
+    0,
+  ) / DIRECTION_OUTPUT_FPS;
 
 /** The shots with a prompt, in order — what a generator wired to `shots` fans out over. */
 export const generatedShots = (sequence: readonly DirectionShot[]): DirectionShot[] =>
@@ -178,6 +238,8 @@ export const sequenceRunDataSchema = z.object({
   resolvedShots: z.array(sequenceResolvedShotSchema),
   /** The filed MP4's measured length. */
   sequenceDurationSec: z.number().positive(),
+  /** The music bed mixed under the cut, when one is wired into `audio-in`. */
+  musicAssetId: z.string().nullable().optional(),
 });
 export type SequenceRunData = z.infer<typeof sequenceRunDataSchema>;
 
@@ -188,3 +250,19 @@ export const DIRECTION_OUTPUT_HANDLE = 'direction' as const;
 export const SEQUENCE_DIRECTION_INPUT_HANDLE = 'direction-in' as const;
 export const SEQUENCE_CLIPS_INPUT_HANDLE = 'clips-in' as const;
 export const SEQUENCE_VIDEO_OUTPUT_HANDLE = 'video' as const;
+/** One music bed under the whole cut: an audio node. */
+export const SEQUENCE_AUDIO_INPUT_HANDLE = 'audio-in' as const;
+
+export const SEQUENCE_CLIP_AUDIO_MODES = ['keep', 'mute'] as const;
+
+/**
+ * How a `sequence` node mixes its sound (its own `data` keys). The bed runs from its start under
+ * the whole cut, stops where the cut does with a short fade, and is silent past its own end.
+ */
+export const sequenceSoundSettingsSchema = z.object({
+  /** The bed's level under the cut in dB; 0 plays it as filed. */
+  musicGainDb: z.number().min(-40).max(6).default(-12),
+  /** `keep` plays each shot's own sound under the bed; `mute` drops it. */
+  clipAudio: z.enum(SEQUENCE_CLIP_AUDIO_MODES).default('keep'),
+});
+export type SequenceSoundSettings = z.infer<typeof sequenceSoundSettingsSchema>;

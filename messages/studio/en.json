@@ -2681,5 +2681,10 @@
   "sequenceNodeTitle": "Sequence",
   "sequenceNoDirection": "Connect a Direction to set the cut.",
   "sequenceShotGenerated": "Generated on run",
-  "sequenceShotPending": "Not cut yet"
+  "sequenceShotPending": "Not cut yet",
+  "directionTransition": "{type, select, crossDissolve {Cross dissolve} fade {Fade through black} dipWhite {Dip to white} other {Transition}} {seconds}",
+  "sequenceShotTransition": "{type, select, crossDissolve {dissolve} fade {fade} dipWhite {dip to white} other {transition}} {seconds}",
+  "sequenceMusicGain": "Music bed level",
+  "sequenceMusicGainDb": "{db} dB",
+  "sequenceMuteClipAudio": "Mute shot sound"
 }
