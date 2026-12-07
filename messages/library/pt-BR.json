@@ -1196,5 +1196,8 @@
   "brandIdentityTagFailed": "Não foi possível atualizar a etiqueta. Tente novamente.",
   "brandReferencesFilter": "Referências da marca",
   "libraryErrorTitle": "A Biblioteca não carregou",
-  "libraryErrorBody": "Algo deu errado ao carregar sua mídia. Seus arquivos estão seguros. Tente novamente."
+  "libraryErrorBody": "Algo deu errado ao carregar sua mídia. Seus arquivos estão seguros. Tente novamente.",
+  "review_here_5d2e9b71": "Revisar",
+  "review_here_hint_4b7d0f13": "Comente, compare versões, aprove, compartilhe ou baixe sem sair do Forge",
+  "review_unavailable_9c41e2a7": "Não foi possível abrir esta saída pela Biblioteca. Tente Abrir na Biblioteca."
 }

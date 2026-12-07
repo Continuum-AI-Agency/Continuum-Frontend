@@ -23,7 +23,12 @@ import { type CheckTick, checkSummary, TickBar } from '@/components/forge/CheckT
 import { DataGrid, STICKY_LEFT, selectColumn } from '@/components/forge/DataGrid';
 import { DeliveryChain, deliverySearchText } from '@/components/forge/DeliveryChain';
 import { fileForFormat, type PreviewFormat, playableFirst } from '@/components/forge/FormatPreview';
-import { ReviewStatusPill, reviewSummary, useLibraryState } from '@/components/forge/libraryState';
+import {
+  ReviewInForge,
+  ReviewStatusPill,
+  reviewSummary,
+  useLibraryState,
+} from '@/components/forge/libraryState';
 import {
   filesSummary,
   formatsNamedByJob,
@@ -617,23 +622,27 @@ export function RenderJobsGrid({
         header: translateUi('review_aff0766a'),
         enableSorting: false,
         cell: ({ row: { original: batch } }) => {
-          const summary = reviewSummary(
-            batch.jobs.flatMap((job) =>
-              job.outputs.flatMap((output) => {
-                const state = output.assetId ? libraryState.get(output.assetId) : undefined;
-                return state ? [state] : [];
-              }),
-            ),
+          const states = batch.jobs.flatMap((job) =>
+            job.outputs.flatMap((output) => {
+              const state = output.assetId ? libraryState.get(output.assetId) : undefined;
+              return state ? [state] : [];
+            }),
           );
-          return summary ? (
-            <ReviewStatusPill status={summary.status} label={summary.label} />
+          const summary = reviewSummary(states);
+          // Opens the output that most needs someone: the one whose status tones the pill.
+          const target =
+            states.find((state) => state.reviewStatus === summary?.status) ?? states[0];
+          return summary && target ? (
+            <ReviewInForge brandId={brandId} assetId={target.assetId}>
+              <ReviewStatusPill status={summary.status} label={summary.label} />
+            </ReviewInForge>
           ) : (
             <span className="text-muted-foreground">—</span>
           );
         },
       },
     ],
-    [sets, formats, libraryState, currentUiLocale, translateUi],
+    [sets, formats, libraryState, currentUiLocale, translateUi, brandId],
   );
   const batchTable = useReactTable({
     data: batches,

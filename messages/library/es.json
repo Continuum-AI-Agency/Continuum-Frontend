@@ -1196,5 +1196,8 @@
   "brandIdentityTagFailed": "No se pudo actualizar la etiqueta. Inténtalo de nuevo.",
   "brandReferencesFilter": "Referencias de marca",
   "libraryErrorTitle": "La Biblioteca no cargó",
-  "libraryErrorBody": "Algo salió mal al cargar tu contenido. Tus archivos están a salvo. Inténtalo de nuevo."
+  "libraryErrorBody": "Algo salió mal al cargar tu contenido. Tus archivos están a salvo. Inténtalo de nuevo.",
+  "review_here_5d2e9b71": "Revisar",
+  "review_here_hint_4b7d0f13": "Comenta, compara versiones, aprueba, comparte o descarga sin salir de Forge",
+  "review_unavailable_9c41e2a7": "No se pudo abrir esta salida desde la Biblioteca. Prueba con Abrir en la Biblioteca."
 }

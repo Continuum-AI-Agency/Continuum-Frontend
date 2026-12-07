@@ -1196,5 +1196,8 @@
   "brandIdentityTagFailed": "Couldn't update the tag. Please try again.",
   "brandReferencesFilter": "Brand references",
   "libraryErrorTitle": "The Library didn't load",
-  "libraryErrorBody": "Something went wrong loading your media. Your files are safe. Try again."
+  "libraryErrorBody": "Something went wrong loading your media. Your files are safe. Try again.",
+  "review_here_5d2e9b71": "Review",
+  "review_here_hint_4b7d0f13": "Comment, compare versions, approve, share or download without leaving the Forge",
+  "review_unavailable_9c41e2a7": "This output could not be opened from the Library. Try Open in Library."
 }
