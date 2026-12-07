@@ -173,5 +173,11 @@ export function describeNotification(
         href: '/settings?section=billing',
       };
     }
+    case 'watchman_alert':
+      return {
+        title: message ?? t('notificationAsset'),
+        detail: payloadString(notification, 'detail'),
+        href: payloadString(notification, 'href') ?? '/dashboard',
+      };
   }
 }

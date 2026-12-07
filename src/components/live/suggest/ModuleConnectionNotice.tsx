@@ -1,0 +1,66 @@
+'use client';
+
+// F34 — on a module whose source is not connected, the reason and the way back, where the figure
+// would be. Reads the same health answer as the lights (one request, shared by the query cache).
+
+import { Plug } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
+import { cn } from '@/lib/utils';
+import { useConnectionHealth } from './api';
+import { INTEGRATIONS_HREF } from './ConnectionLights';
+import { useSuggestCopy, useSuggestLocale } from './copy';
+
+export type ModuleConnectionNoticeProps = {
+  brandId: string;
+  /** The module the notice would sit on; only its id is read. */
+  module: { id: string };
+  onReconnect?: (platform: string) => void;
+  className?: string;
+};
+
+export function ModuleConnectionNotice({
+  brandId,
+  module,
+  onReconnect,
+  className,
+}: ModuleConnectionNoticeProps) {
+  const copy = useSuggestCopy();
+  const locale = useSuggestLocale();
+  const health = useConnectionHealth(brandId);
+  const affected = health.data?.affectedModules.find((entry) => entry.moduleId === module.id);
+  if (!health.data || !affected) return null;
+  const light = health.data.lights.find((entry) => entry.platform === affected.platform);
+  const platform = light?.label[locale] ?? affected.platform;
+  const expired = affected.status === 'token_expired';
+
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-xs',
+        className,
+      )}
+      role="status"
+      data-testid="module-connection-notice"
+      data-platform={affected.platform}
+      data-status={affected.status}
+    >
+      <Plug className="size-3.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <span className="min-w-0 flex-1 text-foreground/90">
+        {expired ? copy.noticeExpired(platform) : copy.noticeDisconnected(platform)}
+      </span>
+      {onReconnect ? (
+        <Button size="sm" variant="outline" onClick={() => onReconnect(affected.platform)}>
+          {expired ? copy.reconnect : copy.connect}
+        </Button>
+      ) : (
+        <Link
+          href={INTEGRATIONS_HREF}
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+        >
+          {expired ? copy.reconnect : copy.connect}
+        </Link>
+      )}
+    </div>
+  );
+}

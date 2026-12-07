@@ -34,6 +34,7 @@ const KIND_ICONS = {
   review_reminder: AlarmClockIcon,
   review_escalation: SirenIcon,
   prepayment_claimed: BadgeCheckIcon,
+  watchman_alert: SirenIcon,
 } satisfies Record<AppNotification['kind'], typeof EyeIcon>;
 
 export type NotificationsPanelProps = {
