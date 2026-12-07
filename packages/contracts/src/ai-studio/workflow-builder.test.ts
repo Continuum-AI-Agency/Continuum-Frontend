@@ -10,6 +10,8 @@ import {
   resolveConnection,
   unrenderableEdges,
   validateWorkflowGraph,
+  type WorkflowEdge,
+  type WorkflowNode,
   workflowEditOpSchema,
 } from './workflow-builder';
 
@@ -1443,5 +1445,42 @@ describe('direction write-time refusals (plan 079)', () => {
       { op: 'mark_port', id: 'dir', direction: 'input', port_id: 'cut', label: 'Cut', kind: 'text' },
     ]);
     expect(wrong.errors[0]).toContain('carries direction, not text');
+  });
+});
+
+describe('autoLayout rows', () => {
+  const node = (id: string, height: number): WorkflowNode => ({
+    id,
+    type: 'string',
+    position: { x: 0, y: 0 },
+    data: {},
+    style: { width: 300, height },
+    width: 300,
+    height,
+  });
+  const wire = (source: string, target: string): WorkflowEdge => ({
+    id: `${source}-${target}`,
+    source,
+    target,
+  });
+
+  it('sits a node level with the middle of what feeds it, not at the top of its column', () => {
+    const laid = autoLayout(
+      [node('brief', 100), node('ref', 100), node('element', 100), node('shot', 100)],
+      [wire('ref', 'shot'), wire('element', 'shot')],
+    );
+    const y = Object.fromEntries(laid.map((n) => [n.id, n.position.y]));
+    const middle = (id: string) => y[id] + 50;
+    expect(middle('shot')).toBe((middle('ref') + middle('element')) / 2);
+  });
+
+  it('orders a column by what feeds it and never overlaps two nodes', () => {
+    const laid = autoLayout(
+      [node('a', 100), node('b', 100), node('fromB', 100), node('fromA', 100)],
+      [wire('a', 'fromA'), wire('b', 'fromB')],
+    );
+    const y = Object.fromEntries(laid.map((n) => [n.id, n.position.y]));
+    expect(y.fromA).toBeLessThan(y.fromB);
+    expect(y.fromB - y.fromA).toBeGreaterThanOrEqual(100);
   });
 });

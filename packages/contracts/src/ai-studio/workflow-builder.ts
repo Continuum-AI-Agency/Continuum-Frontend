@@ -300,14 +300,35 @@ export function autoLayout(nodes: WorkflowNode[], edges: WorkflowEdge[]): Workfl
     x += (widest || DEFAULT_NODE_WIDTH) + LAYOUT_GUTTER;
   }
 
-  // Row y-offsets: stack each node below the cumulative height of the ones above
-  // it in the same column, plus a gutter.
+  // Rows. The first column stacks top to bottom. Every later column is ordered by, and
+  // sits level with, the middle of the nodes wired into it, so a node lands beside what
+  // feeds it instead of at the top of its column with every wire climbing up to it.
   const positionById = new Map<string, { x: number; y: number }>();
-  for (const [depth, column] of byLayer) {
-    let y = 0;
-    for (const node of column) {
-      positionById.set(node.id, { x: columnX.get(depth) ?? 0, y });
-      y += nodeBoxHeight(node) + LAYOUT_GUTTER;
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const middleOf = (id: string): number | undefined => {
+    const at = positionById.get(id);
+    const node = byId.get(id);
+    return at && node ? at.y + nodeBoxHeight(node) / 2 : undefined;
+  };
+  for (let depth = 0; depth <= maxDepth; depth += 1) {
+    const wanted = (byLayer.get(depth) ?? []).map((node, order) => {
+      const upstream = edges
+        .filter((edge) => edge.target === node.id)
+        .map((edge) => middleOf(edge.source))
+        .filter((middle): middle is number => middle !== undefined);
+      const y =
+        upstream.length > 0
+          ? upstream.reduce((sum, middle) => sum + middle, 0) / upstream.length -
+            nodeBoxHeight(node) / 2
+          : Number.NEGATIVE_INFINITY;
+      return { node, y, order };
+    });
+    wanted.sort((a, b) => a.y - b.y || a.order - b.order);
+    let floor = 0;
+    for (const { node, y } of wanted) {
+      const top = Math.max(floor, y);
+      positionById.set(node.id, { x: columnX.get(depth) ?? 0, y: top });
+      floor = top + nodeBoxHeight(node) + LAYOUT_GUTTER;
     }
   }
 
