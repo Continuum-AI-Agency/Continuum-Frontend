@@ -36,7 +36,7 @@ import {
   waitFor,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { registerToastSink } from '@/components/ui/toast-imperative';
-import { LibraryStateLine, ReviewInForge } from './libraryState';
+import { LibraryStateLine, NotesOwed, ReviewInForge } from './libraryState';
 
 function render(client: QueryClient) {
   return testingRender(
@@ -107,6 +107,24 @@ describe('ReviewInForge', () => {
     await waitFor(() => expect(screen.getByTestId('asset-detail')).toBeTruthy());
     fireEvent.click(screen.getByTestId('asset-detail'));
     expect(rowClicks).toEqual([]);
+  });
+
+  test('notes owed read "open (client)", and fall back to the raw count for an older Backend', async () => {
+    const state = {
+      assetId: ASSET,
+      reviewStatus: 'in_review' as const,
+      versionNumber: 1,
+      versionCount: 1,
+      commentCount: 5,
+    };
+    const { rerender } = testingRender(
+      <NotesOwed state={{ ...state, openCommentCount: 3, clientOpenCount: 1 }} />,
+    );
+    expect(screen.getByText('3 open')).toBeTruthy();
+    expect(screen.getByText('(1 client)')).toBeTruthy();
+    rerender(<NotesOwed state={state} />);
+    expect(screen.queryByText(/open/)).toBeNull();
+    expect(screen.getByTitle('Comments in the Library').textContent).toContain('5');
   });
 
   test('an asset the Library cannot return says so and opens nothing', async () => {

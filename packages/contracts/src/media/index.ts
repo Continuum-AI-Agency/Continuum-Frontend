@@ -11,6 +11,7 @@ export * from './blend-scene';
 export * from './brand-logo';
 export * from './canvas-filing';
 export * from './client-render';
+export * from './client-turn';
 export * from './clip';
 export * from './collection-nesting';
 export * from './collections';

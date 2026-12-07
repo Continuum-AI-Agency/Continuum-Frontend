@@ -105,6 +105,37 @@ export function CommentCount({ count }: { count: number }) {
   );
 }
 
+/**
+ * Notes owed: unresolved threads, and how many of them a client wrote through a share link. The raw
+ * count when the Backend predates the open counts.
+ */
+export function NotesOwed({
+  state,
+}: {
+  state: Pick<ForgeOutputLibraryState, 'commentCount' | 'openCommentCount' | 'clientOpenCount'>;
+}) {
+  const translateUi = useUiTranslations('library');
+  if (state.openCommentCount === undefined) return <CommentCount count={state.commentCount} />;
+  const client = state.clientOpenCount ?? 0;
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 tabular-nums',
+        state.openCommentCount ? 'text-foreground' : 'text-muted-foreground',
+      )}
+      title={translateUi('notes_owed_hint_5a0e9c44', { value0: String(state.commentCount) })}
+    >
+      <MessageSquare className="size-3" aria-hidden />
+      {translateUi('notes_owed_open_7c1e4a20', { count: state.openCommentCount })}
+      {client ? (
+        <span className="font-medium">
+          ({translateUi('notes_owed_client_3b8d2f61', { count: client })})
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function OpenInLibrary({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('library');
 
@@ -231,7 +262,7 @@ export function LibraryStateLine({
       {state ? (
         <>
           <ReviewStatusPill status={state.reviewStatus} />
-          <CommentCount count={state.commentCount} />
+          <NotesOwed state={state} />
           {state.versionCount > 1 ? (
             <span
               className="font-mono tabular-nums text-muted-foreground"

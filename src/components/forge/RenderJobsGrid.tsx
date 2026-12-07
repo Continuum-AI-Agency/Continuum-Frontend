@@ -24,6 +24,7 @@ import { DataGrid, STICKY_LEFT, selectColumn } from '@/components/forge/DataGrid
 import { DeliveryChain, deliverySearchText } from '@/components/forge/DeliveryChain';
 import { fileForFormat, type PreviewFormat, playableFirst } from '@/components/forge/FormatPreview';
 import {
+  NotesOwed,
   ReviewInForge,
   ReviewStatusPill,
   reviewSummary,
@@ -632,10 +633,22 @@ export function RenderJobsGrid({
           // Opens the output that most needs someone: the one whose status tones the pill.
           const target =
             states.find((state) => state.reviewStatus === summary?.status) ?? states[0];
+          const sum = (pick: (state: (typeof states)[number]) => number | undefined) =>
+            states.some((state) => pick(state) === undefined)
+              ? undefined
+              : states.reduce((total, state) => total + (pick(state) ?? 0), 0);
+          const owed = {
+            commentCount: sum((state) => state.commentCount) ?? 0,
+            openCommentCount: sum((state) => state.openCommentCount),
+            clientOpenCount: sum((state) => state.clientOpenCount),
+          };
           return summary && target ? (
-            <ReviewInForge brandId={brandId} assetId={target.assetId}>
-              <ReviewStatusPill status={summary.status} label={summary.label} />
-            </ReviewInForge>
+            <span className="flex items-center gap-2 text-xs">
+              <ReviewInForge brandId={brandId} assetId={target.assetId}>
+                <ReviewStatusPill status={summary.status} label={summary.label} />
+              </ReviewInForge>
+              {owed.openCommentCount ? <NotesOwed state={owed} /> : null}
+            </span>
           ) : (
             <span className="text-muted-foreground">—</span>
           );
