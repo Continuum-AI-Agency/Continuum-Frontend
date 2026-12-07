@@ -279,7 +279,20 @@ export function MoreLine({ count, className }: { count: number; className?: stri
   );
 }
 
-/** A quiet line under the body: the window, the ordering, the attribution. */
+/**
+ * What a read is over (its window, ranking, dimension or basis; see ./readContext). Never a visible
+ * caption line on a card: the frame shows it in the title's tooltip, and here it stays for screen
+ * readers.
+ */
+export function ReadContext({ children }: { children: ReactNode }) {
+  return (
+    <p className="sr-only" data-archetype-context="">
+      {children}
+    </p>
+  );
+}
+
+/** A quiet line under the body: the attribution, a legend's key. */
 export function Caption({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn('text-muted-foreground text-xs leading-snug', className)}>{children}</p>;
 }

@@ -143,7 +143,12 @@ function Cell({ cell, column }: { cell: LiveTableCell | undefined; column: LiveT
     case 'entity':
       return cell.entity ? <EntityLabel entity={cell.entity} /> : null;
     default:
-      return cell.text ? <span className="line-clamp-2">{cell.text}</span> : null;
+      // Prose cells (a decision's "why") hold one line; the whole sentence is the tooltip.
+      return cell.text ? (
+        <span className="line-clamp-1" data-table-text="" title={cell.text}>
+          {cell.text}
+        </span>
+      ) : null;
   }
 }
 

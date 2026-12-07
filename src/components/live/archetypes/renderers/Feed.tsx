@@ -62,13 +62,18 @@ export function FeedView({ module, data, size }: ArchetypeViewProps<'feed'>) {
                   <FeedTime at={item.at} />
                 </div>
                 {item.body && size !== 'S' ? (
-                  <p className="line-clamp-2 text-muted-foreground text-xs leading-snug">
+                  <p
+                    className="line-clamp-1 text-muted-foreground text-xs leading-snug"
+                    data-feed-body=""
+                    title={item.body}
+                  >
                     {item.body}
                   </p>
                 ) : null}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   {item.actor ? <span className="text-muted-foreground">{item.actor}</span> : null}
-                  {item.entity && size !== 'S' && item.entity.name !== item.title ? (
+                  {/* The entity's tag only when the title does not already name it. */}
+                  {item.entity && size !== 'S' && !item.title.includes(item.entity.name) ? (
                     <EntityLabel className="text-xs" entity={item.entity} />
                   ) : null}
                   {item.figure ? (

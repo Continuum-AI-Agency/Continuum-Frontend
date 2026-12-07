@@ -17,6 +17,7 @@
 // V3.1: the chat is the demo's drawer beside the canvas (the shell owns whether it is open and
 // toggles it from the header's "Chat"): the conversation on top, the composer at the bottom. Any
 // question handed in opens it. With nothing said yet it shows `emptyState` (the shell's brief).
+// "Empezar de cero" starts a new session id and asks the shell to clear the canvas too.
 
 import {
   describeLiveSelection,
@@ -24,7 +25,7 @@ import {
   type LiveRouteResponse,
   type LiveSelection,
 } from '@continuum/contracts';
-import { ArrowUpRight, Plus, Send, Sparkles, Sprout, X } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -79,6 +80,11 @@ export type LiveChatProps = {
   onOpenChange?: (open: boolean) => void;
   /** Drawn while nothing has been said yet (the shell's "since your last visit" and questions). */
   emptyState?: ReactNode;
+  /**
+   * "Empezar de cero" clears the conversation here; the shell clears the canvas being viewed
+   * (its unpinned, unlocked modules) through this.
+   */
+  onStartFresh?: () => void;
   className?: string;
 };
 
@@ -267,6 +273,7 @@ export function LiveChat({
   open = true,
   onOpenChange,
   emptyState,
+  onStartFresh,
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
@@ -447,11 +454,12 @@ export function LiveChat({
     [dispatchTo],
   );
 
-  const newSession = useCallback(() => {
+  const startFresh = useCallback(() => {
     organic.detach();
     setLines([]);
     setSessionId(newId());
-  }, [organic]);
+    onStartFresh?.();
+  }, [organic, onStartFresh]);
 
   useLiveChatEvents(brandId, {
     // F05: narrow the pointed-at part first (a failed scope still asks, with the selection alone).
@@ -546,11 +554,12 @@ export function LiveChat({
             variant="ghost"
             size="sm"
             className="h-7 gap-1 px-2 text-xs"
-            onClick={newSession}
+            onClick={startFresh}
+            title={copy.startFreshHint}
             data-testid="live-chat-new"
           >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {copy.newSession}
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            {copy.startFresh}
           </Button>
           <Button
             variant="ghost"

@@ -3,7 +3,8 @@
 // The three envelope states that carry no payload, plus the one the Frontend adds when a ready
 // payload does not match its archetype's schema. Each says, honestly, why there is nothing drawn:
 //   pending      — the demo's skeleton (V3.1): shimmer lines shaped like the archetype it becomes,
-//                  so nothing moves when it lands; the frame around it adds the spinner and the tool
+//                  so nothing moves when it lands, and one friendly line (never a tool id); the
+//                  frame around it adds the spinner
 //   missing      — the read ran and the brand lacks something; the fix says how to get it
 //   unavailable  — the read could not run; the reason says why
 //   invalid      — a ready payload this view cannot draw (a seam bug, never hidden)
@@ -89,6 +90,19 @@ function PendingShape({ archetype, size }: { archetype: LiveArchetype; size: Arc
   );
 }
 
+/** A tool or route id ("get_top_adsets", "analytics_query · top_ads", "/api/home/reads/x"). */
+const TOOL_ID = /\b[a-z0-9]+_[a-z0-9_]+\b|^\/\S+$/;
+
+/**
+ * The skeleton's one friendly line: what the Backend said it is preparing, or "Reading…". Never a
+ * tool id — the person did not ask for get_top_adsets, they asked a question.
+ */
+export function readingLine(reason: string | undefined, fallback: string): string {
+  const said = reason?.trim();
+  if (!said || TOOL_ID.test(said) || MACHINE_REASON.test(said)) return fallback;
+  return said;
+}
+
 export function PendingState({
   archetype,
   size,
@@ -108,7 +122,9 @@ export function PendingState({
       role="status"
     >
       <PendingShape archetype={archetype} size={size} />
-      <p className="text-muted-foreground text-xs">{envelope.reason || copy.reading}</p>
+      <p className="truncate text-muted-foreground text-xs" data-pending-line="">
+        {readingLine(envelope.reason, copy.reading)}
+      </p>
     </div>
   );
 }

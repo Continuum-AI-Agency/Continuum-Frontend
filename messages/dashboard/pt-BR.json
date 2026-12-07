@@ -1181,12 +1181,10 @@
   "live_title": "Live",
   "live_subtitle": "O que seus agentes leem, na hora",
   "live_header_tools": "Ferramentas do Live",
-  "live_tab_now": "Agora",
   "live_tab_sessions": "Sessões",
   "live_canvases_heading": "Telas",
   "live_canvases_now": "Agora",
   "live_canvases_now_hint": "Muda a cada conversa",
-  "live_canvases_save_current": "Salvar a atual",
   "live_canvases_save_title": "Salvar esta tela",
   "live_canvases_save_body": "Guarda uma cópia dos módulos de Agora com um nome. Os agentes podem lê-la como contexto.",
   "live_canvases_name": "Nome",
@@ -1205,7 +1203,6 @@
   "live_canvases_empty": "Ainda não há telas salvas.",
   "live_canvases_all_modules": "Todos os módulos",
   "live_canvases_failed": "Não deu certo. Tente de novo.",
-  "live_canvases_viewing": "Vendo {name}",
   "live_canvases_back_to_now": "Voltar para Agora",
   "live_canvases_locked_note": "Bloqueada: o novo contexto não muda esta tela.",
   "live_now_empty_title": "Ainda não há nada na tela",
@@ -1286,6 +1283,7 @@
   "live_header_menu": "Mais ferramentas",
   "live_header_menu_tools": "Ferramentas",
   "live_header_menu_canvas": "Este canvas",
+  "live_header_menu_places": "Ir para",
   "live_remake_menu": "Refazer com um gesto",
   "live_canvas_label": "Canvas"
 }

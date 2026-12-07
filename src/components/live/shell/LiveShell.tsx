@@ -1,15 +1,20 @@
 'use client';
 
-// Live — the page that replaced Home at /dashboard. Holds what the person is looking at (tab,
+// Live — the page that replaced Home at /dashboard. Holds what the person is looking at (view,
 // canvas, open session, the chat's session and the question handed to it) and mounts the realtime
 // tail that keeps every Live query in step with the Backend. Server data lives in React Query
 // (src/lib/live/api.ts); the URL carries the view so a reload or a shared link lands on the same
 // place.
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
-// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos), the chat drawer
-// (320px, toggled by the header's "Chat") and the dotted canvas, whose modules are fitted to its
-// height. Below md everything stacks and the page scrolls.
+// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else), the
+// chat drawer (320px, toggled by the header's "Chat") and the dotted canvas, whose modules are
+// fitted to its height. Below md everything stacks and the page scrolls. Sessions is not a tab: the
+// header's "…" menu opens it in place of the canvas (`?tab=sessions` still lands there), with a
+// way back to Ahora on top of it.
+//
+// The chat drawer's "Empezar de cero" clears the conversation and the canvas being viewed
+// (useStartFresh: the unpinned, unlocked modules leave it, with Undo in the toast).
 //
 // One chat box (LiveChat, F01) answers for the whole page: a module's ask action, a suggested
 // question, a Recipe rewrite the Backend could not match and "point and ask" (F05) all land in it,
@@ -28,11 +33,12 @@ import type {
   LiveSessionRef,
   LiveSuggestedQuestion,
 } from '@continuum/contracts';
+import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
-import { LiveChat } from '@/components/live/composer';
+import { LiveChat, type LiveChatProps } from '@/components/live/composer';
 import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
 import {
   linkFromDrop,
@@ -43,6 +49,7 @@ import {
 } from '@/components/live/remake';
 import { AgencyOnly, ExplainLevelProvider, useExplainLevels } from '@/components/live/share';
 import { SinceLastVisit, SuggestedQuestions } from '@/components/live/suggest';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -51,7 +58,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToastContext } from '@/components/ui/ToastProvider';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
@@ -63,6 +69,7 @@ import { LIVE_CANVAS_DOTS, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider } from './LiveContext';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
+import { useStartFresh } from './useStartFresh';
 
 export type LiveShellProps = {
   brandId: string;
@@ -106,7 +113,13 @@ function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: str
   window.history.replaceState(window.history.state, '', url);
 }
 
-/** Entering the client view leaves Sessions (the client view has no Sessions tab). */
+/** The chat drawer's conversation, whose "Empezar de cero" also clears the canvas being viewed. */
+function ShellChat(props: Omit<LiveChatProps, 'onStartFresh'>) {
+  const startFresh = useStartFresh();
+  return <LiveChat {...props} onStartFresh={startFresh} />;
+}
+
+/** Entering the client view leaves Sessions (the client view has no Sessions). */
 function LeaveAgencyTabs({ onClientView }: { onClientView: () => void }) {
   const { clientView } = useExplainLevels();
   useEffect(() => {
@@ -255,6 +268,7 @@ export function LiveShell({
     setTab('now');
   }, []);
   const showNow = useCallback(() => setTab('now'), []);
+  const showSessions = useCallback(() => setTab('sessions'), []);
 
   const onCanvasDragOver = (event: DragEvent<HTMLElement>) => {
     if (!event.dataTransfer.types.some((type) => type === 'text/uri-list' || type === 'text/plain'))
@@ -289,12 +303,7 @@ export function LiveShell({
         <LiveSelectionProvider locale={locale}>
           <ExplainLevelProvider>
             <section className={LIVE_STAGE_FRAME} data-testid="live-page">
-              <Tabs
-                value={tab}
-                onValueChange={(value) => setTab(value === 'sessions' ? 'sessions' : 'now')}
-                className="flex min-h-full flex-col gap-0 md:h-full"
-                data-testid="live-shell"
-              >
+              <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
                 <LiveHeader
                   brandId={brandId}
                   brandName={brandName}
@@ -307,6 +316,8 @@ export function LiveShell({
                   chatOpen={chatOpen}
                   onChatOpenChange={setChatOpen}
                   onRemake={() => setRemakeEntryOpen(true)}
+                  tab={tab}
+                  onShowSessions={showSessions}
                 />
                 <LeaveAgencyTabs onClientView={showNow} />
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
@@ -320,7 +331,7 @@ export function LiveShell({
                   </AgencyOnly>
                   <ChatDrawer open={chatOpen}>
                     <AgencyOnly keepMounted>
-                      <LiveChat
+                      <ShellChat
                         brandId={brandId}
                         brandName={brandName}
                         userId={userId}
@@ -367,28 +378,42 @@ export function LiveShell({
                     <AgencyOnly>
                       <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
                     </AgencyOnly>
-                    <TabsContent
-                      value="now"
-                      keepMounted={false}
-                      className="relative min-h-0 flex-1"
-                    >
-                      <NowPanel initialNow={canvasId ? null : initialNow} />
-                    </TabsContent>
-                    <AgencyOnly>
-                      <TabsContent
-                        value="sessions"
-                        className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
-                      >
-                        <SessionsPanel
-                          openSessionId={sessionId}
-                          onOpenSession={(session) => setSessionId(session?.id ?? null)}
-                          onContinue={continueSession}
-                        />
-                      </TabsContent>
-                    </AgencyOnly>
+                    {tab === 'now' ? (
+                      <div className="relative min-h-0 flex-1" data-testid="live-now-view">
+                        <NowPanel initialNow={canvasId ? null : initialNow} />
+                      </div>
+                    ) : (
+                      <AgencyOnly>
+                        <div
+                          className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
+                          data-testid="live-sessions-view"
+                        >
+                          <div className="mb-3 flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={showNow}
+                              data-testid="live-sessions-back"
+                            >
+                              <ArrowLeft className="size-3.5" aria-hidden="true" />
+                              {t('live_canvases_back_to_now')}
+                            </Button>
+                            <h2 className="text-sm font-semibold text-foreground">
+                              {t('live_tab_sessions')}
+                            </h2>
+                          </div>
+                          <SessionsPanel
+                            openSessionId={sessionId}
+                            onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                            onContinue={continueSession}
+                          />
+                        </div>
+                      </AgencyOnly>
+                    )}
                   </main>
                 </div>
-              </Tabs>
+              </div>
               <AgencyOnly>
                 <RemakeEntryDialog
                   brandId={brandId}

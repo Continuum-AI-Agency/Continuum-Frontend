@@ -19,7 +19,14 @@ export const say = (text: LiveLocalized, locale: ChatLocale): string => text[loc
 type ChatCopy = {
   placeholder: string;
   send: string;
-  newSession: string;
+  /** Clears the conversation and the canvas being viewed (the drawer's header button). */
+  startFresh: string;
+  startFreshHint: string;
+  freshCleared: (modules: number) => string;
+  freshUndo: string;
+  freshLocked: string;
+  freshFailed: string;
+  freshUndoFailed: string;
   panel: string;
   close: string;
   empty: string;
@@ -46,7 +53,17 @@ type ChatCopy = {
 const ES: ChatCopy = {
   placeholder: 'Pregunta sobre pauta u orgánico — Live elige quién responde',
   send: 'Enviar',
-  newSession: 'Nueva sesión',
+  startFresh: 'Empezar de cero',
+  startFreshHint: 'Conversación nueva y lienzo despejado: lo fijado y lo bloqueado se queda',
+  freshCleared: (modules) =>
+    modules === 1
+      ? 'Empezaste de cero: 1 módulo salió del lienzo'
+      : `Empezaste de cero: ${modules} módulos salieron del lienzo`,
+  freshUndo: 'Deshacer',
+  freshLocked:
+    'Este lienzo está bloqueado: la conversación empieza de cero y los módulos se quedan.',
+  freshFailed: 'No se pudo despejar el lienzo. Inténtalo de nuevo.',
+  freshUndoFailed: 'No se pudieron devolver los módulos al lienzo.',
   panel: 'Conversación',
   close: 'Cerrar el chat',
   empty: 'Una sola conversación para todo',
@@ -74,7 +91,16 @@ const ES: ChatCopy = {
 const EN: ChatCopy = {
   placeholder: 'Ask about paid or organic — Live picks who answers',
   send: 'Send',
-  newSession: 'New session',
+  startFresh: 'Start fresh',
+  startFreshHint: 'A new conversation and a clear canvas: pinned and locked modules stay',
+  freshCleared: (modules) =>
+    modules === 1
+      ? 'Started fresh: 1 module left the canvas'
+      : `Started fresh: ${modules} modules left the canvas`,
+  freshUndo: 'Undo',
+  freshLocked: 'This canvas is locked: the conversation starts fresh and the modules stay.',
+  freshFailed: 'The canvas could not be cleared. Try again.',
+  freshUndoFailed: 'The modules could not be put back on the canvas.',
   panel: 'Conversation',
   close: 'Close the chat',
   empty: 'One conversation for everything',

@@ -1181,12 +1181,10 @@
   "live_title": "Live",
   "live_subtitle": "What your agents read, as it happens",
   "live_header_tools": "Live tools",
-  "live_tab_now": "Now",
   "live_tab_sessions": "Sessions",
   "live_canvases_heading": "Canvases",
   "live_canvases_now": "Now",
   "live_canvases_now_hint": "Changes with every conversation",
-  "live_canvases_save_current": "Save current",
   "live_canvases_save_title": "Save this canvas",
   "live_canvases_save_body": "Keeps a copy of the modules on Now under a name. Agents can read it as context.",
   "live_canvases_name": "Name",
@@ -1205,7 +1203,6 @@
   "live_canvases_empty": "No saved canvases yet.",
   "live_canvases_all_modules": "All modules",
   "live_canvases_failed": "That did not go through. Try again.",
-  "live_canvases_viewing": "Viewing {name}",
   "live_canvases_back_to_now": "Back to Now",
   "live_canvases_locked_note": "Locked: new context leaves this canvas as it is.",
   "live_now_empty_title": "Nothing on the canvas yet",
@@ -1286,6 +1283,7 @@
   "live_header_menu": "More tools",
   "live_header_menu_tools": "Tools",
   "live_header_menu_canvas": "This canvas",
+  "live_header_menu_places": "Go to",
   "live_remake_menu": "Remake with one gesture",
   "live_canvas_label": "Canvas"
 }

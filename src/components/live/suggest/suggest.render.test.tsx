@@ -288,7 +288,7 @@ describe('SuggestedQuestions', () => {
 describe('ModuleSuggestion', () => {
   const target = SUGGESTIONS[0];
 
-  it('shows the one suggestion for its module and applies it', async () => {
+  it('shows the one suggestion for its module as one line and applies it', async () => {
     const applied: LiveModuleSuggestion[] = [];
     render(
       <Providers>
@@ -301,8 +301,14 @@ describe('ModuleSuggestion', () => {
     );
     const box = await screen.findByTestId('module-suggestion');
     expect(box.getAttribute('data-case')).toBe(target?.suggestion.case);
-    expect(box.textContent).toContain(target?.suggestion.reason.es);
-    expect(box.textContent).toContain(target?.suggestion.apply.question.es);
+    // One line on the card: the reason, clipped; the question it would ask is the tooltip.
+    const line = screen.getByTestId('module-suggestion-line');
+    expect(line.textContent).toBe(target?.suggestion.reason.es);
+    expect(line.className).toContain('truncate');
+    expect(box.textContent).not.toContain(target?.suggestion.apply.question.es);
+    expect(box.getAttribute('title')).toContain(target?.suggestion.reason.es);
+    expect(box.getAttribute('title')).toContain(target?.suggestion.apply.question.es);
+    expect(box.querySelectorAll('p')).toHaveLength(0);
     fireEvent.click(screen.getByTestId('module-suggestion-apply'));
     expect(applied).toEqual([target?.suggestion]);
   });
@@ -427,7 +433,10 @@ describe('ModuleConnectionNotice', () => {
     );
     const notice = await screen.findByTestId('module-connection-notice');
     expect(notice.getAttribute('data-platform')).toBe('meta_ads');
-    expect(notice.textContent).toContain('venció');
+    // One short line and its action on the card; the full sentence is the tooltip.
+    expect(notice.textContent).toContain('conexión vencida');
+    expect(notice.textContent).toContain('Reconectar');
+    expect(notice.getAttribute('title')).toContain('venció');
     expect(container.querySelectorAll('[data-testid="module-connection-notice"]')).toHaveLength(1);
   });
 });

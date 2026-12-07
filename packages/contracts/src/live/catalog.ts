@@ -88,6 +88,9 @@ export const liveCatalogEntrySchema = z.object({
   /** V3.1: catalog types this entry transforms in place when the same conversation asks for it
    *  next (a platform module becomes the platform comparison instead of a second module). */
   morphsFrom: z.array(z.string().min(1)).optional(),
+  /** Words people use for what the entry answers that its title and question do not say (in this
+   *  account an ad set is an "audiencia"), es or en; catalog_search matches them too. */
+  keywords: z.array(z.string().min(1)).optional(),
 });
 export type LiveCatalogEntry = z.infer<typeof liveCatalogEntrySchema>;
 

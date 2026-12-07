@@ -1,11 +1,13 @@
 'use client';
 
-// The Live page header — V3.1, the demo's `.chd`: one line over the canvas. On the left the
-// title, the brand, the canvas being viewed and its source chip (live Now, a saved canvas, a
-// locked one), then the Now / Sessions tabs. On the right the context meter (lane I), the inbox of
-// pending changes (F14/F15), the "Chat" toggle that opens the chat drawer, and one "…" menu.
+// The Live page header — V3.1, the demo's `.chd`: one line over the canvas. On the left the brand,
+// the canvas being viewed (or "Sesiones") and its source chip (En vivo, a saved canvas, a locked
+// one). On the right the context meter (lane I), the "Chat" toggle that opens the chat drawer, the
+// bell (the inbox of pending changes, F14/F15, with its unread badge) and one "…" menu.
 //
-// The "…" menu holds everything that used to be a row of chips: the connection lights (F34),
+// The "…" menu holds everything else. First the page's own places: "Guardar este lienzo", "Todos
+// los módulos" (the gallery) and "Sesiones" (the conversations that fed the canvas; `?tab=sessions`
+// still lands there). Then the tools that used to be a row of chips: the connection lights (F34),
 // Watchman (lane H), the competition wall (F27), the trend radar (F35), live listening (F36), the
 // brand's dates (F33), the agency tools (F41/F44/F43/F38/F42), the canvas's share tools (F39/F40:
 // the client view switch, present, share, the email report) and "Rehacer con un gesto" (F28).
@@ -13,13 +15,29 @@
 // sheet or overlay keeps working after the menu closes.
 //
 // In the client view (F40) the header keeps the title and what a client may open (the competition
-// wall, present, the switch back); the inbox, the meter, the chat, the team's tools and the
-// Sessions tab step out.
+// wall, present, the switch back); the bell, the meter, the chat, the team's tools, saving, the
+// gallery and Sessions step out.
 
 import type { LiveNowResponse } from '@continuum/contracts';
-import { Link2, Lock, MessageSquare, MoreHorizontal } from 'lucide-react';
+import {
+  History,
+  LayoutGrid,
+  Link2,
+  Lock,
+  MessageSquare,
+  MoreHorizontal,
+  Save,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AgencyToolsButton } from '@/components/live/agency';
 import { CompetitionButton } from '@/components/live/competition';
 import { ContextMeterButton } from '@/components/live/context';
@@ -31,9 +49,10 @@ import { ConnectionLights } from '@/components/live/suggest';
 import { TrendsButton } from '@/components/live/trends';
 import { WatchmanButton } from '@/components/live/watchman';
 import { Button } from '@/components/ui/button';
-import { TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Link } from '@/i18n/navigation';
 import { useLiveCanvas } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
 import { useLiveContext } from '../shell/LiveContext';
 
 export type LiveTab = 'now' | 'sessions';
@@ -57,14 +76,21 @@ type LiveHeaderProps = {
   onChatOpenChange?: (open: boolean) => void;
   /** Opens the "Rehacer con un gesto" dialog (F28). */
   onRemake?: () => void;
+  /** The view under the header: the canvas, or Sessions (opened from the "…" menu). */
+  tab?: LiveTab;
+  onShowSessions?: () => void;
 };
+
+const CloseMenu = createContext<() => void>(() => undefined);
 
 /**
  * A disclosure, not a menu primitive: its panel stays mounted while closed so the tools inside
- * keep their own sheets open after it closes. It closes on Escape and on a press outside it.
+ * keep their own sheets open after it closes. It closes on Escape, on a press outside it, and when
+ * one of its own entries (MenuEntry) is chosen.
  */
 function HeaderMenu({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -104,7 +130,7 @@ function HeaderMenu({ label, children }: { label: string; children: ReactNode })
         )}
         data-testid="live-header-menu-panel"
       >
-        {children}
+        <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
       </div>
     </div>
   );
@@ -118,6 +144,48 @@ function MenuSection({ title, children }: { title: string; children: ReactNode }
       </h2>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </section>
+  );
+}
+
+const ENTRY =
+  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+
+/** One of the page's own places at the top of the menu: choosing it closes the menu. */
+function MenuEntry({
+  icon,
+  label,
+  onSelect,
+  href,
+  testId,
+}: {
+  icon: ReactNode;
+  label: string;
+  onSelect?: () => void;
+  href?: string;
+  testId: string;
+}) {
+  const close = useContext(CloseMenu);
+  if (href) {
+    return (
+      <Link href={href} className={ENTRY} onClick={close} data-testid={testId}>
+        {icon}
+        <span className="flex-1">{label}</span>
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={ENTRY}
+      onClick={() => {
+        close();
+        onSelect?.();
+      }}
+      data-testid={testId}
+    >
+      {icon}
+      <span className="flex-1">{label}</span>
+    </button>
   );
 }
 
@@ -141,10 +209,16 @@ function SourceChip({ kind, locked }: { kind: 'now' | 'saved' | null; locked: bo
   }
   return (
     <span
-      className="hidden shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary md:inline-flex"
+      className="hidden shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary md:inline-flex"
       data-testid="live-source-chip"
       data-source={kind}
     >
+      {kind === 'now' ? (
+        <span className="relative flex size-1.5" aria-hidden="true">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50 motion-reduce:animate-none" />
+          <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
+        </span>
+      ) : null}
       {kind === 'now' ? t('live_source_now') : t('live_source_saved')}
     </span>
   );
@@ -162,6 +236,8 @@ export function LiveHeader({
   chatOpen = false,
   onChatOpenChange,
   onRemake,
+  tab = 'now',
+  onShowSessions,
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
   const { onOpenSession, canvasId } = useLiveContext();
@@ -169,52 +245,35 @@ export function LiveHeader({
   const canvasRead = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
   const canvas = canvasRead.data?.canvas ?? null;
   const modules = canvasRead.data?.modules ?? [];
+  const [saving, setSaving] = useState(false);
+  const inSessions = tab === 'sessions';
+  const places = !clientView && (onOpenCanvas || onShowSessions);
 
   return (
     <header
-      className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/70 bg-background px-4 py-1.5 md:flex-nowrap md:py-0"
+      className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-border/70 bg-background px-4 py-1.5 md:flex-nowrap md:py-0"
       data-testid="live-header"
     >
-      {/* A phone gives the title and its tabs a row of their own and wraps the tools below it,
-          right-aligned so "Chat" stays clear of the chat drawer it opens over the canvas' left
-          side: at basis 0 the title row shrank under its unshrinkable tabs, which then lay
-          beneath the tools and took no tap. */}
-      <div className="flex min-w-0 flex-1 items-center gap-2.5 max-md:basis-full">
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="relative flex size-2" aria-hidden="true">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50 motion-reduce:animate-none" />
-            <span className="relative inline-flex size-2 rounded-full bg-primary" />
-          </span>
-          <h1 className="text-sm font-semibold tracking-tight text-foreground">
-            {t('live_title')}
-          </h1>
-        </span>
-        <p className="min-w-0 truncate text-[12.5px] text-muted-foreground">
-          <span className="font-semibold text-foreground">{brandName}</span>
-          <span aria-hidden="true"> · </span>
-          {canvasName ? t('live_canvases_viewing', { name: canvasName }) : t('live_canvases_now')}
-        </p>
+      {/* The page's name for assistive tech; the line itself reads like the demo's. */}
+      <h1 className="sr-only">{t('live_title')}</h1>
+      {/* On a phone a line too long for one row wraps the tools to a row of their own,
+          right-aligned so "Chat" stays clear of the drawer it opens over the canvas' left side. */}
+      <p
+        className="min-w-0 truncate text-[12.5px] text-muted-foreground"
+        data-testid="live-header-title"
+      >
+        <span className="font-semibold text-foreground">{brandName}</span>
+        <span aria-hidden="true"> · </span>
+        {inSessions ? t('live_tab_sessions') : (canvasName ?? t('live_canvases_now'))}
+      </p>
+      {inSessions ? null : (
         <SourceChip
           kind={canvas ? canvas.kind : canvasId ? 'saved' : 'now'}
           locked={Boolean(canvas?.kind === 'saved' && canvas.locked)}
         />
-        <TabsList className="h-7 shrink-0 p-0.5" data-testid="live-tabs">
-          <TabsTrigger value="now" className="h-6 px-2.5 text-xs" data-testid="live-tab-now">
-            {t('live_tab_now')}
-          </TabsTrigger>
-          {clientView ? null : (
-            <TabsTrigger
-              value="sessions"
-              className="h-6 px-2.5 text-xs"
-              data-testid="live-tab-sessions"
-            >
-              {t('live_tab_sessions')}
-            </TabsTrigger>
-          )}
-        </TabsList>
-      </div>
+      )}
       <div
-        className="flex shrink-0 items-center gap-1.5 max-md:ml-auto"
+        className="ml-auto flex shrink-0 items-center gap-1.5"
         role="toolbar"
         aria-label={t('live_header_tools')}
         data-testid="live-header-tools"
@@ -222,13 +281,6 @@ export function LiveHeader({
         {clientView ? null : (
           <>
             <ContextMeterButton brandId={brandId} />
-            <InboxCounter
-              brandId={brandId}
-              {...(userId ? { currentUserId: userId } : {})}
-              {...(onOpenSession ? { onOpenSession } : {})}
-              {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-              {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-            />
             {onChatOpenChange ? (
               <Button
                 variant={chatOpen ? 'default' : 'outline'}
@@ -242,9 +294,42 @@ export function LiveHeader({
                 {t('live_chat_toggle')}
               </Button>
             ) : null}
+            <InboxCounter
+              brandId={brandId}
+              {...(userId ? { currentUserId: userId } : {})}
+              {...(onOpenSession ? { onOpenSession } : {})}
+              {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
+              {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
+            />
           </>
         )}
         <HeaderMenu label={t('live_header_menu')}>
+          {places ? (
+            <nav className="flex flex-col" aria-label={t('live_header_menu_places')}>
+              {onOpenCanvas ? (
+                <MenuEntry
+                  icon={<Save className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+                  label={t('live_canvases_save_title')}
+                  onSelect={() => setSaving(true)}
+                  testId="live-menu-save"
+                />
+              ) : null}
+              <MenuEntry
+                icon={<LayoutGrid className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+                label={t('live_canvases_all_modules')}
+                href="/dashboard/modules"
+                testId="live-all-modules-link"
+              />
+              {onShowSessions ? (
+                <MenuEntry
+                  icon={<History className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+                  label={t('live_tab_sessions')}
+                  onSelect={onShowSessions}
+                  testId="live-menu-sessions"
+                />
+              ) : null}
+            </nav>
+          ) : null}
           <MenuSection title={t('live_header_menu_tools')}>
             {clientView ? null : (
               <>
@@ -293,6 +378,14 @@ export function LiveHeader({
           ) : null}
         </HeaderMenu>
       </div>
+      {onOpenCanvas && !clientView ? (
+        <SaveCanvasDialog
+          brandId={brandId}
+          open={saving}
+          onOpenChange={setSaving}
+          onSaved={onOpenCanvas}
+        />
+      ) : null}
     </header>
   );
 }

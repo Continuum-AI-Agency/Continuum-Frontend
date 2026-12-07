@@ -2,7 +2,7 @@
  * Live render bench (lane D) — run by scripts/live/fe-render.bench.ts under `bun test` from
  * Continuum-Frontend, so the happy-dom preload applies.
  *
- * Renders the real Live page (LiveShell: header, tabs, canvas rail, Now, Sessions, composer) and
+ * Renders the real Live page (LiveShell: header, its menu, canvas rail, Now, Sessions, composer) and
  * the real module frames / archetype bodies, with the canvas, canvases and sessions RECORDED from
  * the Backend Live service reading a beta brand (Continuum-Backend/scripts/live/record-render-fixtures.ts). Asserts:
  *   - the recording is a contract-valid /api/live answer with real variety in it;
@@ -322,21 +322,35 @@ describe('zone solver', () => {
 
 for (const locale of ['en', 'es'] as const) {
   describe(`the Live page renders the recorded canvas (${locale})`, () => {
-    test('header, tabs, canvas rail and every module in its zone', async () => {
+    test('header, its menu, canvas rail and every module in its zone', async () => {
       const { view } = renderShell(locale);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         dash(locale, 'live_title'),
       );
-      expect(screen.getByTestId('live-tab-now').textContent).toBe(dash(locale, 'live_tab_now'));
-      expect(screen.getByTestId('live-tab-sessions').textContent).toBe(
+      // The demo's one header line: brand · canvas, then the tools; Sessions, saving and the
+      // gallery are entries of the "…" menu, not tabs or sidebar buttons.
+      expect(screen.getByTestId('live-header-title').textContent).toBe(
+        `Brand A · ${dash(locale, 'live_canvases_now')}`,
+      );
+      expect(screen.queryAllByRole('tab')).toHaveLength(0);
+      const menu = screen.getByTestId('live-header-menu-panel');
+      expect(within(menu).getByTestId('live-menu-sessions').textContent).toBe(
         dash(locale, 'live_tab_sessions'),
+      );
+      expect(within(menu).getByTestId('live-menu-save').textContent).toBe(
+        dash(locale, 'live_canvases_save_title'),
+      );
+      expect(within(menu).getByTestId('live-all-modules-link').textContent).toBe(
+        dash(locale, 'live_canvases_all_modules'),
       );
       expect(screen.getByTestId('live-canvas-now').textContent).toContain(
         dash(locale, 'live_canvases_now'),
       );
-      expect(screen.getByTestId('live-all-modules-link').textContent).toBe(
-        dash(locale, 'live_canvases_all_modules'),
-      );
+      // The sidebar is Ahora and the saved canvases, nothing else.
+      const sidebar = screen.getByTestId('live-canvas-rail');
+      expect(within(sidebar).queryByTestId('live-all-modules-link')).toBeNull();
+      expect(within(sidebar).queryByTestId('live-canvas-save')).toBeNull();
+      expect(within(sidebar).queryAllByRole('link')).toHaveLength(0);
       for (const canvas of canvases.filter((c) => c.kind === 'saved')) {
         expect(within(screen.getByTestId('live-canvas-rail')).getByText(canvas.name)).toBeTruthy();
         expect(within(screen.getByTestId('live-canvas-chips')).getByText(canvas.name)).toBeTruthy();
@@ -390,7 +404,10 @@ for (const locale of ['en', 'es'] as const) {
 
     test('Sessions: the list, module counts, and an opened session shows its own modules', async () => {
       const { view } = renderShell(locale);
-      fireEvent.click(screen.getByTestId('live-tab-sessions'));
+      fireEvent.click(screen.getByTestId('live-menu-sessions'));
+      expect(screen.getByTestId('live-header-title').textContent).toBe(
+        `Brand A · ${dash(locale, 'live_tab_sessions')}`,
+      );
       await waitFor(() =>
         expect(screen.getAllByTestId('live-session-row').length).toBe(sessions.length),
       );
@@ -421,6 +438,12 @@ for (const locale of ['en', 'es'] as const) {
         expect(within(detail).getAllByTestId('live-module').length).toBe(own.length),
       );
       expect(screen.getByText(dash(locale, 'live_sessions_back'))).toBeTruthy();
+      // Sessions has a clear way back to the canvas.
+      const back = screen.getByTestId('live-sessions-back');
+      expect(back.textContent).toBe(dash(locale, 'live_canvases_back_to_now'));
+      fireEvent.click(back);
+      expect(screen.queryByTestId('live-sessions-view')).toBeNull();
+      expect(screen.getByTestId('live-now-view')).toBeTruthy();
     });
   });
 }
@@ -513,7 +536,9 @@ describe('V2: the agency tools and the client view on the real page', () => {
     'live-menu-remake',
     'live-chat-toggle',
     'live-sidebar',
-    'live-tab-sessions',
+    'live-menu-sessions',
+    'live-menu-save',
+    'live-all-modules-link',
     'live-canvas-rail',
     'live-canvas-chips',
     'live-now-brief',
@@ -547,7 +572,7 @@ describe('V2: the agency tools and the client view on the real page', () => {
       );
       // The agency view carries its tools.
       expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-tab-sessions')).toBeTruthy();
+      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
       expect(screen.getByTestId('trends-button')).toBeTruthy();
       expect(screen.getByTestId('listening-button')).toBeTruthy();
@@ -605,7 +630,7 @@ describe('V2: the agency tools and the client view on the real page', () => {
         expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
       );
       expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-tab-sessions')).toBeTruthy();
+      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
       expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
     });
@@ -702,9 +727,7 @@ describe('canvases and the shelf', () => {
     );
     if (saved.locked)
       expect(view.container.textContent).toContain(dash('es', 'live_canvases_locked_note'));
-    expect(view.container.textContent).toContain(
-      dash('es', 'live_canvases_viewing').replace('{name}', saved.name),
-    );
+    expect(screen.getByTestId('live-header-title').textContent).toBe(`Brand A · ${saved.name}`);
   });
 
   test('aged modules render on the shelf, compact', async () => {

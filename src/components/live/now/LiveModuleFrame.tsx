@@ -12,15 +12,17 @@
 // expert / client). The body is LiveModuleBody (lane O's calendar, lane C's creatives, lane M's
 // scenario and threshold), and a funnel missing its sales offers the CSV (F37).
 //
-// V3.1 (the demo's piece): no always-visible footer and no always-visible filter chips. The title,
-// a small source tag and the "…" menu sit on one line; the menu (shown on hover or focus) carries
-// the Recipe's chips (range, comparison, metric: "Ajustar"), pin / lock / refresh / size / remove
-// and the share controls that were the footer — the level, the client visibility (F40), compare
-// (F10) and the time of the read. The question stays on the card. The reason is the demo's "why" chip at the bottom. A
-// pending read is the demo's skeleton (dashed card, spinner, the tool it is reading); a module a
-// later question transformed in place wears the "Transformado" badge on that turn, and one that
-// folds several calls of one question says how many. The shelf draws a module as a chip that
-// brings it back.
+// V3.1 (the demo's piece): a card is its title, its chart or figures, and one short "why" chip —
+// no other prose. The header row holds the title, at most one state badge (the envelope's status,
+// else "Transformado" on the turn a later question transformed it in place, else "Anterior"), and
+// the source tag with its "N consultas" note. The "…" menu (shown on hover or focus) carries the
+// Recipe — its question, still editable, then its chips (range, comparison, metric: "Ajustar") —
+// pin / lock / refresh / size / remove and the share controls that were the footer: the level,
+// the client visibility (F40), compare (F10) and the time of the read. The question and what the
+// read is over (its window, ranking or basis) are the title's tooltip. A pending read is the demo's
+// skeleton (dashed card, spinner, one friendly line, never a tool id). A suggestion (F04) or a
+// source that stopped answering (F34) is one short line with its action. The shelf draws a module
+// as a chip that brings it back.
 //
 // In the client view (F40) the frame keeps only the module explained for the client (origin, title,
 // reading sentence, the read-only archetype body, its age): the menu, the Recipe, the suggestion,
@@ -50,6 +52,7 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ComponentType, useState } from 'react';
+import { readContextOf } from '@/components/live/archetypes';
 import { useArchetypeAction } from '@/components/live/archetypes/actions';
 import { LiveSelectionContext } from '@/components/live/ask/context';
 import { FunnelSalesOffer } from '@/components/live/funnel';
@@ -59,6 +62,7 @@ import {
   RecipeBar,
   type RecipeChatNote,
   RecipeHighlight,
+  useRecipe,
   useRecipeQuestion,
 } from '@/components/live/recipe';
 import {
@@ -148,12 +152,17 @@ export function whyChip(reason: string): string {
   return legacy[2] === 'leyó' ? `Por tu conversación con ${who}` : `From your conversation with ${who}`;
 }
 
-/** The demo's "Transformado" badge: this module was another question a moment ago. */
-function MorphedBadge({ module }: { module: LiveModule }) {
-  const t = useTranslations('dashboard');
+/** This module was another question a moment ago, and this is still the turn that changed it. */
+function useMorphedFrom(module: LiveModule): string | null {
   const { canvasTurn } = useLiveContext();
   const from = module.spec.morphedFrom;
   if (!from || canvasTurn === undefined || module.turn < canvasTurn) return null;
+  return from;
+}
+
+/** The demo's "Transformado" badge. */
+function MorphedBadge({ from }: { from: string }) {
+  const t = useTranslations('dashboard');
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-px text-[10.5px] font-semibold text-primary-foreground shadow-sm motion-safe:animate-in motion-safe:fade-in"
@@ -164,6 +173,31 @@ function MorphedBadge({ module }: { module: LiveModule }) {
       {t('live_module_morphed')}
     </span>
   );
+}
+
+/**
+ * The header's one state badge: the envelope's status when it is not ready, else "Transformado" on
+ * the turn a later question transformed the module, else "Anterior" for an aging module.
+ */
+function StateBadge({ module, state }: { module: LiveModule; state: LiveEffectiveState }) {
+  const t = useTranslations('dashboard');
+  const morphedFrom = useMorphedFrom(module);
+  if (module.envelope.status !== 'ready') return <StatusBadge module={module} />;
+  if (morphedFrom) return <MorphedBadge from={morphedFrom} />;
+  if (state !== 'aging') return null;
+  return (
+    <span className="shrink-0 text-[10.5px] text-muted-foreground" data-testid="live-module-aging">
+      {t('live_module_aging')}
+    </span>
+  );
+}
+
+/**
+ * The title's tooltip: the title, the Recipe's question (it is off the card; the menu edits it),
+ * what the read is over, and — on the compact headline, which has no why chip — the reason.
+ */
+function titleTooltip(parts: ReadonlyArray<string | null | undefined>): string {
+  return parts.filter((part): part is string => Boolean(part?.trim())).join('\n');
 }
 
 /** "N consultas": one module that folds several tool calls of one question. */
@@ -192,22 +226,14 @@ function formatAsOf(asOf: string | undefined, locale: string): string | null {
   ).format(date);
 }
 
-/**
- * The Recipe is one component (lane R's RecipeBar); the frame splits where its parts show. On the
- * card: the question (and its notices), without the chips. In the menu: the chips, their notice
- * and undo, without the question. A Recipe with no chips leaves the menu section out.
- */
-const RECIPE_ON_CARD = '[&_[data-testid=recipe-chips]]:hidden';
-const RECIPE_IN_MENU =
-  '[&_[data-testid=recipe-question]]:hidden [&_[data-testid=recipe-question-form]]:hidden [&_[data-testid=recipe-read-only]]:hidden [&_[data-testid=recipe-bar-loading]]:hidden';
-
 const MENU_ITEM =
   'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 
 /**
- * The module's "…" menu, shown on hover or focus: pin, lock, refresh, size, remove, and (V3.1,
- * moved from the always-visible footer) the explanation level, the client visibility, compare and
- * the time the read is from.
+ * The module's "…" menu, shown on hover or focus: the Recipe (its question, editable, then its
+ * chips under "Ajustar"; a module with no Recipe leaves the section out), pin, lock, refresh, size,
+ * remove, and (V3.1, moved from the always-visible footer) the explanation level, the client
+ * visibility, compare and the time the read is from.
  */
 function ModuleMenu({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
@@ -243,14 +269,17 @@ function ModuleMenu({ module }: { module: LiveModule }) {
       >
         <MoreHorizontal className="size-4" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-1.5" data-testid="live-module-menu-content">
+      <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
         {module.archetype !== 'executable_form' ? (
           <div
-            className="mb-1 hidden flex-col gap-1.5 border-b border-border/70 px-2 pt-1 pb-2 has-[[data-testid=recipe-chips]]:flex"
+            className="mb-1 hidden flex-col border-b border-border/70 px-2 pt-1 pb-2 has-[[data-testid^=recipe-bar]]:flex"
             data-testid="live-module-adjust"
           >
-            <span className="text-xs text-muted-foreground">{t('live_module_adjust')}</span>
-            <RecipeBar module={module} locked={canvasLocked} className={RECIPE_IN_MENU} />
+            <RecipeBar
+              module={module}
+              locked={canvasLocked}
+              chipsLabel={t('live_module_adjust')}
+            />
           </div>
         ) : null}
         <button
@@ -459,7 +488,7 @@ function ModuleFrame({
   headline: boolean;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, canvasLocked, onOpenSession } = useLiveContext();
+  const { brandId, onOpenSession } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const shown = useModuleExplain(module).explained.module;
@@ -467,6 +496,16 @@ function ModuleFrame({
   const { clientView } = useExplainLevels();
   const agency = !clientView;
   const pending = module.envelope.status === 'pending';
+  const locale = useLocale().startsWith('es') ? 'es' : 'en';
+  const hasRecipe = agency && module.archetype !== 'executable_form';
+  // The same query the menu's Recipe reads (one request, shared by the cache).
+  const recipe = useRecipe(brandId, module.id, locale, hasRecipe);
+  const tooltip = titleTooltip([
+    shown.title,
+    hasRecipe ? recipe.data?.question[locale] : null,
+    readContextOf(shown),
+    headline ? shown.reason : null,
+  ]);
 
   return (
     <RecipeHighlight module={module} className="rounded-[14px]">
@@ -505,13 +544,12 @@ function ModuleFrame({
               'min-w-0 truncate font-semibold tracking-tight text-foreground',
               headline ? 'text-[15px]' : 'text-[13.5px]',
             )}
-            title={headline && shown.reason ? `${shown.title} — ${shown.reason}` : shown.title}
+            title={tooltip}
+            data-testid="live-module-title"
           >
             {shown.title}
           </h3>
-          <StatusBadge module={module} />
-          <MorphedBadge module={module} />
-          <MergedNote module={module} />
+          <StateBadge module={module} state={state} />
           {module.pinned ? (
             <Pin
               className="size-3 shrink-0 text-muted-foreground"
@@ -524,12 +562,8 @@ function ModuleFrame({
               aria-label={t('live_module_locked')}
             />
           ) : null}
-          {state === 'aging' ? (
-            <span className="shrink-0 text-[10.5px] text-muted-foreground">
-              {t('live_module_aging')}
-            </span>
-          ) : null}
-          <span className="ml-auto flex shrink-0 items-center gap-0.5">
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            <MergedNote module={module} />
             {sessionRef && onOpenSession && agency ? (
               <button
                 type="button"
@@ -545,15 +579,6 @@ function ModuleFrame({
             {agency ? <ModuleMenu module={module} /> : null}
           </span>
         </header>
-        {pending ? (
-          <p
-            className="truncate px-3.5 pt-1 text-[11px] text-muted-foreground"
-            data-testid="live-module-reading"
-          >
-            <span className="font-mono text-foreground/80">{module.spec.tool}</span>{' '}
-            {t('live_module_reading')}
-          </p>
-        ) : null}
         <div
           className={cn(
             'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2',
@@ -563,18 +588,13 @@ function ModuleFrame({
         >
           {agency ? (
             <>
-              {module.archetype !== 'executable_form' ? (
-                <div className="pb-2 empty:hidden">
-                  <RecipeBar module={module} locked={canvasLocked} className={RECIPE_ON_CARD} />
-                </div>
-              ) : null}
               <ExplainedModule
                 module={module}
                 showHeader={false}
                 renderBody={(atLevel) => <LiveModuleBody module={atLevel} brandId={brandId} />}
               />
               <FunnelSalesOffer brandId={brandId} module={module} />
-              <div className="flex flex-col gap-2 pt-2 empty:hidden">
+              <div className="flex flex-col gap-1.5 pt-2 empty:hidden">
                 <ModuleConnectionNotice brandId={brandId} module={module} />
                 <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
               </div>

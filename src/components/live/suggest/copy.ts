@@ -49,6 +49,9 @@ type SuggestCopy = {
   connect: string;
   noticeExpired: (platform: string) => string;
   noticeDisconnected: (platform: string) => string;
+  /** The one line a card shows; the sentences above are its tooltip. */
+  noticeExpiredShort: (platform: string) => string;
+  noticeDisconnectedShort: (platform: string) => string;
 };
 
 const ES: SuggestCopy = {
@@ -109,6 +112,8 @@ const ES: SuggestCopy = {
   noticeExpired: (platform) => `La conexión con ${platform} venció: estas cifras no se actualizan.`,
   noticeDisconnected: (platform) =>
     `${platform} no está conectada: este módulo no puede leer datos.`,
+  noticeExpiredShort: (platform) => `${platform}: conexión vencida`,
+  noticeDisconnectedShort: (platform) => `${platform}: sin conectar`,
 };
 
 const EN: SuggestCopy = {
@@ -169,6 +174,8 @@ const EN: SuggestCopy = {
   noticeExpired: (platform) =>
     `The ${platform} connection expired: these figures are not updating.`,
   noticeDisconnected: (platform) => `${platform} is not connected: this module cannot read data.`,
+  noticeExpiredShort: (platform) => `${platform}: connection expired`,
+  noticeDisconnectedShort: (platform) => `${platform}: not connected`,
 };
 
 export function suggestCopy(locale: SuggestLocale): SuggestCopy {

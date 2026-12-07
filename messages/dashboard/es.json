@@ -1181,12 +1181,10 @@
   "live_title": "Live",
   "live_subtitle": "Lo que leen tus agentes, en el momento",
   "live_header_tools": "Herramientas de Live",
-  "live_tab_now": "Ahora",
   "live_tab_sessions": "Sesiones",
   "live_canvases_heading": "Lienzos",
   "live_canvases_now": "Ahora",
   "live_canvases_now_hint": "Cambia con cada conversación",
-  "live_canvases_save_current": "Guardar el actual",
   "live_canvases_save_title": "Guardar este lienzo",
   "live_canvases_save_body": "Guarda una copia de los módulos de Ahora con un nombre. Los agentes pueden leerlo como contexto.",
   "live_canvases_name": "Nombre",
@@ -1205,7 +1203,6 @@
   "live_canvases_empty": "Todavía no hay lienzos guardados.",
   "live_canvases_all_modules": "Todos los módulos",
   "live_canvases_failed": "No se pudo completar. Inténtalo de nuevo.",
-  "live_canvases_viewing": "Viendo {name}",
   "live_canvases_back_to_now": "Volver a Ahora",
   "live_canvases_locked_note": "Bloqueado: el nuevo contexto no cambia este lienzo.",
   "live_now_empty_title": "Todavía no hay nada en el lienzo",
@@ -1286,6 +1283,7 @@
   "live_header_menu": "Más herramientas",
   "live_header_menu_tools": "Herramientas",
   "live_header_menu_canvas": "Este lienzo",
+  "live_header_menu_places": "Ir a",
   "live_remake_menu": "Rehacer con un gesto",
   "live_canvas_label": "Lienzo"
 }

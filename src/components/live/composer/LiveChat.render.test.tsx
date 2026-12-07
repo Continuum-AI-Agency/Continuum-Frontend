@@ -347,16 +347,20 @@ describe('LiveChat', () => {
     expect(jainaSent).toHaveLength(0);
   });
 
-  it('starts a fresh unified session on "New session"', async () => {
-    renderChat();
+  it('"Empezar de cero" starts a fresh unified session and asks the shell to clear the canvas', async () => {
+    let cleared = 0;
+    renderChat({ onStartFresh: () => (cleared += 1) });
     const first = sessionOf();
     await askText(ORGANIC?.text ?? '');
     await waitFor(() => expect(organicSent).toHaveLength(1));
+    const button = screen.getByTestId('live-chat-new');
+    expect(button.textContent).toBe('Empezar de cero');
     await act(async () => {
-      fireEvent.click(screen.getByTestId('live-chat-new'));
+      fireEvent.click(button);
     });
     expect(sessionOf()).not.toBe(first);
     expect(screen.queryAllByTestId('live-chat-turn')).toHaveLength(0);
+    expect(cleared).toBe(1);
   });
 
   it('speaks English when the locale is English', async () => {
@@ -364,5 +368,6 @@ describe('LiveChat', () => {
     expect(screen.getByTestId('live-chat-input').getAttribute('placeholder')).toBe(
       'Ask about paid or organic — Live picks who answers',
     );
+    expect(screen.getByTestId('live-chat-new').textContent).toBe('Start fresh');
   });
 });

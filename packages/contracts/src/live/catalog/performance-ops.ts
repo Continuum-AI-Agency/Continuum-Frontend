@@ -192,6 +192,21 @@ const META_ENTITIES: LiveCatalogEntry[] = [
     integration: META,
   }),
   entry({
+    type: 'paid-adsets-by-campaign',
+    archetype: 'ranked_list',
+    title: t('Conjuntos por campaña', 'Ad sets by campaign'),
+    question: t(
+      '¿Qué conjuntos rinden mejor en cada campaña?',
+      'Which ad sets do best in each campaign?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'list'),
+    params: ['adAccountId', 'range'],
+    integration: META,
+    morphsFrom: ['paid-top-adsets'],
+    keywords: ['audiencias', 'públicos', 'ranking', 'audiences', 'cost per result'],
+  }),
+  entry({
     type: 'paid-top-ads',
     archetype: 'ranked_list',
     title: t('Anuncios principales', 'Top ads'),

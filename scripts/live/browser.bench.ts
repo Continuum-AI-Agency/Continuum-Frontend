@@ -694,7 +694,12 @@ async function openChat(page: Page): Promise<void> {
 
 async function closeChat(page: Page): Promise<void> {
   const toggle = page.getByTestId('live-chat-toggle');
-  if ((await toggle.getAttribute('aria-pressed')) === 'true') await toggle.click();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') return;
+  // On a phone the open drawer covers the header's toggle: close it the way a person does there,
+  // with the drawer's own X.
+  const close = page.getByTestId('live-chat-close');
+  if (await close.isVisible().catch(() => false)) await close.click();
+  else await toggle.click();
   await sleep(700);
 }
 
@@ -1099,28 +1104,37 @@ async function benchVariant(
       // Recipe (V3.1): the chips live in each module's "…" menu, under "Ajustar". Open the menu of
       // the first module that has an enabled chip, then press the first chip inside it: it opens
       // with at most the cap of alternatives.
-      const withChips = page
-        .locator('[data-testid="live-module"]')
-        .filter({ has: page.locator('[data-testid="recipe-chip"]:not([disabled])') });
+      // The chips are rendered only inside the open menu, so each module's menu is opened in turn
+      // until one holds an enabled chip.
       await attempt(`${tag}: a Recipe chip opens`, async () => {
-        if ((await withChips.count()) === 0) {
+        const hosts = page.locator(
+          '[data-testid="live-module"]:has([data-testid="live-module-menu"])',
+        );
+        const menu = page.getByTestId('live-module-menu-content');
+        const enabledChip = menu.locator(
+          '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
+        );
+        let found = false;
+        for (let index = 0; index < Math.min(await hosts.count(), 12) && !found; index += 1) {
+          const host = hosts.nth(index);
+          await host.scrollIntoViewIfNeeded({ timeout: 10_000 });
+          await host.hover();
+          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
+          await menu.waitFor({ state: 'visible', timeout: 10_000 });
+          found = (await enabledChip.count()) > 0;
+          if (!found) {
+            await page.keyboard.press('Escape');
+            await menu.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+          }
+        }
+        if (!found) {
           check(
             `${tag}: a Recipe chip is on a module`,
             false,
-            'no module with an enabled recipe-chip on the page',
+            'no module menu holds an enabled recipe-chip',
           );
         } else {
-          const host = withChips.first();
-          await host.hover();
-          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
-          const menu = page.getByTestId('live-module-menu-content');
-          await menu.waitFor({ state: 'visible', timeout: 10_000 });
-          await menu
-            .locator(
-              '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
-            )
-            .first()
-            .click({ timeout: 15_000 });
+          await enabledChip.first().click({ timeout: 15_000 });
           const options = page.getByTestId('recipe-chip-options');
           const opened = await options
             .waitFor({ state: 'visible', timeout: 10_000 })
@@ -1649,9 +1663,10 @@ async function benchV2Surfaces(
       await sleep(400);
     });
 
-    // E — a session's replay in the Sessions tab.
+    // E — a session's replay in Sessions (an entry of the header's "…" menu).
     await attempt(`${tag}: a session opens with its replay`, async () => {
-      await page.getByTestId('live-tab-sessions').click({ timeout: 10_000 });
+      await openHeaderMenu(page);
+      await page.getByTestId('live-menu-sessions').click({ timeout: 10_000 });
       await page
         .getByTestId('live-session-row')
         .first()
@@ -1685,7 +1700,7 @@ async function benchV2Surfaces(
       await sleep(1_500);
       await v2Shot(page, `${tag}-session-replay.png`);
       check(`${tag}: a session opens with its replay`, replay);
-      await page.getByTestId('live-tab-now').click();
+      await page.getByTestId('live-sessions-back').click();
     });
 
     check(
