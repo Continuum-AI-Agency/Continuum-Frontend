@@ -57,7 +57,8 @@ const createShareLinkFields = {
   showMetadata: z.boolean().default(true),
   showCustomFields: z.boolean().default(false),
   requireIdentity: z.boolean().default(false),
-  passcode: z.string().min(4).max(128).optional(),
+  // 8 for a new passcode; older 4-character ones still unlock (externalReviewerSessionRequestSchema).
+  passcode: z.string().min(8).max(128).optional(),
   idempotencyKey: z.string().min(1).max(200).optional(),
 } as const;
 
