@@ -23,9 +23,10 @@
  *     any frame, a ready frame never empty, every ready figure label of a kpi_strip / metric_hero
  *     on screen with a digit, and a missing / unavailable frame that says why.
  *   - The layout: no two module cells overlap, no frame overflows sideways, no sideways scroll.
- *   - V3.1, the demo's canvas: on desktop the canvas is fitted to the stage and the page does not
- *     scroll, every piece sits inside the stage, the focus holds at most LIVE_FOCUS_MAX unpinned
- *     modules and the rail LIVE_RAIL_MAX (the rest are chips on the shelf strip).
+ *   - The canvas stream: the headline first, then one section per turn, newest first (the "on
+ *     open" section last); every module the Backend holds that is not removed is drawn in full
+ *     (nothing ages off to a shelf); on desktop the canvas scrolls down inside its stage and never
+ *     sideways.
  *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
  *     opens its drawer, and "Chat" opens the chat drawer.
@@ -56,9 +57,7 @@ import { fileURLToPath } from 'node:url';
 import {
   LIVE_ACTIONS_HTTP_PATHS,
   LIVE_DEFAULT_NOW_TYPES,
-  LIVE_FOCUS_MAX,
   LIVE_HTTP_PATHS,
-  LIVE_RAIL_MAX,
   LIVE_RECIPE_MAX_ALTERNATIVES,
   type LiveModule,
   type LiveNowResponse,
@@ -556,8 +555,8 @@ type ModuleReading = {
   envelope: string;
   text: string;
   marks: number;
-  /** Shelf cards draw the header only: their body checks do not apply. */
-  zone: string;
+  /** The canvas section the frame sits in (`headline`, `turn:<n>`, `open`). */
+  section: string;
   /** How many px the frame is wider than its box (0 when it fits). */
   overflow: number;
 };
@@ -574,23 +573,11 @@ async function readModules(page: Page): Promise<ModuleReading[]> {
         envelope: element.dataset.envelope ?? '',
         text: (body ?? element).innerText.trim(),
         marks: body ? body.querySelectorAll('svg, img, canvas').length : 0,
-        zone: element.closest('[data-testid="live-cell"]')?.getAttribute('data-zone') ?? '',
+        section: element.closest('[data-testid="live-cell"]')?.getAttribute('data-section') ?? '',
         overflow: Math.max(0, element.scrollWidth - element.clientWidth),
       };
     }),
   );
-}
-
-/** The Now grid's state, for the notes: `measuring` (the pre-hydration markup), `fitted` or `flow`. */
-async function gridState(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const grid = document.querySelector<HTMLElement>('[data-testid="live-grid"]');
-    if (!grid) return 'missing';
-    if (grid.dataset.measuring === 'true') {
-      return `measuring (visibility: ${getComputedStyle(grid).visibility})`;
-    }
-    return grid.dataset.fit === 'true' ? 'fitted' : 'flow';
-  });
 }
 
 /** Pairs of module cells whose boxes overlap by more than a pixel. */
@@ -630,52 +617,47 @@ async function sidewaysScroll(page: Page): Promise<string | null> {
 }
 
 /**
- * V3.1 (the demo's canvas): on a desktop-wide stage the page is one screen. Reads whether the
- * Live frame scrolls, how many cells each zone holds, and any cell that leaves the stage.
+ * The canvas stream as drawn: whether the grid scrolls down inside its stage and never sideways,
+ * the section turns top to bottom ("open" for the seeded section), and whether the headline sits
+ * above every section.
  */
-async function oneScreen(page: Page): Promise<{
-  fitted: boolean;
-  pageScroll: number;
-  focus: string[];
-  rail: number;
-  outside: string[];
+async function canvasStream(page: Page): Promise<{
+  scrollsDown: boolean;
+  sideways: number;
+  turns: string[];
+  headlineFirst: boolean;
+  headlineId: string;
 }> {
   return page.evaluate(() => {
-    const frame = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
     const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
-    const stage = grid?.getBoundingClientRect();
-    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="live-cell"]')];
-    const outside = stage
-      ? cells
-          .filter((cell) => cell.dataset.zone !== 'shelf')
-          .filter((cell) => {
-            const r = cell.getBoundingClientRect();
-            return (
-              r.left < stage.left - 1 ||
-              r.top < stage.top - 1 ||
-              r.right > stage.right + 1 ||
-              r.bottom > stage.bottom + 1
-            );
-          })
-          .map(
-            (cell) =>
-              cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-type') ??
-              '?',
-          )
-      : [];
+    const style = grid ? getComputedStyle(grid) : null;
+    const sections = [
+      ...document.querySelectorAll<HTMLElement>('[data-testid="live-canvas-section"]'),
+    ];
+    const headline = document.querySelector<HTMLElement>('[data-testid="live-zone-headline"]');
+    const firstSection = sections[0];
+    const headlineFirst =
+      !headline ||
+      !firstSection ||
+      Boolean(headline.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING);
     return {
-      fitted: grid?.dataset.fit === 'true',
-      pageScroll: frame ? Math.max(0, frame.scrollHeight - frame.clientHeight) : 0,
-      focus: cells
-        .filter((cell) => cell.dataset.zone === 'focus')
-        .map(
-          (cell) =>
-            cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ?? '',
-        ),
-      rail: cells.filter((cell) => cell.dataset.zone === 'rail').length,
-      outside,
+      scrollsDown: style ? ['auto', 'scroll'].includes(style.overflowY) : false,
+      sideways: grid ? Math.max(0, grid.scrollWidth - grid.clientWidth) : 0,
+      turns: sections.map((section) => section.dataset.sectionTurn ?? ''),
+      headlineFirst,
+      headlineId:
+        headline?.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ??
+        '',
     };
   });
+}
+
+/** Section turns are newest first, with the seeded ("open") section only at the bottom. */
+function turnsNewestFirst(turns: readonly string[]): boolean {
+  const opened = turns.indexOf('open');
+  if (opened !== -1 && opened !== turns.length - 1) return false;
+  const numbered = turns.filter((turn) => turn !== 'open').map(Number);
+  return numbered.every((turn, index) => index === 0 || turn < (numbered[index - 1] ?? Infinity));
 }
 
 /** V3.1: the header's tools live in its "…" menu; opens it (idempotent). */
@@ -740,10 +722,13 @@ async function shoot(
   }
   // The Live frame owns its scroll inside a fixed-height shell, so a full-page capture would show
   // one screen. Growing the viewport to the frame's content shows the whole canvas, as laid out.
+  // The canvas grid scrolls inside its stage too: grow by what it hides below the fold.
   const contentHeight = await page.evaluate(() => {
     const frame = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
-    if (!frame) return document.documentElement.scrollHeight;
-    return frame.scrollHeight + frame.getBoundingClientRect().top + 24;
+    const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
+    const hidden = grid ? Math.max(0, grid.scrollHeight - grid.clientHeight) : 0;
+    if (!frame) return document.documentElement.scrollHeight + hidden;
+    return frame.scrollHeight + frame.getBoundingClientRect().top + 24 + hidden;
   });
   await page.setViewportSize({
     width: viewport.width,
@@ -786,6 +771,8 @@ type Expected = {
   score: number | null;
   /** The Backend's Now as it stands now: module id → envelope status. */
   reread: () => Promise<Map<string, string>>;
+  /** The canvas order's head among the drawn modules: the headline the page must put first. */
+  head: string | null;
 };
 
 async function benchVariant(
@@ -858,33 +845,10 @@ async function benchVariant(
     }
 
     // The server's markup already holds Now (initialNow), so the frames settle before the page
-    // hydrates. Until the grid's first measure (LiveGrid `data-measuring`) that markup is the flow
-    // layout, invisible from md up, and on a desktop the measure replaces those flow cells with the
-    // fitted ones (new nodes). Read the frames the page keeps: after the measure, and on a desktop
-    // after the fit — bounded, and named in the notes.
+    // hydrates; a new cell enters with a short rise (LiveGrid's motion): let it land before boxes
+    // are read.
     await settle(page, expected.moduleIds.size);
-    const firstRead = await gridState(page);
-    const measureStartedAt = Date.now();
-    const measured = await page
-      .waitForFunction(
-        (desktop) => {
-          const grids = [...document.querySelectorAll<HTMLElement>('[data-testid="live-grid"]')];
-          return (
-            grids.length > 0 &&
-            grids.every((grid) => grid.dataset.measuring !== 'true') &&
-            (!desktop || grids.some((grid) => grid.dataset.fit === 'true'))
-          );
-        },
-        !variant.mobile,
-        { timeout: 30_000, polling: 100 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    // A fitted piece enters with a short rise (LiveGrid's motion): let it land before boxes are read.
-    if (measured && !variant.mobile) await sleep(500);
-    notes.push(
-      `${tag}: first read on a ${firstRead} grid; the grid ${measured ? (variant.mobile ? 'measured' : 'fitted') : 'had not measured / fitted'} ${Date.now() - measureStartedAt} ms after the modules settled`,
-    );
+    await sleep(500);
     const modules = await settle(page, expected.moduleIds.size);
     // Other benches write the bench brand's Now too: a module is owed to the page only while the
     // Backend still holds it after the page settled.
@@ -915,7 +879,8 @@ async function benchVariant(
         'WARN',
         neverLanded.map((m) => m.type).join(', '),
       );
-    const bodies = modules.filter((m) => m.zone !== 'shelf');
+    // Nothing sits on a shelf any more: every frame draws its body.
+    const bodies = modules;
 
     const bad = modules
       .filter((m) => BAD_TEXT.test(m.text))
@@ -992,7 +957,7 @@ async function benchVariant(
     );
     const overflowing = modules
       .filter((m) => m.overflow > 1)
-      .map((m) => `${m.type} (${m.zone}, +${m.overflow}px)`);
+      .map((m) => `${m.type} (${m.section}, +${m.overflow}px)`);
     check(
       `${tag}: no module frame overflows sideways`,
       overflowing.length === 0,
@@ -1001,28 +966,25 @@ async function benchVariant(
     const sideways = await sidewaysScroll(page);
     check(`${tag}: no sideways scroll`, sideways === null, sideways ?? undefined);
 
-    // V3.1 — the demo's canvas: one screen on desktop, the focus capped, the rest on the shelf.
-    // Read after the fit (awaited above, before the frames were read).
-    const screen = await oneScreen(page);
-    const unheldFocus = screen.focus.filter((id) => {
-      const module = expected.modules.get(id);
-      return !(module?.pinned || module?.locked);
-    });
+    // The canvas stream: the headline first, sections newest first, scrolling down only.
+    const stream = await canvasStream(page);
     check(
-      `${tag}: the focus holds at most ${LIVE_FOCUS_MAX} unpinned modules and the rail ${LIVE_RAIL_MAX}`,
-      unheldFocus.length <= LIVE_FOCUS_MAX && screen.rail <= LIVE_RAIL_MAX,
-      `focus ${screen.focus.length} (${unheldFocus.length} unpinned), rail ${screen.rail}`,
+      `${tag}: the headline sits first and the sections run newest turn first`,
+      stream.headlineFirst &&
+        turnsNewestFirst(stream.turns) &&
+        (expected.head === null || stream.headlineId === expected.head),
+      `headline ${stream.headlineId || 'none'}, sections ${stream.turns.join(' > ') || 'none'}`,
+    );
+    check(
+      `${tag}: the canvas never scrolls sideways`,
+      stream.sideways <= 1,
+      stream.sideways > 1 ? `grid hides ${stream.sideways}px sideways` : undefined,
     );
     if (!variant.mobile) {
       check(
-        `${tag}: the canvas is fitted to the stage and the page does not scroll`,
-        screen.fitted && screen.pageScroll <= 1,
-        `fitted ${screen.fitted}, page scrolls ${screen.pageScroll}px`,
-      );
-      check(
-        `${tag}: every piece sits inside the stage`,
-        screen.outside.length === 0,
-        screen.outside.join(', ') || undefined,
+        `${tag}: the canvas scrolls down inside its stage`,
+        stream.scrollsDown,
+        stream.scrollsDown ? undefined : 'the grid does not scroll',
       );
     }
 
@@ -1875,6 +1837,7 @@ async function main(): Promise<void> {
         pending: count.pending,
         score: meter?.meter.score ?? null,
         reread,
+        head: now.canvas.moduleIds.find((id) => visible.some((m) => m.id === id)) ?? null,
       };
     };
     const first = await readExpected();

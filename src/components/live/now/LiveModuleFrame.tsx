@@ -42,7 +42,6 @@ import {
   Pin,
   Radio,
   RefreshCw,
-  RotateCcw,
   Sparkles,
   Sprout,
   Trash2,
@@ -149,7 +148,9 @@ export function whyChip(reason: string): string {
   if (!legacy) return reason;
   const named = legacy[1] ?? '';
   const who = /^(El|The) /.test(named) ? named[0]?.toLowerCase() + named.slice(1) : named;
-  return legacy[2] === 'leyó' ? `Por tu conversación con ${who}` : `From your conversation with ${who}`;
+  return legacy[2] === 'leyó'
+    ? `Por tu conversación con ${who}`
+    : `From your conversation with ${who}`;
 }
 
 /** This module was another question a moment ago, and this is still the turn that changed it. */
@@ -177,19 +178,13 @@ function MorphedBadge({ from }: { from: string }) {
 
 /**
  * The header's one state badge: the envelope's status when it is not ready, else "Transformado" on
- * the turn a later question transformed the module, else "Anterior" for an aging module.
+ * the turn a later question transformed the module. Nothing ages on the stream canvas.
  */
-function StateBadge({ module, state }: { module: LiveModule; state: LiveEffectiveState }) {
-  const t = useTranslations('dashboard');
+function StateBadge({ module }: { module: LiveModule }) {
   const morphedFrom = useMorphedFrom(module);
   if (module.envelope.status !== 'ready') return <StatusBadge module={module} />;
   if (morphedFrom) return <MorphedBadge from={morphedFrom} />;
-  if (state !== 'aging') return null;
-  return (
-    <span className="shrink-0 text-[10.5px] text-muted-foreground" data-testid="live-module-aging">
-      {t('live_module_aging')}
-    </span>
-  );
+  return null;
 }
 
 /**
@@ -275,11 +270,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
             className="mb-1 hidden flex-col border-b border-border/70 px-2 pt-1 pb-2 has-[[data-testid^=recipe-bar]]:flex"
             data-testid="live-module-adjust"
           >
-            <RecipeBar
-              module={module}
-              locked={canvasLocked}
-              chipsLabel={t('live_module_adjust')}
-            />
+            <RecipeBar module={module} locked={canvasLocked} chipsLabel={t('live_module_adjust')} />
           </div>
         ) : null}
         <button
@@ -424,57 +415,11 @@ function useApplySuggestion(module: LiveModule) {
 type LiveModuleFrameProps = {
   module: LiveModule;
   state: LiveEffectiveState;
-  /** `headline` is the compact piece on top; `shelf` draws the shelf's chip. */
-  variant?: 'full' | 'headline' | 'shelf';
+  /** `headline` is the compact piece on top. */
+  variant?: 'full' | 'headline';
 };
 
-/** A shelved module: a chip on the shelf strip; a click brings it back to the canvas. */
-function ShelfChip({ module, state }: { module: LiveModule; state: LiveEffectiveState }) {
-  const t = useTranslations('dashboard');
-  const { brandId, canvasId, canvasLocked } = useLiveContext();
-  const toast = useToastContext();
-  const op = useLiveOp(brandId);
-  const shown = useModuleExplain(module).explained.module;
-  const { clientView } = useExplainLevels();
-  // Pinning is the op the Backend un-shelves with: it brings the module back on this turn.
-  const restore = () =>
-    op.mutate(
-      { canvasId, op: { op: 'pin', moduleId: module.id, patch: { pinned: true } } },
-      { onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }) },
-    );
-  return (
-    <RecipeHighlight module={module} className="rounded-full">
-      <article
-        className="inline-flex h-7 max-w-[18rem] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:border-primary"
-        data-testid="live-module"
-        data-module-id={module.id}
-        data-module-type={module.type}
-        data-archetype={module.archetype}
-        data-state={state}
-        data-envelope={module.envelope.status}
-        data-client-view={clientView ? 'true' : undefined}
-        aria-label={shown.title}
-      >
-        <button
-          type="button"
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
-          onClick={restore}
-          disabled={clientView || canvasLocked || op.isPending}
-          title={t('live_shelf_restore')}
-          data-testid="live-shelf-restore"
-        >
-          <RotateCcw className="size-3 shrink-0 text-primary" aria-hidden="true" />
-          <span className="truncate">{shown.title}</span>
-        </button>
-        <LiveOriginChip origin={module.origin} compact />
-        <StatusBadge module={module} />
-      </article>
-    </RecipeHighlight>
-  );
-}
-
 export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
-  if (variant === 'shelf') return <ShelfChip module={module} state={state} />;
   return <ModuleFrame module={module} state={state} headline={variant === 'headline'} />;
 }
 
@@ -517,7 +462,6 @@ function ModuleFrame({
           pending
             ? 'border-dashed border-border bg-card/70'
             : 'border-border/70 shadow-[0_1px_2px_rgba(22,22,42,.05)] hover:border-border hover:shadow-sm',
-          state === 'aging' && 'opacity-80',
           recomputed && 'ring-2 ring-primary/60',
         )}
         data-testid="live-module"
@@ -549,7 +493,7 @@ function ModuleFrame({
           >
             {shown.title}
           </h3>
-          <StateBadge module={module} state={state} />
+          <StateBadge module={module} />
           {module.pinned ? (
             <Pin
               className="size-3 shrink-0 text-muted-foreground"

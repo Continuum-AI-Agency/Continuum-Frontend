@@ -48,6 +48,14 @@ type ChatCopy = {
   notEnabled: string;
   about: string;
   recipeNote: string;
+  /** A finished Jaina turn: its answer shaped the canvas; the full text stays in Jaina. */
+  jainaReceipt: string;
+  jainaReceiptNone: string;
+  jainaBuilding: string;
+  jainaReceiptModules: string;
+  openJainaAnswer: string;
+  /** The chat drawer's width handle. */
+  resizeChat: string;
 };
 
 const ES: ChatCopy = {
@@ -86,6 +94,12 @@ const ES: ChatCopy = {
   notEnabled: 'Live todavía no está activo para esta marca.',
   about: 'Sobre',
   recipeNote: 'Cambio en Live',
+  jainaReceipt: 'Jaina respondió en el lienzo',
+  jainaReceiptNone: 'Jaina respondió sin módulos nuevos',
+  jainaBuilding: 'Jaina está armando el lienzo…',
+  jainaReceiptModules: 'Módulos de esta respuesta',
+  openJainaAnswer: 'Ver respuesta completa en Jaina',
+  resizeChat: 'Ancho del chat',
 };
 
 const EN: ChatCopy = {
@@ -123,6 +137,12 @@ const EN: ChatCopy = {
   notEnabled: 'Live is not enabled for this brand yet.',
   about: 'About',
   recipeNote: 'Live change',
+  jainaReceipt: 'Jaina answered on the canvas',
+  jainaReceiptNone: 'Jaina answered without new modules',
+  jainaBuilding: 'Jaina is building the canvas…',
+  jainaReceiptModules: 'Modules from this answer',
+  openJainaAnswer: 'See the full answer in Jaina',
+  resizeChat: 'Chat width',
 };
 
 export function chatCopy(locale: ChatLocale): ChatCopy {

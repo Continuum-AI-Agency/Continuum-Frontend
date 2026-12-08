@@ -65,7 +65,9 @@ beforeAll(async () => {
     stubActive = view.container.querySelector('[data-testid="executable-form-stub"]') !== null;
     view.unmount();
   }
-});
+  // The cold import pulls the archetype renderers and every visual form: past bun's 5 s hook
+  // default when other files load in parallel, though seconds alone.
+}, 30_000);
 
 afterEach(cleanup);
 afterAll(() => restoreMeasure?.());

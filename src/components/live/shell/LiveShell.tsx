@@ -8,7 +8,7 @@
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
 // scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else), the
-// chat drawer (320px, toggled by the header's "Chat") and the dotted canvas, whose modules are
+// chat drawer (440px, resizable 320–640, toggled by the header's "Chat") and the dotted canvas, whose modules are
 // fitted to its height. Below md everything stacks and the page scrolls. Sessions is not a tab: the
 // header's "…" menu opens it in place of the canvas (`?tab=sessions` still lands there), with a
 // way back to Ahora on top of it.
@@ -58,15 +58,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToastContext } from '@/components/ui/ToastProvider';
-import { useLiveCanvases, useLiveOp } from '@/lib/live/api';
+import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
 import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { NowPanel } from '../now/NowPanel';
 import { SessionsPanel } from '../sessions/SessionsPanel';
+import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_DOTS, LIVE_STAGE_FRAME } from './frame';
-import { LiveContextProvider } from './LiveContext';
+import { LiveContextProvider, useLiveContext } from './LiveContext';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
@@ -113,10 +114,20 @@ function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: str
   window.history.replaceState(window.history.state, '', url);
 }
 
-/** The chat drawer's conversation, whose "Empezar de cero" also clears the canvas being viewed. */
-function ShellChat(props: Omit<LiveChatProps, 'onStartFresh'>) {
+/**
+ * The chat drawer's conversation, whose "Empezar de cero" also clears the canvas being viewed.
+ * It reads the canvas on screen (the same cached query the canvas draws from) so a Jaina turn can
+ * say which modules its answer placed instead of printing the answer.
+ */
+function ShellChat({
+  initialNow,
+  ...props
+}: Omit<LiveChatProps, 'onStartFresh' | 'modules'> & { initialNow: LiveNowResponse | null }) {
   const startFresh = useStartFresh();
-  return <LiveChat {...props} onStartFresh={startFresh} />;
+  const { brandId, canvasId } = useLiveContext();
+  // The same query (and seed) the header and the canvas read: no request of its own.
+  const canvas = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
+  return <LiveChat {...props} modules={canvas.data?.modules} onStartFresh={startFresh} />;
 }
 
 /** Entering the client view leaves Sessions (the client view has no Sessions). */
@@ -126,27 +137,6 @@ function LeaveAgencyTabs({ onClientView }: { onClientView: () => void }) {
     if (clientView) onClientView();
   }, [clientView, onClientView]);
   return null;
-}
-
-/** The demo's hideable drawer, left of the canvas. Closed, it takes no width and no focus. */
-function ChatDrawer({ open, children }: { open: boolean; children: ReactNode }) {
-  const { clientView } = useExplainLevels();
-  const shown = open && !clientView;
-  return (
-    <div
-      className={cn(
-        'shrink-0 overflow-hidden bg-background transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
-        // A phone draws it over the canvas instead of beside it.
-        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
-        shown ? 'w-80 border-r border-border max-md:w-[min(20rem,100vw)]' : 'w-0',
-      )}
-      inert={!shown}
-      data-open={shown ? 'true' : 'false'}
-      data-testid="live-chat-drawer"
-    >
-      <div className="h-full w-80 max-md:w-[min(20rem,100vw)]">{children}</div>
-    </div>
-  );
 }
 
 /** "Rehacer con un gesto" from the header menu: the drop zone and its paste field, in a dialog. */
@@ -332,6 +322,7 @@ export function LiveShell({
                   <ChatDrawer open={chatOpen}>
                     <AgencyOnly keepMounted>
                       <ShellChat
+                        initialNow={initialNow ?? null}
                         brandId={brandId}
                         brandName={brandName}
                         userId={userId}

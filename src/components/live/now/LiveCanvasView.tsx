@@ -1,8 +1,9 @@
 'use client';
 
-// One canvas, drawn: the solver places its modules and every module renders in its frame. Used
-// for Now and an opened saved canvas (fitted to the stage, V3.1), and for the modules one session
-// produced (a scrolling flow).
+// One canvas, drawn: the stream solver places its modules (the headline, then one section per
+// turn, newest first) and every module renders in its frame. Used for Now and an opened saved
+// canvas (the grid scrolls inside the stage), and for the modules one session produced (the page
+// scrolls).
 
 import type { LiveModule } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
@@ -25,29 +26,25 @@ import {
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
 import { LiveGrid } from '../layout/LiveGrid';
-import { solveLiveLayout } from '../layout/solver';
+import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LiveModuleFrame } from './LiveModuleFrame';
 
 type LiveCanvasViewProps = {
   modules: readonly LiveModule[];
   /** The canvas order (`canvas.moduleIds`): its first module is the headline. */
   order?: readonly string[];
-  canvasTurn?: number;
-  canvasLocked?: boolean;
   emptyTitle?: string;
   emptyBody?: string;
-  /** Fit the canvas to its container's height (the Now stage); otherwise it flows and scrolls. */
-  fit?: boolean;
+  /** The canvas fills a stage and scrolls inside it (Now); otherwise the page scrolls. */
+  scroll?: boolean;
 };
 
 export function LiveCanvasView({
   modules,
   order,
-  canvasTurn,
-  canvasLocked = false,
   emptyTitle,
   emptyBody,
-  fit = false,
+  scroll = false,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
@@ -68,20 +65,20 @@ export function LiveCanvasView({
       ),
     [pairing],
   );
-  const options = useMemo(
-    () => ({ canvasTurn, canvasLocked, order }),
-    [canvasTurn, canvasLocked, order],
-  );
-  const layout = useMemo(() => solveLiveLayout(laidOut, options), [laidOut, options]);
+  const stream = useMemo(() => solveLiveStream(laidOut, order), [laidOut, order]);
+  // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
+  const readingOrder = useMemo(() => {
+    const byId = new Map(laidOut.map((module) => [module.id, module]));
+    return streamOrder(stream).flatMap((id) => byId.get(id) ?? []);
+  }, [laidOut, stream]);
 
-  const placed =
-    (layout.headline ? 1 : 0) + layout.focus.length + layout.rail.length + layout.shelf.length;
+  const placed = streamCount(stream);
   if (placed === 0) {
     return (
       <Empty
         className={cn(
           'rounded-xl border border-dashed border-border/80 py-16',
-          fit && 'm-4 md:absolute md:inset-0 md:m-6 md:border-transparent',
+          scroll && 'm-4 md:absolute md:inset-0 md:m-6 md:border-transparent',
         )}
         data-testid="live-empty"
       >
@@ -106,30 +103,23 @@ export function LiveCanvasView({
 
   return (
     // Each module on the canvas draws with its own visual form (forms/choose).
-    <FormsProvider modules={laidOut}>
+    <FormsProvider modules={readingOrder}>
       <LiveGrid
-        layout={layout}
+        stream={stream}
         modules={laidOut}
-        fit={fit}
-        options={options}
-        renderModule={(module, placement) => {
-          const pair = placement.zone === 'shelf' ? undefined : pairing.pairOf(module.id);
+        scroll={scroll}
+        renderModule={(module, { headline }) => {
+          const pair = pairing.pairOf(module.id);
           return pair ? (
-            // A fitted cell has a fixed height: the pair scrolls inside it, as a module body does.
+            // A cell has a fixed height: the pair scrolls inside it, as a module body does.
             <div className="h-full min-h-0 overflow-y-auto">
               <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
             </div>
           ) : (
             <LiveModuleFrame
               module={module}
-              state={placement.state}
-              variant={
-                placement.zone === 'shelf'
-                  ? 'shelf'
-                  : placement.zone === 'headline'
-                    ? 'headline'
-                    : 'full'
-              }
+              state="active"
+              variant={headline ? 'headline' : 'full'}
             />
           );
         }}

@@ -1,9 +1,9 @@
 'use client';
 
 // The Now tab: the brand's Now canvas (or an opened saved canvas), read through React Query and
-// kept current by the realtime tail the shell mounts. V3.1: the canvas fills the stage the shell
-// gives it (one screen, no page scroll); its share tools (present, share, client view) and the
-// locked note moved to the header (LiveCanvasMenu, the source chip).
+// kept current by the realtime tail the shell mounts. The canvas fills the stage the shell gives
+// it and scrolls down inside it as answers add sections; its share tools (present, share, client
+// view) and the locked note live in the header (LiveCanvasMenu, the source chip).
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -28,11 +28,11 @@ export function NowSkeleton() {
 
 type NowPanelProps = {
   initialNow?: LiveNowResponse | null;
-  /** Fit the canvas to the stage (the Live page); a test or a narrow host may let it flow. */
-  fit?: boolean;
+  /** The canvas scrolls inside the stage (the Live page); a test or a narrow host may let it flow. */
+  scroll?: boolean;
 };
 
-export function NowPanel({ initialNow, fit = true }: NowPanelProps) {
+export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const t = useTranslations('dashboard');
   const context = useLiveContext();
   const query = useLiveCanvas(context.brandId, context.canvasId, initialNow);
@@ -63,13 +63,7 @@ export function NowPanel({ initialNow, fit = true }: NowPanelProps) {
     <LiveContextProvider
       value={{ ...context, canvasLocked: canvas.locked, canvasTurn: canvas.turn }}
     >
-      <LiveCanvasView
-        fit={fit}
-        modules={modules}
-        order={canvas.moduleIds}
-        canvasTurn={canvas.turn}
-        canvasLocked={canvas.locked}
-      />
+      <LiveCanvasView scroll={scroll} modules={modules} order={canvas.moduleIds} />
     </LiveContextProvider>
   );
 }

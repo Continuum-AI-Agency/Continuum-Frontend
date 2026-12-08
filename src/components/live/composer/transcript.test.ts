@@ -2,11 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import { parseAskDetail, parseRecipeLine } from './events';
 import {
   type ChatLine,
+  canvasBaseline,
   jainaAnswer,
   jainaTurnCount,
   lastAgentOf,
   organicAnswer,
   organicTurnCount,
+  turnModuleIds,
 } from './transcript';
 
 const jainaMessages = [
@@ -96,7 +98,7 @@ describe('event details', () => {
     type: 'paid-top-campaigns',
     title: 'Campañas principales',
     params: {},
-    elements: [{ kind: 'row', label: 'ITESO // FEBRERO 2026' }],
+    elements: [{ kind: 'row', label: 'NORTE // FEBRERO 2026' }],
     surface: 'web',
   };
   it('takes the typed text, else the selection question, and refuses a bad selection', () => {
@@ -118,5 +120,32 @@ describe('event details', () => {
     expect(
       parseRecipeLine({ moduleId: 'm', brandId: 'b', kind: 'changed', note: { es: '', en: '' } }),
     ).toBeNull();
+  });
+});
+
+describe('turnModuleIds', () => {
+  const mod = (id: string, seq: number, sessionId: string | null, morphedFrom?: string) => ({
+    id,
+    seq,
+    state: 'active' as const,
+    sessionRef: sessionId ? { agent: 'jaina' as const, sessionId } : null,
+    spec: { tool: 't', args: {}, ...(morphedFrom ? { morphedFrom } : {}) },
+  });
+
+  it("names the session's new modules and the ones it transformed, never another session's", () => {
+    const baseline = canvasBaseline([mod('old', 3, 's1'), mod('morphed', 1, 's1')]);
+    const now = [
+      mod('old', 4, 's1'),
+      mod('morphed', 2, 's1', 'paid-account-read'),
+      mod('new', 1, 's1'),
+      mod('other', 1, 's2'),
+      mod('agentless', 1, null),
+    ];
+    expect(turnModuleIds(now, 's1', baseline)).toEqual(['morphed', 'new']);
+  });
+
+  it('drops a removed module', () => {
+    const removed = { ...mod('gone', 1, 's1'), state: 'removed' as const };
+    expect(turnModuleIds([removed], 's1', {})).toEqual([]);
   });
 });
