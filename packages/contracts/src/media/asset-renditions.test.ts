@@ -4,6 +4,7 @@ import {
   assetRenditionRoleSchema,
   assetRenditionSchema,
   completeAssetRenditionOperationSchema,
+  isMasterRenditionRole,
   isPageRenditionRole,
   PROXY_LADDER_ROLES,
   pageRenditionRole,
@@ -11,6 +12,12 @@ import {
 } from './asset-renditions';
 
 describe('asset rendition contracts', () => {
+  it('admits delivery master roles with their QC', () => {
+    expect(isMasterRenditionRole('master_tiktok_9x16')).toBe(true);
+    for (const role of ['master_', 'master_TikTok', 'master-tiktok', `master_${'a'.repeat(41)}`])
+      expect(assetRenditionRoleSchema.safeParse(role).success).toBe(false);
+  });
+
   const base = {
     id: '11111111-1111-4111-8111-111111111111',
     brandId: '22222222-2222-4222-8222-222222222222',
@@ -24,6 +31,20 @@ describe('asset rendition contracts', () => {
     createdAt: '2026-07-16T00:00:00.000Z',
     updatedAt: '2026-07-16T00:00:00.000Z',
   } as const;
+
+  it('a master rendition carries its QC object', () => {
+    const master = {
+      ...base,
+      role: 'master_tiktok_9x16',
+      bucket: 'media-masters',
+      mimeType: 'video/mp4',
+    };
+    expect(
+      assetRenditionSchema.safeParse({ ...master, qc: { schema: 'template-forge.master/v1' } })
+        .success,
+    ).toBe(true);
+    expect(assetRenditionSchema.safeParse({ ...master, qc: 'pass' }).success).toBe(false);
+  });
 
   it('requires ready renditions to name their stored object', () => {
     expect(assetRenditionSchema.safeParse(base).success).toBe(true);

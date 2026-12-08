@@ -269,3 +269,20 @@ describe('library-share edge requests', () => {
     expect(link.layout).toBe('grid');
   });
 });
+
+describe('share masters', () => {
+  const token = 'x'.repeat(32);
+  const asset = '11111111-1111-4111-8111-111111111111';
+  it('asks for a master by its rendition role only', () => {
+    const ask = (master: string) =>
+      libraryShareRequestSchema.safeParse({
+        action: 'prepare_download',
+        token,
+        assetId: asset,
+        master,
+      }).success;
+    expect(ask('master_tiktok_9x16')).toBe(true);
+    expect(ask('master_Bad-Role')).toBe(false);
+    expect(ask('proxy_1080')).toBe(false);
+  });
+});

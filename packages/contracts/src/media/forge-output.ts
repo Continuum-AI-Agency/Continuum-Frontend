@@ -61,6 +61,13 @@ export const forgeOutputLibraryStateSchema = z.object({
   versionNumber: z.number().int().positive(),
   versionCount: z.number().int().positive(),
   commentCount: z.number().int().nonnegative(),
+  /**
+   * Notes owed: unresolved thread roots (replies and resolved threads excluded). Optional until
+   * every reader has it; a reader falls back to commentCount when it is absent.
+   */
+  openCommentCount: z.number().int().nonnegative().optional(),
+  /** Of the open threads, those a client wrote through a share link (`visibility = 'external'`). */
+  clientOpenCount: z.number().int().nonnegative().optional(),
 });
 export type ForgeOutputLibraryState = z.infer<typeof forgeOutputLibraryStateSchema>;
 

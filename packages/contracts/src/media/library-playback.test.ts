@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   LIBRARY_PROXY_LADDER,
   LIBRARY_VIDEO_PLAYBACK_ROLES,
+  libraryMasterSchema,
   libraryPlaybackSchema,
   SCRUB_SPRITE_TILES,
   scrubSpriteTile,
@@ -56,5 +57,38 @@ describe('ladder', () => {
     expect(
       libraryPlaybackSchema.safeParse({ ...base, rungs: [{ ...rung, role: 'poster' }] }).success,
     ).toBe(false);
+  });
+});
+
+describe('masters', () => {
+  const base = {
+    assetId: '00000000-0000-4000-8000-000000000001',
+    assetVersionId: '00000000-0000-4000-8000-000000000002',
+    rungs: [],
+    sprite: null,
+    audioProxy: null,
+  };
+  const master = {
+    role: 'master_tiktok_9x16',
+    profileId: 'tiktok-9x16',
+    label: 'TikTok 9:16',
+    extension: 'mp4',
+    mimeType: 'video/mp4',
+    sizeBytes: 10,
+    width: 1080,
+    height: 1920,
+    signedUrl: 'https://x.supabase.co/m.mp4',
+    loudnessLufs: -14,
+    qcPassed: true,
+  };
+
+  it('defaults to none, so an older response still parses', () => {
+    expect(libraryPlaybackSchema.parse(base).masters).toEqual([]);
+    expect(libraryPlaybackSchema.parse({ ...base, masters: [master] }).masters).toEqual([master]);
+  });
+
+  it('refuses a non-master role and a profile id that is not a file-name slug', () => {
+    expect(libraryMasterSchema.safeParse({ ...master, role: 'proxy_1080' }).success).toBe(false);
+    expect(libraryMasterSchema.safeParse({ ...master, profileId: '../x' }).success).toBe(false);
   });
 });

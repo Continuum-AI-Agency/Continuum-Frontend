@@ -78,13 +78,13 @@ export function AssetDownloadButton({
   const [busy, setBusy] = useState(false);
   const [menuOpened, setMenuOpened] = useState(false);
   const [stillReady, setStillReady] = useState(false);
-  const timed = asset.kind === 'video' || asset.kind === 'audio';
-  // Looked up the first time the menu opens, never for a card that is only rendered.
+  // Looked up the first time the menu opens, never for a card that is only rendered. Any
+  // kind: a delivery master can hang off an image or file as well as a video.
   const playback = useLibraryPlayback({
     brandId,
     assetId: asset.id,
     versionId,
-    enabled: menuOpened && timed,
+    enabled: menuOpened,
   });
 
   const fileName = asset.fileName || asset.title || `asset-${asset.id}`;
@@ -163,6 +163,7 @@ export function AssetDownloadButton({
   const stageVideo = stillReady ? activeStageVideo() : null;
   const rungs = playback?.rungs ?? [];
   const audioProxy = playback?.audioProxy ?? null;
+  const masters = playback?.masters ?? [];
 
   return (
     <DropdownMenu
@@ -237,6 +238,31 @@ export function AssetDownloadButton({
                 {translateUi('audio_proxy_aac_f4ea2d20')}
               </DropdownMenuItem>
             ) : null}
+          </>
+        ) : null}
+        {masters.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {masters.map((master) => (
+              <DropdownMenuItem
+                key={master.role}
+                data-testid={`download-${master.role}`}
+                title={
+                  master.qcPassed
+                    ? master.loudnessLufs === null
+                      ? translateUi('masters_qc_passed_6513a159')
+                      : translateUi('masters_qc_loudness_3814b634', {
+                          lufs: master.loudnessLufs.toFixed(1),
+                        })
+                    : undefined
+                }
+                onClick={() =>
+                  saveSignedUrl(master.signedUrl, `${stem}.${master.profileId}.${master.extension}`)
+                }
+              >
+                {translateUi('masters_profile_ee30d7f7', { profile: master.label })}
+              </DropdownMenuItem>
+            ))}
           </>
         ) : null}
         {asset.kind === 'video' ? (

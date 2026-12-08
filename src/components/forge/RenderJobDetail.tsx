@@ -18,6 +18,7 @@ import {
   FileDigit,
   Layers,
   Loader2,
+  MessagesSquare,
   RectangleHorizontal,
   RefreshCw,
   Timer,
@@ -582,32 +583,42 @@ export function RenderJobDetail({
               {downloadError}
             </p>
           ) : null}
-          {/* Each file as the Library holds it: where its review stands, and its thread. */}
-          {inLibrary.length ? (
-            <ul
-              aria-label={translateUi('in_the_library_55c9c6bf')}
-              className="m-0 flex list-none flex-col gap-1 p-0"
-            >
-              {inLibrary.map((output) => (
-                <li key={output.assetId} className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">
-                    {output.fileName}
-                  </span>
-                  <LibraryStateLine
-                    brandId={job.brandId}
-                    assetId={output.assetId}
-                    state={libraryState.get(output.assetId)}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col divide-y divide-border">
           <FactList
             className="p-[var(--card-pad)]"
             facts={[
+              // First, so where each file's review stands is read before how it rendered.
+              ...(inLibrary.length
+                ? [
+                    {
+                      icon: MessagesSquare,
+                      label: translateUi('in_the_library_55c9c6bf'),
+                      wide: true,
+                      value: (
+                        <ul
+                          aria-label={translateUi('in_the_library_55c9c6bf')}
+                          className="m-0 flex list-none flex-col gap-1.5 p-0"
+                        >
+                          {inLibrary.map((output) => (
+                            <li key={output.assetId} className="flex min-w-0 flex-col gap-1">
+                              <span className="truncate font-mono text-2xs text-muted-foreground">
+                                {output.fileName}
+                              </span>
+                              <LibraryStateLine
+                                brandId={job.brandId}
+                                assetId={output.assetId}
+                                state={libraryState.get(output.assetId)}
+                                prominent
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 icon: CircleDot,
                 label: translateUi('status_920e413c'),

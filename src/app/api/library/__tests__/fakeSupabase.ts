@@ -165,6 +165,17 @@ class FakeQuery implements PromiseLike<Result<FakeRow[]>> {
     return this;
   }
 
+  // SQL LIKE: % is any run, _ any one character.
+  like(column: string, pattern: string): this {
+    const source = pattern
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/%/g, '.*')
+      .replace(/_/g, '.');
+    const matcher = new RegExp(`^${source}$`);
+    this.filters.push((row) => matcher.test(String(row[column] ?? '')));
+    return this;
+  }
+
   in(column: string, values: readonly unknown[]): this {
     this.filters.push((row) => values.includes(row[column]));
     return this;

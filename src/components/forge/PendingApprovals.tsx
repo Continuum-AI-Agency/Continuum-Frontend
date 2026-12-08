@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { OpenInLibrary } from '@/components/forge/libraryState';
+import { OpenInLibrary, ReviewInForge } from '@/components/forge/libraryState';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import { thumbnailSrc } from '@/components/forge/renderOutputMedia';
 import { VideoStill } from '@/components/media/VideoStill';
@@ -287,7 +287,8 @@ function ApprovalCard({
             </Badge>
           ) : null}
           {assetId ? (
-            <span className="text-xs">
+            <span className="inline-flex items-center gap-2 text-xs">
+              <ReviewInForge brandId={approval.brandId} assetId={assetId} prominent />
               <OpenInLibrary brandId={approval.brandId} assetId={assetId} />
             </span>
           ) : null}
