@@ -318,7 +318,7 @@ export const updateShareLinkRequestSchema = z
     allowDownload: z.boolean().optional(),
     expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
     // Plaintext only on the way in: the route hashes it; null removes the passcode.
-    passcode: z.string().min(4).max(128).nullable().optional(),
+    passcode: z.string().min(8).max(128).nullable().optional(),
   })
   .strict();
 export type UpdateShareLinkRequest = z.infer<typeof updateShareLinkRequestSchema>;

@@ -197,6 +197,7 @@
   "sentence_40ece27a83d2": "Conectando <v0></v0>…",
   "sentence_bbbf66990ccd": "Selecionando em <v0></v0>…",
   "sharePasscodeInvalid": "O código de acesso está incorreto. Confira e tente novamente.",
+  "sharePasscodeLocked": "Muitas tentativas com o código de acesso. Aguarde uma hora e tente novamente, ou peça um novo link a quem o enviou.",
   "shareIdentityRequired": "Insira seu nome e e-mail para revisar este trabalho.",
   "shareFieldEditDenied": "Este campo não pode ser editado por este link.",
   "shareFieldValueInvalid": "Esse valor não é válido para este campo. Confira o formato e o intervalo permitido.",

@@ -20,7 +20,7 @@ import {
   reviewerSessionCookieName,
 } from './reviewerSession.server.ts';
 import { invokeLibraryShare } from './shareEdge.server.ts';
-import { recordShareEvent, viewerContext } from './shareEvents.server.ts';
+import { recordShareEvent, viewerContext, viewerIp } from './shareEvents.server.ts';
 
 async function recordReviewerEvent(
   token: string,
@@ -60,6 +60,8 @@ export async function establishReviewerSession(
   const result = await invokePublicCreativeOperation({
     action: 'create_external_reviewer_session',
     ...input.data,
+    // The edge function counts failed passcodes per viewer.
+    viewerIp: await viewerIp(),
   });
   if (!result.ok) return { error: publicErrorMessage(result.code, uiText, result.status) };
   const session = externalReviewerSessionResponseSchema.safeParse(result.data);
@@ -95,6 +97,7 @@ async function reviewerSessionForMutation(
   const sessionResult = await invokePublicCreativeOperation({
     action: 'create_external_reviewer_session',
     ...identity.data,
+    viewerIp: await viewerIp(),
   });
   if (!sessionResult.ok)
     return {
@@ -272,6 +275,8 @@ export async function setViewerName(
   const result = await invokePublicCreativeOperation({
     action: 'create_external_reviewer_session',
     ...input.data,
+    // The edge function counts failed passcodes per viewer.
+    viewerIp: await viewerIp(),
   });
   if (!result.ok)
     return { error: publicErrorMessage(result.code, uiText, result.status), saved: false };

@@ -197,6 +197,7 @@
   "sentence_40ece27a83d2": "Connecting <v0></v0>…",
   "sentence_bbbf66990ccd": "Selecting from <v0></v0>…",
   "sharePasscodeInvalid": "The passcode is incorrect. Check it and try again.",
+  "sharePasscodeLocked": "Too many passcode attempts. Wait an hour and try again, or ask the sender for a new link.",
   "shareIdentityRequired": "Enter your name and email to review this work.",
   "shareFieldEditDenied": "This field cannot be edited from this link.",
   "shareFieldValueInvalid": "That value does not fit this field. Check its format and allowed range.",

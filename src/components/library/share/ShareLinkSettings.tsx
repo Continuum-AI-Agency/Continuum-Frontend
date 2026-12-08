@@ -476,7 +476,7 @@ export function ShareLinkSettings({
               type="password"
               name="newPasscode"
               autoComplete="new-password"
-              minLength={4}
+              minLength={8}
               maxLength={128}
               className={FIELD}
               value={newPasscode}
