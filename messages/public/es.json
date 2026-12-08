@@ -198,6 +198,7 @@
   "sentence_bbbf66990ccd": "Seleccionando en <v0></v0>…",
   "sharePasscodeInvalid": "El código de acceso es incorrecto. Revísalo y vuelve a intentar.",
   "sharePasscodeLocked": "Demasiados intentos con el código de acceso. Espera una hora y vuelve a intentar, o pide un enlace nuevo a quien te lo envió.",
+  "shareMasterDownload": "Máster · {label}",
   "shareIdentityRequired": "Ingresa tu nombre y correo para revisar este trabajo.",
   "shareFieldEditDenied": "Este campo no se puede editar desde este enlace.",
   "shareFieldValueInvalid": "Ese valor no es válido para este campo. Revisa el formato y el rango permitido.",

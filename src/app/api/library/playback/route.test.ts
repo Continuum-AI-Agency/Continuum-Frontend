@@ -57,6 +57,7 @@ function useDb(renditions: FakeRow[], asset: FakeRow = {}) {
   });
   const client = createFakeSupabaseClient({ db });
   hooks.__testCreateSupabaseServerClient = () => Promise.resolve(client);
+  return client;
 }
 
 function get(params: Record<string, string>) {
@@ -208,5 +209,93 @@ describe('GET /api/library/playback', () => {
     expect(body.fileName).toBe('hero-cut.mov');
     const older = libraryPlaybackSchema.parse(await (await get({ versionId: OLD_ID })).json());
     expect(older.fileName).toBeUndefined();
+  });
+
+  it('lists ready masters apart from the ladder, signed from their own bucket, named by profile', async () => {
+    const signedFrom: { bucket: string; path: string }[] = [];
+    hooks.__testMintSignedUrls = (items: { bucket: string; path: string }[]) => {
+      signedFrom.push(...items);
+      return Promise.resolve(
+        new Map(items.map((item) => [item.path, `https://signed.test/${item.path}`])),
+      );
+    };
+    const master = (role: string, overrides: FakeRow = {}) =>
+      rendition(role, {
+        bucket: 'media-masters',
+        storage_path: `${BRAND_ID}/${ASSET_ID}/${HEAD_ID}/${role}.mp4`,
+        ...overrides,
+      });
+    useDb([
+      rendition('preview_video', { width: 1280, height: 720 }),
+      master('master_tiktok_9x16', {
+        width: 1080,
+        height: 1920,
+        qc: {
+          schema: 'template-forge.master/v1',
+          profile: { id: 'tiktok-9x16', label: 'TikTok 9:16', sha256: 'abc' },
+          artifact: { loudness: { integrated: -14.04, truePeak: -1.2 }, qc: { state: 'pass' } },
+        },
+      }),
+      master('master_broadcast', {
+        mime_type: 'application/mxf',
+        // No label: the menu shows the profile id as it is.
+        qc: { profile: { id: 'broadcast' } },
+      }),
+      master('master_web_16x9', { state: 'processing' }),
+      master('master_odd', { mime_type: 'video/webm' }),
+    ]);
+
+    const body = libraryPlaybackSchema.parse(await (await get({})).json());
+    expect(body.rungs.map((rung) => rung.role)).toEqual(['preview_video']);
+    expect(body.masters).toEqual([
+      {
+        role: 'master_broadcast',
+        profileId: 'broadcast',
+        label: 'broadcast',
+        extension: 'mxf',
+        mimeType: 'application/mxf',
+        sizeBytes: 1000,
+        width: 1920,
+        height: 1080,
+        signedUrl: `https://signed.test/${BRAND_ID}/${ASSET_ID}/${HEAD_ID}/master_broadcast.mp4`,
+        loudnessLufs: null,
+        qcPassed: null,
+      },
+      {
+        role: 'master_tiktok_9x16',
+        profileId: 'tiktok-9x16',
+        label: 'TikTok 9:16',
+        extension: 'mp4',
+        mimeType: 'video/mp4',
+        sizeBytes: 1000,
+        width: 1080,
+        height: 1920,
+        signedUrl: `https://signed.test/${BRAND_ID}/${ASSET_ID}/${HEAD_ID}/master_tiktok_9x16.mp4`,
+        loudnessLufs: -14.04,
+        qcPassed: true,
+      },
+    ]);
+    expect(
+      signedFrom.filter((item) => item.path.includes('master_')).map((item) => item.bucket),
+    ).toEqual(['media-masters', 'media-masters', 'media-masters']);
+  });
+
+  it('keeps playback when the master read fails (a database without the qc column)', async () => {
+    const client = useDb([rendition('preview_video')]);
+    const schema = client.schema;
+    client.schema = (name: string) => {
+      const scoped = schema(name);
+      return {
+        ...scoped,
+        from: (table: string) =>
+          Object.assign(scoped.from(table), {
+            like: () => Promise.resolve({ data: null, error: { message: 'no column qc' } }),
+          }) as never,
+      };
+    };
+
+    const body = libraryPlaybackSchema.parse(await (await get({})).json());
+    expect(body.rungs.map((rung) => rung.role)).toEqual(['preview_video']);
+    expect(body.masters).toEqual([]);
   });
 });

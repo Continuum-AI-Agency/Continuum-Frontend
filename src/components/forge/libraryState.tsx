@@ -5,11 +5,15 @@ import {
   libraryBrowseQuerySchema,
   type MediaReviewStatus,
 } from '@continuum/contracts';
-import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, MessageSquare } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ExternalLink, Loader2, MessageSquare, MessagesSquare } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { type ReactNode, type SyntheticEvent, useEffect, useMemo, useState } from 'react';
+import { lookupLibraryAsset } from '@/components/forge/RenderRowsImport';
 import { Pill } from '@/components/kibo-ui/pill';
+import { buttonVariants } from '@/components/ui/button';
+import { toast } from '@/components/ui/toast-imperative';
 import { Link } from '@/i18n/navigation';
 import { librarySearchPath } from '@/lib/library/libraryHref';
 import { REVIEW_STATUS_META, REVIEW_STATUS_ORDER } from '@/lib/library/reviewStatus';
@@ -18,7 +22,13 @@ import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 import { FORGE_STALE_MS, forgeQueryKeys } from './queryKeys';
 
 // Every Forge output is a Library asset — reviewed, versioned and discussed there. This reads that
-// side back, so the ledger says where an output stands and links to its thread in the Library.
+// side back, so the ledger says where an output stands, and opens the Library's own review (thread,
+// timecoded notes, versions, approval, share, download, fields) over the Forge without leaving it.
+
+// The Library's asset detail, loaded only when someone opens a review.
+const AssetDetail = dynamic(() => import('@/components/library/detail/AssetDetailMessages'), {
+  ssr: false,
+});
 
 /** The route's ceiling on ids per read. */
 const MAX_ASSETS = 200;
@@ -95,6 +105,37 @@ export function CommentCount({ count }: { count: number }) {
   );
 }
 
+/**
+ * Notes owed: unresolved threads, and how many of them a client wrote through a share link. The raw
+ * count when the Backend predates the open counts.
+ */
+export function NotesOwed({
+  state,
+}: {
+  state: Pick<ForgeOutputLibraryState, 'commentCount' | 'openCommentCount' | 'clientOpenCount'>;
+}) {
+  const translateUi = useUiTranslations('library');
+  if (state.openCommentCount === undefined) return <CommentCount count={state.commentCount} />;
+  const client = state.clientOpenCount ?? 0;
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 tabular-nums',
+        state.openCommentCount ? 'text-foreground' : 'text-muted-foreground',
+      )}
+      title={translateUi('notes_owed_hint_5a0e9c44', { value0: String(state.commentCount) })}
+    >
+      <MessageSquare className="size-3" aria-hidden />
+      {translateUi('notes_owed_open_7c1e4a20', { count: state.openCommentCount })}
+      {client ? (
+        <span className="font-medium">
+          ({translateUi('notes_owed_client_3b8d2f61', { count: client })})
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function OpenInLibrary({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('library');
 
@@ -108,15 +149,111 @@ export function OpenInLibrary({ brandId, assetId }: { brandId: string; assetId: 
   );
 }
 
-/** One output's review status, comments and version, then its link. The link needs no read. */
+/**
+ * Review an output in place: the Library's asset detail as a dialog over the Forge. The asset is
+ * read when the review opens (the Forge only holds its id); anything changed there — a decision,
+ * a comment, a new version — refreshes the Forge's Library state on close. `prominent` draws it as
+ * a button; `children` replaces its face (the ledger's review pill).
+ */
+export function ReviewInForge({
+  brandId,
+  assetId,
+  prominent = false,
+  children,
+}: {
+  brandId: string;
+  assetId: string;
+  prominent?: boolean;
+  children?: ReactNode;
+}) {
+  const translateUi = useUiTranslations('library');
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const {
+    data: asset,
+    isFetching,
+    isError,
+  } = useQuery({
+    queryKey: forgeQueryKeys.mediaAsset(brandId, assetId),
+    queryFn: () => lookupLibraryAsset(brandId, assetId),
+    enabled: open,
+    staleTime: FORGE_STALE_MS.active,
+    retry: false,
+  });
+  const missing = open && !isFetching && (isError || asset === null);
+  useEffect(() => {
+    if (!missing) return;
+    toast.error(translateUi('review_unavailable_9c41e2a7'));
+    setOpen(false);
+  }, [missing, translateUi]);
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['forge', brandId, 'library-state'] });
+    void queryClient.invalidateQueries({ queryKey: forgeQueryKeys.mediaAsset(brandId, assetId) });
+  };
+
+  // React events bubble through portals, so the dialog's clicks would reach whatever holds the
+  // trigger (a ledger row opens on click). They stop here.
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen(true);
+        }}
+        aria-busy={open && isFetching}
+        title={translateUi('review_here_hint_4b7d0f13')}
+        className={
+          prominent
+            ? cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-7 gap-1.5 px-2.5 text-xs')
+            : children
+              ? 'inline-flex rounded-full hover:opacity-80'
+              : 'inline-flex items-center gap-1 text-primary hover:underline'
+        }
+        data-testid="forge-review-in-place"
+      >
+        {children ?? (
+          <>
+            {open && isFetching ? (
+              <Loader2 className="size-3 animate-spin" aria-hidden />
+            ) : (
+              <MessagesSquare className="size-3" aria-hidden />
+            )}{' '}
+            {translateUi('review_here_5d2e9b71')}
+          </>
+        )}
+      </button>
+      {open && asset ? (
+        // biome-ignore lint/a11y/noStaticElementInteractions: not a control; it only stops the dialog's events bubbling to the trigger's row
+        <div className="contents" onClick={stop} onKeyDown={stop}>
+          <AssetDetail
+            brandId={brandId}
+            asset={asset}
+            onAssetChanged={refresh}
+            onClose={() => {
+              setOpen(false);
+              refresh();
+            }}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** One output's review status, comments and version, then review in place or in the Library. */
 export function LibraryStateLine({
   brandId,
   assetId,
   state,
+  prominent = false,
 }: {
   brandId: string;
   assetId: string;
   state: ForgeOutputLibraryState | undefined;
+  prominent?: boolean;
 }) {
   const translateUi = useUiTranslations('library');
 
@@ -125,7 +262,7 @@ export function LibraryStateLine({
       {state ? (
         <>
           <ReviewStatusPill status={state.reviewStatus} />
-          <CommentCount count={state.commentCount} />
+          <NotesOwed state={state} />
           {state.versionCount > 1 ? (
             <span
               className="font-mono tabular-nums text-muted-foreground"
@@ -139,6 +276,7 @@ export function LibraryStateLine({
           ) : null}
         </>
       ) : null}
+      <ReviewInForge brandId={brandId} assetId={assetId} prominent={prominent} />
       <OpenInLibrary brandId={brandId} assetId={assetId} />
     </span>
   );

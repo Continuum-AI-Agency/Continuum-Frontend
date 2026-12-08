@@ -15,6 +15,7 @@ import type {
   MediaAsset,
   PublicShareAsset,
   PublicShareComment,
+  PublicShareMaster,
   PublicSharePayload,
   ShareFeaturedField,
   ShareLinkLayout,
@@ -86,6 +87,46 @@ function DownloadButton({
       <Download className="size-3.5" aria-hidden />
       {uiText('download_d6eafe8')}
     </a>
+  );
+}
+
+// Delivery masters of the shown version, each through the download route (recorded, and
+// signed only when asked for). Listed by library-share only on a link without protection.
+function MasterDownloads({
+  token,
+  assetId,
+  versionId,
+  masters,
+}: {
+  token: string;
+  assetId: string;
+  versionId: string;
+  masters: PublicShareMaster[];
+}) {
+  const uiText = useTranslations('public');
+  const locale = useLocale();
+  return (
+    <div className="flex flex-wrap gap-1.5" data-share-masters={assetId}>
+      {masters.map((master) => {
+        const query = new URLSearchParams({
+          asset: assetId,
+          version: versionId,
+          master: master.role,
+        });
+        const size = formatBytes(master.sizeBytes, locale);
+        return (
+          <a
+            key={master.role}
+            href={`/share/${token}/download?${query}`}
+            className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-2xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <Download className="size-3" aria-hidden />
+            {uiText('shareMasterDownload', { label: master.label })}
+            {size ? ` · ${size}` : ''}
+          </a>
+        );
+      })}
+    </div>
   );
 }
 
@@ -468,6 +509,14 @@ function SharedAssetTile({
           <DownloadButton asset={asset} token={token} versionId={versionId} />
         ) : null}
       </div>
+      {allowDownload && sharedAsset.masters?.length ? (
+        <MasterDownloads
+          token={token}
+          assetId={asset.id}
+          versionId={versionId}
+          masters={sharedAsset.masters}
+        />
+      ) : null}
       {showMetadata ? (
         <p className="text-xs text-muted-foreground">
           {asset.mimeType}

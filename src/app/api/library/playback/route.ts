@@ -1,4 +1,3 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import {
   LIBRARY_PROXY_LADDER,
   LIBRARY_VIDEO_PLAYBACK_ROLES,
@@ -7,6 +6,8 @@ import {
 } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { claimsIdentityOf } from '@/lib/auth/claims';
+import { masterFromRow } from '@/lib/library/masters';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
 import { mintSignedUrls } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
   }
 
   // asset_id and brand_id ride along so a version id from another asset reads nothing.
-  const [{ data, error }, { data: version }] = await Promise.all([
+  const [{ data, error }, { data: version }, masterRead] = await Promise.all([
     mediaSchema(supabase)
       .from('asset_renditions')
       .select(
@@ -86,14 +87,32 @@ export async function GET(request: Request) {
       .eq('id', assetVersionId)
       .eq('asset_id', assetId)
       .maybeSingle(),
+    // Its own read, so a database without the qc column yet loses the masters, not playback.
+    mediaSchema(supabase)
+      .from('asset_renditions')
+      .select(
+        'role, bucket, storage_path, mime_type, size_bytes, width, height, duration_ms, updated_at, qc',
+      )
+      .eq('asset_version_id', assetVersionId)
+      .eq('asset_id', assetId)
+      .eq('brand_id', brandId)
+      .eq('state', 'ready')
+      .like('role', 'master_%'),
   ]);
   if (error) {
     console.error('[library/playback] rendition read failed', error);
     return NextResponse.json({ error: 'Query failed' }, { status: 502 });
   }
+  if (masterRead.error) console.error('[library/playback] master read failed', masterRead.error);
   const rows = (data ?? []) as PlaybackRow[];
+  const masterRows = (masterRead.data ?? []) as (PlaybackRow & { qc: unknown })[];
+  // Each row signs from its own bucket: masters live in media-masters, proxies in media-previews.
   const signed = await mintSignedUrls(
-    rows.map((row) => ({ bucket: row.bucket, path: row.storage_path, version: row.updated_at })),
+    [...rows, ...masterRows].map((row) => ({
+      bucket: row.bucket,
+      path: row.storage_path,
+      version: row.updated_at,
+    })),
   );
   // A row whose URL did not sign is left out rather than offered as a dead source.
   const ready = (role: string) => {
@@ -123,6 +142,14 @@ export async function GET(request: Request) {
   const sprite = ready('scrub_sprite');
   const audio = ready('audio_proxy');
   const fileName = (version as { file_name: string | null } | null)?.file_name;
+  const masters = masterRows
+    .flatMap((row) => {
+      const signedUrl = signed.get(row.storage_path);
+      const fields = masterFromRow(row);
+      const master = signedUrl && fields ? { ...fields, signedUrl } : null;
+      return master ? [master] : [];
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
   const body: LibraryPlayback = {
     assetId,
     assetVersionId,
@@ -149,6 +176,7 @@ export async function GET(request: Request) {
           sizeBytes: audio.row.size_bytes,
         }
       : null,
+    masters,
   };
   return NextResponse.json(body, { headers: { 'Cache-Control': 'private, no-store' } });
 }

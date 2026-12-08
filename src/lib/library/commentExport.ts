@@ -1,5 +1,7 @@
 // Review comments as editing-app markers: CSV, a DaVinci Resolve marker EDL,
-// Final Cut Pro FCPXML and Premiere Pro (FCP7 xmeml) marker XML. Pure functions;
+// Final Cut Pro FCPXML, Premiere Pro (FCP7 xmeml) marker XML, an OpenTimelineIO
+// timeline (Resolve, Avid, Hiero, any OTIO tool) and WebVTT cues for any HTML5
+// player. Pure functions;
 // the caller supplies the asset's MEASURED frame rate, because a marker that
 // lands one frame off is a note about the wrong frame.
 //
@@ -49,7 +51,7 @@ export type ExportContext = {
 export const TIMELINE_STARTS = ['hour', 'source'] as const;
 export type TimelineStart = (typeof TIMELINE_STARTS)[number];
 
-export const COMMENT_EXPORT_FORMATS = ['csv', 'edl', 'fcpxml', 'premiere'] as const;
+export const COMMENT_EXPORT_FORMATS = ['csv', 'edl', 'fcpxml', 'premiere', 'otio', 'vtt'] as const;
 export type CommentExportFormat = (typeof COMMENT_EXPORT_FORMATS)[number];
 
 const STANDARD_RATES: readonly FrameRate[] = [
@@ -176,8 +178,12 @@ function markerText(comment: ExportComment): string {
   return `${comment.author}: ${comment.body}`.replace(/\s+/g, ' ').trim();
 }
 
+// Comments come from outside the team (share-link reviewers), and a cell that opens
+// with = + - @ or a control character runs as a formula in a spreadsheet. Such text
+// is prefixed with ' so it stays text (OWASP CSV injection).
 function csvCell(value: string | number): string {
-  const text = String(value);
+  const text =
+    typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
@@ -238,11 +244,18 @@ export function commentsToResolveEdl(comments: ExportComment[], context: ExportC
       `${event}  001      V     C        ${tcIn} ${tcOut} ${rec(inFrame)} ${rec(inFrame + 1)}  `,
     );
     lines.push(
-      ` |C:ResolveColorBlue |M:${markerText(comment).replaceAll('|', '/')} |D:${outFrame - inFrame}`,
+      ` |C:${resolveColor(comment)} |M:${markerText(comment).replaceAll('|', '/')} |D:${outFrame - inFrame}`,
     );
     lines.push('');
   });
   return lines.join('\r\n');
+}
+
+// What is left to do reads at a glance on the timeline: resolved notes green, notes an
+// outside reviewer left yellow, the team's own open notes blue.
+function resolveColor(comment: ExportComment): string {
+  if (comment.resolved) return 'ResolveColorGreen';
+  return comment.visibility === 'external' ? 'ResolveColorYellow' : 'ResolveColorBlue';
 }
 
 function xml(text: string): string {
@@ -365,6 +378,106 @@ export function commentsToPremiereXml(comments: ExportComment[], context: Export
   ].join('\n');
 }
 
+// OpenTimelineIO: one clip on one video track, its markers on the clip in the clip's
+// own (source) time, so they stay with the media when the clip is cut into another
+// timeline. The timeline starts where the other formats' record timelines start.
+export function commentsToOtio(comments: ExportComment[], context: ExportContext): string {
+  const { rate } = context;
+  const source = context.source ?? ZERO_SOURCE_TIMECODE;
+  const fps = framesPerSecond(rate);
+  const time = (value: number) => ({ OTIO_SCHEMA: 'RationalTime.1', rate: fps, value });
+  const range = (start: number, duration: number) => ({
+    OTIO_SCHEMA: 'TimeRange.1',
+    start_time: time(start),
+    duration: time(duration),
+  });
+  const durationFrames = Math.max(1, frameAtMs(context.durationMs, rate));
+  const fileName = context.fileName ?? context.assetName;
+  const item = { metadata: {}, effects: [], enabled: true };
+  const markers = markerSpans(comments, rate).map(({ comment, inFrame, outFrame }) => ({
+    OTIO_SCHEMA: 'Marker.2',
+    name: markerText(comment).slice(0, 120),
+    color: comment.resolved ? 'GREEN' : comment.visibility === 'external' ? 'YELLOW' : 'BLUE',
+    marked_range: range(source.startFrame + inFrame, outFrame - inFrame),
+    comment: comment.body,
+    metadata: {
+      continuum: {
+        commentId: comment.id,
+        author: comment.author,
+        status: comment.resolved ? 'resolved' : 'open',
+        visibility: comment.visibility,
+        createdAt: comment.createdAt,
+      },
+    },
+  }));
+  const reference = {
+    OTIO_SCHEMA: 'ExternalReference.1',
+    name: fileName,
+    metadata: {},
+    available_range: range(source.startFrame, durationFrames),
+    available_image_bounds: null,
+    target_url: fileUrl(fileName, 'file:///'),
+  };
+  const timeline = {
+    OTIO_SCHEMA: 'Timeline.1',
+    name: `${context.assetName} review`,
+    metadata: {},
+    global_start_time: time(timelineStartFrame(context)),
+    tracks: {
+      OTIO_SCHEMA: 'Stack.1',
+      name: 'tracks',
+      source_range: null,
+      markers: [],
+      ...item,
+      children: [
+        {
+          OTIO_SCHEMA: 'Track.1',
+          name: 'V1',
+          kind: 'Video',
+          source_range: null,
+          markers: [],
+          ...item,
+          children: [
+            {
+              OTIO_SCHEMA: 'Clip.2',
+              name: context.assetName,
+              source_range: range(source.startFrame, durationFrames),
+              markers,
+              media_references: { DEFAULT_MEDIA: reference },
+              active_media_reference_key: 'DEFAULT_MEDIA',
+              ...item,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  return `${JSON.stringify(timeline, null, 2)}\n`;
+}
+
+function vttTime(ms: number): string {
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+  return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`;
+}
+
+/** The shortest a note stays on screen in a player, so a one-frame note can be read. */
+export const VTT_MIN_CUE_MS = 2000;
+
+// WebVTT cues in media time (the file's first frame is 0): each note shows from its
+// frame for at least VTT_MIN_CUE_MS, so the cut plays with its notes in any HTML5 player.
+export function commentsToVtt(comments: ExportComment[], context: ExportContext): string {
+  const cues = markerSpans(comments, context.rate).map(({ comment, inFrame, outFrame }, index) => {
+    const start = msForFrame(inFrame, context.rate);
+    const end = Math.max(msForFrame(outFrame, context.rate), start + VTT_MIN_CUE_MS);
+    const text = markerText(comment)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+    return `${index + 1}\n${vttTime(start)} --> ${vttTime(end)}\n${comment.resolved ? '✓ ' : ''}${text}\n`;
+  });
+  return `WEBVTT\n\n${cues.join('\n')}`;
+}
+
 export const COMMENT_EXPORT_FILES: Record<
   CommentExportFormat,
   { extension: string; contentType: string; build: typeof commentsToCsv }
@@ -381,6 +494,12 @@ export const COMMENT_EXPORT_FILES: Record<
     contentType: 'application/xml; charset=utf-8',
     build: commentsToPremiereXml,
   },
+  otio: {
+    extension: 'otio',
+    contentType: 'application/json; charset=utf-8',
+    build: commentsToOtio,
+  },
+  vtt: { extension: 'vtt', contentType: 'text/vtt; charset=utf-8', build: commentsToVtt },
 };
 
 // The markers of one version: every live comment whose thread is pinned to a

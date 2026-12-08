@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import {
   commentsToCsv,
   commentsToFcpxml,
+  commentsToOtio,
   commentsToPremiereXml,
   commentsToResolveEdl,
+  commentsToVtt,
   type ExportComment,
   exportCommentsForVersion,
   frameAtMs,
@@ -304,5 +306,93 @@ describe.skipIf(!xmllint)('DTD validity (xmllint)', () => {
   it('rejects a document the DTD does not allow (the check can fail)', () => {
     const broken = commentsToFcpxml(comments, context).replace('<marker ', '<marker bogus="1" ');
     expect(validate(broken, 'FCPXMLv1_10.dtd').ok).toBe(false);
+  });
+});
+
+describe('CSV formula injection', () => {
+  it('keeps a reviewer comment that looks like a formula as text', () => {
+    const csv = commentsToCsv(
+      [
+        comment({ id: 'f1', body: '=HYPERLINK("http://x","y")' }),
+        comment({ id: 'f2', body: '@SUM(A1:A2)', timeMs: 40 }),
+        comment({ id: 'f3', body: '-fix the logo', timeMs: 80 }),
+      ],
+      context,
+    );
+    expect(csv).toContain('"\'=HYPERLINK(""http://x"",""y"")"');
+    expect(csv).toContain(",'@SUM(A1:A2),");
+    expect(csv).toContain(",'-fix the logo,");
+  });
+});
+
+describe('Resolve EDL marker colours', () => {
+  it('marks resolved green, an outside reviewer yellow, the team blue', () => {
+    const edl = commentsToResolveEdl(
+      [
+        comment({ id: 'a', resolved: true }),
+        comment({ id: 'b', timeMs: 40, visibility: 'external' }),
+        comment({ id: 'c', timeMs: 80 }),
+      ],
+      context,
+    );
+    expect(edl).toContain('|C:ResolveColorGreen |M:');
+    expect(edl).toContain('|C:ResolveColorYellow |M:');
+    expect(edl).toContain('|C:ResolveColorBlue |M:');
+  });
+});
+
+describe('OpenTimelineIO', () => {
+  it('puts each marker on the clip in source time, coloured by status', () => {
+    const doc = JSON.parse(
+      commentsToOtio([...comments, comment({ id: 'done', timeMs: 0, resolved: true })], {
+        ...context,
+        fileName: 'spot v2.mp4',
+        source: { startFrame: 90_000, dropFrame: false },
+      }),
+    );
+    expect(doc.OTIO_SCHEMA).toBe('Timeline.1');
+    expect(doc.global_start_time).toEqual({
+      OTIO_SCHEMA: 'RationalTime.1',
+      rate: 25,
+      value: 90_000,
+    });
+    const clip = doc.tracks.children[0].children[0];
+    expect(clip.OTIO_SCHEMA).toBe('Clip.2');
+    expect(clip.source_range.start_time.value).toBe(90_000);
+    expect(clip.source_range.duration.value).toBe(250);
+    expect(clip.media_references.DEFAULT_MEDIA.target_url).toBe('file:///spot%20v2.mp4');
+    expect(
+      clip.markers.map(
+        (m: { metadata: { continuum: { commentId: string } } }) => m.metadata.continuum.commentId,
+      ),
+    ).toEqual(['done', 'point', 'range']);
+    const [done, point, range] = clip.markers;
+    expect(done.color).toBe('GREEN');
+    expect(point.marked_range.start_time.value).toBe(90_026);
+    expect(point.marked_range.duration.value).toBe(1);
+    expect(range.marked_range.start_time.value).toBe(90_050);
+    expect(range.marked_range.duration.value).toBe(26);
+    expect(range.comment).toBe('Range, "quoted"');
+  });
+
+  it('keeps the exact NTSC rate', () => {
+    const doc = JSON.parse(commentsToOtio(comments, { ...context, rate: NTSC }));
+    expect(doc.global_start_time.rate).toBe(30000 / 1001);
+  });
+});
+
+describe('WebVTT', () => {
+  it('cues every note from its frame for at least two seconds, escaped', () => {
+    const vtt = commentsToVtt(
+      [...comments, comment({ id: 'tag', timeMs: 4000, body: '<b>bold</b> & co', resolved: true })],
+      context,
+    );
+    expect(vtt).toStartWith(
+      'WEBVTT\n\n1\n00:00:01.040 --> 00:00:03.040\nAna Ruiz: Logo too small\n',
+    );
+    expect(vtt).toContain('2\n00:00:02.000 --> 00:00:04.000\nAna Ruiz: Range, "quoted"\n');
+    expect(vtt).toContain(
+      '3\n00:00:04.000 --> 00:00:06.000\n✓ Ana Ruiz: &lt;b&gt;bold&lt;/b&gt; &amp; co\n',
+    );
   });
 });
