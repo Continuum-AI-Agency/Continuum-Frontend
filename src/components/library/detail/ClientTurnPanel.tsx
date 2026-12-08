@@ -8,6 +8,7 @@ import {
 } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { useReviewStateLabels } from '@/components/library/review/useReviewStateLabels';
 import { listReviewEvents } from '@/lib/library/review';
 import { REVIEW_STATUS_META } from '@/lib/library/reviewStatus';
 import { cn } from '@/lib/utils';
@@ -49,7 +50,11 @@ export function ClientTurnPanel({
     () => clientTurnReport({ comments, versions, events: events ?? [], headVersionId }),
     [comments, versions, events, headVersionId],
   );
-  const status = report.reviewStatus ? REVIEW_STATUS_META[report.reviewStatus] : null;
+  // The brand's own state names, localized: the same labels the Info tab and the board show.
+  const reviewLabels = useReviewStateLabels(brandId);
+  const status = report.reviewStatus
+    ? { ...REVIEW_STATUS_META[report.reviewStatus], label: reviewLabels[report.reviewStatus].label }
+    : null;
 
   return (
     <div
@@ -135,8 +140,7 @@ export function ClientTurnPanel({
                 </span>
                 {round.decisions.map((decision) => (
                   <span key={decision.at} className="text-muted-foreground">
-                    {REVIEW_STATUS_META[decision.from].label} →{' '}
-                    {REVIEW_STATUS_META[decision.to].label}
+                    {reviewLabels[decision.from].label} → {reviewLabels[decision.to].label}
                     {decision.by ? ` · ${decision.by}` : ''}
                   </span>
                 ))}
