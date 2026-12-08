@@ -1,13 +1,14 @@
 import {
   LIBRARY_PROXY_LADDER,
   LIBRARY_VIDEO_PLAYBACK_ROLES,
+  type LibraryMaster,
   type LibraryPlayback,
   type LibraryPlaybackRung,
+  MASTER_RENDITION_ROLE_PATTERN,
 } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { claimsIdentityOf } from '@/lib/auth/claims';
-import type { LibraryMaster } from '@/lib/library/libraryPlayback';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
 import { mintSignedUrls } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
@@ -35,7 +36,6 @@ type PlaybackRow = {
 const PLAYBACK_ROLES = [...LIBRARY_VIDEO_PLAYBACK_ROLES, 'audio_proxy'];
 
 // Delivery masters (template-forge mastering, one per profile): download-only, never a source.
-const MASTER_ROLE = /^master_[a-z0-9_]+$/;
 const MASTER_EXTENSIONS: Record<string, LibraryMaster['extension']> = {
   'video/mp4': 'mp4',
   'video/quicktime': 'mov',
@@ -51,27 +51,9 @@ const masterManifestSchema = z.object({
     })
     .optional(),
 });
-const PROFILE_WORDS: Record<string, string> = {
-  meta: 'Meta',
-  tiktok: 'TikTok',
-  yt: 'YouTube',
-  youtube: 'YouTube',
-};
-// 'tiktok-9x16' -> 'TikTok 9:16': brand names keep their casing, a ratio gets its colon.
-const profileLabel = (id: string) =>
-  id
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map((word) =>
-      /^\d+x\d+$/.test(word)
-        ? word.replace('x', ':')
-        : (PROFILE_WORDS[word] ?? word.charAt(0).toUpperCase() + word.slice(1)),
-    )
-    .join(' ');
-
 function toMaster(row: PlaybackRow & { qc: unknown }, signedUrl: string): LibraryMaster | null {
   const extension = MASTER_EXTENSIONS[row.mime_type];
-  if (!MASTER_ROLE.test(row.role) || !extension) return null;
+  if (!MASTER_RENDITION_ROLE_PATTERN.test(row.role) || !extension) return null;
   const manifest = masterManifestSchema.safeParse(row.qc ?? {});
   const qc = manifest.success ? manifest.data : {};
   // The id lands in a file name, so anything but a plain slug falls back to the role's.
@@ -83,7 +65,7 @@ function toMaster(row: PlaybackRow & { qc: unknown }, signedUrl: string): Librar
   return {
     role: row.role,
     profileId,
-    label: qc.profile?.label ?? profileLabel(profileId),
+    label: qc.profile?.label ?? profileId,
     extension,
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
@@ -210,7 +192,7 @@ export async function GET(request: Request) {
       return master ? [master] : [];
     })
     .sort((a, b) => a.label.localeCompare(b.label));
-  const body: LibraryPlayback & { masters: LibraryMaster[] } = {
+  const body: LibraryPlayback = {
     assetId,
     assetVersionId,
     ...(fileName ? { fileName } : {}),

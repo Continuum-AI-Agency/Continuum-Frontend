@@ -73,6 +73,7 @@ const PLAYBACK: LibraryPlayback = {
     mimeType: 'audio/mp4',
     sizeBytes: 100,
   },
+  masters: [],
 };
 
 // The sign route answers `signedUrl`; the playback route answers PLAYBACK.

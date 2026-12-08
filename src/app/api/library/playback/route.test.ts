@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { libraryPlaybackResponseSchema as libraryPlaybackSchema } from '@/lib/library/libraryPlayback';
+import { libraryPlaybackSchema } from '@continuum/contracts';
 import { createFakeSupabaseClient, FakeDb, type FakeRow } from '../__tests__/fakeSupabase';
 
 type Hooks = {
@@ -232,13 +232,14 @@ describe('GET /api/library/playback', () => {
         height: 1920,
         qc: {
           schema: 'template-forge.master/v1',
-          profile: { id: 'tiktok-9x16', sha256: 'abc' },
+          profile: { id: 'tiktok-9x16', label: 'TikTok 9:16', sha256: 'abc' },
           artifact: { loudness: { integrated: -14.04, truePeak: -1.2 }, qc: { state: 'pass' } },
         },
       }),
       master('master_broadcast', {
         mime_type: 'application/mxf',
-        qc: { profile: { id: 'broadcast', label: 'Broadcast HD' } },
+        // No label: the menu shows the profile id as it is.
+        qc: { profile: { id: 'broadcast' } },
       }),
       master('master_web_16x9', { state: 'processing' }),
       master('master_odd', { mime_type: 'video/webm' }),
@@ -250,7 +251,7 @@ describe('GET /api/library/playback', () => {
       {
         role: 'master_broadcast',
         profileId: 'broadcast',
-        label: 'Broadcast HD',
+        label: 'broadcast',
         extension: 'mxf',
         mimeType: 'application/mxf',
         sizeBytes: 1000,
