@@ -1097,7 +1097,15 @@ async function benchVariant(
           await run();
         } catch (error) {
           await page.keyboard.press('Escape').catch(() => undefined);
-          check(step, false, error instanceof Error ? error.message.split('\n')[0] : String(error));
+          // Keep Playwright's call log (what intercepted the click, what never became visible):
+          // its first line alone ("Timeout exceeded") says nothing about why.
+          check(
+            step,
+            false,
+            error instanceof Error
+              ? error.message.split('\n').slice(0, 12).join(' | ')
+              : String(error),
+          );
         }
       };
 

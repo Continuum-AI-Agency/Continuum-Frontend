@@ -50,7 +50,7 @@ function drawBody(
   onAction?: (m: LiveModule, a: unknown) => void,
 ) {
   const { ArchetypeBody, ArchetypeActionsProvider } = Archetypes;
-  const body = <ArchetypeBody module={module} size={size} />;
+  const body = <ArchetypeBody view="data" module={module} size={size} />;
   return render(
     <Provider locale={locale}>
       {onAction ? (
@@ -259,7 +259,7 @@ describe('questionnaire', () => {
     render(
       <Provider>
         <ArchetypeActionsProvider value={{ onAnswer: (_, answer) => answers.push(answer) }}>
-          <ArchetypeBody module={module} />
+          <ArchetypeBody view="data" module={module} />
         </ArchetypeActionsProvider>
       </Provider>,
     );

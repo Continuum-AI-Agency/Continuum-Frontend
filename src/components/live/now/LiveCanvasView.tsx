@@ -23,6 +23,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { cn } from '@/lib/utils';
+import { FormsProvider } from '../forms/FormsProvider';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveLayout } from '../layout/solver';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -104,32 +105,35 @@ export function LiveCanvasView({
   }
 
   return (
-    <LiveGrid
-      layout={layout}
-      modules={laidOut}
-      fit={fit}
-      options={options}
-      renderModule={(module, placement) => {
-        const pair = placement.zone === 'shelf' ? undefined : pairing.pairOf(module.id);
-        return pair ? (
-          // A fitted cell has a fixed height: the pair scrolls inside it, as a module body does.
-          <div className="h-full min-h-0 overflow-y-auto">
-            <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
-          </div>
-        ) : (
-          <LiveModuleFrame
-            module={module}
-            state={placement.state}
-            variant={
-              placement.zone === 'shelf'
-                ? 'shelf'
-                : placement.zone === 'headline'
-                  ? 'headline'
-                  : 'full'
-            }
-          />
-        );
-      }}
-    />
+    // Each module on the canvas draws with its own visual form (forms/choose).
+    <FormsProvider modules={laidOut}>
+      <LiveGrid
+        layout={layout}
+        modules={laidOut}
+        fit={fit}
+        options={options}
+        renderModule={(module, placement) => {
+          const pair = placement.zone === 'shelf' ? undefined : pairing.pairOf(module.id);
+          return pair ? (
+            // A fitted cell has a fixed height: the pair scrolls inside it, as a module body does.
+            <div className="h-full min-h-0 overflow-y-auto">
+              <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+            </div>
+          ) : (
+            <LiveModuleFrame
+              module={module}
+              state={placement.state}
+              variant={
+                placement.zone === 'shelf'
+                  ? 'shelf'
+                  : placement.zone === 'headline'
+                    ? 'headline'
+                    : 'full'
+              }
+            />
+          );
+        }}
+      />
+    </FormsProvider>
   );
 }

@@ -147,7 +147,7 @@ export function ArchetypeGallery({
               <code className="shrink-0 text-muted-foreground text-xs">{archetype}</code>
             </header>
             {module ? (
-              <ArchetypeBody module={module} size={size} />
+              <ArchetypeBody module={module} size={size} view="data" />
             ) : (
               <p className="text-muted-foreground text-xs" data-gallery-empty="">
                 {copy.reasons.no_data}

@@ -59,7 +59,7 @@ beforeAll(async () => {
   if (probe) {
     const view = render(
       <Provider locale="en">
-        <ArchetypeBody module={moduleOf(probe)} size="M" />
+        <ArchetypeBody view="data" module={moduleOf(probe)} size="M" />
       </Provider>,
     );
     stubActive = view.container.querySelector('[data-testid="executable-form-stub"]') !== null;
@@ -95,7 +95,7 @@ function draw(module: LiveModule, size: ArchetypeSize, locale: string) {
   try {
     const view = render(
       <Provider locale={locale}>
-        <ArchetypeBody module={module} size={size} />
+        <ArchetypeBody view="data" module={module} size={size} />
       </Provider>,
     );
     return { ...view, errors };

@@ -8,8 +8,11 @@
 
 import type { LiveModule } from '@continuum/contracts';
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useFormFor } from '../forms/FormsProvider';
+import { shapeOf } from '../forms/shape';
+import { VisualCard } from '../forms/VisualCard';
 import { LIVE_ARCHETYPES } from './registry';
 import { InvalidState, MissingState, PendingState, UnavailableState } from './states';
 import type { ArchetypeSize } from './types';
@@ -18,10 +21,21 @@ export type ArchetypeBodyProps = {
   module: LiveModule;
   /** The footprint to draw for; the module's own size when omitted. */
   size?: ArchetypeSize;
+  /** `data` draws the archetype's own renderer even when a visual form could draw the module
+   *  (a data-first surface, or a test of the renderer itself). */
+  view?: 'auto' | 'data';
   className?: string;
 };
 
-function Body({ module, size }: { module: LiveModule; size: ArchetypeSize }) {
+function Body({
+  module,
+  size,
+  view,
+}: {
+  module: LiveModule;
+  size: ArchetypeSize;
+  view: 'auto' | 'data';
+}) {
   const { envelope } = module;
   switch (envelope.status) {
     case 'pending':
@@ -32,13 +46,35 @@ function Body({ module, size }: { module: LiveModule; size: ArchetypeSize }) {
       return <UnavailableState envelope={envelope} module={module} />;
     default: {
       if (envelope.data === undefined) return <InvalidState />;
-      const Renderer = LIVE_ARCHETYPES[module.archetype];
-      return <Renderer data={envelope.data} module={module} size={size} />;
+      if (view === 'data') {
+        const Renderer = LIVE_ARCHETYPES[module.archetype];
+        return <Renderer data={envelope.data} module={module} size={size} />;
+      }
+      return <ReadyBody data={envelope.data} module={module} size={size} />;
     }
   }
 }
 
-export function ArchetypeBody({ module, size, className }: ArchetypeBodyProps) {
+// A ready module draws as a visual form when its payload has a shape one can draw; the archetype's
+// own renderer is then the card's data view ("Ver datos"). Otherwise the renderer draws as before.
+function ReadyBody({
+  module,
+  data,
+  size,
+}: {
+  module: LiveModule;
+  data: unknown;
+  size: ArchetypeSize;
+}) {
+  const shape = useMemo(() => shapeOf(module.archetype, data), [module.archetype, data]);
+  const form = useFormFor(module.id, shape);
+  const Renderer = LIVE_ARCHETYPES[module.archetype];
+  const dataView = <Renderer data={data} module={module} size={size} />;
+  if (!form || !shape) return dataView;
+  return <VisualCard dataView={dataView} form={form} module={module} shape={shape} size={size} />;
+}
+
+export function ArchetypeBody({ module, size, view = 'auto', className }: ArchetypeBodyProps) {
   const drawn = size ?? module.size;
   const reduce = useReducedMotion();
   // The first draw is never faded (server markup and the first paint show the body at once);
@@ -64,7 +100,7 @@ export function ArchetypeBody({ module, size, className }: ArchetypeBodyProps) {
         key={`${module.envelope.status}:${module.archetype}`}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Body module={module} size={drawn} />
+        <Body module={module} size={drawn} view={view} />
       </motion.div>
     </div>
   );

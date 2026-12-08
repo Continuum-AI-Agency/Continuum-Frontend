@@ -31,7 +31,7 @@ function draw(archetype: LiveArchetype) {
     const module = moduleOf(entry);
     const view = render(
       <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
-        <ArchetypeBody module={module} size={entry.size} />
+        <ArchetypeBody view="data" module={module} size={entry.size} />
       </NextIntlClientProvider>,
     );
     return { module, container: view.container };

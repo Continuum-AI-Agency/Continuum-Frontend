@@ -77,7 +77,7 @@ describe('fit classes', () => {
     for (const entry of ready('kpi_strip')) {
       const { container } = render(
         <Provider>
-          <ArchetypeBody module={moduleOf(entry)} size="L" />
+          <ArchetypeBody view="data" module={moduleOf(entry)} size="L" />
         </Provider>,
       );
       const values = container.querySelectorAll(`.${fitClass.figure}`);
@@ -99,7 +99,9 @@ describe('fit classes', () => {
     expect(strip).toMatch(/min-height: clamp\(0px, calc\(100cqh - [0-9.]+rem\)/);
     expect(strip).toContain('align-content: space-evenly');
     // The wrapped columns apply only to a wide piece that is not a short band.
-    expect(css).toMatch(/@container piece \(min-width: [0-9.]+rem\) and \(max-aspect-ratio: 3 \/ 1\)/);
+    expect(css).toMatch(
+      /@container piece \(min-width: [0-9.]+rem\) and \(max-aspect-ratio: 3 \/ 1\)/,
+    );
     expect([1, 2, 3, 4, 5, 6, 7, 8].map(kpiFitColumns)).toEqual([1, 2, 3, 2, 3, 3, 4, 4]);
   });
 
@@ -108,7 +110,7 @@ describe('fit classes', () => {
       ready(archetype).some((entry) => {
         const { container } = render(
           <Provider>
-            <ArchetypeBody module={moduleOf(entry)} size="L" />
+            <ArchetypeBody view="data" module={moduleOf(entry)} size="L" />
           </Provider>,
         );
         const found = container.querySelector(`.${className}`) !== null;
@@ -137,7 +139,7 @@ describe('a table in a narrow cell', () => {
     for (const entry of ready('table')) {
       const { container } = render(
         <Provider>
-          <ArchetypeBody module={moduleOf(entry)} size="M" />
+          <ArchetypeBody view="data" module={moduleOf(entry)} size="M" />
         </Provider>,
       );
       const headers = [...container.querySelectorAll('th[data-column-index]')];
