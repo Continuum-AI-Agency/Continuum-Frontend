@@ -1,14 +1,13 @@
 import {
   LIBRARY_PROXY_LADDER,
   LIBRARY_VIDEO_PLAYBACK_ROLES,
-  type LibraryMaster,
   type LibraryPlayback,
   type LibraryPlaybackRung,
-  MASTER_RENDITION_ROLE_PATTERN,
 } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { claimsIdentityOf } from '@/lib/auth/claims';
+import { masterFromRow } from '@/lib/library/masters';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
 import { mintSignedUrls } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
@@ -34,48 +33,6 @@ type PlaybackRow = {
 };
 
 const PLAYBACK_ROLES = [...LIBRARY_VIDEO_PLAYBACK_ROLES, 'audio_proxy'];
-
-// Delivery masters (template-forge mastering, one per profile): download-only, never a source.
-const MASTER_EXTENSIONS: Record<string, LibraryMaster['extension']> = {
-  'video/mp4': 'mp4',
-  'video/quicktime': 'mov',
-  'application/mxf': 'mxf',
-};
-// The parts of a template-forge.master/v1 manifest the menu shows; the rest is ignored.
-const masterManifestSchema = z.object({
-  profile: z.object({ id: z.string().min(1), label: z.string().min(1).optional() }).optional(),
-  artifact: z
-    .object({
-      loudness: z.object({ integrated: z.number().nullable().optional() }).nullable().optional(),
-      qc: z.object({ state: z.string() }).optional(),
-    })
-    .optional(),
-});
-function toMaster(row: PlaybackRow & { qc: unknown }, signedUrl: string): LibraryMaster | null {
-  const extension = MASTER_EXTENSIONS[row.mime_type];
-  if (!MASTER_RENDITION_ROLE_PATTERN.test(row.role) || !extension) return null;
-  const manifest = masterManifestSchema.safeParse(row.qc ?? {});
-  const qc = manifest.success ? manifest.data : {};
-  // The id lands in a file name, so anything but a plain slug falls back to the role's.
-  const profileId =
-    qc.profile?.id && /^[A-Za-z0-9._-]+$/.test(qc.profile.id)
-      ? qc.profile.id
-      : row.role.slice('master_'.length);
-  const state = qc.artifact?.qc?.state;
-  return {
-    role: row.role,
-    profileId,
-    label: qc.profile?.label ?? profileId,
-    extension,
-    mimeType: row.mime_type,
-    sizeBytes: row.size_bytes,
-    width: row.width,
-    height: row.height,
-    signedUrl,
-    loudnessLufs: qc.artifact?.loudness?.integrated ?? null,
-    qcPassed: state ? state === 'pass' : null,
-  };
-}
 
 // The ready playback renditions of one version, signed. Every read goes through the
 // caller's own client, so media.asset_renditions RLS and Storage policies decide what
@@ -188,7 +145,8 @@ export async function GET(request: Request) {
   const masters = masterRows
     .flatMap((row) => {
       const signedUrl = signed.get(row.storage_path);
-      const master = signedUrl ? toMaster(row, signedUrl) : null;
+      const fields = masterFromRow(row);
+      const master = signedUrl && fields ? { ...fields, signedUrl } : null;
       return master ? [master] : [];
     })
     .sort((a, b) => a.label.localeCompare(b.label));

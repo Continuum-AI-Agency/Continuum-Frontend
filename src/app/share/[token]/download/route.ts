@@ -16,6 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const search = new URL(request.url).searchParams;
   const assetId = search.get('asset') ?? undefined;
   const versionId = search.get('version') ?? undefined;
+  const master = search.get('master') ?? undefined;
   if (!assetId) return new Response('File not found.', { status: 404 });
   const viewer = await viewerContext(token);
   const prepared = await invokeLibraryShare<SharePreparedDownload>({
@@ -24,6 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     ...viewer,
     assetId,
     ...(versionId ? { versionId } : {}),
+    ...(master ? { master } : {}),
   });
   if (!prepared.ok) {
     return new Response(

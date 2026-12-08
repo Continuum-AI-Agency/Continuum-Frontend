@@ -461,6 +461,11 @@ export const libraryShareRequestSchema = z.discriminatedUnion('action', [
       assetId: uuid.optional(),
       versionId: uuid.optional(),
       all: z.boolean().optional(),
+      // A delivery master's role; MASTER_RENDITION_ROLE_PATTERN, spelled out (this file imports only zod).
+      master: z
+        .string()
+        .regex(/^master_[a-z0-9_]{1,40}$/)
+        .optional(),
     })
     .strict(),
   z

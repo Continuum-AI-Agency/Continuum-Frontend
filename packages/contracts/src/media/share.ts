@@ -12,6 +12,7 @@ import {
   customFieldTypeSchema,
   customFieldValueSchema,
 } from './custom-fields';
+import { libraryMasterSchema } from './library-playback';
 import {
   SHARE_FEATURED_FIELD_TYPES,
   type ShareLinkScope,
@@ -171,8 +172,12 @@ export const publicShareAssetSchema = z
     versionId: z.string().min(1),
     versionNumber: z.number().int().positive(),
     isHead: z.boolean(),
+    // Delivery masters of this version, on a link that downloads plain originals; each one
+    // downloads through the share's download route, so it carries no URL here.
+    masters: z.array(libraryMasterSchema.omit({ signedUrl: true })).optional(),
   })
   .strict();
+export type PublicShareMaster = NonNullable<PublicShareAsset['masters']>[number];
 export type PublicShareAsset = z.infer<typeof publicShareAssetSchema>;
 
 // What the anonymous share page renders. Assets carry fresh signed URLs;
