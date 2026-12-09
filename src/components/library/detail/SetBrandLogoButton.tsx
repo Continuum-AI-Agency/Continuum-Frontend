@@ -2,7 +2,9 @@
 
 // Makes the image on stage the brand logo: the Backend copies it into the brand's branding
 // folder and points both logo_path and the brand tokens generation reads at it. Shown for
-// images to the roles the Backend accepts (operator and up, as MCP set_brand_logo).
+// images to the roles the Backend accepts (operator and up, as MCP set_brand_logo). An SVG is
+// stored as a `file` (the upload registry calls it a design source) yet is the usual logo
+// export; the Backend sanitizes it and stores a PNG.
 
 import type { MediaAsset } from '@continuum/contracts';
 import { BadgeCheck, Loader2 } from 'lucide-react';
@@ -22,7 +24,8 @@ export function SetBrandLogoButton({ brandId, asset }: SetBrandLogoButtonProps) 
   const role = useBrandRole(brandId);
   const [saving, setSaving] = useState(false);
 
-  if (asset.kind !== 'image' || !canEditLibrary(role)) return null;
+  const svg = asset.mimeType === 'image/svg+xml' || /\.svg$/i.test(asset.fileName);
+  if ((asset.kind !== 'image' && !svg) || !canEditLibrary(role)) return null;
 
   const save = async () => {
     setSaving(true);

@@ -367,6 +367,61 @@ export function postWindowRange(windowOffset: number, now = new Date()) {
   };
 }
 
+// The most posts one feed request returns (the route's and the edge's cap). The
+// edge keeps the newest N posts in the range, so a page that comes back full is a
+// truncated window, never a complete one.
+export const POST_PAGE_LIMIT = 25;
+// No Instagram media predates the platform; the open-ended history read starts here.
+const POST_HISTORY_FLOOR = '2010-10-06';
+
+// The next read of the post feed: a window, ending on `to`. Offsets past the last
+// boundary read everything older than the boundaries.
+export type PostPageCursor = { windowOffset: number; to: string };
+
+export function postPageRange(cursor: PostPageCursor, now = new Date()) {
+  return {
+    from: postWindowRange(cursor.windowOffset, now)?.from ?? POST_HISTORY_FLOOR,
+    to: cursor.to,
+  };
+}
+
+export function firstPostPage(now = new Date()): PostPageCursor {
+  return { windowOffset: 0, to: toYmd(utcDateOnly(now)) };
+}
+
+function dayBefore(ymd: string) {
+  const date = new Date(`${ymd}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return toYmd(date);
+}
+
+// Where the feed reads after `page` came back for `cursor`, or null once history
+// is exhausted. A full page stays in its window, ending on its oldest post's day
+// (the merge drops the overlap). A short page finishes the window: move to the
+// next one, and past the last boundary into all older history, which ends on its
+// first short page.
+export function nextPostPage(
+  cursor: PostPageCursor,
+  page: ReadonlyArray<{ timestamp?: string }>,
+  now = new Date(),
+): PostPageCursor | null {
+  if (page.length >= POST_PAGE_LIMIT) {
+    const oldest = Math.min(
+      ...page.map((post) => Date.parse(post.timestamp ?? '')).filter(Number.isFinite),
+    );
+    const oldestDay = Number.isFinite(oldest) ? toYmd(new Date(oldest)) : cursor.to;
+    // A day holding a full page on its own would re-read forever; step past it.
+    return {
+      windowOffset: cursor.windowOffset,
+      to: oldestDay < cursor.to ? oldestDay : dayBefore(cursor.to),
+    };
+  }
+  const current = postWindowRange(cursor.windowOffset, now);
+  if (!current) return null;
+  const next = postWindowRange(cursor.windowOffset + 1, now);
+  return { windowOffset: cursor.windowOffset + 1, to: next?.to ?? dayBefore(current.from) };
+}
+
 // Keys that support a period-over-period comparison (current 7d vs prior 7d,
 // backend-computed — see periodComparisonFromBreakdown in
 // supabase/functions/fetch-organic-analytics/lib/post-snapshots.ts). Reach is

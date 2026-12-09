@@ -190,7 +190,7 @@ export function useCalendarDraftPersistence({
     // an always-paintable span even for a brand with no drafts there.
     const loadedDayIds = drafts
       .filter((row) => row?.id)
-      .map((row) => resolvePersistedRowDayId(row));
+      .map((row) => resolvePersistedRowDayId(row, timeZone));
     const visibleMonth = getVisibleMonthRange(new Date());
     const days = buildScaffoldForRange(
       loadedDayIds,
@@ -208,7 +208,7 @@ export function useCalendarDraftPersistence({
     for (const row of drafts) {
       if (!row?.id) continue;
 
-      const entry = mapPersistedRowToCalendarEntry(row, days);
+      const entry = mapPersistedRowToCalendarEntry(row, days, timeZone);
       if (!entry) continue;
 
       mapped.push(entry);
@@ -248,7 +248,7 @@ export function useCalendarDraftPersistence({
     // hasn't echoed yet, so a refetch racing a fresh manual construction can't wipe it.
     setCalendarDays(mergeUnsavedLocalDrafts(days, calendarDaysRef.current));
     knownBackendIdsRef.current = knownIds;
-  }, [brandProfileId, setCalendarDays]);
+  }, [brandProfileId, setCalendarDays, timeZone]);
 
   React.useEffect(() => {
     if (!brandProfileId) return;

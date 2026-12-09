@@ -100,20 +100,24 @@ import {
   type DrilldownWindow,
   dayOverDayComparisonFromTrends,
   filterPostsByYoutubeType,
+  firstPostPage,
   formatWatchTime,
   isTrendKeyGraphable,
   isYouTubeShort,
   latestNumericDate,
+  nextPostPage,
   POST_GALLERY_MAX_DAYS,
   POST_HISTORY_ACCOUNT_STANDIN_COPY,
   POST_HISTORY_EMPTY_COPY,
   POST_HISTORY_TRACKED_DAYS,
+  POST_PAGE_LIMIT,
   type PostMetricKey,
+  type PostPageCursor,
   type PostSeriesPoint,
   type PostSortKey,
   postHistoryProgressCopy,
+  postPageRange,
   postPeriodComparisons,
-  postWindowRange,
   resolveReportViewState,
   sortPosts,
   splitTrialPosts,
@@ -1762,6 +1766,13 @@ function Dashboard({
   const postLaneShown = trialPosts.length > 0 ? postLane : 'posts';
   const galleryPosts =
     postLaneShown === 'trials' ? trialPosts : sortPosts(ordinaryPosts, postSortKey);
+  // The feed ends where the account's history does, so its end line counts from the oldest post.
+  const oldestPostMs = Math.min(
+    ...visiblePosts.map((post) => Date.parse(post.timestamp ?? '')).filter(Number.isFinite),
+  );
+  const postHistoryDays = Number.isFinite(oldestPostMs)
+    ? Math.max(1, Math.ceil((Date.now() - oldestPostMs) / 86_400_000))
+    : POST_GALLERY_MAX_DAYS;
   // Post-activity markers for the account drilldown chart — every platform that
   // returns posts with publish timestamps. Filtered to days present on the chart axis.
   const accountActivityDays = showPostFlags
@@ -2116,11 +2127,15 @@ function Dashboard({
           <div className="bg-surface">
             <div className="p-3">
               {visiblePosts.length === 0 ? (
-                <span className="text-sm text-muted-foreground">
-                  {platform === 'youtube' && youtubePostType !== 'all'
-                    ? uiText('youtubeNoFormatPosts', { format: youtubePostType })
-                    : uiText('no_posts_were_found_for_this_account_in_the_s_fbab16d')}
-                </span>
+                <>
+                  <span className="text-sm text-muted-foreground">
+                    {platform === 'youtube' && youtubePostType !== 'all'
+                      ? uiText('youtubeNoFormatPosts', { format: youtubePostType })
+                      : uiText('no_posts_were_found_for_this_account_in_the_s_fbab16d')}
+                  </span>
+                  {/* An empty first week must still reach older history. */}
+                  <div ref={postsLoadSentinelRef} className="h-2 w-full" aria-hidden />
+                </>
               ) : (
                 <div className="mx-auto w-full">
                   <motion.div
@@ -2293,7 +2308,7 @@ function Dashboard({
                           ) : (
                             <span className="text-xs text-muted-foreground">
                               {uiText.rich('sentence_e1e8263ef183', {
-                                count: POST_GALLERY_MAX_DAYS,
+                                count: postHistoryDays,
                               })}
                             </span>
                           )}
@@ -2377,8 +2392,9 @@ export function OrganicMetricsDashboard({
   // Posts fetched in parallel for the account view so the drilldown chart can
   // demarcate when posts were published; the account scope itself omits posts.
   const [accountPosts, setAccountPosts] = React.useState<OrganicPost[]>([]);
-  const [postWindowOffset, setPostWindowOffset] = React.useState(0);
-  const [hasMorePostWindows, setHasMorePostWindows] = React.useState(false);
+  // The next page of the feed, or null once the account's history is exhausted.
+  const [postPageCursor, setPostPageCursor] = React.useState<PostPageCursor | null>(null);
+  const hasMorePostWindows = postPageCursor !== null;
   const [loadingMorePostWindows, setLoadingMorePostWindows] = React.useState(false);
   const [postWindowError, setPostWindowError] = React.useState<string | null>(null);
   // Cancels the in-flight deep-window fetch on unmount and on account/view switch,
@@ -2448,23 +2464,19 @@ export function OrganicMetricsDashboard({
   const fetchPostsWindow = React.useCallback(
     async (params: {
       accountId: string;
-      windowOffset: number;
+      cursor: PostPageCursor;
       forceRefresh: boolean;
       signal?: AbortSignal;
     }) => {
-      const { accountId, windowOffset, forceRefresh, signal } = params;
-      const window = postWindowRange(windowOffset);
-      if (!window) return null;
+      const { accountId, cursor, forceRefresh, signal } = params;
       return fetchOrganicAnalytics(
         {
           brandId,
           integrationAccountId: accountId,
           platform,
-          range: {
-            preset: 'custom',
-            custom: { from: window.from, to: window.to },
-          },
+          range: { preset: 'custom', custom: postPageRange(cursor) },
           scope: 'posts',
+          postsLimit: POST_PAGE_LIMIT,
           forceRefresh,
         },
         { signal },
@@ -2481,8 +2493,7 @@ export function OrganicMetricsDashboard({
     // only the gallery scaffolding resets here.
     postWindowAbortRef.current?.abort();
     setPostGalleryPosts([]);
-    setPostWindowOffset(0);
-    setHasMorePostWindows(false);
+    setPostPageCursor(null);
     setLoadingMorePostWindows(false);
     setPostWindowError(null);
   }, [platform, selectedAccountId, viewMode]);
@@ -2504,15 +2515,10 @@ export function OrganicMetricsDashboard({
   );
 
   const loadMorePostWindow = React.useCallback(async () => {
-    if (
-      !selectedAccountId ||
-      viewMode !== 'posts' ||
-      loadingMorePostWindows ||
-      !hasMorePostWindows
-    ) {
+    if (!selectedAccountId || viewMode !== 'posts' || loadingMorePostWindows || !postPageCursor) {
       return;
     }
-    const nextOffset = postWindowOffset + 1;
+    const cursor = postPageCursor;
 
     postWindowAbortRef.current?.abort();
     const controller = new AbortController();
@@ -2523,24 +2529,18 @@ export function OrganicMetricsDashboard({
     try {
       const data = await fetchPostsWindow({
         accountId: selectedAccountId,
-        windowOffset: nextOffset,
+        cursor,
         forceRefresh: false,
         signal: controller.signal,
       });
-      if (!data) {
-        setHasMorePostWindows(false);
-        return;
-      }
       const nextPosts = data.posts ?? [];
       setPostGalleryPosts((current) => mergePosts(current, nextPosts));
-      setPostWindowOffset(nextOffset);
-      setHasMorePostWindows(postWindowRange(nextOffset + 1) !== null);
+      setPostPageCursor(nextPostPage(cursor, nextPosts));
     } catch (error) {
       // A cancellation is the reader moving on, not a failure to report. Anything
       // else has to reach the feed: swallowing it left the footer stuck on
       // "Loading previous 30d..." with no state, no retry, and no explanation.
       if (isOrganicAnalyticsCancellation(error)) return;
-      const window = postWindowRange(nextOffset);
       setPostWindowError(formatUiError(error));
     } finally {
       if (postWindowAbortRef.current === controller) postWindowAbortRef.current = null;
@@ -2548,9 +2548,8 @@ export function OrganicMetricsDashboard({
     }
   }, [
     fetchPostsWindow,
-    hasMorePostWindows,
     loadingMorePostWindows,
-    postWindowOffset,
+    postPageCursor,
     selectedAccountId,
     viewMode,
     formatUiError,
@@ -2719,18 +2718,12 @@ export function OrganicMetricsDashboard({
         try {
           const forceRefresh = manualRefreshRef.current;
           manualRefreshRef.current = false;
-          const postsData = await fetchPostsWindow({ accountId, windowOffset: 0, forceRefresh });
-          if (!postsData) {
-            setState({
-              status: 'error',
-              message: uiText('unable_to_load_post_windows_for_the_selected__ac1b1bb'),
-            });
-            return;
-          }
+          const firstPage = firstPostPage();
+          const postsData = await fetchPostsWindow({ accountId, cursor: firstPage, forceRefresh });
           if (cancelled) return;
-          setPostGalleryPosts(postsData.posts ?? []);
-          setPostWindowOffset(0);
-          setHasMorePostWindows(postWindowRange(1) !== null);
+          const posts = postsData.posts ?? [];
+          setPostGalleryPosts(posts);
+          setPostPageCursor(nextPostPage(firstPage, posts));
           setLoadingMorePostWindows(false);
           setState({ status: 'success', data: postsData });
         } catch (error) {
@@ -2822,7 +2815,6 @@ export function OrganicMetricsDashboard({
     reloadTick,
     selectedAccountId,
     viewMode,
-    uiText,
     formatUiError,
   ]);
 
@@ -3203,7 +3195,7 @@ export function OrganicMetricsDashboard({
                   hasMorePosts={hasMorePostWindows}
                   loadingMorePosts={loadingMorePostWindows}
                   onLoadMorePosts={loadMorePostWindow}
-                  nextPostWindowRange={postWindowRange(postWindowOffset + 1)}
+                  nextPostWindowRange={postPageCursor && postPageRange(postPageCursor)}
                   loadMorePostsError={postWindowError}
                   demographicsLoading={demographicsLoading}
                   brandId={brandId}
