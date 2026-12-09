@@ -4,6 +4,8 @@ import {
   type DesignRefNodeData,
   designRefEmission,
   isVideoGeneratorModel,
+  NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_WIRE_MODEL,
   resolveAmbientDesignSections,
   suppressedDesignSections,
   variationIndexFromHandle,
@@ -443,6 +445,10 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
     aspect_ratio: payload.aspectRatio || '16:9',
     resolution: payload.resolution,
     image_size: payload.imageSize,
+    ...payload.nanoBanana3,
+    ...(payload.maskImage
+      ? { mask_image: { data: payload.maskImage.data, mime_type: payload.maskImage.mimeType } }
+      : {}),
     duration_seconds: effectiveDurationSeconds(payload),
     negative_prompt: payload.negativePrompt,
     first_frame: payload.firstFrame

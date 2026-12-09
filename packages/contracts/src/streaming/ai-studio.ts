@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { agentDelegatedFrameSchema } from '../agents/cross-agent';
 import { pipelineCapabilityV2Schema } from '../ai-studio/pipeline-manifest';
 import { pipelinePublicationRequestSchema } from '../ai-studio/pipeline-publication';
+import { imageOutputRoleSchema } from '../ai-studio/nano-banana-3';
 import {
   IMAGE_VARIATION_LIMIT,
   studioEdgeSchema,
@@ -71,6 +72,9 @@ export const aiStudioImageResultEventSchema = z.object({
   // (see aiStudioNumImagesSchema). Absent on single-image generations, which is
   // why it is optional rather than defaulted — the FE treats absent as 0.
   variation_index: z.number().int().min(0).optional(),
+  // What this file is when a Nano Banana 3 task returned several (a layer, a cutout, the
+  // SVG and its preview). Absent on plain generations, which means 'image'.
+  output_role: imageOutputRoleSchema.optional(),
   resolution: z.string().optional(),
   delivery: z.enum(['durable', 'fallback']).optional(),
   size_bytes: z.number().int().nonnegative().optional(),

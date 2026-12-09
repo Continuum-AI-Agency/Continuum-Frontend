@@ -25,8 +25,8 @@ describe('ACTION_DEFS', () => {
   // A count, not a floor: silently trimming the catalog is exactly the drift this
   // registry exists to stop, and a shrinking list should have to be edited on purpose.
   it('declares the whole catalog up front', () => {
-    expect(ACTION_IDS).toHaveLength(41);
-    expect(ACTION_IDS.filter((id) => id.startsWith('image.'))).toHaveLength(15);
+    expect(ACTION_IDS).toHaveLength(47);
+    expect(ACTION_IDS.filter((id) => id.startsWith('image.'))).toHaveLength(21);
     expect(ACTION_IDS.filter((id) => id.startsWith('video.'))).toHaveLength(23);
     expect(ACTION_IDS.filter((id) => id.startsWith('text.'))).toHaveLength(3);
   });
@@ -84,7 +84,9 @@ describe('ACTION_DEFS', () => {
   it('marks the ops whose runtime emits several items', () => {
     const collections = ACTION_IDS.filter((id) => ACTION_DEFS[id].outputsCollection);
     expect([...collections].sort()).toEqual([
+      'image.cutout',
       'image.duplicate',
+      'image.splitLayers',
       'text.split',
       'video.extractFrames',
       'video.split',

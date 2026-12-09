@@ -7,6 +7,7 @@ import {
   FIXED_IMAGE_PIXELS,
   getImageVariationHandleId,
   type ImageGeneratorModel,
+  imageAspectRatiosFor,
   imageModelLabel,
   imageModelOptions,
   imageSizesForModel,
@@ -771,12 +772,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
           <ContextMenuSub>
             <ContextMenuSubTrigger>{translateUi('aspect_ratio_556f85ef')}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-36">
-              {(model === 'nano-banana-2'
-                ? ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4']
-                : model === 'nano-banana-2-lite' || model === 'flux-2-pro' || model === 'flux-2-max'
-                  ? ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9']
-                  : ['1:1', '16:9', '9:16', '4:3', '3:4']
-              ).map((value) => (
+              {imageAspectRatiosFor(model).map((value) => (
                 <ContextMenuCheckboxItem
                   key={value}
                   checked={(data.aspectRatio || '16:9') === value}

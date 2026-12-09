@@ -1,4 +1,4 @@
-import type { ShaderStackV1 } from '@continuum/contracts';
+import type { NanoBanana3Options, ShaderStackV1 } from '@continuum/contracts';
 import type { BrandBookPieceKind, BrandDirectionPiece, DesignSection, ImageSize } from './index';
 
 export type ExecutionStatus = 'idle' | 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
@@ -154,6 +154,10 @@ export interface GenerationPayload {
   aspectRatio?: string;
   resolution?: string;
   imageSize?: ImageSize;
+  /** Nano Banana 3's task and controls, sent as-is on the wire. Absent for other models. */
+  nanoBanana3?: NanoBanana3Options;
+  /** A mask edit's binary PNG mask (white = editable); it masks the first reference image. */
+  maskImage?: { data: string; mimeType: string };
   // How many variations to generate. Omitted at 1 so a plain generation sends
   // exactly the payload it always has.
   numImages?: number;

@@ -2686,5 +2686,18 @@
   "sequenceShotTransition": "{type, select, crossDissolve {encadenado} fade {a negro} dipWhite {a blanco} other {transición}} {seconds}",
   "sequenceMusicGain": "Nivel de la música de fondo",
   "sequenceMusicGainDb": "{db} dB",
-  "sequenceMuteClipAudio": "Silenciar las tomas"
+  "sequenceMuteClipAudio": "Silenciar las tomas",
+  "nb3_section_title": "Nano Banana 3",
+  "nb3_background": "Fondo",
+  "nb3_background_auto": "Automático",
+  "nb3_background_transparent": "Transparente",
+  "nb3_background_opaque": "Opaco",
+  "nb3_thinking": "Razonamiento",
+  "nb3_thinking_minimal": "Mínimo (más rápido)",
+  "nb3_thinking_medium": "Medio",
+  "nb3_thinking_high": "Alto (mejor para texto y composición)",
+  "nb3_grounding": "Búsqueda de Google",
+  "nb3_grounding_off": "Desactivada",
+  "nb3_grounding_on": "Activada",
+  "nb3_grounding_note": "Con la Búsqueda de Google activada, el modelo puede consultar lugares, productos y datos reales antes de dibujar."
 }

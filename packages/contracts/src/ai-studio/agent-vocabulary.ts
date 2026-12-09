@@ -264,8 +264,14 @@ function describeVideoModels(): string {
         ]
       : []),
     'DO NOT set `model` on a nanoGen at all unless the user names one — the default',
-    '(nano-banana-2) is the first-party model. gpt-image-* / flux-2-* are external',
+    '(nano-banana-3, Nano Banana 3) is the first-party model. gpt-image-* / flux-2-* are external',
     'paid providers reserved for an explicit user request.',
+    'NANO BANANA 3 EDITS are action nodes, not nanoGen settings: image.upscale (2K/4K/8K),',
+    'image.splitLayers (3-6 layers), image.cutout (named objects to transparent PNGs),',
+    'image.maskEdit (mask-in white = editable), image.layeredSvg (editable SVG),',
+    'image.perceptionMap (depth/normals/instances), image.removeBackground (engine nano-banana-3).',
+    'A nano-banana-3 nanoGen also takes data.background (auto|transparent|opaque),',
+    'data.thinkingLevel (minimal|medium|high) and data.grounding (Google Search).',
     '',
     'IMAGE SIZES — a nanoGen `data.imageSize` is only legal for the models that take one:',
     ...PICKABLE_IMAGE_GENERATOR_MODELS.map((model) =>

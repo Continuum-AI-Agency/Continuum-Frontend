@@ -2686,5 +2686,18 @@
   "sequenceShotTransition": "{type, select, crossDissolve {dissolve} fade {fade} dipWhite {dip to white} other {transition}} {seconds}",
   "sequenceMusicGain": "Music bed level",
   "sequenceMusicGainDb": "{db} dB",
-  "sequenceMuteClipAudio": "Mute shot sound"
+  "sequenceMuteClipAudio": "Mute shot sound",
+  "nb3_section_title": "Nano Banana 3",
+  "nb3_background": "Background",
+  "nb3_background_auto": "Auto",
+  "nb3_background_transparent": "Transparent",
+  "nb3_background_opaque": "Opaque",
+  "nb3_thinking": "Thinking",
+  "nb3_thinking_minimal": "Minimal (fastest)",
+  "nb3_thinking_medium": "Medium",
+  "nb3_thinking_high": "High (best for text and layout)",
+  "nb3_grounding": "Google Search",
+  "nb3_grounding_off": "Off",
+  "nb3_grounding_on": "On",
+  "nb3_grounding_note": "With Google Search on, the model can look up real places, products and facts before it draws."
 }

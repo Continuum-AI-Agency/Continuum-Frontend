@@ -1157,9 +1157,9 @@ describe('media kind ↔ handle compatibility', () => {
 describe('createNodeData defaults', () => {
   it('mirrors the canvas nanoGen defaults', () => {
     const { data, style } = createNodeData('nanoGen');
-    // Both derived from DEFAULT_IMAGE_GENERATOR_MODEL: Flash-Lite is the baseline a new
-    // image node is born on, and 1K is the only tier it accepts.
-    expect(data.model).toBe('nano-banana-2-lite');
+    // Both derived from DEFAULT_IMAGE_GENERATOR_MODEL: Nano Banana 3 is the baseline a new
+    // image node is born on, at its 1K default.
+    expect(data.model).toBe('nano-banana-3');
     expect(data.imageSize).toBe('1K');
     expect(style).toEqual({ width: 400, height: 225 });
   });
