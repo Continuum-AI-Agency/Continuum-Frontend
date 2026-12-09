@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isModelSelectable, type ModelStatus } from './model-catalog';
+import { NANO_BANANA_3_ASPECT_RATIOS, NANO_BANANA_3_CANVAS_MODEL } from './nano-banana-3';
 
 // The image-generation size vocabulary — ONE definition, shared by the canvas, the
 // chat surface, the agent write path, and the Backend request schema.
@@ -8,7 +9,7 @@ import { isModelSelectable, type ModelStatus } from './model-catalog';
 // already dropped `512px`, so a value the canvas could legally produce was rejected
 // by a sibling validator. Import from here; never re-declare it.
 
-export const IMAGE_SIZES = ['512px', '1K', '2K', '4K'] as const;
+export const IMAGE_SIZES = ['512px', '1K', '2K', '4K', '8K'] as const;
 export const imageSizeSchema = z.enum(IMAGE_SIZES);
 export type ImageSize = z.infer<typeof imageSizeSchema>;
 
@@ -18,12 +19,14 @@ export const IMAGE_SIZE_PIXELS: Record<ImageSize, number> = {
   '1K': 1024,
   '2K': 2048,
   '4K': 4096,
+  '8K': 8192,
 };
 
 // The values a nanoGen node's `data.model` accepts — the canvas maps them to backend
 // model ids at payload time (buildNodePayload). An agent that invents a model id here
 // produces a node that 400s the moment the user presses Run.
 export const IMAGE_GENERATOR_MODELS = [
+  NANO_BANANA_3_CANVAS_MODEL,
   'nano-banana',
   'nano-banana-pro',
   'nano-banana-2',
@@ -38,7 +41,11 @@ export const IMAGE_GENERATOR_MODELS = [
 export type ImageGeneratorModel = (typeof IMAGE_GENERATOR_MODELS)[number];
 export const imageGeneratorModelSchema = z.enum(IMAGE_GENERATOR_MODELS);
 
-export const DEFAULT_IMAGE_GENERATOR_MODEL: ImageGeneratorModel = 'nano-banana-2-lite';
+/**
+ * Nano Banana 3 is the canvas default (owner decision 2026-12-09): better than Pro at a
+ * quarter of its price. Organic and headless drafts keep their own faster defaults.
+ */
+export const DEFAULT_IMAGE_GENERATOR_MODEL: ImageGeneratorModel = NANO_BANANA_3_CANVAS_MODEL;
 
 export const isImageGeneratorModel = (value: unknown): value is ImageGeneratorModel =>
   typeof value === 'string' && (IMAGE_GENERATOR_MODELS as readonly string[]).includes(value);
@@ -78,6 +85,7 @@ export const isGptImageModel = (value: unknown): value is GptImageModel =>
  * The GPT Image models and the fal-hosted FLUX models size by aspect ratio alone.
  */
 export const IMAGE_MODEL_SIZES: Record<ImageGeneratorModel, readonly ImageSize[]> = {
+  'nano-banana-3': ['1K', '2K', '4K', '8K'],
   'nano-banana': [],
   'nano-banana-pro': ['1K', '2K', '4K'],
   'nano-banana-2': ['512px', '1K', '2K', '4K'],
@@ -95,10 +103,29 @@ export const FIXED_IMAGE_PIXELS: Partial<Record<ImageGeneratorModel, number>> = 
 };
 
 export const DEFAULT_IMAGE_SIZE: Partial<Record<ImageGeneratorModel, ImageSize>> = {
+  'nano-banana-3': '1K',
   'nano-banana-pro': '1K',
   'nano-banana-2': '512px',
   'nano-banana-2-lite': '1K',
 };
+
+/**
+ * The aspect ratios a model's picker offers, where the contracts own the list. Models absent
+ * here keep the canvas's own per-model lists.
+ */
+export const IMAGE_MODEL_ASPECT_RATIOS: Partial<Record<ImageGeneratorModel, readonly string[]>> = {
+  'nano-banana-3': NANO_BANANA_3_ASPECT_RATIOS,
+  'nano-banana-2': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4'],
+  'nano-banana-2-lite': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
+  'flux-2-pro': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
+  'flux-2-max': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
+};
+
+const DEFAULT_IMAGE_ASPECT_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4'] as const;
+
+/** The aspect ratios the picker offers for a model: the node menu and the inspector both read this. */
+export const imageAspectRatiosFor = (model: ImageGeneratorModel): readonly string[] =>
+  IMAGE_MODEL_ASPECT_RATIOS[model] ?? DEFAULT_IMAGE_ASPECT_RATIOS;
 
 /** Every GPT Image model renders these exact sizes (2.5 Sunburst and Flare measured on Foundry). */
 export const GPT_IMAGE_RESOLUTIONS = {
@@ -128,8 +155,9 @@ export const IMAGE_MODEL_INFO: Record<
   ImageGeneratorModel,
   { label: string; status: ModelStatus; note?: string; hidden?: true }
 > = {
+  'nano-banana-3': { label: 'Nano Banana 3', status: 'available' },
   'nano-banana': { label: 'Nano Banana', status: 'available' },
-  'nano-banana-pro': { label: 'Nano Banana Pro', status: 'available' },
+  'nano-banana-pro': { label: 'Nano Banana Pro (legacy)', status: 'available' },
   'nano-banana-2': { label: 'Nano Banana 2', status: 'available' },
   'nano-banana-2-lite': { label: 'Nano Banana 2 Lite', status: 'available' },
   // GPT Image 2.5 renders the same brief for a quarter of the output tokens (983 vs 4,003
@@ -224,6 +252,9 @@ const SIZE_ALIASES: Record<string, ImageSize> = {
   '4096': '4K',
   '4096px': '4K',
   '4k': '4K',
+  '8192': '8K',
+  '8192px': '8K',
+  '8k': '8K',
 };
 
 /**

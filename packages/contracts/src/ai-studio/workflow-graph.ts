@@ -17,6 +17,11 @@ import {
 } from './image-size';
 import { isModelSelectable, type ModelStatus } from './model-catalog';
 import {
+  imageBackgroundModeSchema,
+  imageThinkingLevelSchema,
+  NANO_BANANA_3_CANVAS_MODEL,
+} from './nano-banana-3';
+import {
   type GeneratorNodeBounds,
   generatorNodeStyle,
   IMAGE_GENERATOR_NODE_BOUNDS,
@@ -2385,8 +2390,30 @@ export function coerceNodeConfig(
     }
   }
 
+  // Nano Banana 3's own controls. Checked per key like action config: an invented value is
+  // dropped so the model default applies, and a control on a model that has none is dropped
+  // rather than travelling on to a 400.
+  for (const [key, schema] of NANO_GEN_NB3_CONTROLS) {
+    if (!(key in next) || next[key] === undefined) continue;
+    if (model !== NANO_BANANA_3_CANVAS_MODEL) {
+      changes.push(`${key} is a Nano Banana 3 control; ${model} has none — dropped it`);
+      delete next[key];
+      continue;
+    }
+    if (!schema.safeParse(next[key]).success) {
+      changes.push(`${key} "${JSON.stringify(next[key])}" is not valid — the default applies`);
+      delete next[key];
+    }
+  }
+
   return { data: next, changes };
 }
+
+const NANO_GEN_NB3_CONTROLS: ReadonlyArray<readonly [string, z.ZodType]> = [
+  ['background', imageBackgroundModeSchema],
+  ['thinkingLevel', imageThinkingLevelSchema],
+  ['grounding', z.boolean()],
+];
 
 // Which sizing envelope a generator type is born in. A type absent from this map is
 // not a generator and keeps whatever fixed style baseNodeData gives it.

@@ -1,7 +1,9 @@
+import { NANO_BANANA_3_ASPECT_RATIOS } from '@continuum/contracts';
 import { z } from 'zod';
 
 export const aiStudioProviderSchema = z.enum([
   'nano-banana',
+  'gemini-nano-banana-3',
   'gemini-3-pro-image',
   'veo-3-1',
   'veo-3-1-fast',
@@ -35,6 +37,9 @@ export const providerAspectRatioOptions: Record<
 > = {
   'nano-banana': {
     image: ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const,
+  },
+  'gemini-nano-banana-3': {
+    image: NANO_BANANA_3_ASPECT_RATIOS,
   },
   'gemini-3-pro-image': {
     image: ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const,

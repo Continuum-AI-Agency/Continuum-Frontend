@@ -28,6 +28,35 @@ describe('layerSourcesFromGraph', () => {
     expect(sources[1].ref).toBe('https://cdn/two.png');
   });
 
+  test('a layer split hands over every layer, background first', () => {
+    const split = {
+      id: 'split',
+      type: 'action',
+      data: {
+        label: 'Split',
+        generatedImage: 'https://cdn/bg.png',
+        collectionItems: ['https://cdn/bg.png', 'https://cdn/cup.png', 'https://cdn/steam.png'],
+      },
+    };
+    const sources = layerSourcesFromGraph(
+      'layers',
+      [edge('split'), edge('img')],
+      [...nodes, split],
+    );
+    expect(sources.map((source) => source.nodeId)).toEqual([
+      'split#0',
+      'split#1',
+      'split#2',
+      'img',
+    ]);
+    expect(sources.map((source) => source.ref).slice(0, 3)).toEqual([
+      'https://cdn/bg.png',
+      'https://cdn/cup.png',
+      'https://cdn/steam.png',
+    ]);
+    expect(sources[1].name).toBe('Split 2');
+  });
+
   test('a video source is dropped — this is a STILLS compositor', () => {
     expect(layerSourcesFromGraph('layers', [edge('clip')], nodes)).toEqual([]);
   });

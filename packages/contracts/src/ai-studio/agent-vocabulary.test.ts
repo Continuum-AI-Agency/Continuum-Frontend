@@ -108,9 +108,10 @@ describe('action op catalog', () => {
 
   it('groups by family then by the registry group order', () => {
     const headings = lines.filter((line) => / · /.test(line) && !line.startsWith('  '));
-    expect(headings.slice(0, 3)).toEqual([
+    expect(headings.slice(0, 4)).toEqual([
       'image · Colour',
       'image · Transform',
+      'image · AI Edit',
       'image · Overlay',
     ]);
     for (const id of ACTION_IDS) {
