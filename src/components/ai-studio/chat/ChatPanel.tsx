@@ -33,6 +33,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useValidationErrorMap } from '@/i18n/validation';
 import type { getAspectsForModel, getMediumForModel } from '@/lib/schemas/chatImageRequest';
 import { VEO_RESOLUTION_DURATION_NOTE } from '@/lib/schemas/chatImageRequest';
+import { chatImageCanvasModel, isSizedChatImageModel } from '@/lib/types/chatImage';
 import type {
   PromptTemplate,
   PromptTemplateCreateInput,
@@ -179,7 +180,7 @@ export function ChatPanel({
       const current = form.getValues('resolution');
       form.setValue('resolution', current || '1024x1024');
       form.setValue('imageSize', undefined);
-    } else if (model === 'gemini-3-pro-image') {
+    } else if (isSizedChatImageModel(model)) {
       form.setValue('resolution', '');
       form.setValue('imageSize', form.getValues('imageSize') || '1K');
     } else {
@@ -402,13 +403,13 @@ export function ChatPanel({
           </div>
         </div>
 
-        {model === 'gemini-3-pro-image' ? (
+        {isSizedChatImageModel(model) ? (
           <div className="space-y-1">
             <span className="block text-xs text-gray-400">
               {translateUi('image_size_80bb38dc')}
             </span>
             <div className="flex flex-wrap gap-2">
-              {imageSizesForModel('nano-banana-pro').map((size) => (
+              {imageSizesForModel(chatImageCanvasModel(model)).map((size) => (
                 <Button
                   key={size}
                   size="sm"

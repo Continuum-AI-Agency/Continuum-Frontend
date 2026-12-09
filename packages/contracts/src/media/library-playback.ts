@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MASTER_RENDITION_ROLE_PATTERN } from './asset-renditions';
 
 // Playback renditions (Frame.io's proxy spec): an H.264 ladder, an H.265 Main 10 proxy for
 // HDR sources, a scrub sprite, and an AAC proxy for audio. Continuum-Render makes them (it
@@ -91,6 +92,27 @@ export const libraryPlaybackRungSchema = z
   .strict();
 export type LibraryPlaybackRung = z.infer<typeof libraryPlaybackRungSchema>;
 
+/** A delivery master of the version (template-forge mastering): download-only, never played. */
+export const libraryMasterSchema = z
+  .object({
+    role: z.string().regex(MASTER_RENDITION_ROLE_PATTERN),
+    /** The mastering profile, e.g. 'tiktok-9x16'; the saved file is <stem>.<profileId>.<ext>. */
+    profileId: z.string().regex(/^[A-Za-z0-9._-]+$/),
+    label: z.string().min(1),
+    extension: z.enum(['mp4', 'mov', 'mxf']),
+    mimeType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative().nullable(),
+    width: z.number().int().positive().nullable(),
+    height: z.number().int().positive().nullable(),
+    signedUrl: z.string().url(),
+    /** Integrated loudness of the delivered file, LUFS. */
+    loudnessLufs: z.number().nullable(),
+    /** The manifest's QC verdict; null when the row carries none. */
+    qcPassed: z.boolean().nullable(),
+  })
+  .strict();
+export type LibraryMaster = z.infer<typeof libraryMasterSchema>;
+
 /** GET /api/library/playback — the ready playback renditions of one version, signed. */
 export const libraryPlaybackSchema = z
   .object({
@@ -117,6 +139,8 @@ export const libraryPlaybackSchema = z
       })
       .strict()
       .nullable(),
+    /** Delivery masters, one per mastering profile; absent from an older response. */
+    masters: z.array(libraryMasterSchema).default([]),
   })
   .strict();
 export type LibraryPlayback = z.infer<typeof libraryPlaybackSchema>;

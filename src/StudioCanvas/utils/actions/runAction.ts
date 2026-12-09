@@ -3,6 +3,7 @@ import {
   type ActionId,
   actionDef,
   type BrandTypeInputs,
+  NANO_BANANA_3_ACTION_IDS,
   type ShaderStackV1,
 } from '@continuum/contracts';
 import type { NodeOutput } from '../../types/execution';
@@ -489,8 +490,18 @@ const ORCHESTRATED_OPS: Partial<Record<ActionId, SyncOp>> = {
   // an SSE read. Note `image.removeBackground` declares `execution: 'sync'` to satisfy
   // the registry's worker⟺video invariant — this map is consulted first, so the
   // declaration never decides where it actually runs.
+  // Nano Banana 3 cuts the subject out natively; the matte job stays the fallback engine.
   'image.removeBackground': (args, config) =>
-    import('./removeBackgroundOp').then((m) => m.runRemoveImageBackground(args, config)),
+    config.engine === 'nano-banana-3' && config.mode !== 'replace'
+      ? import('./nanoBanana3Op').then((m) => m.runNanoBanana3ActionOp(args, config))
+      : import('./removeBackgroundOp').then((m) => m.runRemoveImageBackground(args, config)),
+  ...Object.fromEntries(
+    NANO_BANANA_3_ACTION_IDS.map((id) => [
+      id,
+      ((args, config) =>
+        import('./nanoBanana3Op').then((m) => m.runNanoBanana3ActionOp(args, config))) as SyncOp,
+    ]),
+  ),
   // Live since 2026-08-31: the L4 quota landed and `continuum-matte-video` is
   // deployed in us-central1 running BiRefNet-portrait at stride 3 — the operating
   // point `matte:video:matrix` picked, at $0.0096 and 32s of task life for a 4s clip.

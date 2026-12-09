@@ -23,6 +23,7 @@ import {
   type ActionModality,
   actionDef,
   actionInputPort,
+  NANO_BANANA_3_ACTION_IDS,
 } from '../ai-studio/action-registry';
 import { databaseUuidSchema } from './database-uuid';
 
@@ -227,6 +228,8 @@ export const creativeOpsTouchesVideo = (recipe: CreativeOpsRecipe): boolean =>
 export const CREATIVE_OPS_SERVER_NATIVE_ACTIONS = [
   'image.removeBackground',
   'video.removeBackground',
+  // Nano Banana 3 calls: the Backend holds the Gemini key and meters the spend.
+  ...NANO_BANANA_3_ACTION_IDS,
 ] as const satisfies readonly ActionId[];
 
 export const isServerNativeCreativeOp = (id: unknown): boolean =>

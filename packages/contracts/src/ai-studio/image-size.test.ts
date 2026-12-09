@@ -17,7 +17,7 @@ import {
 
 describe('imageSizeSchema', () => {
   it('is the one enum every layer validates against', () => {
-    expect(IMAGE_SIZES).toEqual(['512px', '1K', '2K', '4K']);
+    expect(IMAGE_SIZES).toEqual(['512px', '1K', '2K', '4K', '8K']);
     for (const size of IMAGE_SIZES) {
       expect(imageSizeSchema.safeParse(size).success).toBe(true);
     }
@@ -162,8 +162,8 @@ describe('imageModelOptions', () => {
  * and it is why offering any other tier would ship a guaranteed 400.
  */
 describe('nano-banana-2-lite', () => {
-  it('is the default model a new image node is born on', () => {
-    expect(DEFAULT_IMAGE_GENERATOR_MODEL).toBe('nano-banana-2-lite');
+  it('is no longer the default a new image node is born on', () => {
+    expect(DEFAULT_IMAGE_GENERATOR_MODEL).not.toBe('nano-banana-2-lite');
   });
 
   it('offers 1K and nothing else', () => {

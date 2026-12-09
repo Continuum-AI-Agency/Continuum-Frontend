@@ -16,6 +16,7 @@ import {
   shareLinkBrandingSchema,
   shareLinkWatermarkSchema,
 } from '@continuum/contracts';
+import { type MasterRow, masterFromRow } from '@/lib/library/masters';
 import { rowToShareLink } from '@/lib/library/shareValidation';
 import { buildCarousel } from '@/lib/media/carousel';
 import { rowToSignedMediaAsset } from '@/lib/media/mapper';
@@ -63,6 +64,8 @@ type EdgeLoad =
         isHead: boolean;
       }>;
       renditions: AssetRenditionRow[];
+      // Delivery masters of the shown versions; listed only on a link without protection.
+      masters?: Array<MasterRow & { asset_version_id: string }>;
       signed: Record<string, string>;
       comments: ShareCommentSource;
       brand: { brandName: string | null; logoUrl: string | null; accent: string | null };
@@ -142,11 +145,18 @@ export async function loadSharePayload(
         }
       : mapped;
     const carousel = guarded ? null : buildCarousel(entry.row, signed);
+    const masters = (data.masters ?? [])
+      .flatMap((row) => {
+        const master = row.asset_version_id === entry.versionId ? masterFromRow(row) : null;
+        return master ? [master] : [];
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
     return {
       asset: carousel ? { ...asset, carousel } : asset,
       versionId: entry.versionId,
       versionNumber: entry.versionNumber,
       isHead: entry.isHead,
+      ...(masters.length ? { masters } : {}),
     };
   });
 

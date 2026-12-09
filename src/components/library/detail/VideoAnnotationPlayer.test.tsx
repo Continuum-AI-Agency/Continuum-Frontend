@@ -49,6 +49,7 @@ const PLAYBACK: LibraryPlayback = {
     durationMs: 10_000,
   },
   audioProxy: null,
+  masters: [],
 };
 
 const realFetch = globalThis.fetch;
