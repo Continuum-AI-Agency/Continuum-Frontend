@@ -3,12 +3,13 @@
 // server (marker export). Nothing stores a frame rate on media.assets, and a
 // guessed 30 fps puts every marker of a 25 fps edit on the wrong frame.
 
-import { ALL_FORMATS, Input, UrlSource } from 'mediabunny';
 import { type FrameRate, snapFrameRate } from './commentExport';
 
 const SAMPLED_PACKETS = 240;
 
 export async function measureFrameRate(url: string): Promise<FrameRate | null> {
+  // Loaded on first use so Mediabunny stays out of the library detail chunk (AGENTS.md).
+  const { ALL_FORMATS, Input, UrlSource } = await import('mediabunny');
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
