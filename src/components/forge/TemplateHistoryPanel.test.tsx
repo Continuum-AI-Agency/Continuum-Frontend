@@ -7,7 +7,12 @@ import {
   screen,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { forgeQueryKeys } from './queryKeys';
-import { type ForgeGraphVersion, TemplateHistoryPanel } from './TemplateHistoryPanel';
+import {
+  ConflictPicker,
+  type ForgeGraphVersion,
+  type ForgeResolution,
+  TemplateHistoryPanel,
+} from './TemplateHistoryPanel';
 
 afterEach(cleanup);
 const brandId = '22222222-2222-4222-8222-222222222222';
@@ -95,4 +100,32 @@ test('open proposals list with a merge action', () => {
   mount();
   expect(screen.getByText('Bigger headline')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy();
+});
+
+test('a conflicting merge waits until every part has a side, then sends each choice', () => {
+  const sent: ForgeResolution[][] = [];
+  render(
+    <ConflictPicker
+      conflicts={[
+        { target: 'comp:c/layer:7/prop:text', ours: 'Hi', theirs: 'Hello' },
+        { target: 'comp:c/layer:2/prop:position', ours: [0, 0], theirs: [10, 0] },
+      ]}
+      busy={false}
+      onMerge={(r) => sent.push(r)}
+      onCancel={() => {}}
+    />,
+  );
+  const go = screen.getByRole('button', { name: 'Merge with these choices' }) as HTMLButtonElement;
+  const [keepText, , , takePosition] = screen.getAllByRole('radio');
+  fireEvent.click(keepText as HTMLElement);
+  expect(go.disabled).toBe(true);
+  fireEvent.click(takePosition as HTMLElement);
+  expect(go.disabled).toBe(false);
+  fireEvent.click(go);
+  expect(sent).toEqual([
+    [
+      { target: 'comp:c/layer:7/prop:text', choice: 'ours' },
+      { target: 'comp:c/layer:2/prop:position', choice: 'theirs' },
+    ],
+  ]);
 });
