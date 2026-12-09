@@ -1,6 +1,4 @@
-import { useLocale } from 'next-intl';
-
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { RegenerateGuidelineButton } from './RegenerateGuidelineButton';
 
@@ -24,9 +22,9 @@ type GuidelineRow = {
 };
 
 export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionProps) {
-  const uiLocale = useLocale();
-
-  const tUi = await getTranslations('settings');
+  // Never a hook here: `use()` inside an async Server Component throws "Expected a suspended
+  // thenable" whenever the promise it reads is still pending, which took Settings down.
+  const [uiLocale, tUi] = await Promise.all([getLocale(), getTranslations('settings')]);
 
   const supabase = await createSupabaseServerClient();
 

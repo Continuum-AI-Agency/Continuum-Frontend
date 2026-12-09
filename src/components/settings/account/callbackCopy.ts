@@ -17,11 +17,20 @@ const keys = {
   'This app is not approved for the permissions it asked for. Contact support.': 'm_099de33d79',
   'The provider did not return an authorization code.': 'm_955fd90b07',
   'Connection failed.': 'm_4b8425c313',
+  'Something went wrong on our side while saving the connection. Try again, and contact support if it keeps failing.':
+    'm_c6de98480a',
+  'This connection attempt expired or was already used. Start the connection again.':
+    'm_87852e2983',
+  "We couldn't confirm which Continuum account is connecting. Sign in again, then reconnect.":
+    'm_605d85d3bd',
+  'The platform did not respond. Try again in a few minutes.': 'm_59028c51a7',
 } as const;
 /** Input is built-in callback guidance selected from stable provider codes. */
 export function integrationCallbackCopy(
   source: string,
   t: ReturnType<typeof useTranslations<'settings'>>,
+  values?: { v0: string },
 ): string {
+  if (values) return t('m_d67e5e118f', values);
   return Object.hasOwn(keys, source) ? t(keys[source as keyof typeof keys]) : t('m_4b8425c313');
 }

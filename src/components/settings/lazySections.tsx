@@ -14,7 +14,7 @@ import type { SectionKey } from '@/components/settings/shell/sections';
 // The nav warms a section's imports on intent (warmSection), so its code is usually loaded
 // before the server answers the switch.
 
-const load = {
+const importers = {
   BrandAdNamingSection: () => import('@/components/settings/brand/BrandAdNamingSection'),
   BrandBookView: () => import('@/components/settings/brand/BrandBookView'),
   BrandBillingPanel: () => import('@/components/settings/brand/BrandBillingPanel'),
@@ -47,6 +47,16 @@ const load = {
   UserConnectionsSwitcher: () => import('@/components/settings/account/UserConnectionsSwitcher'),
   UserProfileSection: () => import('@/components/settings/account/UserProfileSection'),
 };
+
+// On a slow or flaky connection the first chunk request can fail outright, and a section that
+// fails to import takes the whole Settings route to its error boundary. One retry absorbs that.
+export function retryOnce<T>(importer: () => Promise<T>): () => Promise<T> {
+  return () => importer().catch(() => importer());
+}
+
+const load = Object.fromEntries(
+  Object.entries(importers).map(([name, importer]) => [name, retryOnce(importer)]),
+) as typeof importers;
 
 export const BrandAdNamingSection = dynamic(() =>
   load.BrandAdNamingSection().then((m) => m.BrandAdNamingSection),

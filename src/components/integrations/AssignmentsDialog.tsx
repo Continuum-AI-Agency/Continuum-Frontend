@@ -14,7 +14,7 @@ import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/compon
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useMetaAutoResync } from '@/hooks/useMetaAutoResync';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { accountAssignDeniedError, useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
 import { type UserIntegrationAssetRow, useUserIntegrationAssets } from '@/lib/api/integrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
@@ -229,6 +229,7 @@ export function AssignmentsDialog({
     setIsSaving(true);
     try {
       const result = await applyBrandIntegrationAssignmentsAction(brandProfileId, desiredAssetIds);
+      if ('denied' in result) throw accountAssignDeniedError();
       onOpenChange(false);
       router.refresh();
       await onSaved?.();
