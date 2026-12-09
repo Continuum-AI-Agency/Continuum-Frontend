@@ -2526,5 +2526,18 @@
   "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — este nó executa um único modelo.",
   "renderStepPrepareFailed": "Não foi possível carregar os clipes e o áudio desta renderização. {reason}",
   "renderStepRenderFailed": "A renderização parou neste navegador. {reason}",
-  "renderStepTimedOut": "Sem resposta após uma nova tentativa automática."
+  "renderStepTimedOut": "Sem resposta após uma nova tentativa automática.",
+  "nb3_section_title": "Nano Banana 3",
+  "nb3_background": "Fundo",
+  "nb3_background_auto": "Automático",
+  "nb3_background_transparent": "Transparente",
+  "nb3_background_opaque": "Opaco",
+  "nb3_thinking": "Raciocínio",
+  "nb3_thinking_minimal": "Mínimo (mais rápido)",
+  "nb3_thinking_medium": "Médio",
+  "nb3_thinking_high": "Alto (melhor para texto e layout)",
+  "nb3_grounding": "Pesquisa Google",
+  "nb3_grounding_off": "Desativada",
+  "nb3_grounding_on": "Ativada",
+  "nb3_grounding_note": "Com a Pesquisa Google ativada, o modelo pode consultar lugares, produtos e fatos reais antes de desenhar."
 }

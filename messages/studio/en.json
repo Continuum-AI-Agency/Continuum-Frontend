@@ -2526,5 +2526,18 @@
   "gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40": "Gemini Omni 1.2 Flash — this node runs one model.",
   "renderStepPrepareFailed": "Couldn't load the clips and audio for this render. {reason}",
   "renderStepRenderFailed": "Rendering stopped in this browser. {reason}",
-  "renderStepTimedOut": "No response after one automatic retry."
+  "renderStepTimedOut": "No response after one automatic retry.",
+  "nb3_section_title": "Nano Banana 3",
+  "nb3_background": "Background",
+  "nb3_background_auto": "Auto",
+  "nb3_background_transparent": "Transparent",
+  "nb3_background_opaque": "Opaque",
+  "nb3_thinking": "Thinking",
+  "nb3_thinking_minimal": "Minimal (fastest)",
+  "nb3_thinking_medium": "Medium",
+  "nb3_thinking_high": "High (best for text and layout)",
+  "nb3_grounding": "Google Search",
+  "nb3_grounding_off": "Off",
+  "nb3_grounding_on": "On",
+  "nb3_grounding_note": "With Google Search on, the model can look up real places, products and facts before it draws."
 }

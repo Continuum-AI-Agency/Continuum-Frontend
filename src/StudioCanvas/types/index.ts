@@ -18,8 +18,10 @@ import type {
   DesignSection,
   EditorProductionSummary,
   ElementUseIntent,
+  ImageBackgroundMode,
   ImageGeneratorModel,
   ImageSize,
+  ImageThinkingLevel,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -109,6 +111,10 @@ export interface NanoGenNodeData extends BaseNodeData {
   negativePrompt?: string;
   aspectRatio: string;
   imageSize?: ImageSize;
+  // Nano Banana 3 only (workflow-graph coerceNodeConfig drops them on any other model).
+  background?: ImageBackgroundMode;
+  thinkingLevel?: ImageThinkingLevel;
+  grounding?: boolean;
   maxReferenceImages?: number;
   stylePreset?: ImageStylePreset;
   // Creative-direction skill ids applied to this generation; the Backend resolves

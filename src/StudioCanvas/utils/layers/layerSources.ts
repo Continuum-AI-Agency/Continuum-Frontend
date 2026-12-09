@@ -62,21 +62,46 @@ export function layerSourcesFromGraph(
     )
     .map((edge) => byId.get(edge.source))
     .filter((node): node is { id: string; type?: string; data?: unknown } => Boolean(node))
-    .map((node, index): LayerSource | null => {
-      const source = exportSourceFromNodeData(node);
-      // Images only. A video wired here would be refused by contracts' connection
-      // validation, but a node that emits both keeps a poster still alongside its clip
-      // and `exportSourceFromNodeData` answers "video" for it — which is right for the
-      // Export node and wrong for a stills compositor.
-      if (!source || source.kind !== 'image' || typeof source.ref !== 'string') return null;
-      const assetRef = readNodeAssetRef(node.data);
-      return {
-        nodeId: node.id,
-        ref: source.ref,
-        name: nameFor(node, index),
-        assetId: assetRef?.assetId,
-        assetVersionId: assetRef?.versionId,
-      };
+    .flatMap((node, index): (LayerSource | null)[] => {
+      // A node holding several images (Split into Layers, Cut Out Objects) hands every one
+      // over, in its own order: a layer split's background comes first, so it paints first.
+      const items = collectionImages(node.data);
+      if (items.length > 1) {
+        return items.map((ref, item) => ({
+          nodeId: `${node.id}#${item}`,
+          ref,
+          name: `${nameFor(node, index)} ${item + 1}`,
+        }));
+      }
+      return [singleSource(node, index)];
     })
     .filter((source): source is LayerSource => source !== null);
 }
+
+/** The images a node holds as a collection (`collectionItems`), or none. */
+const collectionImages = (data: unknown): string[] => {
+  const items = asRecord(data).collectionItems;
+  return Array.isArray(items)
+    ? items.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : [];
+};
+
+const singleSource = (
+  node: { id: string; type?: string; data?: unknown },
+  index: number,
+): LayerSource | null => {
+  const source = exportSourceFromNodeData(node);
+  // Images only. A video wired here would be refused by contracts' connection
+  // validation, but a node that emits both keeps a poster still alongside its clip
+  // and `exportSourceFromNodeData` answers "video" for it — which is right for the
+  // Export node and wrong for a stills compositor.
+  if (!source || source.kind !== 'image' || typeof source.ref !== 'string') return null;
+  const assetRef = readNodeAssetRef(node.data);
+  return {
+    nodeId: node.id,
+    ref: source.ref,
+    name: nameFor(node, index),
+    assetId: assetRef?.assetId,
+    assetVersionId: assetRef?.versionId,
+  };
+};

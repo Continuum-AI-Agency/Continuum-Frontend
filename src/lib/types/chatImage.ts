@@ -6,10 +6,12 @@ import type {
   BrandDirectionPiece,
   DesignSection,
   ImageSize,
+  NanoBanana3Options,
 } from '@continuum/contracts';
 
 export type SupportedModel =
   | 'nano-banana'
+  | 'gemini-nano-banana-3'
   | 'gemini-3-pro-image'
   | 'veo-3-1'
   | 'veo-3-1-fast'
@@ -26,8 +28,17 @@ export type SupportedBackendModel =
   | 'kling-omni'
   | 'gemini-2.5-flash-image';
 
+/** The chat image models that take a size and keep an edit chain: Nano Banana 3, and Pro (legacy). */
+export const isSizedChatImageModel = (model: string | undefined): boolean =>
+  model === 'gemini-nano-banana-3' || model === 'gemini-3-pro-image';
+
+/** The canvas id whose size ladder a sized chat model offers. */
+export const chatImageCanvasModel = (model: string | undefined) =>
+  model === 'gemini-nano-banana-3' ? ('nano-banana-3' as const) : ('nano-banana-pro' as const);
+
 export const modelMediumMap: Record<SupportedModel, 'image' | 'video'> = {
   'nano-banana': 'image',
+  'gemini-nano-banana-3': 'image',
   'gemini-3-pro-image': 'image',
   'veo-3-1': 'video',
   'veo-3-1-fast': 'video',
@@ -179,7 +190,8 @@ export type BackendChatImageRequestPayload = {
   continue_from?: { data: string; mime_type: string }[];
   history?: { role: 'user' | 'assistant'; content: string }[];
   reset?: boolean;
-};
+  mask_image?: { data: string; mime_type: string };
+} & NanoBanana3Options;
 
 /**
  * The body `/ai-studio/extend-video` actually parses.
