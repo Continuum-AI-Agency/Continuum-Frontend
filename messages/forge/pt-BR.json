@@ -2552,5 +2552,17 @@
   "draft_saved_revision_revision_8ad702f": "Rascunho salvo · revisão {revision}",
   "the_edit_could_not_be_applied_53973ec": "Não foi possível aplicar a edição.",
   "the_changes_could_not_be_saved_they_remain_in_410a32f": "Não foi possível salvar as alterações. Elas continuam neste espaço de trabalho.",
-  "history_could_not_be_restored_dcc791e": "Não foi possível restaurar o histórico."
+  "history_could_not_be_restored_dcc791e": "Não foi possível restaurar o histórico.",
+  "pick_two_versions_to_compare_90351448": "Escolha duas versões para comparar.",
+  "no_changes_between_these_versions_0238efad": "Nenhuma mudança entre estas versões.",
+  "files_changed_b42c8ffb": "Arquivos alterados",
+  "proposals_834cfc1e": "Propostas",
+  "no_open_proposals_539a08fd": "Nenhuma proposta aberta.",
+  "merge_8851aaa7": "Mesclar",
+  "this_proposal_has_conflicts_resolve_b798b04c": "Esta proposta tem conflitos. Resolva-os no Aulë e depois mescle.",
+  "the_template_you_forked_from_has_a_4aea593f": "O template do qual você fez fork tem uma nova versão.",
+  "take_the_update_aeb54cb1": "Aceitar a atualização",
+  "not_now_a0e63d7c": "Agora não",
+  "merge_283128ac": "mesclagem",
+  "version_history_for_this_template_i_36d456a3": "O histórico de versões deste template ainda não está no forge."
 }

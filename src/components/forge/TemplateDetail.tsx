@@ -56,6 +56,7 @@ import { fullSrc, OutputFile } from '@/components/forge/renderOutputMedia';
 import { SourceRebindPanel } from '@/components/forge/SourceRebindPanel';
 import { TemplateActivity, templateEventsKey } from '@/components/forge/TemplateActivity';
 import { TemplateAuthoringEditor } from '@/components/forge/TemplateAuthoringEditor';
+import { TemplateHistoryPanel } from '@/components/forge/TemplateHistoryPanel';
 import { TemplateLayerEditor } from '@/components/forge/TemplateLayerEditor';
 import { TemplateMappingReviewPanel } from '@/components/forge/TemplateMappingReview';
 import { TemplateRenders } from '@/components/forge/TemplateRenders';
@@ -137,6 +138,9 @@ import {
 } from './TemplateWireframe';
 import { templateCheckPresentation } from './templateCheckPresentation';
 import { useForgePresentationText } from './useForgePresentationText';
+
+/** forge-store's history tab (template-forge phase E), off until the brand's versioning moves there. */
+const FORGE_HISTORY = process.env.NEXT_PUBLIC_FORGE_HISTORY === '1';
 
 // One template, opened, read like a deployment: its picture beside the facts, then the checks it
 // has been through — each saying what it looks at and what it found, with the step to take on the
@@ -1877,6 +1881,11 @@ export function TemplateDetail({
               {translateUi('variants_63d2643b')}{' '}
               {revisionCatalog?.length ? `(${revisionCatalog.length})` : ''}
             </TabsTrigger>
+            {FORGE_HISTORY ? (
+              <TabsTrigger value="history" className="flex-none px-0 text-xs">
+                {translateUi('history_0e769600')}
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="variables" className="flex-none px-0 text-xs">
               {translateUi('variables_02db55ba')}
             </TabsTrigger>
@@ -2092,6 +2101,11 @@ export function TemplateDetail({
               />
             )}
           </TabsContent>
+          {FORGE_HISTORY ? (
+            <TabsContent value="history" className="p-[var(--card-pad)]">
+              <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
+            </TabsContent>
+          ) : null}
           <TabsContent value="variants" keepMounted className="p-[var(--card-pad)]">
             <VariantsPanel
               brandId={brandId}
