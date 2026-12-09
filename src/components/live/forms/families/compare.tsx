@@ -6,7 +6,7 @@ import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
 import { metricOf, type SubjectsShape } from '../shape';
-import { Chart, clip, INK, Label, Legend, n1, partColor, VIEW_W } from '../svg';
+import { Chart, clip, fmt, INK, Label, Legend, n1, partColor, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const fv = (figure: LiveFigure, locale: ArchetypeLocale) =>
@@ -77,9 +77,10 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
   const winner = shape.winnerKey ?? shape.subjects[winnerOn(shape, first)]?.key;
   return (
     <div
-      className="grid gap-3"
+      // As many columns as fit at about 8.5rem each: four subjects in a narrow card wrap to two
+      // rows instead of squeezing their figures until they break.
+      className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-3 gap-y-3"
       data-testid="live-form-chart"
-      style={{ gridTemplateColumns: `repeat(${shape.subjects.length}, minmax(0, 1fr))` }}
     >
       {shape.subjects.map((subject, index) => {
         const [lead, ...rest] = subject.figures;
@@ -90,7 +91,10 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
             data-form-item={subject.key}
             key={subject.key}
           >
-            <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[13px]">
+            <span
+              className="flex min-w-0 items-center gap-1.5 font-semibold text-[13px]"
+              title={subject.label}
+            >
               <i
                 aria-hidden="true"
                 className="size-2 shrink-0 rounded-full"
@@ -102,10 +106,10 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
               <>
                 <span className="truncate text-muted-foreground text-xs">{lead.label}</span>
                 <span
-                  className="font-mono font-semibold text-2xl tabular-nums leading-none"
+                  className="truncate font-mono font-semibold text-xl tabular-nums leading-none"
                   style={wins ? { color: INK.good } : undefined}
                 >
-                  {fv(lead, locale)}
+                  {lead.value != null ? fmt(metricOf(lead), lead.value, locale) : fv(lead, locale)}
                 </span>
               </>
             ) : null}
@@ -114,8 +118,12 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
                 className="flex min-w-0 items-baseline justify-between gap-2 text-xs"
                 key={figure.label}
               >
-                <span className="truncate text-muted-foreground">{figure.label}</span>
-                <span className="font-mono font-medium tabular-nums">{fv(figure, locale)}</span>
+                <span className="min-w-0 truncate text-muted-foreground">{figure.label}</span>
+                <span className="shrink-0 whitespace-nowrap font-mono font-medium tabular-nums">
+                  {figure.value != null
+                    ? fmt(metricOf(figure), figure.value, locale)
+                    : fv(figure, locale)}
+                </span>
               </span>
             ))}
           </div>
@@ -173,30 +181,42 @@ function oneUnitLabels(shape: SubjectsShape): string[] {
   return best.slice(0, 4);
 }
 
+/** Characters of an 9.5-unit mono label that fit a width in viewBox units. */
+const fitsChars = (width: number) => Math.floor(width / 5.9);
+
 function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
   const labels = oneUnitLabels(shape);
   const subjects = shape.subjects.slice(0, 4);
   const height = 150;
   const base = height - 22;
-  const values = labels.flatMap((label) =>
-    subjects.map((subject) => figureOf(subject, label)?.value ?? 0),
-  );
-  const max = Math.max(...values, 0);
   const groupW = VIEW_W / Math.max(labels.length, 1);
-  const colW = Math.min(30, (groupW - 12) / subjects.length - 4);
-  const y = (value: number) => (max <= 0 ? base : base - (value / max) * (base - 16));
+  const gap = 4;
+  const colW = Math.min(34, (groupW - 12) / subjects.length - gap);
+  // Each metric is scaled on its own: spend and cost per click share a currency, not a range,
+  // and one axis would flatten the smaller metric to nothing.
+  const maxOf = (label: string) =>
+    Math.max(...subjects.map((subject) => figureOf(subject, label)?.value ?? 0), 0);
   return (
     <>
       <Chart height={height} label={say(locale, 'Columnas agrupadas', 'Grouped columns')}>
         <line stroke={INK.line} x1={0} x2={VIEW_W} y1={base} y2={base} />
         {labels.map((label, li) => {
-          const groupX = li * groupW + groupW / 2 - (subjects.length * (colW + 4) - 4) / 2;
+          const groupX = li * groupW + groupW / 2 - (subjects.length * (colW + gap) - gap) / 2;
+          const max = maxOf(label);
+          const y = (value: number) => (max <= 0 ? base : base - (value / max) * (base - 18));
+          const winner = winnerOn({ ...shape, subjects }, label);
+          // A value is written over its column only when every value of the group fits its
+          // column; otherwise only the winner's, centred over the group.
+          const values = subjects.map((subject) => {
+            const figure = figureOf(subject, label);
+            return figure?.value != null ? fmt(metricOf(figure), figure.value, locale) : '';
+          });
+          const eachFits = values.every((text) => text.length <= fitsChars(colW + gap));
           return (
             <g key={label}>
               {subjects.map((subject, si) => {
-                const figure = figureOf(subject, label);
-                const value = figure?.value ?? 0;
-                const x = groupX + si * (colW + 4);
+                const value = figureOf(subject, label)?.value ?? 0;
+                const x = groupX + si * (colW + gap);
                 return (
                   <g data-form-item={`${subject.key}:${label}`} key={subject.key}>
                     <rect
@@ -207,7 +227,7 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
                       x={n1(x)}
                       y={n1(y(value))}
                     />
-                    {figure && subjects.length <= 3 ? (
+                    {eachFits && values[si] ? (
                       <Label
                         anchor="middle"
                         size={9.5}
@@ -215,12 +235,17 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
                         x={x + colW / 2}
                         y={y(value) - 4}
                       >
-                        {fv(figure, locale)}
+                        {values[si] ?? ''}
                       </Label>
                     ) : null}
                   </g>
                 );
               })}
+              {!eachFits && winner >= 0 && values[winner] ? (
+                <Label anchor="middle" size={9.5} tone="value" x={li * groupW + groupW / 2} y={11}>
+                  {values[winner] ?? ''}
+                </Label>
+              ) : null}
               <Label
                 anchor="middle"
                 max={Math.max(6, Math.floor(groupW / 6.5))}

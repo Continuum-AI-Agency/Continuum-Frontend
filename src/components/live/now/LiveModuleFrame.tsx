@@ -32,7 +32,13 @@
 // The frame is a container (`@container`), so a module drawn in the rail, the focus or the
 // headline adapts to the width it was given rather than to the viewport.
 
-import type { LiveModule, LiveModuleSuggestion, LiveOrigin, LiveSize } from '@continuum/contracts';
+import {
+  type LiveModule,
+  type LiveModuleSuggestion,
+  type LiveOrigin,
+  type LiveSize,
+  liveTouchedByLatestTurn,
+} from '@continuum/contracts';
 import {
   BookOpen,
   Bot,
@@ -79,6 +85,7 @@ import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import type { LiveEffectiveState } from '../layout/solver';
 import { useLiveContext } from '../shell/LiveContext';
+import { switchesWindow, WindowChips } from './WindowChips';
 import { LiveModuleBody } from './LiveModuleBody';
 
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
@@ -433,7 +440,7 @@ function ModuleFrame({
   headline: boolean;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, onOpenSession } = useLiveContext();
+  const { brandId, onOpenSession, canvasTurn, canvasLocked } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const shown = useModuleExplain(module).explained.module;
@@ -441,6 +448,10 @@ function ModuleFrame({
   const { clientView } = useExplainLevels();
   const agency = !clientView;
   const pending = module.envelope.status === 'pending';
+  // What the latest question placed or changed wears Continuum's purple, so the eye finds what
+  // moved; the next agent turn hands the border on. Not in the client view (no turns there).
+  const touched =
+    agency && canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   const hasRecipe = agency && module.archetype !== 'executable_form';
   // The same query the menu's Recipe reads (one request, shared by the cache).
@@ -461,7 +472,9 @@ function ModuleFrame({
           '@container group/live-module relative flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border bg-card text-card-foreground transition-[opacity,box-shadow,border-color] duration-300',
           pending
             ? 'border-dashed border-border bg-card/70'
-            : 'border-border/70 shadow-[0_1px_2px_rgba(22,22,42,.05)] hover:border-border hover:shadow-sm',
+            : touched
+              ? 'border-primary shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_16%,transparent)]'
+              : 'border-border/70 shadow-[0_1px_2px_rgba(22,22,42,.05)] hover:border-border hover:shadow-sm',
           recomputed && 'ring-2 ring-primary/60',
         )}
         data-testid="live-module"
@@ -472,6 +485,7 @@ function ModuleFrame({
         data-envelope={module.envelope.status}
         data-variant={headline ? 'headline' : 'full'}
         data-knowledge-recomputed={recomputed ? 'true' : undefined}
+        data-touched={touched ? 'true' : undefined}
         data-client-view={clientView ? 'true' : undefined}
         aria-busy={pending || undefined}
         aria-label={shown.title}
@@ -494,6 +508,7 @@ function ModuleFrame({
             {shown.title}
           </h3>
           <StateBadge module={module} />
+          {touched ? <span className="sr-only">{t('live_module_touched')}</span> : null}
           {module.pinned ? (
             <Pin
               className="size-3 shrink-0 text-muted-foreground"
@@ -507,6 +522,13 @@ function ModuleFrame({
             />
           ) : null}
           <span className="ml-auto flex shrink-0 items-center gap-1">
+            {agency && !headline ? (
+              <WindowChips
+                className="hidden @[24rem]:inline-flex"
+                disabled={canvasLocked || module.locked}
+                module={module}
+              />
+            ) : null}
             <MergedNote module={module} />
             {sessionRef && onOpenSession && agency ? (
               <button
@@ -523,6 +545,12 @@ function ModuleFrame({
             {agency ? <ModuleMenu module={module} /> : null}
           </span>
         </header>
+        {/* A narrow card has no room for the window beside its title: it sits under it. */}
+        {agency && !headline && switchesWindow(module) ? (
+          <div className="flex px-3.5 pt-1.5 @[24rem]:hidden">
+            <WindowChips disabled={canvasLocked || module.locked} module={module} />
+          </div>
+        ) : null}
         <div
           className={cn(
             'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2',

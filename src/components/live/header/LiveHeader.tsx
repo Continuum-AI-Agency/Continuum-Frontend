@@ -26,6 +26,8 @@ import {
   Lock,
   MessageSquare,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Save,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -71,6 +73,9 @@ type LiveHeaderProps = {
   onInboxOpenChange?: (open: boolean) => void;
   /** Opens a saved canvas (the handoff stops, a call's session). */
   onOpenCanvas?: (canvasId: string) => void;
+  /** The left column (Ahora + Lienzos): hidden, the page is only the chat and the canvas. */
+  sidebarOpen?: boolean;
+  onSidebarOpenChange?: (open: boolean) => void;
   /** The chat drawer beside the canvas. */
   chatOpen?: boolean;
   onChatOpenChange?: (open: boolean) => void;
@@ -233,6 +238,8 @@ export function LiveHeader({
   inboxOpen,
   onInboxOpenChange,
   onOpenCanvas,
+  sidebarOpen = true,
+  onSidebarOpenChange,
   chatOpen = false,
   onChatOpenChange,
   onRemake,
@@ -256,6 +263,25 @@ export function LiveHeader({
     >
       {/* The page's name for assistive tech; the line itself reads like the demo's. */}
       <h1 className="sr-only">{t('live_title')}</h1>
+      {onSidebarOpenChange && !clientView ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="-ml-1.5 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={sidebarOpen ? t('live_sidebar_hide') : t('live_sidebar_show')}
+          title={sidebarOpen ? t('live_sidebar_hide') : t('live_sidebar_show')}
+          aria-expanded={sidebarOpen}
+          aria-controls="live-sidebar"
+          onClick={() => onSidebarOpenChange(!sidebarOpen)}
+          data-testid="live-sidebar-toggle"
+        >
+          {sidebarOpen ? (
+            <PanelLeftClose className="size-4" aria-hidden="true" />
+          ) : (
+            <PanelLeftOpen className="size-4" aria-hidden="true" />
+          )}
+        </Button>
+      ) : null}
       {/* On a phone a line too long for one row wraps the tools to a row of their own,
           right-aligned so "Chat" stays clear of the drawer it opens over the canvas' left side. */}
       <p

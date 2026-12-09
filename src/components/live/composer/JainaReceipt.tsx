@@ -1,8 +1,9 @@
 'use client';
 
 // A Jaina turn in the Live chat, after it answers. Its answer is what shaped the canvas, so the
-// chat does not print it: one line says it answered there, a chip per module the turn placed or
-// transformed takes you to that module, and a link opens the full answer in Jaina's own chat.
+// chat does not print it: one line says how many modules it built and updated there, a chip per
+// module (marked new or updated) takes you to that module — which also wears the canvas's purple
+// border while it is the latest turn's — and a link opens the full answer in Jaina's own chat.
 // While the turn runs, one quiet line says the canvas is being built — never the streamed text.
 
 import type { LiveModule } from '@continuum/contracts';
@@ -65,17 +66,21 @@ export function JainaBuilding() {
 
 export function JainaReceipt({
   modules,
+  fresh,
   href,
   onLeaveChat,
 }: {
-  /** The modules this turn put on the canvas, in canvas order. */
+  /** The modules this turn placed or updated, in canvas order. */
   modules: readonly Pick<LiveModule, 'id' | 'title'>[];
+  /** Which of them the turn placed (the rest it updated). */
+  fresh: ReadonlySet<string>;
   /** The full answer in Jaina's own chat. */
   href: string;
   /** On a phone the drawer covers the canvas: close it before showing the module. */
   onLeaveChat?: () => void;
 }) {
   const copy = useChatCopy();
+  const placed = modules.filter((module) => fresh.has(module.id)).length;
   return (
     <div
       className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5"
@@ -84,7 +89,9 @@ export function JainaReceipt({
     >
       <p className="flex items-center gap-1.5 font-medium text-[13px] text-foreground">
         <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-        {modules.length > 0 ? copy.jainaReceipt : copy.jainaReceiptNone}
+        {modules.length > 0
+          ? copy.jainaReceipt(placed, modules.length - placed)
+          : copy.jainaReceiptNone}
       </p>
       {modules.length > 0 ? (
         <ul aria-label={copy.jainaReceiptModules} className="flex flex-wrap gap-1.5">
@@ -92,6 +99,7 @@ export function JainaReceipt({
             <li key={module.id}>
               <button
                 className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs hover:border-primary/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                data-fresh={fresh.has(module.id) ? 'true' : 'false'}
                 data-module-id={module.id}
                 data-testid="live-chat-module-chip"
                 onClick={() => {
@@ -103,6 +111,9 @@ export function JainaReceipt({
               >
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
                 <span className="truncate">{module.title}</span>
+                <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                  {fresh.has(module.id) ? copy.jainaReceiptNew : copy.jainaReceiptUpdated}
+                </span>
               </button>
             </li>
           ))}

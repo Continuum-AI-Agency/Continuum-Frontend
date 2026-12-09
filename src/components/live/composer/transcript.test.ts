@@ -124,24 +124,38 @@ describe('event details', () => {
 });
 
 describe('turnModuleIds', () => {
-  const mod = (id: string, seq: number, sessionId: string | null, morphedFrom?: string) => ({
+  const mod = (
+    id: string,
+    seq: number,
+    sessionId: string | null,
+    origin: 'jaina' | 'mcp' | 'system' = sessionId ? 'jaina' : 'system',
+  ) => ({
     id,
     seq,
+    origin,
     state: 'active' as const,
     sessionRef: sessionId ? { agent: 'jaina' as const, sessionId } : null,
-    spec: { tool: 't', args: {}, ...(morphedFrom ? { morphedFrom } : {}) },
+    spec: { tool: 't', args: {} },
   });
 
-  it("names the session's new modules and the ones it transformed, never another session's", () => {
-    const baseline = canvasBaseline([mod('old', 3, 's1'), mod('morphed', 1, 's1')]);
+  it("names what the session's turn placed and what it updated, never another conversation's", () => {
+    const baseline = canvasBaseline([
+      mod('untouched', 3, 's1'),
+      mod('updated', 1, 's1'),
+      mod('folded', 7, 'claude', 'mcp'),
+      mod('claude', 2, 'claude', 'mcp'),
+    ]);
     const now = [
-      mod('old', 4, 's1'),
-      mod('morphed', 2, 's1', 'paid-account-read'),
+      mod('untouched', 3, 's1'),
+      mod('updated', 2, 's1'),
+      // A Jaina read folded into a module a Claude conversation had placed: Jaina wrote it last.
+      mod('folded', 8, 'claude', 'jaina'),
       mod('new', 1, 's1'),
-      mod('other', 1, 's2'),
+      mod('claude', 3, 'claude', 'mcp'),
+      mod('other', 1, 's2', 'mcp'),
       mod('agentless', 1, null),
     ];
-    expect(turnModuleIds(now, 's1', baseline)).toEqual(['morphed', 'new']);
+    expect(turnModuleIds(now, 's1', baseline)).toEqual(['updated', 'folded', 'new']);
   });
 
   it('drops a removed module', () => {

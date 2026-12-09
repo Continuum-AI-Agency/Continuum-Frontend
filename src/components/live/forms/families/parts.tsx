@@ -15,6 +15,7 @@ import {
   n1,
   partColor,
   pctOf,
+  textWidth,
   VIEW_W,
 } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -397,6 +398,12 @@ function WaterfallChart({ shape, locale }: FormChartProps<'items'>) {
   const slot = VIEW_W / cols;
   const bw = slot - 10;
   const y = (value: number) => (total > 0 ? base - (value / total) * (base - 16) : base);
+  // A step's value sits over its column only when it fits the column: wider, it would run over
+  // the next step, which climbs exactly where the text is. The total always says its value; the
+  // last step gives way to it when the total's value is wider than its own column.
+  const fits = (text: string) => textWidth(text, 10) <= slot - 2;
+  const totalText = fmt(shape.metric, total, locale);
+  const totalFits = fits(totalText);
   let acc = 0;
   return (
     <Chart height={FALL_H} label={shape.metric.label}>
@@ -405,6 +412,9 @@ function WaterfallChart({ shape, locale }: FormChartProps<'items'>) {
         const x = index * slot + 5;
         const from = acc;
         acc += part.value;
+        const text = `+${fmt(shape.metric, part.value, locale)}`;
+        const last = index === parts.length - 1;
+        const showValue = fits(text) && (!last || totalFits);
         return (
           <g data-form-item={part.key} key={part.key}>
             <rect
@@ -415,9 +425,11 @@ function WaterfallChart({ shape, locale }: FormChartProps<'items'>) {
               x={n1(x)}
               y={n1(y(acc))}
             />
-            <Label anchor="middle" size={10} tone="value" x={x + bw / 2} y={y(acc) - 4}>
-              {`+${fmt(shape.metric, part.value, locale)}`}
-            </Label>
+            {showValue ? (
+              <Label anchor="middle" size={10} tone="value" x={x + bw / 2} y={y(acc) - 4}>
+                {text}
+              </Label>
+            ) : null}
             <Label
               anchor="middle"
               max={Math.max(4, Math.floor(slot / 6.5))}
@@ -438,13 +450,13 @@ function WaterfallChart({ shape, locale }: FormChartProps<'items'>) {
         y={n1(y(total))}
       />
       <Label
-        anchor="middle"
+        anchor={totalFits ? 'middle' : 'end'}
         size={10}
         tone="value"
-        x={parts.length * slot + 5 + bw / 2}
+        x={totalFits ? parts.length * slot + 5 + bw / 2 : VIEW_W}
         y={y(total) - 4}
       >
-        {fmt(shape.metric, total, locale)}
+        {totalText}
       </Label>
       <Label anchor="middle" x={parts.length * slot + 5 + bw / 2} y={FALL_H - 6}>
         {say(locale, 'Total', 'Total')}

@@ -393,7 +393,8 @@ describe('LiveChat', () => {
       ...base,
       id: '00000000-0000-4000-8000-0000000000a2',
       title: 'Module B',
-      sessionRef: { agent: 'jaina' as const, sessionId: 'another-session' },
+      origin: 'mcp' as const,
+      sessionRef: { agent: 'mcp' as const, sessionId: 'another-session' },
     };
     view.rerender(
       <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
@@ -407,11 +408,12 @@ describe('LiveChat', () => {
       </NextIntlClientProvider>,
     );
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
-    expect(receipt.textContent).toContain('Jaina respondió en el lienzo');
+    expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
     expect(receipt.textContent).not.toContain('Jaina responde #1');
     const chips = within(receipt).getAllByTestId('live-chat-module-chip');
     expect(chips.map((chip) => chip.getAttribute('data-module-id'))).toEqual([placed.id]);
-    expect(chips[0]?.textContent).toBe('Module A');
+    expect(chips[0]?.textContent).toBe('Module Anuevo');
+    expect(chips[0]?.getAttribute('data-fresh')).toBe('true');
 
     // A chip brings its module into view and rings it.
     const target = document.createElement('div');
@@ -431,12 +433,12 @@ describe('LiveChat', () => {
     target.remove();
   });
 
-  it('says Jaina answered without new modules when its turn placed none, and still links', async () => {
+  it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {
     renderChat({ modules: [] });
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
-    expect(receipt.textContent).toContain('Jaina respondió sin módulos nuevos');
+    expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
     expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
     expect(within(receipt).getByTestId('live-chat-open-jaina').getAttribute('target')).toBe(
       '_blank',

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import type { LiveFigure } from '@continuum/contracts';
 import { cleanup, render } from '@testing-library/react';
 import { type ItemsShape, metricOf, type VisualItem } from '../shape';
+import { textWidth } from '../svg';
 import type { AnyFormSpec } from '../types';
 import { RANK_FORMS } from './rank';
 
@@ -177,5 +178,52 @@ describe('ranking forms', () => {
     expect(container.querySelector('[data-form-hot="true"]')?.getAttribute('data-form-item')).toBe(
       'c',
     );
+  });
+
+  it('slope draws every row inside its own chart, however many items there are', () => {
+    const many = shapeOf(
+      Array.from({ length: 16 }, (_, index) =>
+        item(String(index), cost(10 + ((index * 7) % 23)), [spend(100 + index * 37)]),
+      ),
+    );
+    const { container } = render(<SlopeChart locale="es" shape={many} size="M" />);
+    const height = Number(container.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[3]);
+    const rows = container.querySelectorAll('[data-form-item]');
+    expect(rows.length).toBe(6);
+    for (const circle of container.querySelectorAll('circle'))
+      expect(Number(circle.getAttribute('cy'))).toBeLessThan(height);
+  });
+
+  it('diverging keeps every value clear of the name column', () => {
+    // The largest gap is below the mean: its bar is the longest on the left side, where its value
+    // is written leftwards, towards the names.
+    const wide = shapeOf([
+      item('a', spend(1_000)),
+      item('b', spend(50_000)),
+      item('c', spend(52_000)),
+      item('d', spend(51_000)),
+    ]);
+    const { container } = render(<DivergingChart locale="es" shape={wide} size="M" />);
+    const left = [...container.querySelectorAll('text[text-anchor="end"]')];
+    expect(left.length).toBeGreaterThan(0);
+    for (const label of left) {
+      const start = Number(label.getAttribute('x')) - textWidth(label.textContent ?? '');
+      // The names are clipped to 17 characters of 11-unit text: they end before ~100 units.
+      expect(start).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it('podium lets a long name with no spaces break inside its column', () => {
+    const long = shapeOf([
+      item('a', clicks(300), [], { label: 'Group|Variant|LongNameWithoutSpaces|Set-04|Image' }),
+      item('b', clicks(200)),
+      item('c', clicks(100)),
+    ]);
+    const { container } = render(<PodiumChart locale="es" shape={long} size="M" />);
+    const name = [...container.querySelectorAll('span')].find((node) =>
+      node.textContent?.startsWith('Group|Variant'),
+    );
+    expect(name?.className).toContain('[overflow-wrap:anywhere]');
+    expect(name?.parentElement?.className).toContain('overflow-hidden');
   });
 });

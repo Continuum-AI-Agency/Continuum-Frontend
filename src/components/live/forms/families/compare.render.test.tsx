@@ -139,4 +139,37 @@ describe('compare forms', () => {
       expect(container.querySelectorAll('[data-form-item]').length).toBeGreaterThan(0);
     });
   }
+
+  it('grouped-columns scales each metric on its own, so a small one is not flattened', () => {
+    const SCALES: SubjectsShape = {
+      kind: 'subjects',
+      subjects: [
+        subject('This period', [money('Spend', 15_300), money('CPC', 1.1), money('CPA', 15)]),
+        subject('Previous', [money('Spend', 26_900), money('CPC', 2.44), money('CPA', 65)]),
+      ],
+    };
+    const Chart = form('grouped-columns').Chart;
+    const { container } = render(<Chart locale="es" shape={SCALES} size="M" />);
+    const heights = [...container.querySelectorAll('rect')].map((rect) =>
+      Number(rect.getAttribute('height')),
+    );
+    // The taller column of every metric reaches the same full height.
+    expect(heights[1]).toBe(heights[3]);
+    expect(heights[3]).toBe(heights[5]);
+    expect(Math.min(...heights)).toBeGreaterThan(20);
+  });
+
+  it('side-by-side wraps to more rows instead of squeezing four subjects into a narrow card', () => {
+    const FOUR: SubjectsShape = {
+      kind: 'subjects',
+      subjects: ['A', 'B', 'C', 'D'].map((key, index) =>
+        subject(key, [money('Spend', 1000 * (index + 1)), count('Results', 10 + index)]),
+      ),
+    };
+    const Chart = form('side-by-side').Chart;
+    const { getByTestId } = render(<Chart locale="es" shape={FOUR} size="M" />);
+    expect(getByTestId('live-form-chart').className).toContain(
+      'grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]',
+    );
+  });
 });

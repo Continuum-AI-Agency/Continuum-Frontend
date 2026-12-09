@@ -58,8 +58,10 @@ function placed(shape: ItemsShape): { points: Placed[]; xFigure: LiveFigure | un
 
 function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   const { points, xFigure } = placed(shape);
-  const height = 200;
+  const height = 214;
   const pad = 28;
+  // The plot starts under a band that holds the "scale" note, so no point label can sit on it.
+  const band = 24;
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [xMin, xMax] = [Math.min(...xs, 0), Math.max(...xs)];
@@ -70,7 +72,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   // The better value sits on top: low on top for a cost, high on top otherwise.
   const y = (value: number) => {
     const t = (value - yMin) / ySpan;
-    return 10 + (shape.metric.lowIsGood ? t : 1 - t) * (height - pad - 20);
+    return band + (shape.metric.lowIsGood ? t : 1 - t) * (height - pad - band - 10);
   };
   const ax = x(meanOf(xs));
   const ay = y(meanOf(ys));
@@ -87,18 +89,15 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
       <rect
         fill={INK.good}
         fillOpacity={0.07}
-        height={n1(Math.max(ay - 10, 0))}
+        height={n1(Math.max(ay - band + 10, 0))}
         width={n1(VIEW_W - pad - 12)}
         x={pad}
-        y={10}
+        y={band - 10}
       />
       <line stroke={INK.line} x1={pad} x2={VIEW_W - 12} y1={n1(ay)} y2={n1(ay)} />
-      <line stroke={INK.line} x1={n1(ax)} x2={n1(ax)} y1={10} y2={height - pad + 4} />
-      <Label anchor="end" x={VIEW_W - 14} y={24}>
-        {say(locale, 'escalar', 'scale')}
-      </Label>
-      <Label anchor="end" x={VIEW_W - 14} y={height - pad - 4}>
-        {say(locale, 'revisar', 'review')}
+      <line stroke={INK.line} x1={n1(ax)} x2={n1(ax)} y1={band - 10} y2={height - pad + 4} />
+      <Label anchor="end" x={VIEW_W - 12} y={10}>
+        {say(locale, '↑ escalar · ↓ revisar', '↑ scale · ↓ review')}
       </Label>
       {points.map((p) => {
         const color = better(p.y) ? INK.good : INK.bad;

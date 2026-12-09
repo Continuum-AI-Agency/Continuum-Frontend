@@ -276,17 +276,19 @@ function JainaTurn({
   answer,
   href,
   modules,
+  fresh,
   onLeaveChat,
 }: {
   answer: TurnAnswer | null;
   href: string;
   modules: readonly LiveModule[];
+  fresh: ReadonlySet<string>;
   onLeaveChat: () => void;
 }) {
   if (!answer || answer.streaming) return <JainaBuilding />;
   return (
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
-      <JainaReceipt href={href} modules={modules} onLeaveChat={onLeaveChat} />
+      <JainaReceipt fresh={fresh} href={href} modules={modules} onLeaveChat={onLeaveChat} />
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
           {answer.error}
@@ -563,7 +565,17 @@ export function LiveChat({
     return organicAnswer(organicState.messages, turn.agentIndex, organicState.streamingMessageId);
   };
 
-  /** The modules a Jaina turn placed, still on the canvas, in canvas order. */
+  /** Which of a turn's modules were not on the canvas when it was sent. */
+  const freshIds = (turn: ChatTurn): ReadonlySet<string> => {
+    const baseline = turn.baseline ?? {};
+    return new Set(
+      receiptModules(turn)
+        .filter((module) => baseline[module.id] === undefined)
+        .map((module) => module.id),
+    );
+  };
+
+  /** The modules a Jaina turn placed or updated, still on the canvas, in canvas order. */
   const receiptModules = (turn: ChatTurn): LiveModule[] => {
     const ids =
       turn.moduleIds ?? (turn.baseline ? turnModuleIds(modules, sessionId, turn.baseline) : []);
@@ -703,6 +715,7 @@ export function LiveChat({
                         answer={answerOf(line)}
                         href={agentHref('jaina', sessionId, adAccountId)}
                         modules={receiptModules(line)}
+                        fresh={freshIds(line)}
                         onLeaveChat={() => setOpen(false)}
                       />
                     ) : (

@@ -172,7 +172,7 @@ export function organicTurnCount(messages: readonly OrganicMessageLike[]): numbe
   return messages.filter((message) => message.role === 'user').length;
 }
 
-type ModuleLike = Pick<LiveModule, 'id' | 'seq' | 'sessionRef' | 'spec' | 'state'>;
+type ModuleLike = Pick<LiveModule, 'id' | 'seq' | 'sessionRef' | 'spec' | 'state' | 'origin'>;
 
 /** The canvas as it stands now (module id → seq): a turn's baseline. */
 export function canvasBaseline(modules: readonly ModuleLike[]): Record<string, number> {
@@ -180,9 +180,10 @@ export function canvasBaseline(modules: readonly ModuleLike[]): Record<string, n
 }
 
 /**
- * The modules a Jaina turn of this session put on the canvas: every live module of the session
- * that was not there when the turn was sent, and every one it transformed in place (a morph
- * changes the module's seq and records what it came from). Canvas order.
+ * The modules a Jaina turn of this session changed on the canvas, in canvas order: every live
+ * module that was not there when the turn was sent, and every one whose seq moved since (placed
+ * again, folded into, transformed or re-read). A module counts when this session wrote it or Jaina
+ * was its last writer — a read of Jaina's folds into a module another conversation placed.
  */
 export function turnModuleIds(
   modules: readonly ModuleLike[],
@@ -192,10 +193,10 @@ export function turnModuleIds(
   return modules
     .filter((module) => {
       if (module.state === 'removed') return false;
-      if (module.sessionRef?.sessionId !== sessionId) return false;
+      const ours = module.sessionRef?.sessionId === sessionId || module.origin === 'jaina';
+      if (!ours) return false;
       const before = baseline[module.id];
-      if (before === undefined) return true;
-      return before !== module.seq && Boolean(module.spec.morphedFrom);
+      return before === undefined || before !== module.seq;
     })
     .map((module) => module.id);
 }

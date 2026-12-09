@@ -48,9 +48,12 @@ type ChatCopy = {
   notEnabled: string;
   about: string;
   recipeNote: string;
-  /** A finished Jaina turn: its answer shaped the canvas; the full text stays in Jaina. */
-  jainaReceipt: string;
+  /** A finished Jaina turn: its answer shaped the canvas; the full text stays in Jaina. Says how
+   *  many modules it placed and how many it updated. */
+  jainaReceipt: (placed: number, updated: number) => string;
   jainaReceiptNone: string;
+  jainaReceiptNew: string;
+  jainaReceiptUpdated: string;
   jainaBuilding: string;
   jainaReceiptModules: string;
   openJainaAnswer: string;
@@ -94,8 +97,17 @@ const ES: ChatCopy = {
   notEnabled: 'Live todavía no está activo para esta marca.',
   about: 'Sobre',
   recipeNote: 'Cambio en Live',
-  jainaReceipt: 'Jaina respondió en el lienzo',
-  jainaReceiptNone: 'Jaina respondió sin módulos nuevos',
+  jainaReceipt: (placed, updated) => {
+    const p = placed === 1 ? '1 módulo' : `${placed} módulos`;
+    const u = updated === 1 ? '1 módulo' : `${updated} módulos`;
+    if (placed > 0 && updated > 0)
+      return `Jaina armó ${p} y actualizó ${updated} en el lienzo`;
+    if (placed > 0) return `Jaina armó ${p} en el lienzo`;
+    return `Jaina actualizó ${u} del lienzo`;
+  },
+  jainaReceiptNone: 'Jaina respondió sin cambiar el lienzo',
+  jainaReceiptNew: 'nuevo',
+  jainaReceiptUpdated: 'actualizado',
   jainaBuilding: 'Jaina está armando el lienzo…',
   jainaReceiptModules: 'Módulos de esta respuesta',
   openJainaAnswer: 'Ver respuesta completa en Jaina',
@@ -137,8 +149,16 @@ const EN: ChatCopy = {
   notEnabled: 'Live is not enabled for this brand yet.',
   about: 'About',
   recipeNote: 'Live change',
-  jainaReceipt: 'Jaina answered on the canvas',
-  jainaReceiptNone: 'Jaina answered without new modules',
+  jainaReceipt: (placed, updated) => {
+    const p = placed === 1 ? '1 module' : `${placed} modules`;
+    const u = updated === 1 ? '1 module' : `${updated} modules`;
+    if (placed > 0 && updated > 0) return `Jaina built ${p} and updated ${updated} on the canvas`;
+    if (placed > 0) return `Jaina built ${p} on the canvas`;
+    return `Jaina updated ${u} on the canvas`;
+  },
+  jainaReceiptNone: 'Jaina answered without changing the canvas',
+  jainaReceiptNew: 'new',
+  jainaReceiptUpdated: 'updated',
   jainaBuilding: 'Jaina is building the canvas…',
   jainaReceiptModules: 'Modules from this answer',
   openJainaAnswer: 'See the full answer in Jaina',

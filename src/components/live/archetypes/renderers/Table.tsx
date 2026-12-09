@@ -40,11 +40,13 @@ const TABLE_ROWS: Record<ArchetypeSize, number> = { S: 4, M: 6, L: 10, XL: 20 };
  * A header and its cells hide together.
  */
 export function tableColumnFit(index: number): string | undefined {
+  // About 7–8rem a column: a card shows the columns it can hold in full and drops the rest
+  // (they are a "Ver datos" away) instead of cutting the last one at its edge.
   if (index < 2) return undefined;
-  if (index === 2) return '@max-[14rem]/archetype:hidden';
-  if (index === 3) return '@max-2xs/archetype:hidden';
-  if (index === 4) return '@max-sm/archetype:hidden';
-  return '@max-md/archetype:hidden';
+  if (index === 2) return '@max-[17rem]/archetype:hidden';
+  if (index === 3) return '@max-[24rem]/archetype:hidden';
+  if (index === 4) return '@max-[31rem]/archetype:hidden';
+  return '@max-[38rem]/archetype:hidden';
 }
 
 type Sort = { key: string; direction: 'asc' | 'desc' } | null;
@@ -141,7 +143,7 @@ function Cell({ cell, column }: { cell: LiveTableCell | undefined; column: LiveT
         </time>
       ) : null;
     case 'entity':
-      return cell.entity ? <EntityLabel entity={cell.entity} /> : null;
+      return cell.entity ? <EntityLabel entity={cell.entity} stacked /> : null;
     default:
       // Prose cells (a decision's "why") hold one line; the whole sentence is the tooltip.
       return cell.text ? (
@@ -226,6 +228,9 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                         // Prose wraps to its two-line clamp instead of running off a narrow card.
                         column.kind === 'text' &&
                           'min-w-24 whitespace-normal @sm/archetype:min-w-36',
+                        // A name wraps inside its column (two lines at most) instead of pushing
+                        // into the next one.
+                        column.kind === 'entity' && 'min-w-28 whitespace-normal',
                         column.align === 'end' && 'text-right',
                         tableColumnFit(index),
                       )}

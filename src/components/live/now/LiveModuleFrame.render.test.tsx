@@ -224,3 +224,32 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
     expect(context?.className).toContain('sr-only');
   });
 });
+
+describe('LiveModuleFrame — the latest question wears the purple border', () => {
+  it('marks a module an agent turn wrote on the canvas turn, and nothing else', () => {
+    const agentWrote = { ...MODULE, origin: 'jaina' as const, turn: 7 };
+    const { rerender } = render(
+      <Providers canvasTurn={7}>
+        <LiveModuleFrame module={agentWrote} state="active" />
+      </Providers>,
+    );
+    const card = () => screen.getByTestId('live-module');
+    expect(card().getAttribute('data-touched')).toBe('true');
+    expect(card().className).toContain('border-primary');
+    expect(card().textContent).toContain('Cambió con la última consulta');
+
+    // An older turn's module, a seed and the person's own module stay plain.
+    for (const plain of [
+      { ...agentWrote, turn: 6 },
+      { ...agentWrote, origin: 'system' as const },
+      { ...agentWrote, origin: 'user' as const },
+    ]) {
+      rerender(
+        <Providers canvasTurn={7}>
+          <LiveModuleFrame module={plain} state="active" />
+        </Providers>,
+      );
+      expect(card().getAttribute('data-touched')).toBeNull();
+    }
+  });
+});

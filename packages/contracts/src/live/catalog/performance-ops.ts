@@ -328,6 +328,83 @@ const META_ENTITIES: LiveCatalogEntry[] = [
     params: ['adAccountId', 'range'],
     integration: META,
   }),
+  // The basic performance chart: one metric over time, one line per account, campaign, ad set or
+  // ad, by day or by week. The read is analytics_query scope=list include_daily_trend=true (one
+  // row per entity per day); weeks and every rate are recomputed from the summed days.
+  entry({
+    type: 'paid-metric-trend',
+    archetype: 'timeseries',
+    title: t('Una métrica en el tiempo', 'A metric over time'),
+    question: t(
+      '¿Cómo se movió esta métrica día a día o semana a semana, por cuenta, campaña, conjunto o anuncio?',
+      'How did this metric move day by day or week by week, by account, campaign, ad set or ad?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'list'),
+    // Read over an explicit span of days, so 3 days is as honest as 30.
+    windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
+    params: [
+      'adAccountId',
+      'metric',
+      'dimension',
+      'granularity',
+      'range',
+      'campaignId',
+      'adsetId',
+      'topN',
+    ],
+    integration: META,
+    keywords: [
+      'tendencia',
+      'evolución',
+      'semana a semana',
+      'día a día',
+      'costo por resultado',
+      'costo por conversación',
+      'trend',
+      'over time',
+      'week over week',
+      'cost per result',
+      'CPA',
+      'CPL',
+      'CTR',
+      'CPM',
+      'CPC',
+    ],
+  }),
+  // This period against the one before, entity by entity (week over week with range=last_7d).
+  // Two analytics_query scope=list reads: the window, and the same number of days before it.
+  entry({
+    type: 'paid-entity-period-compare',
+    archetype: 'table',
+    title: t('Este periodo vs el anterior, por entidad', 'This period vs the last, by entity'),
+    question: t(
+      '¿Qué campañas, conjuntos o anuncios mejoraron o empeoraron frente al periodo anterior?',
+      'Which campaigns, ad sets or ads got better or worse than the period before?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'list'),
+    // Read over an explicit span of days, so 3 days is as honest as 30.
+    windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
+    params: ['adAccountId', 'metric', 'dimension', 'range', 'campaignId', 'adsetId', 'topN'],
+    integration: META,
+    keywords: ['semana contra semana', 'periodo anterior', 'week over week', 'period over period'],
+  }),
+  // The account's KPIs on one window with their change against the period before — what an
+  // account overview read (analytics_query scope=overview) returns.
+  entry({
+    type: 'paid-meta-account-kpis',
+    archetype: 'kpi_strip',
+    title: t('Cuenta de Meta de un vistazo', 'Meta account at a glance'),
+    question: t(
+      '¿Cuánto gastó la cuenta, qué consiguió y cómo cambió frente al periodo anterior?',
+      'What did the account spend and get, and how did it change against the period before?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'overview'),
+    params: ['adAccountId', 'range'],
+    integration: META,
+  }),
   entry({
     type: 'paid-campaign-hierarchy',
     archetype: 'table',

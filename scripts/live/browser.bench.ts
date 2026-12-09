@@ -29,7 +29,8 @@
  *     sideways.
  *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
- *     opens its drawer, and "Chat" opens the chat drawer.
+ *     opens its drawer, "Chat" opens the chat drawer, and (desktop) the first button hides the
+ *     Ahora / Lienzos column so the canvas takes its width.
  *   - The Recipe: a chip opens with at most LIVE_RECIPE_MAX_ALTERNATIVES alternatives.
  *   - Point and ask: a bar (a mark of a breakdown, ranked list, comparison, chart or table) opens
  *     the "ask about this" popover naming what was pointed at.
@@ -1048,6 +1049,34 @@ async function benchVariant(
     if (!briefSettled) notes.push(`${tag}: the brief in the chat drawer was still loading at 45 s`);
     await shoot(page, `${tag}-chat.png`, false, { width: variant.width, height: variant.height });
     await closeChat(page).catch(() => undefined);
+    // The left column (Ahora + Lienzos) hides from the header's first button and the canvas takes
+    // its width; shown again, it is back. Desktop only: below lg the column is not drawn.
+    if (variant.width >= 1024) {
+      const sidebarToggle = page.getByTestId('live-sidebar-toggle');
+      const sidebar = page.getByTestId('live-sidebar');
+      const canvasWidth = async () =>
+        (await page.getByTestId('live-canvas').boundingBox().catch(() => null))?.width ?? 0;
+      const before = await canvasWidth();
+      await sidebarToggle.click().catch(() => undefined);
+      await sleep(700);
+      const hiddenOpen = await sidebar.getAttribute('data-open').catch(() => null);
+      const widened = await canvasWidth();
+      check(
+        `${tag}: the header hides the Ahora / Lienzos column and the canvas takes its width`,
+        hiddenOpen === 'false' && widened > before + 150,
+        `canvas ${Math.round(before)} → ${Math.round(widened)} px`,
+      );
+      await shoot(page, `${tag}-no-sidebar.png`, false, {
+        width: variant.width,
+        height: variant.height,
+      });
+      await sidebarToggle.click().catch(() => undefined);
+      await sleep(700);
+      check(
+        `${tag}: the column comes back from the same button`,
+        (await sidebar.getAttribute('data-open').catch(() => null)) === 'true',
+      );
+    }
     await shoot(page, `${tag}.png`, false, { width: variant.width, height: variant.height });
     await shoot(page, `${tag}-full.png`, true, { width: variant.width, height: variant.height });
 

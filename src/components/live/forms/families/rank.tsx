@@ -2,7 +2,7 @@
 // for a cost, highest otherwise) takes the accent, the rest stay quiet.
 
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
-import { Chart, fmt, INK, Label, n1, pctDiff, VIEW_W } from '../svg';
+import { Chart, fmt, INK, Label, n1, pctDiff, textWidth, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const TOP = 5;
@@ -182,9 +182,17 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     .sort((a, b) => (shape.metric.lowIsGood ? a.diff - b.diff : b.diff - a.diff))
     .slice(0, 8);
   const rowH = 24;
-  const labelW = 118;
+  const labelW = 108;
+  const valueOf = (diff: number) =>
+    `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(shape.metric, Math.abs(diff), locale)}`;
+  // Each side keeps room for the widest value it writes, so a value beside a long bar below the
+  // mean never runs into the name column.
+  const valueW = Math.min(
+    72,
+    Math.max(...items.map((entry) => textWidth(valueOf(entry.diff))), 24) + 6,
+  );
   const zero = labelW + (VIEW_W - labelW) / 2;
-  const half = (VIEW_W - labelW) / 2 - 44;
+  const half = Math.max((VIEW_W - labelW) / 2 - valueW, 16);
   const maxAbs = Math.max(...items.map((entry) => Math.abs(entry.diff))) || 1;
   const height = items.length * rowH;
   return (
@@ -196,10 +204,9 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
         const good = isGoodVsMean(shape, item.value, mean);
         // Below the mean grows left of the axis, above grows right, whatever is "good".
         const left = diff < 0;
-        const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
         return (
           <g data-form-item={item.key} data-form-good={good ? 'true' : 'false'} key={item.key}>
-            <Label max={19} tone="text" x={0} y={y + 16}>
+            <Label max={17} tone="text" x={0} y={y + 16}>
               {item.label}
             </Label>
             <rect
@@ -216,7 +223,7 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
               x={left ? zero - width - 4 : zero + width + 4}
               y={y + 16}
             >
-              {`${sign}${fmt(shape.metric, Math.abs(diff), locale)}`}
+              {valueOf(diff)}
             </Label>
           </g>
         );
@@ -267,12 +274,15 @@ function slopeExtraIndex(shape: ItemsShape): number | null {
 
 type SlopeRow = { item: Measured; left: number; right: number };
 
+/** At most this many rows draw (more turn the chart into fine print in a short card); ranks are
+ *  taken among them, so every row lands on the chart. */
+const SLOPE_ROWS = 6;
+
 function slopeRows(shape: ItemsShape, k: number): SlopeRow[] {
-  const items = measuredItems(shape);
+  const byMetric = rankedItems(shape).slice(0, SLOPE_ROWS);
   const extraOf = (item: Measured) => item.extra[k]?.value ?? 0;
-  const byExtra = [...items].sort((a, b) => extraOf(b) - extraOf(a));
-  const byMetric = rankedItems(shape);
-  return items.map((item) => ({
+  const byExtra = [...byMetric].sort((a, b) => extraOf(b) - extraOf(a));
+  return byMetric.map((item) => ({
     item,
     left: byExtra.indexOf(item),
     right: byMetric.findIndex((candidate) => candidate.key === item.key),
@@ -286,7 +296,7 @@ function mover(rows: SlopeRow[]): SlopeRow | undefined {
 function SlopeChart({ shape, locale }: FormChartProps<'items'>) {
   const k = slopeExtraIndex(shape);
   if (k == null) return null;
-  const rows = slopeRows(shape, k).slice(0, 10);
+  const rows = slopeRows(shape, k);
   const hot = mover(rows);
   const extraLabel = rows[0]?.item.extra[k]?.label ?? '';
   const rowH = 22;
@@ -392,8 +402,11 @@ function PodiumChart({ shape, locale }: FormChartProps<'items'>) {
                 src={item.thumbnailUrl}
               />
             ) : (
-              <div className="flex min-h-0 items-end rounded-lg bg-muted p-1.5 text-left text-xs">
-                <span className="line-clamp-3">{item.label}</span>
+              <div
+                className="flex min-h-0 min-w-0 items-end overflow-hidden rounded-lg bg-muted p-1.5 text-left text-xs"
+                title={item.label}
+              >
+                <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
               </div>
             )}
             <span className="truncate font-mono font-semibold text-[13px] tabular-nums">

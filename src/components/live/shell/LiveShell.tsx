@@ -7,7 +7,8 @@
 // place.
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
-// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else), the
+// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else;
+// the header's first button hides it and the choice is remembered), the
 // chat drawer (440px, resizable 320–640, toggled by the header's "Chat") and the dotted canvas, whose modules are
 // fitted to its height. Below md everything stacks and the page scrolls. Sessions is not a tab: the
 // header's "…" menu opens it in place of the canvas (`?tab=sessions` still lands there), with a
@@ -86,6 +87,24 @@ export type LiveShellProps = {
 
 /** Per-viewer convenience: the chat drawer stays as the person left it. */
 const CHAT_OPEN_KEY = 'continuum.live.chatOpen';
+/** Per-viewer convenience: the left column (Ahora + Lienzos) stays as the person left it. */
+const SIDEBAR_OPEN_KEY = 'continuum.live.sidebarOpen';
+
+function readSidebarOpen(): boolean {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem(SIDEBAR_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function writeSidebarOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(SIDEBAR_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    // Storage blocked (a private window): the column simply starts shown next time.
+  }
+}
 
 function readChatOpen(): boolean {
   try {
@@ -189,6 +208,15 @@ export function LiveShell({
   const setChatOpen = useCallback((open: boolean) => {
     setChatOpenState(open);
     writeChatOpen(open);
+  }, []);
+  // Hidden, the page is only the conversation and the canvas.
+  const [sidebarOpen, setSidebarOpenState] = useState(true);
+  useEffect(() => {
+    if (!readSidebarOpen()) setSidebarOpenState(false);
+  }, []);
+  const setSidebarOpen = useCallback((open: boolean) => {
+    setSidebarOpenState(open);
+    writeSidebarOpen(open);
   }, []);
   // The inbox opens from the header and from a "since your last visit" line that names an Action.
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -303,6 +331,8 @@ export function LiveShell({
                   inboxOpen={inboxOpen}
                   onInboxOpenChange={setInboxOpen}
                   onOpenCanvas={openCanvas}
+                  sidebarOpen={sidebarOpen}
+                  onSidebarOpenChange={setSidebarOpen}
                   chatOpen={chatOpen}
                   onChatOpenChange={setChatOpen}
                   onRemake={() => setRemakeEntryOpen(true)}
@@ -313,10 +343,18 @@ export function LiveShell({
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
                   <AgencyOnly>
                     <aside
-                      className="hidden w-[196px] shrink-0 flex-col overflow-y-auto border-r border-border/70 bg-muted/30 px-2.5 py-3 lg:flex"
+                      id="live-sidebar"
+                      className={cn(
+                        'hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none lg:flex',
+                        sidebarOpen ? 'w-[196px] border-r border-border/70' : 'w-0',
+                      )}
+                      data-open={sidebarOpen ? 'true' : 'false'}
                       data-testid="live-sidebar"
+                      inert={!sidebarOpen}
                     >
-                      <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
+                      <div className="flex w-[196px] shrink-0 flex-col overflow-y-auto px-2.5 py-3">
+                        <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
+                      </div>
                     </aside>
                   </AgencyOnly>
                   <ChatDrawer open={chatOpen}>
@@ -367,7 +405,9 @@ export function LiveShell({
                     onDrop={onCanvasDrop}
                   >
                     <AgencyOnly>
-                      <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                      {sidebarOpen ? (
+                        <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                      ) : null}
                     </AgencyOnly>
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">

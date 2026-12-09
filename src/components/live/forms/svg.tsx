@@ -122,6 +122,11 @@ export function fmt(
   return formatAxisValue(value, metric.unit, metric.currency, locale);
 }
 
+/** Roughly how wide a label is in viewBox units: mono values run ~0.6 em a character. */
+export function textWidth(text: string, size = 11.5): number {
+  return text.length * size * 0.6;
+}
+
 /** A value in a metric's unit, in full ("$22,357 MXN"). */
 export function fmtFull(
   metric: Pick<VisualMetric, 'unit' | 'currency'>,

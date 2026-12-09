@@ -108,4 +108,16 @@ describe('parts forms draw', () => {
     const { container } = render(<Chart locale="es" shape={spend4} size="L" />);
     expect(container.querySelectorAll('[data-testid="live-form-chart"] rect').length).toBe(100);
   });
+
+  it('waterfall writes a step value only where it fits its column, and always the total', () => {
+    const tight = items('Spend', [14_000, 12_000, 11_000, 9_000, 8_900, 8_500, 7_800]);
+    const Chart = form('waterfall').Chart;
+    const { container } = render(<Chart locale="es" shape={tight} size="M" />);
+    const values = [...container.querySelectorAll('text')]
+      .map((node) => node.textContent ?? '')
+      .filter((text) => text.startsWith('+'));
+    // Seven parts fold to six plus Others: eight columns of 40 units, too narrow for "+$14 mil".
+    expect(values.length).toBe(0);
+    expect(container.textContent).toContain('Total');
+  });
 });

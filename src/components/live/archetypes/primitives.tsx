@@ -211,10 +211,34 @@ export function platformLabel(platform: string): string {
 }
 
 /** The thing a row is about: its name, with its platform and level as quiet context. */
-export function EntityLabel({ entity, className }: { entity: LiveEntity; className?: string }) {
+export function EntityLabel({
+  entity,
+  className,
+  stacked = false,
+}: {
+  entity: LiveEntity;
+  className?: string;
+  /** The name over its context, each line kept inside its box (a table cell, a narrow card):
+   *  a long name with no spaces still breaks instead of running into the next column. */
+  stacked?: boolean;
+}) {
   const context = [entity.platform ? platformLabel(entity.platform) : null, entity.level]
     .filter(Boolean)
     .join(' · ');
+  if (stacked) {
+    return (
+      <span
+        className={cn('flex min-w-0 max-w-full flex-col whitespace-normal', className)}
+        data-entity-id={entity.id}
+        title={entity.name}
+      >
+        <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{entity.name}</span>
+        {context ? (
+          <span className="truncate text-[11px] text-muted-foreground">{context}</span>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <span
       className={cn('inline-flex min-w-0 items-baseline gap-1.5', className)}
