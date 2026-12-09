@@ -1,5 +1,5 @@
 import { claimsIdentityOf } from '@/lib/auth/claims';
-import { deriveOrganicMediaStage, syncDraftSnapshotFormat } from '@continuum/contracts';
+import { deriveOrganicMediaStage } from '@continuum/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
@@ -20,27 +20,30 @@ type OrganicDraftRow = {
   id: string;
   content_json: Record<string, unknown> | null;
   scheduled_date: string | null;
+  slot_data: unknown;
 };
 
 // The edited MP4 already lives durably in the media library, so the reel is built
 // from its storage coords (no re-upload). Shared by the link + create branches.
 function buildReelContentJson(params: {
   existingContentJson: Record<string, unknown> | null;
+  existingSlotData?: unknown;
   storagePath: string;
   bucket: string;
   signedUrl: string;
   mimeType?: string;
   durationSec?: number;
   caption?: string;
-}): Record<string, unknown> {
+}): { contentJson: Record<string, unknown>; slotData?: Record<string, unknown> } {
   const existingCreative =
     (params.existingContentJson?.creative as Record<string, unknown> | undefined) ?? {};
   const existingSuggestion =
     (existingCreative.mediaSuggestion as Record<string, unknown> | undefined) ?? {};
   const existingReel = (existingSuggestion.reel as Record<string, unknown> | undefined) ?? {};
   const plannerComposition = existingReel.composition;
-  const contentJson = buildUserSuppliedContentJson({
+  const { content_json: contentJson, slot_data: slotData } = buildUserSuppliedContentJson({
     existingContentJson: params.existingContentJson,
+    existingSlotData: params.existingSlotData,
     bucket: params.bucket,
     assets: [
       {
@@ -72,7 +75,7 @@ function buildReelContentJson(params: {
     const creative = (contentJson.creative as Record<string, unknown> | undefined) ?? {};
     contentJson.creative = { ...creative, caption };
   }
-  return contentJson;
+  return { contentJson, slotData };
 }
 
 function markPlannerCompositionReady(
@@ -171,8 +174,9 @@ export async function POST(request: Request) {
       }
       const existing = draftRow as OrganicDraftRow;
 
-      const contentJson = buildReelContentJson({
+      const { contentJson, slotData: nextSlotData } = buildReelContentJson({
         existingContentJson: existing.content_json,
+        existingSlotData: existing.slot_data,
         storagePath: payload.storagePath,
         bucket: payload.bucket,
         signedUrl,
@@ -183,12 +187,6 @@ export async function POST(request: Request) {
       if (payload.compositionId) {
         markPlannerCompositionReady(contentJson, payload.compositionId, resultAssetId, nowIso);
       }
-      // A rendered MP4 makes this a REEL; the cached snapshot format outranks content.format
-      // in `resolveDraftPublishFormat`, so it has to move with it.
-      const nextSlotData = syncDraftSnapshotFormat(
-        (draftRow as { slot_data?: unknown }).slot_data,
-        'REEL',
-      );
 
       const { error: updateError } = await organic
         .from('organic_calendar_drafts')
@@ -241,7 +239,7 @@ export async function POST(request: Request) {
     const clientKey = payload.clientKey?.trim() || crypto.randomUUID();
     const status = payload.status ?? 'draft';
 
-    const contentJson = buildReelContentJson({
+    const { contentJson } = buildReelContentJson({
       existingContentJson: null,
       storagePath: payload.storagePath,
       bucket: payload.bucket,

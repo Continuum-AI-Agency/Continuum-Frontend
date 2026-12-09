@@ -270,8 +270,8 @@ export const masterAndCropsRecipeSchema = z
     /** 9:16 is the tallest delivery ratio, so a 4:5 safe box is a subset of it. */
     masterAspectRatio: deliveryAspectRatioSchema.default('9:16'),
     cropAspectRatios: z.array(deliveryAspectRatioSchema).min(1).max(2),
-    /** Only nano-banana-pro and nano-banana-2 honour an imageSize at all. */
-    imageModel: z.enum(['nano-banana-pro', 'nano-banana-2']).default('nano-banana-2'),
+    /** Only these honour an imageSize at all. */
+    imageModel: z.enum(['nano-banana-3', 'nano-banana-pro', 'nano-banana-2']).default('nano-banana-2'),
     masterImageSize: z.enum(['2K', '4K']).default('2K'),
   })
   .strict();

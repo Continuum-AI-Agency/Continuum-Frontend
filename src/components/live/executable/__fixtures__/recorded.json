@@ -1,0 +1,743 @@
+{
+  "portfolioForm": {
+    "id": "3c365edb-c7ce-5ecc-93ab-f37cc22791ff",
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "canvasId": "1b3f0dbe-fe19-402e-baaf-a0d4cbd7153e",
+    "type": "paid-portfolio-settings",
+    "archetype": "executable_form",
+    "title": "Portfolio settings",
+    "reason": "Change budget, target or mode?",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "optimizer_list_portfolios",
+      "args": {}
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "optimizer_manage",
+        "previewAction": "update_portfolio",
+        "confirmAction": "update_portfolio",
+        "writesPlatform": false,
+        "summary": "Edit Portfolio B: daily budget, target, mode, flight and how fast budgets may move.",
+        "fields": [
+          {
+            "key": "portfolio_id",
+            "label": "Portfolio",
+            "kind": "select",
+            "value": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+            "current": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+            "options": [
+              {
+                "value": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+                "label": "Portfolio B · Lead"
+              }
+            ],
+            "required": true
+          },
+          {
+            "key": "daily_total",
+            "label": "Daily budget",
+            "kind": "currency",
+            "value": "2795",
+            "current": "2795",
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "cpa_target",
+            "label": "Target cost per result",
+            "kind": "currency",
+            "value": null,
+            "current": null,
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "kind": "select",
+            "value": "balanced",
+            "current": "balanced",
+            "options": [
+              {
+                "value": "efficiency",
+                "label": "Efficiency"
+              },
+              {
+                "value": "balanced",
+                "label": "Balanced"
+              },
+              {
+                "value": "scale",
+                "label": "Scale"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "lookback_window",
+            "label": "Lookback window",
+            "kind": "select",
+            "value": "d14",
+            "current": "d14",
+            "options": [
+              {
+                "value": "d7",
+                "label": "7 days"
+              },
+              {
+                "value": "d14",
+                "label": "14 days"
+              },
+              {
+                "value": "d30",
+                "label": "30 days"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "period_start",
+            "label": "Flight start",
+            "kind": "date",
+            "value": null,
+            "current": null,
+            "required": false
+          },
+          {
+            "key": "period_end",
+            "label": "Flight end",
+            "kind": "date",
+            "value": null,
+            "current": null,
+            "required": false
+          },
+          {
+            "key": "period_budget",
+            "label": "Flight budget",
+            "kind": "currency",
+            "value": null,
+            "current": null,
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "velocity_cap_pct",
+            "label": "Max move per cycle",
+            "kind": "number",
+            "value": "0.3",
+            "current": "0.3",
+            "min": 0,
+            "max": 5,
+            "required": false,
+            "help": "A fraction: 0.3 moves a budget at most 30% per cycle."
+          }
+        ],
+        "warnings": [
+          "Changes the Optimizer’s settings only. Nothing reaches Meta until a cycle runs under them."
+        ]
+      },
+      "asOf": "2026-12-02T23:09:23.119Z",
+      "source": {
+        "surface": "rpc",
+        "endpoint": "optimizer_list_portfolios"
+      }
+    },
+    "zone": "focus",
+    "size": "M",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:23.123Z",
+    "updatedAt": "2026-12-02T23:09:23.123Z",
+    "seq": 1
+  },
+  "portfolioPreview": {
+    "id": "3c365edb-c7ce-5ecc-93ab-f37cc22791ff",
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "canvasId": "1b3f0dbe-fe19-402e-baaf-a0d4cbd7153e",
+    "type": "paid-portfolio-settings",
+    "archetype": "executable_form",
+    "title": "Portfolio settings",
+    "reason": "Change budget, target or mode?",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "optimizer_list_portfolios",
+      "args": {}
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "optimizer_manage",
+        "previewAction": "update_portfolio",
+        "confirmAction": "update_portfolio",
+        "writesPlatform": false,
+        "summary": "Edit Portfolio B: daily budget, target, mode, flight and how fast budgets may move.",
+        "fields": [
+          {
+            "key": "portfolio_id",
+            "label": "Portfolio",
+            "kind": "select",
+            "value": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+            "current": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+            "options": [
+              {
+                "value": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
+                "label": "Portfolio B · Lead"
+              }
+            ],
+            "required": true
+          },
+          {
+            "key": "daily_total",
+            "label": "Daily budget",
+            "kind": "currency",
+            "value": "3074.5",
+            "current": "2795",
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "cpa_target",
+            "label": "Target cost per result",
+            "kind": "currency",
+            "value": null,
+            "current": null,
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "kind": "select",
+            "value": "balanced",
+            "current": "balanced",
+            "options": [
+              {
+                "value": "efficiency",
+                "label": "Efficiency"
+              },
+              {
+                "value": "balanced",
+                "label": "Balanced"
+              },
+              {
+                "value": "scale",
+                "label": "Scale"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "lookback_window",
+            "label": "Lookback window",
+            "kind": "select",
+            "value": "d14",
+            "current": "d14",
+            "options": [
+              {
+                "value": "d7",
+                "label": "7 days"
+              },
+              {
+                "value": "d14",
+                "label": "14 days"
+              },
+              {
+                "value": "d30",
+                "label": "30 days"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "period_start",
+            "label": "Flight start",
+            "kind": "date",
+            "value": null,
+            "current": null,
+            "required": false
+          },
+          {
+            "key": "period_end",
+            "label": "Flight end",
+            "kind": "date",
+            "value": null,
+            "current": null,
+            "required": false
+          },
+          {
+            "key": "period_budget",
+            "label": "Flight budget",
+            "kind": "currency",
+            "value": null,
+            "current": null,
+            "min": 0,
+            "required": false
+          },
+          {
+            "key": "velocity_cap_pct",
+            "label": "Max move per cycle",
+            "kind": "number",
+            "value": "0.3",
+            "current": "0.3",
+            "min": 0,
+            "max": 5,
+            "required": false,
+            "help": "A fraction: 0.3 moves a budget at most 30% per cycle."
+          }
+        ],
+        "warnings": [
+          "Changes the Optimizer’s settings only. Nothing reaches Meta until a cycle runs under them."
+        ],
+        "preview": {
+          "token": "tok_0a30a21df983b3afa79b8a9fc7c60a30",
+          "expiresAt": "2026-12-02T23:19:23.965Z",
+          "diff": [
+            {
+              "label": "Portfolio",
+              "from": null,
+              "to": "Portfolio B · Lead"
+            },
+            {
+              "label": "Daily budget",
+              "from": "2795",
+              "to": "3074.5"
+            }
+          ],
+          "requiresAdmin": false
+        }
+      },
+      "asOf": "2026-12-02T23:09:24.043Z",
+      "source": {
+        "surface": "rpc",
+        "endpoint": "optimizer_list_portfolios"
+      }
+    },
+    "zone": "focus",
+    "size": "M",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:23.123Z",
+    "seq": 2,
+    "updatedAt": "2026-12-02T23:09:24.046Z"
+  },
+  "campaignDraftPreview": {
+    "id": "392e8aea-f25c-571b-8b6e-e2efa73dfb4c",
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "canvasId": "1b3f0dbe-fe19-402e-baaf-a0d4cbd7153e",
+    "type": "paid-campaign-draft",
+    "archetype": "executable_form",
+    "title": "New campaign",
+    "reason": "Draft a new campaign, born PAUSED",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "paid_manage",
+      "args": {},
+      "action": "create_campaign"
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "paid_manage",
+        "previewAction": "create_campaign",
+        "confirmAction": "create_campaign",
+        "writesPlatform": true,
+        "summary": "Creates a new Meta campaign, PAUSED.",
+        "fields": [
+          {
+            "key": "ad_account_id",
+            "label": "Ad account",
+            "kind": "entity",
+            "value": "act_100000000000001",
+            "required": true
+          },
+          {
+            "key": "campaign.name",
+            "label": "Name",
+            "kind": "text",
+            "value": "Live preview bench 2026-12-02T23:09",
+            "required": true,
+            "help": "Created PAUSED; activating it needs an admin."
+          },
+          {
+            "key": "campaign.objective",
+            "label": "Objective",
+            "kind": "select",
+            "value": "OUTCOME_AWARENESS",
+            "options": [
+              {
+                "value": "OUTCOME_AWARENESS",
+                "label": "Awareness"
+              },
+              {
+                "value": "OUTCOME_TRAFFIC",
+                "label": "Traffic"
+              },
+              {
+                "value": "OUTCOME_ENGAGEMENT",
+                "label": "Engagement"
+              },
+              {
+                "value": "OUTCOME_LEADS",
+                "label": "Leads"
+              },
+              {
+                "value": "OUTCOME_APP_PROMOTION",
+                "label": "App promotion"
+              },
+              {
+                "value": "OUTCOME_SALES",
+                "label": "Sales"
+              }
+            ],
+            "required": true
+          },
+          {
+            "key": "campaign.daily_budget",
+            "label": "Daily budget",
+            "kind": "currency",
+            "value": "10",
+            "min": 0,
+            "currency": "MXN",
+            "required": false,
+            "help": "In the account currency. Raising it more than +30% needs an admin."
+          }
+        ],
+        "warnings": [
+          "It is created PAUSED. Activating it needs an admin.",
+          "Everything is created in PAUSED state; no spend until activated."
+        ],
+        "preview": {
+          "token": "tok_f8f15aca9c78d13d5531b1246d6997f2",
+          "expiresAt": "2026-12-02T23:19:23.870Z",
+          "diff": [
+            {
+              "label": "Platform",
+              "from": null,
+              "to": "meta_ads"
+            },
+            {
+              "label": "Ad account",
+              "from": null,
+              "to": "act_100000000000001"
+            },
+            {
+              "label": "Campaign name",
+              "from": null,
+              "to": "Live preview bench 2026-12-02T23:09"
+            },
+            {
+              "label": "Objective",
+              "from": null,
+              "to": "OUTCOME_AWARENESS"
+            },
+            {
+              "label": "Budget",
+              "from": null,
+              "to": "campaign (CBO)"
+            },
+            {
+              "label": "Ad sets / ads",
+              "from": null,
+              "to": "0 / 0"
+            }
+          ],
+          "requiresAdmin": false
+        }
+      },
+      "asOf": "2026-12-02T23:09:24.937Z",
+      "source": {
+        "surface": "mcp",
+        "tool": "paid_manage",
+        "action": "create_campaign"
+      }
+    },
+    "zone": "focus",
+    "size": "L",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:24.383Z",
+    "seq": 4,
+    "updatedAt": "2026-12-02T23:09:24.938Z"
+  },
+  "decisionPreview": {
+    "id": "66aa6dec-56da-53c2-8838-9f096aecd701",
+    "brandId": "00000000-0000-4000-8000-200000000001",
+    "canvasId": "7ac728ae-03be-4ecc-a7fc-4565c733df4e",
+    "type": "paid-decision-approve",
+    "archetype": "executable_form",
+    "title": "Approve or reject",
+    "reason": "Do we approve this recommendation?",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "optimizer_get_portfolio_performance",
+      "args": {}
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "optimizer_manage",
+        "previewAction": "set_recommendation_status",
+        "confirmAction": "set_recommendation_status",
+        "writesPlatform": false,
+        "summary": "Ad set 1: 0.34% de CTR en 3 días, 25% menos que los 14 días (0.45%) y CPA +101% ($85.57 MXN frente a $42.57 MXN por conversación) — CTR down 25% (3d 0.34% vs 14d 0.45%) with CPA up 101%: creative worn out — refresh.",
+        "fields": [
+          {
+            "key": "portfolio_id",
+            "label": "Portfolio",
+            "kind": "select",
+            "value": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+            "current": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+            "options": [
+              {
+                "value": "b7b13365-d1f7-4f2c-a368-053604b6451e",
+                "label": "Portfolio A"
+              }
+            ],
+            "required": true
+          },
+          {
+            "key": "recommendation_id",
+            "label": "Recommendation",
+            "kind": "select",
+            "value": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+            "current": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+            "options": [
+              {
+                "value": "be5971b7-5bc6-43e0-84ad-66317fd8870c",
+                "label": "Ad set 1: 0.34% de CTR en 3 días, 25% menos que los 14 días (0.45%) y CPA +101% ($85.57 MXN frente a $42.57 MXN por conversación)"
+              }
+            ],
+            "required": true
+          },
+          {
+            "key": "status",
+            "label": "Decision",
+            "kind": "select",
+            "value": "approved",
+            "current": "approved",
+            "options": [
+              {
+                "value": "approved",
+                "label": "Approve"
+              },
+              {
+                "value": "rejected",
+                "label": "Reject"
+              }
+            ],
+            "required": true
+          }
+        ],
+        "warnings": [
+          "Approving records the decision; a budget or status change it implies reaches Meta only through the Optimizer’s apply step, which checks it again.",
+          "The write is refused if someone already decided this recommendation."
+        ],
+        "preview": {
+          "token": "tok_417bbdb6b6a1bee24e225647d112c21a",
+          "expiresAt": "2026-12-02T23:19:26.830Z",
+          "diff": [
+            {
+              "label": "Why",
+              "from": null,
+              "to": "CTR down 25% (3d 0.34% vs 14d 0.45%) with CPA up 101%: creative worn out — refresh."
+            },
+            {
+              "label": "Portfolio",
+              "from": null,
+              "to": "Portfolio A"
+            },
+            {
+              "label": "Recommendation",
+              "from": null,
+              "to": "Ad set 1: 0.34% de CTR en 3 días, 25% menos que los 14 días (0.45%) y CPA +101% ($85.57 MXN frente a $42.57 MXN por conversación)"
+            },
+            {
+              "label": "Decision",
+              "from": "pending",
+              "to": "Approve"
+            }
+          ],
+          "requiresAdmin": false
+        }
+      },
+      "asOf": "2026-12-02T23:09:26.902Z",
+      "source": {
+        "surface": "rpc",
+        "endpoint": "optimizer_get_portfolio_performance"
+      }
+    },
+    "zone": "focus",
+    "size": "M",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:26.331Z",
+    "seq": 9,
+    "updatedAt": "2026-12-02T23:09:26.902Z"
+  },
+  "guardrailReceipt": {
+    "id": "11dda6b0-e9f3-587a-8ecc-4a3ad28ffd2d",
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "canvasId": "1b3f0dbe-fe19-402e-baaf-a0d4cbd7153e",
+    "type": "paid-spend-guardrails-edit",
+    "archetype": "executable_form",
+    "title": "Change spend limits",
+    "reason": "Set the max budget and the raise allowed without approval",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "paid_manage",
+      "args": {},
+      "action": "guardrails"
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "paid_manage",
+        "previewAction": "guardrails",
+        "confirmAction": "guardrails",
+        "writesPlatform": false,
+        "summary": "Changes the brand’s spend limits (admins only).",
+        "fields": [
+          {
+            "key": "max_daily_budget_minor",
+            "label": "Max daily budget (minor units)",
+            "kind": "number",
+            "value": null,
+            "current": null,
+            "min": 1,
+            "required": false
+          },
+          {
+            "key": "max_increase_pct",
+            "label": "Max raise without an admin",
+            "kind": "percent",
+            "value": "29",
+            "current": "29",
+            "min": 0,
+            "required": false
+          }
+        ],
+        "warnings": [
+          "This change saves on confirm; it has no platform preview."
+        ],
+        "receipt": {
+          "at": "2026-12-02T23:09:48.550Z",
+          "summary": "Max raise without an admin: 30 → 29",
+          "undoable": true,
+          "undoAction": "paid_manage:guardrails"
+        }
+      },
+      "asOf": "2026-12-02T23:09:48.553Z",
+      "source": {
+        "surface": "mcp",
+        "tool": "paid_manage",
+        "action": "guardrails"
+      }
+    },
+    "zone": "focus",
+    "size": "S",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:30.470Z",
+    "seq": 245,
+    "updatedAt": "2026-12-02T23:09:48.562Z"
+  },
+  "guardrailUndoPreview": {
+    "id": "11dda6b0-e9f3-587a-8ecc-4a3ad28ffd2d",
+    "brandId": "00000000-0000-4000-8000-200000000002",
+    "canvasId": "1b3f0dbe-fe19-402e-baaf-a0d4cbd7153e",
+    "type": "paid-spend-guardrails-edit",
+    "archetype": "executable_form",
+    "title": "Change spend limits",
+    "reason": "Set the max budget and the raise allowed without approval",
+    "origin": "user",
+    "sessionRef": null,
+    "params": {},
+    "spec": {
+      "tool": "paid_manage",
+      "args": {},
+      "action": "guardrails"
+    },
+    "envelope": {
+      "status": "ready",
+      "data": {
+        "tool": "paid_manage",
+        "previewAction": "guardrails",
+        "confirmAction": "guardrails",
+        "writesPlatform": false,
+        "summary": "Undo: Max raise without an admin: 30",
+        "fields": [
+          {
+            "key": "max_daily_budget_minor",
+            "label": "Max daily budget (minor units)",
+            "kind": "number",
+            "value": null,
+            "current": null,
+            "min": 1,
+            "required": false
+          },
+          {
+            "key": "max_increase_pct",
+            "label": "Max raise without an admin",
+            "kind": "percent",
+            "value": "29",
+            "current": "29",
+            "min": 0,
+            "required": false
+          }
+        ],
+        "warnings": [
+          "This change saves on confirm; it has no platform preview."
+        ],
+        "preview": {
+          "token": "tok_0a4e37f48fafe07521e9561fbbdce02b",
+          "expiresAt": "2026-12-02T23:19:48.932Z",
+          "diff": [
+            {
+              "label": "Max raise without an admin",
+              "from": "29",
+              "to": "30"
+            }
+          ],
+          "requiresAdmin": false
+        }
+      },
+      "asOf": "2026-12-02T23:09:49.002Z",
+      "source": {
+        "surface": "mcp",
+        "tool": "paid_manage",
+        "action": "guardrails"
+      }
+    },
+    "zone": "focus",
+    "size": "S",
+    "pinned": false,
+    "locked": false,
+    "state": "active",
+    "turn": 0,
+    "createdAt": "2026-12-02T23:09:30.470Z",
+    "seq": 246,
+    "updatedAt": "2026-12-02T23:09:49.010Z"
+  }
+}

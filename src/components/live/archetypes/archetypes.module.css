@@ -1,0 +1,71 @@
+/* The categorical slots Live renderers paint series with, in fixed order: blue, orange, aqua,
+ * yellow, magenta. Validated with the dataviz validator (adjacent pairs, light and dark): worst
+ * adjacent CVD ΔE 9.1 light / 8.4 dark, normal-vision ΔE 19.6 / 19.3. Aqua, yellow and magenta sit
+ * under 3:1 on the light card, so every chart that uses them ships a legend with direct labels and
+ * a table view. Text never takes a series colour. */
+.palette {
+  --live-series-1: #2a78d6;
+  --live-series-2: #eb6834;
+  --live-series-3: #1baf7a;
+  --live-series-4: #eda100;
+  --live-series-5: #e87ba4;
+}
+
+/* The app sets `.dark` and `data-theme="dark"` together on <html>; the class is enough. */
+/* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme class lives outside this module) */
+:global(.dark) .palette {
+  --live-series-1: #3987e5;
+  --live-series-2: #d95926;
+  --live-series-3: #199e70;
+  --live-series-4: #c98500;
+  --live-series-5: #d55181;
+}
+
+/* V3.1 — the demo's pieces. On the fitted Live canvas every cell is a size container named `piece`
+ * (LiveGrid), and what a module draws grows with the rectangle it was given, as the demo's
+ * `clamp(…, min(Ncqw, Ncqh), …)` figures do, instead of keeping its flow size and leaving the rest
+ * of the cell empty. Width units read the nearest inline container (a figure's own cell, the
+ * archetype root); height units read the piece. Outside a piece (a session's flowing modules, a
+ * phone, the gallery, a shared page) the query does not match and nothing here applies. */
+@container piece (min-height: 1px) {
+  /* A figure in a strip, a gauge or a chart summary: as wide as its cell allows, capped by height. */
+  .fitFigure {
+    font-size: clamp(1.25rem, min(16cqw, 11cqh), 2.75rem);
+    line-height: 1.08;
+  }
+
+  /* A KPI strip spends the piece's height instead of sitting on its top edge: the strip is as tall
+   * as the piece leaves after the frame's header, its question, the window caption and the "why"
+   * chip (~9rem together), and its rows spread across that height, as the demo's figures do. */
+  .fitStrip {
+    min-height: clamp(0px, calc(100cqh - 9rem), 40rem);
+    align-content: space-evenly;
+  }
+
+  /* The one number of a metric hero. */
+  .fitHero {
+    font-size: clamp(1.875rem, min(14cqw, 19cqh), 4.5rem);
+    line-height: 1;
+  }
+
+  /* A chart takes what the piece has left after its header, question, summary, legend and "why". */
+  .fitChart {
+    height: clamp(5rem, calc(100cqh - 12rem), 32rem);
+  }
+
+  /* A breakdown's donut grows with the piece's height. */
+  .fitDonut {
+    width: clamp(7rem, 42cqh, 13rem);
+    height: clamp(7rem, 42cqh, 13rem);
+  }
+}
+
+/* A wide piece with height to spare draws its strip in fewer, wider columns (--kpi-fit-columns,
+ * set by the strip from its figure count), so each figure's own container is wide enough for the
+ * height-capped size above to bind instead of the width. A wide, short piece (a band) keeps every
+ * figure on one row, and a narrow one keeps the width-driven columns. */
+@container piece (min-width: 40rem) and (max-aspect-ratio: 3 / 1) {
+  .fitStrip {
+    grid-template-columns: repeat(var(--kpi-fit-columns, 3), minmax(0, 1fr));
+  }
+}

@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'bun:test';
 import {
   checkPublishability,
+  draftFormatCandidates,
+  plannerFieldPatchToContentJson,
   publishPlanDraftFromRow,
+  resolvePlacement,
   resolvePublishPlan,
   retargetDraftPlatformRow,
 } from '@continuum/contracts';
 
 import { buildWeekDays } from '@/components/organic/primitives/calendar-utils';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
-import { publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import { newDraftFieldPatch, publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
@@ -1064,5 +1067,23 @@ describe('the plan a mapped draft resolves equals the plan the backend resolves 
     expect('planSource' in (payload.slot_data.draftSnapshot as Record<string, unknown>)).toBe(
       false,
     );
+  });
+});
+
+// The autosave inserts a new manual row (slot_data) and replays its content through the field
+// route (content_json). Both halves must name the draft's one format, or the plan pauses.
+describe('autosave format keys', () => {
+  it('writes one format across the insert and its field replay', () => {
+    const draft = makeDraft({ format: 'Story' });
+    const payload = buildPersistedDraftPayload({
+      brandId: 'brand-1',
+      weekStartId: '2026-04-20',
+      dayId: '2026-04-21',
+      draft,
+    });
+    const content_json = plannerFieldPatchToContentJson(newDraftFieldPatch(draft));
+    expect(
+      resolvePlacement(draftFormatCandidates({ content_json, slot_data: payload.slot_data })),
+    ).toMatchObject({ kind: 'format', format: 'STORY' });
   });
 });

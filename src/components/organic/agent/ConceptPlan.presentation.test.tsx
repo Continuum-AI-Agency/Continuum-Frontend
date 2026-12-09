@@ -663,3 +663,71 @@ it('does not fetch again or mutate the plan when the UI locale changes', async (
     fetch.mockRestore();
   }
 });
+
+describe('the group approve stops waiting once it is answered', () => {
+  const twoItemPlan = () =>
+    planFixture({ items: [rawItem({ itemId: 'item-a' }), rawItem({ itemId: 'item-b' })] });
+  const busyFooter = (container: HTMLElement) => container.querySelector('[aria-busy="true"]');
+  const approveAll = () => screen.getByRole('button', { name: 'Write copy for 2 concepts' });
+
+  function renderApprovable(
+    onGenerateAllAction: (ids: string[]) => void | Promise<void>,
+    planItemStatus?: Record<string, 'pending' | 'executing'>,
+  ) {
+    const plan = twoItemPlan();
+    const element = (status?: Record<string, 'pending' | 'executing'>) => (
+      <ConceptPlan
+        onGenerateAllAction={onGenerateAllAction}
+        onGenerateItemAction={noop}
+        onRejectAction={noop}
+        onOpenDraftAction={noop}
+        pipeline={[]}
+        plan={plan}
+        planItemStatus={status}
+      />
+    );
+    const view = render(element(planItemStatus));
+    return {
+      ...view,
+      setStatus: (status: Record<string, 'pending' | 'executing'>) =>
+        view.rerender(element(status)),
+    };
+  }
+
+  // Neurosensory, 2026-12-04: the drafts were written in ~1 s, but the footer read
+  // "Starting…" forever because nothing ever cleared the in-flight flag.
+  it('clears "Starting…" when the cards it sent leave pending', () => {
+    const view = renderApprovable(noop);
+    fireEvent.click(approveAll());
+    expect(busyFooter(view.container)).toBeTruthy();
+
+    view.setStatus({ 'item-a': 'executing', 'item-b': 'executing' });
+
+    expect(busyFooter(view.container)).toBeNull();
+    expect(screen.queryByText('Starting…')).toBeNull();
+  });
+
+  it('clears the wait when the approval answers, and a refused approve can be sent again', async () => {
+    let answer: () => void = noop;
+    const generateAll = mock(
+      (_ids: string[]) =>
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const view = renderApprovable(generateAll);
+    fireEvent.click(approveAll());
+    expect(busyFooter(view.container)).toBeTruthy();
+    // Still waiting: a second click is not a second dispatch.
+    fireEvent.click(busyFooter(view.container) as HTMLElement);
+    expect(generateAll).toHaveBeenCalledTimes(1);
+
+    // Refused: the cards stayed pending and the promise settled.
+    await act(async () => answer());
+
+    expect(busyFooter(view.container)).toBeNull();
+    fireEvent.click(approveAll());
+    expect(generateAll).toHaveBeenCalledTimes(2);
+    expect(generateAll).toHaveBeenLastCalledWith(['item-a', 'item-b']);
+  });
+});

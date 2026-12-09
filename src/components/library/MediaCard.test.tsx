@@ -431,6 +431,7 @@ describe('MediaCard video scrub', () => {
       durationMs: 10_000,
     },
     audioProxy: null,
+    masters: [],
   };
   const realFetch = globalThis.fetch;
   const requests: string[] = [];

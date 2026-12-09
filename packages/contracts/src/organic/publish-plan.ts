@@ -13,6 +13,7 @@
  * the plan's order — so what the user sees and what goes out cannot disagree.
  */
 import { z } from 'zod';
+import { publishFormatForAssetKinds } from '../media/attach';
 import {
   assembleCaption,
   assemblePlatformCaption,
@@ -20,6 +21,7 @@ import {
 } from '../media/instagram-caption';
 import {
   matchPublishFormat,
+  normalizeFormatSpelling,
   type PublishOptions,
   savedPublishOptions,
   unsupportedPublishOptions,
@@ -317,7 +319,8 @@ export const publishPlanSchema = z.object({
          * restricts posts at the widest level it permits (`resolvePrivacyLevel`).
          */
         privacyLevel: z.literal('PUBLIC_TO_EVERYONE').nullable(),
-        isBrandOrganic: z.literal(false),
+        /** The "Your brand" disclosure: the saved choice, else `captionLooksPromotional`. */
+        isBrandOrganic: z.boolean(),
         isBrandedContent: z.literal(false),
       })
       .nullable(),
@@ -326,6 +329,16 @@ export const publishPlanSchema = z.object({
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
   unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed'])),
+  /** The draft's format spelling when it names no format we know. It blocks: never a silent feed post. */
+  unresolvedFormat: z.string().nullable().optional(),
+  /**
+   * The draft's keys disagree: the distinct formats they name, and any word beside them that names
+   * none (the latest choice cannot be proven). It blocks until the user picks.
+   */
+  formatConflict: z
+    .object({ formats: z.array(publishFormatSchema), unreadable: z.array(z.string()) })
+    .nullable()
+    .optional(),
 });
 export type PublishPlan = z.infer<typeof publishPlanSchema>;
 
@@ -370,19 +383,66 @@ function num(value: unknown): number | null {
  * four: the browser autosave + canvas attach (`slot_data.draftSnapshot.format`), the
  * generator (`content.format`, then `content.type` when format degraded to `'Text'`), and the
  * MCP stub (`slot_data.format`, written once at creation and never updated).
+ *
+ * `content.type` is the generator's raw post type, not a placement field ("short", "tweet"), so
+ * it counts only when it names a format: an unreadable type is skipped, never an unknown format.
  */
-export function draftFormatCandidates(row: {
-  content_json?: unknown;
-  slot_data?: unknown;
-}): string[] {
-  const slotData = asRecord(row.slot_data);
-  const content = asRecord(asRecord(row.content_json)['content']);
-  return [
-    asRecord(slotData['draftSnapshot'])['format'],
-    content['format'],
-    content['type'],
-    slotData['format'],
-  ].flatMap((value) => (typeof value === 'string' ? [value] : []));
+const DRAFT_FORMAT_KEYS = [
+  ['slot_data', 'draftSnapshot', 'format'],
+  ['content_json', 'content', 'format'],
+  ['content_json', 'content', 'type'],
+  ['slot_data', 'format'],
+] as const;
+const POST_TYPE_KEY = DRAFT_FORMAT_KEYS[2];
+
+type DraftFormatRow = { content_json?: unknown; slot_data?: unknown };
+
+/** The spelling a key holds, or null when it holds none or (`content.type`) none we can read. */
+function readFormatKey(
+  row: DraftFormatRow,
+  key: (typeof DRAFT_FORMAT_KEYS)[number],
+): string | null {
+  const [column, ...path] = key;
+  const value = path.reduce<unknown>((parent, name) => asRecord(parent)[name], row[column]);
+  if (typeof value !== 'string') return null;
+  return key === POST_TYPE_KEY && !matchPublishFormat(value) ? null : value;
+}
+
+export function draftFormatCandidates(row: DraftFormatRow): string[] {
+  return DRAFT_FORMAT_KEYS.flatMap((key) => readFormatKey(row, key) ?? []);
+}
+
+/**
+ * The column patch that makes every format key `draftFormatCandidates` reads agree on `format`,
+ * so `resolvePlacement` reads it back unconflicted. Writers that change a draft's format apply
+ * it instead of writing one key and leaving the others to disagree.
+ *
+ * Only keys that disagree are rewritten: a key already naming `format` keeps its spelling
+ * ("HyperFrame" is a reel that must stay a hyperframe). A missing key is never minted — a
+ * format-only `draftSnapshot` would invent autosave state — except `content.format` when no
+ * key would otherwise name the format at all.
+ */
+export function withPlacement(
+  row: DraftFormatRow,
+  format: PublishFormat,
+): { content_json?: Record<string, unknown>; slot_data?: Record<string, unknown> } {
+  const patch: { content_json?: Record<string, unknown>; slot_data?: Record<string, unknown> } = {};
+  const write = ([column, ...path]: (typeof DRAFT_FORMAT_KEYS)[number]) => {
+    const set = (value: unknown, [key, ...rest]: readonly string[]): Record<string, unknown> => ({
+      ...asRecord(value),
+      [key]: rest.length ? set(asRecord(value)[key], rest) : format,
+    });
+    patch[column] = set(patch[column] ?? row[column], path);
+  };
+  let named = false;
+  for (const key of DRAFT_FORMAT_KEYS) {
+    const value = readFormatKey(row, key);
+    if (value === null) continue;
+    if (matchPublishFormat(value) === format) named = true;
+    else write(key);
+  }
+  if (!named && !patch.content_json) write(DRAFT_FORMAT_KEYS[1]);
+  return patch;
 }
 
 /**
@@ -507,6 +567,27 @@ const isUrl = (value: string): boolean => /^https?:\/\//i.test(value) || value.s
 const INSTAGRAM_ASPECT = { min: 0.8, max: 1.91 } as const;
 
 const YOUTUBE_TITLE_MAX = 100;
+
+const PRICE_PATTERN =
+  /[$€£]\s?\d|\b(?:cop|usd|mxn|ars|clp|pen|eur|brl|r\$|s\/)\s?\d|\d\s?(?:cop|usd|mxn|ars|clp|pen|eur|brl|soles?|pesos?|reales?|mil)\b/i;
+const DIGIT_RUN = /\+?\d(?:[\s().-]{0,2}\d){6,}/g;
+
+/**
+ * Does this caption sell something: a price, or a phone number to buy through? TikTok expects a
+ * post like that to carry its commercial-content disclosure. Two accounts were flagged in
+ * December 2026 after posts with a price and a WhatsApp number went out undisclosed.
+ *
+ * A phone is 9+ digits, or 7+ after a "+". That covers Latin American mobiles and wa.me links.
+ * Years, dates and year ranges like "2025-2026" stay under that count.
+ */
+export function captionLooksPromotional(caption: string): boolean {
+  if (PRICE_PATTERN.test(caption)) return true;
+  for (const run of caption.match(DIGIT_RUN) ?? []) {
+    const digits = run.replace(/\D/g, '').length;
+    if (digits >= 9 || (run.startsWith('+') && digits >= 7)) return true;
+  }
+  return false;
+}
 
 /**
  * YouTube's `snippet.title`: the caption's first non-empty line, `<`/`>` stripped (YouTube
@@ -882,24 +963,114 @@ export function resolvePublishPlanAccount(
   return { ...described, status: 'resolved', message: null };
 }
 
-function resolveFormat(formats: ReadonlyArray<string | null | undefined>): {
+/** The generator's placeholder when it degraded the format; it names nothing, so it blocks nothing. */
+const NEUTRAL_FORMAT_SPELLINGS = new Set(['', 'text']);
+
+export type DraftPlacement =
+  /** Every key that names a format names this one. */
+  | { kind: 'format'; format: PublishFormat; isHyperframe: boolean }
+  /**
+   * The keys name different formats (distinct, freshest first), or an unreadable word sits beside
+   * a real one; `format` is the freshest named.
+   */
+  | {
+      kind: 'conflict';
+      formats: PublishFormat[];
+      unreadable: string[];
+      format: PublishFormat;
+      isHyperframe: boolean;
+    }
+  /** Nothing names a format, but a key holds a word we cannot read ("estado", a typo). */
+  | { kind: 'unknown'; spelling: string }
+  /** No key names anything: the media decides. */
+  | { kind: 'blank' };
+
+/**
+ * The draft's placement across every format key (`draftFormatCandidates`, freshest first). Each
+ * spelling goes through `matchPublishFormat`, so "reel", "video" and "HyperFrame" agree; a Story
+ * in one key and a Post in another is a conflict for the user to settle, never the fresher key's
+ * guess. So is a word naming no format beside one that does: which was the latest choice is
+ * unprovable. `'Text'` and blanks name nothing and count for nothing.
+ */
+export function resolvePlacement(
+  formats: ReadonlyArray<string | null | undefined>,
+): DraftPlacement {
+  const named = formats.flatMap((candidate) => {
+    const format = matchPublishFormat(candidate);
+    return format ? [{ format, candidate: candidate ?? '' }] : [];
+  });
+  // A spelling that names no format we know could be a story: never let it fall to the feed.
+  const unreadable = [
+    ...new Set(
+      formats.flatMap((candidate) =>
+        candidate &&
+        !matchPublishFormat(candidate) &&
+        !NEUTRAL_FORMAT_SPELLINGS.has(normalizeFormatSpelling(candidate))
+          ? [candidate.trim()]
+          : [],
+      ),
+    ),
+  ];
+  const [first] = named;
+  if (first) {
+    const distinct = [...new Set(named.map((entry) => entry.format))];
+    const isHyperframe = first.candidate.toLowerCase().includes('hyperframe');
+    return distinct.length > 1 || unreadable.length > 0
+      ? { kind: 'conflict', formats: distinct, unreadable, format: first.format, isHyperframe }
+      : { kind: 'format', format: first.format, isHyperframe };
+  }
+  return unreadable[0] ? { kind: 'unknown', spelling: unreadable[0] } : { kind: 'blank' };
+}
+
+/**
+ * The format a draft that names none publishes as: what its media can publish as, by the attach
+ * shaper's own rule (one video → reel, several items → carousel, otherwise a post). The user's
+ * selection first, then the generated video, then the generated slides.
+ */
+function formatFromMedia(ctx: MediaContext): PublishFormat {
+  if (ctx.selection.length > 0) return publishFormatForAssetKinds(ctx.selection.map((a) => a.kind));
+  if (pickVideo(ctx, false).media) return 'REEL';
+  return publishFormatForAssetKinds(generatedSlides(ctx).map((slide) => slide.kind));
+}
+
+function resolveFormat(
+  formats: ReadonlyArray<string | null | undefined>,
+  ctx: MediaContext,
+): {
   format: PublishFormat;
   isHyperframe: boolean;
+  unresolved: string | null;
+  conflict: PublishPlan['formatConflict'];
 } {
-  for (const candidate of formats) {
-    const format = matchPublishFormat(candidate);
-    if (format) {
-      return { format, isHyperframe: (candidate ?? '').toLowerCase().includes('hyperframe') };
+  const placement = resolvePlacement(formats);
+  switch (placement.kind) {
+    case 'format':
+      return { ...placement, unresolved: null, conflict: null };
+    case 'conflict': {
+      const { formats: named, unreadable, ...resolved } = placement;
+      return { ...resolved, unresolved: null, conflict: { formats: named, unreadable } };
     }
+    case 'unknown':
+      return {
+        format: 'POST',
+        isHyperframe: false,
+        unresolved: placement.spelling,
+        conflict: null,
+      };
+    case 'blank':
+      return {
+        format: formatFromMedia(ctx),
+        isHyperframe: false,
+        unresolved: null,
+        conflict: null,
+      };
   }
-  return { format: 'POST', isHyperframe: false };
 }
 
 /** Exactly what `input.platform` will receive for `input.draft`. Pure. */
 export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const { draft, platform } = input;
   const capability = PLATFORM_CAPABILITIES[platform];
-  const { format, isHyperframe } = resolveFormat(draft.formats);
   const notices: PublishPlanNotice[] = [];
   const ms = draft.mediaSuggestion;
   const ctx: MediaContext = {
@@ -909,6 +1080,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     generating: ms?.mediaStatus === 'generating' || ms?.mediaStatus === 'pending',
     request: input.requestMedia ?? null,
   };
+  const { format, isHyperframe, unresolved, conflict } = resolveFormat(draft.formats, ctx);
 
   // ── media ──
   let media: PublishPlanMedia[] = [];
@@ -1092,7 +1264,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     platform === 'tiktok'
       ? {
           privacyLevel: isReel ? null : ('PUBLIC_TO_EVERYONE' as const),
-          isBrandOrganic: false as const,
+          isBrandOrganic: options?.promotional ?? captionLooksPromotional(text ?? ''),
           isBrandedContent: false as const,
         }
       : null;
@@ -1106,7 +1278,9 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   if (tiktok) {
     notices.push({
       code: 'platform_defaults',
-      message: 'Posts to TikTok publicly, not marked as branded content',
+      message: tiktok.isBrandOrganic
+        ? 'Posts to TikTok publicly, labelled as promotional content (your brand)'
+        : 'Posts to TikTok publicly, not labelled as promotional content',
       target: 'options',
     });
   }
@@ -1150,6 +1324,8 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     },
     notices,
     unsupportedOptions,
+    unresolvedFormat: unresolved,
+    formatConflict: conflict,
   };
 }
 
@@ -1174,6 +1350,26 @@ function unclampedCaptionLength(caption: PublishPlan['caption']): number {
 export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
   const blockers: PublishPlanIssue[] = [];
   const platform = label(plan.platform);
+
+  if (plan.unresolvedFormat) {
+    blockers.push({
+      reason: 'unsupported_format',
+      message: `"${plan.unresolvedFormat}" is not a format we can publish. Pick Story, Reel, Carousel or Post, then publish`,
+      fix: 'format',
+    });
+  }
+
+  if (plan.formatConflict) {
+    const named = [
+      ...plan.formatConflict.formats.map((format) => publishFormatLabel(plan.platform, format)),
+      ...plan.formatConflict.unreadable.map((word) => `"${word}"`),
+    ];
+    blockers.push({
+      reason: 'unsupported_format',
+      message: `This draft is saved as both ${named.join(' and ')}. It needs a Story or Post choice before it can publish`,
+      fix: 'format',
+    });
+  }
 
   if (!supportsFormat(plan.platform, plan.format)) {
     blockers.push({

@@ -1574,5 +1574,12 @@
   "publishFailureActionReconnectFacebook": "Reconnect with Facebook",
   "publishFailureActionReconnect": "Reconnect",
   "publishFailureActionIntegrations": "Open Integrations",
-  "publishFailureActionSupport": "Contact support"
+  "publishFailureActionSupport": "Contact support",
+  "promotionalContent": "Promotional content",
+  "promotionalAutoOn": "On automatically: the caption has a price or a phone number. TikTok shows this post as promotional content for your brand.",
+  "promotionalAutoOff": "Turn on when this post promotes your own products or services. Continuum turns it on automatically when the caption has a price or a phone number.",
+  "promotionalChosenOn": "You turned this on. TikTok shows this post as promotional content for your brand.",
+  "promotionalChosenOff": "You turned this off, so TikTok does not show this post as promotional content.",
+  "promotionalUseAutomatic": "Decide from the caption",
+  "promotionalCaptionWarning": "TikTok penalises explicit calls to action, prices and phone numbers in captions and videos. Keep contact details in your profile instead."
 }

@@ -57,4 +57,12 @@ describe('proxy auth gate', () => {
 
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/login');
   });
+
+  it('serves a public Live snapshot link without a session or a login redirect', async () => {
+    claims = null;
+    const response = await proxy(request('/live-share/abcdefghijklmnopqrstuvwxyz012345'));
+
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.status).toBe(200);
+  });
 });

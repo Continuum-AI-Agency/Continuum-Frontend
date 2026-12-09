@@ -42,7 +42,7 @@ export const canvasCreditActionCodeSchema = z.enum(CANVAS_CREDIT_ACTION_CODES);
 export type CanvasCreditActionCode = (typeof CANVAS_CREDIT_ACTION_CODES)[number];
 
 /** Billing size tiers. Lowercased on purpose — one casing, one cost row. */
-export const IMAGE_BILLING_TIERS = ['512px', '1k', '2k', '4k'] as const;
+export const IMAGE_BILLING_TIERS = ['512px', '1k', '2k', '4k', '8k'] as const;
 export const VIDEO_BILLING_TIERS = ['720p', '1080p', '2k', '4k'] as const;
 
 export type ImageBillingTier = (typeof IMAGE_BILLING_TIERS)[number];
@@ -71,6 +71,8 @@ export class UnsupportedBillingTierError extends Error {
  */
 const BILLING_MODEL_ALIASES: Readonly<Record<string, string>> = {
   // ---- images ----
+  'nano-banana-3': 'nano-banana-3',
+  'gemini-nano-banana-3': 'nano-banana-3',
   'nano-banana': 'nano-banana',
   'gemini-2.5-flash-image': 'nano-banana',
   'nano-banana-2': 'nano-banana-2',
@@ -128,7 +130,8 @@ const BILLING_MODEL_ALIASES: Readonly<Record<string, string>> = {
  */
 const BILLING_MODEL_TIERS: Readonly<Record<string, readonly string[]>> = {
   'nano-banana': [],
-  'nano-banana-2': IMAGE_BILLING_TIERS,
+  'nano-banana-3': ['1k', '2k', '4k', '8k'],
+  'nano-banana-2': ['512px', '1k', '2k', '4k'],
   // requiredImageSizeFor clamps it to 1K whatever the request asks.
   'nano-banana-2-lite': [],
   'nano-banana-pro': ['1k', '2k', '4k'],

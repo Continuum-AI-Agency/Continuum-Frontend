@@ -1574,5 +1574,12 @@
   "publishFailureActionReconnectFacebook": "Reconectar com o Facebook",
   "publishFailureActionReconnect": "Reconectar",
   "publishFailureActionIntegrations": "Abrir Integrações",
-  "publishFailureActionSupport": "Falar com o suporte"
+  "publishFailureActionSupport": "Falar com o suporte",
+  "promotionalContent": "Conteúdo promocional",
+  "promotionalAutoOn": "Ativado automaticamente: a legenda tem um preço ou um número de telefone. O TikTok mostra esta publicação como conteúdo promocional da sua marca.",
+  "promotionalAutoOff": "Ative quando esta publicação promover seus próprios produtos ou serviços. O Continuum ativa automaticamente quando a legenda tem um preço ou um número de telefone.",
+  "promotionalChosenOn": "Você ativou. O TikTok mostra esta publicação como conteúdo promocional da sua marca.",
+  "promotionalChosenOff": "Você desativou, então o TikTok não mostra esta publicação como conteúdo promocional.",
+  "promotionalUseAutomatic": "Decidir pela legenda",
+  "promotionalCaptionWarning": "O TikTok penaliza chamadas explícitas para ação, preços e números de telefone em legendas e vídeos. Deixe os dados de contato no seu perfil."
 }

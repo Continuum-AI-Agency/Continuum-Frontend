@@ -1,4 +1,4 @@
-import type { PublishPlatform } from '@continuum/contracts';
+import { type PublishPlatform, resolvePublishFormat } from '@continuum/contracts';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import type { OrganicCalendarPostedContent } from './types';
 
@@ -23,18 +23,10 @@ const FEED_MAX_ASPECT = 1.91;
 // YouTube treats anything longer than three minutes as long-form, whatever its shape.
 const SHORTS_MAX_SECONDS = 180;
 
-/**
- * A draft's `format` is free-form prose from whichever generator wrote it ("FeedPost",
- * "reel", "Hyperframe", "Story"). Read it loosely, in the same order the publisher does.
- */
+/** The preview shows the format the publisher will send: one resolver, so they cannot disagree. */
 export function previewFormat(format: string | null | undefined): PreviewFormat {
-  const value = (format ?? '').toLowerCase();
-  if (value.includes('video') || value.includes('reel') || value.includes('hyperframe')) {
-    return 'reel';
-  }
-  if (value.includes('carousel')) return 'carousel';
-  if (value.includes('story') || value.includes('stories')) return 'story';
-  return 'post';
+  const resolved = resolvePublishFormat(format);
+  return resolved === 'POST' ? 'post' : (resolved.toLowerCase() as PreviewFormat);
 }
 
 function feedFrame(aspect: number | null, fallback: number): PreviewFrame {

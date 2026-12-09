@@ -1,0 +1,413 @@
+'use client';
+
+// Live — the page that replaced Home at /dashboard. Holds what the person is looking at (tab,
+// canvas, open session, the chat's session and the question handed to it) and mounts the realtime
+// tail that keeps every Live query in step with the Backend. Server data lives in React Query
+// (src/lib/live/api.ts); the URL carries the view so a reload or a shared link lands on the same
+// place.
+//
+// V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
+// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos), the chat drawer
+// (320px, toggled by the header's "Chat") and the dotted canvas, whose modules are fitted to its
+// height. Below md everything stacks and the page scrolls.
+//
+// One chat box (LiveChat, F01) answers for the whole page: a module's ask action, a suggested
+// question, a Recipe rewrite the Backend could not match and "point and ask" (F05) all land in it,
+// and any of them opens the drawer. "Desde tu última visita" (F08) and "Para preguntar ahora" (F09)
+// are the drawer's empty state. "Rehacer con un gesto" (F28) is a header-menu entry that opens a
+// small dialog, and a link dropped anywhere on the canvas opens its cost dialog directly.
+//
+// The client view (F40, switched from the header menu) is the page a client may watch: the
+// sidebar, the brief, Sessions and the chat are the team's and step out (AgencyOnly), and the
+// header and every module frame drop their own agency tools the same way.
+
+import type {
+  LiveNowResponse,
+  LiveParams,
+  LiveSession,
+  LiveSessionRef,
+  LiveSuggestedQuestion,
+} from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { ArchetypeActionsProvider } from '@/components/live/archetypes';
+import { LiveSelectionProvider } from '@/components/live/ask';
+import { LiveChat } from '@/components/live/composer';
+import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
+import {
+  linkFromDrop,
+  RemakeDialog,
+  RemakeDropZone,
+  type RemakeSource,
+  useRemakeCopy,
+} from '@/components/live/remake';
+import { AgencyOnly, ExplainLevelProvider, useExplainLevels } from '@/components/live/share';
+import { SinceLastVisit, SuggestedQuestions } from '@/components/live/suggest';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useToastContext } from '@/components/ui/ToastProvider';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { useLiveCanvases, useLiveOp } from '@/lib/live/api';
+import { useLiveRealtime } from '@/lib/live/realtime';
+import { cn } from '@/lib/utils';
+import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
+import { LiveHeader, type LiveTab } from '../header/LiveHeader';
+import { NowPanel } from '../now/NowPanel';
+import { SessionsPanel } from '../sessions/SessionsPanel';
+import { LIVE_CANVAS_DOTS, LIVE_STAGE_FRAME } from './frame';
+import { LiveContextProvider } from './LiveContext';
+import { useLiveActions } from './useLiveActions';
+import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
+
+export type LiveShellProps = {
+  brandId: string;
+  brandName: string;
+  userId: string | null;
+  /** The Meta ad account Jaina answers about from the chat; null makes a paid turn say so. */
+  adAccountId: string | null;
+  initialNow?: LiveNowResponse | null;
+  initialTab?: LiveTab;
+  initialCanvasId?: string | null;
+  initialSessionId?: string | null;
+};
+
+/** Per-viewer convenience: the chat drawer stays as the person left it. */
+const CHAT_OPEN_KEY = 'continuum.live.chatOpen';
+
+function readChatOpen(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(CHAT_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeChatOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(CHAT_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    // Storage blocked (a private window): the drawer simply starts closed next time.
+  }
+}
+
+function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: string | null }) {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  const set = (key: string, value: string | null) =>
+    value ? url.searchParams.set(key, value) : url.searchParams.delete(key);
+  set('tab', state.tab === 'now' ? null : state.tab);
+  set('canvas', state.canvasId);
+  set('session', state.tab === 'sessions' ? state.sessionId : null);
+  window.history.replaceState(window.history.state, '', url);
+}
+
+/** Entering the client view leaves Sessions (the client view has no Sessions tab). */
+function LeaveAgencyTabs({ onClientView }: { onClientView: () => void }) {
+  const { clientView } = useExplainLevels();
+  useEffect(() => {
+    if (clientView) onClientView();
+  }, [clientView, onClientView]);
+  return null;
+}
+
+/** The demo's hideable drawer, left of the canvas. Closed, it takes no width and no focus. */
+function ChatDrawer({ open, children }: { open: boolean; children: ReactNode }) {
+  const { clientView } = useExplainLevels();
+  const shown = open && !clientView;
+  return (
+    <div
+      className={cn(
+        'shrink-0 overflow-hidden bg-background transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
+        // A phone draws it over the canvas instead of beside it.
+        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
+        shown ? 'w-80 border-r border-border max-md:w-[min(20rem,100vw)]' : 'w-0',
+      )}
+      inert={!shown}
+      data-open={shown ? 'true' : 'false'}
+      data-testid="live-chat-drawer"
+    >
+      <div className="h-full w-80 max-md:w-[min(20rem,100vw)]">{children}</div>
+    </div>
+  );
+}
+
+/** "Rehacer con un gesto" from the header menu: the drop zone and its paste field, in a dialog. */
+function RemakeEntryDialog({
+  brandId,
+  open,
+  onOpenChange,
+}: {
+  brandId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const copy = useRemakeCopy();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" data-testid="live-remake-entry">
+        <DialogHeader>
+          <DialogTitle>{copy.dropTitle}</DialogTitle>
+          <DialogDescription>{copy.dropHint}</DialogDescription>
+        </DialogHeader>
+        <RemakeDropZone brandId={brandId} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LiveShell({
+  brandId,
+  brandName,
+  userId,
+  adAccountId,
+  initialNow,
+  initialTab = 'now',
+  initialCanvasId = null,
+  initialSessionId = null,
+}: LiveShellProps) {
+  const t = useTranslations('dashboard');
+  const locale = useLocale().startsWith('es') ? 'es' : 'en';
+  const toast = useToastContext();
+  const [tab, setTab] = useState<LiveTab>(initialTab);
+  const [canvasId, setCanvasId] = useState<string | null>(initialCanvasId);
+  const [sessionId, setSessionId] = useState<string | null>(initialSessionId);
+  // The unified Live session the chat continues (from Sessions), and a question handed to it.
+  const [chatSessionId, setChatSessionId] = useState<string | null>(null);
+  const [chatPrompt, setChatPrompt] = useState<{ id: string; text: string } | null>(null);
+  const [chatOpen, setChatOpenState] = useState(false);
+  useEffect(() => {
+    if (readChatOpen()) setChatOpenState(true);
+  }, []);
+  const setChatOpen = useCallback((open: boolean) => {
+    setChatOpenState(open);
+    writeChatOpen(open);
+  }, []);
+  // The inbox opens from the header and from a "since your last visit" line that names an Action.
+  const [inboxOpen, setInboxOpen] = useState(false);
+  // F28: the header menu's entry, and a link dropped anywhere on the canvas.
+  const [remakeEntryOpen, setRemakeEntryOpen] = useState(false);
+  const [dropped, setDropped] = useState<RemakeSource | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  // The organic calendar's "Ver en la Bandeja" (and its toast) asks for the inbox by window event.
+  useEffect(() => {
+    const open = () => setInboxOpen(true);
+    window.addEventListener(LIVE_OPEN_INBOX_EVENT, open);
+    return () => window.removeEventListener(LIVE_OPEN_INBOX_EVENT, open);
+  }, []);
+  const canvases = useLiveCanvases(brandId);
+  // Mounted on every tab, so a refusal heard here reaches the server even off the Now tab.
+  useRefreshOnLiveRefusal(canvases.error);
+  const placeOp = useLiveOp(brandId).mutate;
+  useLiveRealtime(brandId);
+
+  useEffect(() => {
+    writeUrl({ tab, canvasId, sessionId });
+  }, [tab, canvasId, sessionId]);
+
+  const openSession = useCallback((ref: LiveSessionRef) => {
+    setTab('sessions');
+    setSessionId(ref.sessionId);
+  }, []);
+
+  const continueSession = useCallback(
+    (session: LiveSession) => {
+      setChatSessionId(session.id);
+      setChatOpen(true);
+    },
+    [setChatOpen],
+  );
+
+  const ask = useCallback((text: string) => {
+    setChatPrompt({ id: crypto.randomUUID(), text });
+  }, []);
+  const actions = useLiveActions({ brandId, canvasId, onAsk: ask });
+
+  /** Places a catalog type on the canvas being viewed (Now when none is open). */
+  const place = useCallback(
+    (type: string, params: LiveParams, reason?: string) =>
+      placeOp(
+        {
+          canvasId,
+          op: { op: 'place', module: { type, params, ...(reason ? { reason } : {}) } },
+        },
+        { onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }) },
+      ),
+    [canvasId, placeOp, t, toast],
+  );
+
+  const askSuggested = useCallback(
+    (question: LiveSuggestedQuestion) => {
+      if (question.module) {
+        place(question.module.type, question.module.params, question.because[locale]);
+      }
+      ask(question.question[locale]);
+    },
+    [ask, locale, place],
+  );
+
+  const openCanvas = useCallback((id: string | null) => {
+    setCanvasId(id);
+    setTab('now');
+  }, []);
+  const showNow = useCallback(() => setTab('now'), []);
+
+  const onCanvasDragOver = (event: DragEvent<HTMLElement>) => {
+    if (!event.dataTransfer.types.some((type) => type === 'text/uri-list' || type === 'text/plain'))
+      return;
+    event.preventDefault();
+    setDragOver(true);
+  };
+  const onCanvasDrop = (event: DragEvent<HTMLElement>) => {
+    setDragOver(false);
+    const link = linkFromDrop(event.dataTransfer);
+    if (!link) return;
+    event.preventDefault();
+    setDropped({ url: link });
+  };
+
+  const openCanvasRow = canvasId
+    ? (canvases.data?.find((canvas) => canvas.id === canvasId) ?? null)
+    : null;
+  const canvasName = openCanvasRow?.name ?? null;
+
+  return (
+    <LiveContextProvider
+      value={{
+        brandId,
+        canvasId,
+        // NowPanel re-provides the lock from the canvas it read; this covers what sits outside it.
+        canvasLocked: openCanvasRow?.locked ?? false,
+        onOpenSession: openSession,
+      }}
+    >
+      <ArchetypeActionsProvider value={actions}>
+        <LiveSelectionProvider locale={locale}>
+          <ExplainLevelProvider>
+            <section className={LIVE_STAGE_FRAME} data-testid="live-page">
+              <Tabs
+                value={tab}
+                onValueChange={(value) => setTab(value === 'sessions' ? 'sessions' : 'now')}
+                className="flex min-h-full flex-col gap-0 md:h-full"
+                data-testid="live-shell"
+              >
+                <LiveHeader
+                  brandId={brandId}
+                  brandName={brandName}
+                  canvasName={canvasName}
+                  userId={userId}
+                  initialNow={initialNow ?? null}
+                  inboxOpen={inboxOpen}
+                  onInboxOpenChange={setInboxOpen}
+                  onOpenCanvas={openCanvas}
+                  chatOpen={chatOpen}
+                  onChatOpenChange={setChatOpen}
+                  onRemake={() => setRemakeEntryOpen(true)}
+                />
+                <LeaveAgencyTabs onClientView={showNow} />
+                <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+                  <AgencyOnly>
+                    <aside
+                      className="hidden w-[196px] shrink-0 flex-col overflow-y-auto border-r border-border/70 bg-muted/30 px-2.5 py-3 lg:flex"
+                      data-testid="live-sidebar"
+                    >
+                      <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
+                    </aside>
+                  </AgencyOnly>
+                  <ChatDrawer open={chatOpen}>
+                    <AgencyOnly keepMounted>
+                      <LiveChat
+                        brandId={brandId}
+                        brandName={brandName}
+                        userId={userId}
+                        adAccountId={adAccountId}
+                        sessionId={chatSessionId}
+                        prompt={chatPrompt}
+                        onPromptConsumed={() => setChatPrompt(null)}
+                        open={chatOpen}
+                        onOpenChange={setChatOpen}
+                        emptyState={
+                          // The chat stays mounted (hidden) in the client view; the brief leaves.
+                          <AgencyOnly>
+                            <div
+                              className="flex flex-col gap-3 text-left"
+                              data-testid="live-now-brief"
+                            >
+                              <SinceLastVisit
+                                brandId={brandId}
+                                onOpen={(target) => {
+                                  if (target.kind === 'action') setInboxOpen(true);
+                                  else if (target.type) place(target.type, target.params);
+                                }}
+                              />
+                              <SuggestedQuestions brandId={brandId} onAsk={askSuggested} />
+                            </div>
+                          </AgencyOnly>
+                        }
+                      />
+                    </AgencyOnly>
+                  </ChatDrawer>
+                  {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for the remake gesture; the header menu's "Rehacer con un gesto" is its keyboard path */}
+                  <main
+                    className={cn(
+                      'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
+                      LIVE_CANVAS_DOTS,
+                      dragOver && 'ring-2 ring-primary ring-inset',
+                    )}
+                    aria-label={t('live_canvas_label')}
+                    data-testid="live-canvas"
+                    onDragOver={onCanvasDragOver}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={onCanvasDrop}
+                  >
+                    <AgencyOnly>
+                      <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                    </AgencyOnly>
+                    <TabsContent
+                      value="now"
+                      keepMounted={false}
+                      className="relative min-h-0 flex-1"
+                    >
+                      <NowPanel initialNow={canvasId ? null : initialNow} />
+                    </TabsContent>
+                    <AgencyOnly>
+                      <TabsContent
+                        value="sessions"
+                        className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
+                      >
+                        <SessionsPanel
+                          openSessionId={sessionId}
+                          onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                          onContinue={continueSession}
+                        />
+                      </TabsContent>
+                    </AgencyOnly>
+                  </main>
+                </div>
+              </Tabs>
+              <AgencyOnly>
+                <RemakeEntryDialog
+                  brandId={brandId}
+                  open={remakeEntryOpen}
+                  onOpenChange={setRemakeEntryOpen}
+                />
+                <RemakeDialog
+                  brandId={brandId}
+                  source={dropped}
+                  open={dropped !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setDropped(null);
+                  }}
+                />
+              </AgencyOnly>
+            </section>
+          </ExplainLevelProvider>
+        </LiveSelectionProvider>
+      </ArchetypeActionsProvider>
+    </LiveContextProvider>
+  );
+}

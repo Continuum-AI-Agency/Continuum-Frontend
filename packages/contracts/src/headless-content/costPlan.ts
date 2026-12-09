@@ -19,6 +19,10 @@ export const HEADLESS_MEDIA_PRICES = {
   'gemini-omni-flash': { unit: 'second', usd: 0.1 },
   'nano-banana-2@512px': { unit: 'image', usd: 0.045 },
   'nano-banana-2@4k': { unit: 'image', usd: 0.151 },
+  'nano-banana-3@1k': { unit: 'image', usd: 0.0336 },
+  'nano-banana-3@2k': { unit: 'image', usd: 0.0504 },
+  'nano-banana-3@4k': { unit: 'image', usd: 0.113 },
+  'nano-banana-3@8k': { unit: 'image', usd: 0.3402 },
   'lyria-3.5': { unit: 'call', usd: 0.08 },
 } as const satisfies Record<string, { unit: MediaCostUnit; usd: number }>;
 export type HeadlessMediaModel = keyof typeof HEADLESS_MEDIA_PRICES;

@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_REEL_VIDEO_BATCH_MAX,
+  matchPublishFormat,
   type OneShotPostResponse,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
@@ -1482,6 +1483,12 @@ function OrganicCalendarWorkspaceInner({
   }, [hasAttachTargets]);
 
   const attachCreative = useAttachCreative();
+  // One pick is shaped once for every target, so only a format they all share can steer it.
+  const attachTargetFormat = React.useMemo(() => {
+    const targets = drafts.filter((draft) => attachTargetDraftIds.includes(draft.id));
+    const formats = new Set(targets.map((draft) => matchPublishFormat(draft.format)));
+    return formats.size === 1 ? targets[0]?.format : undefined;
+  }, [attachTargetDraftIds, drafts]);
 
   const handlePickerAttach = React.useCallback(
     (publishingAssets: OrganicCalendarDraft['publishingAssets']) => {
@@ -1994,6 +2001,7 @@ function OrganicCalendarWorkspaceInner({
                 brandProfileId={brandProfileId}
                 draftId=""
                 attached={[]}
+                format={attachTargetFormat}
                 onAttach={handlePickerAttach}
               />
             </DialogContent>

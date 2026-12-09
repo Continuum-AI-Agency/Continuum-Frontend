@@ -318,7 +318,7 @@ export const updateShareLinkRequestSchema = z
     allowDownload: z.boolean().optional(),
     expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
     // Plaintext only on the way in: the route hashes it; null removes the passcode.
-    passcode: z.string().min(4).max(128).nullable().optional(),
+    passcode: z.string().min(8).max(128).nullable().optional(),
   })
   .strict();
 export type UpdateShareLinkRequest = z.infer<typeof updateShareLinkRequestSchema>;
@@ -461,6 +461,11 @@ export const libraryShareRequestSchema = z.discriminatedUnion('action', [
       assetId: uuid.optional(),
       versionId: uuid.optional(),
       all: z.boolean().optional(),
+      // A delivery master's role; MASTER_RENDITION_ROLE_PATTERN, spelled out (this file imports only zod).
+      master: z
+        .string()
+        .regex(/^master_[a-z0-9_]{1,40}$/)
+        .optional(),
     })
     .strict(),
   z

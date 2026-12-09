@@ -739,6 +739,25 @@ describe('Forge Studio seams', () => {
     ).toBe(false);
   });
 
+  it('a job names the workspace binding it ran on', () => {
+    const job = {
+      id: '00000000-0000-4000-8000-000000000011',
+      brandId: BRAND,
+      bindingId: '00000000-0000-4000-8000-000000000012',
+      templateKey: '133',
+      templateName: 'Hero',
+      contractHash: 'hash',
+      taskUid: null,
+      status: 'finished',
+      outputs: [],
+      delivery: [],
+      error: null,
+      createdAt: '2026-12-02T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    };
+    expect(apiRenderJobSchema.parse(job).bindingId).toBe(job.bindingId);
+  });
+
   it('the jobs list filters by template', () => {
     expect(apiRenderJobListQuerySchema.parse({ brandId: BRAND, templateKey: '133' })).toEqual({
       brandId: BRAND,

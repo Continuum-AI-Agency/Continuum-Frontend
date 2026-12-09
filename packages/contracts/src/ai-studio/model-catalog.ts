@@ -16,6 +16,13 @@ export type ModelCatalogEntry = {
 export const MODEL_CATALOG: readonly ModelCatalogEntry[] = [
   // Image generation models
   {
+    id: 'gemini-nano-banana-3',
+    label: 'Nano Banana 3',
+    provider: 'google',
+    medium: 'image',
+    status: 'available',
+  },
+  {
     id: 'nano-banana',
     label: 'Nano Banana (Gemini 2.5 Flash Image)',
     provider: 'google',
@@ -24,7 +31,7 @@ export const MODEL_CATALOG: readonly ModelCatalogEntry[] = [
   },
   {
     id: 'gemini-3-pro-image',
-    label: 'Nano Banana Pro (Gemini 3 Pro Image)',
+    label: 'Nano Banana Pro (Gemini 3 Pro Image, legacy)',
     provider: 'google',
     medium: 'image',
     status: 'available',
@@ -119,6 +126,7 @@ export const MODEL_CATALOG: readonly ModelCatalogEntry[] = [
 
 // Subset exposed in the chat generation panel (excludes kling-omni which is canvas-only).
 export const CHAT_PANEL_MODEL_IDS = [
+  'gemini-nano-banana-3',
   'nano-banana',
   'gemini-3-pro-image',
   'veo-3-1',

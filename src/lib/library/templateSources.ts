@@ -1,5 +1,6 @@
 'use client';
 
+import { parseResponse } from '@/lib/api/parseResponse';
 import type {
   RenderWorkspace,
   TemplateFontPushResponse,
@@ -125,14 +126,14 @@ export async function repairTemplateText(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/repair-text`,
     { method: 'POST', body: JSON.stringify(request) },
   );
-  return templateTextMoveResponseSchema.parse(await unwrap(response, 'Text layout repair'));
+  return parseResponse(templateTextMoveResponseSchema, await unwrap(response, 'Text layout repair'));
 }
 
 export async function editableTemplateFonts(brandId: string): Promise<FontInventoryRow[]> {
   const response = await authorizedFetch(
     `/api/ai-studio/fonts?brandId=${encodeURIComponent(brandId)}`,
   );
-  const inventory = fontInventoryResponseSchema.parse(await unwrap(response, 'Available fonts'));
+  const inventory = parseResponse(fontInventoryResponseSchema, await unwrap(response, 'Available fonts'));
   return inventory.fonts.filter(
     (font) =>
       (font.brandId === brandId || font.brandId === null) &&
@@ -180,7 +181,7 @@ export async function* streamTemplateSources(
       limit: String(pageSize),
       ...(cursor ? { cursor } : {}),
     });
-    const page = templateSourceListResponseSchema.parse(
+    const page = parseResponse(templateSourceListResponseSchema,
       await unwrap(await authorizedFetch(`/api/ai-studio/templates?${params}`), 'Template list'),
     );
     yield page.items;
@@ -203,7 +204,7 @@ export async function fetchTemplateForgeBundle(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/bundle?brandId=${encodeURIComponent(brandId)}`,
   );
   const body = await unwrap<{ bundle: unknown }>(response, 'Template bundle');
-  return body.bundle == null ? null : templateForgeBundleSchema.parse(body.bundle);
+  return body.bundle == null ? null : parseResponse(templateForgeBundleSchema, body.bundle);
 }
 
 export async function advanceTemplateForgeBundle(
@@ -221,7 +222,7 @@ export async function advanceTemplateForgeBundle(
     body: JSON.stringify({ brandId, confirmation: options.confirmation }),
   });
   const body = await unwrap<{ bundle: unknown }>(response, 'Template bundle action');
-  return templateForgeBundleSchema.parse(body.bundle);
+  return parseResponse(templateForgeBundleSchema, body.bundle);
 }
 
 /** Rename a template: writes its Library asset's title, which becomes `displayName` everywhere. */
@@ -238,7 +239,7 @@ export async function renameTemplateSource(
       body: JSON.stringify(body),
     },
   );
-  return templateSourceSchema.parse(await unwrap(response, 'Template rename'));
+  return parseResponse(templateSourceSchema, await unwrap(response, 'Template rename'));
 }
 
 export async function previewTemplateRebind(input: {
@@ -251,7 +252,7 @@ export async function previewTemplateRebind(input: {
     `/api/ai-studio/templates/${encodeURIComponent(input.assetId)}/rebind/preview`,
     { method: 'POST', body: JSON.stringify(input) },
   );
-  return templateRebindPreviewSchema.parse(await unwrap(response, 'Source revision preview'));
+  return parseResponse(templateRebindPreviewSchema, await unwrap(response, 'Source revision preview'));
 }
 
 export async function confirmTemplateRebind(input: {
@@ -266,7 +267,7 @@ export async function confirmTemplateRebind(input: {
     `/api/ai-studio/templates/${encodeURIComponent(input.assetId)}/rebind/confirm`,
     { method: 'POST', body: JSON.stringify(input) },
   );
-  return templateRebindPreviewSchema.parse(await unwrap(response, 'Source revision update'));
+  return parseResponse(templateRebindPreviewSchema, await unwrap(response, 'Source revision update'));
 }
 
 export async function fetchTemplateFonts(
@@ -276,7 +277,7 @@ export async function fetchTemplateFonts(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts?brandId=${encodeURIComponent(brandId)}`,
   );
-  return templateFontReadinessSchema.parse(await unwrap(response, 'Template font check'));
+  return parseResponse(templateFontReadinessSchema, await unwrap(response, 'Template font check'));
 }
 
 export async function fetchTemplateFontCandidates(
@@ -286,7 +287,7 @@ export async function fetchTemplateFontCandidates(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/candidates?brandId=${encodeURIComponent(brandId)}`,
   );
-  return templateFontCandidatesResponseSchema.parse(
+  return parseResponse(templateFontCandidatesResponseSchema,
     await unwrap(response, 'Template font candidates'),
   );
 }
@@ -302,7 +303,7 @@ export async function setTemplateFontAlias(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/alias?brandId=${encodeURIComponent(brandId)}`,
     { method: 'POST', body: JSON.stringify(body) },
   );
-  return templateFontReadinessSchema.parse(await unwrap(response, 'Template font substitution'));
+  return parseResponse(templateFontReadinessSchema, await unwrap(response, 'Template font substitution'));
 }
 
 export async function pushTemplateFonts(
@@ -316,7 +317,7 @@ export async function pushTemplateFonts(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/push?brandId=${encodeURIComponent(brandId)}`,
     { method: 'POST', body: JSON.stringify(body) },
   );
-  return templateFontPushResponseSchema.parse(await unwrap(response, 'Template font install'));
+  return parseResponse(templateFontPushResponseSchema, await unwrap(response, 'Template font install'));
 }
 
 /** The workspaces this brand may build in. More than one is a supported, live shape. */
@@ -341,7 +342,7 @@ export async function discoverWorkspaceTemplates(
   const params = new URLSearchParams({ brandId });
   if (workspaceId) params.set('workspaceId', workspaceId);
   const response = await authorizedFetch(`/api/ai-studio/templates/discover?${params}`);
-  return workspaceTemplateDiscoveryResponseSchema.parse(
+  return parseResponse(workspaceTemplateDiscoveryResponseSchema,
     await unwrap<unknown>(response, 'Workspace templates'),
   );
 }
@@ -390,7 +391,7 @@ export async function importDesignTemplate(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/import-design`,
     { method: 'POST', body: JSON.stringify(body) },
   );
-  return designImportResponseSchema.parse(await unwrap(response, 'Design import'));
+  return parseResponse(designImportResponseSchema, await unwrap(response, 'Design import'));
 }
 
 export async function uploadBrandFont(input: {
@@ -464,7 +465,7 @@ export async function healTemplateFonts(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/heal?brandId=${encodeURIComponent(brandId)}`,
     { method: 'POST' },
   );
-  return templateFontHealResultSchema.parse(await unwrap(response, 'Font repair'));
+  return parseResponse(templateFontHealResultSchema, await unwrap(response, 'Font repair'));
 }
 
 /** What happened to this template on its way in, newest first. */
@@ -475,7 +476,7 @@ export async function fetchTemplateEvents(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/events?brandId=${encodeURIComponent(brandId)}`,
   );
-  return templateSourceEventsResponseSchema.parse(await unwrap(response, 'Template activity'))
+  return parseResponse(templateSourceEventsResponseSchema, await unwrap(response, 'Template activity'))
     .events;
 }
 
@@ -573,7 +574,7 @@ export async function fetchTemplateColourFields(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${assetId}/colour-fields?brandId=${encodeURIComponent(brandId)}&templateKey=${encodeURIComponent(templateKey)}`,
   );
-  return templateColourFieldsSchema.parse(await unwrap(response, 'Colour fields'));
+  return parseResponse(templateColourFieldsSchema, await unwrap(response, 'Colour fields'));
 }
 
 /** Replaces the set: the keys sent are the template's marked colours afterwards. */
@@ -586,7 +587,7 @@ export async function saveTemplateColourFields(
     method: 'PUT',
     body: JSON.stringify({ brandId, ...fields }),
   });
-  return templateColourFieldsSchema.parse(await unwrap(response, 'Saving colour fields'));
+  return parseResponse(templateColourFieldsSchema, await unwrap(response, 'Saving colour fields'));
 }
 
 /** Every layer a design-import template's source file stacks, and the arrangements saved on it. */
@@ -605,7 +606,7 @@ export async function fetchDesignLayers(
       .catch(() => ({}))) as { error?: string };
     if (body.error === 'not_a_design_import') return null;
   }
-  return designLayersResponseSchema.parse(await unwrap(response, 'Layers'));
+  return parseResponse(designLayersResponseSchema, await unwrap(response, 'Layers'));
 }
 
 /**
@@ -625,7 +626,7 @@ export async function saveDesignArrangements(
     `/api/ai-studio/templates/${assetId}/design-arrangements`,
     { method: 'PUT', body: JSON.stringify({ brandId, ...save }) },
   );
-  return designArrangementsResponseSchema.parse(await unwrap(response, 'Saving arrangements'));
+  return parseResponse(designArrangementsResponseSchema, await unwrap(response, 'Saving arrangements'));
 }
 
 /** The mirrored run row. The LIVE channel is Realtime; this is the mount backfill beside it. */
@@ -670,7 +671,7 @@ export async function fetchTemplateMappingReview(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${assetId}/mapping-review?brandId=${encodeURIComponent(brandId)}`,
   );
-  return templateMappingReviewSchema.parse(await unwrap<unknown>(response, 'Template mapping'));
+  return parseResponse(templateMappingReviewSchema, await unwrap<unknown>(response, 'Template mapping'));
 }
 
 export type ForgeLadderAction = 'decisions' | 'draft' | 'smoke' | 'promote' | 'resume';
@@ -700,7 +701,7 @@ export async function fetchTemplateVariants(
 ): Promise<TemplateVariant[]> {
   const params = new URLSearchParams({ brandId, ...(assetId ? { assetId } : {}) });
   const response = await authorizedFetch(`/api/ai-studio/template-variants?${params}`);
-  return templateVariantsResponseSchema.parse(await unwrap(response, 'Template variants')).items;
+  return parseResponse(templateVariantsResponseSchema, await unwrap(response, 'Template variants')).items;
 }
 
 export async function fetchTemplateAuthoringUserId(): Promise<string> {
@@ -719,7 +720,7 @@ export async function fetchTemplateAuthoringDocument(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-document?${query}`,
   );
   const result = (await unwrap(response, 'Authoring source')) as { document: unknown };
-  return templateAuthoringDocumentSchema.parse(result.document);
+  return parseResponse(templateAuthoringDocumentSchema, result.document);
 }
 
 export async function fetchTemplateAuthoringWorkspacePreview(
@@ -736,7 +737,7 @@ export async function fetchTemplateAuthoringWorkspacePreview(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-workspace-preview?${query}`,
   );
-  return templateAuthoringWorkspacePreviewResponseSchema.parse(
+  return parseResponse(templateAuthoringWorkspacePreviewResponseSchema,
     await unwrap(response, 'Private workspace preview'),
   );
 }
@@ -787,7 +788,7 @@ export async function fetchTemplateAuthoringDraft(
   const result = (await unwrap(response, 'Private draft')) as {
     draft: TemplateAuthoringDraft | null;
   };
-  return result.draft === null ? null : templateAuthoringDraftSchema.parse(result.draft);
+  return result.draft === null ? null : parseResponse(templateAuthoringDraftSchema, result.draft);
 }
 
 export async function putTemplateAuthoringDraft(
@@ -811,7 +812,7 @@ export async function putTemplateAuthoringDraft(
     );
   }
   const result = (await response.json()) as { draft: TemplateAuthoringDraft };
-  return templateAuthoringDraftSchema.parse(result.draft);
+  return parseResponse(templateAuthoringDraftSchema, result.draft);
 }
 
 export async function compileTemplateAuthoring(
@@ -824,7 +825,7 @@ export async function compileTemplateAuthoring(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const result = (await unwrap(response, 'Prepare private package')) as { artifact: unknown };
-  return templateAuthoringArtifactSchema.parse(result.artifact);
+  return parseResponse(templateAuthoringArtifactSchema, result.artifact);
 }
 
 export async function fetchTemplateAuthoringArtifact(
@@ -837,7 +838,7 @@ export async function fetchTemplateAuthoringArtifact(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-artifacts/${encodeURIComponent(artifactId)}?${query}`,
   );
   const result = (await unwrap(response, 'Private package')) as { artifact: unknown };
-  return templateAuthoringArtifactSchema.parse(result.artifact);
+  return parseResponse(templateAuthoringArtifactSchema, result.artifact);
 }
 
 export async function fetchTemplateAuthoringArtifactPackage(
@@ -865,7 +866,7 @@ export async function prepareTemplateAuthoringArtifact(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const result = (await unwrap(response, 'Prepare private package')) as { preparation: unknown };
-  return templateAuthoringPreparationSchema.parse(result.preparation);
+  return parseResponse(templateAuthoringPreparationSchema, result.preparation);
 }
 
 export async function fetchTemplateAuthoringPreparation(
@@ -878,7 +879,7 @@ export async function fetchTemplateAuthoringPreparation(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-artifacts/${encodeURIComponent(artifactId)}/preparation?${query}`,
   );
   const result = (await unwrap(response, 'Private package preparation')) as { preparation: unknown };
-  return templateAuthoringPreparationSchema.parse(result.preparation);
+  return parseResponse(templateAuthoringPreparationSchema, result.preparation);
 }
 
 export async function requestTemplateAuthoringNativeRender(
@@ -894,7 +895,7 @@ export async function requestTemplateAuthoringNativeRender(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const result = (await unwrap(response, 'Native sample render')) as { render: unknown };
-  return templateAuthoringNativeRenderSchema.parse(result.render);
+  return parseResponse(templateAuthoringNativeRenderSchema, result.render);
 }
 
 export async function fetchTemplateAuthoringNativeRender(
@@ -908,7 +909,7 @@ export async function fetchTemplateAuthoringNativeRender(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-artifacts/${encodeURIComponent(artifactId)}/native-renders/${encodeURIComponent(renderId)}?${query}`,
   );
   const result = (await unwrap(response, 'Native sample render')) as { render: unknown };
-  return templateAuthoringNativeRenderSchema.parse(result.render);
+  return parseResponse(templateAuthoringNativeRenderSchema, result.render);
 }
 
 export async function fetchTemplateAuthoringNativeRenderFrame(
@@ -949,7 +950,7 @@ export async function reviewTemplateAuthoringArtifact(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const result = (await unwrap(response, 'Review private package')) as { artifact: unknown };
-  return templateAuthoringArtifactSchema.parse(result.artifact);
+  return parseResponse(templateAuthoringArtifactSchema, result.artifact);
 }
 
 export async function commitTemplateAuthoringArtifact(
@@ -965,7 +966,7 @@ export async function commitTemplateAuthoringArtifact(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const result = (await unwrap(response, 'Save verified package')) as { artifact: unknown };
-  return templateAuthoringArtifactSchema.parse(result.artifact);
+  return parseResponse(templateAuthoringArtifactSchema, result.artifact);
 }
 
 export async function saveTemplateLayerVariant(
@@ -976,7 +977,7 @@ export async function saveTemplateLayerVariant(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/variants`,
     { method: 'POST', body: JSON.stringify(createTemplateVariantRequestSchema.parse(request)) },
   );
-  return templateVariantSchema.parse(await unwrap(response, 'Create variant'));
+  return parseResponse(templateVariantSchema, await unwrap(response, 'Create variant'));
 }
 
 export async function createTemplateVariant(
@@ -1002,7 +1003,7 @@ export async function fetchTemplateRevisionVariants(
   const path = assetId
     ? `/api/ai-studio/templates/${encodeURIComponent(assetId)}/revision-variants?${query}`
     : `/api/ai-studio/templates/revision-variants?${query}`;
-  return templateRevisionVariantsResponseSchema.parse(
+  return parseResponse(templateRevisionVariantsResponseSchema,
     await unwrap(await authorizedFetch(path), 'Template revision variants'),
   ).items;
 }
@@ -1011,7 +1012,7 @@ export async function previewTemplateRevision(
   assetId: string,
   request: TemplateRevisionPreviewRequest,
 ) {
-  return templateLayerPreviewResponseSchema.parse(
+  return parseResponse(templateLayerPreviewResponseSchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/revisions/preview`,
@@ -1023,7 +1024,7 @@ export async function previewTemplateRevision(
 }
 
 export async function previewTemplateLayers(assetId: string, request: TemplateLayerPreviewRequest) {
-  return templateLayerPreviewResponseSchema.parse(
+  return parseResponse(templateLayerPreviewResponseSchema,
     await unwrap(
       await authorizedFetch(`/api/ai-studio/templates/${encodeURIComponent(assetId)}/layer-preview`, {
         method: 'POST',
@@ -1035,7 +1036,7 @@ export async function previewTemplateLayers(assetId: string, request: TemplateLa
 }
 
 export async function saveTemplateRevision(assetId: string, request: SaveTemplateRevisionRequest) {
-  return templateRevisionSchema.parse(
+  return parseResponse(templateRevisionSchema,
     await unwrap(
       await authorizedFetch(`/api/ai-studio/templates/${encodeURIComponent(assetId)}/revisions`, {
         method: 'POST',
@@ -1056,7 +1057,7 @@ export async function fetchTemplateLayerInventory(
   versionId: string,
 ) {
   const query = new URLSearchParams({ brandId, versionId });
-  return templateLayerInventorySchema.parse(
+  return parseResponse(templateLayerInventorySchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/layers?${query}`,
@@ -1078,7 +1079,7 @@ export async function fetchTemplateLayerScene(
     versionId,
     ...(compId ? { compId: String(compId) } : {}),
   });
-  return templateLayerSceneSchema.parse(
+  return parseResponse(templateLayerSceneSchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/layer-scene?${query}`,
@@ -1139,7 +1140,7 @@ export async function fetchTemplateVariantDefaults(brandId: string) {
   );
   // A Backend that predates defaults has no such route: every family opens on its Original.
   if (response.status === 404) return [];
-  return templateVariantDefaultsResponseSchema.parse(
+  return parseResponse(templateVariantDefaultsResponseSchema,
     await unwrap(response, 'Template variant defaults'),
   ).items;
 }

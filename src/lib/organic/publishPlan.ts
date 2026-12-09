@@ -9,10 +9,12 @@
 // fragment the field route writes — so an unsaved edit previews exactly as it will be stored.
 
 import {
+  matchPublishFormat,
   type PlannerDraftFieldPatch,
   type PublishPlanDraft,
   plannerFieldPatchToContentJson,
   publishPlanDraftFromRow,
+  withPlacement,
 } from '@continuum/contracts';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 
@@ -45,6 +47,25 @@ function editableKeys(draft: OrganicCalendarDraft): EditableKeys {
 
 export function publishPlanSource(row: DraftRow, draft: OrganicCalendarDraft): PublishPlanSource {
   return { row, read: editableKeys(draft) };
+}
+
+/** The row with every format key restated to `format` (`withPlacement`); unchanged when unreadable. */
+function placedRow(row: DraftRow, format: string): DraftRow {
+  const publishFormat = matchPublishFormat(format);
+  return publishFormat ? { ...row, ...withPlacement(row, publishFormat) } : row;
+}
+
+/**
+ * The store patch for a format the user picked. The row it was read from is restated too, so a
+ * Story-or-Post conflict clears in the preview even when the pick is the format already shown,
+ * which is no edit to compare against.
+ */
+export function withPickedFormat(
+  draft: OrganicCalendarDraft,
+  format: string,
+): Pick<OrganicCalendarDraft, 'format' | 'planSource'> {
+  const source = draft.planSource;
+  return { format, planSource: source && { ...source, row: placedRow(source.row, format) } };
 }
 
 /** The field patch for everything changed since the row was read; all of it for a new draft. */
@@ -122,11 +143,11 @@ export function publishPlanDraftFromCalendarDraft(draft: OrganicCalendarDraft): 
     slot_data: null,
   };
   const edits = unsavedEdits(draft, source?.read ?? null);
-  const planned = publishPlanDraftFromRow({
-    ...row,
-    content_json: mergeFragment(row.content_json, plannerFieldPatchToContentJson(edits)),
+  // A format edit restates every stored key, as the write does: prepending it to the stored
+  // candidates would read as a conflict with the format it replaces.
+  const placed = edits.format ? placedRow(row, edits.format) : row;
+  return publishPlanDraftFromRow({
+    ...placed,
+    content_json: mergeFragment(placed.content_json, plannerFieldPatchToContentJson(edits)),
   });
-  // A format edit outranks every stored candidate: the field route rewrites the snapshot's
-  // format with it, and the snapshot is the first candidate the contract reads.
-  return edits.format ? { ...planned, formats: [edits.format, ...planned.formats] } : planned;
 }

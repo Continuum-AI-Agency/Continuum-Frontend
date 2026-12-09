@@ -1574,5 +1574,12 @@
   "publishFailureActionReconnectFacebook": "Reconectar con Facebook",
   "publishFailureActionReconnect": "Reconectar",
   "publishFailureActionIntegrations": "Abrir Integraciones",
-  "publishFailureActionSupport": "Contactar a soporte"
+  "publishFailureActionSupport": "Contactar a soporte",
+  "promotionalContent": "Contenido promocional",
+  "promotionalAutoOn": "Activado automáticamente: el texto tiene un precio o un número de teléfono. TikTok muestra esta publicación como contenido promocional de tu marca.",
+  "promotionalAutoOff": "Actívalo cuando esta publicación promocione tus propios productos o servicios. Continuum lo activa automáticamente cuando el texto tiene un precio o un número de teléfono.",
+  "promotionalChosenOn": "Lo activaste tú. TikTok muestra esta publicación como contenido promocional de tu marca.",
+  "promotionalChosenOff": "Lo desactivaste tú, así que TikTok no muestra esta publicación como contenido promocional.",
+  "promotionalUseAutomatic": "Decidir según el texto",
+  "promotionalCaptionWarning": "TikTok penaliza las llamadas a la acción explícitas, los precios y los números de teléfono en los textos y los videos. Deja los datos de contacto en tu perfil."
 }

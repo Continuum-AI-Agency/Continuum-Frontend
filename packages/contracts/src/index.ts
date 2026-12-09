@@ -42,6 +42,7 @@ export * from './hyperframes-aep/scene';
 export * from './insights/index';
 export * from './invites/index';
 export * from './laya/index';
+export * from './live/index';
 export * from './mcp/index';
 export * from './media/index';
 export * from './media/template-authoring-artboard';

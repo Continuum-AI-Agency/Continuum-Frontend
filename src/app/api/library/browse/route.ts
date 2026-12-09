@@ -5,6 +5,7 @@ import { parseFieldFiltersParam } from '@/lib/library/customFields';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
 import { fetchLibraryBrowsePage } from '@/lib/media/browse.server';
 import { libraryBrowseExtrasFromParams, parseTagsParam } from '@/lib/media/filters';
+import { requiredUpstream, upstreamStatus } from '@/lib/observability/upstream';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 function optionalBoolean(value: string | null): boolean | null | undefined {
@@ -67,9 +68,17 @@ export async function GET(request: Request) {
   try {
     // Custom review states, custom-field filters (a smart collection's saved ones too) and
     // every range are predicates in the one browse RPC.
-    return NextResponse.json(await fetchLibraryBrowsePage(supabase, parsed.data));
+    return NextResponse.json(
+      await requiredUpstream('library_browse', fetchLibraryBrowsePage(supabase, parsed.data), {
+        route: '/api/library/browse',
+        brandId: parsed.data.brandId,
+      }),
+    );
   } catch (error) {
-    console.error('[library/browse] query failed', error);
-    return NextResponse.json({ error: 'Query failed' }, { status: 500 });
+    // The Postgres/PostgREST code (57014 is a statement timeout) is what tells one 500 from another.
+    return NextResponse.json(
+      { error: 'Query failed', upstreamStatus: upstreamStatus(error) },
+      { status: 500 },
+    );
   }
 }

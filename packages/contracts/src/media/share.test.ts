@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
+import { publicShareFailureReasonSchema } from './public-share-errors';
 import {
+  createShareLinkRequestSchema,
   DEFAULT_SHARE_WATERMARK_TEMPLATE,
+  externalReviewerSessionRequestSchema,
   isShareFeaturableFieldType,
   libraryShareRequestSchema,
   renderShareWatermarkText,
@@ -17,6 +20,26 @@ import {
   summarizeShareActivity,
   updateShareLinkRequestSchema,
 } from './share';
+
+describe('share passcodes', () => {
+  const link = { brandId: 'b', scope: 'asset', assetId: 'a' } as const;
+  it('sets new passcodes of 8 or more, and still unlocks older 4-character ones', () => {
+    expect(createShareLinkRequestSchema.safeParse({ ...link, passcode: '1234567' }).success).toBe(
+      false,
+    );
+    expect(createShareLinkRequestSchema.safeParse({ ...link, passcode: '12345678' }).success).toBe(
+      true,
+    );
+    expect(updateShareLinkRequestSchema.safeParse({ passcode: '1234567' }).success).toBe(false);
+    const token = 'x'.repeat(32);
+    expect(
+      externalReviewerSessionRequestSchema.safeParse({ token, passcode: '1234' }).success,
+    ).toBe(true);
+  });
+  it('names a locked passcode as its own reason', () => {
+    expect(publicShareFailureReasonSchema.safeParse('share_passcode_locked').success).toBe(true);
+  });
+});
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -267,5 +290,22 @@ describe('library-share edge requests', () => {
     });
     expect(link.policy.hasPasscode).toBe(true);
     expect(link.layout).toBe('grid');
+  });
+});
+
+describe('share masters', () => {
+  const token = 'x'.repeat(32);
+  const asset = '11111111-1111-4111-8111-111111111111';
+  it('asks for a master by its rendition role only', () => {
+    const ask = (master: string) =>
+      libraryShareRequestSchema.safeParse({
+        action: 'prepare_download',
+        token,
+        assetId: asset,
+        master,
+      }).success;
+    expect(ask('master_tiktok_9x16')).toBe(true);
+    expect(ask('master_Bad-Role')).toBe(false);
+    expect(ask('proxy_1080')).toBe(false);
   });
 });

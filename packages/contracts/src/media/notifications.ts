@@ -17,6 +17,9 @@ export const notificationKindSchema = z.enum([
   // A webinar pre-payment (a Payment Link paid before the account existed) was applied to the
   // brand its payer just created. Not asset-scoped: the payload carries brandName, payerEmail.
   'prepayment_claimed',
+  // A Watchman paid rule fired (Continuum Live). Not asset-scoped: the payload carries ruleId,
+  // alertId, metric, observed, threshold, entityName, message and href (the Live canvas).
+  'watchman_alert',
 ]);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 

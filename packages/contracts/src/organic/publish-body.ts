@@ -45,6 +45,12 @@ export const publishOptionsSchema = z
       ])
       .optional(),
     aiGenerated: z.boolean().optional(),
+    /**
+     * TikTok's commercial-content disclosure ("Your brand", shown as "Promotional content").
+     * Unset means automatic: on when the caption carries a price or a phone number
+     * (`captionLooksPromotional`). An explicit true or false is the user's choice and wins.
+     */
+    promotional: z.boolean().optional(),
     /** Instagram reels: false keeps the reel off the main profile grid and feed. Defaults to true. */
     shareToFeed: z.boolean().optional(),
     /**
@@ -291,23 +297,27 @@ export type PublishRequestBody =
  * when it named nothing.
  */
 export function matchPublishFormat(format?: string | null): PublishFormat | null {
-  const value = (format ?? '').trim().toLowerCase();
+  const value = normalizeFormatSpelling(format);
   if (!value) return null;
+  // Story first: "story video" is a video story, never a reel.
+  if (/stor(y|ies)|historia/.test(value)) return 'STORY';
   if (value.includes('video') || value.includes('reel') || value.includes('hyperframe')) {
     return 'REEL';
   }
-  if (value.includes('carousel')) return 'CAROUSEL';
-  // Before the post group: "story post" is a story. "stories" does not contain "story".
-  if (value.includes('story') || value.includes('stories')) return 'STORY';
-  if (
-    value.includes('post') ||
-    value.includes('image') ||
-    value.includes('photo') ||
-    value.includes('static')
-  ) {
+  if (/carousel|carrusel|carrossel/.test(value)) return 'CAROUSEL';
+  if (/post|image|photo|static|feed|imagen|imagem|foto|publicacion|publicacao/.test(value)) {
     return 'POST';
   }
   return null;
+}
+
+/** Lower case with the accents gone, so "Historia", "historía" and "HISTORIAS" read alike. */
+export function normalizeFormatSpelling(format?: string | null): string {
+  return (format ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
 }
 
 /**

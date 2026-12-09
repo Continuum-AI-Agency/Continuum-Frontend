@@ -1,0 +1,547 @@
+{
+  "recordedAt": "2026-12-02T22:53:39.351Z",
+  "brandId": "00000000-0000-4000-8000-200000000002",
+  "questions": {
+    "questions": [
+      {
+        "key": "sales_close_channel",
+        "question": {
+          "es": "Cuando alguien te escribe por mensaje, ¿dónde se cierra la venta?",
+          "en": "When someone messages you from an ad, where does the sale close?"
+        },
+        "options": [
+          {
+            "es": "En el mismo chat",
+            "en": "In the same chat"
+          },
+          {
+            "es": "En la sucursal o tienda física",
+            "en": "At the branch or physical store"
+          },
+          {
+            "es": "En el sitio web",
+            "en": "On the website"
+          },
+          {
+            "es": "Por teléfono",
+            "en": "By phone"
+          }
+        ],
+        "why": "Una conversación no es una venta: necesito saber dónde termina para medir el costo real por cliente.",
+        "foundWhileReading": "23 anuncios (23 activos) llevan a WhatsApp, en 5 conjuntos como “Ad set 17”, “Ad set 20” y 3 más; en 30 días iniciaron 1,192 conversaciones.",
+        "factTemplate": "Las ventas que empiezan por mensaje se cierran: {answer}."
+      },
+      {
+        "key": "sales_record_source",
+        "question": {
+          "es": "¿Dónde registran las ventas?",
+          "en": "Where are sales recorded?"
+        },
+        "options": [
+          {
+            "es": "En un CRM",
+            "en": "In a CRM"
+          },
+          {
+            "es": "En una hoja de cálculo",
+            "en": "In a spreadsheet"
+          },
+          {
+            "es": "En el punto de venta",
+            "en": "In the point-of-sale system"
+          },
+          {
+            "es": "En la tienda en línea",
+            "en": "In the online store"
+          },
+          {
+            "es": "No las registramos",
+            "en": "We don't record them"
+          }
+        ],
+        "why": "El Optimizador decide con lo que reporta la plataforma; con tus ventas reales decidiría con dinero real.",
+        "foundWhileReading": "El Optimizador tiene 1 portafolio(s) (“Portfolio B”) y ninguno tiene una fuente de ventas conectada: solo ve lo que reporta la plataforma.",
+        "factTemplate": "Las ventas se registran: {answer}."
+      },
+      {
+        "key": "monthly_budget",
+        "question": {
+          "es": "¿Cuál es tu presupuesto mensual de anuncios?",
+          "en": "What is your monthly ad budget?"
+        },
+        "options": [
+          {
+            "es": "Mantener el ritmo actual (~2,795 al día)",
+            "en": "Keep the current pace (~2,795 a day)"
+          }
+        ],
+        "why": "Sin un presupuesto guardado no puedo avisarte si vas por encima o por debajo del ritmo.",
+        "foundWhileReading": "No hay un presupuesto mensual guardado: ninguna meta de gasto en Live/Home, y los 1 portafolios del Optimizador solo usan el gasto observado (2,795 al día en total).",
+        "factTemplate": "Presupuesto mensual de anuncios: {answer}."
+      },
+      {
+        "key": "upcoming_promo",
+        "question": {
+          "es": "¿Tienes alguna promoción en los próximos 60 días?",
+          "en": "Do you have a promotion in the next 60 days?"
+        },
+        "options": [
+          {
+            "es": "Sí, ya está definida",
+            "en": "Yes, it is defined"
+          },
+          {
+            "es": "Estamos por definirla",
+            "en": "We are about to define it"
+          },
+          {
+            "es": "No tenemos",
+            "en": "We don't have one"
+          }
+        ],
+        "why": "Con fechas de promoción puedo preparar contenido y campañas a tiempo, no el día anterior.",
+        "foundWhileReading": "Leí 4 documentos de tu conocimiento de marca (“Brand A · Guía de plantillas y producción creativa (24 nov 2026)”, “Brand A · Línea gráfica 2026 (oficial del cliente)” y 2 más) y ninguno menciona una promoción con fecha posterior a hoy. Tus anuncios recientes sí usan ofertas, como “Ad set 21” y 14 más.",
+        "factTemplate": "Próxima promoción: {answer}."
+      },
+      {
+        "key": "readiness_success_metrics",
+        "question": {
+          "es": "¿Qué resultado de tus clientes puedes poner en números?",
+          "en": "What result of your customers can you put a number on?"
+        },
+        "options": [
+          {
+            "es": "Número de clientes o miembros",
+            "en": "Number of customers or members"
+          },
+          {
+            "es": "Años en el mercado",
+            "en": "Years in business"
+          },
+          {
+            "es": "Resultados de clientes (tiempo, dinero, salud)",
+            "en": "Customer results (time, money, health)"
+          },
+          {
+            "es": "Calificaciones o reseñas",
+            "en": "Ratings or reviews"
+          }
+        ],
+        "why": "Una cifra real es la prueba más fuerte en un anuncio; hoy no tengo ninguna que pueda usar.",
+        "foundWhileReading": "El análisis de tu marca le da 50/100 a “Resultados medibles”. The current setup lacks quantifiable metrics or clear indicators of customer success beyond basic class attendance and facility usage.",
+        "factTemplate": "Prueba de resultados: {answer}"
+      }
+    ],
+    "meter": {
+      "score": 71,
+      "criteria": [
+        {
+          "key": "sales_close_channel",
+          "label": "Dónde se cierra la venta",
+          "met": false,
+          "fix": "sales_close_channel"
+        },
+        {
+          "key": "sales_record_source",
+          "label": "Fuente de ventas",
+          "met": false,
+          "fix": "sales_record_source"
+        },
+        {
+          "key": "monthly_budget",
+          "label": "Presupuesto mensual",
+          "met": false,
+          "fix": "monthly_budget"
+        },
+        {
+          "key": "upcoming_promo",
+          "label": "Próximas promociones",
+          "met": false,
+          "fix": "upcoming_promo"
+        },
+        {
+          "key": "readiness_item_onboarding",
+          "label": "Onboarding terminado",
+          "met": false,
+          "fix": "/settings?section=brand-intelligence"
+        },
+        {
+          "key": "voice_profile",
+          "label": "Voz de marca",
+          "met": true
+        },
+        {
+          "key": "content_language",
+          "label": "Idioma de publicación",
+          "met": true
+        },
+        {
+          "key": "readiness_item_brand_report",
+          "label": "Reporte de marca",
+          "met": true
+        },
+        {
+          "key": "readiness_item_strategic_analysis",
+          "label": "Análisis estratégico",
+          "met": true
+        },
+        {
+          "key": "readiness_item_logo",
+          "label": "Logo en la biblioteca",
+          "met": true
+        },
+        {
+          "key": "readiness_item_fonts",
+          "label": "Tipografías de marca",
+          "met": true
+        },
+        {
+          "key": "readiness_item_references",
+          "label": "Imágenes de referencia",
+          "met": false,
+          "fix": "/library"
+        },
+        {
+          "key": "readiness_icp_clarity",
+          "label": "Cliente ideal definido",
+          "met": true
+        },
+        {
+          "key": "readiness_positioning",
+          "label": "Diferenciador claro",
+          "met": true
+        },
+        {
+          "key": "readiness_brand_identity",
+          "label": "Propósito de marca",
+          "met": true
+        },
+        {
+          "key": "readiness_customer_pains",
+          "label": "Problema del cliente nombrado",
+          "met": true
+        },
+        {
+          "key": "readiness_success_metrics",
+          "label": "Resultados medibles",
+          "met": false,
+          "fix": "readiness_success_metrics"
+        },
+        {
+          "key": "readiness_value_proposition",
+          "label": "Propuesta de valor clara",
+          "met": true
+        },
+        {
+          "key": "readiness_messaging_coherence",
+          "label": "Promesa central consistente",
+          "met": true
+        },
+        {
+          "key": "platform_meta_ads",
+          "label": "Cuenta de anuncios de Meta conectada",
+          "met": true
+        },
+        {
+          "key": "platform_paid_sync_fresh",
+          "label": "Anuncios sincronizados en los últimos 14 días",
+          "met": true
+        },
+        {
+          "key": "platform_organic",
+          "label": "Cuenta orgánica conectada (Instagram o Facebook)",
+          "met": true
+        },
+        {
+          "key": "platform_google",
+          "label": "Google conectado",
+          "met": true
+        },
+        {
+          "key": "platform_reauth",
+          "label": "Ninguna conexión pide volver a iniciar sesión",
+          "met": true
+        }
+      ]
+    }
+  },
+  "questionsEn": {
+    "questions": [
+      {
+        "key": "sales_close_channel",
+        "question": {
+          "es": "Cuando alguien te escribe por mensaje, ¿dónde se cierra la venta?",
+          "en": "When someone messages you from an ad, where does the sale close?"
+        },
+        "options": [
+          {
+            "es": "En el mismo chat",
+            "en": "In the same chat"
+          },
+          {
+            "es": "En la sucursal o tienda física",
+            "en": "At the branch or physical store"
+          },
+          {
+            "es": "En el sitio web",
+            "en": "On the website"
+          },
+          {
+            "es": "Por teléfono",
+            "en": "By phone"
+          }
+        ],
+        "why": "A conversation is not a sale: I need to know where it ends to measure the real cost per customer.",
+        "foundWhileReading": "23 ads (23 active) send people to WhatsApp, across 5 ad sets such as “Ad set 17”, “Ad set 20” and 3 more; in 30 days they started 1,192 conversations.",
+        "factTemplate": "Sales that start in a message close: {answer}."
+      },
+      {
+        "key": "sales_record_source",
+        "question": {
+          "es": "¿Dónde registran las ventas?",
+          "en": "Where are sales recorded?"
+        },
+        "options": [
+          {
+            "es": "En un CRM",
+            "en": "In a CRM"
+          },
+          {
+            "es": "En una hoja de cálculo",
+            "en": "In a spreadsheet"
+          },
+          {
+            "es": "En el punto de venta",
+            "en": "In the point-of-sale system"
+          },
+          {
+            "es": "En la tienda en línea",
+            "en": "In the online store"
+          },
+          {
+            "es": "No las registramos",
+            "en": "We don't record them"
+          }
+        ],
+        "why": "The Optimizer decides on what the platform reports; with your real sales it would decide on real money.",
+        "foundWhileReading": "The Optimizer has 1 portfolio(s) (“Portfolio B”) and none has a sales source attached: it only sees what the platform reports.",
+        "factTemplate": "Sales are recorded: {answer}."
+      },
+      {
+        "key": "monthly_budget",
+        "question": {
+          "es": "¿Cuál es tu presupuesto mensual de anuncios?",
+          "en": "What is your monthly ad budget?"
+        },
+        "options": [
+          {
+            "es": "Mantener el ritmo actual (~2,795 al día)",
+            "en": "Keep the current pace (~2,795 a day)"
+          }
+        ],
+        "why": "Without a saved budget I cannot tell you when spend runs ahead of or behind pace.",
+        "foundWhileReading": "There is no saved monthly budget: no spend goal in Live/Home, and the Optimizer's 1 portfolios only use observed spend (2,795 a day in total).",
+        "factTemplate": "Monthly ad budget: {answer}."
+      },
+      {
+        "key": "upcoming_promo",
+        "question": {
+          "es": "¿Tienes alguna promoción en los próximos 60 días?",
+          "en": "Do you have a promotion in the next 60 days?"
+        },
+        "options": [
+          {
+            "es": "Sí, ya está definida",
+            "en": "Yes, it is defined"
+          },
+          {
+            "es": "Estamos por definirla",
+            "en": "We are about to define it"
+          },
+          {
+            "es": "No tenemos",
+            "en": "We don't have one"
+          }
+        ],
+        "why": "With promotion dates I can prepare content and campaigns in time, not the day before.",
+        "foundWhileReading": "I read 4 brand knowledge documents (“Brand A · Guía de plantillas y producción creativa (24 nov 2026)”, “Brand A · Línea gráfica 2026 (oficial del cliente)” and 2 more) and none mentions a promotion dated after today. Your recent ads do use offers, such as “Ad set 21” and 14 more.",
+        "factTemplate": "Upcoming promotion: {answer}."
+      },
+      {
+        "key": "readiness_success_metrics",
+        "question": {
+          "es": "¿Qué resultado de tus clientes puedes poner en números?",
+          "en": "What result of your customers can you put a number on?"
+        },
+        "options": [
+          {
+            "es": "Número de clientes o miembros",
+            "en": "Number of customers or members"
+          },
+          {
+            "es": "Años en el mercado",
+            "en": "Years in business"
+          },
+          {
+            "es": "Resultados de clientes (tiempo, dinero, salud)",
+            "en": "Customer results (time, money, health)"
+          },
+          {
+            "es": "Calificaciones o reseñas",
+            "en": "Ratings or reviews"
+          }
+        ],
+        "why": "A real figure is the strongest proof in an ad; today I have none I can use.",
+        "foundWhileReading": "Your brand analysis scores “Measurable results” 50/100. The current setup lacks quantifiable metrics or clear indicators of customer success beyond basic class attendance and facility usage.",
+        "factTemplate": "Proof of results: {answer}"
+      }
+    ],
+    "meter": {
+      "score": 71,
+      "criteria": [
+        {
+          "key": "sales_close_channel",
+          "label": "Where sales close",
+          "met": false,
+          "fix": "sales_close_channel"
+        },
+        {
+          "key": "sales_record_source",
+          "label": "Sales source",
+          "met": false,
+          "fix": "sales_record_source"
+        },
+        {
+          "key": "monthly_budget",
+          "label": "Monthly budget",
+          "met": false,
+          "fix": "monthly_budget"
+        },
+        {
+          "key": "upcoming_promo",
+          "label": "Upcoming promotions",
+          "met": false,
+          "fix": "upcoming_promo"
+        },
+        {
+          "key": "readiness_item_onboarding",
+          "label": "Onboarding finished",
+          "met": false,
+          "fix": "/settings?section=brand-intelligence"
+        },
+        {
+          "key": "voice_profile",
+          "label": "Brand voice",
+          "met": true
+        },
+        {
+          "key": "content_language",
+          "label": "Publishing language",
+          "met": true
+        },
+        {
+          "key": "readiness_item_brand_report",
+          "label": "Brand report",
+          "met": true
+        },
+        {
+          "key": "readiness_item_strategic_analysis",
+          "label": "Strategic analysis",
+          "met": true
+        },
+        {
+          "key": "readiness_item_logo",
+          "label": "Logo in the Library",
+          "met": true
+        },
+        {
+          "key": "readiness_item_fonts",
+          "label": "Brand fonts",
+          "met": true
+        },
+        {
+          "key": "readiness_item_references",
+          "label": "Reference images",
+          "met": false,
+          "fix": "/library"
+        },
+        {
+          "key": "readiness_icp_clarity",
+          "label": "Ideal customer defined",
+          "met": true
+        },
+        {
+          "key": "readiness_positioning",
+          "label": "Clear differentiator",
+          "met": true
+        },
+        {
+          "key": "readiness_brand_identity",
+          "label": "Brand purpose",
+          "met": true
+        },
+        {
+          "key": "readiness_customer_pains",
+          "label": "Customer problem named",
+          "met": true
+        },
+        {
+          "key": "readiness_success_metrics",
+          "label": "Measurable results",
+          "met": false,
+          "fix": "readiness_success_metrics"
+        },
+        {
+          "key": "readiness_value_proposition",
+          "label": "Clear value proposition",
+          "met": true
+        },
+        {
+          "key": "readiness_messaging_coherence",
+          "label": "Consistent core promise",
+          "met": true
+        },
+        {
+          "key": "platform_meta_ads",
+          "label": "Meta ad account connected",
+          "met": true
+        },
+        {
+          "key": "platform_paid_sync_fresh",
+          "label": "Ads synced in the last 14 days",
+          "met": true
+        },
+        {
+          "key": "platform_organic",
+          "label": "Organic account connected (Instagram or Facebook)",
+          "met": true
+        },
+        {
+          "key": "platform_google",
+          "label": "Google connected",
+          "met": true
+        },
+        {
+          "key": "platform_reauth",
+          "label": "No connection needs signing in again",
+          "met": true
+        }
+      ]
+    }
+  },
+  "factsToday": {
+    "facts": [
+      {
+        "id": "dc9fcbcc-1c8a-4493-a0fa-face1d476d82",
+        "brandId": "00000000-0000-4000-8000-200000000002",
+        "text": "Las ventas que empiezan por mensaje se cierran: En la sucursal o tienda física.",
+        "category": "sales",
+        "source": "answer",
+        "questionKey": "sales_close_channel",
+        "createdAt": "2026-12-02T22:53:33.968Z",
+        "updatedAt": "2026-12-02T22:53:33.968Z",
+        "archived": false
+      }
+    ]
+  }
+}

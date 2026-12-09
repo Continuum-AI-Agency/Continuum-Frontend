@@ -354,6 +354,89 @@ describe('PublishOptionsPanel', () => {
     expect(screen.queryByRole('switch', { name: 'AI-generated content' })).toBeNull();
   });
 
+  it('turns TikTok promotional content on by itself when the caption sells, and only on TikTok', () => {
+    const selling = draft({
+      platforms: ['tiktok'],
+      captionPreview: 'Desde $15.000 COP. Escribe al WhatsApp 312 840 4971',
+    });
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={selling}
+        platform="tiktok"
+        format="POST"
+        onChange={mock()}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Promotional content' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Decide from the caption' })).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('TikTok penalises explicit calls to action');
+    cleanup();
+
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft({ platforms: ['tiktok'], captionPreview: '5 años tejiendo' })}
+        platform="tiktok"
+        format="REEL"
+        onChange={mock()}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Promotional content' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    cleanup();
+
+    render(
+      <PublishOptionsPanel
+        publishOptions={undefined}
+        draft={draft({ captionPreview: 'Desde $15.000 COP' })}
+        platform="instagram"
+        format="REEL"
+        onChange={mock()}
+      />,
+    );
+    expect(screen.queryByRole('switch', { name: 'Promotional content' })).toBeNull();
+  });
+
+  it("saves the user's own promotional choice over the caption, and hands it back to automatic", () => {
+    const onChange = mock();
+    const selling = draft({ platforms: ['tiktok'], captionPreview: 'Precio: 40.000 COP' });
+    render(
+      <PublishOptionsPanel
+        publishOptions={{ tiktok: { aiGenerated: true } }}
+        draft={selling}
+        platform="tiktok"
+        format="REEL"
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Promotional content' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      { tiktok: { aiGenerated: true, promotional: false } },
+      'discrete',
+    );
+    cleanup();
+
+    const reset = mock();
+    render(
+      <PublishOptionsPanel
+        publishOptions={{ tiktok: { promotional: false } }}
+        draft={selling}
+        platform="tiktok"
+        format="REEL"
+        onChange={reset}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Promotional content' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Decide from the caption' }));
+    expect(reset).toHaveBeenLastCalledWith({}, 'discrete');
+  });
+
   it('saves an Instagram reel as a MANUAL trial, and offers a trial nowhere else', () => {
     const onChange = mock();
     render(
