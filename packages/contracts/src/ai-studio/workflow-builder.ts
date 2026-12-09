@@ -434,7 +434,15 @@ function lowestFreeY(nodes: WorkflowNode[]): number {
  */
 export function mergeGraphs(base: WorkflowGraph, incoming: WorkflowGraph): WorkflowGraph {
   const basePositions = new Map(base.nodes.map((n) => [n.id, n.position]));
-  const offsetY = lowestFreeY(base.nodes);
+  // Measured on the base as it will stand: a node the incoming graph re-sizes keeps its
+  // position but takes the incoming box, so new work has to clear that box, not the old one.
+  const incomingById = new Map(incoming.nodes.map((n) => [n.id, n]));
+  const offsetY = lowestFreeY(
+    base.nodes.map((n) => {
+      const next = incomingById.get(n.id);
+      return next ? { ...next, position: n.position } : n;
+    }),
+  );
 
   const nodes = new Map(base.nodes.map((n) => [n.id, n]));
   for (const node of incoming.nodes) {
