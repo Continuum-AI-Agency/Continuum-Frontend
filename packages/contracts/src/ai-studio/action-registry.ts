@@ -7,6 +7,20 @@ import {
   VERNE_TITLE_MIN_CONTRAST,
   VERNE_TITLE_RIGHT_MARGIN,
 } from '../design-system/placement';
+import {
+  CUTOUT_PLACEMENTS,
+  IMAGE_BACKGROUND_MODES,
+  IMAGE_THINKING_LEVELS,
+  imageOutputRoleSchema,
+  LAYER_COUNT_MAX,
+  LAYER_COUNT_MIN,
+  MAX_CUTOUT_TARGETS,
+  NANO_BANANA_3_MASK_MAX_SIZES,
+  NANO_BANANA_3_UPSCALE_SIZES,
+  type NanoBanana3Options,
+  PERCEPTION_MAPS,
+} from './nano-banana-3';
+import type { ImageSize } from './image-size';
 import { shaderActionConfigSchema } from './shader-stack';
 
 // The Canvas action catalog — every deterministic operation an `action` node can run,
@@ -74,6 +88,12 @@ export const ACTION_IDS = [
   'image.duplicate',
   'image.chromaKey',
   'image.removeBackground',
+  'image.upscale',
+  'image.splitLayers',
+  'image.cutout',
+  'image.maskEdit',
+  'image.layeredSvg',
+  'image.perceptionMap',
   'image.crop',
   'image.pad',
   'image.text',
@@ -214,6 +234,57 @@ const removeBackgroundConfig = z.object({
   // Softens the matte edge so a cutout does not look scissored. Distinct from chroma
   // key's `softness`, which widens a colour tolerance band rather than blurring an edge.
   featherPx: z.number().min(0).max(20).default(0),
+});
+
+// The image half of Remove Background also runs on Nano Banana 3, which cuts the subject
+// out natively (RGBA PNG, hair and glass edges kept). The matte job stays the video lane
+// and the image fallback; video keeps the plain config because it has no second engine.
+const removeImageBackgroundConfig = removeBackgroundConfig.extend({
+  engine: z.enum(['nano-banana-3', 'matte']).default('nano-banana-3'),
+});
+
+// ---------------------------------------------------------------------------
+// Nano Banana 3 edits. Each is ONE call to /api/ai-studio/generate with the model and a
+// task set (see nano-banana-3.ts); the runner is orchestrated, like Remove Background.
+// ---------------------------------------------------------------------------
+
+const nanoBanana3Thinking = z.enum(IMAGE_THINKING_LEVELS).default('medium');
+
+const upscaleConfig = z.object({
+  size: z.enum(NANO_BANANA_3_UPSCALE_SIZES).default('4K'),
+});
+
+const splitLayersConfig = z.object({
+  layerCount: z.number().int().min(LAYER_COUNT_MIN).max(LAYER_COUNT_MAX).default(4),
+  // Optional names for the foreground layers, back to front, comma-separated; empty lets
+  // the model choose.
+  layerNames: z.string().max(600).default(''),
+  thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+});
+
+const cutoutConfig = z.object({
+  // What to cut out, comma-separated, one cutout per entry. Empty means "the main subject".
+  targets: z.string().max(1200).default(''),
+  placement: z.enum(CUTOUT_PLACEMENTS).default('in_place'),
+});
+
+const maskEditConfig = z.object({
+  prompt: z.string().max(4000).default(''),
+  size: z.enum(NANO_BANANA_3_MASK_MAX_SIZES).default('2K'),
+  background: z.enum(IMAGE_BACKGROUND_MODES).default('auto'),
+  thinking: nanoBanana3Thinking,
+});
+
+const layeredSvgConfig = z.object({
+  // Read when nothing is wired to `in`: the SVG is generated from this brief instead.
+  prompt: z.string().max(4000).default(''),
+  thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+});
+
+const perceptionMapConfig = z.object({
+  map: z.enum(PERCEPTION_MAPS).default('depth'),
+  // Optional steering, e.g. "only the people" or "metric depth in metres".
+  focus: z.string().max(500).default(''),
 });
 
 const aspectConfig = z.object({
@@ -575,7 +646,83 @@ export const ACTION_DEFS = {
     execution: 'sync',
     inputs: singleImageIn,
     output: 'image',
-    config: removeBackgroundConfig,
+    config: removeImageBackgroundConfig,
+  },
+  'image.upscale': {
+    id: 'image.upscale',
+    family: 'image',
+    label: 'Upscale',
+    description: 'Enlarges to 2K, 4K or 8K without changing the composition (Nano Banana 3).',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: singleImageIn,
+    output: 'image',
+    config: upscaleConfig,
+  },
+  'image.splitLayers': {
+    id: 'image.splitLayers',
+    family: 'image',
+    label: 'Split into Layers',
+    description:
+      'Splits the image into 3–6 registered layers: a clean background plus transparent foreground elements.',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: singleImageIn,
+    output: 'image',
+    outputsCollection: true,
+    config: splitLayersConfig,
+  },
+  'image.cutout': {
+    id: 'image.cutout',
+    family: 'image',
+    label: 'Cut Out Objects',
+    description: 'Isolates named objects onto transparent PNGs, one per object.',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: singleImageIn,
+    output: 'image',
+    outputsCollection: true,
+    config: cutoutConfig,
+  },
+  'image.maskEdit': {
+    id: 'image.maskEdit',
+    family: 'image',
+    label: 'Edit with Mask',
+    description: 'Changes only the white area of a mask; every other pixel is kept.',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: [
+      { handle: 'in', modality: 'image', max: 1 },
+      { handle: 'mask-in', modality: 'image', max: 1 },
+      { handle: 'prompt-in', modality: 'text', max: 1 },
+    ],
+    output: 'image',
+    config: maskEditConfig,
+  },
+  'image.layeredSvg': {
+    id: 'image.layeredSvg',
+    family: 'image',
+    label: 'Layered SVG',
+    description: 'Rebuilds the image as an editable layered SVG with live text, plus a preview.',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: [
+      { handle: 'in', modality: 'image', max: 1 },
+      { handle: 'prompt-in', modality: 'text', max: 1 },
+    ],
+    output: 'image',
+    config: layeredSvgConfig,
+  },
+  'image.perceptionMap': {
+    id: 'image.perceptionMap',
+    family: 'image',
+    label: 'Depth / Normals / Segments',
+    description: 'Renders a pixel-aligned depth, surface-normal or instance-segmentation map.',
+    group: 'AI Edit',
+    execution: 'sync',
+    inputs: singleImageIn,
+    output: 'image',
+    config: perceptionMapConfig,
   },
   'image.crop': {
     id: 'image.crop',
@@ -1129,3 +1276,140 @@ export const actionOutputModality = (id?: unknown): ActionModality | undefined =
 /** The input port an action exposes under `handle`, when it has one. */
 export const actionInputPort = (id: unknown, handle: string): ActionPort | undefined =>
   actionDef(id)?.inputs.find((port) => port.handle === handle);
+
+/** "the lamp, the armchair" → ["the lamp", "the armchair"]: commas or new lines split. */
+const listOf = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? value
+        .split(/[,\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+
+/** The actions that run as one Nano Banana 3 call (Remove Background only on that engine). */
+export const NANO_BANANA_3_ACTION_IDS = [
+  'image.upscale',
+  'image.splitLayers',
+  'image.cutout',
+  'image.maskEdit',
+  'image.layeredSvg',
+  'image.perceptionMap',
+] as const satisfies readonly ActionId[];
+
+/** One Nano Banana 3 request, built from an action node: the browser and the server both send this. */
+export interface NanoBanana3ActionCall {
+  readonly options: NanoBanana3Options;
+  readonly imageSize?: ImageSize;
+  /** The task's free text: an edit, an SVG brief or steering. Empty sends none of its own. */
+  readonly prompt: string;
+}
+
+/**
+ * The request an action node makes, or `null` when the node is not a Nano Banana 3 call —
+ * any other action, or Remove Background on the matte engine. `wiredPrompt` is text from a
+ * `prompt-in` wire, which wins over the config's own prompt.
+ */
+export function nanoBanana3ActionCall(
+  actionId: unknown,
+  rawConfig: unknown,
+  wiredPrompt = '',
+): NanoBanana3ActionCall | null {
+  const def = actionDef(actionId);
+  if (!def) return null;
+  const parsed = def.config.safeParse(rawConfig ?? {});
+  if (!parsed.success) return null;
+  const config = parsed.data as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const thinking = config.thinking as NanoBanana3Options['thinking_level'];
+  switch (def.id) {
+    case 'image.upscale':
+      return { options: { task: 'upscale' }, imageSize: config.size as ImageSize, prompt: '' };
+    case 'image.splitLayers': {
+      const names = listOf(config.layerNames).slice(0, LAYER_COUNT_MAX - 1);
+      return {
+        options: {
+          task: 'split_layers',
+          layer_count: config.layerCount as number,
+          ...(names.length ? { layer_names: names } : {}),
+          thinking_level: thinking,
+        },
+        prompt: '',
+      };
+    }
+    case 'image.cutout': {
+      const targets = listOf(config.targets).slice(0, MAX_CUTOUT_TARGETS);
+      return {
+        options: {
+          task: 'cutout',
+          cutout_targets: targets.length ? targets : ['the main subject'],
+          cutout_placement: config.placement as NanoBanana3Options['cutout_placement'],
+        },
+        prompt: '',
+      };
+    }
+    case 'image.maskEdit':
+      return {
+        options: {
+          task: 'mask_edit',
+          background: config.background as NanoBanana3Options['background'],
+          thinking_level: thinking,
+        },
+        imageSize: config.size as ImageSize,
+        prompt: text(wiredPrompt) || text(config.prompt),
+      };
+    case 'image.layeredSvg':
+      return {
+        options: { task: 'layered_svg', thinking_level: thinking },
+        prompt: text(wiredPrompt) || text(config.prompt),
+      };
+    case 'image.perceptionMap':
+      return {
+        options: { task: 'perception', perception: config.map as NanoBanana3Options['perception'] },
+        prompt: text(config.focus),
+      };
+    case 'image.removeBackground':
+      if (config.engine !== 'nano-banana-3' || config.mode !== 'remove') return null;
+      return {
+        options: { task: 'cutout', cutout_targets: ['the main subject'], cutout_placement: 'in_place' },
+        prompt: '',
+      };
+    default:
+      return null;
+  }
+}
+
+/** The canvas's Nano Banana 3 action route: one Library image in, every output registered. */
+export const NANO_BANANA_3_ACTION_ROUTE = '/api/ai-studio/nano-banana-3/action';
+
+export const nanoBanana3ActionRequestSchema = z
+  .object({
+    brandId: z.string().uuid(),
+    actionId: z.enum([...NANO_BANANA_3_ACTION_IDS, 'image.removeBackground']),
+    config: z.record(z.string(), z.unknown()).default({}),
+    sourceAssetId: z.string().uuid(),
+    /** The white-is-editable mask of an Edit with Mask. */
+    maskAssetId: z.string().uuid().optional(),
+    /** Text wired into `prompt-in`; wins over the config's own prompt. */
+    prompt: z.string().max(4000).default(''),
+  })
+  .strict();
+export type NanoBanana3ActionRequest = z.infer<typeof nanoBanana3ActionRequestSchema>;
+
+export const nanoBanana3ActionOutputSchema = z.object({
+  assetId: z.string().uuid(),
+  versionId: z.string().uuid(),
+  bucket: z.string(),
+  storagePath: z.string(),
+  signedUrl: z.string().nullable(),
+  mimeType: z.string(),
+  role: imageOutputRoleSchema,
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+});
+export type NanoBanana3ActionOutput = z.infer<typeof nanoBanana3ActionOutputSchema>;
+
+/** Outputs in the model's order: layer 0 (the background) first, cutouts in target order. */
+export const nanoBanana3ActionResponseSchema = z.object({
+  outputs: z.array(nanoBanana3ActionOutputSchema).min(1),
+});
+export type NanoBanana3ActionResponse = z.infer<typeof nanoBanana3ActionResponseSchema>;

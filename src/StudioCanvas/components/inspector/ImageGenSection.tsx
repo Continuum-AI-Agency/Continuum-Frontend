@@ -2,36 +2,39 @@
 
 // Config for the nanoGen (image generator) node.
 //
-// The model roster, its per-model size ladder and its "this model takes no size at
-// all" honesty all come from contracts `image-size.ts`. A model that renders one
-// fixed size says so instead of offering a picker it does not have.
+// The model roster, its per-model size ladder, its aspect ratios and its "this model takes
+// no size at all" honesty all come from contracts `image-size.ts`. A model that renders one
+// fixed size says so instead of offering a picker it does not have. Nano Banana 3's own
+// controls (background, thinking, Google Search grounding) appear only on that model.
 
 import {
+  IMAGE_BACKGROUND_MODES,
+  IMAGE_THINKING_LEVELS,
+  type ImageBackgroundMode,
   type ImageGeneratorModel,
   type ImageSize,
+  type ImageThinkingLevel,
+  imageAspectRatiosFor,
   imageModelOptions,
   imageSizesForModel,
   isImageGeneratorModel,
+  NANO_BANANA_3_CANVAS_MODEL,
   supportsImageSize,
 } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type { NanoGenNodeData } from '../../types';
 import { InspectorNote, InspectorSection, OptionRow } from './controls';
 
-/**
- * The ratios each image model accepts.
- *
- * DUPLICATE of the literal inside `nodes/ImageGenBlock.tsx` — the canvas has no shared
- * accessor for it yet and `packages/contracts/src/ai-studio/` is owned by another shell
- * this wave. It belongs next to IMAGE_MODEL_SIZES in contracts; until it moves, these
- * two lists must be changed together.
- */
-const imageAspectRatios = (model: ImageGeneratorModel): string[] => {
-  if (model === 'nano-banana-2') return ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4'];
-  if (model === 'nano-banana-2-lite' || model === 'flux-2-pro' || model === 'flux-2-max') {
-    return ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'];
-  }
-  return ['1:1', '16:9', '9:16', '4:3', '3:4'];
+const BACKGROUND_LABEL_KEYS: Record<ImageBackgroundMode, string> = {
+  auto: 'nb3_background_auto',
+  transparent: 'nb3_background_transparent',
+  opaque: 'nb3_background_opaque',
+};
+
+const THINKING_LABEL_KEYS: Record<ImageThinkingLevel, string> = {
+  minimal: 'nb3_thinking_minimal',
+  medium: 'nb3_thinking_medium',
+  high: 'nb3_thinking_high',
 };
 
 export function ImageGenSection({
@@ -78,10 +81,43 @@ export function ImageGenSection({
         <OptionRow
           label={translateUi('aspect_ratio_d7ad336f')}
           value={data.aspectRatio || '16:9'}
-          options={imageAspectRatios(model).map((value) => ({ value, label: value }))}
+          options={imageAspectRatiosFor(model).map((value) => ({ value, label: value }))}
           onChange={(value) => onPatch({ aspectRatio: value })}
         />
       </InspectorSection>
+
+      {model === NANO_BANANA_3_CANVAS_MODEL ? (
+        <InspectorSection title={translateUi('nb3_section_title')}>
+          <OptionRow<ImageBackgroundMode>
+            label={translateUi('nb3_background')}
+            value={data.background ?? 'auto'}
+            options={IMAGE_BACKGROUND_MODES.map((value) => ({
+              value,
+              label: translateUi(BACKGROUND_LABEL_KEYS[value]),
+            }))}
+            onChange={(value) => onPatch({ background: value === 'auto' ? undefined : value })}
+          />
+          <OptionRow<ImageThinkingLevel>
+            label={translateUi('nb3_thinking')}
+            value={data.thinkingLevel ?? 'medium'}
+            options={IMAGE_THINKING_LEVELS.map((value) => ({
+              value,
+              label: translateUi(THINKING_LABEL_KEYS[value]),
+            }))}
+            onChange={(value) => onPatch({ thinkingLevel: value })}
+          />
+          <OptionRow<'off' | 'on'>
+            label={translateUi('nb3_grounding')}
+            value={data.grounding ? 'on' : 'off'}
+            options={[
+              { value: 'off', label: translateUi('nb3_grounding_off') },
+              { value: 'on', label: translateUi('nb3_grounding_on') },
+            ]}
+            onChange={(value) => onPatch({ grounding: value === 'on' ? true : undefined })}
+          />
+          <InspectorNote>{translateUi('nb3_grounding_note')}</InspectorNote>
+        </InspectorSection>
+      ) : null}
     </>
   );
 }

@@ -7,6 +7,8 @@ import {
   designRefEmission,
   imageResolutionFor,
   isVideoGeneratorModel,
+  NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_WIRE_MODEL,
   resolveAmbientDesignSections,
   suppressedDesignSections,
   variationIndexFromHandle,
@@ -675,7 +677,9 @@ export function buildNanoGenPayload(
   const referenceAssetIds = collectReferenceAssetIds(refImageEdges, allNodes);
 
   const backendModel =
-    data.model === 'nano-banana'
+    data.model === NANO_BANANA_3_CANVAS_MODEL
+      ? NANO_BANANA_3_WIRE_MODEL
+      : data.model === 'nano-banana'
       ? 'gemini-2.5-flash-image'
       : data.model === 'nano-banana-pro'
         ? 'gemini-3-pro-image'
@@ -712,6 +716,16 @@ export function buildNanoGenPayload(
     aspectRatio: data.aspectRatio || '16:9',
     resolution,
     imageSize,
+    // Nano Banana 3's own controls; every other model has none to send.
+    ...(data.model === NANO_BANANA_3_CANVAS_MODEL
+      ? {
+          nanoBanana3: {
+            ...(data.background ? { background: data.background } : {}),
+            ...(data.thinkingLevel ? { thinking_level: data.thinkingLevel } : {}),
+            ...(data.grounding ? { grounding: true } : {}),
+          },
+        }
+      : {}),
     numImages: data.variationCount && data.variationCount > 1 ? data.variationCount : undefined,
     referenceImages: referenceImages && referenceImages.length > 0 ? referenceImages : undefined,
     referenceAssetIds: referenceAssetIds.length > 0 ? referenceAssetIds : undefined,
@@ -1002,6 +1016,10 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
     aspect_ratio: payload.aspectRatio || '16:9',
     resolution: payload.resolution,
     image_size: payload.imageSize,
+    ...payload.nanoBanana3,
+    ...(payload.maskImage
+      ? { mask_image: { data: payload.maskImage.data, mime_type: payload.maskImage.mimeType } }
+      : {}),
     duration_seconds: effectiveDurationSeconds(payload),
     negative_prompt: payload.negativePrompt,
     first_frame: payload.firstFrame
