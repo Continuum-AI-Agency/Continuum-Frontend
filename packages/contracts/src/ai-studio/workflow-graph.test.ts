@@ -90,6 +90,7 @@ describe('node type enum + schema', () => {
     expect(STUDIO_NODE_TYPES).toContain('frameExtract');
     expect(STUDIO_NODE_TYPES).not.toContain('videoEditor');
     expect(STUDIO_NODE_TYPES).toContain('omniGen');
+    expect(STUDIO_NODE_TYPES).toContain('lipSync');
     expect(STUDIO_NODE_TYPES).toContain('organicPublish');
     // `note` was canvas-only until Canvas V3 — a canvas carrying one failed validation.
     expect(STUDIO_NODE_TYPES).toContain('note');
@@ -105,7 +106,7 @@ describe('node type enum + schema', () => {
     ]) {
       expect(STUDIO_NODE_TYPES).toContain(type);
     }
-    expect(STUDIO_NODE_TYPES).toHaveLength(28);
+    expect(STUDIO_NODE_TYPES).toHaveLength(29);
   });
 
   it('rejects an unknown node type', () => {

@@ -25,10 +25,13 @@ const invariantNames = new Set([
   'Veo 3.1 Lite',
   'Veo 3.1',
   'Omni 1.1 Flash (Edit)',
+  'Omni 1.2 Flash',
+  'Omni 1.2 Flash (Edit)',
   'Kling Omni',
   'Pixverse V6',
   'Seedance 2.0',
   'Fal',
+  'ElevenLabs',
   'Veo 3.1 Director',
   'Noir',
 ]);

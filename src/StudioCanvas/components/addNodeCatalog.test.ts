@@ -229,7 +229,8 @@ describe('addNodeCatalog', () => {
   it('runs provider by provider inside a group, model hosts first', () => {
     const providerOf = (row: AddNodeRow): string =>
       row.model ? getVideoGeneratorProvider(row.model) : STUDIO_NODE_REGISTRY[row.type].provider;
-    const rank = (provider: string): number => ['google', 'fal', 'continuum'].indexOf(provider);
+    const rank = (provider: string): number =>
+      ['google', 'fal', 'elevenlabs', 'continuum'].indexOf(provider);
 
     for (const section of ADD_NODE_GROUPS) {
       const ranks = section.rows.map((row) => rank(providerOf(row)));
@@ -251,7 +252,7 @@ describe('addNodeCatalog', () => {
   it('names the provider on every row, and blurbs every non-model row', () => {
     for (const row of allRows) {
       expect(row.label.length).toBeGreaterThan(0);
-      expect(['Google', 'Fal', 'Continuum']).toContain(row.tag);
+      expect(['Google', 'Fal', 'ElevenLabs', 'Continuum']).toContain(row.tag);
       if (row.model === undefined) expect(row.desc?.length ?? 0).toBeGreaterThan(0);
       else expect(row.desc).toBeUndefined();
       expect(row.model !== undefined && row.actionId !== undefined).toBe(false);
@@ -304,7 +305,11 @@ describe('sectionLayout', () => {
         expect(
           layout.subGroups.map((sub) => sub.key),
           section.group,
-        ).toEqual(['google', 'fal', 'continuum'].filter((provider) => providers.has(provider)));
+        ).toEqual(
+          ['google', 'fal', 'elevenlabs', 'continuum'].filter((provider) =>
+            providers.has(provider),
+          ),
+        );
       } else {
         expect(layout.subGroups, section.group).toEqual([]);
         expect(layout.direct, section.group).toEqual([...section.rows]);
@@ -315,6 +320,7 @@ describe('sectionLayout', () => {
     expect(layoutOf('video').layout.subGroups.map((sub) => sub.key)).toEqual([
       'google',
       'fal',
+      'elevenlabs',
       'continuum',
     ]);
     expect(layoutOf('image').layout.subGroups.map((sub) => sub.key)).toEqual([
@@ -327,7 +333,7 @@ describe('sectionLayout', () => {
   it('files each provider submenu row under its own provider, keeping section order', () => {
     for (const { section, layout } of [layoutOf('video'), layoutOf('image')]) {
       for (const sub of layout.subGroups) {
-        expect(['Google', 'Fal', 'Continuum'], section.group).toContain(sub.label);
+        expect(['Google', 'Fal', 'ElevenLabs', 'Continuum'], section.group).toContain(sub.label);
         expect(sub.rows, sub.label).toEqual(
           section.rows.filter((row) => providerOf(row) === sub.key),
         );

@@ -135,7 +135,7 @@ function signatureForVersion(
 ): string {
   const data = node.data as Record<string, unknown>;
   const fields = ownFieldsByType[node.type ?? ''] ?? [];
-  const own = fields.map((field) => `${field}=${serializeValue(data[field])}`).join('|');
+  const own = fields.map((field) => `${field}=${field === 'turnSpeakers' ? JSON.stringify(data[field] ?? []) : serializeValue(data[field])}`).join('|');
   const refs = referenceSignature(node, edges, nodeById);
   return `${version}:${node.type ?? ''}|${own}|refs(${refs})`;
 }

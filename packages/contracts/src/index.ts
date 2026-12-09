@@ -19,6 +19,7 @@ export * from './design-system/index';
 export * from './documents/index';
 export * from './easyfit/index';
 export * from './easyfit-http/index';
+export * from './elevenlabs/index';
 export * from './embedding/index';
 export * from './errors/api-error';
 export * from './errors/integration-error';

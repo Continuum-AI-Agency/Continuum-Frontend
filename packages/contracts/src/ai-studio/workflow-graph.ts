@@ -1,3 +1,4 @@
+import { ELEVENLABS_MAX_SPEAKERS, ELEVENLABS_MAX_TURNS } from '../elevenlabs/index';
 import { z } from 'zod';
 import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import {
@@ -51,6 +52,8 @@ export const STUDIO_NODE_TYPES = [
   'paidPublisher',
   'apiRender',
   'omniGen',
+  // ElevenLabs lip sync on the brand's own key: faces + spoken lines in, one talking video out.
+  'lipSync',
   'image',
   'video',
   'audio',
@@ -489,6 +492,7 @@ const IMAGE_OUTPUT_NODE_TYPES = new Set(['nanoGen', 'layerEditor', 'frameExtract
 const VIDEO_OUTPUT_NODE_TYPES = new Set([
   ...VIDEO_GENERATOR_NODE_TYPES,
   'omniGen',
+  'lipSync',
   'extendVideo',
   'timelineEditor',
   'fastCut',
@@ -696,6 +700,7 @@ const isVideoProducingSource = (node: GraphNodeLike, sourceHandle?: string | nul
   node.type === 'fastCut' ||
   node.type === 'hyperframesAgent' ||
   node.type === 'omniGen' ||
+  node.type === 'lipSync' ||
   isVideoGeneratorNodeType(node.type) ||
   sourceModality(node, sourceHandle) === 'video';
 
@@ -1142,6 +1147,10 @@ const getCountedHandles = (node: GraphNodeLike, targetHandle: string): readonly 
   return [targetHandle];
 };
 
+/** lipSync inputs: speaker faces (images) and spoken lines (audio), each in wiring order. */
+export const LIP_SYNC_FACES_HANDLE = 'faces';
+export const LIP_SYNC_LINES_HANDLE = 'lines';
+
 export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
   switch (node.type) {
     case 'string':
@@ -1165,6 +1174,7 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
     case 'fastCut':
       return [FAST_CUT_VIDEO_OUTPUT_HANDLE];
     case 'omniGen':
+    case 'lipSync':
       return ['video'];
     case 'apiRender': {
       const outputs = Array.isArray(node.data?.renderOutputs)
@@ -1232,6 +1242,8 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
       return apiRenderTargetHandles(node);
     case 'omniGen':
       return ['prompt-in', 'prompt', 'ref-images', VIDEO_REFERENCE_VIDEO_HANDLE];
+    case 'lipSync':
+      return [LIP_SYNC_FACES_HANDLE, LIP_SYNC_LINES_HANDLE];
     case 'string':
       return ['image', 'audio', 'document', 'video'];
     case 'videoDecode':
@@ -1318,6 +1330,9 @@ export function getTargetHandleConnectionLimit(
   if (node.type === 'omniGen' && isImageReferenceHandle(targetHandle)) return 3;
   // One clip to edit or extend. Omni takes exactly one input video per turn.
   if (node.type === 'omniGen' && targetHandle === VIDEO_REFERENCE_VIDEO_HANDLE) return 1;
+  // One face per speaker, one audio file per line; lines play in wiring order.
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_FACES_HANDLE) return ELEVENLABS_MAX_SPEAKERS;
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_LINES_HANDLE) return ELEVENLABS_MAX_TURNS;
   // The op's own port declares its cap: one clip for a speed change, twenty for a stitch.
   if (node.type === 'action') {
     return actionInputPort(node.data?.actionId, targetHandle)?.max;
@@ -1515,6 +1530,14 @@ function isConnectionCompatible(
   } else if (targetNode.type === 'layerEditor') {
     if (targetHandle !== LAYER_EDITOR_IMAGE_INPUT_HANDLE) return false;
     if (!isImageProducingSource(sourceNode, sourceHandle)) return false;
+  } else if (targetNode.type === 'lipSync') {
+    if (targetHandle === LIP_SYNC_FACES_HANDLE) {
+      if (!isImageProducingSource(sourceNode, sourceHandle)) return false;
+    } else if (targetHandle === LIP_SYNC_LINES_HANDLE) {
+      if (sourceNode.type !== 'audio') return false;
+    } else {
+      return false;
+    }
   } else if (targetNode.type === 'omniGen') {
     if (targetHandle === 'prompt' || targetHandle === 'prompt-in') {
       if (!isTextProducingSource(sourceNode, sourceHandle)) return false;
@@ -2033,6 +2056,13 @@ function baseNodeData(type: StudioNodeType): NodeCreationResult {
       };
     case 'organicPublish':
       return { data: { schedule: 'now' }, style: { width: 320, height: 220 } };
+    case 'lipSync':
+      // turnSpeakers[i] is the face (by wiring order) that speaks line i; missing entries
+      // alternate A/B, which is what a two-person dialogue almost always is.
+      return {
+        data: { model: 'creatify-aurora-2', resolution: '720p', turnSpeakers: [] },
+        style: { width: 340, height: 320 },
+      };
     case 'omniGen':
       // Style is derived from the aspect ratio by createNodeData (nodeStyleFor);
       // 16:9 lands on the historical 512x360.
