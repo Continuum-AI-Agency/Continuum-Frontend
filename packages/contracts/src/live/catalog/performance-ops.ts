@@ -1011,6 +1011,34 @@ const CONTROLS: LiveCatalogEntry[] = [
     source: mcp('paid_manage', 'activity'),
     params: ['tool'],
   }),
+  // Meta's own activity log: every edit to the account, from Ads Manager, the API or a rule, not
+  // only the ones made through Continuum. It explains the jumps in a metric-over-time chart. The
+  // log is read up to today over an explicit span of days, so 3 days is as honest as 30; a
+  // calendar since/until is read as named.
+  entry({
+    type: 'paid-change-history',
+    archetype: 'feed',
+    title: t('Cambios en la cuenta de Meta', 'Meta account changes'),
+    question: t(
+      '¿Qué se cambió en presupuestos, pujas, segmentación y conjuntos, cuándo y desde dónde?',
+      'What changed in budgets, bids, targeting and ad sets, when, and from where?',
+    ),
+    size: 'M',
+    source: mcp('analytics_query', 'change_history'),
+    windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
+    params: ['adAccountId', 'range', 'since', 'until', 'campaignId', 'adsetId'],
+    integration: META,
+    keywords: [
+      'historial de cambios',
+      'registro de actividad',
+      'quién cambió',
+      'cambio de presupuesto',
+      'change history',
+      'activity log',
+      'who changed',
+      'budget change',
+    ],
+  }),
 ];
 
 // --- 7. Executables (prepare a real write; preview → confirm) -------------------------------

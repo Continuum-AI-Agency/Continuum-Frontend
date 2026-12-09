@@ -39,14 +39,20 @@ const TABLE_ROWS: Record<ArchetypeSize, number> = { S: 4, M: 6, L: 10, XL: 20 };
  * 18rem (the rail beside an open chat sits just under it), a fifth from 24rem, the rest from 28rem.
  * A header and its cells hide together.
  */
+/** The fit of a column in a table that may end with an action column: the action takes a column's
+ *  room, so the trailing data columns step out one breakpoint sooner. */
+export function tableColumnFitWith(index: number, hasActions: boolean): string | undefined {
+  return tableColumnFit(hasActions && index >= 2 ? index + 1 : index);
+}
+
 export function tableColumnFit(index: number): string | undefined {
   // About 7–8rem a column: a card shows the columns it can hold in full and drops the rest
   // (they are a "Ver datos" away) instead of cutting the last one at its edge.
   if (index < 2) return undefined;
-  if (index === 2) return '@max-[17rem]/archetype:hidden';
-  if (index === 3) return '@max-[24rem]/archetype:hidden';
-  if (index === 4) return '@max-[31rem]/archetype:hidden';
-  return '@max-[38rem]/archetype:hidden';
+  if (index === 2) return '@max-[18rem]/archetype:hidden';
+  if (index === 3) return '@max-[29rem]/archetype:hidden';
+  if (index === 4) return '@max-[38rem]/archetype:hidden';
+  return '@max-[46rem]/archetype:hidden';
 }
 
 type Sort = { key: string; direction: 'asc' | 'desc' } | null;
@@ -188,7 +194,7 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                       className={cn(
                         'h-8 px-1 whitespace-normal',
                         column.align === 'end' && 'text-right',
-                        tableColumnFit(index),
+                        tableColumnFitWith(index, hasActions),
                       )}
                       data-column-index={index}
                       key={column.key}
@@ -232,7 +238,7 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                         // into the next one.
                         column.kind === 'entity' && 'min-w-28 whitespace-normal',
                         column.align === 'end' && 'text-right',
-                        tableColumnFit(index),
+                        tableColumnFitWith(index, hasActions),
                       )}
                       data-column-index={index}
                       key={column.key}
