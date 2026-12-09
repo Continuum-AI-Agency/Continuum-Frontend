@@ -90,6 +90,7 @@ describe('node type enum + schema', () => {
     expect(STUDIO_NODE_TYPES).toContain('frameExtract');
     expect(STUDIO_NODE_TYPES).not.toContain('videoEditor');
     expect(STUDIO_NODE_TYPES).toContain('omniGen');
+    expect(STUDIO_NODE_TYPES).toContain('lipSync');
     expect(STUDIO_NODE_TYPES).toContain('organicPublish');
     // `note` was canvas-only until Canvas V3 — a canvas carrying one failed validation.
     expect(STUDIO_NODE_TYPES).toContain('note');
@@ -105,7 +106,7 @@ describe('node type enum + schema', () => {
     ]) {
       expect(STUDIO_NODE_TYPES).toContain(type);
     }
-    expect(STUDIO_NODE_TYPES).toHaveLength(28);
+    expect(STUDIO_NODE_TYPES).toHaveLength(29);
   });
 
   it('rejects an unknown node type', () => {
@@ -1153,9 +1154,9 @@ describe('media kind ↔ handle compatibility', () => {
 describe('createNodeData defaults', () => {
   it('mirrors the canvas nanoGen defaults', () => {
     const { data, style } = createNodeData('nanoGen');
-    // Both derived from DEFAULT_IMAGE_GENERATOR_MODEL: Flash-Lite is the baseline a new
-    // image node is born on, and 1K is the only tier it accepts.
-    expect(data.model).toBe('nano-banana-2-lite');
+    // Both derived from DEFAULT_IMAGE_GENERATOR_MODEL: Nano Banana 3 is the baseline a new
+    // image node is born on, at its 1K default.
+    expect(data.model).toBe('nano-banana-3');
     expect(data.imageSize).toBe('1K');
     expect(style).toEqual({ width: 400, height: 225 });
   });

@@ -1191,5 +1191,22 @@
   "brandIntelVisibilityLabel": "Visibilidad observada",
   "brandIntelVisibilityExplanation": "Aún sin medir. La visibilidad en respuestas actual es una estimación simulada, no evidencia observada de los motores.",
   "brandIntelSimulatedLimitation": "Continuum simula estas respuestas; no son respuestas observadas de motores de respuesta reales.",
-  "brandIntelCitationsLimitation": "Las URL citadas son candidatas generadas por el modelo y no se han verificado de forma independiente."
+  "brandIntelCitationsLimitation": "Las URL citadas son candidatas generadas por el modelo y no se han verificado de forma independiente.",
+  "m_5165369124": "ElevenLabs",
+  "m_b77bfe2289": "Usa tu propia clave de ElevenLabs para voces y sincronización labial en AI Studio y por MCP. Las generaciones se cobran en tu plan de ElevenLabs, no en Continuum.",
+  "m_23964c9529": "Comprobando la clave de ElevenLabs…",
+  "m_94f04c9c4c": "No se pudo comprobar la clave de ElevenLabs.",
+  "m_ecbf3da29d": "Conectada, clave que termina en {hint}",
+  "m_ec58c33894": "Plan de ElevenLabs: {tier}",
+  "m_59232113a9": "La sincronización labial requiere el plan Pro de ElevenLabs o superior.",
+  "m_07d554f513": "Alguien del equipo conectó esta clave. Reemplazarla usa tu propia clave para esta marca.",
+  "m_3bcc3a713e": "Pega tu clave de API de ElevenLabs",
+  "m_c44ab480a6": "Clave de API de ElevenLabs",
+  "m_afc1655c9a": "Conectar clave",
+  "m_7d9a4f9f99": "Reemplazar clave",
+  "m_8fa650f09c": "Desconectar",
+  "m_6b1dab223c": "ElevenLabs no aceptó esta clave. Revísala e inténtalo de nuevo.",
+  "m_0b3c4a6d2c": "No se pudo guardar la clave. Inténtalo de nuevo.",
+  "m_7dd8f1cc04": "Elige una marca para conectar una clave de ElevenLabs.",
+  "m_d95cebaef5": "La clave se guarda cifrada y nunca se vuelve a mostrar."
 }

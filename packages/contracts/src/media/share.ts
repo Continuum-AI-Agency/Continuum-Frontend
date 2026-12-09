@@ -12,6 +12,7 @@ import {
   customFieldTypeSchema,
   customFieldValueSchema,
 } from './custom-fields';
+import { libraryMasterSchema } from './library-playback';
 import {
   SHARE_FEATURED_FIELD_TYPES,
   type ShareLinkScope,
@@ -56,7 +57,8 @@ const createShareLinkFields = {
   showMetadata: z.boolean().default(true),
   showCustomFields: z.boolean().default(false),
   requireIdentity: z.boolean().default(false),
-  passcode: z.string().min(4).max(128).optional(),
+  // 8 for a new passcode; older 4-character ones still unlock (externalReviewerSessionRequestSchema).
+  passcode: z.string().min(8).max(128).optional(),
   idempotencyKey: z.string().min(1).max(200).optional(),
 } as const;
 
@@ -171,8 +173,12 @@ export const publicShareAssetSchema = z
     versionId: z.string().min(1),
     versionNumber: z.number().int().positive(),
     isHead: z.boolean(),
+    // Delivery masters of this version, on a link that downloads plain originals; each one
+    // downloads through the share's download route, so it carries no URL here.
+    masters: z.array(libraryMasterSchema.omit({ signedUrl: true })).optional(),
   })
   .strict();
+export type PublicShareMaster = NonNullable<PublicShareAsset['masters']>[number];
 export type PublicShareAsset = z.infer<typeof publicShareAssetSchema>;
 
 // What the anonymous share page renders. Assets carry fresh signed URLs;

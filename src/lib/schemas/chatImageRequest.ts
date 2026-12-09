@@ -1,8 +1,8 @@
-import { imageSizeSchema, MODEL_CATALOG } from '@continuum/contracts';
+import { imageSizeSchema, MODEL_CATALOG, NANO_BANANA_3_ASPECT_RATIOS } from '@continuum/contracts';
 import { z } from 'zod';
 
 import { providerAspectRatioOptions } from '@/lib/schemas/aiStudio';
-import type { SupportedModel } from '@/lib/types/chatImage';
+import { isSizedChatImageModel, type SupportedModel } from '@/lib/types/chatImage';
 
 export const supportedModels = MODEL_CATALOG.filter(
   (m) => m.medium === 'image' || m.medium === 'video',
@@ -10,6 +10,7 @@ export const supportedModels = MODEL_CATALOG.filter(
 
 const modelMedium: Record<SupportedModel, 'image' | 'video'> = {
   'nano-banana': 'image',
+  'gemini-nano-banana-3': 'image',
   'gemini-3-pro-image': 'image',
   'veo-3-1': 'video',
   'veo-3-1-fast': 'video',
@@ -185,7 +186,7 @@ export const chatImageRequestSchema = chatImageRequestBase.superRefine((value, c
     });
   }
 
-  if (value.model === 'gemini-3-pro-image') {
+  if (isSizedChatImageModel(value.model)) {
     if (!value.imageSize) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -227,6 +228,7 @@ export function getAspectsForModel(
     return ['16:9', '9:16'] as const;
   }
 
+  if (model === 'gemini-nano-banana-3') return NANO_BANANA_3_ASPECT_RATIOS;
   if (model === 'gemini-3-pro-image') {
     return ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
   }

@@ -18,8 +18,10 @@ import type {
   DesignSection,
   EditorProductionSummary,
   ElementUseIntent,
+  ImageBackgroundMode,
   ImageGeneratorModel,
   ImageSize,
+  ImageThinkingLevel,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -109,6 +111,10 @@ export interface NanoGenNodeData extends BaseNodeData {
   negativePrompt?: string;
   aspectRatio: string;
   imageSize?: ImageSize;
+  // Nano Banana 3 only (workflow-graph coerceNodeConfig drops them on any other model).
+  background?: ImageBackgroundMode;
+  thinkingLevel?: ImageThinkingLevel;
+  grounding?: boolean;
   maxReferenceImages?: number;
   stylePreset?: ImageStylePreset;
   // Creative-direction skill ids applied to this generation; the Backend resolves
@@ -334,6 +340,20 @@ export interface VideoGenNodeData extends BaseNodeData {
 
 export interface ExtendVideoNodeData extends BaseNodeData {
   prompt?: string;
+  generatedVideo?: string | Blob;
+  generatedVideoUrl?: string;
+  generatedVideoStoragePath?: string;
+  generatedVideoBucket?: string;
+}
+
+export interface LipSyncNodeData extends BaseNodeData {
+  model?: 'creatify-aurora-2' | 'creatify-aurora';
+  resolution?: '480p' | '720p' | '1080p';
+  /** Face index (0 = A) for each line, in wiring order; a missing entry alternates. */
+  turnSpeakers?: number[];
+  lipSyncPendingJobId?: string;
+  lipSyncPendingInputHash?: string;
+  lipSyncProgress?: { completed: number; total: number };
   generatedVideo?: string | Blob;
   generatedVideoUrl?: string;
   generatedVideoStoragePath?: string;
@@ -935,6 +955,7 @@ export type StudioNodeData =
   | VideoGenNodeData
   | OmniGenNodeData
   | ExtendVideoNodeData
+  | LipSyncNodeData
   | TimelineEditorNodeData
   | FastCutNodeData
   | PlannerDraftNodeData

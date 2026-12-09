@@ -46,6 +46,7 @@ import { AssetInfoPanel } from './AssetInfoPanel';
 import { formatTimecodeRange } from './annotationGeometry';
 import { fileExtension, formatBytes } from './assetFileMeta';
 import { AudioStage } from './audio/AudioStage';
+import { ClientTurnPanel } from './ClientTurnPanel';
 import { CommentComposer } from './CommentComposer';
 import { CommentThreads } from './CommentThreads';
 import {
@@ -100,7 +101,7 @@ export type AssetDetailModalProps = {
 // Performance and Fields are further sidebar destinations alongside the two the
 // transcript module knows about; neither has a say in `preferredSidebarTab`, so
 // they widen the tab union here rather than in transcriptSegments.
-type DetailSidebarTab = SidebarTab | 'performance' | 'fields' | 'insights' | 'info';
+type DetailSidebarTab = SidebarTab | 'performance' | 'fields' | 'insights' | 'info' | 'turn';
 
 function assetMetaLine(asset: MediaAsset, locale: UiLocale = 'en'): string {
   const parts: string[] = [
@@ -824,6 +825,10 @@ function AssetDetailDialog({
                   {translateUi('insights_2a932f90')}
                 </SidebarTabButton>
               ) : null}
+              <SidebarTabButton active={sidebarTab === 'turn'} onClick={() => chooseTab('turn')}>
+                {' '}
+                {translateUi('turn_tab_8d3c1f02')}
+              </SidebarTabButton>
               <SidebarTabButton active={sidebarTab === 'info'} onClick={() => chooseTab('info')}>
                 {' '}
                 {translateUi('info_170322a3')}
@@ -844,7 +849,19 @@ function AssetDetailDialog({
               </SidebarTabButton>
             </div>
 
-            {sidebarTab === 'info' ? (
+            {sidebarTab === 'turn' ? (
+              <ClientTurnPanel
+                brandId={brandId}
+                assetId={asset.id}
+                comments={comments}
+                versions={versions ?? []}
+                headVersionId={headVersionId}
+                onOpenNote={(commentId) => {
+                  setSelectedCommentId(commentId);
+                  chooseTab('comments');
+                }}
+              />
+            ) : sidebarTab === 'info' ? (
               <AssetInfoPanel asset={asset} version={viewedVersion ?? null} />
             ) : sidebarTab === 'fields' ? (
               <>

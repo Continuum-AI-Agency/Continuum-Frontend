@@ -3,6 +3,7 @@ import type { useTranslations } from 'next-intl';
 
 const reasons = {
   share_passcode_invalid: 'sharePasscodeInvalid',
+  share_passcode_locked: 'sharePasscodeLocked',
   reviewer_identity_required: 'shareIdentityRequired',
   share_field_edit_not_allowed: 'shareFieldEditDenied',
   share_field_value_invalid: 'shareFieldValueInvalid',

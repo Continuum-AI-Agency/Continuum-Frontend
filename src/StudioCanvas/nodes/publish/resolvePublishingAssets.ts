@@ -45,6 +45,7 @@ const VIDEO_SOURCE_TYPES = new Set([
   'veoDirector',
   'veoFast',
   'omniGen',
+  'lipSync',
   'extendVideo',
   'timelineEditor',
   'fastCut',

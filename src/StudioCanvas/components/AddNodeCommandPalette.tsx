@@ -28,6 +28,7 @@
 
 import type { ActionId, ActionModality, VideoGeneratorModel } from '@continuum/contracts';
 import {
+  AudioLines,
   Blocks,
   Braces,
   CalendarPlus,
@@ -115,6 +116,7 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   veoDirector: Video,
   veoFast: Video,
   omniGen: Wand2,
+  lipSync: AudioLines,
   extendVideo: FastForward,
   hyperframesAgent: Film,
   timelineEditor: ListVideo,
@@ -159,6 +161,7 @@ const CATEGORY_ICONS: Record<AddNodeGroup, IconComponent> = {
 const SUB_GROUP_ICONS: Record<AddNodeSubGroup['key'], IconComponent> = {
   google: GoogleIcon,
   fal: Flame,
+  elevenlabs: AudioLines,
   continuum: Sparkles,
   tools: Wrench,
   implementation: Rocket,

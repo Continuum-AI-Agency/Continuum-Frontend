@@ -38,6 +38,8 @@ const EXPORT_BUTTONS: Record<CommentExportFormat, string> = {
   edl: 'Resolve EDL',
   fcpxml: 'FCPXML',
   premiere: 'Premiere XML',
+  otio: 'OTIO',
+  vtt: 'WebVTT',
 };
 
 const TIMELINE_LABELS: Record<TimelineStart, string> = {

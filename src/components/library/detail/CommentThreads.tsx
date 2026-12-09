@@ -278,6 +278,8 @@ const EXPORT_LABELS: Record<CommentExportFormat, string> = {
   edl: 'EDL (DaVinci Resolve markers)',
   fcpxml: 'FCPXML (Final Cut Pro)',
   premiere: 'XML (Premiere Pro markers)',
+  otio: 'OTIO (OpenTimelineIO: Resolve, Avid, Hiero)',
+  vtt: 'WebVTT (notes as player captions)',
 };
 
 // Attachments are Library assets; previews are signed on demand and cached per

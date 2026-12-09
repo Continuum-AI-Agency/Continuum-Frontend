@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NANO_BANANA_3_WIRE_MODEL } from '../ai-studio/nano-banana-3';
 import { unsplashPhotoSchema } from '../media/unsplash';
 import { reelPresentationSchema } from '../reels/presentation';
 import { reelShotRoleSchema, reelTemplateIdSchema } from '../reels/templates';
@@ -18,6 +19,15 @@ export const headlessAssetRefSchema = z
   })
   .strict();
 export type HeadlessAssetRef = z.infer<typeof headlessAssetRefSchema>;
+
+/**
+ * The image models headless content renders its stills, packs and references with. Flash is
+ * the default every caller gets; Nano Banana 3 is the explicit higher-quality path.
+ */
+export const HEADLESS_IMAGE_MODELS = ['gemini-3.1-flash-image', NANO_BANANA_3_WIRE_MODEL] as const;
+export const headlessImageModelSchema = z.enum(HEADLESS_IMAGE_MODELS);
+export type HeadlessImageModel = z.infer<typeof headlessImageModelSchema>;
+export const DEFAULT_HEADLESS_IMAGE_MODEL: HeadlessImageModel = 'gemini-3.1-flash-image';
 const libraryVisualReferenceSchema = z
   .object({
     role: z.enum(['product', 'scene', 'style', 'pose']),
@@ -309,7 +319,7 @@ export const preparedCharacterSchema = z
     elementId: z.string().uuid(),
     revision: z.number().int().positive(),
     preparationSignature: z.string().regex(/^[a-f0-9]{64}$/),
-    model: z.literal('gemini-3.1-flash-image'),
+    model: headlessImageModelSchema,
     composite: headlessAssetRefSchema,
     panels: z
       .array(z.object({ role: characterPanelRoleSchema, description: detail }).strict())

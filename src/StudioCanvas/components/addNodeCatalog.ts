@@ -56,6 +56,7 @@ export const STUDIO_CANVAS_NODE_TYPES = [
   'veoDirector',
   'veoFast',
   'omniGen',
+  'lipSync',
   'extendVideo',
   'hyperframesAgent',
   'timelineEditor',
@@ -164,10 +165,11 @@ const CATEGORY_LABELS: Record<StudioNodeCategory, string> = {
 const PROVIDER_LABELS: Record<StudioNodeProvider, string> = {
   ...VIDEO_GENERATOR_PROVIDER_LABELS,
   continuum: 'Continuum',
+  elevenlabs: 'ElevenLabs',
 };
 
 /** Model hosts lead, so a generator is the first thing in any group that has one. */
-const PROVIDER_ORDER: readonly StudioNodeProvider[] = ['google', 'fal', 'continuum'];
+const PROVIDER_ORDER: readonly StudioNodeProvider[] = ['google', 'fal', 'elevenlabs', 'continuum'];
 
 /** The default model leads its provider's run so the most-reached row is the first one. */
 const modelsInMenuOrder = (

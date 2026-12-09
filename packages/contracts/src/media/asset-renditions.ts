@@ -27,6 +27,14 @@ export function isPageRenditionRole(role: string): role is PageRenditionRole {
   return PAGE_RENDITION_ROLE_PATTERN.test(role);
 }
 
+/** A delivery master, one per mastering profile: master_tiktok_9x16 (bucket media-masters). */
+export const MASTER_RENDITION_ROLE_PATTERN = /^master_[a-z0-9_]{1,40}$/;
+export type MasterRenditionRole = `master_${string}`;
+
+export function isMasterRenditionRole(role: string): role is MasterRenditionRole {
+  return MASTER_RENDITION_ROLE_PATTERN.test(role);
+}
+
 export function pageRenditionRole(page: number): PageRenditionRole {
   if (!Number.isInteger(page) || page < 1 || page > MAX_RENDITION_PAGE) {
     throw new RangeError(`a rendition page is 1 … ${MAX_RENDITION_PAGE}, got ${page}`);
@@ -72,6 +80,10 @@ export const assetRenditionRoleSchema = z.union([
     (value) => typeof value === 'string' && isPageRenditionRole(value),
     'a page role is page_1 … page_9999',
   ),
+  z.custom<MasterRenditionRole>(
+    (value) => typeof value === 'string' && isMasterRenditionRole(value),
+    'a master role is master_ then 1 … 40 of a-z, 0-9, _',
+  ),
 ]);
 export type AssetRenditionRole = z.infer<typeof assetRenditionRoleSchema>;
 
@@ -109,6 +121,8 @@ export const assetRenditionSchema = z
     // chosen automatically, and which video moment it was decoded from.
     posterSource: z.enum(['auto', 'user']).nullable().optional(),
     sourceTimestampMs: z.number().int().nonnegative().nullable().optional(),
+    // A master's mastering QC (template-forge.master/v1).
+    qc: z.record(z.string(), z.unknown()).nullable().optional(),
     errorCode: z.string().min(1).nullable().optional(),
     errorMessage: z.string().min(1).nullable().optional(),
     createdAt: z.string(),
