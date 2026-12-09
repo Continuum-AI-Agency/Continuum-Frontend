@@ -25,17 +25,17 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import type { NanoGenNodeData } from '../../types';
 import { InspectorNote, InspectorSection, OptionRow } from './controls';
 
-const BACKGROUND_LABEL_KEYS: Record<ImageBackgroundMode, string> = {
+const BACKGROUND_LABEL_KEYS = {
   auto: 'nb3_background_auto',
   transparent: 'nb3_background_transparent',
   opaque: 'nb3_background_opaque',
-};
+} as const satisfies Record<ImageBackgroundMode, string>;
 
-const THINKING_LABEL_KEYS: Record<ImageThinkingLevel, string> = {
+const THINKING_LABEL_KEYS = {
   minimal: 'nb3_thinking_minimal',
   medium: 'nb3_thinking_medium',
   high: 'nb3_thinking_high',
-};
+} as const satisfies Record<ImageThinkingLevel, string>;
 
 export function ImageGenSection({
   data,
