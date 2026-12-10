@@ -94,6 +94,10 @@ const OFF_WINDOW_TYPES: ReadonlySet<string> = new Set([
   'paid-cross-platform-totals',
   'paid-activity-by-actor',
   'paid-daily-spend',
+  // The Optimizer's own bookkeeping: rows an answer never stands on.
+  'paid-portfolio-lanes',
+  'paid-autopilot-state',
+  'paid-recommendation-mix',
 ]);
 
 /** True when Jaina may show this entry in an answer (see the header). */
