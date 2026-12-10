@@ -1,0 +1,330 @@
+/**
+ * forge-history driver — the web surface's client driver for the git-library climb
+ * (template-forge bench/git-library/CONTRACT.md).
+ *
+ * For every operation L01-L27 and every scenario role in the fixtures, it renders the real
+ * History panel with a fetch stub that answers from the role's fixture and records every request,
+ * works the operation through the panel's own controls, and writes one case file. It never calls
+ * the network: the stub answers everything, and an answer the fixture lacks is a fixture-missing
+ * step. Product bugs are captured as they are, not fixed here.
+ *
+ *   GITLIB_FIXTURES  default <template-forge>/bench/git-library/fixtures, or sample-fixtures/ while
+ *                    that is empty
+ *   GITLIB_CASES     default <template-forge>/bench/git-library/cases/web (sample-cases/web when
+ *                    reading the samples, so sample answers never land beside recorded ones)
+ *   GITLIB_SPLIT     train (default) | test | all
+ *
+ * Runs under `bun test` for the happy-dom preload in bunfig.toml.
+ */
+import { afterEach, expect, mock, test } from 'bun:test';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
+import { englishMessages } from '@/i18n/__tests__/render';
+import { retryUnlessTimeout } from '@/lib/react-query/retry';
+import { BOUND, type BoundOp, familyOf, OPS, type Region, SCENARIO } from './ops';
+
+mock.module('@/lib/supabase/client', () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { access_token: 'driver' } } }) },
+  }),
+}));
+const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const HARNESS = join(
+  process.env.TEMPLATE_FORGE_DIR ?? join(homedir(), 'Developer/GitHub/worktrees/tf-gitlib'),
+  'bench/git-library',
+);
+const BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
+const SPLIT = process.env.GITLIB_SPLIT ?? 'train';
+
+type Answer = { status: number; body: unknown };
+type Fixture = {
+  contract: string;
+  scenario: string;
+  role: string;
+  templateId: string;
+  assetId: string;
+  split: string;
+  answers: Record<string, Answer | Answer[]>;
+};
+type Step = {
+  request: { method: string; action: string | null; query: Record<string, string>; body?: unknown };
+  answer: { status: number | null; code: string | null };
+  shown: { text: string; codes: string[]; actions: string[] };
+  fixtureKey: string;
+};
+
+const fixtureFiles = (dir: string) =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .flatMap((d) =>
+          readdirSync(join(dir, d.name))
+            .filter((f) => f.endsWith('.json'))
+            .map((f) => join(dir, d.name, f)),
+        )
+    : [];
+
+const realFixtures = join(HARNESS, 'fixtures');
+const sample = !process.env.GITLIB_FIXTURES && fixtureFiles(realFixtures).length === 0;
+const FIXTURES =
+  process.env.GITLIB_FIXTURES ?? (sample ? join(HERE, 'sample-fixtures') : realFixtures);
+const CASES =
+  process.env.GITLIB_CASES ??
+  (sample ? join(HERE, 'sample-cases/web') : join(HARNESS, 'cases/web'));
+const fixtures = fixtureFiles(FIXTURES)
+  .map((file) => JSON.parse(readFileSync(file, 'utf8')) as Fixture)
+  .filter((f) => SPLIT === 'all' || f.split === SPLIT);
+
+const forge = englishMessages.forge as Record<string, string>;
+const label = (key: string) => forge[key] ?? key;
+
+const errorCode = (body: unknown): string | null => {
+  const b = body as { errors?: Array<{ code?: string }>; error?: string; code?: string } | null;
+  return b?.errors?.[0]?.code ?? b?.error ?? b?.code ?? null;
+};
+const queryKeyOf = (query: Record<string, string>) =>
+  new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b))).toString();
+
+/** A fetch that answers from the fixture, in order for a write, and logs every request. */
+function fixtureFetch(fixture: Fixture) {
+  const steps: Array<Omit<Step, 'shown'> & { phase: number }> = [];
+  const writes: Array<{ method: string; url: string }> = [];
+  const cursors = new Map<string, number>();
+  const state = { inflight: 0, phase: 0 };
+  const answerFor = (key: string, write: boolean): Answer | undefined => {
+    const entry = fixture.answers[key];
+    if (!Array.isArray(entry)) return entry;
+    const at = cursors.get(key) ?? 0;
+    cursors.set(key, at + 1);
+    // A read repeats its last answer; a write past the recorded ones is not in the fixture.
+    return write ? entry[at] : entry[Math.min(at, entry.length - 1)];
+  };
+  const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
+    state.inflight += 1;
+    try {
+      const url = new URL(
+        typeof input === 'string' || input instanceof URL ? input : input.url,
+        'http://localhost',
+      );
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const write = method !== 'GET';
+      if (write) writes.push({ method, url: url.pathname });
+      const vcs = url.pathname.match(/\/vcs\/(.+)$/);
+      const action = vcs ? decodeURIComponent(vcs[1] as string) : null;
+      const query = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'brandId'));
+      const sent =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : undefined;
+      const { brandId: _brand, ...body } = sent ?? {};
+      const fixtureKey = `${method} ${action ?? url.pathname}${Object.keys(query).length ? `?${queryKeyOf(query)}` : ''}`;
+      const answer = action ? answerFor(fixtureKey, write) : undefined;
+      steps.push({
+        phase: state.phase,
+        fixtureKey,
+        request: { method, action, query, ...(write ? { body } : {}) },
+        answer: answer
+          ? { status: answer.status, code: answer.status >= 400 ? errorCode(answer.body) : null }
+          : { status: null, code: 'fixture-missing' },
+      });
+      await Promise.resolve();
+      return new Response(JSON.stringify(answer?.body ?? { error: 'fixture_missing' }), {
+        status: answer?.status ?? 404,
+        headers: { 'content-type': 'application/json' },
+      });
+    } finally {
+      state.inflight -= 1;
+    }
+  };
+  return { fetchStub, steps, writes, state };
+}
+
+const CODE = /\b(?:template_[a-z0-9_]+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g;
+const buttonNames = (el: Element | null) =>
+  el
+    ? [...el.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '').filter(Boolean)
+    : [];
+
+async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined) {
+  const base = {
+    contract: 'git-library-case/1',
+    surface: 'web',
+    op,
+    scenario: fixture.scenario,
+    role: fixture.role,
+    templateId: fixture.templateId,
+  };
+  if (!bound) {
+    return { ...base, reach: { bound: false, control: null }, steps: [], writes: [], error: null };
+  }
+  const { fetchStub, steps, writes, state } = fixtureFetch(fixture);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = fetchStub as typeof fetch;
+  const client = new QueryClient({
+    defaultOptions: {
+      // The app's defaults (src/lib/react-query/provider.tsx), without the waits between retries.
+      queries: {
+        staleTime: 5 * 60 * 1000,
+        retry: retryUnlessTimeout(1),
+        retryDelay: 0,
+        refetchOnWindowFocus: false,
+      },
+      mutations: { retry: false },
+    },
+  });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TemplateHistoryPanel brandId={BRAND} assetId={fixture.assetId} />
+    </QueryClientProvider>,
+  );
+  const region = (r: Region): Element | null =>
+    'banner' in r
+      ? view.container.querySelector('[role="status"]')
+      : view.container.querySelector(`section[aria-label="${label(r.section)}"]`);
+  const settle = async () => {
+    for (let quiet = 0; quiet < 2; quiet++) {
+      await waitFor(
+        () => {
+          if (state.inflight || client.isFetching() || client.isMutating()) throw new Error('busy');
+        },
+        { timeout: 5000 },
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+  };
+  const shownAfter: Array<Step['shown']> = [];
+  let before = buttonNames(region(bound.region));
+  const snapshot = () => {
+    const el = region(bound.region);
+    const text = (el?.textContent ?? '').trim();
+    const now = buttonNames(el);
+    shownAfter[state.phase] = {
+      text,
+      codes: [...new Set(text.match(CODE) ?? [])],
+      actions: now.filter((name) => !before.includes(name)),
+    };
+    before = now;
+  };
+  const press = async (el: Element | null | undefined) => {
+    if (!el) return false;
+    state.phase += 1;
+    await act(async () => {
+      fireEvent.click(el);
+    });
+    await settle();
+    snapshot();
+    return true;
+  };
+  const button = (name: string, within: Element | null = view.container) =>
+    [...(within?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === name);
+
+  let error: string | null = null;
+  try {
+    await settle();
+    snapshot();
+    if (bound.drive.kind === 'compare') {
+      const boxes = [
+        ...(region({ section: 'versions_f89ea270' })?.querySelectorAll('input[type="checkbox"]') ??
+          []),
+      ];
+      // Newest and oldest: the whole history between the two ends.
+      if (boxes.length >= 2) {
+        state.phase += 1;
+        await act(async () => {
+          fireEvent.click(boxes[0] as Element);
+          fireEvent.click(boxes[boxes.length - 1] as Element);
+        });
+        await settle();
+        snapshot();
+      }
+    }
+    if (bound.drive.kind === 'banner') {
+      for (const which of bound.drive.press) {
+        const name = label(which === 'take' ? 'take_the_update_aeb54cb1' : 'not_now_a0e63d7c');
+        await press(button(name, region(bound.region)));
+      }
+    }
+    if (bound.drive.kind === 'merge-proposals') {
+      const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
+      for (let i = 0; i < rows; i++) {
+        const row = region(bound.region)?.querySelectorAll('ul > li')[i] ?? null;
+        await press(button(label('merge_8851aaa7'), row));
+        const theirs = [
+          ...(region(bound.region)?.querySelectorAll('input[type="radio"]') ?? []),
+        ].filter((radio) =>
+          radio.parentElement?.textContent?.includes(label('use_the_proposal_s_d4ba14fc')),
+        );
+        if (theirs.length) {
+          await act(async () => {
+            for (const radio of theirs) fireEvent.click(radio);
+          });
+          await press(button(label('merge_with_these_choices_3db76e03'), region(bound.region)));
+        }
+      }
+    }
+  } catch (caught) {
+    error = `driver: ${(caught as Error).message}`;
+  } finally {
+    view.unmount();
+    client.clear();
+    globalThis.fetch = realFetch;
+  }
+  const first = steps[0];
+  if (!error && first?.answer.code === 'fixture-missing')
+    error = `fixture-missing: ${first.fixtureKey}`;
+  if (!error && !steps.length) error = 'driver: the panel sent no request';
+  return {
+    ...base,
+    reach: {
+      bound: true,
+      control: bound.control,
+      ...(bound.missing.length ? { partial: true, missing: bound.missing } : {}),
+    },
+    steps: steps.map(({ phase, fixtureKey, ...step }) => ({
+      ...step,
+      ...(step.answer.code === 'fixture-missing' ? { fixtureKey } : {}),
+      shown: shownAfter[phase] ?? { text: '', codes: [], actions: [] },
+    })),
+    writes,
+    error,
+  };
+}
+
+afterEach(cleanup);
+
+const written: string[] = [];
+mkdirSync(CASES, { recursive: true });
+for (const op of OPS) {
+  const roles = fixtures.filter((f) => f.scenario === SCENARIO[op]);
+  for (const fixture of roles) {
+    test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}`, async () => {
+      const caseFile = await runCase(op, fixture, BOUND[op]);
+      const path = join(CASES, `${op}.${fixture.role}.json`);
+      writeFileSync(path, `${JSON.stringify(caseFile, null, 2)}\n`);
+      written.push(path);
+      expect(caseFile.error ?? '').not.toStartWith('driver:');
+    });
+  }
+}
+
+test('run manifest for the validator', () => {
+  writeFileSync(
+    join(HERE, '.last-run.json'),
+    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => f.role), written }, null, 2)}\n`,
+  );
+  expect(fixtures.length).toBeGreaterThan(0);
+});

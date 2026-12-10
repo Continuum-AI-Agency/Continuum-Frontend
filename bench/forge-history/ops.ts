@@ -1,0 +1,124 @@
+// The web surface's operations L01-L27 for the git-library climb: which History control each one
+// has today, and how the driver works it. Scenario and family tables are copied from
+// template-forge bench/git-library/grade.mjs (CASES, FAMILIES); that file is the source.
+
+export type OpId = `L${string}`;
+
+/** grade.mjs CASES: the scenario each operation runs on. */
+export const SCENARIO: Record<string, string> = {
+  L01: 'S1',
+  L02: 'S1',
+  L03: 'S1',
+  L04: 'S1',
+  L05: 'S1',
+  L08: 'S1',
+  L09: 'S1',
+  L11: 'S1',
+  L26: 'S1',
+  L27: 'S1',
+  L06: 'S2',
+  L07: 'S2',
+  L10: 'S2',
+  L12: 'S2',
+  L13: 'S2',
+  L25: 'S2',
+  L14: 'S3',
+  L15: 'S3',
+  L16: 'S3',
+  L17: 'S3',
+  L18: 'S3',
+  L19: 'S3',
+  L20: 'S3',
+  L21: 'S4',
+  L22: 'S4',
+  L24: 'S4',
+  L23: 'S5',
+};
+
+/** grade.mjs FAMILIES. */
+export const FAMILIES: Record<string, string[]> = {
+  core: ['L01', 'L02', 'L03', 'L04', 'L09'],
+  visual: ['L05'],
+  branches: ['L06', 'L07', 'L08'],
+  'merge-revert': ['L10', 'L11'],
+  proposals: ['L21'],
+  'fork-pull': ['L13', 'L14', 'L16', 'L17', 'L19'],
+  inbox: ['L20'],
+  'blame-comments': ['L22', 'L23'],
+  'sync-client': ['L15', 'L18'],
+  'cherry-pick-stash': ['L12', 'L25'],
+  'protect-reflog-search': ['L24', 'L26', 'L27'],
+};
+
+export const familyOf = (op: string) =>
+  Object.entries(FAMILIES).find(([, ops]) => ops.includes(op))?.[0] ?? 'unknown';
+
+/** The History region an operation lives in: a section's aria-label key, or the upstream banner. */
+export type Region = { section: string } | { banner: true };
+
+/** How the driver works an operation through the panel's own controls. */
+export type Drive =
+  | { kind: 'open' }
+  | { kind: 'compare' }
+  | { kind: 'merge-proposals' }
+  | { kind: 'banner'; press: Array<'take' | 'decline'> };
+
+export type BoundOp = {
+  control: string;
+  region: Region;
+  drive: Drive;
+  /** The requests the operation needs that no control sends today (drivers.mjs WEB_NEEDS). */
+  missing: string[];
+};
+
+const VERSIONS = { section: 'versions_f89ea270' };
+const COMPARE = { section: 'compare_e888155d' };
+const PROPOSALS = { section: 'proposals_834cfc1e' };
+
+/** Operations with a control in the History panel today; every other one is unbound. */
+export const BOUND: Record<string, BoundOp> = {
+  L03: {
+    control: 'History tab › Versions',
+    region: VERSIONS,
+    drive: { kind: 'open' },
+    missing: [],
+  },
+  L04: {
+    control: 'History tab › Versions › pick two › Compare',
+    region: COMPARE,
+    drive: { kind: 'compare' },
+    missing: [],
+  },
+  L06: {
+    control: 'History tab › Versions (ref badges)',
+    region: VERSIONS,
+    drive: { kind: 'open' },
+    missing: ['POST branches'],
+  },
+  L10: {
+    control: 'History tab › Proposals › Merge (preview, conflict picker)',
+    region: PROPOSALS,
+    drive: { kind: 'merge-proposals' },
+    missing: ['POST merges'],
+  },
+  L17: {
+    control: 'History tab › Take the update',
+    region: { banner: true },
+    drive: { kind: 'banner', press: ['take'] },
+    missing: ['POST pull +mode'],
+  },
+  L20: {
+    control: 'History tab › Not now / Take the update',
+    region: { banner: true },
+    drive: { kind: 'banner', press: ['decline', 'take'] },
+    missing: ['PUT upstream +pin'],
+  },
+  L21: {
+    control: 'History tab › Proposals › Merge',
+    region: PROPOSALS,
+    drive: { kind: 'merge-proposals' },
+    missing: ['POST proposals', 'POST proposals/:id/reviews', 'PUT proposals/:id'],
+  },
+};
+
+export const OPS = Array.from({ length: 27 }, (_, i) => `L${String(i + 1).padStart(2, '0')}`);

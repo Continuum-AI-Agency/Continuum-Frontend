@@ -1,0 +1,194 @@
+{
+  "contract": "git-library-fixture/1",
+  "sample": true,
+  "scenario": "S4",
+  "role": "proposals",
+  "templateId": "bc370007-43a2-4881-9dbc-99708488102d",
+  "assetId": "bc370007-43a2-4881-9dbc-99708488102d",
+  "split": "train",
+  "answers": {
+    "GET graph?limit=200": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "versions": [
+            {
+              "id": "01a261df-1661-73ac-ac11-4964be6c8ed9",
+              "parent": "01a261df-1310-769d-95cc-c784b93d2f9d",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:02.000Z",
+              "refs": [
+                "draft.f5e378d7-7145-48d5-a083-5049bdc8d83e"
+              ]
+            },
+            {
+              "id": "01a261df-14e4-7475-a7b3-b04345af94bd",
+              "parent": "01a261df-1310-769d-95cc-c784b93d2f9d",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:01.000Z",
+              "refs": [
+                "draft.63e1d496-48d3-476b-9ef4-de8b754f3293"
+              ]
+            },
+            {
+              "id": "01a261df-1310-769d-95cc-c784b93d2f9d",
+              "parent": null,
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:00.000Z",
+              "refs": [
+                "published"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "GET proposals?state=open": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "proposals": [
+            {
+              "id": "1c4510bc-2f9d-4baa-89f0-f4cb7a01a326",
+              "title": "S4 clean proposal",
+              "from": "draft.63e1d496-48d3-476b-9ef4-de8b754f3293",
+              "into": "published",
+              "state": "open",
+              "approved": false
+            },
+            {
+              "id": "7d4af228-fe2e-4ac7-b873-c59e0bc5b3ff",
+              "title": "S4 conflicting proposal",
+              "from": "draft.f5e378d7-7145-48d5-a083-5049bdc8d83e",
+              "into": "published",
+              "state": "open",
+              "approved": false
+            },
+            {
+              "id": "70f73226-2d18-43f4-b557-eba75f1d10a7",
+              "title": "S4 proposal from a fork",
+              "from": {
+                "templateId": "4863e520-70c8-431c-a72e-c65eb9527b8e",
+                "ref": "published"
+              },
+              "into": "published",
+              "state": "open",
+              "approved": false
+            }
+          ]
+        }
+      }
+    },
+    "GET upstream": {
+      "status": 422,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": false,
+        "errors": [
+          {
+            "code": "NOT_A_FORK",
+            "message": "bc370007-43a2-4881-9dbc-99708488102d was not forked from a template",
+            "retryable": false
+          }
+        ]
+      }
+    },
+    "POST merges/preview": [
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "into": "published",
+            "from": "draft.63e1d496-48d3-476b-9ef4-de8b754f3293",
+            "conflicts": [],
+            "previewToken": "sample-preview-clean"
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "into": "published",
+            "from": "draft.f5e378d7-7145-48d5-a083-5049bdc8d83e",
+            "conflicts": [
+              {
+                "target": "comp:c_324a81cb81538857/layer:20/prop:Source Text",
+                "base": "es la textura que puedes\nconservar todo el invierno.",
+                "ours": "S4 proposal",
+                "theirs": "S4 other proposal"
+              }
+            ],
+            "previewToken": "sample-preview-conflict"
+          }
+        }
+      },
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "into": "published",
+            "from": "published",
+            "conflicts": [],
+            "previewToken": "sample-preview-cross"
+          }
+        }
+      }
+    ],
+    "POST proposals/1c4510bc-2f9d-4baa-89f0-f4cb7a01a326/merge": [
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "id": "1c4510bc-2f9d-4baa-89f0-f4cb7a01a326",
+            "state": "merged"
+          }
+        }
+      }
+    ],
+    "POST proposals/7d4af228-fe2e-4ac7-b873-c59e0bc5b3ff/merge": [
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "id": "7d4af228-fe2e-4ac7-b873-c59e0bc5b3ff",
+            "state": "merged"
+          }
+        }
+      }
+    ],
+    "POST proposals/70f73226-2d18-43f4-b557-eba75f1d10a7/merge": [
+      {
+        "status": 409,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": false,
+          "errors": [
+            {
+              "code": "APPROVAL_REQUIRED",
+              "message": "published is protected: published's head needs an approval",
+              "retryable": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
