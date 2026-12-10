@@ -9,6 +9,7 @@
 
 import type {
   LiveLocalized,
+  LiveModule,
   LiveRoutedAgent,
   LiveRouteResponse,
   LiveSelection,
@@ -32,6 +33,14 @@ export type ChatTurn = {
   error?: string;
   /** This turn is the n-th (0-based) user message in its agent's transcript. */
   agentIndex: number;
+  /**
+   * The canvas as it stood when the turn was sent (module id → seq): what the turn placed or
+   * transformed is read against it, never against a clock, so a skewed server time cannot move a
+   * module into the wrong turn.
+   */
+  baseline?: Readonly<Record<string, number>>;
+  /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
+  moduleIds?: readonly string[];
 };
 
 export type ChatNote = {
@@ -161,4 +170,33 @@ export function jainaTurnCount(messages: readonly JainaMessageLike[]): number {
 
 export function organicTurnCount(messages: readonly OrganicMessageLike[]): number {
   return messages.filter((message) => message.role === 'user').length;
+}
+
+type ModuleLike = Pick<LiveModule, 'id' | 'seq' | 'sessionRef' | 'spec' | 'state' | 'origin'>;
+
+/** The canvas as it stands now (module id → seq): a turn's baseline. */
+export function canvasBaseline(modules: readonly ModuleLike[]): Record<string, number> {
+  return Object.fromEntries(modules.map((module) => [module.id, module.seq]));
+}
+
+/**
+ * The modules a Jaina turn of this session changed on the canvas, in canvas order: every live
+ * module that was not there when the turn was sent, and every one whose seq moved since (placed
+ * again, folded into, transformed or re-read). A module counts when this session wrote it or Jaina
+ * was its last writer — a read of Jaina's folds into a module another conversation placed.
+ */
+export function turnModuleIds(
+  modules: readonly ModuleLike[],
+  sessionId: string,
+  baseline: Readonly<Record<string, number>>,
+): string[] {
+  return modules
+    .filter((module) => {
+      if (module.state === 'removed') return false;
+      const ours = module.sessionRef?.sessionId === sessionId || module.origin === 'jaina';
+      if (!ours) return false;
+      const before = baseline[module.id];
+      return before === undefined || before !== module.seq;
+    })
+    .map((module) => module.id);
 }

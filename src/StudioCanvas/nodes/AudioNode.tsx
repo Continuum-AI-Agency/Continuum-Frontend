@@ -6,7 +6,7 @@ import {
   type Node as ReactFlowNode,
   useEdges,
 } from '@xyflow/react';
-import { Copy, Pause, Play, Trash2, Unlink, Volume2 } from 'lucide-react';
+import { AudioLines, Copy, Pause, Play, Trash2, Unlink, Volume2 } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,6 +40,7 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { AudioNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
 import { stageAndUploadReferenceFile } from '../utils/uploadReferenceFile';
+import { ElevenLabsSpeechDialog } from './ElevenLabsSpeechDialog';
 import { MediaTrimStrip } from './media/MediaTrimStrip';
 import { CLEARED_TRIM } from './media/mediaTrim';
 
@@ -66,6 +67,7 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
+  const [speechOpen, setSpeechOpen] = useState(false);
 
   const audioConnections = edges.filter(
     (edge) => edge.source === id && edge.sourceHandle === 'audio',
@@ -395,6 +397,9 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
         <ContextMenuContent className="w-52">
           <ContextMenuLabel>{translateUi('audio_reference_7cc3183d')}</ContextMenuLabel>
           <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => setSpeechOpen(true)}>
+            <AudioLines className="mr-2 h-4 w-4" /> {translateUi('speak_with_elevenlabs_010c91b7')}
+          </ContextMenuItem>
           <ContextMenuItem onClick={() => duplicateNode(id)}>
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
@@ -414,6 +419,26 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
+      <ElevenLabsSpeechDialog
+        brandId={brandId}
+        open={speechOpen}
+        onOpenChange={setSpeechOpen}
+        onSpoken={(audio, text) => {
+          setAudioSrc(audio.url);
+          updateNodeData(id, {
+            audio: audio.url,
+            fileName: `${text.slice(0, 40)}.mp3`,
+            assetId: audio.assetId ?? undefined,
+            assetVersionId: undefined,
+            sourcePath: audio.storagePath,
+            bucket: audio.bucket,
+            sourceUrl: audio.url,
+            referenceStatus: audio.assetId ? 'ready' : undefined,
+            ...CLEARED_TRIM,
+          });
+          triggerSave();
+        }}
+      />
     </TooltipProvider>
   );
 }

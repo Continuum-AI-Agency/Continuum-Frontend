@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'bun:test';
+import { LIVE_OP_VERSION, liveOpEnvelopeSchema } from '@continuum/contracts';
+import { BRAND_ID, liveModule, moduleId } from './__fixtures__/canvas';
+import {
+  chunkOps,
+  clearOps,
+  LIVE_OPS_PER_ENVELOPE,
+  modulesToClear,
+  restoreOps,
+} from './startFresh';
+
+describe('modulesToClear', () => {
+  it('takes the live modules that are neither pinned nor locked, and nothing else', () => {
+    const modules = [
+      liveModule(1),
+      liveModule(2, { state: 'aging' }),
+      liveModule(3, { pinned: true }),
+      liveModule(4, { locked: true }),
+      liveModule(5, { state: 'shelved', zone: 'shelf' }),
+      liveModule(6, { state: 'removed' }),
+    ];
+    const order = modules.map((m) => m.id);
+    // Module 1 heads the canvas order: it is the headline and stays.
+    expect(modulesToClear(modules, order).map((m) => m.id)).toEqual([moduleId(2)]);
+  });
+
+  it('keeps the headline: the first LIVE module of the canvas order, past shelved ones', () => {
+    const modules = [liveModule(1, { state: 'shelved', zone: 'shelf' }), liveModule(2), liveModule(3)];
+    const order = [moduleId(1), moduleId(2), moduleId(3)];
+    expect(modulesToClear(modules, order).map((m) => m.id)).toEqual([moduleId(3)]);
+  });
+});
+
+describe('the ops "Empezar de cero" sends', () => {
+  it('removes each cleared module, in envelopes the Backend accepts', () => {
+    const modules = Array.from({ length: 45 }, (_, i) => liveModule(i + 1));
+    const chunks = chunkOps(clearOps(modules));
+    expect(chunks.map((chunk) => chunk.length)).toEqual([20, 20, 5]);
+    expect(LIVE_OPS_PER_ENVELOPE).toBe(20);
+    for (const ops of chunks) {
+      const parsed = liveOpEnvelopeSchema.safeParse({
+        version: LIVE_OP_VERSION,
+        brandId: BRAND_ID,
+        ops,
+        origin: 'user',
+      });
+      expect(parsed.success).toBe(true);
+    }
+    expect(chunks[0]?.[0]).toEqual({ op: 'remove', moduleId: moduleId(1) });
+  });
+
+  it('Undo places each module back with its own id, read and words', () => {
+    const pending = liveModule(2, {
+      envelope: { status: 'pending', reasonCode: 'job_running', source: { surface: 'http' } },
+    });
+    const ops = restoreOps([liveModule(1), pending], [moduleId(1), moduleId(2)], 0);
+    expect(ops[0]).toEqual({
+      op: 'place',
+      module: {
+        id: moduleId(1),
+        type: 'example-type-1',
+        title: 'Module 1',
+        reason: 'Reason 1',
+        params: { range: 'last_7d' },
+        spec: { tool: 'example_tool', args: {} },
+        size: 'M',
+        envelope: { status: 'ready', data: { value: 1 }, source: { surface: 'http' } },
+      },
+    });
+    // A read still in flight is read again instead of being stored as pending.
+    expect(ops[1]?.module?.envelope).toBeUndefined();
+    expect(
+      liveOpEnvelopeSchema.safeParse({
+        version: LIVE_OP_VERSION,
+        brandId: BRAND_ID,
+        ops,
+        origin: 'user',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('Undo replays the canvas order through "a place lands under the headline"', () => {
+    const order = [1, 2, 3, 4].map(moduleId);
+    const cleared = [3, 1, 4, 2].map((n) => liveModule(n));
+    const ids = (stayed: number) => restoreOps(cleared, order, stayed).map((op) => op.module?.id);
+    // Emptied canvas: the first becomes the headline again, the rest land under it in reverse.
+    expect(ids(0)).toEqual([1, 4, 3, 2].map(moduleId));
+    // Under a pinned module that stayed: every one lands under it, so all go in reverse.
+    expect(ids(1)).toEqual([4, 3, 2, 1].map(moduleId));
+  });
+});

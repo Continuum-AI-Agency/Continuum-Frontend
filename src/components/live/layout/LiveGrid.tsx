@@ -1,312 +1,198 @@
 'use client';
 
-// Draws a solved Live canvas. Two ways, one solver:
+// Draws a canvas stream (solver.ts): the headline across the top, then one section per turn,
+// newest first, each a 12-column grid that adds rows as modules arrive. The canvas scrolls down;
+// it never scrolls sideways. On a stage (Now, an opened canvas) the grid is its own scroller and
+// returns to the top when a newer section arrives, so the latest answer is in view; elsewhere (a
+// session's modules) the page scrolls.
 //
-//   fit  — the demo's stage (V3.1): the canvas fills the space it is given and never scrolls.
-//          `solveAndFit` gives every piece a pixel rectangle (headline on top, focus columns, the
-//          rail on the right, heights split by weight); pieces sit absolutely and glide to their
-//          new rectangle when the layout changes. Only a module's own body may scroll. The shelf is
-//          a strip of chips along the bottom.
-//   flow — everything else (a session's modules, a phone-width stage): the zones stack in solver
-//          order and the page scrolls. Cells keep their grid placement from the solver once the
-//          canvas is wide.
+// Every module cell is the demo's `.piece`: a size container named `piece` with a fixed height
+// (a short row for S and M modules, a tall one for L and XL), so what a module draws fits the cell
+// it was given (container units, archetypes.module.css and the forms' height caps). Narrower than
+// the canvas breakpoint, cells stack one per row at the same heights.
 //
-// A stage asked to fit is measured before its pieces show. Until the first measure (the server's
-// markup, the moment before hydration) the flow layout is drawn transparent from md up, so a
-// desktop never sees the long scrolling layout and then the jump to the fitted one; a phone, which
-// keeps the flow layout anyway, sees it at once. Transparent, not `visibility: hidden`: the text
-// stays in the accessibility tree and copyable while the page hydrates.
-//
-// A fitted cell is the demo's `.piece`: a size container named `piece`, so what a module draws can
-// grow with the rectangle it was given (container units, archetypes.module.css).
-//
-// Each cell is keyed by module id, so a module that updates, transforms or moves between zones
-// keeps its DOM node and changes in place.
+// Each cell is keyed by module id, so a module that updates, transforms or moves to a newer
+// section keeps its DOM node and changes in place.
 
 import type { LiveModule } from '@continuum/contracts';
-import { ChevronDown, ChevronUp } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useTranslations } from 'next-intl';
-import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import {
-  LIVE_FIT_MIN_WIDTH,
-  LIVE_SHELF_STRIP_PX,
-  type LiveLayout,
-  type LiveLayoutOptions,
-  type LivePlacement,
-  type LiveStageSize,
-  solveAndFit,
-} from './solver';
+import { whyChip } from '../now/LiveModuleFrame';
+import type { LivePlacement, LiveRowHeight, LiveStream, LiveStreamSection } from './solver';
 
-type CellStyle = CSSProperties & Record<'--c' | '--s' | '--r' | '--rs', number>;
+type CellStyle = CSSProperties & Record<'--c' | '--s' | '--r', number>;
 
-const cellStyle = (placement: LivePlacement): CellStyle => ({
-  '--c': placement.col,
-  '--s': placement.colSpan,
-  '--r': placement.row,
-  '--rs': placement.rowSpan,
-});
+const ROW_HEIGHT: Record<LiveRowHeight, string> = { short: '18rem', tall: '22rem' };
 
 /** Grid placement applies only once the canvas is wide; narrower, cells stack. */
 const PLACED_CELL =
-  '@4xl/live-canvas:[grid-column:var(--c)/span_var(--s)] @4xl/live-canvas:[grid-row:var(--r)/span_var(--rs)]';
-
-const byReadingOrder = (a: LivePlacement, b: LivePlacement) => a.row - b.row || a.col - b.col;
-
-/** The demo's glide: pieces move and resize to their new rectangle. */
-const GLIDE =
-  'transition-[left,top,width,height] duration-[650ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none';
-
-export type RenderLiveModule = (module: LiveModule, placement: LivePlacement) => ReactNode;
-
-type LiveGridProps = {
-  /** The solved layout without a stage (flow mode, and the fallback before the stage is measured). */
-  layout: LiveLayout;
-  modules: readonly LiveModule[];
-  /** Fit the canvas to its container (Now): the container must have a definite height. */
-  fit?: boolean;
-  /** The options the layout was solved with: the fit re-solves with them. */
-  options?: LiveLayoutOptions;
-  renderModule: RenderLiveModule;
-};
+  '@4xl/live-canvas:[grid-column:var(--c)/span_var(--s)] @4xl/live-canvas:[grid-row:var(--r)] @4xl/live-canvas:h-auto';
 
 /** The demo's piece: a size container, so a module's content can use the cell's height. */
 const PIECE = '[container-type:size] [container-name:piece]';
 
-/**
- * The stage's size, measured before the browser paints (a layout effect) and re-observed whenever
- * the measured element changes (flow ↔ fitted).
- */
-function useStageSize(enabled: boolean) {
-  const [element, ref] = useState<HTMLDivElement | null>(null);
-  const [size, setSize] = useState<LiveStageSize | null>(null);
-  useLayoutEffect(() => {
-    if (!enabled || !element) return;
-    const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
-      setSize((current) =>
-        current && Math.abs(current.width - width) < 1 && Math.abs(current.height - height) < 1
-          ? current
-          : { width, height },
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [enabled, element]);
-  return { ref, size };
+export type RenderLiveModule = (module: LiveModule, options: { headline: boolean }) => ReactNode;
+
+type LiveGridProps = {
+  stream: LiveStream;
+  modules: readonly LiveModule[];
+  /** The grid fills a stage and scrolls inside it (Now, an opened canvas). */
+  scroll?: boolean;
+  renderModule: RenderLiveModule;
+};
+
+const SECTION_COPY = {
+  es: { open: 'Al abrir', now: 'ahora' },
+  en: { open: 'On open', now: 'just now' },
+} as const;
+
+/** "hace 5 min" / "5 min ago", from an ISO time; empty when it cannot be read. */
+function relativeTime(iso: string, locale: 'es' | 'en', now = Date.now()): string {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return '';
+  const seconds = Math.round((at - now) / 1000);
+  if (Math.abs(seconds) < 45) return SECTION_COPY[locale].now;
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  const minutes = Math.round(seconds / 60);
+  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return format.format(hours, 'hour');
+  return format.format(Math.round(hours / 24), 'day');
 }
 
-function ShelfStrip({
-  placements,
+/** The one line that names where a section came from, and when. */
+export function sectionLabel(
+  section: Pick<LiveStreamSection, 'turn' | 'updatedAt'>,
+  lead: Pick<LiveModule, 'reason'> | undefined,
+  locale: 'es' | 'en',
+  now?: number,
+): string {
+  const where =
+    section.turn === null ? SECTION_COPY[locale].open : whyChip(lead?.reason ?? '').trim();
+  const when = relativeTime(section.updatedAt, locale, now);
+  return [where, when].filter(Boolean).join(' · ');
+}
+
+function Section({
+  section,
   byId,
   renderModule,
-  fitted,
+  locale,
+  reduceMotion,
 }: {
-  placements: readonly LivePlacement[];
+  section: LiveStreamSection;
   byId: ReadonlyMap<string, LiveModule>;
   renderModule: RenderLiveModule;
-  fitted: boolean;
+  locale: 'es' | 'en';
+  reduceMotion: boolean;
 }) {
-  const t = useTranslations('dashboard');
-  if (placements.length === 0) return null;
+  const label = sectionLabel(section, byId.get(section.leadId), locale);
+  const sizeOf = (placement: LivePlacement) => byId.get(placement.id)?.size ?? 'M';
+  const rows = section.rows.map((row) => ROW_HEIGHT[row]).join(' ');
   return (
     <section
-      className={cn(
-        'flex items-center gap-1.5 overflow-x-auto border-t border-dashed border-border/80 px-4',
-        fitted
-          ? 'absolute inset-x-0 bottom-0 z-[3] bg-background/85 backdrop-blur-sm'
-          : 'flex-wrap py-3',
-      )}
-      style={fitted ? { height: LIVE_SHELF_STRIP_PX } : undefined}
-      aria-label={t('live_now_shelf')}
-      title={t('live_now_shelf_hint')}
-      data-testid="live-zone-shelf"
+      aria-label={label}
+      className="flex flex-col gap-2"
+      data-section-turn={section.turn ?? 'open'}
+      data-testid="live-canvas-section"
     >
-      <h2 className="mr-1 shrink-0 text-[11px] font-medium text-muted-foreground">
-        {t('live_now_shelf')}
+      <h2
+        className="truncate px-0.5 text-[11.5px] font-medium text-muted-foreground"
+        data-testid="live-canvas-section-label"
+        title={label}
+      >
+        {label}
       </h2>
-      {[...placements].sort(byReadingOrder).map((placement) => {
-        const module = byId.get(placement.id);
-        if (!module) return null;
-        return (
-          <div
-            key={placement.id}
-            className="shrink-0"
-            data-testid="live-cell"
-            data-zone="shelf"
-            data-col={placement.col}
-            data-span={placement.colSpan}
-            data-row={placement.row}
-          >
-            {renderModule(module, placement)}
-          </div>
-        );
-      })}
+      <div
+        className="grid grid-cols-1 gap-4 @4xl/live-canvas:grid-cols-12 @4xl/live-canvas:[grid-template-rows:var(--rows)]"
+        style={{ '--rows': rows } as CSSProperties}
+      >
+        {[...section.placements]
+          .sort((a, b) => a.row - b.row || a.col - b.col)
+          .map((placement) => {
+            const module = byId.get(placement.id);
+            if (!module) return null;
+            const tall = sizeOf(placement) === 'L' || sizeOf(placement) === 'XL';
+            const style: CellStyle = {
+              '--c': placement.col,
+              '--s': placement.colSpan,
+              '--r': placement.row,
+            };
+            return (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className={cn('min-w-0', PIECE, tall ? 'h-[22rem]' : 'h-[18rem]', PLACED_CELL)}
+                data-col={placement.col}
+                data-module-id={placement.id}
+                data-row={placement.row}
+                data-section={section.key}
+                data-span={placement.colSpan}
+                data-testid="live-cell"
+                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                key={placement.id}
+                style={style}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}
+              >
+                {renderModule(module, { headline: false })}
+              </motion.div>
+            );
+          })}
+      </div>
     </section>
   );
 }
 
-export function LiveGrid({ layout, modules, fit = false, options, renderModule }: LiveGridProps) {
+export function LiveGrid({ stream, modules, scroll = false, renderModule }: LiveGridProps) {
   const t = useTranslations('dashboard');
-  const reduceMotion = useReducedMotion();
+  const locale = useLocale().toLowerCase().startsWith('es') ? 'es' : 'en';
+  const reduceMotion = useReducedMotion() ?? false;
   const byId = useMemo(() => new Map(modules.map((module) => [module.id, module])), [modules]);
-  const { ref, size } = useStageSize(fit);
-  const [headlineOpen, setHeadlineOpen] = useState(false);
-  const fitted = fit && size !== null && size.width >= LIVE_FIT_MIN_WIDTH && size.height > 0;
-  const solved = useMemo(
-    () => (fitted && size ? solveAndFit(modules, options ?? {}, size) : null),
-    [fitted, size, modules, options],
-  );
+  const root = useRef<HTMLDivElement>(null);
 
-  if (solved && size) {
-    const placementOf = new Map<string, LivePlacement>();
-    if (solved.layout.headline) placementOf.set(solved.layout.headline.id, solved.layout.headline);
-    for (const p of [...solved.layout.focus, ...solved.layout.rail]) placementOf.set(p.id, p);
-    return (
-      <div
-        ref={ref}
-        className="@container/live-canvas relative h-full w-full overflow-hidden"
-        data-testid="live-grid"
-        data-fit="true"
-        data-stage-width={Math.round(size.width)}
-        data-stage-height={Math.round(size.height)}
-      >
-        {solved.rects.map((rect) => {
-          const module = byId.get(rect.id);
-          const placement = placementOf.get(rect.id);
-          if (!module || !placement) return null;
-          const headline = rect.zone === 'headline';
-          const open = headline && headlineOpen;
-          const height = open ? Math.max(rect.h, Math.round(solved.height * 0.7)) : rect.h;
-          return (
-            <motion.div
-              key={rect.id}
-              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.45, ease: 'easeOut' }}
-              className={cn('absolute min-w-0', PIECE, GLIDE, open ? 'z-10' : 'z-[2]')}
-              style={{ left: rect.x, top: rect.y, width: rect.w, height }}
-              data-testid="live-cell"
-              data-zone={placement.zone}
-              data-col={placement.col}
-              data-span={placement.colSpan}
-              data-row={placement.row}
-              data-expanded={headline ? String(open) : undefined}
-            >
-              {headline ? (
-                <section
-                  aria-label={t('live_title')}
-                  className="h-full"
-                  data-testid="live-zone-headline"
-                >
-                  {renderModule(module, placement)}
-                </section>
-              ) : (
-                renderModule(module, placement)
-              )}
-              {headline ? (
-                <button
-                  type="button"
-                  onClick={() => setHeadlineOpen((value) => !value)}
-                  aria-expanded={open}
-                  className="absolute right-3 bottom-2 z-[3] inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/95 px-2 py-0.5 text-[11px] font-medium text-primary shadow-sm hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  data-testid="live-headline-more"
-                >
-                  {open ? t('live_headline_less') : t('live_headline_more')}
-                  {open ? (
-                    <ChevronUp className="size-3" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="size-3" aria-hidden="true" />
-                  )}
-                </button>
-              ) : null}
-            </motion.div>
-          );
-        })}
-        <ShelfStrip
-          placements={solved.layout.shelf}
-          byId={byId}
-          renderModule={renderModule}
-          fitted
-        />
-      </div>
-    );
-  }
+  // A newer section arriving at the top brings the scroller back up to it.
+  const top = stream.sections[0]?.key ?? null;
+  const lastTop = useRef(top);
+  useLayoutEffect(() => {
+    if (top === lastTop.current) return;
+    lastTop.current = top;
+    if (scroll && root.current) root.current.scrollTop = 0;
+  }, [top, scroll]);
 
-  const cell = (placement: LivePlacement, className?: string) => {
-    const module = byId.get(placement.id);
-    if (!module) return null;
-    return (
-      <div
-        key={placement.id}
-        className={cn('min-w-0', className)}
-        style={cellStyle(placement)}
-        data-testid="live-cell"
-        data-zone={placement.zone}
-        data-col={placement.col}
-        data-span={placement.colSpan}
-        data-row={placement.row}
-      >
-        {renderModule(module, placement)}
-      </div>
-    );
-  };
-
-  const hasRail = layout.rail.length > 0;
-  // Asked to fit and not measured yet: nothing a desktop should see (see the header comment).
-  const measuring = fit && size === null;
+  const headline = stream.headline ? byId.get(stream.headline) : undefined;
   return (
     <div
-      ref={ref}
-      // Asked to fit but too narrow (a phone, a narrow window beside the chat): the canvas stacks
-      // and scrolls inside the stage.
       className={cn(
-        '@container/live-canvas flex flex-col gap-4',
-        fit && 'p-4 md:h-full md:overflow-y-auto',
-        measuring && 'md:opacity-0',
+        '@container/live-canvas flex min-w-0 flex-col gap-5 overflow-x-hidden',
+        scroll && 'p-4 md:h-full md:overflow-y-auto md:overscroll-contain',
       )}
+      data-scroll={scroll ? 'true' : 'false'}
       data-testid="live-grid"
-      data-fit="false"
-      data-measuring={measuring ? 'true' : undefined}
+      ref={root}
     >
-      {layout.headline ? (
+      {headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
-          {cell(layout.headline)}
+          <div
+            className="min-w-0 [container-type:inline-size] [container-name:piece]"
+            data-module-id={headline.id}
+            data-section="headline"
+            data-testid="live-cell"
+          >
+            {renderModule(headline, { headline: true })}
+          </div>
         </section>
       ) : null}
-
-      <div className="grid grid-cols-1 gap-4 @4xl/live-canvas:grid-cols-12">
-        <section
-          className={cn(
-            'grid grid-cols-1 content-start gap-4',
-            hasRail ? '@4xl/live-canvas:col-span-8' : '@4xl/live-canvas:col-span-12',
-            hasRail ? '@4xl/live-canvas:grid-cols-8' : '@4xl/live-canvas:grid-cols-12',
-          )}
-          data-testid="live-zone-focus"
-          data-columns={layout.focusColumns}
-        >
-          {[...layout.focus].sort(byReadingOrder).map((placement) => cell(placement, PLACED_CELL))}
-        </section>
-        {hasRail ? (
-          <aside
-            className="flex flex-col gap-4 @4xl/live-canvas:col-span-4 @4xl/live-canvas:self-start"
-            data-testid="live-zone-rail"
-          >
-            {layout.rail.map((placement) => cell(placement))}
-          </aside>
-        ) : null}
-      </div>
-
-      <ShelfStrip
-        placements={layout.shelf}
-        byId={byId}
-        renderModule={renderModule}
-        fitted={false}
-      />
+      {stream.sections.map((section) => (
+        <Section
+          byId={byId}
+          key={section.key}
+          locale={locale}
+          reduceMotion={reduceMotion}
+          renderModule={renderModule}
+          section={section}
+        />
+      ))}
     </div>
   );
 }

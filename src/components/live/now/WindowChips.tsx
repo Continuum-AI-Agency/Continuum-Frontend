@@ -1,0 +1,126 @@
+'use client';
+
+// The window a module reads, switchable in place: 7, 14 or 30 days, and 3 where the read really
+// covers any span of days (N complete days ending yesterday; the entry says which, liveEntryWindows). The same question with another window is the same module, never a second one: a chip
+// re-reads this module for its window (`liveWindowSwitchOp`, the person's own op, so it never
+// counts as the latest question). Only modules whose catalog entry takes `range` draw the chips.
+
+import {
+  LIVE_CATALOG,
+  LIVE_SWITCHABLE_RANGES,
+  type LiveModule,
+  type LiveSwitchableRange,
+  liveEntryWindows,
+  liveWindowSwitchOp,
+} from '@continuum/contracts';
+import { useLocale } from 'next-intl';
+import { useToastContext } from '@/components/ui/ToastProvider';
+import { useLiveOp } from '@/lib/live/api';
+import { cn } from '@/lib/utils';
+import { useLiveContext } from '../shell/LiveContext';
+
+const DAYS: Record<LiveSwitchableRange, number> = {
+  last_3d: 3,
+  last_7d: 7,
+  last_14d: 14,
+  last_30d: 30,
+};
+
+const COPY = {
+  es: {
+    group: 'Ventana de días',
+    chip: (days: number) => `Últimos ${days} días`,
+    failed: 'No pude cambiar la ventana. Intenta de nuevo.',
+  },
+  en: {
+    group: 'Window of days',
+    chip: (days: number) => `Last ${days} days`,
+    failed: 'Could not switch the window. Try again.',
+  },
+} as const;
+
+const WINDOWS = new Map(
+  LIVE_CATALOG.map((entry) => [entry.type, liveEntryWindows(entry)] as const).filter(
+    ([, windows]) => windows.length > 0,
+  ),
+);
+
+/** The windows a person can switch this module to; empty when it is not read over a window. */
+export function windowsOf(module: Pick<LiveModule, 'type'>): readonly LiveSwitchableRange[] {
+  return WINDOWS.get(module.type) ?? [];
+}
+
+/** True when a person can switch this module's window. */
+export function switchesWindow(module: Pick<LiveModule, 'type'>): boolean {
+  return windowsOf(module).length > 0;
+}
+
+/** The switchable window the module reads now, if it is one of the chips. */
+export function currentWindow(
+  module: Pick<LiveModule, 'params' | 'spec'>,
+): LiveSwitchableRange | null {
+  const range = module.params.range ?? module.spec.range;
+  return (LIVE_SWITCHABLE_RANGES as readonly string[]).includes(range ?? '')
+    ? (range as LiveSwitchableRange)
+    : null;
+}
+
+export function WindowChips({
+  module,
+  disabled = false,
+  className,
+}: {
+  module: LiveModule;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { brandId, canvasId } = useLiveContext();
+  const copy = COPY[useLocale().startsWith('es') ? 'es' : 'en'];
+  const toast = useToastContext();
+  const op = useLiveOp(brandId);
+  if (!switchesWindow(module)) return null;
+  const current = currentWindow(module);
+  const busy = op.isPending || module.envelope.status === 'pending';
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a segmented control of toggle buttons; a fieldset would draw a legend and a border the card has no room for
+    <div
+      aria-label={copy.group}
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-full border border-border/70 bg-muted/40 p-0.5',
+        className,
+      )}
+      data-testid="live-window-chips"
+      role="group"
+    >
+      {windowsOf(module).map((range) => {
+        const on = range === current;
+        return (
+          <button
+            aria-label={copy.chip(DAYS[range])}
+            aria-pressed={on}
+            className={cn(
+              'rounded-full px-1.5 py-px font-mono text-[10.5px] tabular-nums leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50',
+              on
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-background hover:text-foreground',
+            )}
+            data-range={range}
+            data-testid="live-window-chip"
+            disabled={disabled || busy || on}
+            key={range}
+            onClick={() =>
+              op.mutate(
+                { canvasId, op: liveWindowSwitchOp(module.id, range) },
+                { onError: () => toast?.show({ title: copy.failed, variant: 'error' }) },
+              )
+            }
+            title={copy.chip(DAYS[range])}
+            type="button"
+          >
+            {`${DAYS[range]}d`}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

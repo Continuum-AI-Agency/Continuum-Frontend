@@ -1,11 +1,12 @@
 'use client';
 
-// The inbox button in the Live header: how many changes wait for a decision, live (it follows the
-// `live_actions` broadcasts on the brand's topic). Pressing it opens the inbox. When Live is not
-// enabled for the brand the count answers 403 and the button shows no number.
+// The inbox button in the Live header — the demo's bell: how many changes wait for a decision, live
+// (it follows the `live_actions` broadcasts on the brand's topic), as a badge on the bell. Pressing
+// it opens the inbox. When Live is not enabled for the brand the count answers 403 and the bell
+// shows no number.
 
 import type { LiveSessionRef } from '@continuum/contracts';
-import { InboxIcon } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ActionInbox } from './ActionInbox';
@@ -42,18 +43,19 @@ export function InboxCounter({
   return (
     <>
       <Button
-        size="sm"
+        size="icon-sm"
         variant="outline"
+        className="relative"
         onClick={() => setOpen(true)}
         aria-label={copy.buttonAria(pending ?? 0)}
+        title={copy.button}
         data-testid="inbox-counter"
         data-pending={pending ?? undefined}
       >
-        <InboxIcon className="size-4" />
-        <span>{copy.button}</span>
+        <Bell className="size-4" aria-hidden="true" />
         {pending !== null && pending > 0 ? (
           <span
-            className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold tabular-nums leading-5 text-primary-foreground"
+            className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold tabular-nums leading-4 text-primary-foreground"
             data-testid="inbox-counter-badge"
           >
             {pending > 99 ? '99+' : pending}

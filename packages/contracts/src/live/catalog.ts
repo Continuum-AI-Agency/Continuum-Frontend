@@ -63,6 +63,22 @@ export const liveExecutableSpecSchema = z.object({
 });
 export type LiveExecutableSpec = z.infer<typeof liveExecutableSpecSchema>;
 
+/**
+ * The windows a person can switch a module to (the chips the canvas draws): N complete days ending
+ * yesterday. The window is never part of a module's identity: switching it re-reads the same module.
+ */
+export const LIVE_SWITCHABLE_RANGES = ['last_3d', 'last_7d', 'last_14d', 'last_30d'] as const;
+export const liveSwitchableRangeSchema = z.enum(LIVE_SWITCHABLE_RANGES);
+export type LiveSwitchableRange = z.infer<typeof liveSwitchableRangeSchema>;
+
+/** The windows an entry that takes `range` offers when it names none: the platforms' own presets
+ *  (most paid reads go through tools that read only 7, 14 or 30 days). */
+export const LIVE_DEFAULT_WINDOWS: readonly LiveSwitchableRange[] = [
+  'last_7d',
+  'last_14d',
+  'last_30d',
+];
+
 export const liveCatalogEntrySchema = z.object({
   /** Kebab-case id, unique across the whole catalog, e.g. `perf-cpa-trend`. */
   type: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
@@ -88,8 +104,28 @@ export const liveCatalogEntrySchema = z.object({
   /** V3.1: catalog types this entry transforms in place when the same conversation asks for it
    *  next (a platform module becomes the platform comparison instead of a second module). */
   morphsFrom: z.array(z.string().min(1)).optional(),
+  /** Words people use for what the entry answers that its title and question do not say (in this
+   *  account an ad set is an "audiencia"), es or en; catalog_search matches them too. */
+  keywords: z.array(z.string().min(1)).optional(),
+  /** The windows a person can switch this entry to, when its read takes any span of days (an
+   *  explicit since/until): `last_3d` is only honest where the read really covers 3 days. Absent =
+   *  LIVE_DEFAULT_WINDOWS. Only meaningful when `params` includes `range`. */
+  windows: z.array(liveSwitchableRangeSchema).optional(),
 });
 export type LiveCatalogEntry = z.infer<typeof liveCatalogEntrySchema>;
+
+/** Whether a person can switch this entry's window: the entry takes `range`. */
+export function liveEntrySwitchesWindow(entry: Pick<LiveCatalogEntry, 'params'>): boolean {
+  return entry.params.includes('range');
+}
+
+/** The window chips this entry offers, in order; none when it is not read over a window. */
+export function liveEntryWindows(
+  entry: Pick<LiveCatalogEntry, 'params' | 'windows'>,
+): readonly LiveSwitchableRange[] {
+  if (!liveEntrySwitchesWindow(entry)) return [];
+  return entry.windows ?? LIVE_DEFAULT_WINDOWS;
+}
 
 /** Picks the string for a locale. */
 export function liveText(text: LiveLocalized, locale: LiveLocale): string {

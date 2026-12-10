@@ -1,8 +1,11 @@
-// The module frame, V3.1: like the demo's pieces, a card carries no always-visible filter chips.
-// The Recipe's question stays on the card; its chips (metric, range, comparison) live in the
-// card's "…" menu under "Adjust", and picking one there still changes the module. Driven by the
-// Recipe answers recorded from a beta brand (recipe/__fixtures__/recipe.recorded.json); the HTTP
-// client is the only stand-in.
+// The module frame, V3.1: like the demo's pieces, a card is its title, its chart or figures and one
+// "why" chip. The Recipe is off the card: its question (still editable) and its chips (metric,
+// range, comparison, under "Adjust") live in the card's "…" menu, and the question is the title's
+// tooltip. A pending read shows the skeleton's friendly line, never a tool id; the header carries
+// at most one state badge; what a read is over (its ranking, window or basis) is the title's
+// tooltip, never a caption line. Driven by the Recipe answers recorded from a beta brand
+// (recipe/__fixtures__/recipe.recorded.json) and the archetype fixtures recorded from the Live
+// mappers (archetypes/__fixtures__); the HTTP client is the only stand-in.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
@@ -15,6 +18,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
+import { moduleOf, pendingModuleOf, RECORDED } from '../archetypes/__fixtures__';
 import recordedJson from '../recipe/__fixtures__/recipe.recorded.json';
 import type * as FrameModule from './LiveModuleFrame';
 
@@ -65,13 +69,18 @@ const messages = Object.fromEntries(
   ),
 ) as Record<string, Record<string, string>>;
 
-function Providers({ children }: { children: ReactNode }) {
+function Providers({ children, canvasTurn }: { children: ReactNode; canvasTurn?: number }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
       <NextIntlClientProvider locale="es" timeZone="UTC" messages={messages}>
         <LiveContextProvider
-          value={{ brandId: MODULE.brandId, canvasId: null, canvasLocked: false }}
+          value={{
+            brandId: MODULE.brandId,
+            canvasId: null,
+            canvasLocked: false,
+            ...(canvasTurn === undefined ? {} : { canvasTurn }),
+          }}
         >
           {children}
         </LiveContextProvider>
@@ -80,31 +89,37 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
-describe('LiveModuleFrame — the filter chips live in the "…" menu', () => {
-  it('the card keeps the question and hides the chips; the menu carries them under Adjust', async () => {
+describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
+  it('the card carries no Recipe; the question is the title tooltip and the menu edits it above Adjust', async () => {
     render(
       <Providers>
         <LiveModuleFrame module={MODULE} state="active" />
       </Providers>,
     );
+    const title = screen.getByTestId('live-module-title');
+    await waitFor(() => expect(title.getAttribute('title')).toContain(RECIPE.question.es));
+    // Nothing on the card reads as a question or a filter bar.
     const body = screen.getByTestId('live-module-body');
-    await within(body).findByText(RECIPE.question.es);
-    // The card's Recipe hides its chips (CSS), so nothing on the card reads as a filter bar.
-    const cardRecipe = within(body).getByTestId('recipe-bar');
-    expect(cardRecipe.className).toContain('[&_[data-testid=recipe-chips]]:hidden');
+    expect(within(body).queryByTestId('recipe-bar')).toBeNull();
+    expect(body.textContent).not.toContain(RECIPE.question.es);
 
     fireEvent.click(screen.getByTestId('live-module-menu'));
     const menu = await screen.findByTestId('live-module-menu-content');
     const adjust = within(menu).getByTestId('live-module-adjust');
-    expect(adjust.textContent).toContain(messages.dashboard?.live_module_adjust ?? '');
-    const menuRecipe = within(adjust).getByTestId('recipe-bar');
-    // In the menu the question steps out (it is already on the card) and the chips stay.
-    expect(menuRecipe.className).toContain('[&_[data-testid=recipe-question]]:hidden');
-    expect(menuRecipe.className).not.toContain('[&_[data-testid=recipe-chips]]:hidden');
+    // The question first, still editable; then "Adjust" over the chips.
+    const question = await within(adjust).findByTestId('recipe-question');
+    expect(question.textContent).toContain(RECIPE.question.es);
+    expect((question as HTMLButtonElement).disabled).toBe(false);
+    const label = within(adjust).getByTestId('recipe-chips-label');
+    expect(label.textContent).toBe(messages.dashboard?.live_module_adjust ?? '');
     const chips = within(adjust).getAllByTestId('recipe-chip');
     expect(chips.map((chip) => chip.getAttribute('data-kind'))).toEqual(
       RECIPE.ingredients.map((ingredient) => ingredient.kind),
     );
+    const order = [question, label, chips[0]].map((el) =>
+      Array.from(adjust.querySelectorAll('*')).indexOf(el as Element),
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('picking an alternative from the menu still changes the module', async () => {
@@ -113,7 +128,11 @@ describe('LiveModuleFrame — the filter chips live in the "…" menu', () => {
         <LiveModuleFrame module={MODULE} state="active" />
       </Providers>,
     );
-    await within(screen.getByTestId('live-module-body')).findByText(RECIPE.question.es);
+    await waitFor(() =>
+      expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(
+        RECIPE.question.es,
+      ),
+    );
     fireEvent.click(screen.getByTestId('live-module-menu'));
     const adjust = within(await screen.findByTestId('live-module-menu-content')).getByTestId(
       'live-module-adjust',
@@ -131,5 +150,106 @@ describe('LiveModuleFrame — the filter chips live in the "…" menu', () => {
     );
     // The change landed where the person made it: the notice and its undo are in the menu.
     await waitFor(() => expect(within(adjust).getByTestId('recipe-notice')).toBeTruthy());
+  });
+});
+
+describe('LiveModuleFrame — a card holds no prose besides its why chip', () => {
+  it('a pending read shows the skeleton and its friendly line, never the tool it reads', () => {
+    const pending = pendingModuleOf('ranked_list');
+    const withTool = {
+      ...pending,
+      spec: { ...pending.spec, tool: 'analytics_query' },
+      envelope: { ...pending.envelope, reason: 'analytics_query · top_ads' },
+    };
+    render(
+      <Providers>
+        <LiveModuleFrame module={withTool} state="active" />
+      </Providers>,
+    );
+    const card = screen.getByTestId('live-module');
+    expect(screen.queryByTestId('live-module-reading')).toBeNull();
+    expect(card.textContent).not.toContain('analytics_query');
+    expect(card.textContent).not.toContain('top_ads');
+    expect(card.querySelector('[data-envelope-state="pending"]')).not.toBeNull();
+    expect(card.querySelector('[data-pending-line]')?.textContent).toBe('Leyendo…');
+  });
+
+  it('the header carries at most one state badge', () => {
+    const entry = RECORDED.find((candidate) => candidate.envelope.status === 'ready');
+    if (!entry) throw new Error('no ready fixture');
+    const morphed = moduleOf(entry, {
+      turn: 3,
+      spec: { tool: 'x', args: {}, morphedFrom: 'Otra pregunta' },
+    });
+    const { unmount } = render(
+      <Providers canvasTurn={3}>
+        <LiveModuleFrame module={morphed} state="aging" />
+      </Providers>,
+    );
+    // Transformed on this turn and aging: the transformation is the one badge.
+    expect(screen.getByTestId('live-module-morphed')).toBeTruthy();
+    expect(screen.queryByTestId('live-module-aging')).toBeNull();
+    unmount();
+
+    const missing = RECORDED.find((candidate) => candidate.envelope.status === 'missing');
+    if (!missing) throw new Error('no missing fixture');
+    render(
+      <Providers canvasTurn={3}>
+        <LiveModuleFrame
+          module={moduleOf(missing, { turn: 3, spec: { tool: 'x', args: {}, morphedFrom: 'Otra' } })}
+          state="aging"
+        />
+      </Providers>,
+    );
+    // A read that is not ready says so, and nothing else competes with it.
+    expect(screen.getByTestId('live-status-badge')).toBeTruthy();
+    expect(screen.queryByTestId('live-module-morphed')).toBeNull();
+    expect(screen.queryByTestId('live-module-aging')).toBeNull();
+  });
+
+  it('what a read is over is the title tooltip, never a caption line', () => {
+    const entry = RECORDED.find(
+      (candidate) => candidate.archetype === 'ranked_list' && candidate.envelope.status === 'ready',
+    );
+    const rankedBy = (entry?.envelope.data as { rankedBy?: string } | undefined)?.rankedBy;
+    if (!entry || !rankedBy) throw new Error('no ranked_list fixture with a ranking');
+    render(
+      <Providers>
+        <LiveModuleFrame module={moduleOf(entry)} state="active" />
+      </Providers>,
+    );
+    expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(rankedBy);
+    const context = screen.getByTestId('live-module').querySelector('[data-archetype-context]');
+    expect(context?.textContent).toBe(rankedBy);
+    expect(context?.className).toContain('sr-only');
+  });
+});
+
+describe('LiveModuleFrame — the latest question wears the purple border', () => {
+  it('marks a module an agent turn wrote on the canvas turn, and nothing else', () => {
+    const agentWrote = { ...MODULE, origin: 'jaina' as const, turn: 7 };
+    const { rerender } = render(
+      <Providers canvasTurn={7}>
+        <LiveModuleFrame module={agentWrote} state="active" />
+      </Providers>,
+    );
+    const card = () => screen.getByTestId('live-module');
+    expect(card().getAttribute('data-touched')).toBe('true');
+    expect(card().className).toContain('border-primary');
+    expect(card().textContent).toContain('Cambió con la última consulta');
+
+    // An older turn's module, a seed and the person's own module stay plain.
+    for (const plain of [
+      { ...agentWrote, turn: 6 },
+      { ...agentWrote, origin: 'system' as const },
+      { ...agentWrote, origin: 'user' as const },
+    ]) {
+      rerender(
+        <Providers canvasTurn={7}>
+          <LiveModuleFrame module={plain} state="active" />
+        </Providers>,
+      );
+      expect(card().getAttribute('data-touched')).toBeNull();
+    }
   });
 });

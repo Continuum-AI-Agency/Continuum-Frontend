@@ -3,6 +3,7 @@ import { assertOk, markFetchFailure } from '@/lib/api/errors';
 import type { RequestOptions } from '@/lib/api/http.types';
 import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import { liveLocaleHeaders } from '@/lib/live/requestLocale';
 
 export async function request<TResponse = unknown>(
   options: RequestOptions<TResponse>,
@@ -25,6 +26,8 @@ export async function request<TResponse = unknown>(
   const finalHeaders: Record<string, string> = {
     ...(body ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    // Live answers in the brand's language, not the browser's (src/lib/live/requestLocale.ts).
+    ...liveLocaleHeaders(path),
     ...headers,
   };
 

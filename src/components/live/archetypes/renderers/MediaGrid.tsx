@@ -13,9 +13,9 @@ import { useArchetypeCopy } from '../copy';
 import {
   ActionButton,
   ArchetypeRoot,
-  Caption,
   FigureValue,
   MoreLine,
+  ReadContext,
   ToneBadge,
 } from '../primitives';
 import type { ArchetypeSize, ArchetypeViewProps } from '../types';
@@ -43,12 +43,14 @@ function Thumbnail({ item }: { item: LiveMediaItem }) {
           src={item.thumbnailUrl}
         />
       ) : (
+        // The placeholder is an icon: its sentence is the tooltip, not text on every tile.
         <div
-          className="flex size-full flex-col items-center justify-center gap-1 p-2 text-center text-muted-foreground"
+          className="flex size-full items-center justify-center text-muted-foreground"
           data-no-thumbnail=""
+          title={copy.noThumbnail}
         >
           <ImageOff aria-hidden="true" className="size-5" />
-          <span className="text-xs leading-tight">{copy.noThumbnail}</span>
+          <span className="sr-only">{copy.noThumbnail}</span>
         </div>
       )}
       {KindIcon ? (
@@ -76,7 +78,7 @@ export function MediaGridView({ module, data, size }: ArchetypeViewProps<'media_
   const figuresShown = size === 'S' ? 1 : size === 'M' ? 2 : 4;
   return (
     <ArchetypeRoot archetype="media_grid" size={size}>
-      {data.orderedBy ? <Caption>{data.orderedBy}</Caption> : null}
+      {data.orderedBy ? <ReadContext>{data.orderedBy}</ReadContext> : null}
       {shown.length === 0 ? (
         <p className="text-muted-foreground text-xs">{copy.noItems}</p>
       ) : (
@@ -108,7 +110,9 @@ export function MediaGridView({ module, data, size }: ArchetypeViewProps<'media_
                 <Thumbnail item={item} />
               )}
               {item.caption ? (
-                <p className="line-clamp-2 text-xs leading-snug">{item.caption}</p>
+                <p className="truncate text-xs leading-snug" data-media-caption="" title={item.caption}>
+                  {item.caption}
+                </p>
               ) : null}
               {item.figures && item.figures.length > 0 ? (
                 <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5">

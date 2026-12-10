@@ -91,6 +91,7 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
     'referenceMode',
   ],
   omniGen: ['model', 'prompt', 'aspectRatio', 'resolution'],
+  lipSync: ['model', 'resolution', 'turnSpeakers'],
   extendVideo: ['prompt'],
   timelineEditor: [
     'outputFormat',

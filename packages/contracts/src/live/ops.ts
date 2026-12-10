@@ -12,7 +12,7 @@
 //     Gemini and the MCP can carry it. `liveOpFromToolInput` lifts it into a LiveOp.
 
 import { z } from 'zod';
-import { liveSizeSchema } from './catalog';
+import { type LiveSwitchableRange, liveSizeSchema } from './catalog';
 import { liveEnvelopeSchema } from './envelope';
 import {
   liveModuleSpecSchema,
@@ -58,23 +58,37 @@ export const liveModulePatchSchema = z.object({
 });
 export type LiveModulePatch = z.infer<typeof liveModulePatchSchema>;
 
-export const liveOpSchema = z.object({
-  op: liveOpKindSchema,
-  /** Required for every op but `place`. */
-  moduleId: z.string().uuid().optional(),
-  /** Required for `place`. */
-  module: liveModuleDraftSchema.optional(),
-  /** For `update`; for `pin`/`lock` the Backend reads `patch.pinned` / `patch.locked` (default true). */
-  patch: liveModulePatchSchema.optional(),
-}).superRefine((value, ctx) => {
-  if (value.op === 'place' && !value.module) {
-    ctx.addIssue({ code: 'custom', message: 'place needs module', path: ['module'] });
-  }
-  if (value.op !== 'place' && !value.moduleId) {
-    ctx.addIssue({ code: 'custom', message: `${value.op} needs moduleId`, path: ['moduleId'] });
-  }
-});
+export const liveOpSchema = z
+  .object({
+    op: liveOpKindSchema,
+    /** Required for every op but `place`. */
+    moduleId: z.string().uuid().optional(),
+    /** Required for `place`. */
+    module: liveModuleDraftSchema.optional(),
+    /** For `update`; for `pin`/`lock` the Backend reads `patch.pinned` / `patch.locked` (default true). */
+    patch: liveModulePatchSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.op === 'place' && !value.module) {
+      ctx.addIssue({ code: 'custom', message: 'place needs module', path: ['module'] });
+    }
+    if (value.op !== 'place' && !value.moduleId) {
+      ctx.addIssue({ code: 'custom', message: `${value.op} needs moduleId`, path: ['moduleId'] });
+    }
+  });
 export type LiveOp = z.infer<typeof liveOpSchema>;
+
+/**
+ * The person switches a module's window: an `update` whose `patch.params` holds only `range`. A
+ * patch of window keys only is merged over the module's params (its subject stays); any other
+ * `patch.params` replaces them. The Backend re-reads the module for the new window in place (same
+ * id) and stores the read; as the person's op (origin `user`) it is not an agent turn and does not
+ * mark the module as touched by the latest turn. Only types whose catalog entry takes `range`
+ * (liveEntrySwitchesWindow) qualify, and only LIVE_SWITCHABLE_RANGES: anything else is a 400.
+ */
+export function liveWindowSwitchOp(moduleId: string, range: LiveSwitchableRange): LiveOp {
+  return { op: 'update', moduleId, patch: { params: { range } } };
+}
 
 export const LIVE_OP_VERSION = '1' as const;
 
@@ -124,7 +138,9 @@ export function liveOpFromToolInput(
       if (input.params) module.params = input.params;
       if (input.size) module.size = input.size;
       const parsed = liveOpSchema.safeParse({ op: 'place', module });
-      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
     }
     case 'update': {
       const patch: LiveModulePatch = {};
@@ -133,18 +149,24 @@ export function liveOpFromToolInput(
       if (input.params) patch.params = input.params;
       if (input.size) patch.size = input.size;
       const parsed = liveOpSchema.safeParse({ op: 'update', moduleId: input.moduleId, patch });
-      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
     }
     case 'pin':
     case 'lock': {
       const patch: LiveModulePatch = input.op === 'pin' ? { pinned: flag } : { locked: flag };
       const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId, patch });
-      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
     }
     case 'remove':
     case 'refresh': {
       const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId });
-      return parsed.success ? { ok: true, op: parsed.data } : { ok: false, error: parsed.error.message };
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
     }
   }
 }

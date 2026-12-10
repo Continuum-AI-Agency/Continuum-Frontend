@@ -28,7 +28,7 @@ export type StudioNodeCategory = 'text' | 'image' | 'video' | 'audio' | 'documen
 /** Who runs the node. `videoGen` is filed under its DEFAULT model's provider; the Fal
  *  models are not separate node types, they are a per-model expansion of `videoGen`
  *  from `VIDEO_GENERATOR_MODEL_GROUPS` at the catalog layer. */
-export type StudioNodeProvider = 'google' | 'fal' | 'continuum';
+export type StudioNodeProvider = 'google' | 'fal' | 'continuum' | 'elevenlabs';
 
 /** Which publishing surface a terminal handoff delivers to. */
 export type StudioNodeSink = 'organic' | 'paid' | 'render';
@@ -219,6 +219,17 @@ export const STUDIO_NODE_REGISTRY = {
     // mentioned it. Behaviour fix, not a widening.
     runnable: true,
     producesMedia: true,
+  },
+  lipSync: {
+    label: 'Lip Sync (ElevenLabs)',
+    description: 'Your audio drives a face on camera; two speakers make a dialogue',
+    category: 'video',
+    provider: 'elevenlabs',
+    purpose:
+      "lip sync on the brand's own ElevenLabs key — wire speaker face images into `faces` and audio lines into `lines` in spoken order; renders one talking video (a dialogue cuts the speakers in that order)",
+    runnable: true,
+    producesMedia: true,
+    signatureFields: ['model', 'resolution', 'turnSpeakers'],
   },
   extendVideo: {
     label: 'Extend Video',

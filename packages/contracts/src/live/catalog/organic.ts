@@ -94,6 +94,21 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     requires: SOCIAL,
   },
   {
+    type: 'organic-daily-trend',
+    product: 'organic',
+    archetype: 'timeseries',
+    title: { es: 'Alcance y vistas por día', en: 'Daily reach and views' },
+    question: {
+      es: '¿Cómo se movieron el alcance y las vistas día a día?',
+      en: 'How did reach and views move day by day?',
+    },
+    size: 'L',
+    kind: 'read',
+    source: ACCOUNT,
+    params: ANALYTICS_PARAMS,
+    requires: SOCIAL,
+  },
+  {
     type: 'organic-audience-funnel',
     product: 'organic',
     archetype: 'funnel',
@@ -174,21 +189,6 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     question: {
       es: '¿Qué subió y qué bajó contra el periodo anterior?',
       en: 'What went up and what went down against the previous window?',
-    },
-    size: 'L',
-    kind: 'read',
-    source: ACCOUNT,
-    params: ANALYTICS_PARAMS,
-    requires: SOCIAL,
-  },
-  {
-    type: 'organic-daily-trend',
-    product: 'organic',
-    archetype: 'timeseries',
-    title: { es: 'Alcance y vistas por día', en: 'Daily reach and views' },
-    question: {
-      es: '¿Cómo se movieron el alcance y las vistas día a día?',
-      en: 'How did reach and views move day by day?',
     },
     size: 'L',
     kind: 'read',

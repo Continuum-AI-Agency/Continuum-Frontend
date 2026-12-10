@@ -71,7 +71,13 @@ export function AlertView({ module, data, size }: ArchetypeViewProps<'alert'>) {
             </p>
             <p className="font-medium leading-snug">{data.headline}</p>
             {data.body && size !== 'S' ? (
-              <p className="text-muted-foreground text-xs leading-snug">{data.body}</p>
+              <p
+                className="line-clamp-1 text-muted-foreground text-xs leading-snug"
+                data-alert-body=""
+                title={data.body}
+              >
+                {data.body}
+              </p>
             ) : null}
             {data.entity ? <EntityLabel className="text-xs" entity={data.entity} /> : null}
           </div>

@@ -211,10 +211,34 @@ export function platformLabel(platform: string): string {
 }
 
 /** The thing a row is about: its name, with its platform and level as quiet context. */
-export function EntityLabel({ entity, className }: { entity: LiveEntity; className?: string }) {
+export function EntityLabel({
+  entity,
+  className,
+  stacked = false,
+}: {
+  entity: LiveEntity;
+  className?: string;
+  /** The name over its context, each line kept inside its box (a table cell, a narrow card):
+   *  a long name with no spaces still breaks instead of running into the next column. */
+  stacked?: boolean;
+}) {
   const context = [entity.platform ? platformLabel(entity.platform) : null, entity.level]
     .filter(Boolean)
     .join(' · ');
+  if (stacked) {
+    return (
+      <span
+        className={cn('flex min-w-0 max-w-full flex-col whitespace-normal', className)}
+        data-entity-id={entity.id}
+        title={entity.name}
+      >
+        <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{entity.name}</span>
+        {context ? (
+          <span className="truncate text-[11px] text-muted-foreground">{context}</span>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <span
       className={cn('inline-flex min-w-0 items-baseline gap-1.5', className)}
@@ -279,7 +303,20 @@ export function MoreLine({ count, className }: { count: number; className?: stri
   );
 }
 
-/** A quiet line under the body: the window, the ordering, the attribution. */
+/**
+ * What a read is over (its window, ranking, dimension or basis; see ./readContext). Never a visible
+ * caption line on a card: the frame shows it in the title's tooltip, and here it stays for screen
+ * readers.
+ */
+export function ReadContext({ children }: { children: ReactNode }) {
+  return (
+    <p className="sr-only" data-archetype-context="">
+      {children}
+    </p>
+  );
+}
+
+/** A quiet line under the body: the attribution, a legend's key. */
 export function Caption({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn('text-muted-foreground text-xs leading-snug', className)}>{children}</p>;
 }

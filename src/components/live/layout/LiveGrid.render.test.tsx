@@ -1,50 +1,38 @@
-// The fitted stage's first paint. A desktop must never see the long scrolling (flow) layout and
-// then the jump to the fitted one: the server's markup of a stage asked to fit is transparent from md
-// up until the stage is measured, and the client measures before it paints. Once measured, a
-// desktop-width stage draws every cell as a size container (the demo's piece), and a phone-width
-// stage draws the flow layout at once. The stage's size is the only stand-in (happy-dom lays
-// nothing out, so getBoundingClientRect answers the size a browser would).
+// The canvas stream, drawn: the headline first, then one section per turn, newest first, each a
+// grid of fixed-height pieces (size containers, so the forms fit them). The stage scrolls down and
+// returns to the top when a newer section arrives.
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import type { LiveModule, LiveSize } from '@continuum/contracts';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { renderToString } from 'react-dom/server';
 import type * as LiveGridModule from './LiveGrid';
-import { solveLiveLayout } from './solver';
+import { solveLiveStream } from './solver';
 
 /** The first import compiles the module graph, which is slow when many files run at once. */
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 let LiveGrid: typeof LiveGridModule.LiveGrid;
+let sectionLabel: typeof LiveGridModule.sectionLabel;
 beforeAll(async () => {
-  ({ LiveGrid } = await import('./LiveGrid'));
+  ({ LiveGrid, sectionLabel } = await import('./LiveGrid'));
 }, COLD_IMPORT_TIMEOUT_MS);
 
-const realRect = HTMLElement.prototype.getBoundingClientRect;
-function stageOf(width: number, height: number) {
-  HTMLElement.prototype.getBoundingClientRect = function rect() {
-    return { width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height } as DOMRect;
-  };
-}
-afterEach(() => {
-  cleanup();
-  HTMLElement.prototype.getBoundingClientRect = realRect;
-});
+afterEach(cleanup);
 
 const dashboard = (await import('../../../../messages/dashboard/en.json')).default;
 
-function Providers({ children }: { children: ReactNode }) {
+function Providers({ locale = 'en', children }: { locale?: string; children: ReactNode }) {
   return (
-    <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ dashboard }}>
+    <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{ dashboard }}>
       {children}
     </NextIntlClientProvider>
   );
 }
 
 let counter = 0;
-function moduleOf(size: LiveSize, zone: LiveModule['zone'] = 'focus'): LiveModule {
+function moduleOf(size: LiveSize, turn: number, overrides: Partial<LiveModule> = {}): LiveModule {
   counter += 1;
   const n = counter.toString(16).padStart(12, '0');
   const at = new Date(Date.UTC(2026, 11, 2, 0, 0, counter)).toISOString();
@@ -55,84 +43,136 @@ function moduleOf(size: LiveSize, zone: LiveModule['zone'] = 'focus'): LiveModul
     type: 'home-opportunities',
     archetype: 'ranked_list',
     title: `Module ${counter}`,
-    reason: '',
-    origin: 'system',
+    reason: 'Por tu conversación con Jaina',
+    origin: turn === 0 ? 'system' : 'jaina',
     sessionRef: null,
     params: {},
     spec: { tool: 'home', args: {} },
     envelope: { status: 'pending', source: { surface: 'http' } },
-    zone,
+    zone: 'focus',
     size,
     pinned: false,
     locked: false,
     state: 'active',
-    turn: 0,
+    turn,
     createdAt: at,
     updatedAt: at,
     seq: counter,
+    ...overrides,
   };
 }
 
-const modules = [moduleOf('XL'), moduleOf('L'), moduleOf('M'), moduleOf('S', 'rail')];
-const order = modules.map((module) => module.id);
-const options = { order };
-const layout = solveLiveLayout(modules, options);
-
-function Grid({ fit }: { fit: boolean }) {
+function Grid({
+  modules,
+  order,
+  scroll = true,
+}: {
+  modules: LiveModule[];
+  order: string[];
+  scroll?: boolean;
+}) {
   return (
     <Providers>
       <LiveGrid
-        fit={fit}
-        layout={layout}
         modules={modules}
-        options={options}
         renderModule={(module) => <div data-testid="piece">{module.title}</div>}
+        scroll={scroll}
+        stream={solveLiveStream(modules, order)}
       />
     </Providers>
   );
 }
 
-describe('LiveGrid — the fitted stage', () => {
-  it("the server's markup of a stage asked to fit is transparent from md up until it is measured (still readable)", () => {
-    const html = renderToString(<Grid fit />);
-    expect(html).toContain('data-measuring="true"');
-    expect(html).toContain('md:opacity-0');
-    expect(html).not.toContain('invisible');
-    // The pieces are in the markup (a phone shows them at once): only a desktop waits.
-    expect(html).toContain('Module 1');
-  });
+const head = moduleOf('XL', 0);
+const seeded = moduleOf('M', 0);
+const first = moduleOf('L', 2);
+const firstSmall = moduleOf('S', 2, { state: 'shelved', zone: 'shelf' });
+const latest = moduleOf('M', 5);
+const modules = [head, seeded, first, firstSmall, latest];
+const order = [head.id, latest.id, first.id, firstSmall.id, seeded.id];
 
-  it('a flowing canvas (a session, no fit) is never held back', () => {
-    const html = renderToString(<Grid fit={false} />);
-    expect(html).not.toContain('data-measuring');
-    expect(html).not.toContain('md:opacity-0');
-  });
-
-  it('a desktop-width stage is fitted by the first paint, every cell a size container', () => {
-    stageOf(1280, 800);
-    render(<Grid fit />);
+describe('LiveGrid — the canvas stream', () => {
+  it('draws the headline first, then sections newest first, "on open" last', () => {
+    render(<Grid modules={modules} order={order} />);
     const grid = screen.getByTestId('live-grid');
-    expect(grid.getAttribute('data-fit')).toBe('true');
-    expect(grid.getAttribute('data-measuring')).toBeNull();
-    expect(grid.className).not.toContain('opacity-0');
-    const cells = screen.getAllByTestId('live-cell');
-    expect(cells).toHaveLength(modules.length);
+    expect(grid.getAttribute('data-scroll')).toBe('true');
+    expect(grid.className).toContain('md:overflow-y-auto');
+    expect(grid.className).toContain('overflow-x-hidden');
+    const headline = screen.getByTestId('live-zone-headline');
+    expect(headline.textContent).toBe(head.title);
+    const sections = screen.getAllByTestId('live-canvas-section');
+    expect(sections.map((s) => s.getAttribute('data-section-turn'))).toEqual(['5', '2', 'open']);
+    // Nothing ages off: the shelved module is drawn like the others.
+    expect(screen.getAllByTestId('piece').map((p) => p.textContent)).toEqual([
+      head.title,
+      latest.title,
+      first.title,
+      firstSmall.title,
+      seeded.title,
+    ]);
+  });
+
+  it('every section cell is a fixed-height piece with its grid placement', () => {
+    render(<Grid modules={modules} order={order} />);
+    const cells = screen
+      .getAllByTestId('live-cell')
+      .filter((cell) => cell.getAttribute('data-section') !== 'headline');
+    expect(cells).toHaveLength(4);
     for (const cell of cells) {
       expect(cell.className).toContain('[container-type:size]');
-      expect(cell.className).toContain('[container-name:piece]');
-      expect(cell.style.height).toMatch(/^\d+px$/);
+      expect(cell.className).toMatch(/h-\[(18|22)rem\]/);
+      expect(cell.getAttribute('data-module-id')).toBeTruthy();
+      expect(Number(cell.getAttribute('data-span'))).toBeGreaterThan(0);
     }
+    const tall = cells.find((cell) => cell.getAttribute('data-module-id') === first.id);
+    expect(tall?.className).toContain('h-[22rem]');
   });
 
-  it('a phone-width stage flows at once: measured, visible, and no size containers', () => {
-    stageOf(390, 700);
-    render(<Grid fit />);
+  it('a session flow lets the page scroll instead', () => {
+    render(<Grid modules={modules} order={order} scroll={false} />);
     const grid = screen.getByTestId('live-grid');
-    expect(grid.getAttribute('data-fit')).toBe('false');
-    expect(grid.getAttribute('data-measuring')).toBeNull();
-    expect(grid.className).not.toContain('opacity-0');
-    for (const cell of screen.getAllByTestId('live-cell')) {
-      expect(cell.className).not.toContain('[container-type:size]');
-    }
+    expect(grid.getAttribute('data-scroll')).toBe('false');
+    expect(grid.className).not.toContain('md:overflow-y-auto');
+  });
+
+  it('returns to the top when a newer section arrives', () => {
+    const view = render(<Grid modules={modules} order={order} />);
+    const grid = screen.getByTestId('live-grid');
+    grid.scrollTop = 400;
+    const newer = moduleOf('S', 8);
+    view.rerender(
+      <Grid modules={[...modules, newer]} order={[head.id, newer.id, ...order.slice(1)]} />,
+    );
+    expect(screen.getAllByTestId('live-canvas-section')[0]?.getAttribute('data-section-turn')).toBe(
+      '8',
+    );
+    expect(grid.scrollTop).toBe(0);
+  });
+});
+
+describe('sectionLabel', () => {
+  const now = Date.parse('2026-12-08T12:00:00.000Z');
+  it('names where a section came from and when', () => {
+    expect(
+      sectionLabel(
+        { turn: 4, updatedAt: '2026-12-08T11:55:00.000Z' },
+        { reason: 'Por tu conversación con Jaina' },
+        'es',
+        now,
+      ),
+    ).toBe('Por tu conversación con Jaina · hace 5 min');
+    expect(
+      sectionLabel(
+        { turn: 4, updatedAt: '2026-12-08T09:00:00.000Z' },
+        { reason: 'From your conversation with Claude' },
+        'en',
+        now,
+      ),
+    ).toBe('From your conversation with Claude · 3 hr. ago');
+  });
+  it('calls the seeded section "on open"', () => {
+    expect(
+      sectionLabel({ turn: null, updatedAt: '2026-12-08T11:59:50.000Z' }, undefined, 'es', now),
+    ).toBe('Al abrir · ahora');
   });
 });

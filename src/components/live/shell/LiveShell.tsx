@@ -1,15 +1,21 @@
 'use client';
 
-// Live — the page that replaced Home at /dashboard. Holds what the person is looking at (tab,
+// Live — the page that replaced Home at /dashboard. Holds what the person is looking at (view,
 // canvas, open session, the chat's session and the question handed to it) and mounts the realtime
 // tail that keeps every Live query in step with the Backend. Server data lives in React Query
 // (src/lib/live/api.ts); the URL carries the view so a reload or a shared link lands on the same
 // place.
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
-// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos), the chat drawer
-// (320px, toggled by the header's "Chat") and the dotted canvas, whose modules are fitted to its
-// height. Below md everything stacks and the page scrolls.
+// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else;
+// the header's first button hides it and the choice is remembered), the
+// chat drawer (440px, resizable 320–640, toggled by the header's "Chat") and the dotted canvas, whose modules are
+// fitted to its height. Below md everything stacks and the page scrolls. Sessions is not a tab: the
+// header's "…" menu opens it in place of the canvas (`?tab=sessions` still lands there), with a
+// way back to Ahora on top of it.
+//
+// The chat drawer's "Empezar de cero" clears the conversation and the canvas being viewed
+// (useStartFresh: the unpinned, unlocked modules leave it, with Undo in the toast).
 //
 // One chat box (LiveChat, F01) answers for the whole page: a module's ask action, a suggested
 // question, a Recipe rewrite the Backend could not match and "point and ask" (F05) all land in it,
@@ -28,11 +34,12 @@ import type {
   LiveSessionRef,
   LiveSuggestedQuestion,
 } from '@continuum/contracts';
+import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
-import { LiveChat } from '@/components/live/composer';
+import { LiveChat, type LiveChatProps } from '@/components/live/composer';
 import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
 import {
   linkFromDrop,
@@ -43,6 +50,7 @@ import {
 } from '@/components/live/remake';
 import { AgencyOnly, ExplainLevelProvider, useExplainLevels } from '@/components/live/share';
 import { SinceLastVisit, SuggestedQuestions } from '@/components/live/suggest';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -51,18 +59,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToastContext } from '@/components/ui/ToastProvider';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { useLiveCanvases, useLiveOp } from '@/lib/live/api';
+import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
 import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { NowPanel } from '../now/NowPanel';
 import { SessionsPanel } from '../sessions/SessionsPanel';
+import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_DOTS, LIVE_STAGE_FRAME } from './frame';
-import { LiveContextProvider } from './LiveContext';
+import { LiveContextProvider, useLiveContext } from './LiveContext';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
+import { useStartFresh } from './useStartFresh';
 
 export type LiveShellProps = {
   brandId: string;
@@ -78,6 +87,24 @@ export type LiveShellProps = {
 
 /** Per-viewer convenience: the chat drawer stays as the person left it. */
 const CHAT_OPEN_KEY = 'continuum.live.chatOpen';
+/** Per-viewer convenience: the left column (Ahora + Lienzos) stays as the person left it. */
+const SIDEBAR_OPEN_KEY = 'continuum.live.sidebarOpen';
+
+function readSidebarOpen(): boolean {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem(SIDEBAR_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function writeSidebarOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(SIDEBAR_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    // Storage blocked (a private window): the column simply starts shown next time.
+  }
+}
 
 function readChatOpen(): boolean {
   try {
@@ -106,34 +133,29 @@ function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: str
   window.history.replaceState(window.history.state, '', url);
 }
 
-/** Entering the client view leaves Sessions (the client view has no Sessions tab). */
+/**
+ * The chat drawer's conversation, whose "Empezar de cero" also clears the canvas being viewed.
+ * It reads the canvas on screen (the same cached query the canvas draws from) so a Jaina turn can
+ * say which modules its answer placed instead of printing the answer.
+ */
+function ShellChat({
+  initialNow,
+  ...props
+}: Omit<LiveChatProps, 'onStartFresh' | 'modules'> & { initialNow: LiveNowResponse | null }) {
+  const startFresh = useStartFresh();
+  const { brandId, canvasId } = useLiveContext();
+  // The same query (and seed) the header and the canvas read: no request of its own.
+  const canvas = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
+  return <LiveChat {...props} modules={canvas.data?.modules} onStartFresh={startFresh} />;
+}
+
+/** Entering the client view leaves Sessions (the client view has no Sessions). */
 function LeaveAgencyTabs({ onClientView }: { onClientView: () => void }) {
   const { clientView } = useExplainLevels();
   useEffect(() => {
     if (clientView) onClientView();
   }, [clientView, onClientView]);
   return null;
-}
-
-/** The demo's hideable drawer, left of the canvas. Closed, it takes no width and no focus. */
-function ChatDrawer({ open, children }: { open: boolean; children: ReactNode }) {
-  const { clientView } = useExplainLevels();
-  const shown = open && !clientView;
-  return (
-    <div
-      className={cn(
-        'shrink-0 overflow-hidden bg-background transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
-        // A phone draws it over the canvas instead of beside it.
-        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
-        shown ? 'w-80 border-r border-border max-md:w-[min(20rem,100vw)]' : 'w-0',
-      )}
-      inert={!shown}
-      data-open={shown ? 'true' : 'false'}
-      data-testid="live-chat-drawer"
-    >
-      <div className="h-full w-80 max-md:w-[min(20rem,100vw)]">{children}</div>
-    </div>
-  );
 }
 
 /** "Rehacer con un gesto" from the header menu: the drop zone and its paste field, in a dialog. */
@@ -186,6 +208,15 @@ export function LiveShell({
   const setChatOpen = useCallback((open: boolean) => {
     setChatOpenState(open);
     writeChatOpen(open);
+  }, []);
+  // Hidden, the page is only the conversation and the canvas.
+  const [sidebarOpen, setSidebarOpenState] = useState(true);
+  useEffect(() => {
+    if (!readSidebarOpen()) setSidebarOpenState(false);
+  }, []);
+  const setSidebarOpen = useCallback((open: boolean) => {
+    setSidebarOpenState(open);
+    writeSidebarOpen(open);
   }, []);
   // The inbox opens from the header and from a "since your last visit" line that names an Action.
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -255,6 +286,7 @@ export function LiveShell({
     setTab('now');
   }, []);
   const showNow = useCallback(() => setTab('now'), []);
+  const showSessions = useCallback(() => setTab('sessions'), []);
 
   const onCanvasDragOver = (event: DragEvent<HTMLElement>) => {
     if (!event.dataTransfer.types.some((type) => type === 'text/uri-list' || type === 'text/plain'))
@@ -289,12 +321,7 @@ export function LiveShell({
         <LiveSelectionProvider locale={locale}>
           <ExplainLevelProvider>
             <section className={LIVE_STAGE_FRAME} data-testid="live-page">
-              <Tabs
-                value={tab}
-                onValueChange={(value) => setTab(value === 'sessions' ? 'sessions' : 'now')}
-                className="flex min-h-full flex-col gap-0 md:h-full"
-                data-testid="live-shell"
-              >
+              <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
                 <LiveHeader
                   brandId={brandId}
                   brandName={brandName}
@@ -304,23 +331,36 @@ export function LiveShell({
                   inboxOpen={inboxOpen}
                   onInboxOpenChange={setInboxOpen}
                   onOpenCanvas={openCanvas}
+                  sidebarOpen={sidebarOpen}
+                  onSidebarOpenChange={setSidebarOpen}
                   chatOpen={chatOpen}
                   onChatOpenChange={setChatOpen}
                   onRemake={() => setRemakeEntryOpen(true)}
+                  tab={tab}
+                  onShowSessions={showSessions}
                 />
                 <LeaveAgencyTabs onClientView={showNow} />
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
                   <AgencyOnly>
                     <aside
-                      className="hidden w-[196px] shrink-0 flex-col overflow-y-auto border-r border-border/70 bg-muted/30 px-2.5 py-3 lg:flex"
+                      id="live-sidebar"
+                      className={cn(
+                        'hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none lg:flex',
+                        sidebarOpen ? 'w-[196px] border-r border-border/70' : 'w-0',
+                      )}
+                      data-open={sidebarOpen ? 'true' : 'false'}
                       data-testid="live-sidebar"
+                      inert={!sidebarOpen}
                     >
-                      <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
+                      <div className="flex w-[196px] shrink-0 flex-col overflow-y-auto px-2.5 py-3">
+                        <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
+                      </div>
                     </aside>
                   </AgencyOnly>
                   <ChatDrawer open={chatOpen}>
                     <AgencyOnly keepMounted>
-                      <LiveChat
+                      <ShellChat
+                        initialNow={initialNow ?? null}
                         brandId={brandId}
                         brandName={brandName}
                         userId={userId}
@@ -365,30 +405,46 @@ export function LiveShell({
                     onDrop={onCanvasDrop}
                   >
                     <AgencyOnly>
-                      <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                      {sidebarOpen ? (
+                        <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                      ) : null}
                     </AgencyOnly>
-                    <TabsContent
-                      value="now"
-                      keepMounted={false}
-                      className="relative min-h-0 flex-1"
-                    >
-                      <NowPanel initialNow={canvasId ? null : initialNow} />
-                    </TabsContent>
-                    <AgencyOnly>
-                      <TabsContent
-                        value="sessions"
-                        className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
-                      >
-                        <SessionsPanel
-                          openSessionId={sessionId}
-                          onOpenSession={(session) => setSessionId(session?.id ?? null)}
-                          onContinue={continueSession}
-                        />
-                      </TabsContent>
-                    </AgencyOnly>
+                    {tab === 'now' ? (
+                      <div className="relative min-h-0 flex-1" data-testid="live-now-view">
+                        <NowPanel initialNow={canvasId ? null : initialNow} />
+                      </div>
+                    ) : (
+                      <AgencyOnly>
+                        <div
+                          className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
+                          data-testid="live-sessions-view"
+                        >
+                          <div className="mb-3 flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={showNow}
+                              data-testid="live-sessions-back"
+                            >
+                              <ArrowLeft className="size-3.5" aria-hidden="true" />
+                              {t('live_canvases_back_to_now')}
+                            </Button>
+                            <h2 className="text-sm font-semibold text-foreground">
+                              {t('live_tab_sessions')}
+                            </h2>
+                          </div>
+                          <SessionsPanel
+                            openSessionId={sessionId}
+                            onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                            onContinue={continueSession}
+                          />
+                        </div>
+                      </AgencyOnly>
+                    )}
                   </main>
                 </div>
-              </Tabs>
+              </div>
               <AgencyOnly>
                 <RemakeEntryDialog
                   brandId={brandId}
