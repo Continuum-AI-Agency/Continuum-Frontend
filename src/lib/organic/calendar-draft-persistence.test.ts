@@ -390,6 +390,25 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     expect(resolvePersistedRowDayId(row)).toBe('2026-05-31');
   });
 
+  it('files an agent post at 6 PM in the brand zone on that day, not the UTC day', () => {
+    // Gallery House: an MCP draft for 6 PM Dec 8 Mexico City is 00:00Z Dec 9, and the
+    // backend stamped content_json.schedule.dayId with that UTC day.
+    const row: PersistedOrganicDraftRow = {
+      id: 'agent-6pm',
+      status: 'scheduled',
+      scheduled_date: '2026-12-09 00:00:00+00',
+      platform_account_id: 'acct-1',
+      slot_data: { origin: 'mcp' },
+      content_json: {
+        schedule: { dayId: '2026-12-09', timeOfDay: null, scheduledAt: '2026-12-09T00:00:00.000Z' },
+      },
+    };
+    const days = buildWeekDays(new Date('2026-12-07T12:00:00'));
+    const entry = mapPersistedRowToCalendarEntry(row, days, 'America/Mexico_City');
+    expect(entry?.dayId).toBe('2026-12-08');
+    expect(entry?.draft.timeLabel).toBe('6:00 PM');
+  });
+
   it('leaves contentPlanId null for non-bulk (ad-hoc) drafts', () => {
     const row = generatedRow();
     row.content_plan_id = null;

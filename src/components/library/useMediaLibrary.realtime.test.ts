@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { libraryBrowseQuerySchema } from '@continuum/contracts';
 import { rowToMediaAsset } from '@/lib/media/mapper';
 import type { MediaAssetRow } from '@/lib/media/schema';
-import { applyRealtimeUpdate } from './useMediaLibrary';
+import { applyRealtimeUpdate, realtimeRowLeadsView } from './useMediaLibrary';
 
 const baseRow: MediaAssetRow = {
   id: 'asset-1',
@@ -68,5 +69,21 @@ describe('applyRealtimeUpdate', () => {
     const next = applyRealtimeUpdate(grid, { ...baseRow, id: 'asset-99' });
 
     expect(next.map((asset) => asset.id)).toEqual(['asset-1', 'asset-2']);
+  });
+});
+
+describe('realtimeRowLeadsView', () => {
+  it('puts a fresh upload at the top of Home once it is ready, not while it processes', () => {
+    // The Library lands on Home: ready images and videos, most recently updated first. An upload
+    // is still processing when it lands, so the refresh after it and its INSERT both miss it.
+    const home = libraryBrowseQuerySchema.parse({
+      brandId: '4b1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a10',
+      destination: 'home',
+      sort: 'updated_desc',
+    });
+    const upload: MediaAssetRow = { ...baseRow, id: 'asset-new', status: 'processing' };
+
+    expect(realtimeRowLeadsView(home, false, upload)).toBe(false);
+    expect(realtimeRowLeadsView(home, false, { ...upload, status: 'ready' }, grid[0])).toBe(true);
   });
 });
