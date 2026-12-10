@@ -49,7 +49,7 @@ export async function revokeIntegrationFromBrandAction(
 export async function applyBrandIntegrationAssignmentsAction(
   brandProfileId: string,
   desiredAccountIds: string[],
-): Promise<{ linked: number }> {
+): Promise<{ linked: number } | { denied: true }> {
   if (!brandProfileId) throw new Error('brandProfileId is required');
 
   const supabase = await createSupabaseServerClient();
@@ -94,6 +94,9 @@ export async function applyBrandIntegrationAssignmentsAction(
           integration_account_id: accountId,
         })),
       );
+    // Returned, not thrown: production strips a Server Action's error down to a digest, and this
+    // refusal (RLS, 42501) is the one the person can act on (accountAssignDeniedError).
+    if (insertError?.code === '42501') return { denied: true };
     if (insertError) throw new Error(insertError.message);
   }
 
