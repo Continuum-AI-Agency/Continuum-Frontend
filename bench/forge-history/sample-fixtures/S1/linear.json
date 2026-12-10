@@ -1,0 +1,153 @@
+{
+  "contract": "git-library-fixture/1",
+  "sample": true,
+  "scenario": "S1",
+  "role": "linear",
+  "templateId": "95e9ce41-48b5-43ea-a126-0dd6f528e941",
+  "assetId": "95e9ce41-48b5-43ea-a126-0dd6f528e941",
+  "split": "train",
+  "answers": {
+    "GET graph?limit=200": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "versions": [
+            {
+              "id": "01a261de-e406-76b8-92a3-dc26ba152063",
+              "parent": "01a261de-e20f-7779-9ac5-9aef898f97c7",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:04.000Z",
+              "refs": [
+                "published"
+              ]
+            },
+            {
+              "id": "01a261de-e20f-7779-9ac5-9aef898f97c7",
+              "parent": "01a261de-dffb-7071-b0f0-3dbb7b729116",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:03.000Z",
+              "refs": []
+            },
+            {
+              "id": "01a261de-dffb-7071-b0f0-3dbb7b729116",
+              "parent": "01a261de-de3c-73f0-8d01-29bf840523aa",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:02.000Z",
+              "refs": []
+            },
+            {
+              "id": "01a261de-de3c-73f0-8d01-29bf840523aa",
+              "parent": "01a261de-dc71-7441-baba-322eaff917f6",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:01.000Z",
+              "refs": []
+            },
+            {
+              "id": "01a261de-dc71-7441-baba-322eaff917f6",
+              "parent": null,
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:00.000Z",
+              "refs": []
+            }
+          ]
+        }
+      }
+    },
+    "GET proposals?state=open": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "proposals": []
+        }
+      }
+    },
+    "GET upstream": {
+      "status": 422,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": false,
+        "errors": [
+          {
+            "code": "NOT_A_FORK",
+            "message": "95e9ce41-48b5-43ea-a126-0dd6f528e941 was not forked from a template",
+            "retryable": false
+          }
+        ]
+      }
+    },
+    "GET diff?from=01a261de-dc71-7441-baba-322eaff917f6&to=01a261de-e406-76b8-92a3-dc26ba152063": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "templateId": "95e9ce41-48b5-43ea-a126-0dd6f528e941",
+          "from": {
+            "id": "01a261de-dc71-7441-baba-322eaff917f6"
+          },
+          "to": {
+            "id": "01a261de-e406-76b8-92a3-dc26ba152063"
+          },
+          "files": {
+            "added": [],
+            "removed": [],
+            "changed": [
+              {
+                "path": "template.aep"
+              }
+            ],
+            "renamed": [],
+            "copied": [],
+            "unchanged": []
+          },
+          "semantic": {
+            "comps": {
+              "added": [],
+              "removed": [],
+              "changed": [
+                "c_1c2772a557209721"
+              ]
+            },
+            "slots": {
+              "added": [],
+              "removed": [],
+              "renamed": []
+            }
+          },
+          "ops": [
+            {
+              "version": "01a261de-de3c-73f0-8d01-29bf840523aa",
+              "ops": null,
+              "derived": true
+            },
+            {
+              "version": "01a261de-dffb-7071-b0f0-3dbb7b729116",
+              "ops": null,
+              "derived": true
+            },
+            {
+              "version": "01a261de-e20f-7779-9ac5-9aef898f97c7",
+              "ops": null,
+              "derived": true
+            },
+            {
+              "version": "01a261de-e406-76b8-92a3-dc26ba152063",
+              "ops": null,
+              "derived": true
+            }
+          ],
+          "visual": null
+        }
+      }
+    }
+  }
+}

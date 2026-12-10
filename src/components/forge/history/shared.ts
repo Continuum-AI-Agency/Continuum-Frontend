@@ -1,0 +1,76 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { readForgeHistory } from '@/lib/library/templateSources';
+import { FORGE_STALE_MS, forgeQueryKeys } from '../queryKeys';
+
+/** One version in forge-store's graph (`GET …/graph`), newest first. */
+export type ForgeGraphVersion = {
+  id: string;
+  parent: string | null;
+  merge: string | null;
+  by: unknown;
+  at: string;
+  refs: string[];
+};
+export type ForgeProposal = {
+  id: string;
+  title: string;
+  from: string | { templateId: string; ref: string };
+  into: string;
+  state: string;
+  approved: boolean;
+};
+/** One part both sides changed, as `merges/preview` names it. */
+export type ForgeConflict = { target: string; base?: unknown; ours?: unknown; theirs?: unknown };
+export type ForgeResolution = { target: string; choice: 'ours' | 'theirs' };
+
+/** Where every History family reads and writes: one template of one brand. */
+export type HistoryScope = { brandId: string; assetId: string };
+
+// Version ids sort by time, so their heads repeat within a minute; the tail tells them apart.
+export const short = (id: string) => id.slice(-8);
+export const who = (by: unknown) =>
+  typeof by === 'string'
+    ? by
+    : ((by as { user?: string; id?: string } | null)?.user ??
+      (by as { id?: string } | null)?.id ??
+      '');
+export const shown = (value: unknown) =>
+  value === undefined || value === null
+    ? '∅'
+    : typeof value === 'string'
+      ? value
+      : JSON.stringify(value);
+
+// The Backend's 404s for this API: the brand is not on forge-store, or the asset has no forge
+// template. Asking again cannot change either answer.
+const SETTLED_NO = new Set([
+  'template_forge_versioning_off',
+  'template_revision_source_missing',
+  'template_forge_route_not_found',
+]);
+
+/**
+ * The graph the panel opens with. Its answer is also the brand's switch: the tab shows only once it
+ * succeeds (TemplateDetail), so a brand whose versioning is not on forge-store sees no change.
+ */
+export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
+  queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, 'graph'),
+  queryFn: () =>
+    readForgeHistory<{ versions: ForgeGraphVersion[] }>(brandId, assetId, 'graph', {
+      limit: '200',
+    }),
+  staleTime: FORGE_STALE_MS.active,
+  retry: (failures: number, error: Error) => failures < 1 && !SETTLED_NO.has(error.message),
+});
+
+/** The template's History query keys, and a refresh that refetches all of them after a write. */
+export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
+  const queryClient = useQueryClient();
+  const key = (action: string, ...rest: string[]) =>
+    forgeQueryKeys.forgeHistory(brandId, assetId, action, ...rest);
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, '').slice(0, 4),
+    });
+  return { key, refresh };
+}
