@@ -15,6 +15,7 @@ export * from './envelope';
 export * from './events';
 export * from './facts';
 export * from './http';
+export * from './jaina';
 export * from './listening';
 export * from './mapper';
 export * from './module';

@@ -4,6 +4,7 @@ import {
   agentAttachmentSchema,
   agentDelegatedFrameSchema,
   agentDocumentAttachmentSchema,
+  campaignStructurePayloadSchema,
   checkpointBlockV2LenientSchema,
   actionsBlockSchema as contractActionsBlockSchema,
   answerTemplateBlockSchema as contractAnswerTemplateBlockSchema,
@@ -20,13 +21,13 @@ import {
   insightListItemSchema as contractInsightListItemSchema,
   jainaExecutionObjectiveSchema as contractJainaExecutionObjectiveSchema,
   jainaExecutionObjectiveStatusSchema as contractJainaExecutionObjectiveStatusSchema,
+  liveModuleBlockSchema as contractLiveModuleBlockSchema,
   metricGridBlockSchema as contractMetricGridBlockSchema,
   metricItemSchema as contractMetricItemSchema,
   narrativeBlockSchema as contractNarrativeBlockSchema,
   stepsBlockSchema as contractStepsBlockSchema,
   surveyBlockSchema as contractSurveyBlockSchema,
   tableColumnSchema as contractTableColumnSchema,
-  campaignStructurePayloadSchema,
   jainaClarificationFrameDataSchema,
   jainaOperatorActionSchema,
   jainaPaidCreativeRenderPayloadSchema,
@@ -600,6 +601,12 @@ export const answerTemplateBlockV2Schema = contractAnswerTemplateBlockSchema.ext
 });
 export type AnswerTemplateBlockV2 = z.infer<typeof answerTemplateBlockV2Schema>;
 
+// A Continuum Live module Jaina showed beside its answer; drawn by the Live archetype renderers.
+export const liveModuleBlockV2Schema = contractLiveModuleBlockSchema.extend({
+  priority: blockPriorityV2Schema,
+});
+export type LiveModuleBlockV2 = z.infer<typeof liveModuleBlockV2Schema>;
+
 const checkpointBlockV2UnionSchema = z.discriminatedUnion('category', [
   narrativeBlockV2Schema,
   metricGridBlockV2Schema,
@@ -613,6 +620,7 @@ const checkpointBlockV2UnionSchema = z.discriminatedUnion('category', [
   surveyBlockV2Schema,
   stepsBlockV2Schema,
   answerTemplateBlockV2Schema,
+  liveModuleBlockV2Schema,
 ]);
 
 // Re-apply the contract's chart-renderability invariants (category_key on every row, every

@@ -182,6 +182,12 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
         rows: [keys, ...block.data.map((row) => keys.map((key) => row[key] ?? null))],
       };
     }
+    case 'live_module':
+      // A Live module's own digest: its window, then one line per row it draws.
+      return {
+        title: block.title,
+        rows: [[block.window_label ?? block.question], ...block.figures.map((line) => [line])],
+      };
     case 'data_table':
       return {
         title: block.title,

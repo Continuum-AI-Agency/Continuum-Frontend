@@ -36,9 +36,23 @@ type ReadInput = Omit<LiveCatalogEntry, 'product' | 'requires' | 'kind' | 'sourc
 /** Every module also takes `locale` (es | en): the language its labels are written in. */
 const withLocale = (params: string[]): string[] => [...params, 'locale'];
 
+/**
+ * An analytics_query read takes a calendar window as well as a preset: `since`/`until`
+ * (YYYY-MM-DD, inclusive) beside `range`, so a module reads exactly the days an answer states
+ * (Jaina, 2026-12-09: a module on "last 7 days" beside prose about Monday to Sunday read as a
+ * contradiction). A `range` chip still wins when a person switches the window on the canvas.
+ */
+const withCalendarWindow = (
+  params: string[],
+  source: LiveCatalogEntry['source'],
+): string[] =>
+  source.tool === 'analytics_query' && params.includes('range') && !params.includes('since')
+    ? params.flatMap((param) => (param === 'range' ? ['range', 'since', 'until'] : [param]))
+    : params;
+
 const entry = ({ integration, kind, params, ...rest }: ReadInput): LiveCatalogEntry => ({
   ...rest,
-  params: withLocale(params),
+  params: withLocale(withCalendarWindow(params, rest.source)),
   product: 'performance',
   kind: kind ?? 'read',
   requires: integration ? { plan: PLAN, integration } : { plan: PLAN },
@@ -405,6 +419,20 @@ const META_ENTITIES: LiveCatalogEntry[] = [
     params: ['adAccountId', 'range'],
     integration: META,
   }),
+  // The whole answer in one table when a question is about the brand, not one platform: a row per ad
+  // account that spent, each priced on its own result (never one kind summed with another).
+  entry({
+    type: 'paid-accounts-summary',
+    archetype: 'table',
+    title: t('Resumen por cuenta', 'Summary by account'),
+    question: t(
+      '¿Cuánto gastó y qué consiguió cada cuenta de Meta y Google, a qué costo y cómo cambió?',
+      'What did each Meta and Google account spend and get, at what cost, and how did it change?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'overview'),
+    params: ['range'],
+  }),
   entry({
     type: 'paid-campaign-hierarchy',
     archetype: 'table',
@@ -563,7 +591,23 @@ const AUDIENCES: LiveCatalogEntry[] = [
     type: 'paid-audience-segment-table',
     archetype: 'table',
     title: t('Segmentos de público', 'Audience segments'),
-    question: t('¿Gasto, CTR, CPC y CPM por segmento?', 'Spend, CTR, CPC and CPM by segment?'),
+    question: t(
+      '¿Gasto, resultados, costo por resultado, CTR, CPC y CPM por segmento?',
+      'Spend, results, cost per result, CTR, CPC and CPM by segment?',
+    ),
+    size: 'L',
+    source: mcp('audience_query', 'breakdown'),
+    params: [...BREAKDOWN_PARAMS, 'dimension'],
+    integration: META,
+  }),
+  entry({
+    type: 'paid-segment-cost-per-result',
+    archetype: 'ranked_list',
+    title: t('Costo por resultado por segmento', 'Cost per result by segment'),
+    question: t(
+      '¿Qué ubicación, edad, género, región o dispositivo consigue resultados más baratos?',
+      'Which placement, age, gender, region or device brings the cheapest results?',
+    ),
     size: 'L',
     source: mcp('audience_query', 'breakdown'),
     params: [...BREAKDOWN_PARAMS, 'dimension'],
@@ -785,6 +829,19 @@ const GOOGLE_READS: LiveCatalogEntry[] = [
     question: t(
       '¿Qué se movió en Google contra el periodo anterior?',
       'What moved on Google vs the previous period?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'overview'),
+    params: ['customerId', 'range'],
+    integration: GOOGLE,
+  }),
+  entry({
+    type: 'paid-google-account-kpis',
+    archetype: 'kpi_strip',
+    title: t('Cuenta de Google de un vistazo', 'Google account at a glance'),
+    question: t(
+      '¿Cuánto gastó la cuenta de Google, qué consiguió y cómo cambió frente al periodo anterior?',
+      'What did the Google account spend and get, and how did it change against the period before?',
     ),
     size: 'L',
     source: mcp('analytics_query', 'overview'),
