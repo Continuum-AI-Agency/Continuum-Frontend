@@ -80,7 +80,7 @@ export default function OrganicTile({ ctx, tile }: HomeTileProps) {
       ? uiText('nothing_waiting_for_approval_8cbe922')
       : uiText('count_plural_one_draft_needs_approval_other_d_5e30762', { count: waiting });
   const draft = useHomeDraft();
-  const load = useOrganicWeek(ctx.brandId, ctx.organicAccounts);
+  const load = useOrganicWeek(ctx.brandId, ctx.organicAccounts, ctx.brandTimeZone);
   const read = useOrganicWeekRead(ctx.brandId, ctx.organicAccounts.length > 0);
   const topPost = read.data ? topPostLine(read.data) : null;
   const view = organicTileView({
@@ -99,7 +99,13 @@ export default function OrganicTile({ ctx, tile }: HomeTileProps) {
           : null
       }
       expanded={
-        week ? <Module brandId={ctx.brandId} organicAccounts={ctx.organicAccounts} /> : undefined
+        week ? (
+          <Module
+            brandId={ctx.brandId}
+            organicAccounts={ctx.organicAccounts}
+            brandTimeZone={ctx.brandTimeZone}
+          />
+        ) : undefined
       }
       expandedDescription={uiText('this_week_s_published_scheduled_and_waiting_p_7b0a64c')}
       state={view.state}

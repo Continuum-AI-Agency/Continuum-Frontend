@@ -38,6 +38,19 @@ async function loadAdAccountCurrencies(externalIds: string[]): Promise<Map<strin
   return currencies;
 }
 
+// 'UTC' is the column default, "never set": the board then uses the browser's zone, as the
+// planner does (organic/page.tsx). A chosen UTC is stored as 'Etc/UTC'.
+async function loadBrandTimeZone(brandId: string): Promise<string | undefined> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .schema('brand_profiles')
+    .from('brand_profiles')
+    .select('timezone')
+    .eq('id', brandId)
+    .maybeSingle();
+  return data?.timezone && data.timezone !== 'UTC' ? data.timezone : undefined;
+}
+
 type Props = {
   presentation?: HomePresentation;
   brandId: string;
@@ -55,9 +68,10 @@ export async function HomeBoardDataWrapper({
   setup,
   brandBookRefreshedAt,
 }: Props) {
-  const [summary, profileRows] = await Promise.all([
+  const [summary, profileRows, brandTimeZone] = await Promise.all([
     fetchBrandIntegrationSummary(brandId),
     loadHomeProfileRows(brandId),
+    loadBrandTimeZone(brandId),
   ]);
   const boardPromise = loadHomeBoard({ brandId, summary, profileRows });
 
@@ -126,6 +140,7 @@ export async function HomeBoardDataWrapper({
         userId,
         adAccounts,
         organicAccounts,
+        brandTimeZone,
         profileRows,
         reading,
         board,

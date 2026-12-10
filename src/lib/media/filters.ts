@@ -192,6 +192,34 @@ export function libraryLabel(label: string, translate: (key: LibraryMessageKey) 
   return key ? translate(key) : label;
 }
 
+const DESTINATION_TITLE_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
+  home: 'home_3a786953',
+  canvas: 'canvas_3824a9f4',
+  elements: 'elements_e1ff7a90',
+  sources: 'source_files_fa125556',
+  templates: 'templates_56b564b7',
+  review: 'needs_review_07297fa9',
+  everything: 'everything_75304cf7',
+  images: 'images_be7e2f20',
+  videos: 'videos_c9a96394',
+};
+
+/** The Library page heading for a destination, the carousel view or a kind filter, translated. */
+export function libraryBrowseTitle(
+  view: {
+    destination?: LibraryBrowseQuery['destination'];
+    mediaType?: LibraryMediaType | null;
+    kind?: KindFilterValue | null;
+  },
+  translate: (key: LibraryMessageKey) => string,
+): string | undefined {
+  const destinationKey = DESTINATION_TITLE_KEYS[view.destination ?? ''];
+  if (destinationKey) return translate(destinationKey);
+  if (view.mediaType === 'carousel') return translate('carousels_0cfcbfc1');
+  const kindLabel = KIND_FILTERS.find((option) => option.value === view.kind)?.label;
+  return kindLabel ? libraryLabel(kindLabel, translate) : undefined;
+}
+
 /** A sort's label, including the ones only a List column header sets (`frame_rate_asc`). */
 export function librarySortLabel(
   sort: LibrarySort,

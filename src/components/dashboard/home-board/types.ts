@@ -22,6 +22,8 @@ export type HomeBoardContext = {
   /** Meta ad accounts and Google Ads customers (never an MCC), each with its stored currency. */
   adAccounts: HomeAdAccount[];
   organicAccounts: SnapshotAccountRef[];
+  /** The brand's IANA zone; absent while it is still the 'UTC' default (then the browser's). */
+  brandTimeZone?: string;
   /** The saved goals, per scope (brand or one ad account). */
   profileRows: HomeProfileRow[];
   reading: HomeBrandReading;

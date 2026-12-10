@@ -372,6 +372,7 @@ describe('PublishOptionsPanel', () => {
       screen.getByRole('switch', { name: 'Promotional content' }).getAttribute('aria-checked'),
     ).toBe('true');
     expect(screen.queryByRole('button', { name: 'Decide from the caption' })).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('TikTok penalises explicit calls to action');
     cleanup();
 
     render(
