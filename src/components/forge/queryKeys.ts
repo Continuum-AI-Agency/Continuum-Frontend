@@ -30,6 +30,9 @@ export const forgeQueryKeys = {
   all: ['forge'] as const,
   brand: (brandId: string) => ['forge', brandId] as const,
   templateVariants: (brandId: string) => ['forge', brandId, 'template-variants'] as const,
+  /** forge-store's history reads for one template: `graph`, `proposals`, `upstream`, `diff`. */
+  forgeHistory: (brandId: string, assetId: string, action: string, ...rest: string[]) =>
+    ['forge', brandId, 'forge-history', assetId, action, ...rest] as const,
   revisionVariants: (brandId: string, assetId: string) =>
     ['forge', brandId, 'revision-variants', assetId] as const,
   /** The variant each template family opens on, for the whole brand. */

@@ -1,0 +1,131 @@
+import { afterEach, expect, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
+import { forgeQueryKeys } from './queryKeys';
+import {
+  ConflictPicker,
+  type ForgeGraphVersion,
+  type ForgeResolution,
+  TemplateHistoryPanel,
+} from './TemplateHistoryPanel';
+
+afterEach(cleanup);
+const brandId = '22222222-2222-4222-8222-222222222222';
+const assetId = '33333333-3333-4333-8333-333333333333';
+const [v1, v2, v3] = [
+  'aaaaaaaa-0000-4000-8000-000000000001',
+  'aaaaaaaa-0000-4000-8000-000000000002',
+  'aaaaaaaa-0000-4000-8000-000000000003',
+];
+const key = (action: string, ...rest: string[]) =>
+  forgeQueryKeys.forgeHistory(brandId, assetId, action, ...rest);
+const versions: ForgeGraphVersion[] = [
+  {
+    id: v3,
+    parent: v2,
+    merge: v1,
+    by: { user: 'ana' },
+    at: '2026-12-09T10:00:00Z',
+    refs: ['published'],
+  },
+  { id: v2, parent: v1, merge: null, by: { user: 'ana' }, at: '2026-12-08T10:00:00Z', refs: [] },
+  {
+    id: v1,
+    parent: null,
+    merge: null,
+    by: { user: 'bo' },
+    at: '2026-12-07T10:00:00Z',
+    refs: ['draft.x'],
+  },
+];
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(key('graph'), { versions });
+  client.setQueryData(key('proposals'), {
+    proposals: [
+      {
+        id: 'p1',
+        title: 'Bigger headline',
+        from: 'draft.x',
+        into: 'published',
+        state: 'open',
+        approved: false,
+      },
+    ],
+  });
+  client.setQueryData(key('upstream'), { state: 'available', latest: v3 });
+  client.setQueryData(key('diff', v1, v3), {
+    files: [{ path: 'a.aep' }],
+    semantic: {
+      ops: [{ op: 'layer.edit', target: 'comp:c/layer:7/prop:text', before: 'Hi', after: 'Hello' }],
+    },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
+    </QueryClientProvider>,
+  );
+}
+
+test('the graph shows each version with its refs, and a merge as one', () => {
+  mount();
+  expect(screen.getByText('published')).toBeTruthy();
+  expect(screen.getByText('draft.x')).toBeTruthy();
+  expect(screen.getAllByText('merge').length).toBeGreaterThan(0);
+});
+
+test('a fork with a newer parent version asks before taking it', () => {
+  mount();
+  expect(screen.getByRole('status').textContent).toContain('new version');
+  expect(screen.getByText('Take the update')).toBeTruthy();
+  expect(screen.getByText('Not now')).toBeTruthy();
+});
+
+test('picking two versions compares them oldest to newest, part by part', () => {
+  mount();
+  expect(screen.getByText('Pick two versions to compare.')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(v3));
+  fireEvent.click(screen.getByLabelText(v1));
+  expect(screen.getByText('comp:c/layer:7/prop:text')).toBeTruthy();
+  expect(screen.getByText(/Files changed/).textContent).toContain('a.aep');
+});
+
+test('open proposals list with a merge action', () => {
+  mount();
+  expect(screen.getByText('Bigger headline')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy();
+});
+
+test('a conflicting merge waits until every part has a side, then sends each choice', () => {
+  const sent: ForgeResolution[][] = [];
+  render(
+    <ConflictPicker
+      conflicts={[
+        { target: 'comp:c/layer:7/prop:text', ours: 'Hi', theirs: 'Hello' },
+        { target: 'comp:c/layer:2/prop:position', ours: [0, 0], theirs: [10, 0] },
+      ]}
+      busy={false}
+      onMerge={(r) => sent.push(r)}
+      onCancel={() => {}}
+    />,
+  );
+  const go = screen.getByRole('button', { name: 'Merge with these choices' }) as HTMLButtonElement;
+  const [keepText, , , takePosition] = screen.getAllByRole('radio');
+  fireEvent.click(keepText as HTMLElement);
+  expect(go.disabled).toBe(true);
+  fireEvent.click(takePosition as HTMLElement);
+  expect(go.disabled).toBe(false);
+  fireEvent.click(go);
+  expect(sent).toEqual([
+    [
+      { target: 'comp:c/layer:7/prop:text', choice: 'ours' },
+      { target: 'comp:c/layer:2/prop:position', choice: 'theirs' },
+    ],
+  ]);
+});

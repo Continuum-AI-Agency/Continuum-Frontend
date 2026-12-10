@@ -2552,5 +2552,20 @@
   "draft_saved_revision_revision_8ad702f": "Borrador guardado · revisión {revision}",
   "the_edit_could_not_be_applied_53973ec": "No se pudo aplicar la edición.",
   "the_changes_could_not_be_saved_they_remain_in_410a32f": "No se pudieron guardar los cambios. Siguen en este espacio de trabajo.",
-  "history_could_not_be_restored_dcc791e": "No se pudo restaurar el historial."
+  "history_could_not_be_restored_dcc791e": "No se pudo restaurar el historial.",
+  "pick_two_versions_to_compare_90351448": "Elige dos versiones para comparar.",
+  "no_changes_between_these_versions_0238efad": "No hay cambios entre estas versiones.",
+  "files_changed_b42c8ffb": "Archivos cambiados",
+  "proposals_834cfc1e": "Propuestas",
+  "no_open_proposals_539a08fd": "No hay propuestas abiertas.",
+  "merge_8851aaa7": "Fusionar",
+  "the_template_you_forked_from_has_a_4aea593f": "La plantilla de la que hiciste fork tiene una versión nueva.",
+  "take_the_update_aeb54cb1": "Aceptar la actualización",
+  "not_now_a0e63d7c": "Ahora no",
+  "merge_283128ac": "fusión",
+  "version_history_for_this_template_i_36d456a3": "El historial de versiones de esta plantilla aún no está en el forge.",
+  "this_proposal_conflicts_pick_a_side_830e825e": "Esta propuesta tiene conflictos. Elige un lado para cada parte y luego fusiona.",
+  "keep_current_1c215e3e": "Mantener la actual",
+  "use_the_proposal_s_d4ba14fc": "Usar la de la propuesta",
+  "merge_with_these_choices_3db76e03": "Fusionar con estas elecciones"
 }
