@@ -15,10 +15,11 @@ import type { LiveModule, LiveModuleDraft, LiveOp } from '@continuum/contracts';
 /** The op envelope's own cap (liveOpEnvelopeSchema: `ops` max 20). */
 export const LIVE_OPS_PER_ENVELOPE = 20;
 
-const isLive = (module: LiveModule) => module.state !== 'shelved' && module.state !== 'removed';
+// The canvas draws every module that is not removed, whatever its age, so starting over clears them all.
+const isLive = (module: LiveModule) => module.state !== 'removed';
 
 /**
- * Live on the canvas (not shelved, not removed) and free to go: not pinned, not locked, and not the
+ * On the canvas (not removed) and free to go: not pinned, not locked, and not the
  * headline — the first live module of the canvas order, which the demo keeps fixed on top while the
  * canvas under it starts over.
  */

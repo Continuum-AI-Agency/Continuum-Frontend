@@ -10,7 +10,7 @@ import {
 } from './startFresh';
 
 describe('modulesToClear', () => {
-  it('takes the live modules that are neither pinned nor locked, and nothing else', () => {
+  it('takes every module on the canvas that is neither pinned nor locked, whatever its age', () => {
     const modules = [
       liveModule(1),
       liveModule(2, { state: 'aging' }),
@@ -21,11 +21,11 @@ describe('modulesToClear', () => {
     ];
     const order = modules.map((m) => m.id);
     // Module 1 heads the canvas order: it is the headline and stays.
-    expect(modulesToClear(modules, order).map((m) => m.id)).toEqual([moduleId(2)]);
+    expect(modulesToClear(modules, order).map((m) => m.id)).toEqual([moduleId(2), moduleId(5)]);
   });
 
-  it('keeps the headline: the first LIVE module of the canvas order, past shelved ones', () => {
-    const modules = [liveModule(1, { state: 'shelved', zone: 'shelf' }), liveModule(2), liveModule(3)];
+  it('keeps the headline: the first module of the canvas order that is still there', () => {
+    const modules = [liveModule(1, { state: 'removed' }), liveModule(2), liveModule(3)];
     const order = [moduleId(1), moduleId(2), moduleId(3)];
     expect(modulesToClear(modules, order).map((m) => m.id)).toEqual([moduleId(3)]);
   });
