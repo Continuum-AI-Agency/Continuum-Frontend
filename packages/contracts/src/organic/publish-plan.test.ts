@@ -447,7 +447,8 @@ describe('resolvePublishPlan — caption', () => {
     expect(instagram.caption.truncatedAt ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(2200);
     expect(checkPublishability(instagram).blockers).toContainEqual({
       reason: 'caption_too_long',
-      message: 'Instagram captions are at most 2200 characters, hashtags included — this one is 2299',
+      message:
+        'Instagram captions are at most 2200 characters, hashtags included — this one is 2299',
       fix: 'caption',
     });
 
@@ -464,7 +465,8 @@ describe('resolvePublishPlan — caption', () => {
     const tagged = plan(draft({ caption: body, hashtags: { high: tags.slice(0, 15) } }));
     expect(checkPublishability(tagged).blockers).toContainEqual({
       reason: 'caption_too_long',
-      message: 'Instagram captions are at most 2200 characters, hashtags included — this one is 2245',
+      message:
+        'Instagram captions are at most 2200 characters, hashtags included — this one is 2245',
       fix: 'caption',
     });
   });
@@ -527,14 +529,18 @@ describe('resolvePublishPlan — account', () => {
 
   // P1/P4: the list shows a twice-linked account once; a draft stamped with the other link's id
   // read as "not one of this brand's accounts" and offered the very same @handle as the choice.
-  it('resolves a stamp on a twin to its account, judged by that link\'s own connection', () => {
+  it("resolves a stamp on a twin to its account, judged by that link's own connection", () => {
     const twinned = {
       ...candidate(ACCOUNT_B, 'brand_b'),
       needsReauth: false,
       aliases: [{ id: ACCOUNT_STALE, needsReauth: false }],
     };
     const live = resolveFor({ boundAccountId: ACCOUNT_STALE, accounts: [twinned] });
-    expect(live.account).toMatchObject({ status: 'resolved', id: ACCOUNT_STALE, handle: 'brand_b' });
+    expect(live.account).toMatchObject({
+      status: 'resolved',
+      id: ACCOUNT_STALE,
+      handle: 'brand_b',
+    });
 
     const dead = resolveFor({
       boundAccountId: ACCOUNT_STALE,
@@ -725,6 +731,7 @@ describe('resolvePublishPlan — options', () => {
       title: 'Launch day',
       privacyStatus: 'public',
       selfDeclaredMadeForKids: false,
+      containsSyntheticMedia: false,
     });
     expect(codes(p)).toContain('platform_defaults');
   });

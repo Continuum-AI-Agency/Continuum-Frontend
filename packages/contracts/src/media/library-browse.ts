@@ -129,6 +129,7 @@ const FAMILY_FORMAT_GROUP: Readonly<Record<LibraryFormatFamily, LibraryFormatGro
   premiere_project: 'design',
   model_3d: 'model_3d',
   blender: 'model_3d',
+  lottie: 'design',
   html_bundle: 'html',
   hyperframes: 'html',
   web_component: 'design',

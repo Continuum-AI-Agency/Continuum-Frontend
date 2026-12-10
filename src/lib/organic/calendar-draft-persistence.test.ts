@@ -38,6 +38,25 @@ function makeDraft(partial: Partial<OrganicCalendarDraft> = {}): OrganicCalendar
 }
 
 describe('calendar draft persistence utils', () => {
+  it('restores an unresolved YouTube upload as pending and clears it once a receipt exists', () => {
+    const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
+    const row: PersistedOrganicDraftRow = {
+      id: 'youtube-pending',
+      status: 'published',
+      scheduled_date: '2026-04-21T16:00:00Z',
+      platform: 'youtube',
+      content_json: { youtubePublication: { pending: true, videoId: 'video' } },
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publicationPending).toBe(true);
+    expect(
+      mapPersistedRowToCalendarEntry({ ...row, platform_post_id: 'video' }, days)?.draft
+        .publicationPending,
+    ).toBe(false);
+    expect(
+      mapPersistedRowToCalendarEntry({ ...row, status: 'approved' }, days)?.draft
+        .publicationPending,
+    ).toBe(false);
+  });
   it('carries the original inspiration permalink into the draft preview', () => {
     const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
     const row: PersistedOrganicDraftRow = {
@@ -55,6 +74,39 @@ describe('calendar draft persistence utils', () => {
     expect(mapPersistedRowToCalendarEntry(row, days)?.draft.inspirationSourceUrl).toBe(
       'https://www.instagram.com/p/original/',
     );
+  });
+
+  it('restores selected music from placement content on reload', () => {
+    const audio = {
+      provider: 'instagram' as const,
+      audioId: '123',
+      accountId: 'ig-1',
+      title: 'Saved song',
+      artist: 'Artist',
+      coverUrl: null,
+      previewUrl: null,
+      durationMs: 90_000,
+      songVolume: 30,
+      videoVolume: 100,
+      unavailablePolicy: 'block' as const,
+      selectedBy: '11111111-1111-4111-8111-111111111111',
+      selectedAt: '2026-11-10T12:00:00Z',
+    };
+    const row: PersistedOrganicDraftRow = {
+      id: 'music-row',
+      status: 'scheduled',
+      scheduled_date: '2026-04-21T16:00:00Z',
+      platform_account_id: 'ig-1',
+      slot_data: { dayId: '2026-04-21', platform: { name: 'instagram' } },
+      content_json: { content: { format: 'Reel' }, publishOptions: { instagram: { audio } } },
+    };
+    const mapped = mapPersistedRowToCalendarEntry(
+      row,
+      buildWeekDays(new Date('2026-04-20T12:00:00')),
+    );
+    expect(mapped?.draft.publishOptions?.instagram?.audio).toEqual(audio);
+    expect(mapped?.draft.status).toBe('scheduled');
+    expect(mapped?.draft.targetAccountId).toBe('ig-1');
   });
 
   it('normalizes persisted statuses safely', () => {

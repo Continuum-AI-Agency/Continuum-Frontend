@@ -16,10 +16,12 @@ import {
   publishPlanDryRunResponseSchema,
   resolvePublishPlan,
 } from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { http } from '@/lib/api/http';
 import { publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import { localizePublishIssue } from '@/lib/organic/publishPresentation';
 
 type AccountFacts = {
   accounts: PublishAccountCandidate[];
@@ -52,11 +54,14 @@ export function usePublishPlan(
   draft: OrganicCalendarDraft,
   platform: PublishPlatform | null,
 ): PublishPlanState {
+  const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
   const backendId = draft.backendDraftId ?? null;
   const rowKey = backendId && platform ? `${backendId}:${platform}:` : null;
   const key = rowKey ? `${rowKey}${draft.targetAccountId ?? ''}` : null;
   const [loaded, setLoaded] = React.useState<{ key: string; facts: AccountFacts } | null>(null);
   const [recheck, setRecheck] = React.useState(0);
+  const [failedKey, setFailedKey] = React.useState<string | null>(null);
   const cached = key ? cachedFacts(key) : undefined;
   const facts = cached ?? (loaded && loaded.key === key ? loaded.facts : null);
 
@@ -74,8 +79,8 @@ export function usePublishPlan(
     if (!key) return;
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (accountFactsCache.get(key)?.facts.accounts.length !== 0) return;
       accountFactsCache.delete(key);
+      setLoaded(null);
       setRecheck((count) => count + 1);
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -93,13 +98,16 @@ export function usePublishPlan(
       })
       .then((response) => {
         const next = { accounts: response.accounts, boundAccountId: response.boundAccountId };
+        setFailedKey(null);
         accountFactsCache.set(key, { facts: next, at: Date.now() });
         setLoaded({ key, facts: next });
       })
       .catch((error: unknown) => {
-        // Decoration, not a gate: without the accounts the plan trusts the row's stamp and
-        // the account blocker stays hidden, and approve still runs the server's own gate.
-        if (!controller.signal.aborted) console.warn('[publish-plan] dry run failed', error);
+        // Connection readiness stays unknown until the server answers.
+        if (!controller.signal.aborted) {
+          setFailedKey(key);
+          console.warn('[publish-plan] dry run failed', error);
+        }
       });
     return () => controller.abort();
   }, [key, backendId, platform, recheck]);
@@ -116,14 +124,42 @@ export function usePublishPlan(
       publishOptions: null,
       mediaGenerated: null,
     });
-    const verdict = checkPublishability(plan);
+    const originalVerdict = checkPublishability(plan);
+    const verdict = {
+      ...originalVerdict,
+      blockers: originalVerdict.blockers.map((issue) => ({
+        ...issue,
+        message: localizePublishIssue(issue, plan, uiText, uiLocale),
+      })),
+      warnings: originalVerdict.warnings.map((issue) => ({
+        ...issue,
+        message: localizePublishIssue(issue, plan, uiText, uiLocale),
+      })),
+    };
     if (facts) return { plan, verdict, accountsLoaded: true, accounts: facts.accounts };
-    const blockers = verdict.blockers.filter((issue) => issue.reason !== 'account_missing');
+    if (!backendId) {
+      // Approval creates unsaved drafts and checks their account on the server.
+      const blockers = verdict.blockers.filter((issue) => issue.reason !== 'account_missing');
+      return {
+        plan,
+        verdict: { ...verdict, blockers, publishable: blockers.length === 0 },
+        accountsLoaded: false,
+        accounts: null,
+      };
+    }
+    const blockers = [
+      ...verdict.blockers.filter((issue) => issue.reason !== 'account_missing'),
+      {
+        reason: 'account_missing' as const,
+        message: uiText(failedKey === key ? 'accountCheckFailed' : 'accountCheckPending'),
+        fix: 'account' as const,
+      },
+    ];
     return {
       plan,
-      verdict: { ...verdict, blockers, publishable: blockers.length === 0 },
+      verdict: { ...verdict, blockers, publishable: false },
       accountsLoaded: false,
       accounts: null,
     };
-  }, [draft, platform, facts]);
+  }, [draft, platform, facts, uiText, uiLocale, failedKey, key, backendId]);
 }

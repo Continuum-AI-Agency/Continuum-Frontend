@@ -261,8 +261,9 @@ export const headlessSceneSpecSchema = z
   })
   .strict();
 /** How a creator shows the product: worn clothing turns full body, a held item comes to the
- * lens, a cosmetic is held by the face and applied. Absent → inferred from the concept. */
-export const productShowcaseSchema = z.enum(['worn', 'held', 'applied']);
+ * lens, a cosmetic is held by the face and applied, a placed object (a car) stands in the set and
+ * is never handled. Absent → inferred from the concept (never placed). */
+export const productShowcaseSchema = z.enum(['worn', 'held', 'applied', 'placed']);
 export type ProductShowcase = z.infer<typeof productShowcaseSchema>;
 
 export const headlessProductSpecSchema = z
@@ -540,7 +541,8 @@ export type HeadlessFloatingCards = z.infer<typeof headlessFloatingCardsSchema>;
 export const headlessCompositionSchema = z
   .object({
     id: z.string().min(1),
-    shotIds: z.array(z.string().min(1)).min(1).max(20),
+    // A reference reel remade shot for shot: the Render presentation's 24 scenes.
+    shotIds: z.array(z.string().min(1)).min(1).max(24),
     cta: z.string().max(400).nullable(),
     logoAsset: headlessAssetRefSchema.nullable(),
     captions: z.boolean(),

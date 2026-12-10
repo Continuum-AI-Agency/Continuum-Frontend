@@ -1,17 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { MediaAsset, PublishAccountCandidate } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render as rtlRender,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useEffect, useReducer, useState } from 'react';
+import { render as rtlRender } from '@/i18n/__tests__/render';
 import { ApiError } from '@/lib/api/errors';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 import type { OrganicCalendarDraft } from './types';
@@ -30,7 +23,7 @@ mock.module('./HyperFramePlayer', () => ({
 }));
 
 // The dry run answers who the post goes out as. Unset, it never answers — the panel then
-// shows the brand and keeps the account blocker hidden, which is the loading state.
+// keeps persisted drafts blocked until their connection readiness is known.
 type HttpOptions = { path: string; method?: string; body?: Record<string, unknown> };
 const httpCalls: HttpOptions[] = [];
 const fanOutCalls = () => httpCalls.filter((call) => call.path.endsWith('/fan-out'));
@@ -683,6 +676,16 @@ describe('OrganicDraftPreview — the picker opens from every entry point, witho
 });
 
 describe('OrganicDraftPreview — readiness and the primary action', () => {
+  beforeEach(() => {
+    dryRunResponse = {
+      accounts: [
+        candidate('acct-test', 'instagram', 'test'),
+        candidate('acct-a', 'instagram', 'acme_a'),
+        candidate('acct-b', 'instagram', 'acme_b'),
+      ],
+      boundAccountId: null,
+    };
+  });
   // Gating #6/#11: approve and publish read the row, so typing still coalescing must land first.
   const typeCaption = (value: string) => {
     fireEvent.click(screen.getByLabelText('Edit Instagram caption'));
@@ -701,6 +704,7 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
       <OrganicDraftPreview
         draft={baseDraft({
           backendDraftId: 'be-order',
+          targetAccountId: 'acct-test',
           updatedAt: 'T0',
           publishingAssets: [image()],
         })}
@@ -708,6 +712,7 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
         onApprove={onApprove}
       />,
     );
+    await screen.findByText('Ready to schedule');
     typeCaption('Typed just now');
     fireEvent.click(screen.getByRole('button', { name: 'Approve & schedule' }));
     await waitFor(() => expect(onApprove).toHaveBeenCalledTimes(1));
@@ -723,6 +728,7 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
     });
     const draft = baseDraft({
       backendDraftId: 'be-media',
+      targetAccountId: 'acct-test',
       updatedAt: 'T0',
       format: 'Carousel',
       publishingAssets: [
@@ -804,12 +810,14 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
       <OrganicDraftPreview
         draft={baseDraft({
           backendDraftId: 'be-pub-order',
+          targetAccountId: 'acct-test',
           updatedAt: 'T0',
           publishingAssets: [image()],
         })}
         brandProfileId="brand-1"
       />,
     );
+    await screen.findByText('Ready to schedule');
     typeCaption('Typed then published');
     fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     await waitFor(() => expect(publishMock).toHaveBeenCalledTimes(1));
@@ -2027,13 +2035,13 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
     });
   });
 
-  it('Adapt on a scheduled row says why and offers "Move back to draft"', async () => {
+  it('Adapt on a scheduled row shows the translated conflict and offers "Move back to draft"', async () => {
     adaptNeedsReapproval = true;
     render(<OrganicDraftPreview draft={groupCard()} brandProfileId="brand-1" />);
     fireEvent.click(screen.getByRole('button', { name: 'TikTok' }));
     fireEvent.click(screen.getByRole('button', { name: 'Adapt for TikTok' }));
     expect(
-      await screen.findByText('Move this post back to draft before changing its caption.'),
+      await screen.findByText('This item changed. Refresh it before trying again.'),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Move back to draft' })).toBeTruthy();
   });

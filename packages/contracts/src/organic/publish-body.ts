@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { buildPlatformCaption, type HashtagTiers } from '../media/instagram-caption';
 import { trialGraduationStrategySchema } from '../trial-reels/index';
+import { organicAudioSelectionSchema } from './music';
 import { type PublishPlanDraft, type PublishPlanMedia, resolvePublishPlan } from './publish-plan';
 import {
   CAPTION_MAX_ANY_PLATFORM,
@@ -23,6 +24,7 @@ import {
   type PublishPlatform,
   publishPlatformSchema,
 } from './publishing';
+import { youtubePublishOptionsSchema } from './youtube';
 
 /**
  * Optional per-platform options for one publish. A publish body targets exactly one
@@ -35,6 +37,7 @@ import {
  */
 export const publishOptionsSchema = z
   .object({
+    ...youtubePublishOptionsSchema.shape,
     /** Posted as the account's own comment right after the post goes live. */
     firstComment: z.string().trim().min(1).max(2200).optional(),
     /** The video cover: an image URL, or a frame of the video by offset in ms. */
@@ -45,6 +48,7 @@ export const publishOptionsSchema = z
       ])
       .optional(),
     aiGenerated: z.boolean().optional(),
+    audio: organicAudioSelectionSchema.optional(),
     /**
      * Publish as an Instagram TRIAL reel: shown to non-followers only, then graduated to
      * followers by the owner in the app (MANUAL) or by Instagram on performance (SS_PERFORMANCE).
@@ -73,8 +77,17 @@ export function savedPublishOptions(
   saved: unknown,
   platform: PublishPlatform,
 ): PublishOptions | undefined {
-  const parsed = publishOptionsByPlatformSchema.safeParse(saved);
-  return parsed.success ? parsed.data[platform] : undefined;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return undefined;
+  const block = (saved as Record<string, unknown>)[platform];
+  const parsed = publishOptionsSchema.safeParse(block);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function hasMalformedSavedAudio(saved: unknown, platform: PublishPlatform): boolean {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false;
+  const block = (saved as Record<string, unknown>)[platform];
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return false;
+  return Object.hasOwn(block, 'audio') && !publishOptionsSchema.safeParse(block).success;
 }
 
 /**
@@ -86,9 +99,27 @@ export function unsupportedPublishOptions(
   platform: PublishPlatform,
   format: PublishFormat,
   options: PublishOptions | null | undefined,
-): Array<'firstComment' | 'thumbnail' | 'trial'> {
+): Array<'firstComment' | 'thumbnail' | 'trial' | 'audio' | 'youtube'> {
   const can = PLATFORM_CAPABILITIES[platform].publishOptions;
-  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial'> = [];
+  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial' | 'audio' | 'youtube'> = [];
+  if (
+    platform !== 'youtube' &&
+    options &&
+    ['title', 'privacyStatus', 'selfDeclaredMadeForKids', 'containsSyntheticMedia'].some(
+      (key) => options[key as keyof PublishOptions] !== undefined,
+    )
+  )
+    unsupported.push('youtube');
+  if (
+    options?.audio &&
+    !(
+      format === 'REEL' &&
+      can.audio &&
+      ((platform === 'instagram' && options.audio.provider === 'instagram') ||
+        (platform === 'tiktok' && options.audio.provider === 'tiktok_cml'))
+    )
+  )
+    unsupported.push('audio');
   // Graph has no comment edge on a story.
   if (options?.firstComment && !(can.firstComment && format !== 'STORY')) {
     unsupported.push('firstComment');
@@ -288,7 +319,12 @@ export type PublishRequestBody =
 export function matchPublishFormat(format?: string | null): PublishFormat | null {
   const value = (format ?? '').trim().toLowerCase();
   if (!value) return null;
-  if (value.includes('video') || value.includes('reel') || value.includes('hyperframe')) {
+  if (
+    value.includes('video') ||
+    value.includes('reel') ||
+    value.includes('hyperframe') ||
+    /\bshorts?\b/.test(value)
+  ) {
     return 'REEL';
   }
   if (value.includes('carousel')) return 'CAROUSEL';

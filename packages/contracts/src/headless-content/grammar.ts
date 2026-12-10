@@ -20,6 +20,8 @@ export const headlessGrammarSchema = z.enum([
   'busy-day-routine',
   // A presenter walking a place room by room (a home, a venue): 8 beats, 22–40 s.
   'tour',
+  // A silent fashion lookbook: one character, one wardrobe, cut to the beat with no words: 8–40 s.
+  'lookbook',
 ]);
 export type HeadlessGrammar = z.infer<typeof headlessGrammarSchema>;
 /** The one thing a variant changes against its base, in the order a winner is iterated. `effect`

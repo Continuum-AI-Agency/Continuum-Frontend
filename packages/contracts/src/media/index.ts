@@ -103,3 +103,8 @@ export * from './unsplash';
 export * from './versions';
 export * from './workspace-template';
 export * from './zip-directory';
+
+export * from './public-share-errors';
+
+export * from './lottie';
+export * from './lottie-structure';

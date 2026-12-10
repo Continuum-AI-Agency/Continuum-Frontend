@@ -127,12 +127,46 @@ describe('coverage of neighbouring rows', () => {
       placement: PRODUCT,
       asset: { w: 2400, h: 900 },
       neighbours: [
-        { key: 'web', label: 'WEB', box: [0, 900, 400, 1100] },
+        // Past the authored right edge (1088), inside the wide swap's (1197).
+        { key: 'web', label: 'WEB', box: [1100, 900, 1190, 1000] },
         { key: 'off', label: 'Elsewhere', box: [0, 0, 100, 100] },
       ],
     });
     expect(verdict.covers.map((row) => row.key)).toEqual(['web']);
     expect(verdict.covers[0]!.coverage).toBeGreaterThan(0.9);
+  });
+
+  test('an overlap the design already has is not something the swap did', () => {
+    const verdict = checkAssetSwap({
+      key: 'product_1',
+      placement: PRODUCT,
+      asset: { w: 2400, h: 900 },
+      neighbours: [{ key: 'background', label: 'Background', box: [0, 0, 1080, 1440] }],
+    });
+    expect(verdict.covers).toEqual([]);
+  });
+});
+
+describe('design bleed', () => {
+  // A background the designer drew 15/27 px past every edge of a 1080x1920 canvas.
+  const BLEED: SlotPlacement = {
+    comp: 'Story 1080x1920',
+    compSize: [1080, 1920],
+    box: [-15, -27, 1095, 1947],
+    boxSource: 'source_rect',
+    source: [1110, 1974],
+    sourceKind: 'file',
+  };
+
+  test('an asset that bleeds exactly as the design does fits', () => {
+    const verdict = checkAssetSwap({ key: 'bg', placement: BLEED, asset: { w: 1110, h: 1974 } });
+    expect(verdict.clippedPx).toEqual([15, 27, 15, 27]);
+    expect(verdict.state).toBe('ok');
+  });
+
+  test('bleeding further than the design is still a clip', () => {
+    const verdict = checkAssetSwap({ key: 'bg', placement: BLEED, asset: { w: 1110, h: 2200 } });
+    expect(verdict.state).toBe('clipped');
   });
 
   test('an empty row cannot be covered', () => {

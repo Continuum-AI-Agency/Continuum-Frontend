@@ -16,7 +16,19 @@ export const HYPERFRAMES_AGENT_MEDIA_LIMIT = 20;
 export const HYPERFRAMES_AGENT_SKILL_LIMIT = 3;
 
 export const hyperframesAspectRatioSchema = z.enum(['16:9', '9:16', '1:1']);
-export const hyperframesResolutionSchema = z.enum(['720p', '1080p']);
+export const hyperframesResolutionSchema = z.enum(['480p', '720p', '1080p']);
+
+/** Cheap previews keep even dimensions at exact 16:9 rather than upscaling a render. */
+export function hyperframesDimensionsFor(
+  aspectRatio: z.infer<typeof hyperframesAspectRatioSchema>,
+  resolution: z.infer<typeof hyperframesResolutionSchema>,
+): { width: number; height: number } {
+  const long = resolution === '1080p' ? 1920 : resolution === '720p' ? 1280 : 832;
+  const short = resolution === '1080p' ? 1080 : resolution === '720p' ? 720 : 468;
+  if (aspectRatio === '9:16') return { width: short, height: long };
+  if (aspectRatio === '1:1') return { width: short, height: short };
+  return { width: long, height: short };
+}
 export const hyperframesAgentStatusSchema = z.enum([
   'idle',
   'queued',
@@ -86,6 +98,7 @@ export const hyperframesStoryboardSceneSchema = z.object({
   duration_seconds: z.number().min(0.5).max(20),
   on_screen: z.string().trim().min(1).max(360),
   motion: z.string().trim().min(1).max(240),
+  hold_mode: z.enum(['alive', 'still']).optional(),
   asset_id: z.string().min(1).optional(),
 });
 export const hyperframesStoryboardSchema = z.object({
@@ -231,6 +244,9 @@ export const hyperframesBriefRequestSchema = z
     aspectRatio: hyperframesAspectRatioSchema.default('9:16'),
     durationSeconds: z.number().int().min(5).max(30).default(15),
     energy: hyperframesEnergySchema.default('balanced'),
+    skillIds: z.array(z.string().min(1)).max(HYPERFRAMES_AGENT_SKILL_LIMIT).default([]),
+    /** Absent keeps ordinary films at 1080p; source-recipe previews default to 480p. */
+    resolution: hyperframesResolutionSchema.optional(),
     /** Library assets the film may show, as `hf-asset://<assetId>`. */
     assets: z.array(hyperframesAgentAssetRefSchema).max(HYPERFRAMES_AGENT_MEDIA_LIMIT).default([]),
   })

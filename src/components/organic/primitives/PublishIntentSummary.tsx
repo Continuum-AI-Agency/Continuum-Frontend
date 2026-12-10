@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+
 /**
  * The facts a user is agreeing to when they confirm a publish: one row per platform.
  *
@@ -9,9 +11,15 @@
  * never by its id: a UUID tells nobody where a public post is going.
  */
 
-import { PUBLISH_PLATFORM_LABELS, publishAccountLabel } from '@continuum/contracts';
+import {
+  type OrganicAudioSelection,
+  PUBLISH_PLATFORM_LABELS,
+  publishAccountLabel,
+  type PublishIntentSummary as SharedPublishIntentSummary,
+} from '@continuum/contracts';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
+import { MusicSummary } from '../publish-options/MusicSummary';
 import { PlatformIcon } from './PlatformSelector';
 
 export type PublishIntentAccount = {
@@ -34,12 +42,17 @@ export type PublishIntentSummaryData = {
   account: PublishIntentAccount;
   caption: { length: number; preview: string | null };
   media: { count: number; required: number };
+  audio?: OrganicAudioSelection | null;
+  youtube?: SharedPublishIntentSummary['youtube'];
 };
 
 /** How the confirm and the result toast name the account a member posts to. Never its id. */
-export function intentAccountName(account: PublishIntentAccount): string {
-  if (!account.id) return 'No account selected';
-  if (!account.handle && !account.displayName) return 'Unknown account';
+export function intentAccountName(
+  account: PublishIntentAccount,
+  labels = { noAccount: 'No account selected', unknownAccount: 'Unknown account' },
+): string {
+  if (!account.id) return labels.noAccount;
+  if (!account.handle && !account.displayName) return labels.unknownAccount;
   return publishAccountLabel({
     handle: account.handle ?? null,
     displayName: account.displayName ?? null,
@@ -47,8 +60,15 @@ export function intentAccountName(account: PublishIntentAccount): string {
 }
 
 export function PublishIntentSummary({ intent }: { intent: PublishIntentSummaryData }) {
+  const uiText = useTranslations('organic');
   const platform = isPostPlatform(intent.platform) ? intent.platform : null;
-  const name = intentAccountName(intent.account);
+  const name = intentAccountName(intent.account, {
+    noAccount: uiText('publishNoAccount'),
+    unknownAccount: uiText('publishUnknownAccount'),
+  });
+  const format = ['POST', 'REEL', 'CAROUSEL', 'STORY'].includes(intent.format)
+    ? uiText(`publishFormat${intent.format as 'POST' | 'REEL' | 'CAROUSEL' | 'STORY'}`)
+    : intent.format;
   return (
     <div data-publish-target={platform ?? ''} className="space-y-1.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -70,7 +90,11 @@ export function PublishIntentSummary({ intent }: { intent: PublishIntentSummaryD
           </span>
         </span>
         <span className="text-secondary ml-auto shrink-0 text-xs">
-          {intent.format} · {intent.media.count} of {intent.media.required} media
+          {uiText('publishMediaSummary', {
+            format,
+            count: intent.media.count,
+            required: intent.media.required,
+          })}
         </span>
       </div>
 
@@ -82,6 +106,22 @@ export function PublishIntentSummary({ intent }: { intent: PublishIntentSummaryD
             {intent.caption.preview}
           </p>
         </div>
+      ) : null}
+
+      {intent.audio ? <MusicSummary audio={intent.audio} /> : null}
+      {intent.youtube ? (
+        <p className="text-xs text-muted-foreground" data-youtube-publication="">
+          {uiText('noticeYoutubePublication', {
+            title: intent.youtube.title,
+            privacy: uiText(`youtubePrivacy${intent.youtube.privacyStatus}`),
+            audience: uiText(
+              intent.youtube.selfDeclaredMadeForKids
+                ? 'youtubeAudienceKids'
+                : 'youtubeAudienceGeneral',
+            ),
+            disclosure: intent.youtube.containsSyntheticMedia ? 'yes' : 'no',
+          })}
+        </p>
       ) : null}
 
       {intent.blockers.length > 0 ? (

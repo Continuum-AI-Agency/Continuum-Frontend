@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
+import { renderHook } from '@/i18n/__tests__/render';
 
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
@@ -225,6 +226,49 @@ describe('usePublishDraft', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('keeps a pending upload out of the success and failure counts', async () => {
+    const pending = {
+      id: 'draft-instagram',
+      status: 'pending',
+      platform: 'youtube',
+      code: 'publication_pending',
+      error: 'Awaiting verification',
+    };
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          { event: 'failed', data: { ...pending, type: 'failed' } },
+          {
+            event: 'complete',
+            data: {
+              type: 'complete',
+              total: 1,
+              succeeded: 0,
+              failed: 0,
+              pending: 1,
+              groupStatus: 'publishing',
+              results: [pending],
+            },
+          },
+        ]),
+      ),
+    );
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+    expect(showMock).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' }));
+    expect(result.current.error).toBeNull();
+    const updater = updateDraftMock.mock.calls.find(
+      ([, update]) => typeof update === 'function',
+    )?.[1];
+    expect(updater({ status: 'draft' })).toMatchObject({
+      status: 'published',
+      publicationPending: true,
+    });
   });
 
   // Regression guard: these routes exist only on the Fastify backend and next.config.ts has

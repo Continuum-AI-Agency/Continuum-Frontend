@@ -1,0 +1,81 @@
+/* The landing page's night sky (continuum-landing-page Sky.astro): two star tiles at non-multiple sizes so no lattice shows. */
+.sky {
+  background:
+    url("/assets/sky/stars-a.svg") 0 0 / 1200px 1200px,
+    url("/assets/sky/stars-b.svg") 311px 173px / 733px 733px,
+    #0a0a0c;
+}
+
+/* The landing hero wordmark (HeroStage + .hero-wordmark): Futura Maxi, the black-hole poster as the O. */
+.markWell {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.wordmark {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  color: #f3efe6;
+  font-weight: 700;
+  font-size: clamp(1.85rem, 11.4cqi, 3.05rem);
+  line-height: 0.82;
+  letter-spacing: -0.03em;
+}
+
+.letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hole {
+  position: relative;
+  display: block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline: auto;
+}
+
+.hole img {
+  position: absolute;
+  top: -20%;
+  left: -20%;
+  width: 140%;
+  height: 140%;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent);
+  mask-image: radial-gradient(closest-side, #000 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hole img {
+    animation:
+      hole-float 7s ease-in-out infinite,
+      hole-breathe 6s ease-in-out infinite;
+  }
+
+  @keyframes hole-float {
+    0%,
+    100% {
+      translate: 0 -0.06em;
+    }
+    50% {
+      translate: 0 0.06em;
+    }
+  }
+
+  @keyframes hole-breathe {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: 1.018;
+    }
+  }
+}

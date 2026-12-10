@@ -352,6 +352,43 @@ export const VIDEO_EDITOR_OPS = {
       })
       .strict(),
   },
+  create_project: {
+    group: 'sources',
+    commits: true,
+    scope: 'brand',
+    access: 'operate',
+    description:
+      "A new project from Library videos (e.g. media_upload_and_clip's source_asset_id), laid on the main track in the order given; preset formats it. Returns the projectId — then draft_cut, then export.",
+    input: z
+      .object({
+        assetIds: z.array(z.string().uuid()).min(1).max(20),
+        /** The first video's title when absent. */
+        title: z.string().trim().min(1).max(500).optional(),
+        preset: platformExportPresetIdSchema.optional(),
+      })
+      .strict(),
+    output: z
+      .object({
+        projectId: projectIdSchema,
+        title: z.string(),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        editorPath: z.string(),
+        sources: z.array(
+          z
+            .object({
+              assetId: z.string(),
+              versionId: z.string(),
+              clipId: z.string(),
+              title: z.string(),
+              durationSec: secSchema,
+            })
+            .strict(),
+        ),
+        commit: videoEditorCommitSchema,
+      })
+      .strict(),
+  },
   get_project: {
     group: 'see',
     commits: false,

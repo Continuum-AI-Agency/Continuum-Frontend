@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from 'bun:test';
 import type { DesignImportResponse } from '@continuum/contracts';
+import { LocalizedUiError } from '@/i18n/errors';
 import {
   act,
   cleanup,
@@ -8,7 +9,7 @@ import {
   renderHook,
   screen,
   waitFor,
-} from '@testing-library/react';
+} from '@/components/library/__tests__/renderWithCreativeI18n';
 
 const importDesign = mock(
   async (): Promise<DesignImportResponse> => ({
@@ -96,4 +97,34 @@ test('a completed import from another brand cannot refresh the current brand', a
   expect(completed).not.toHaveBeenCalled();
   rerender({ brand: 'one' });
   expect(result.current.imports[0]?.state).toBe('imported');
+});
+
+test('a caller-started job runs instead of the design import, and Retry runs that job again', async () => {
+  const job = mock(
+    async (): Promise<DesignImportResponse> => ({
+      assetId: 'pasted-template',
+      parseState: 'pending',
+      status: 'created',
+    }),
+  );
+  job.mockRejectedValueOnce(new LocalizedUiError('Paste failed. Try again.'));
+  const completed = mock(async () => undefined);
+  function Imports() {
+    const { imports, start } = useDesignTemplateImports('brand', completed);
+    return (
+      <>
+        <button type="button" onClick={() => void start('Pasted', 'figma-paste:1', job)}>
+          Paste
+        </button>
+        <DesignTemplateImports imports={imports} onRetry={start} />
+      </>
+    );
+  }
+  render(<Imports />);
+  fireEvent.click(screen.getByRole('button', { name: 'Paste' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Paste failed');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Pasted' }));
+  await waitFor(() => expect(completed).toHaveBeenCalledTimes(1));
+  expect(job).toHaveBeenCalledTimes(2);
+  expect(importDesign).not.toHaveBeenCalled();
 });

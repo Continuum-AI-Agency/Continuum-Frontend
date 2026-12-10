@@ -68,6 +68,23 @@ const spec = {
 };
 
 describe('HyperFrames composition spec', () => {
+  it('retains explicit still intent and rejects a still mode without a declared hold', () => {
+    const still = {
+      ...spec,
+      scenes: spec.scenes.map((scene, index) =>
+        index === 2 ? { ...scene, hold_mode: 'still' } : scene,
+      ),
+    };
+    expect(compositionSpecSchema.parse(still).scenes[2]?.hold_mode).toBe('still');
+    expect(
+      compositionSpecSchema.safeParse({
+        ...still,
+        scenes: still.scenes.map((scene, index) =>
+          index === 2 ? { ...scene, intentional_hold: false } : scene,
+        ),
+      }).success,
+    ).toBe(false);
+  });
   it('pins scene media to an exact asset version and carries direction', () => {
     const parsed = compositionSpecSchema.parse(spec);
 

@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import * as React from 'react';
-
+import type {
+  OrganicCalendarDay,
+  OrganicCalendarDraft,
+} from '@/components/organic/primitives/types';
+import { renderHook } from '@/i18n/__tests__/render';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
 const showMock = vi.fn();
 const updateDraftMock = vi.fn();
+const requestCalendarRefetchMock = vi.fn();
+let currentDays: OrganicCalendarDay[] = [];
+let pendingDraftEdits: Record<string, { fields: string[]; startedAt: number }> = {};
 const BRAND_ID = '32841a24-9e31-480c-8a3a-7ebc3cde0569';
 
 vi.mock('@/lib/auth/getBrowserAccessToken', () => ({
@@ -21,6 +28,13 @@ vi.mock('@/components/ui/ToastProvider', () => ({
 vi.mock('@/lib/organic/store', () =>
   createCalendarStoreStub({
     updateDraft: updateDraftMock,
+    requestCalendarRefetch: requestCalendarRefetchMock,
+    get days() {
+      return currentDays;
+    },
+    get pendingDraftEdits() {
+      return pendingDraftEdits;
+    },
     accountContext: { accountIds: {}, brandId: BRAND_ID },
   }),
 );
@@ -112,6 +126,8 @@ const approved = (ids: Array<[string, string]>) =>
 describe('useApproveScheduleDraft', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentDays = [];
+    pendingDraftEdits = {};
     process.env.NEXT_PUBLIC_API_URL = API_BASE;
   });
 
@@ -143,6 +159,135 @@ describe('useApproveScheduleDraft', () => {
     // scheduled_date must be ABSENT (the route treats its presence as an overwrite).
     expect(JSON.parse(scheduleInit.body as string)).toEqual({ status: 'scheduled' });
     expect(updateDraftMock).toHaveBeenCalledWith('placement-1', expect.any(Function));
+  });
+
+  it('binds group approval to every current member version after music saves settle', async () => {
+    const stale = {
+      ...(group as object),
+      updatedAt: '2030-08-01T00:00:00.000Z',
+    } as OrganicCalendarDraft;
+    const current: OrganicCalendarDraft = {
+      ...stale,
+      updatedAt: '2030-08-02T00:00:00.000Z',
+      publishOptions: {
+        instagram: {
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'acct-ig',
+            title: 'Approved song',
+            artist: null,
+            coverUrl: null,
+            previewUrl: null,
+            durationMs: null,
+            songVolume: 70,
+            videoVolume: 100,
+            unavailablePolicy: 'block',
+          },
+        },
+      },
+      groupMembers: stale.groupMembers?.map((member) =>
+        member.draft
+          ? {
+              ...member,
+              draft: { ...member.draft, updatedAt: '2030-08-03T00:00:00.000Z' },
+            }
+          : member,
+      ),
+    };
+    currentDays = [{ id: 'day', slots: [current] } as OrganicCalendarDay];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        approved([
+          ['draft-1', 'instagram'],
+          ['draft-2', 'tiktok'],
+        ]),
+      )
+      .mockResolvedValue(jsonResponse(200, { status: 'scheduled' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+    let saved = false;
+    await act(async () => {
+      saved = await result.current.approveAndSchedule(stale);
+    });
+    expect(saved).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      expectedUpdatedAtById: {
+        'draft-1': '2030-08-02T00:00:00.000Z',
+        'draft-2': '2030-08-03T00:00:00.000Z',
+      },
+    });
+  });
+
+  it('refuses card or bulk approval while another editor holds pending music', async () => {
+    pendingDraftEdits = { 'placement-1': { fields: ['publishOptions'], startedAt: 1 } };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+    let saved = true;
+    await act(async () => {
+      saved = await result.current.approveAndSchedule(draft);
+    });
+    expect(saved).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(showMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changes not saved' }));
+  });
+
+  it('does not approve music from an unversioned row', async () => {
+    const selected = {
+      ...(draft as object),
+      publishOptions: {
+        instagram: {
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'acct-ig',
+            title: 'Song',
+            artist: null,
+            coverUrl: null,
+            previewUrl: null,
+            durationMs: null,
+            songVolume: 70,
+            videoVolume: 100,
+            unavailablePolicy: 'block',
+          },
+        },
+      },
+    } as OrganicCalendarDraft;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+    let saved = true;
+    await act(async () => {
+      saved = await result.current.approveAndSchedule(selected);
+    });
+    expect(saved).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestCalendarRefetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes a stale approval and schedules no member', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(409, {
+        error: 'stale_draft',
+        message: 'Music changed. Reload and approve this post again.',
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+    await act(async () => {
+      await result.current.approveAndSchedule(draft);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestCalendarRefetchMock).toHaveBeenCalledTimes(1);
+    expect(updateDraftMock).not.toHaveBeenCalled();
+    expect(showMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Approval blocked',
+        description: 'Music changed. Reload and approve this post again.',
+      }),
+    );
   });
 
   // End state 9: the approve toast names where the post goes, by handle.

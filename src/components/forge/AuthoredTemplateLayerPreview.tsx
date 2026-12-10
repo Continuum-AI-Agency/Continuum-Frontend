@@ -8,6 +8,7 @@ import type {
   TemplateLayerEdit,
 } from '@continuum/contracts';
 import { Minus, Plus, RotateCcw, Scan, X } from 'lucide-react';
+import { useTranslations as useUiTranslations } from 'next-intl';
 import {
   type CSSProperties,
   type ReactNode,
@@ -487,6 +488,8 @@ export function AuthoredTemplateLayerPreview({
   onTextChange?: (text: string) => void;
   onTextCommit?: () => void;
 }) {
+  const translateUi = useUiTranslations('forge');
+
   // The private canvas retains Position for its geometry math. Only this view adapter
   // creates tuples; native edits crossing the editor boundary remain canonical x/y.
   const layers = useMemo(() => nativeLayers.map(authoringLayer), [nativeLayers]);
@@ -512,6 +515,8 @@ export function AuthoredTemplateLayerPreview({
   const active = useRef<ActiveGesture | null>(null);
   const frame = useRef<number | null>(null);
   const pendingPoint = useRef<CanvasPoint | null>(null);
+  // Shift as held on the latest move, so the shape tracks the constraint live, not only on release.
+  const pendingShift = useRef(false);
   const authoredCallbacks = useRef({ onSelectNode, onAuthoredGestureCommit });
   authoredCallbacks.current = { onSelectNode, onAuthoredGestureCommit };
   const spaceDown = useRef(false);
@@ -1215,31 +1220,37 @@ export function AuthoredTemplateLayerPreview({
     authoredGestureRevision,
   ]);
 
-  useLayoutEffect(() => {
-    const readView = (): CanvasViewMeasurement | null => {
-      const host = canvas.current;
-      const matrix = host?.querySelector('svg')?.getScreenCTM();
-      if (!host || !matrix || !host.clientWidth || !host.clientHeight) return null;
-      const rect = host.getBoundingClientRect();
-      return {
-        width: host.clientWidth,
-        height: host.clientHeight,
-        matrix: {
-          a: matrix.a,
-          b: matrix.b,
-          c: matrix.c,
-          d: matrix.d,
-          e: matrix.e - rect.left,
-          f: matrix.f - rect.top,
-        },
-      };
+  const readView = useCallback((): CanvasViewMeasurement | null => {
+    const host = canvas.current;
+    const matrix = host?.querySelector('svg')?.getScreenCTM();
+    if (!host || !matrix || !host.clientWidth || !host.clientHeight) return null;
+    const rect = host.getBoundingClientRect();
+    return {
+      width: host.clientWidth,
+      height: host.clientHeight,
+      matrix: {
+        a: matrix.a,
+        b: matrix.b,
+        c: matrix.c,
+        d: matrix.d,
+        e: matrix.e - rect.left,
+        f: matrix.f - rect.top,
+      },
     };
+  }, []);
+  const viewRef = useRef({ zoom, pan, measureSelection });
+  // Runs every drag frame, so it only reads; the observer below lives as long as the scene.
+  useLayoutEffect(() => {
+    viewRef.current = { zoom, pan, measureSelection };
     cameraMeasurement.current = readView();
     measureSelection();
+  }, [markup, previewEdits, shadowEdits, zoom, pan, measureSelection, readView]);
+  useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
       const before = cameraMeasurement.current;
       const after = readView();
       cameraMeasurement.current = after;
+      const view = viewRef.current;
       if (
         before &&
         after &&
@@ -1247,19 +1258,19 @@ export function AuthoredTemplateLayerPreview({
         !active.current &&
         !authoredHandle.current
       ) {
-        const next = retainCanvasViewOnResize({ zoom, pan }, before, after);
+        const next = retainCanvasViewOnResize({ zoom: view.zoom, pan: view.pan }, before, after);
         if (next) {
           setZoom(next.zoom);
           setPan(next.pan);
         }
       }
-      measureSelection();
+      view.measureSelection();
     });
     if (canvas.current) observer.observe(canvas.current);
     const svg = canvas.current?.querySelector('svg');
     if (svg) observer.observe(svg);
     return () => observer.disconnect();
-  }, [markup, previewEdits, shadowEdits, zoom, pan, measureSelection]);
+  }, [markup, readView]);
 
   const framesForGesture = (ids: readonly number[]) => frameForIds(ids);
   const snapTargets = useCallback(
@@ -1325,13 +1336,21 @@ export function AuthoredTemplateLayerPreview({
     const point = pointFromClient(gesture.inverse, clientX, clientY);
     let next: TemplateLayerEdit[] = [];
     if (gesture.kind === 'move') {
+      const dx = point.x - gesture.start.x;
+      const dy = point.y - gesture.start.y;
+      // Shift locks a move to its dominant axis, as it does in Figma and After Effects.
+      const locked = keepAspect ? (Math.abs(dx) >= Math.abs(dy) ? 'y' : 'x') : null;
       const delta = snapTranslation(
         gesture.bounds,
-        point.x - gesture.start.x,
-        point.y - gesture.start.y,
+        locked === 'x' ? 0 : dx,
+        locked === 'y' ? 0 : dy,
         gesture.targets,
         gesture.tolerance,
       );
+      if (locked) {
+        delta[locked === 'x' ? 'dx' : 'dy'] = 0;
+        delete delta.guides[locked];
+      }
       setGuides(delta.guides);
       next = moveFrames(gesture.frames, delta.dx, delta.dy);
     } else if (gesture.kind === 'resize' && gesture.handle) {
@@ -1719,13 +1738,14 @@ export function AuthoredTemplateLayerPreview({
       return;
     }
     pendingPoint.current = { x: event.clientX, y: event.clientY };
+    pendingShift.current = event.shiftKey;
     if (frame.current === null)
       frame.current = requestAnimationFrame(() => {
         frame.current = null;
         const current = active.current;
         const point = pendingPoint.current;
         if (current && current.kind !== 'pan' && point)
-          updateGesture(current, point.x, point.y, false);
+          updateGesture(current, point.x, point.y, pendingShift.current);
       });
   };
 
@@ -1835,7 +1855,9 @@ export function AuthoredTemplateLayerPreview({
       if (frames.length !== ids.length || !canvasGestureAllowed(frames, 'move')) return;
       const step = event.shiftKey ? 10 : 1;
       const batch = moveFrames(frames, delta.x * step, delta.y * step);
-      publishGesture(batch, ids, `canvas:nudge:${++sequence.current}`);
+      // A held key's auto-repeats continue the press's group: one hold is one undo step.
+      const nudge = event.repeat ? sequence.current : ++sequence.current;
+      publishGesture(batch, ids, `canvas:nudge:${nudge}`);
     }
   };
 
@@ -1856,8 +1878,8 @@ export function AuthoredTemplateLayerPreview({
             <div
               ref={canvas}
               role="application"
-              aria-roledescription="template canvas"
-              aria-label="Interactive template preview"
+              aria-roledescription={translateUi('templateCanvasRole')}
+              aria-label={translateUi('interactive_template_preview_b850d502')}
               aria-describedby="template-preview-help"
               // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas provides layer selection, transform handles, and zoom/pan shortcuts.
               tabIndex={0}
@@ -1893,7 +1915,7 @@ export function AuthoredTemplateLayerPreview({
               <div
                 ref={content}
                 role="img"
-                aria-label="Layout preview of the template with these edits"
+                aria-label={translateUi('layout_preview_of_the_template_with_b19ce0df')}
                 className="size-full select-none"
                 style={{ transform: translated, transformOrigin: '0 0' }}
               />
@@ -1915,7 +1937,7 @@ export function AuthoredTemplateLayerPreview({
               />
               {inlineText && selectionBox && selectedText ? (
                 <textarea
-                  aria-label="Edit layer text"
+                  aria-label={translateUi('edit_layer_text_83789bb0')}
                   // biome-ignore lint/a11y/noAutofocus: opened by a double-click on the layer itself.
                   autoFocus
                   className="absolute z-10 resize-none rounded border border-primary bg-background/95 p-1 text-sm text-foreground shadow-sm outline-none"
@@ -1960,7 +1982,7 @@ export function AuthoredTemplateLayerPreview({
                     <button
                       type="button"
                       data-canvas-handle="move"
-                      aria-label="Move selected group"
+                      aria-label={translateUi('move_selected_group_98a244b9')}
                       className="pointer-events-auto absolute left-1/2 -top-2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   ) : null}
@@ -1970,7 +1992,10 @@ export function AuthoredTemplateLayerPreview({
                           key={handle}
                           type="button"
                           data-canvas-handle={handle}
-                          aria-label={`Resize selected ${liveCount === 1 ? 'layer' : 'layers'} from ${handle}`}
+                          aria-label={translateUi('resize_selected_value0_from_value1_54258c6d', {
+                            value0: String(liveCount === 1 ? 'layer' : 'layers'),
+                            value1: String(handle),
+                          })}
                           className="pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           style={HANDLE_POSITIONS[handle]}
                         />
@@ -1985,7 +2010,9 @@ export function AuthoredTemplateLayerPreview({
                       <button
                         type="button"
                         data-canvas-handle="rotate"
-                        aria-label={`Rotate selected ${liveCount === 1 ? 'layer' : 'layers'}`}
+                        aria-label={translateUi('rotate_selected_value0_78668966', {
+                          value0: String(liveCount === 1 ? 'layer' : 'layers'),
+                        })}
                         className="pointer-events-auto absolute left-1/2 -top-5 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </>
@@ -2003,7 +2030,7 @@ export function AuthoredTemplateLayerPreview({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Zoom out"
+                  aria-label={translateUi('zoom_out_bc7b631a')}
                   onClick={() => zoomAt(zoom / 1.2)}
                 >
                   <Minus aria-hidden />
@@ -2017,7 +2044,7 @@ export function AuthoredTemplateLayerPreview({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Zoom in"
+                  aria-label={translateUi('zoom_in_0e47f09a')}
                   onClick={() => zoomAt(zoom * 1.2)}
                 >
                   <Plus aria-hidden />
@@ -2025,8 +2052,8 @@ export function AuthoredTemplateLayerPreview({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Frame selected layers"
-                  title="Frame selection (Shift+2)"
+                  aria-label={translateUi('frame_selected_layers_08bbde68')}
+                  title={translateUi('frame_selection_shift_2_82b332a6')}
                   disabled={!selectionBox}
                   onClick={frameSelection}
                 >
@@ -2035,8 +2062,8 @@ export function AuthoredTemplateLayerPreview({
                 <Button
                   size="xs"
                   variant="ghost"
-                  aria-label="Reset canvas view"
-                  title="Fit artboard (0)"
+                  aria-label={translateUi('reset_canvas_view_0ac0a082')}
+                  title={translateUi('fit_artboard_0_fc816196')}
                   onClick={() => {
                     setZoom(1);
                     setPan({ x: 0, y: 0 });
@@ -2049,33 +2076,38 @@ export function AuthoredTemplateLayerPreview({
                 <p className="pointer-events-none absolute inset-x-3 bottom-3 bg-background/90 px-2 py-1 text-2xs text-muted-foreground">
                   {displayedLayer.name}:{' '}
                   {(edit?.visible ?? displayedLayer.visible)
-                    ? 'no visible marks in this preview. Use the layer controls.'
-                    : 'hidden in this composition.'}
+                    ? translateUi('no_visible_marks_in_this_preview_us_ee73d197')
+                    : translateUi('hidden_in_this_composition_0dfaf461')}
                 </p>
               ) : null}
               <span className="sr-only" aria-live="polite">
                 {liveCount
-                  ? `${liveCount} layer${liveCount === 1 ? '' : 's'} selected.`
-                  : 'No layers selected.'}{' '}
-                Hold Shift while selecting to add or remove layers. Hold Space and drag to pan. Use
-                plus/minus or the wheel to zoom.
+                  ? translateUi('value0_layer_value1_selected_fb12b124', {
+                      count: Number(liveCount),
+                    })
+                  : translateUi('no_layers_selected_708f38bb')}{' '}
+                {translateUi('hold_shift_while_selecting_to_add_o_6d956cc4')}{' '}
               </span>
             </div>
           }
         />
         <ContextMenuContent className="min-w-48">
-          <ContextMenuLabel>Canvas</ContextMenuLabel>
+          <ContextMenuLabel>{translateUi('canvas_3824a9f4')}</ContextMenuLabel>
           {displayedLayer ? (
-            <ContextMenuItem onSelect={() => setOpen(true)}>Layer controls</ContextMenuItem>
+            <ContextMenuItem onSelect={() => setOpen(true)}>
+              {translateUi('layer_controls_a77d8702')}
+            </ContextMenuItem>
           ) : null}
           {selectedNodeId && onDuplicateNode ? (
             <ContextMenuItem disabled={disabled} onSelect={onDuplicateNode}>
-              Duplicate selected layer
+              {' '}
+              {translateUi('duplicate_selected_layer_4f05e173')}{' '}
             </ContextMenuItem>
           ) : null}
           {selectedNodeId && onDeleteNode ? (
             <ContextMenuItem disabled={disabled} onSelect={onDeleteNode}>
-              Delete selected layer
+              {' '}
+              {translateUi('delete_selected_layer_15c7b7d4')}{' '}
             </ContextMenuItem>
           ) : null}
           <ContextMenuItem
@@ -2103,10 +2135,11 @@ export function AuthoredTemplateLayerPreview({
               if (ids[0] !== undefined) onSelect(ids[0]);
             }}
           >
-            Select editable layers
+            {' '}
+            {translateUi('select_editable_layers_c1d247cb')}{' '}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuLabel>Align selected</ContextMenuLabel>
+          <ContextMenuLabel>{translateUi('align_selected_8d4ee794')}</ContextMenuLabel>
           {(
             [
               ['left', 'Align left'],
@@ -2128,7 +2161,7 @@ export function AuthoredTemplateLayerPreview({
         </ContextMenuContent>
       </ContextMenu>
       <PopoverContent
-        aria-label="Layer controls"
+        aria-label={translateUi('layer_controls_a77d8702')}
         side="right"
         align="start"
         collisionPadding={12}
@@ -2137,11 +2170,11 @@ export function AuthoredTemplateLayerPreview({
         className="max-h-[70dvh] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto p-3"
       >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="text-xs font-medium">Layer controls</span>
+          <span className="text-xs font-medium">{translateUi('layer_controls_a77d8702')}</span>
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="Close layer controls"
+            aria-label={translateUi('close_layer_controls_cc3314b1')}
             onClick={() => setOpen(false)}
           >
             <X aria-hidden />
@@ -2150,7 +2183,8 @@ export function AuthoredTemplateLayerPreview({
         {displayedLayer ? controls : null}
         {displayedLayer?.parentId ? (
           <p className="mt-3 text-2xs text-muted-foreground">
-            Move this layer with X and Y in its parent’s coordinates.
+            {' '}
+            {translateUi('move_this_layer_with_x_and_y_in_its_bd2586fd')}{' '}
           </p>
         ) : null}
       </PopoverContent>

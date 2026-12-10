@@ -47,7 +47,7 @@ describe('headlessGuidanceSchema', () => {
 
   it('refuses creative strings it has no field for, and counts past the bound', () => {
     expect(() =>
-      headlessGuidanceSchema.parse({ reels: 1, stills: 0, language: 'es', cta: 'Compra ya' }),
+      headlessGuidanceSchema.parse({ reels: 1, stills: 0, language: 'es', headline: 'Compra ya' }),
     ).toThrow();
     expect(() => headlessGuidanceSchema.parse({ reels: 3, stills: 0, language: 'es' })).toThrow();
     expect(() =>
@@ -94,5 +94,25 @@ describe('headlessGuidanceSchema', () => {
         recommendationId: '20862688-0120-4f15-8344-92af03445580',
       }),
     ).toThrow();
+  });
+
+  it('takes a reference reel, the music bed and the call to action the brief asks for', () => {
+    const ask = {
+      reels: 1,
+      stills: 0,
+      language: 'en',
+      grammar: 'lookbook',
+      referenceUrl: 'https://www.instagram.com/reels/ABC123/',
+      music: 'a swaggering trap beat, booming 808s',
+      cta: 'Shop the jacket',
+    };
+    expect(organicHeadlessGuidanceSchema.parse(ask)).toMatchObject(ask);
+    expect(() =>
+      organicHeadlessGuidanceSchema.parse({ ...ask, referenceUrl: 'not a link' }),
+    ).toThrow();
+    expect(() => organicHeadlessGuidanceSchema.parse({ ...ask, music: 'x'.repeat(301) })).toThrow();
+    expect(() => organicHeadlessGuidanceSchema.parse({ ...ask, cta: 'x'.repeat(25) })).toThrow();
+    // A call to action is optional.
+    expect(organicHeadlessGuidanceSchema.parse({ ...ask, withoutCta: true }).withoutCta).toBe(true);
   });
 });

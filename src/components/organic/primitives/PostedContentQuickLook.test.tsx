@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { render } from '@/i18n/__tests__/render';
 import { PostedContentPreview } from './PostedContentQuickLook';
 import { SocialPostFrame } from './SocialPostFrame';
 import type { OrganicCalendarPostedContent } from './types';
@@ -24,6 +25,29 @@ const post = (
 });
 
 describe('PostedContentPreview', () => {
+  it('labels original video and links to the platform for the actual published audio', () => {
+    const { container } = render(
+      <PostedContentPreview
+        post={post({
+          mediaType: 'REEL',
+          mediaKind: 'video',
+          mediaUrl: 'https://cdn/source.mp4',
+          sourceVideoPreview: true,
+          permalink: 'https://www.instagram.com/reel/published/',
+        })}
+      />,
+    );
+    expect(
+      screen.getByText('Source video preview. Listen to the published post on Instagram.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open on Instagram' }).getAttribute('href')).toBe(
+      'https://www.instagram.com/reel/published/',
+    );
+    expect(container.querySelector('video')?.getAttribute('src')).toBe(
+      'https://cdn/source.mp4#t=0.01',
+    );
+  });
+
   it('renders a published reel in the same vertical frame a reel draft uses', () => {
     const onViewMetrics = mock(() => undefined);
     const { container } = render(
@@ -248,7 +272,11 @@ describe('SocialPostFrame', () => {
     expect(container.querySelector('[data-story-progress]')).toBeTruthy();
 
     rerender(
-      <SocialPostFrame {...props} frame={{ kind: 'story', mediaAspect: 9 / 16 }} editable={false} />,
+      <SocialPostFrame
+        {...props}
+        frame={{ kind: 'story', mediaAspect: 9 / 16 }}
+        editable={false}
+      />,
     );
     expect(screen.getByText('Send message').getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('[data-frame-media]')?.textContent).toBe('Preview unavailable');

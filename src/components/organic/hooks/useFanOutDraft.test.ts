@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
+import { renderHook } from '@/i18n/__tests__/render';
 import { ApiError } from '@/lib/api/errors';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
@@ -122,6 +123,35 @@ describe('useDraftMembership', () => {
     expect(tiktok.captionPreview).toBe('Shared copy');
     // The card's own row keeps being the card.
     expect(resolveFrameDraft(shown, 'facebook')).toBe(shown);
+  });
+
+  it('clears account-bound music from a newly added placement before refetch', () => {
+    const source = card({
+      musicNeedsAttention: true,
+      publishOptions: {
+        instagram: {
+          firstComment: 'Keep',
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'ig-1',
+            title: 'Source song',
+            artist: null,
+            coverUrl: null,
+            previewUrl: null,
+            durationMs: null,
+            songVolume: 70,
+            videoVolume: 100,
+            unavailablePolicy: 'block',
+          },
+        },
+      },
+    });
+    const shown = withServerMembers(source, fanOutResponse(['facebook', 'tiktok']) as never);
+    const added = resolveFrameDraft(shown, 'tiktok');
+    expect(added.publishOptions).toEqual({ instagram: { firstComment: 'Keep' } });
+    expect(added.musicNeedsAttention).toBeUndefined();
+    expect(source.publishOptions?.instagram?.audio?.audioId).toBe('123');
   });
 
   it('keeps a known member its own draft when the server answers', () => {

@@ -1,3 +1,4 @@
+import { lottieStructureSchema } from './lottie-structure';
 // What we learned by opening an uploaded project file.
 //
 // One shape for every design source — After Effects, Figma, later Photoshop — so a template
@@ -229,6 +230,7 @@ export const templateSourceFamilySchema = z.enum([
   'figma',
   'photoshop',
   'blender',
+  'lottie',
   'hyperframes',
   'presentation',
   'web_component',
@@ -243,6 +245,7 @@ export const templateSourceKindSchema = z.enum([
   'figma',
   'hyperframes',
   'blender',
+  'lottie',
   'presentation',
   'web_component',
   'other',
@@ -257,6 +260,7 @@ export const TEMPLATE_SOURCE_KIND_LABELS: Record<TemplateSourceKind, string> = {
   figma: 'Figma',
   hyperframes: 'HyperFrames',
   blender: 'Blender',
+  lottie: 'Lottie',
   presentation: 'Presentation',
   web_component: 'Web component',
   other: 'Other',
@@ -484,6 +488,7 @@ export const templateParseSchema = z
   .object({
     presentation: presentationDocumentSchema.optional(),
     parser: z.string().min(1),
+    lottie: lottieStructureSchema.optional(),
     sourceFamily: templateSourceFamilySchema,
     native: hyperframesStructureSchema.optional(),
     bundle: z.object({ entry: z.string(), fileCount: z.number().int().nonnegative() }).optional(),
@@ -1054,6 +1059,7 @@ export const TEMPLATE_SOURCE_FAMILIES_FROM_LIBRARY_FORMAT: Record<string, Templa
   after_effects: 'after_effects',
   after_effects_package: 'after_effects_package',
   blender: 'blender',
+  lottie: 'lottie',
   hyperframes: 'hyperframes',
   html_bundle: 'hyperframes',
   web_component: 'web_component',

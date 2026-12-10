@@ -1,3 +1,7 @@
+import { createTranslator } from 'next-intl';
+import es from '../../../messages/forge/es.json';
+import pt from '../../../messages/forge/pt-BR.json';
+import { checkSummary } from './CheckTable';
 /**
  * Every state each render check can be in, and the words it uses for it. A judge that reads
  * "Judging…" forever, or a placement row that says "fits" for a slot nobody measured, is worse
@@ -73,6 +77,8 @@ const COMP = { name: 'Producto individual con descuento 1:1', width: 1080, heigh
 
 const slot = (overrides: Partial<ApiRenderFitVerdict> & Pick<ApiRenderFitVerdict, 'key'>) => ({
   state: 'ok' as const,
+  subject: 'media' as const,
+  unknownReason: null,
   shapeClass: 'square' as const,
   box: [100, 100, 1000, 1000] as [number, number, number, number],
   clippedPx: [0, 0, 0, 0] as [number, number, number, number],
@@ -163,7 +169,7 @@ describe('renderJobChecks', () => {
     expect(row(checks, 'Inputs')).toMatchObject({ state: 'pass', result: 'All inputs accepted.' });
     expect(row(checks, 'Brand')).toMatchObject({ state: 'pass', result: 'No blocking issues' });
     expect(row(checks, 'Placement').what).toBe(
-      "Works out where each picked image lands from its size and the slot's measured position. Arithmetic, not a look at the frame.",
+      'Predicts where each picked image and text lands, before the render.',
     );
   });
 
@@ -191,7 +197,7 @@ describe('renderJobChecks', () => {
   });
 
   describe('placement', () => {
-    test('every slot state, as a sentence each, measured in one comp', () => {
+    test('a sentence with the fix where someone can act, one shared line where not', () => {
       const checks = checksOf({
         fit: fit([
           slot({
@@ -206,12 +212,14 @@ describe('renderJobChecks', () => {
           slot({
             key: 'logo',
             state: 'unknown',
+            unknownReason: 'rigged',
             box: [0, 0, 200, 200],
             why: 'placed by a rig in the template, which fits the asset at render time — checked on the finished frame',
           }),
           slot({
             key: 'badge',
             state: 'unknown',
+            unknownReason: 'unpinned',
             shapeClass: null,
             box: null,
             why: 'no asset is chosen for this slot yet',
@@ -219,23 +227,61 @@ describe('renderJobChecks', () => {
           slot({
             key: 'sticker',
             state: 'unknown',
+            unknownReason: 'unplaced',
             box: null,
-            why: 'this template has no measured placement for the slot, so where the asset lands cannot be said — the render will be judged instead',
+            why: 'this template has no measured placement for the slot',
+          }),
+          slot({
+            key: 'price',
+            subject: 'text',
+            state: 'clipped',
+            box: null,
+            why: '1:1: runs 12 px past White box',
           }),
         ]),
       });
       const placement = row(checks, 'Placement');
       expect(placement.state).toBe('warn');
-      expect(placement.result).toBe("1 image cut off · 3 couldn't be measured · 1 image fits");
-      expect(placement.ticks).toEqual(['warn', 'pass', 'todo', 'todo', 'todo']);
+      expect(placement.result).toBe(
+        '2 cut off · 1 not measured · 1 checked on the rendered frame · 1 not picked · 1 fit',
+      );
+      expect(placement.ticks).toEqual(['warn', 'pass', 'todo', 'todo', 'todo', 'warn']);
       expect(placement.lines).toEqual([
-        'Product image — drawn at 1320×1320; 120 px off top and bottom (18% off-frame). Covers 40% of Headline.',
-        'Headline — drawn at 900×900; lands inside the frame.',
-        "logo — Placed by a rig that sizes the image at render time. Can't be predicted; the frame goes to the judge.",
-        'badge — No image picked.',
-        'sticker — This template has no measured position for this slot.',
-        'Measured in Producto individual con descuento 1:1 1080×1080 only.',
+        "Product image — 120 px off top and bottom beyond the design. Now covers 40% of Headline. Pick an image closer to the slot's shape, or crop it first.",
+        'price — 1:1: runs 12 px past White box. Shorten the text.',
+        'sticker — position not measured. Re-parse the template in Template Forge.',
+        'Positioned by the template itself, so checked on the rendered frame: logo.',
+        'No image picked: badge.',
+        'Fit: Headline.',
       ]);
+    });
+
+    test('a rig that fits the picture, and text off screen at the checked instant, both fit', () => {
+      // Production: these read "Couldn't be measured: 9:16: the rig fits this picture inside the
+      // canvas" while being counted under "fit".
+      const placement = row(
+        checksOf({
+          fit: fit([
+            slot({
+              key: 'product',
+              box: null,
+              why: '9:16: the rig fits this picture inside the canvas',
+            }),
+            slot({
+              key: 'discount',
+              subject: 'text',
+              box: null,
+              why: '1:1: not drawn at the instant checked',
+            }),
+          ]),
+        }),
+        'Placement',
+      );
+      expect(placement).toMatchObject({
+        state: 'pass',
+        result: '2 fit',
+        lines: ['Fit: Product image, discount.'],
+      });
     });
 
     test('all fit, none to place, and a render with no placement check', () => {
@@ -244,7 +290,7 @@ describe('renderJobChecks', () => {
           checksOf({ fit: fit([slot({ key: 'a' }), slot({ key: 'b' }), slot({ key: 'c' })]) }),
           'Placement',
         ),
-      ).toMatchObject({ state: 'pass', result: '3 images fit' });
+      ).toMatchObject({ state: 'pass', result: '3 fit' });
       expect(row(checksOf({ fit: { ...fit([], false), comp: null } }), 'Placement')).toMatchObject({
         state: 'skipped',
         result: 'No image slots',
@@ -254,12 +300,13 @@ describe('renderJobChecks', () => {
         state: 'skipped',
         result: 'No placement check',
       });
+      // A row written before `unknownReason` existed is judged on the frame, never "unmeasured".
       expect(
         row(
           checksOf({ fit: fit([slot({ key: 'logo', state: 'unknown', box: null, why: 'x' })]) }),
           'Placement',
-        ).result,
-      ).toBe("1 couldn't be measured");
+        ),
+      ).toMatchObject({ state: 'skipped', result: '1 checked on the rendered frame' });
     });
   });
 
@@ -422,4 +469,29 @@ test('recorded quality warnings stay visible on successful renders', () => {
     lines: ['Review the accent color.'],
   });
   expect(checks.find((check) => check.name === 'Brand')?.state).toBe('warn');
+});
+
+describe('localized check display with canonical states', () => {
+  for (const [locale, messages, file, saved, warning] of [
+    ['pt-BR', pt, '1 arquivo', '1 arquivo salvo', '1 aviso'],
+    ['es', es, '1 archivo', '1 archivo guardado', '1 advertencia'],
+  ] as const) {
+    test(`${locale}: translated counts keep check states and source names intact`, () => {
+      const t = createTranslator({ locale, messages: { forge: messages }, namespace: 'forge' });
+      const job = { ...JOB, outputs: [{ ...FILES[0]!, assetId: JOB.id }] };
+      const ui = { t, locale };
+      const checks = renderJobChecks(job, {}, NOW, ui);
+      expect(checks.find((check) => check.kind === 'inputs')?.name).toBe('Entradas');
+      expect(checks.find((check) => check.kind === 'render')?.result).toBe(file);
+      expect(jobSteps(job, ui).some((step) => step.detail === saved)).toBe(true);
+      expect(jobSteps({ ...job, status: 'failed' }, ui)[1]?.state).toBe('error');
+      expect(checkSummary([{ state: 'warn' }], t)).toBe(warning);
+      expect(job.templateName).toBe('Producto individual');
+      expect(
+        checks
+          .map((check) => check.state)
+          .every((state) => ['pass', 'warn', 'fail', 'running', 'todo', 'skipped'].includes(state)),
+      ).toBe(true);
+    });
+  }
 });

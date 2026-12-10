@@ -15,6 +15,7 @@ export type LibraryFormatFamily =
   | 'model_3d'
   /** A Blender scene: a Forge template source, parsed by the forge's `blend-library`. */
   | 'blender'
+  | 'lottie'
   | 'html_bundle'
   | 'hyperframes'
   /** A web component project (`forge-component.json` in a zip): a Forge template source. */
@@ -72,6 +73,7 @@ const AFTER_EFFECTS_PACKAGE_FORMAT: LibraryFormatDefinition = {
 };
 
 export const LIBRARY_FORMATS: readonly LibraryFormatDefinition[] = [
+  { family: 'lottie', extensions: ['lottie'], mimeTypes: ['application/zip+dotlottie', 'video/lottie+json'], originalKind: 'file', previewStrategy: 'none' },
   {
     family: 'raster_image',
     extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp'],
@@ -431,6 +433,7 @@ export function libraryUploadRefusal(file: {
   if (isLibraryFontFile(file)) {
     return `${file.fileName} is a font — fonts are kept in the brand font store, not the Library.`;
   }
+  if (classifyLibraryFileOrGeneric(file).family === 'lottie' && (file.sizeBytes ?? 0) > 32 * 1024 * 1024) return `${file.fileName}: Lottie files must be 32 MB or smaller.`;
   const size = file.sizeBytes;
   if (size == null) return null;
   if (size > LIBRARY_UPLOAD_MAX_BYTES) {
@@ -684,4 +687,14 @@ export function sharePreviewRoleFor(file: {
   }
   const mimeType = file.mimeType?.trim().toLowerCase() ?? '';
   return STORED_IMAGE_PREVIEW_MIME_TYPES.has(mimeType) ? 'preview_image' : null;
+}
+
+/** A content hint for JSON intake; the Rust parser remains the structure authority. */
+export function isLottieJson(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  const finite = (key: string) => typeof v[key] === 'number' && Number.isFinite(v[key]);
+  return typeof v.v === 'string' && Array.isArray(v.layers) &&
+    ['w', 'h', 'fr', 'ip', 'op'].every(finite) &&
+    Number(v.w) > 0 && Number(v.h) > 0 && Number(v.fr) > 0 && Number(v.op) > Number(v.ip);
 }

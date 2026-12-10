@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import { render } from '@/i18n/__tests__/render';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 import type { OrganicCalendarDraft } from './types';
 
@@ -99,7 +100,7 @@ describe('DraftHoverCardContent', () => {
     expect(preview.querySelectorAll('button')).toHaveLength(0);
     expect(screen.getByText('Draft')).toBeTruthy();
     expect(screen.getByText('Instagram')).toBeTruthy();
-    expect(screen.getByText('Post · Mon, Jan 1 · 9:00 AM')).toBeTruthy();
+    expect(screen.getByText(/post · Mon, Jan 1 · 9:00 AM/i)).toBeTruthy();
     expect(screen.getByText('Click to review')).toBeTruthy();
     expect(preview.querySelector('[style*=linear-gradient]')).toBeNull();
   });

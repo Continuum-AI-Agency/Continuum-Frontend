@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { designImportResponseSchema } from '../hyperframes-aep/design-import';
 
 /** A Figma folder (REST v2; formerly "project"). Top-level folders have no parent. */
 export const figmaFolderSchema = z
@@ -45,6 +46,18 @@ export const importFigmaFramesRequestSchema = z
   })
   .strict();
 
+/**
+ * A Figma clipboard paste: the `text/html` Figma puts on the clipboard on copy, carrying the
+ * layers themselves. It needs no Figma connection and spends no REST tier-1 call; image fills are
+ * the one thing it only references. Every top-level pasted layer becomes one template.
+ */
+export const importFigmaPasteRequestSchema = z
+  .object({ brandId: z.string().uuid(), html: z.string().min(1).max(50_000_000) })
+  .strict();
+export const importFigmaPasteResponseSchema = z
+  .object({ templates: z.array(designImportResponseSchema).nonempty() })
+  .strict();
+
 export const registerFigmaImportOperationSchema = z
   .object({
     action: z.literal('register_figma_import'),
@@ -82,4 +95,6 @@ export type FigmaFolder = z.infer<typeof figmaFolderSchema>;
 export type FigmaFile = z.infer<typeof figmaFileSchema>;
 export type FigmaFrame = z.infer<typeof figmaFrameSchema>;
 export type FigmaImportedAsset = z.infer<typeof figmaImportedAssetSchema>;
+export type ImportFigmaPasteRequest = z.infer<typeof importFigmaPasteRequestSchema>;
+export type ImportFigmaPasteResponse = z.infer<typeof importFigmaPasteResponseSchema>;
 export type RegisterFigmaImportOperation = z.infer<typeof registerFigmaImportOperationSchema>;

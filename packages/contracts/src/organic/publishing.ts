@@ -120,6 +120,7 @@ export interface CaptionCapability {
  * the platform has a field for it.
  */
 export interface PublishOptionCapability {
+  readonly audio: boolean;
   /** An account-authored comment posted right after the post goes live. */
   readonly firstComment: boolean;
   /** A chosen video cover by image URL. Video (REEL) posts only. */
@@ -154,6 +155,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // POST /{ig-media-id}/comments (needs instagram_manage_comments); reel container
     // `cover_url` / `thumb_offset`. Instagram has no API field for an AI label.
     publishOptions: {
+      audio: true,
       firstComment: true,
       thumbnailUrl: true,
       thumbnailOffset: true,
@@ -172,6 +174,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // POST /{post-id}/comments with the Page token. Reel covers are a separate upload
     // (`/{video-id}/thumbnails`) that is not wired.
     publishOptions: {
+      audio: false,
       firstComment: true,
       thumbnailUrl: false,
       thumbnailOffset: false,
@@ -189,6 +192,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // LinkedIn ugcPost commentary.
     caption: { maxLength: 3000, maxHashtags: 30 },
     publishOptions: {
+      audio: false,
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
@@ -211,6 +215,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // see `youtubePublisher.ts`. YouTube ignores tags past the first 15 in a description.
     caption: { maxLength: 5000, maxHashtags: 15 },
     publishOptions: {
+      audio: false,
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
@@ -237,6 +242,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // `post_info.is_ai_generated`. The photo endpoint has none of the three, and the
     // Accounts API has no comment-create route.
     publishOptions: {
+      audio: true,
       firstComment: false,
       thumbnailUrl: true,
       thumbnailOffset: true,
@@ -258,6 +264,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // (twitter-text) if real captions get clipped.
     caption: { maxLength: 280, maxHashtags: 3 },
     publishOptions: {
+      audio: false,
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
@@ -338,6 +345,9 @@ export const publishResultSchema = z.object({
 export type PublishResult = z.infer<typeof publishResultSchema>;
 
 export const publishErrorCodeSchema = z.enum([
+  'publication_pending',
+  'invalid_audio',
+  'audio_reconciliation_required',
   'already_published',
   'not_found',
   'token_expired',

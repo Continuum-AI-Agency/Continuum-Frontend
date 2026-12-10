@@ -121,6 +121,40 @@ describe('useCalendarStore', () => {
     expect(copy?.groupMembers).toBeUndefined();
   });
 
+  it('removes account-bound music and reconciliation state when duplicating', () => {
+    const original: OrganicCalendarDraft = {
+      ...createDraft('music-source'),
+      status: 'scheduled',
+      targetAccountId: 'ig-1',
+      musicNeedsAttention: true,
+      publishOptions: {
+        instagram: {
+          firstComment: 'Keep',
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'ig-1',
+            title: 'Song',
+            artist: null,
+            coverUrl: null,
+            previewUrl: null,
+            durationMs: null,
+            songVolume: 70,
+            videoVolume: 100,
+            unavailablePolicy: 'block',
+          },
+        },
+      },
+    };
+    useCalendarStore.getState().addDraft('day-1', original);
+    useCalendarStore.getState().duplicateDraft(original.id);
+    const copy = useCalendarStore.getState().days[0]?.slots.find((slot) => slot.id !== original.id);
+    expect(copy?.status).toBe('draft');
+    expect(copy?.targetAccountId).toBeUndefined();
+    expect(copy?.musicNeedsAttention).toBeUndefined();
+    expect(copy?.publishOptions).toEqual({ instagram: { firstComment: 'Keep' } });
+  });
+
   // A single-select click clears the multi-selection every time. Notifying with a fresh []
   // when nothing was selected re-rendered every planner cell that reads the set.
   describe('clearDraftSelection', () => {

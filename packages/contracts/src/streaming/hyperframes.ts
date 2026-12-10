@@ -60,30 +60,37 @@ export const hyperframePinnedAssetSchema = z.object({
   assetVersionId: z.string().min(1),
 });
 
-export const sceneSpecSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .max(40)
-    .regex(/^[a-z0-9-]+$/, 'scene.id must be lowercase kebab-case'),
-  role: z.enum(HYPERFRAMES_SCENE_ROLES),
-  start_seconds: z.number().min(0).max(90),
-  duration_seconds: z.number().min(0.5).max(20),
-  layout: z.enum(HYPERFRAMES_LAYOUTS),
-  /** Film-catalog shot template (`filmCatalog.ts`); the grader measures template share by it. */
-  template: z
-    .string()
-    .max(40)
-    .regex(/^[a-z0-9-]+$/)
-    .optional(),
-  copy: hyperframeSceneCopySchema,
-  asset: hyperframePinnedAssetSchema.optional(),
-  intentional_hold: z.boolean().default(false),
-  /** Historical pre-version contract. New compositions use `asset`. */
-  attachment_ref: z.string().url().optional(),
-  transition_in: z.enum(HYPERFRAMES_TRANSITIONS).optional(),
-  motion: hyperframeSceneMotionSchema,
-});
+export const sceneSpecSchema = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z0-9-]+$/, 'scene.id must be lowercase kebab-case'),
+    role: z.enum(HYPERFRAMES_SCENE_ROLES),
+    start_seconds: z.number().min(0).max(90),
+    duration_seconds: z.number().min(0.5).max(20),
+    layout: z.enum(HYPERFRAMES_LAYOUTS),
+    /** Film-catalog shot template (`filmCatalog.ts`); the grader measures template share by it. */
+    template: z
+      .string()
+      .max(40)
+      .regex(/^[a-z0-9-]+$/)
+      .optional(),
+    copy: hyperframeSceneCopySchema,
+    asset: hyperframePinnedAssetSchema.optional(),
+    intentional_hold: z.boolean().default(false),
+    /** Omitted/alive retains the existing readable, gently moving hold. */
+    hold_mode: z.enum(['alive', 'still']).optional(),
+    /** Historical pre-version contract. New compositions use `asset`. */
+    attachment_ref: z.string().url().optional(),
+    transition_in: z.enum(HYPERFRAMES_TRANSITIONS).optional(),
+    motion: hyperframeSceneMotionSchema,
+  })
+  .refine((scene) => scene.hold_mode !== 'still' || scene.intentional_hold, {
+    message: 'A still hold must explicitly set intentional_hold=true.',
+    path: ['hold_mode'],
+  });
 export type SceneSpec = z.infer<typeof sceneSpecSchema>;
 
 export const hyperframePaletteSchema = z.object({

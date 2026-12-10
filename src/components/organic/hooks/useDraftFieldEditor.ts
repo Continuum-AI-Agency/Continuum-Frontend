@@ -2,17 +2,25 @@
 
 import {
   formatPlannerTimeOfDay,
+  type PlannerDraftFieldEditResponse,
   type PlannerDraftFieldPatch,
+  PUBLISH_PLATFORM_LABELS,
+  type PublishOptionsByPlatform,
   parsePlannerTimeOfDay,
+  plannerCaptionLimitErrorSchema,
+  plannerDraftFieldEditResponseSchema,
   plannerDraftFieldPatchSchema,
 } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
+import { normalizePersistedStatus } from '@/lib/organic/calendar-draft-persistence';
 import { groupMemberDrafts, groupRowsToFill, isGroup } from '@/lib/organic/groupDraft';
+import { audioAfterRetarget } from '@/lib/organic/music';
 import { type DraftEditField, useCalendarStore } from '@/lib/organic/store';
 
 /**
@@ -38,20 +46,42 @@ import { type DraftEditField, useCalendarStore } from '@/lib/organic/store';
 const TEXT_EDIT_COALESCE_MS = 700;
 
 export type DraftFieldPersistResult =
-  | { ok: true; updatedAt: string | null }
+  | {
+      ok: true;
+      updatedAt: string | null;
+      status?: OrganicCalendarDraft['status'];
+      publishOptions?: PublishOptionsByPlatform;
+    }
   | { ok: false; stale: boolean; message: string };
 
 /** The subset of a draft the persist step needs. Keeps callers from passing the world. */
 type PersistTarget = Pick<OrganicCalendarDraft, 'id' | 'backendDraftId' | 'updatedAt'>;
 
-function messageForError(error: unknown): string {
+function messageForError(
+  error: unknown,
+  translate: ReturnType<typeof useTranslations<'organic'>>,
+): string {
   if (error instanceof ApiError) {
-    // `caption_too_long` and `account_not_candidate` name the limit or the accounts: say it.
-    if (error.status === 422) return error.payload?.message ?? 'This post can no longer be edited.';
-    if (error.status === 403) return 'You do not have access to this post.';
-    if (error.status === 404) return 'This post no longer exists.';
+    const limit = plannerCaptionLimitErrorSchema.safeParse(error.payload);
+    if (limit.success)
+      return translate('fieldCaptionTooLong', {
+        platform: PUBLISH_PLATFORM_LABELS[limit.data.platform],
+        maximum: limit.data.maxLength,
+        length: limit.data.length,
+      });
   }
-  return 'Your change could not be saved.';
+  if (error instanceof ApiError)
+    return translate('fieldSaveError', {
+      reason:
+        error.status === 409
+          ? 'conflict'
+          : error.status === 403
+            ? 'forbidden'
+            : error.status === 404
+              ? 'missing'
+              : 'other',
+    });
+  return translate('fieldSaveError', { reason: 'other' });
 }
 
 // One save at a time per row. The route's concurrency token is the row's updated_at, so two
@@ -84,6 +114,7 @@ async function saveInTurn(
 }
 
 export function useDraftFieldPersistence() {
+  const uiText = useTranslations('organic');
   const persistDraftFields = React.useCallback(
     async (
       target: PersistTarget,
@@ -103,24 +134,32 @@ export function useDraftFieldPersistence() {
             expected_updated_at: token,
           });
           if (!parsed.success) {
-            return { ok: false, stale: false, message: 'That value is not valid.' };
+            return { ok: false, stale: false, message: uiText('that_value_is_not_valid_1f47374') };
           }
           try {
-            const response = await request<{ updated_at?: string | null }>({
+            const response = await request<PlannerDraftFieldEditResponse>({
               path: `/api/organic/calendar/drafts/${rowId}/fields`,
               method: 'PATCH',
               body: parsed.data,
+              schema: plannerDraftFieldEditResponseSchema,
             });
-            return { ok: true, updatedAt: response?.updated_at ?? null };
+            return {
+              ok: true,
+              updatedAt: response?.updated_at ?? null,
+              ...(response?.status ? { status: normalizePersistedStatus(response.status) } : {}),
+              ...(response?.publishOptions !== undefined
+                ? { publishOptions: response.publishOptions }
+                : {}),
+            };
           } catch (error) {
             const stale = error instanceof ApiError && error.status === 409;
-            return { ok: false, stale, message: messageForError(error) };
+            return { ok: false, stale, message: messageForError(error, uiText) };
           }
         },
         patch.expected_updated_at ?? target.updatedAt ?? null,
       );
     },
-    [],
+    [uiText],
   );
 
   return { persistDraftFields };
@@ -180,6 +219,7 @@ const captionOf = (draft: OrganicCalendarDraft): string =>
  * both rather than this hook guessing a mapping that already lives in contracts.
  */
 export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldEditorResult {
+  const uiText = useTranslations('organic');
   const { show } = useToast();
   const { persistDraftFields } = useDraftFieldPersistence();
   const { updateDraft, markDraftEditPending, clearDraftEditPending, requestCalendarRefetch } =
@@ -208,7 +248,10 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
 
   const queuedRef = React.useRef<QueuedEdit | null>(null);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlightRef = React.useRef(new Set<Promise<boolean>>());
+  const inFlightRef = React.useRef(
+    new Map<Promise<boolean>, { draftId: string; fields: readonly DraftEditField[] }>(),
+  );
+  const failedTypingRef = React.useRef(new Map<string, QueuedEdit>());
 
   // Group rows that had no caption take this one, and keep following it while they still hold
   // exactly what they were given — a caption arrives in bursts, and the first is only a prefix.
@@ -243,13 +286,21 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       localPatch?: Partial<OrganicCalendarDraft>,
     ): Promise<boolean> => {
       const draftId = target.id;
+      // Failed typing stays visible. Every later save carries it forward rather than
+      // allowing approval to silently fall back to the older server value.
+      const retry = failedTypingRef.current.get(draftId);
+      failedTypingRef.current.delete(draftId);
+      patch = { ...retry?.patch, ...patch };
+      fields = [...new Set([...(retry?.fields ?? []), ...fields])];
+      localPatch =
+        retry?.localPatch || localPatch ? { ...retry?.localPatch, ...localPatch } : undefined;
       markDraftEditPending(draftId, fields);
       // Lets flush() wait for this save. Never rejects: persistDraftFields catches.
       let settle: (saved: boolean) => void = () => {};
       const tracked = new Promise<boolean>((resolve) => {
         settle = resolve;
       });
-      inFlightRef.current.add(tracked);
+      inFlightRef.current.set(tracked, { draftId, fields });
       const finish = (saved: boolean) => {
         inFlightRef.current.delete(tracked);
         settle(saved);
@@ -264,9 +315,16 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       );
 
       clearDraftEditPending(draftId, fields);
+      const remainingFields = [...inFlightRef.current.entries()].flatMap(([pending, edit]) =>
+        pending !== tracked && edit.draftId === draftId ? edit.fields : [],
+      );
+      const queued = queuedRef.current;
+      if (queued?.target.id === draftId) remainingFields.push(...queued.fields);
+      if (remainingFields.length) markDraftEditPending(draftId, remainingFields);
       setSavingFields((current) => {
         const next = new Set(current);
         for (const field of fields) next.delete(field);
+        for (const field of remainingFields) next.add(field);
         return next;
       });
 
@@ -281,11 +339,20 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
 
       if (result.ok) {
         // ONE store write per burst: its text and the server's updated_at together.
-        if (localPatch || result.updatedAt) {
+        if (
+          localPatch ||
+          result.updatedAt ||
+          result.status ||
+          result.publishOptions !== undefined
+        ) {
           updateDraft(draftId, (current) => ({
             ...current,
             ...localPatch,
             ...(result.updatedAt ? { updatedAt: result.updatedAt } : {}),
+            ...(result.status ? { status: result.status } : {}),
+            ...(result.publishOptions !== undefined
+              ? { publishOptions: result.publishOptions }
+              : {}),
           }));
         }
         // Before finish(): approve and publish flush, and must see the rows this fills.
@@ -299,8 +366,8 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
         // Someone else moved this draft on. Rolling back would replace their change
         // with an even older value, so reconcile from the server instead.
         show({
-          title: 'This post changed elsewhere',
-          description: 'Reloading the latest version.',
+          title: uiText('this_post_changed_elsewhere_fcb1a90'),
+          description: uiText('reloading_the_latest_version_81891d3'),
           variant: 'error',
         });
         requestCalendarRefetch();
@@ -308,12 +375,23 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
         return finish(false);
       }
 
+      if (!snapshot && localPatch) {
+        failedTypingRef.current.set(draftId, { target, patch, fields: [...fields], localPatch });
+        markDraftEditPending(draftId, fields);
+      } else if (retry) {
+        failedTypingRef.current.set(draftId, retry);
+        markDraftEditPending(draftId, retry.fields);
+      }
       if (snapshot) updateDraft(draftId, (current) => ({ ...current, ...snapshot }));
       // Unsaved typing stays on screen, as the toast's "not saved" refers to it.
       if (localPatch) updateDraft(draftId, (current) => ({ ...current, ...localPatch }));
       settleTyped();
       setSaveError(result.message);
-      show({ title: 'Change not saved', description: result.message, variant: 'error' });
+      show({
+        title: uiText('change_not_saved_c32fd78'),
+        description: result.message,
+        variant: 'error',
+      });
       return finish(false);
     },
     [
@@ -324,6 +402,7 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       requestCalendarRefetch,
       show,
       fillEmptyGroupCaptions,
+      uiText,
     ],
   );
 
@@ -347,6 +426,27 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       localPatch?: Partial<OrganicCalendarDraft>,
     ): Promise<boolean> => {
       const card = draftRef.current;
+      if (
+        patch.accountId !== undefined ||
+        patch.platform !== undefined ||
+        patch.format !== undefined ||
+        patch.media !== undefined
+      ) {
+        const platform =
+          patch.platform ??
+          card.groupMembers?.find((member) => member.backendDraftId === card.backendDraftId)
+            ?.platform ??
+          card.platforms[0] ??
+          '';
+        localPatch = {
+          ...localPatch,
+          publishOptions: audioAfterRetarget(card.publishOptions, {
+            platform,
+            format: patch.format ?? localPatch?.format ?? card.format,
+            accountId: patch.accountId !== undefined ? patch.accountId : card.targetAccountId,
+          }),
+        };
+      }
       const snapshot = snapshotFor(localPatch);
       if (localPatch) {
         updateDraft(card.id, (current) => ({ ...current, ...localPatch }));
@@ -390,16 +490,16 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       }
       const total = others.length + 1;
       show({
-        title: 'Time not changed',
+        title: uiText('time_not_changed_6290b16'),
         description: previous
-          ? `${total - moved.length} of ${total} platforms could not move, so none did.`
-          : 'Reloading the post as it is saved.',
+          ? uiText('timeMoveFailed', { failed: total - moved.length, total: total })
+          : uiText('reloadingSavedPost'),
         variant: 'error',
       });
       requestCalendarRefetch();
       return false;
     },
-    [persistDraftFields, requestCalendarRefetch, send, show, snapshotFor, updateDraft],
+    [persistDraftFields, requestCalendarRefetch, send, show, snapshotFor, updateDraft, uiText],
   );
 
   const flush = React.useCallback(async (): Promise<boolean> => {
@@ -409,10 +509,15 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
     }
     const queued = queuedRef.current;
     queuedRef.current = null;
+    const retries = [...failedTypingRef.current.values()].filter(
+      (edit) => edit.target.id !== queued?.target.id,
+    );
+    for (const retry of retries)
+      void send(retry.target, retry.patch, retry.fields, null, retry.localPatch);
     if (queued) void send(queued.target, queued.patch, queued.fields, null, queued.localPatch);
     // A burst whose timer already fired, and a format or time picked a moment ago, are on the
     // wire, not queued: approving without them sends what the row held before.
-    const saved = await Promise.all(inFlightRef.current);
+    const saved = await Promise.all(inFlightRef.current.keys());
     return saved.every(Boolean);
   }, [send]);
 
@@ -435,6 +540,7 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
         fields: [...new Set([...(carried?.fields ?? []), ...fields])],
         localPatch: queuedLocal,
       };
+      markDraftEditPending(target.id, fields);
       if (queuedLocal) setTyped({ draftId: target.id, patch: queuedLocal });
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
@@ -442,7 +548,7 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
         void flush();
       }, TEXT_EDIT_COALESCE_MS);
     },
-    [flush],
+    [flush, markDraftEditPending],
   );
 
   const shownDraft = React.useMemo(

@@ -245,4 +245,38 @@ describe('previewMarkup', () => {
     ).toEqual([3, 2, 20, 1, 9]);
     expect(preview.root.querySelector('text')).toBe(text);
   });
+  test("a recolour repaints only the layer's own solid fills and undoes cleanly", () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+      '<g data-layer-id="5"><rect width="4" height="4" fill="#0000ff"/><path d="M0 0" fill="none" stroke="#000"/>' +
+      '<g data-layer-id="6"><rect width="1" height="1" fill="#00ff00"/></g></g></svg>';
+    const preview = createLayerPreview(svg)!;
+    const shape = layer({ layerId: 5, kind: 'shape', fillColor: [0, 0, 1] });
+    const nested = layer({ layerId: 6, kind: 'shape', fillColor: [0, 1, 0] });
+    const base = { compId: 1, layers: [shape, nested], rendered: {}, renderedOrder: [], order: [] };
+    preview.update({ ...base, current: { 5: { compId: 1, layerId: 5, fillColor: [1, 0, 0] } } });
+    const [own, outline, inner] = Array.from(preview.root.querySelectorAll('rect, path'));
+    expect(own?.getAttribute('fill')).toBe('rgb(255 0 0)');
+    expect(outline?.getAttribute('fill')).toBe('none');
+    expect(inner?.getAttribute('fill')).toBe('#00ff00');
+    preview.update({ ...base, current: {} });
+    expect(own?.getAttribute('fill')).toBe('#0000ff');
+  });
+
+  test("a retype rewrites the layer's drawn lines in order and undoes cleanly", () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+      '<g data-layer-id="7"><text>ONE</text><text>TWO</text></g></svg>';
+    const preview = createLayerPreview(svg)!;
+    const copy = layer({ layerId: 7, kind: 'text', text: 'ONE\rTWO' });
+    const base = { compId: 1, layers: [copy], rendered: {}, renderedOrder: [], order: [] };
+    const lines = () =>
+      Array.from(preview.root.querySelectorAll('text')).map((node) => node.textContent);
+    preview.update({ ...base, current: { 7: { compId: 1, layerId: 7, text: 'A\rB\rC' } } });
+    expect(lines()).toEqual(['A', 'B C']);
+    preview.update({ ...base, current: { 7: { compId: 1, layerId: 7, text: 'SOLO' } } });
+    expect(lines()).toEqual(['SOLO', '']);
+    preview.update({ ...base, current: {} });
+    expect(lines()).toEqual(['ONE', 'TWO']);
+  });
 });

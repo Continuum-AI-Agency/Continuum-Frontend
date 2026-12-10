@@ -5,10 +5,12 @@
 // the SVG is REBUILT from an allowlist of the elements and attributes the forge draws with —
 // layer names and text inside it are user content.
 //
-// The guess only covers what AE's own transform math makes exact for a top-level 2D layer: a move,
+// The guess covers what AE's own transform math makes exact for a top-level 2D layer: a move,
 // turn or scale about its anchor, opacity, hiding, and its place in the stack. Everything drawn
 // inside it (a precomp's flattened children, layers parented to it) moves with it. A parented
-// layer's own values are in its parent's space, so it waits for the forge.
+// layer's own values are in its parent's space, so it waits for the forge. A recolour repaints the
+// layer's own solid fills and a retype rewrites its own text lines in place: the forge's reflow and
+// kerning are not guessed, so its composed preview still has the last word.
 
 import type { TemplateEditableLayer, TemplateLayerEdit } from '@continuum/contracts';
 
@@ -151,6 +153,30 @@ export function createLayerPreview(svg: string) {
     const id = Number(group.getAttribute('data-layer-id'));
     drawn.set(id, [...(drawn.get(id) ?? []), group]);
   }
+  // Each layer's own marks (not a nested layer's): its solid fills and its text lines, as drawn.
+  const ownMarks = (id: number) =>
+    (drawn.get(id) ?? []).flatMap((group) =>
+      [group, ...Array.from(group.querySelectorAll('*'))].filter(
+        (node) => node.closest('g[data-layer-id]') === group,
+      ),
+    );
+  const fills = new Map<number, Element[]>();
+  const lines = new Map<number, Element[]>();
+  const drawnFill = new Map<Element, string | null>();
+  const drawnText = new Map<Element, string>();
+  for (const id of drawn.keys()) {
+    const marks = ownMarks(id);
+    const solid = marks.filter((node) => {
+      const fill = node.getAttribute('fill');
+      return !!fill && fill !== 'none' && !fill.startsWith('url(');
+    });
+    const targets = solid.length ? solid : (drawn.get(id) ?? []);
+    fills.set(id, targets);
+    for (const node of targets) drawnFill.set(node, node.getAttribute('fill'));
+    const text = marks.filter((node) => node.localName === 'text');
+    lines.set(id, text);
+    for (const node of text) drawnText.set(node, node.textContent ?? '');
+  }
   const inside = new Map<number, number[]>();
   const parented = new Map<number, number[]>();
   const add = (map: Map<number, number[]>, key: number, id: number) =>
@@ -187,8 +213,22 @@ export function createLayerPreview(svg: string) {
         if (value === null) group.removeAttribute(key);
         else group.setAttribute(key, value);
       }
+    for (const [node, fill] of drawnFill)
+      if (node.getAttribute('fill') !== fill) {
+        if (fill === null) node.removeAttribute('fill');
+        else node.setAttribute('fill', fill);
+      }
+    for (const [node, text] of drawnText) if (node.textContent !== text) node.textContent = text;
     for (const layer of edits.layers) {
       if (layer.compId !== edits.compId) continue;
+      const fromFill = edits.rendered[layer.layerId]?.fillColor ?? layer.fillColor;
+      const toFill = edits.current[layer.layerId]?.fillColor ?? layer.fillColor;
+      if (toFill && fromFill && toFill.some((value, index) => value !== fromFill[index]))
+        for (const node of fills.get(layer.layerId) ?? [])
+          node.setAttribute('fill', cssRgb(toFill));
+      const fromText = edits.rendered[layer.layerId]?.text ?? layer.text;
+      const toText = edits.current[layer.layerId]?.text ?? layer.text;
+      if (toText != null && toText !== fromText) retype(lines.get(layer.layerId) ?? [], toText);
       const from = poseOf(layer, edits.rendered[layer.layerId]);
       const to = poseOf(layer, edits.current[layer.layerId]);
       // Parenting carries the transform only; opacity and visibility stay with the layer and what
@@ -230,6 +270,19 @@ export function previewMarkup(svg: string, edits: PreviewEdits): string {
   if (!preview) return '';
   preview.update(edits);
   return preview.root.outerHTML;
+}
+
+const cssRgb = (rgb: readonly number[]) =>
+  `rgb(${rgb.map((value) => Math.round(Math.max(0, Math.min(1, value)) * 255)).join(' ')})`;
+
+/** One AE line per drawn <text>, in order; overflow joins the last line, missing lines go blank. */
+function retype(nodes: readonly Element[], text: string) {
+  if (!nodes.length) return;
+  const wanted = text.split(/\r\n|\r|\n/);
+  nodes.forEach((node, index) => {
+    node.textContent =
+      index === nodes.length - 1 ? wanted.slice(index).join(' ') : (wanted[index] ?? '');
+  });
 }
 
 /** Repaint the stack's runs (a layer plus its precomp's children) bottom first, where they stood. */

@@ -90,6 +90,9 @@ export type OrganicCalendarDraft = {
   generationError?: string;
   /** Why the scheduled publish stopped retrying; the backend writes it to `content_json`. */
   publishError?: string;
+  publicationPending?: boolean;
+  /** A platform may have accepted the post; reconcile it before another publish attempt. */
+  musicNeedsAttention?: boolean;
   generationAttempts?: number;
   backendDraftId?: string;
   /**
@@ -374,6 +377,8 @@ export type OrganicCalendarPostedContent = {
   thumbnailUrl?: string | null;
   /** What `mediaUrl` points at, when the source says. */
   mediaKind?: 'image' | 'video';
+  /** Original video saved by Continuum; platform audio is heard on the published post. */
+  sourceVideoPreview?: boolean;
 };
 
 export type OrganicCreationStepStatus = 'complete' | 'active' | 'upcoming';

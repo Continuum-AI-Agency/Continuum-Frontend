@@ -296,6 +296,7 @@ export const awarenessReportSchema = z.object({
 });
 export type AwarenessReport = z.infer<typeof awarenessReportSchema>;
 
+export * from './adLibraryWorker';
 // Shared DI read cores (paid ads + organic posts). Imported here last so their
 // type-only imports of the shapes above resolve without a runtime cycle.
 export * from './adsQuery';
@@ -307,6 +308,7 @@ export * from './gapReport';
 export * from './health-chip';
 // The Inspiration Library: analysed, ranked posts and the act routes on one post.
 export * from './inspiration';
+export * from './moves';
 export * from './organicQuery';
 // Onboarding-derived competitor recommendations (Competitors tab).
 export * from './recommended';
@@ -315,8 +317,9 @@ export * from './savedBoards';
 export * from './saveToLibrary';
 // Discovery smart search + swipe-file saved boards (foreplay-style surfaces).
 export * from './smartSearch';
-// Durable top-posts-of-top-competitors digest (Pulse email + organic agent grounding).
-export * from './topPostsDigest';
-export * from './whatsWorking';
 // TikTok trends in the brand's markets (official Discovery API; no per-account feed).
 export * from './tiktokTrends';
+// Durable top-posts-of-top-competitors digest (Pulse email + organic agent grounding).
+export * from './topPostsDigest';
+export * from './ui-errors';
+export * from './whatsWorking';

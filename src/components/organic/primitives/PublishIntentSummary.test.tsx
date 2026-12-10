@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactElement } from 'react';
+import { render as renderUI } from '@/i18n/__tests__/render';
+import en from '../../../../messages/organic/en.json';
 import {
   intentAccountName,
   PublishIntentSummary,
@@ -11,6 +15,13 @@ import {
   SyntaxError;
 
 afterEach(cleanup);
+
+const render = (ui: ReactElement) =>
+  renderUI(
+    <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ organic: en }}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
 
 const intent = (overrides: Partial<PublishIntentSummaryData> = {}): PublishIntentSummaryData => ({
   platform: 'instagram',
@@ -47,6 +58,53 @@ describe('intentAccountName — the account is never a UUID', () => {
 });
 
 describe('PublishIntentSummary — one target row', () => {
+  it('shows the exact reviewed YouTube metadata in the confirmation', () => {
+    render(
+      <PublishIntentSummary
+        intent={intent({
+          platform: 'youtube',
+          format: 'REEL',
+          youtube: {
+            title: 'Reviewed YouTube title',
+            privacyStatus: 'private',
+            selfDeclaredMadeForKids: true,
+            containsSyntheticMedia: true,
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Reviewed YouTube title · Private · Made for kids · Synthetic media disclosed',
+      ),
+    ).toBeTruthy();
+  });
+  it('shows the approved song, mix levels and explicit unavailable-track fallback', () => {
+    render(
+      <PublishIntentSummary
+        intent={intent({
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'acct-1',
+            title: 'Chosen track',
+            artist: 'Artist',
+            coverUrl: null,
+            durationMs: null,
+            previewUrl: null,
+            songVolume: 30,
+            videoVolume: 100,
+            unavailablePolicy: 'publish_without',
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('Chosen track — Artist')).toBeTruthy();
+    expect(screen.getByText('Song 30 · Original video 100')).toBeTruthy();
+    expect(
+      screen.getByText('May publish without music if this track becomes unavailable.'),
+    ).toBeTruthy();
+  });
   it('shows the platform, the account handle and the caption start in the contract slots', () => {
     const { container } = render(<PublishIntentSummary intent={intent()} />);
     const row = container.querySelector('[data-publish-target="instagram"]');

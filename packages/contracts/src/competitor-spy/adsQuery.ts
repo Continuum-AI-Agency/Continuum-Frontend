@@ -6,17 +6,39 @@
 // Like `media/metadataSearch.ts`, the orchestration core (`runCompetitorAdsQuery`)
 // is a pure function whose I/O is injected, so the same logic backs every surface
 // without a runtime's Supabase client leaking into the contracts package. It reads
-// only the pre-produced/cached snapshots (copy, analysis, CDN/age metadata) — never
-// the media bytes, and never a live Meta fetch.
+// only the pre-produced/cached snapshots (copy, analysis, tags, CDN/age metadata) —
+// never the media bytes, and never a live Meta fetch.
 
-import { z } from "zod";
-import type { TimelineEntry } from "./index";
-import { recommendedCompetitorSchema } from "./recommended";
+import { z } from 'zod';
+import type { TimelineEntry } from './index';
+import { recommendedCompetitorSchema } from './recommended';
 
 // --- Request shape ----------------------------------------------------------
 
 export const COMPETITOR_ADS_QUERY_DEFAULT_LIMIT = 20;
 export const COMPETITOR_ADS_QUERY_MAX_LIMIT = 50;
+
+// The public Ad Library page for one archived ad. Unlike Graph's ad_snapshot_url it
+// carries no access token, so it is safe to hand to a model or a user.
+export const metaAdLibraryUrl = (sourceAdId: string): string =>
+  `https://www.facebook.com/ads/library/?id=${encodeURIComponent(sourceAdId)}`;
+
+// One tag id from the closed creative-element vocabulary the Backend tagger writes
+// (organic/tagging/elementVocabulary.ts). Kept as a plain string here because the
+// vocabulary is owned Backend-side; each surface lists the valid ids in its tool
+// description.
+const elementTagIdSchema = z.string().trim().min(1).max(64);
+
+// The ONE tag taxonomy paid ads and organic posts share (ad_snapshots / organic_posts
+// angle_id, hook_archetype, content_format, cta_class). Null per field when the tagger
+// produced no class for it; the whole object is null when the item is untagged.
+export const competitorCreativeTagsSchema = z.object({
+  angleId: z.string().nullable(),
+  hookArchetype: z.string().nullable(),
+  contentFormat: z.string().nullable(),
+  cta: z.string().nullable(),
+});
+export type CompetitorCreativeTags = z.infer<typeof competitorCreativeTagsSchema>;
 
 export const competitorAdsQueryInputSchema = z
   .object({
@@ -27,13 +49,23 @@ export const competitorAdsQueryInputSchema = z
     // competitor for the brand.
     competitorId: z.string().uuid().optional(),
     competitorRef: z.string().trim().min(1).max(120).optional(),
-    status: z.enum(["active", "paused"]).optional(),
+    status: z.enum(['active', 'paused']).optional(),
     // Full-text query over ad copy + analysis fields (ad_search_vector).
     q: z.string().trim().min(1).max(120).optional(),
     since: z.string().optional(),
     until: z.string().optional(),
-    sort: z.enum(["first_seen_at", "last_seen_at"]).default("last_seen_at"),
-    dir: z.enum(["asc", "desc"]).default("desc"),
+    // Tag filters over the shared taxonomy (exact id match). An untagged ad never matches.
+    angleId: elementTagIdSchema.optional(),
+    hookArchetype: elementTagIdSchema.optional(),
+    contentFormat: elementTagIdSchema.optional(),
+    cta: elementTagIdSchema.optional(),
+    // Days Continuum has observed the ad live (last_seen_at - first_seen_at) — the
+    // "it is still running, so it is probably working" signal.
+    minDaysRunning: z.number().int().min(1).max(3650).optional(),
+    // One known snapshot (e.g. an exemplar id from the moves digest).
+    snapshotId: z.string().uuid().optional(),
+    sort: z.enum(['first_seen_at', 'last_seen_at']).default('last_seen_at'),
+    dir: z.enum(['asc', 'desc']).default('desc'),
     limit: z
       .number()
       .int()
@@ -59,6 +91,11 @@ export const competitorAdAnalysisSummarySchema = z.object({
   hookArchetype: z.string().nullable(),
   primaryTheme: z.string().nullable(),
   themes: z.array(z.string()),
+  angle: z.string().nullable(),
+  funnelStage: z.string().nullable(),
+  assetType: z.string().nullable(),
+  valueProps: z.array(z.string()),
+  headline: z.string().nullable(),
 });
 export type CompetitorAdAnalysisSummary = z.infer<typeof competitorAdAnalysisSummarySchema>;
 
@@ -69,7 +106,7 @@ export const competitorAdSummarySchema = z.object({
   snapshotId: z.string(),
   competitorId: z.string(),
   competitor: z.string(),
-  status: z.enum(["active", "paused"]),
+  status: z.enum(['active', 'paused']),
   body: z.string().nullable(),
   cta: z.string().nullable(),
   firstSeenAt: z.string(),
@@ -78,11 +115,17 @@ export const competitorAdSummarySchema = z.object({
   deliveryStart: z.string().nullable(),
   deliveryStop: z.string().nullable(),
   hasCreativeMedia: z.boolean(),
+  // 1h signed URL to the re-hosted creative; null until media extraction stored it.
+  creativeUrl: z.string().nullable(),
+  creativeMediaType: z.enum(['image', 'video']).nullable(),
+  adLibraryUrl: z.string(),
+  tags: competitorCreativeTagsSchema.nullable(),
   analysis: competitorAdAnalysisSummarySchema.nullable(),
 });
 export type CompetitorAdSummary = z.infer<typeof competitorAdSummarySchema>;
 
 export const competitorAdsQueryResultSchema = z.object({
+  stillProcessing: z.number().int().nonnegative().optional(),
   count: z.number().int().nonnegative(),
   ads: z.array(competitorAdSummarySchema),
   // Distinguishes "zero TRACKED competitors" (the real data/workflow gap — no
@@ -110,18 +153,32 @@ export type CompetitorAdsQueryResult = z.infer<typeof competitorAdsQueryResultSc
 export interface CompetitorTimelineQuery {
   brandId: string;
   competitorId?: string;
-  status?: "active" | "paused";
+  status?: 'active' | 'paused';
   q?: string;
   since?: string;
   until?: string;
-  sort: "first_seen_at" | "last_seen_at";
-  dir: "asc" | "desc";
+  angleId?: string;
+  hookArchetype?: string;
+  contentFormat?: string;
+  cta?: string;
+  minDaysRunning?: number;
+  snapshotId?: string;
+  sort: 'first_seen_at' | 'last_seen_at';
+  dir: 'asc' | 'desc';
   limit: number;
 }
 
+// A timeline entry plus what only the agent read needs: the tag columns and the
+// signed creative. Optional so a plain timeline reader still satisfies the dep.
+export type CompetitorAdReadRow = TimelineEntry & {
+  tags?: CompetitorCreativeTags | null;
+  creativeUrl?: string | null;
+  creativeMediaType?: 'image' | 'video' | null;
+};
+
 export interface CompetitorAdsQueryDeps {
   // Reads the durable ad-snapshot timeline (the cached store). Injected by the runtime.
-  queryTimeline: (query: CompetitorTimelineQuery) => Promise<TimelineEntry[]>;
+  queryTimeline: (query: CompetitorTimelineQuery) => Promise<CompetitorAdReadRow[]>;
   // Resolves which tracked competitor to scope to, PREFERRING the user's pre-tagged
   // competitors. Returns null to span every tracked competitor for the brand. When
   // omitted, the core honors `input.competitorId` and ignores `competitorRef`.
@@ -134,7 +191,9 @@ export interface CompetitorAdsQueryDeps {
   countTrackedCompetitors: (brandId: string) => Promise<number>;
 }
 
-function toAnalysisSummary(analysis: TimelineEntry["analysis"]): CompetitorAdAnalysisSummary | null {
+function toAnalysisSummary(
+  analysis: TimelineEntry['analysis'],
+): CompetitorAdAnalysisSummary | null {
   if (!analysis) return null;
   return {
     sentiment: analysis.sentiment ?? null,
@@ -142,10 +201,15 @@ function toAnalysisSummary(analysis: TimelineEntry["analysis"]): CompetitorAdAna
     hookArchetype: analysis.hookArchetype ?? null,
     primaryTheme: analysis.primaryTheme ?? null,
     themes: analysis.themes ?? [],
+    angle: analysis.angle ?? null,
+    funnelStage: analysis.funnelStage ?? null,
+    assetType: analysis.assetType ?? null,
+    valueProps: analysis.valueProps ?? [],
+    headline: analysis.headline ?? null,
   };
 }
 
-function toAdSummary(entry: TimelineEntry): CompetitorAdSummary {
+function toAdSummary(entry: CompetitorAdReadRow): CompetitorAdSummary {
   return {
     snapshotId: entry.snapshotId,
     competitorId: entry.competitorId,
@@ -159,6 +223,10 @@ function toAdSummary(entry: TimelineEntry): CompetitorAdSummary {
     deliveryStart: entry.publicMetadata?.deliveryStart ?? entry.deliveryStart ?? null,
     deliveryStop: entry.publicMetadata?.deliveryStop ?? entry.deliveryStop ?? null,
     hasCreativeMedia: entry.hasCreativeMedia ?? false,
+    creativeUrl: entry.creativeUrl ?? null,
+    creativeMediaType: entry.creativeUrl ? (entry.creativeMediaType ?? null) : null,
+    adLibraryUrl: metaAdLibraryUrl(entry.sourceAdId),
+    tags: entry.tags ?? null,
     analysis: toAnalysisSummary(entry.analysis),
   };
 }
@@ -184,6 +252,12 @@ export async function runCompetitorAdsQuery(
       q: input.q,
       since: input.since,
       until: input.until,
+      angleId: input.angleId,
+      hookArchetype: input.hookArchetype,
+      contentFormat: input.contentFormat,
+      cta: input.cta,
+      minDaysRunning: input.minDaysRunning,
+      snapshotId: input.snapshotId,
       sort: input.sort,
       dir: input.dir,
       limit: input.limit,

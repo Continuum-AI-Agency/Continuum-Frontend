@@ -220,6 +220,9 @@ const intersect = (a: PixelBox, b: PixelBox): PixelBox => [
   Math.min(a[3], b[3]),
 ];
 
+/** A swap has to cover this much MORE of a neighbour than the design does before it is said. */
+const COVER_GROWTH = 0.05;
+
 /** How much of `row` the predicted box would cover, 0..1. */
 export function coverage(box: PixelBox, row: PixelBox): number {
   const rowArea = area(row);
@@ -302,17 +305,21 @@ export function checkAssetSwap(args: {
   }
   const [cw, ch] = args.placement.compSize;
   const canvas: PixelBox = [0, 0, cw, ch];
+  const authored = args.placement.box;
   const clipped = clipPx(predicted.box, canvas);
   const inside = r3(insideFraction(predicted.box, canvas));
+  // Only what the swap ADDS is a finding. A background the designer bled past the edge, or a
+  // header that always sat over the product, is the design — not something this asset did.
   const covers = (args.neighbours ?? [])
+    .filter((row) => coverage(predicted.box, row.box) - coverage(authored, row.box) > COVER_GROWTH)
     .map((row) => ({
       key: row.key,
       label: row.label,
       coverage: r2(coverage(predicted.box, row.box) * 1000) / 1000,
     }))
-    .filter((row) => row.coverage > 0)
     .sort((left, right) => right.coverage - left.coverage);
-  const clips = clipped.some((edge) => edge > 0);
+  const designBleed = clipPx(authored, canvas);
+  const clips = clipped.some((edge, k) => edge > (designBleed[k] as number));
   return {
     key: args.key,
     state: clips ? 'clipped' : 'ok',

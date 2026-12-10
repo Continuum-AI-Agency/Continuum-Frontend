@@ -250,6 +250,7 @@ function restoreAssetHints(value: unknown): OrganicCalendarDraft['assetHints'] {
 }
 
 export type PersistedOrganicDraftRow = {
+  platform_post_id?: string | null;
   id: string;
   /** The row's platform column — what it publishes on. */
   platform?: string | null;
@@ -826,6 +827,10 @@ export function mapPersistedRowToCalendarEntry(
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
     publishError: readString(placement.publishError) ?? undefined,
+    publicationPending:
+      row.status === 'published' &&
+      asRecord(placement.youtubePublication).pending === true &&
+      !row.platform_post_id,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,
     creativeDirectionPrompt:
@@ -852,6 +857,7 @@ export function mapPersistedRowToCalendarEntry(
     hashtags: restoreHashtags(placementCopy.hashtags) ?? restoreHashtags(snapshot.hashtags),
     assetHints: restoreAssetHints(snapshot.assetHints),
     publishOptions: publishOptionsByPlatformSchema.safeParse(placement.publishOptions).data,
+    musicNeedsAttention: asRecord(placement.audioPublishReconciliation).required === true,
   };
 
   return {

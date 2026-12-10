@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentProps } from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-import { CanvasRuntimeProvider } from '../contexts/CanvasRuntimeContext';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+import { CanvasRuntimeProvider } from '../contexts/CanvasRuntimeContext';
 import { clearVideoAspectCache } from '../hooks/useSnapToVideoAspect';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
@@ -99,6 +105,19 @@ describe('HyperframesAgentBlock rendered-composition preview', () => {
   afterEach(() => {
     document.createElement = originalCreateElement;
     cleanup();
+  });
+
+  it('retains the native cheap preview tier in the resolution control', () => {
+    const { container } = renderNode(hyperData({ resolution: '480p' }));
+    const control = Array.from(container.querySelectorAll<HTMLSelectElement>('select')).find(
+      (select) => select.querySelector('option[value="480p"]'),
+    );
+    expect(control?.value).toBe('480p');
+    if (!control) throw new Error('missing_native_preview_resolution_control');
+    fireEvent.change(control, { target: { value: '720p' } });
+    expect(
+      useStudioStore.getState().nodes.find((node) => node.id === NODE_ID)?.data.resolution,
+    ).toBe('720p');
   });
 
   it('re-snaps the box to the rendered composition, above its resizer minimums', async () => {

@@ -6,8 +6,11 @@ import {
   figmaFilesResponseSchema,
   figmaFoldersResponseSchema,
   figmaFramesResponseSchema,
+  type ImportFigmaPasteResponse,
   importFigmaFramesRequestSchema,
   importFigmaFramesResponseSchema,
+  importFigmaPasteRequestSchema,
+  importFigmaPasteResponseSchema,
 } from '@continuum/contracts';
 
 import { getApiUrl } from '@/lib/api/config';
@@ -96,4 +99,19 @@ export async function importFigmaFrames(input: {
   return importFigmaFramesResponseSchema.parse(
     await requestJson('/import', { method: 'POST', body: JSON.stringify(body) }),
   ).assets;
+}
+
+/** Copying in Figma puts the layers themselves on the clipboard, between `(figma)` markers. */
+export const isFigmaClipboard = (html: string): boolean => html.includes('(figma)');
+
+/** A Figma copy, pasted: one editable template per top-level layer, no Figma connection needed. */
+export async function importFigmaPaste(
+  brandId: string,
+  html: string,
+  tokenResolver?: () => Promise<string>,
+): Promise<ImportFigmaPasteResponse['templates']> {
+  const body = importFigmaPasteRequestSchema.parse({ brandId, html });
+  return importFigmaPasteResponseSchema.parse(
+    await requestJson('/paste', { method: 'POST', body: JSON.stringify(body) }, tokenResolver),
+  ).templates;
 }

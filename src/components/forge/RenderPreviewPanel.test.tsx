@@ -139,6 +139,7 @@ mock.module('@/lib/supabase/realtime', () => ({
 }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import {
   act,
   cleanup,
@@ -146,8 +147,7 @@ import {
   render as renderInDom,
   screen,
   waitFor,
-} from '@testing-library/react';
-import type { ReactElement } from 'react';
+} from '@/components/library/__tests__/renderWithCreativeI18n';
 import { RenderPreviewPanel } from './RenderPreviewPanel';
 import type { RequestRow } from './renderRequestRows';
 
@@ -428,9 +428,7 @@ describe('RenderPreviewPanel', () => {
       outputs: [],
     } as ApiRenderTemplateContract;
     const props = { brandId: BRAND, contract, rowId: ROW, renderSetId: SET, rows: rowWith('Hola') };
-    const { rerender } = render(
-      <RenderPreviewPanel {...props} refusal="Use a brand colour." />,
-    );
+    const { rerender } = render(<RenderPreviewPanel {...props} refusal="Use a brand colour." />);
     // Past the proof's own debounce: a row that will not render is never proofed.
     await act(async () => await new Promise((resolve) => setTimeout(resolve, 1800)));
     expect(startMotionProofMock).not.toHaveBeenCalled();
@@ -439,12 +437,12 @@ describe('RenderPreviewPanel', () => {
     await waitFor(() => expect(startMotionProofMock).toHaveBeenCalled(), { timeout: 3000 });
   });
 
-  test('shows worker and canvas measurement findings on a render row', () => {
+  test('shows template findings with who fixes them, and nothing when there are none', () => {
     const contract = {
       ...CONTRACT,
       publishCheck: {
-        state: 'warn',
-        issues: ['Worker graph pointer check was denied by Template Forge permissions.'],
+        state: 'fail',
+        issues: ['Not linked to its After Effects upload, so layout checks cannot run.'],
         workerAttachmentId: null,
         media: [
           { key: 'hero', label: 'Hero', comp: null, box: null, source: [254, 305], rigged: true },
@@ -460,9 +458,25 @@ describe('RenderPreviewPanel', () => {
         renderSetId={null}
       />,
     );
-    expect(screen.getByText(/Template placement needs review/)).toBeTruthy();
-    expect(screen.getByText(/Worker graph pointer check was denied/)).toBeTruthy();
-    expect(screen.getByText(/Hero: source 254×305 px/)).toBeTruthy();
+    expect(screen.getByText(/Template needs fixing in Template Forge \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Not linked to its After Effects upload/)).toBeTruthy();
+    expect(screen.getByText(/You can still render/)).toBeTruthy();
+    // The raw per-slot measurements were a duplicate of the issues, not a finding.
+    expect(screen.queryByText(/Hero: source/)).toBeNull();
+    cleanup();
+    render(
+      <RenderPreviewPanel
+        brandId={BRAND}
+        contract={{
+          ...contract,
+          publishCheck: { ...contract.publishCheck!, state: 'warn', issues: [] },
+        }}
+        rows={rowWith('Hola')}
+        rowId={ROW}
+        renderSetId={null}
+      />,
+    );
+    expect(screen.queryByText(/Template notes/)).toBeNull();
   });
 
   test('gives Inyogo jersey preparation guidance before rendering', () => {
@@ -534,7 +548,9 @@ describe('RenderPreviewPanel', () => {
 
     expect(slot(container, 'headline')?.textContent).toContain('Una oferta');
     expect(slot(container, 'headline')?.getAttribute('data-overflow')).toBe('true');
-    expect(screen.getByText(/Will render · Headline may shrink or clip \(fits only at/)).toBeTruthy();
+    expect(
+      screen.getByText(/Will render · Headline may shrink or clip \(fits only at/),
+    ).toBeTruthy();
 
     rerender(<RenderPreviewPanel {...props} rows={rowWith('Hola')} />);
 

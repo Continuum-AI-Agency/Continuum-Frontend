@@ -1,7 +1,0 @@
-/* The landing page's night sky (continuum-landing-page Sky.astro): two star tiles at non-multiple sizes so no lattice shows. */
-.sky {
-  background:
-    url("/assets/sky/stars-a.svg") 0 0 / 1200px 1200px,
-    url("/assets/sky/stars-b.svg") 311px 173px / 733px 733px,
-    #0a0a0c;
-}

@@ -18,7 +18,9 @@ import {
   assemblePlatformCaption,
   type HashtagTiers,
 } from '../media/instagram-caption';
+import { organicAudioSelectionSchema } from './music';
 import {
+  hasMalformedSavedAudio,
   matchPublishFormat,
   type PublishOptions,
   savedPublishOptions,
@@ -32,6 +34,7 @@ import {
   publishPlatformSchema,
   supportsFormat,
 } from './publishing';
+import { youtubePostingIssueSchema, youtubePrivacyStatusSchema } from './youtube';
 
 // ── Input ─────────────────────────────────────────────────────────────────────
 
@@ -117,6 +120,7 @@ export const publishAccountCandidateSchema = z.object({
   avatarUrl: z.string().nullable(),
   /** The connection's token expired or was revoked: shown, never selectable, never published to. */
   needsReauth: z.boolean(),
+  postingIssue: youtubePostingIssueSchema.nullable().optional(),
   /** The brand's default account for this platform: new drafts are stamped with it. */
   isDefault: z.boolean(),
   /**
@@ -124,7 +128,15 @@ export const publishAccountCandidateSchema = z.object({
    * with its own reconnect state. The list shows the account once; a draft stamped with a twin's
    * id is still THIS account — match a stamp against `id` or any alias id.
    */
-  aliases: z.array(z.object({ id: z.string(), needsReauth: z.boolean() })).optional(),
+  aliases: z
+    .array(
+      z.object({
+        id: z.string(),
+        needsReauth: z.boolean(),
+        postingIssue: youtubePostingIssueSchema.nullable().optional(),
+      }),
+    )
+    .optional(),
 });
 export type PublishAccountCandidate = z.infer<typeof publishAccountCandidateSchema>;
 
@@ -136,7 +148,12 @@ export interface PublishPlanAccountCandidate {
   displayName: string | null;
   avatarUrl: string | null;
   needsReauth?: boolean;
-  aliases?: ReadonlyArray<{ id: string; needsReauth: boolean }>;
+  postingIssue?: 'reconnect_required' | 'upload_permission_missing' | null;
+  aliases?: ReadonlyArray<{
+    id: string;
+    needsReauth: boolean;
+    postingIssue?: 'reconnect_required' | 'upload_permission_missing' | null;
+  }>;
 }
 
 /**
@@ -147,11 +164,25 @@ export interface PublishPlanAccountCandidate {
 export function findStampedCandidate<T extends PublishPlanAccountCandidate>(
   accounts: ReadonlyArray<T>,
   stamp: string,
-): { candidate: T; needsReauth: boolean } | null {
+): {
+  candidate: T;
+  needsReauth: boolean;
+  postingIssue?: 'reconnect_required' | 'upload_permission_missing' | null;
+} | null {
   for (const candidate of accounts) {
-    if (candidate.id === stamp) return { candidate, needsReauth: candidate.needsReauth === true };
+    if (candidate.id === stamp)
+      return {
+        candidate,
+        needsReauth: candidate.needsReauth === true,
+        ...(candidate.postingIssue ? { postingIssue: candidate.postingIssue } : {}),
+      };
     const alias = candidate.aliases?.find((twin) => twin.id === stamp);
-    if (alias) return { candidate, needsReauth: alias.needsReauth };
+    if (alias)
+      return {
+        candidate,
+        needsReauth: alias.needsReauth,
+        ...(alias.postingIssue ? { postingIssue: alias.postingIssue } : {}),
+      };
   }
   return null;
 }
@@ -232,6 +263,7 @@ export const publishPlanCoverSchema = z.object({
 export type PublishPlanCover = z.infer<typeof publishPlanCoverSchema>;
 
 export const publishPlanAccountSchema = z.object({
+  postingIssue: youtubePostingIssueSchema.nullable().optional(),
   /**
    * `resolved` — the stamp is one of the brand's candidates and is connected.
    * `missing` — no account is chosen (or the brand has none connected).
@@ -292,6 +324,7 @@ export const publishPlanSchema = z.object({
   /** Only a cover the platform actually receives; null means the platform picks the frame. */
   cover: publishPlanCoverSchema.nullable(),
   options: z.object({
+    audio: organicAudioSelectionSchema.nullable().default(null),
     firstComment: z.string().nullable(),
     trial: z.object({ graduationStrategy: z.enum(['MANUAL', 'SS_PERFORMANCE']) }).nullable(),
     shareToFeed: z.boolean().nullable(),
@@ -301,8 +334,9 @@ export const publishPlanSchema = z.object({
     youtube: z
       .object({
         title: z.string(),
-        privacyStatus: z.literal('public'),
-        selfDeclaredMadeForKids: z.literal(false),
+        privacyStatus: youtubePrivacyStatusSchema,
+        selfDeclaredMadeForKids: z.boolean(),
+        containsSyntheticMedia: z.boolean().default(false),
       })
       .nullable(),
     tiktok: z
@@ -320,12 +354,14 @@ export const publishPlanSchema = z.object({
   /** Every way what goes out differs from what the user typed or attached. */
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
-  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial'])),
+  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'audio', 'youtube'])),
+  audioIssue: z.enum(['invalid_audio', 'audio_account_mismatch']).nullable().optional(),
 });
 export type PublishPlan = z.infer<typeof publishPlanSchema>;
 
 export const publishPlanIssueSchema = z.object({
   reason: z.enum([
+    'invalid_audio',
     'unsupported_format',
     'media_missing',
     'hyperframe_mp4_not_ready',
@@ -792,6 +828,7 @@ export function resolvePublishPlanAccount(
   const { candidate } = found;
   const described = {
     ...base,
+    ...(found.postingIssue ? { postingIssue: found.postingIssue } : {}),
     handle: candidate.handle,
     displayName: candidate.displayName,
     avatarUrl: candidate.avatarUrl,
@@ -800,7 +837,10 @@ export function resolvePublishPlanAccount(
     return {
       ...described,
       status: 'needs_reauth',
-      message: `${publishAccountLabel(candidate)} must be reconnected before it can post — reconnect ${name} in Settings${usable.length > 0 ? `, or ${choose}` : ''}`,
+      message:
+        found.postingIssue === 'upload_permission_missing'
+          ? `${publishAccountLabel(candidate)} has not granted YouTube upload access — reconnect Google in Settings and allow video uploads`
+          : `${publishAccountLabel(candidate)} must be reconnected before it can post — reconnect ${name} in Settings${usable.length > 0 ? `, or ${choose}` : ''}`,
     };
   }
   return { ...described, status: 'resolved', message: null };
@@ -942,8 +982,22 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── options and cover ──
-  const options: PublishOptions | undefined =
-    input.publishOptions ?? savedPublishOptions(draft.savedPublishOptions, platform);
+  const savedOptions = savedPublishOptions(draft.savedPublishOptions, platform);
+  const options: PublishOptions | undefined = input.publishOptions
+    ? {
+        ...input.publishOptions,
+        ...(input.publishOptions.audio === undefined && savedOptions?.audio
+          ? { audio: savedOptions.audio }
+          : {}),
+      }
+    : savedOptions;
+  const audioIssue = hasMalformedSavedAudio(draft.savedPublishOptions, platform)
+    ? ('invalid_audio' as const)
+    : options?.audio &&
+        input.account.boundAccountId &&
+        options.audio.accountId !== input.account.boundAccountId
+      ? ('audio_account_mismatch' as const)
+      : null;
   const unsupportedOptions = unsupportedPublishOptions(platform, format, options);
   const isReel = verb === 'reel';
   const chosen = isReel ? options?.thumbnail : undefined;
@@ -1013,9 +1067,13 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const youtube =
     platform === 'youtube'
       ? {
-          title: youtubeTitleFromCaption(text ?? ''),
-          privacyStatus: 'public' as const,
-          selfDeclaredMadeForKids: false as const,
+          title: options?.title ?? youtubeTitleFromCaption(text ?? ''),
+          privacyStatus: options?.privacyStatus ?? ('public' as const),
+          selfDeclaredMadeForKids: options?.selfDeclaredMadeForKids ?? false,
+          containsSyntheticMedia:
+            options?.containsSyntheticMedia === true ||
+            options?.aiGenerated === true ||
+            mediaGenerated,
         }
       : null;
   const tiktok =
@@ -1029,7 +1087,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   if (youtube) {
     notices.push({
       code: 'platform_defaults',
-      message: `Posts to YouTube as public, not made for kids${youtube.title ? `, titled "${youtube.title}"` : ''}`,
+      message: `Posts to YouTube as ${youtube.privacyStatus}, ${youtube.selfDeclaredMadeForKids ? 'made for kids' : 'not made for kids'}${youtube.containsSyntheticMedia ? ', with synthetic media disclosure' : ''}${youtube.title ? `, titled "${youtube.title}"` : ''}`,
       target: 'options',
     });
   }
@@ -1062,6 +1120,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     mediaPending,
     cover,
     options: {
+      audio: options?.audio ?? null,
       firstComment: unsupportedOptions.includes('firstComment')
         ? null
         : (options?.firstComment ?? null),
@@ -1079,6 +1138,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     },
     notices,
     unsupportedOptions,
+    audioIssue,
   };
 }
 
@@ -1103,6 +1163,15 @@ function unclampedCaptionLength(caption: PublishPlan['caption']): number {
 export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
   const blockers: PublishPlanIssue[] = [];
   const platform = label(plan.platform);
+  if (plan.audioIssue)
+    blockers.push({
+      reason: 'invalid_audio',
+      message:
+        plan.audioIssue === 'audio_account_mismatch'
+          ? 'The song was selected for another account — choose music for this account again'
+          : 'The saved music selection is invalid — remove it or choose the song again',
+      fix: 'options',
+    });
 
   if (!supportsFormat(plan.platform, plan.format)) {
     blockers.push({

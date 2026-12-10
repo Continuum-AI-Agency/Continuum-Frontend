@@ -1,8 +1,10 @@
 'use client';
 
 import type { DesignImportResponse } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useUiErrorMessage } from '@/i18n/errors';
 import { importDesignTemplate } from '@/lib/library/templateSources';
 
 type DesignImport = {
@@ -14,19 +16,30 @@ type DesignImport = {
   error?: string;
 };
 
-/** Uploads finish before conversion. Keep that second step visible and retry its saved asset. */
+type DesignImportJob = () => Promise<DesignImportResponse>;
+
+/**
+ * Uploads finish before conversion. Keep that second step visible and retry it: by default the
+ * saved asset's design import, or the `run` a caller started it with (a Figma paste is its own
+ * job — there is no uploaded asset to retry).
+ */
 export function useDesignTemplateImports(
   brandId: string,
   onImported: (result: DesignImportResponse) => Promise<void> | void,
 ) {
+  const uiErrorText = useUiErrorMessage();
+
   const [items, setItems] = useState<DesignImport[]>([]);
   const running = useRef(new Set<string>());
+  const jobs = useRef(new Map<string, DesignImportJob>());
   const current = useRef({ brandId, onImported });
   current.current = { brandId, onImported };
   const start = useCallback(
-    async (name: string, assetId: string) => {
+    async (name: string, assetId: string, run?: DesignImportJob) => {
       const key = `${brandId}:${assetId}`;
       if (running.current.has(key)) return;
+      const job = run ?? jobs.current.get(key) ?? (() => importDesignTemplate(brandId, assetId));
+      jobs.current.set(key, job);
       running.current.add(key);
       const update = (item: DesignImport) =>
         setItems((old) => [
@@ -35,7 +48,9 @@ export function useDesignTemplateImports(
         ]);
       update({ brandId, assetId, name, state: 'importing' });
       try {
-        const result = await importDesignTemplate(brandId, assetId);
+        const result = await job();
+        // Only a failure needs its job again; a paste's job holds the whole clipboard.
+        jobs.current.delete(key);
         update({ brandId, assetId, name, state: 'imported', result });
         if (current.current.brandId === brandId) await current.current.onImported(result);
       } catch (error) {
@@ -44,14 +59,13 @@ export function useDesignTemplateImports(
           assetId,
           name,
           state: 'error',
-          error:
-            error instanceof Error ? error.message : 'Could not make this template. Try again.',
+          error: uiErrorText(error),
         });
       } finally {
         running.current.delete(key);
       }
     },
-    [brandId],
+    [brandId, uiErrorText],
   );
   return { imports: items.filter((item) => item.brandId === brandId), start };
 }
@@ -67,6 +81,8 @@ export function DesignTemplateImports({
   sourceIds?: string[];
   onOpen?: (assetId: string) => void;
 }) {
+  const translateUi = useUiTranslations('forge');
+
   const visible = imports.filter(
     (item) => !item.result || !sourceIds.includes(item.result.assetId),
   );
@@ -87,17 +103,18 @@ export function DesignTemplateImports({
               {item.state === 'error'
                 ? item.error
                 : item.state === 'importing'
-                  ? 'Making your template…'
+                  ? translateUi('making_your_template_4610bddc')
                   : item.result?.parseState === 'failed'
-                    ? 'The template was created but could not be read. Open it to review the file.'
+                    ? translateUi('the_template_was_created_but_could__ada17d65')
                     : item.result?.parseState === 'pending'
-                      ? 'Reading template layers…'
-                      : 'Template imported. Open it to check required fonts.'}
+                      ? translateUi('reading_template_layers_e90bf666')
+                      : translateUi('template_imported_open_it_to_check__e5fbd6be')}
             </p>
           </div>
           {item.state === 'error' ? (
             <Button type="button" size="sm" onClick={() => void onRetry(item.name, item.assetId)}>
-              Retry {item.name}
+              {' '}
+              {translateUi('retry_942087cc')} {item.name}
             </Button>
           ) : null}
           {item.result && onOpen ? (
@@ -107,7 +124,8 @@ export function DesignTemplateImports({
               variant="outline"
               onClick={() => onOpen(item.result!.assetId)}
             >
-              Open template
+              {' '}
+              {translateUi('open_template_42b4387d')}{' '}
             </Button>
           ) : null}
         </div>

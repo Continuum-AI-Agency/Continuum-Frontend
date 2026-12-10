@@ -10,6 +10,7 @@ import type {
   OrganicDraftGroupMember,
   StreamEvent,
 } from '@/components/organic/primitives/types';
+import { clearDraftAudio } from '@/lib/organic/music';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import * as storeRegistry from '@/lib/storage/storeRegistry';
 
@@ -920,6 +921,8 @@ export const useCalendarStore = create<CalendarState>()(
               : sourceDraft.dateLabel,
             seedTrendId: undefined,
             targetAccountId: undefined,
+            publishOptions: clearDraftAudio(sourceDraft.publishOptions),
+            musicNeedsAttention: undefined,
             // A copy is one new row on the card's own platform; the group's other rows stay theirs.
             platforms: [
               sourceDraft.groupMembers?.find(

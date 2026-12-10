@@ -123,7 +123,8 @@ export const headlessConceptSchema = z
       )
       .min(3)
       .max(9),
-    /** The finished reel's length: the owner's 8–12 s, a story's 12–20 s, or a tour's 22–40 s. */
+    /** The finished reel's length: the owner's 8–12 s, a story's 12–20 s, a tour's 22–40 s, or a
+     *  lookbook's 8–40 s (its music sets it). */
     seconds: z.object({ min: z.number().positive(), max: z.number().positive() }).strict(),
     casting: z
       .object({
@@ -181,6 +182,7 @@ const REEL = { min: 8, max: 12 };
 const STANDING_INTERVIEWER = 'f8b217bd-aac8-48b7-956a-425ff47ad2cf';
 const STORY = { min: 12, max: 20 };
 const TOUR = { min: 22, max: 40 };
+const LOOKBOOK = { min: 8, max: 40 };
 const beat = (
   role: ReelShotRole,
   purpose: string,
@@ -481,10 +483,45 @@ export const HEADLESS_CONCEPTS: readonly HeadlessConcept[] = [
     headlineOnHook: false,
     sceneDefaults:
       'Four places in walking order: the front (the drone shot and her first two beats), two rooms, and the outdoor space. The brand’s own photos of each, when it has them: the front photo is the drone’s reference too.',
-    soundPolicy: 'Her voice on each spoken beat, in the quiet room she is in. The glides are silent.',
+    soundPolicy:
+      'Her voice on each spoken beat, in the quiet room she is in. The glides are silent.',
     guidance: [
       'Every number she says is one the brief gives (bedrooms, square feet, price): never invent a fact about the place.',
       'The glides show the room alone: no person, no sign, no lettering.',
+    ],
+    status: 'draft',
+    exemplar: null,
+  },
+  {
+    id: 'lookbook',
+    label: 'Lookbook',
+    summary:
+      'A silent fashion edit cut to the beat of a music bed: one character in one outfit arrives, the camera studies the cut and the cloth while he adjusts it, a drone and close inserts show the place or the car, and he ends on a held hero frame under the type.',
+    whenToUse:
+      'The look is the product: a garment, an outfit, an accessory, worn by one character in a place that sets its mood. Made when asked, from a reference edit whose pacing it copies.',
+    beats: [
+      beat('hook', 'he arrives: a walk-up or a tracking shot into the place', 'none'),
+      beat('proof', 'the garment in motion: a flick, a turn, a stride', 'none'),
+      beat('proof', 'the fit up close: a lapel, a cuff or a button he adjusts', 'none'),
+      beat('overhead', 'a silent drone over a place of the brief, nobody in it', 'none'),
+      beat('detail', 'a silent close glide over the car or the prop, nobody in it', 'none'),
+      beat('pov', 'a silent forward glide down a road or through a place, nobody in it', 'none'),
+      beat('cta', 'the held hero frame he ends on, under the type', 'none'),
+    ],
+    seconds: LOOKBOOK,
+    casting: {
+      people: 1,
+      persona: 'the one character the brief dresses: a model, a founder, an ambassador',
+    },
+    headlineOnHook: false,
+    sceneDefaults:
+      'The places the brief names (where he arrives, a road, the view from the air), every one empty but for him. The car or prop, when there is one, has no badge, plate or lettering.',
+    soundPolicy:
+      'No voice on any beat: the music bed carries the reel. The takes are silent and the montage cuts on its grid.',
+    guidance: [
+      'Every beat is silent: names, the offer and the call to action are the type layer, never a line.',
+      "The montage cuts on the bed's beat at the reference edit's tempo and average shot length.",
+      'No logo, badge, plate, sign or lettering anywhere in the set: a brand appears only in the type.',
     ],
     status: 'draft',
     exemplar: null,

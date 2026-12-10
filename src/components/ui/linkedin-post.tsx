@@ -1,6 +1,7 @@
 'use client';
 
 import { Repeat2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type React from 'react';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -338,6 +339,8 @@ const reactionIcons: Record<ReactionType, JSX.Element> = {
  * ```
  */
 export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
+  const tUi = useTranslations('common');
+
   const resolved: NonNullable<LinkedInPostProps['data']> = data ?? demoLinkedInPost;
   const {
     author,
@@ -396,7 +399,7 @@ export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[#0A66C2] hover:text-[#004182] transition-colors"
-                  aria-label="View on LinkedIn"
+                  aria-label={tUi('m_854c28679e')}
                 >
                   <LinkedInIcon className="h-5 w-5" />
                 </a>
@@ -426,7 +429,7 @@ export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
               onClick={handleExpand}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
-              ...more
+              {tUi('m_8af5eba18c')}
             </button>
           )}
         </div>
@@ -435,7 +438,11 @@ export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
       {/* Image section */}
       {image && (
         <div className="w-full">
-          <img src={image} alt="Post image" className="w-full object-cover max-h-[400px]" />
+          <img
+            src={image}
+            alt={tUi('m_60174630eb')}
+            className="w-full object-cover max-h-[400px]"
+          />
         </div>
       )}
 
@@ -459,8 +466,18 @@ export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
             {reactions && <span className="ml-1">{reactions}</span>}
           </div>
           <div className="flex items-center gap-3">
-            {comments && <span>{comments} comments</span>}
-            {reposts && <span>{reposts} reposts</span>}
+            {comments && (
+              <span>
+                {comments}
+                {tUi('m_bec1599a8a')}
+              </span>
+            )}
+            {reposts && (
+              <span>
+                {reposts}
+                {tUi('m_d7d3a71d05')}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -475,7 +492,7 @@ export function LinkedInPost({ data, appearance }: LinkedInPostProps) {
             className="inline-flex items-center gap-2 px-4 py-2 hover:bg-muted rounded-md transition-colors text-sm text-muted-foreground"
           >
             <Repeat2 className="h-5 w-5" />
-            <span>Repost</span>
+            <span>{tUi('m_98dd47501a')}</span>
           </a>
         </div>
       )}

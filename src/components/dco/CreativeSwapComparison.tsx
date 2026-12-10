@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+
 import { Badge } from '@/components/ui/badge';
 
 export function isVideoUrl(url: string): boolean {
@@ -18,15 +20,16 @@ export function CreativeSwapComparison({
   originalUrl: string;
   newUrl: string;
 }) {
+  const uiText = useTranslations('common');
   return (
     <div>
       <p className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        Creative Comparison
+        {uiText('m_c878426043')}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <div className="mb-1.5 flex items-center gap-2">
-            <Badge variant="outline">Original</Badge>
+            <Badge variant="outline">{uiText('original_88d759e')}</Badge>
           </div>
           <div className="overflow-hidden rounded-md border bg-[var(--gray-2)]">
             <div className="relative aspect-[16/9]">
@@ -41,7 +44,7 @@ export function CreativeSwapComparison({
               ) : (
                 <img
                   src={originalUrl}
-                  alt="Original creative"
+                  alt={uiText('m_db3001b35c')}
                   className="h-full w-full object-contain"
                   loading="lazy"
                 />
@@ -51,7 +54,7 @@ export function CreativeSwapComparison({
         </div>
         <div>
           <div className="mb-1.5 flex items-center gap-2">
-            <Badge variant="default">New</Badge>
+            <Badge variant="default">{uiText('new_18fdd54')}</Badge>
           </div>
           <div className="overflow-hidden rounded-md border bg-[var(--gray-2)]">
             <div className="relative aspect-[16/9]">
@@ -66,7 +69,7 @@ export function CreativeSwapComparison({
               ) : (
                 <img
                   src={newUrl}
-                  alt="New creative"
+                  alt={uiText('m_28014d268c')}
                   className="h-full w-full object-contain"
                   loading="lazy"
                 />

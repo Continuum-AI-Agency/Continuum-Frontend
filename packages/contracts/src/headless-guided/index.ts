@@ -173,6 +173,76 @@ export const headlessGuidanceSchema = z
       .describe(
         'Locks an editable motion overlay: the reel\'s CTA, type cards, burst words and display words are drawn as motion a later spoken change ("stagger the CTA") re-composes at no cost. Absent, the type is burned in.',
       ),
+    referenceUrl: z
+      .url()
+      .max(500)
+      .optional()
+      .describe(
+        'A reference reel (an Instagram reel or a video link): its tempo, its average shot length and a few of its frames guide the edit and the shots. Its footage, people, audio and text are never used.',
+      ),
+    music: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe(
+        "What a montage reel's music bed sounds like: genre, instruments, energy. Its tempo is the reference's when one is given.",
+      ),
+    cta: z
+      .string()
+      .trim()
+      .min(1)
+      .max(24)
+      .optional()
+      .describe(
+        'The closing call to action in the brief\'s own words, at most 24 characters (e.g. "Shop the jacket"). Absent, it comes from the brand\'s winning copy.',
+      ),
+    withoutCta: z
+      .boolean()
+      .optional()
+      .describe('true: the reel ends with no call to action (it wins over cta).'),
+    storyboard: z
+      .array(
+        z
+          .object({
+            place: z
+              .string()
+              .trim()
+              .min(1)
+              .max(200)
+              .describe(
+                'Where, written to be seen: the light, the time of day, the weather, the scale ("a salt flat at blue hour under a vast sky").',
+              ),
+            action: z.string().trim().min(1).max(200).describe('What the shot shows happening.'),
+            camera: z
+              .string()
+              .trim()
+              .max(120)
+              .optional()
+              .describe('The framing and move ("drone push over the ridge", "waist-up orbit").'),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(24)
+      .optional()
+      .describe(
+        "Your own shot list for a montage concept (lookbook): one shot per entry, in order, at most 8 distinct places. Absent, the director writes it (a reference reel's keyframes, shot for shot, when there is one); with a reference reel, the reel keeps only its tempo.",
+      ),
+    reviewStoryboard: z
+      .boolean()
+      .optional()
+      .describe(
+        'true: stop at the storyboard. Each reel is directed and only its opening stills are made (512px for a lookbook), returned as a contact sheet and a shot list with a storyboardId; no video. Reels only.',
+      ),
+    storyboardId: z
+      .string()
+      .regex(/^[a-f0-9]{16}$/)
+      .optional()
+      .describe(
+        'Make a reviewed storyboard exactly as it was shown, on its own stills: every other field is ignored. Change it instead by calling again with reviewStoryboard and an edited storyboard.',
+      ),
     direction: z
       .string()
       .trim()
