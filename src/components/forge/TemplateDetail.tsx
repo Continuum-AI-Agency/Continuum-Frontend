@@ -56,7 +56,7 @@ import { fullSrc, OutputFile } from '@/components/forge/renderOutputMedia';
 import { SourceRebindPanel } from '@/components/forge/SourceRebindPanel';
 import { TemplateActivity, templateEventsKey } from '@/components/forge/TemplateActivity';
 import { TemplateAuthoringEditor } from '@/components/forge/TemplateAuthoringEditor';
-import { TemplateHistoryPanel } from '@/components/forge/TemplateHistoryPanel';
+import { forgeHistoryGraph, TemplateHistoryPanel } from '@/components/forge/TemplateHistoryPanel';
 import { TemplateLayerEditor } from '@/components/forge/TemplateLayerEditor';
 import { TemplateMappingReviewPanel } from '@/components/forge/TemplateMappingReview';
 import { TemplateRenders } from '@/components/forge/TemplateRenders';
@@ -139,7 +139,8 @@ import {
 import { templateCheckPresentation } from './templateCheckPresentation';
 import { useForgePresentationText } from './useForgePresentationText';
 
-/** forge-store's history tab (template-forge phase E), off until the brand's versioning moves there. */
+/** forge-store's history tab (template-forge phase E): the build's kill switch. With it on, the tab
+ * still shows only for a brand whose versioning the Backend serves from forge-store. */
 const FORGE_HISTORY = process.env.NEXT_PUBLIC_FORGE_HISTORY === '1';
 
 // One template, opened, read like a deployment: its picture beside the facts, then the checks it
@@ -315,6 +316,9 @@ export function TemplateDetail({
     queryFn: () => fetchTemplateRevisionVariants(brandId, assetId),
     staleTime: FORGE_STALE_MS.active,
   });
+  // Kept once shown, so a failed refetch does not pull the tab from under the reader.
+  const forgeHistory =
+    useQuery({ ...forgeHistoryGraph(brandId, assetId), enabled: FORGE_HISTORY }).data !== undefined;
   const selectedRevisionVariant = revisionCatalog?.find((variant) =>
     variant.revisions.some((revision) => revision.sourceAssetId === assetId),
   );
@@ -1881,7 +1885,7 @@ export function TemplateDetail({
               {translateUi('variants_63d2643b')}{' '}
               {revisionCatalog?.length ? `(${revisionCatalog.length})` : ''}
             </TabsTrigger>
-            {FORGE_HISTORY ? (
+            {forgeHistory ? (
               <TabsTrigger value="history" className="flex-none px-0 text-xs">
                 {translateUi('history_0e769600')}
               </TabsTrigger>
@@ -2101,6 +2105,8 @@ export function TemplateDetail({
               />
             )}
           </TabsContent>
+          {/* The content follows the build flag alone: a variant opened from History lands here
+              before its own graph answers, and the panel shows its loading or error itself. */}
           {FORGE_HISTORY ? (
             <TabsContent value="history" className="p-[var(--card-pad)]">
               <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
