@@ -256,6 +256,25 @@ describe('calendar draft persistence utils', () => {
     expect(mapPersistedRowToCalendarEntry(row, days)?.draft.mediaStage).toBe('storyboard_ready');
   });
 
+  it('shows attached media even when the stamped stage predates it', () => {
+    const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
+    const row: PersistedOrganicDraftRow = {
+      id: 'stale-stamp',
+      status: 'draft',
+      scheduled_date: '2026-04-21',
+      platform_account_id: 'acct-1',
+      media_stage: 'text_only',
+      slot_data: { dayId: '2026-04-21' },
+      content_json: {
+        schedule: { dayId: '2026-04-21' },
+        publishingAssets: [{ storagePath: 'brand/asset/image.jpeg' }],
+      },
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.mediaStage).toBe('realized');
+    const rendering = { ...row, id: 'regenerating', media_stage: 'realizing' };
+    expect(mapPersistedRowToCalendarEntry(rendering, days)?.draft.mediaStage).toBe('realizing');
+  });
+
   it('derives a media_stage fallback from content_json when the column is null (legacy rows)', () => {
     const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
     const realizedRow: PersistedOrganicDraftRow = {

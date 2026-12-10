@@ -1,10 +1,8 @@
 import {
   applyPlannerFutureFloor,
-  deriveOrganicMediaStage,
   draftFormatCandidates,
   formatPlannerTimeOfDay,
   type OrganicMediaStage,
-  organicMediaStageSchema,
   organicUgcSpecSchema,
   PLANNER_DEFAULT_TIME_OF_DAY,
   PUBLISH_PLATFORM_ORDER,
@@ -16,6 +14,7 @@ import {
   plannerInstantFromDayTime,
   plannerTimeOfDayInZone,
   publishOptionsByPlatformSchema,
+  resolveOrganicMediaStage,
   resolvePlannerTimeZone,
   toPlannerTimeLabel,
 } from '@continuum/contracts';
@@ -641,10 +640,10 @@ function resolveMediaStage(
   columnValue: string | null | undefined,
   placement: Record<string, unknown>,
 ): OrganicMediaStage {
-  const parsed = organicMediaStageSchema.safeParse(columnValue);
-  if (parsed.success) return parsed.data;
-  // Legacy rows predate the column: derive from the durable placement signals.
-  return deriveOrganicMediaStage(placement as Parameters<typeof deriveOrganicMediaStage>[0]);
+  return resolveOrganicMediaStage(
+    columnValue,
+    placement as Parameters<typeof resolveOrganicMediaStage>[1],
+  );
 }
 
 // The contracts platform order, so a card's badges do not reshuffle between refetches
