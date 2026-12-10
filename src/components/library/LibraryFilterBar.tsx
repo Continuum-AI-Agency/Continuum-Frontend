@@ -30,7 +30,9 @@ import {
   KIND_FILTERS,
   type KindFilterValue,
   LIBRARY_RESOLUTION_PRESETS,
+  type LibraryMessageKey,
   type LibraryTagOption,
+  libraryLabel,
   libraryRatingField,
   SOURCE_FILTERS,
   type SourceFilterValue,
@@ -142,6 +144,15 @@ export function LibraryFilterBar({
   className,
 }: Props) {
   const translateUi = useUiTranslations('library');
+  const translateLabel = (key: LibraryMessageKey) => translateUi(key);
+  const sourceOptions = SOURCE_FILTERS.map((option) => ({
+    ...option,
+    label: libraryLabel(option.label, translateLabel),
+  }));
+  const kindOptions = KIND_FILTERS.map((option) => ({
+    ...option,
+    label: libraryLabel(option.label, translateLabel),
+  }));
 
   const reduceMotion = useReducedMotion();
   useFieldFilterLiveRefresh(customFields?.[0]?.brandId ?? null, (fieldFilters ?? []).length > 0);
@@ -266,14 +277,14 @@ export function LibraryFilterBar({
         variant === 'page' ? (
           <FacetSelect
             label={translateUi('created_with_94531fc6')}
-            options={SOURCE_FILTERS}
+            options={sourceOptions}
             active={source}
             onSelect={onSourceChange}
           />
         ) : (
           <ChipRow
             label={translateUi('source_0e570ca6')}
-            options={SOURCE_FILTERS}
+            options={sourceOptions}
             active={source}
             onSelect={onSourceChange}
             layoutId={`${layoutId}-source`}
@@ -284,7 +295,7 @@ export function LibraryFilterBar({
       ) : null}
       <ChipRow
         label={translateUi('format_2f343666')}
-        options={KIND_FILTERS}
+        options={kindOptions}
         active={kind}
         onSelect={onKindChange}
         layoutId={`${layoutId}-kind`}
@@ -412,6 +423,10 @@ function AdvancedFilterPopover({
   const normalized = query.trim().toLocaleLowerCase(locale);
   const matches = (label: string) =>
     !normalized || label.toLocaleLowerCase(locale).includes(normalized);
+  const creationMethods = CREATION_METHOD_GROUPS.map((option) => ({
+    ...option,
+    label: libraryLabel(option.label, (key) => translateUi(key)),
+  }));
   // Each base status under the brand's own label, then its custom states (indented).
   const reviewOptions = reviewFilterOptions(
     useReviewStateLabels(brandId),
@@ -510,16 +525,18 @@ function AdvancedFilterPopover({
             </FilterSection>
           ) : null}
 
-          {CREATION_METHOD_GROUPS.some((option) => matches(option.label)) ? (
+          {creationMethods.some((option) => matches(option.label)) ? (
             <FilterSection label={translateUi('created_with_94531fc6')}>
-              {CREATION_METHOD_GROUPS.filter((option) => matches(option.label)).map((option) => (
-                <FilterChoice
-                  key={option.value}
-                  label={option.label}
-                  selected={createdWith.includes(option.value)}
-                  onClick={() => onCreatedWithChange(toggleValue(createdWith, option.value))}
-                />
-              ))}
+              {creationMethods
+                .filter((option) => matches(option.label))
+                .map((option) => (
+                  <FilterChoice
+                    key={option.value}
+                    label={option.label}
+                    selected={createdWith.includes(option.value)}
+                    onClick={() => onCreatedWithChange(toggleValue(createdWith, option.value))}
+                  />
+                ))}
             </FilterSection>
           ) : null}
 

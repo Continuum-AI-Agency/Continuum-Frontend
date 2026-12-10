@@ -349,6 +349,11 @@ function PromotionalToggle({
           onCheckedChange={onChange}
         />
       </div>
+      {detected ? (
+        <p role="note" className="text-xs text-amber-600 dark:text-amber-400">
+          {uiText('promotionalCaptionWarning')}
+        </p>
+      ) : null}
       {choice !== undefined ? (
         <button
           type="button"

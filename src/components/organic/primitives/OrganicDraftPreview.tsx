@@ -111,6 +111,7 @@ import { PlatformIcon, PlatformSelector } from './PlatformSelector';
 import { PostCommandMenu } from './PostCommandMenu';
 import { PostMetaChips } from './PostMetaChips';
 import { type DropZoneFallbackAction, PreviewMediaDropZone } from './PreviewMediaDropZone';
+import { PublishFailureNotice } from './PublishFailureNotice';
 import { SocialPostFrame } from './SocialPostFrame';
 import {
   frameDayLabel,
@@ -2045,6 +2046,14 @@ export function OrganicDraftPreview({
         >
           <div className="flex flex-col gap-2">
             <LifecyclePill status={draft.status} />
+            {draft.publishError && draft.status !== 'published' ? (
+              <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2">
+                <PublishFailureNotice
+                  reason={draft.publishError}
+                  platform={publishPlatform ?? undefined}
+                />
+              </div>
+            ) : null}
             <p className="text-xs text-muted-foreground">
               {draftStatusPresentation(draft.status, uiText).label} ·{' '}
               {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}

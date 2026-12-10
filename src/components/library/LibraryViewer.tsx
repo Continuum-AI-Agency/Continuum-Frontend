@@ -89,12 +89,14 @@ import { librarySearchPath, withReviewStates } from '@/lib/library/libraryHref';
 import { fetchTemplateSources } from '@/lib/library/templateSources';
 import {
   buildLibraryBrowseParams,
-  KIND_FILTERS,
   type KindFilterValue,
   kindToMediaType,
   LIBRARY_SORT_OPTIONS,
   LIBRARY_THEN_BY_KEYS,
+  type LibraryMessageKey,
   type LibraryTagOption,
+  libraryBrowseTitle,
+  libraryLabel,
   librarySortLabel,
   mediaTypeToKind,
   type SourceFilterValue,
@@ -397,29 +399,25 @@ export function LibraryViewer({
   const activeCollection = selectedCollectionId
     ? initialCollections.find((c) => c.id === selectedCollectionId)
     : null;
-  const destinationTitle: Record<string, string> = {
-    home: 'Home',
-    canvas: 'Canvas',
-    elements: 'Elements',
-    sources: 'Source files',
-    templates: 'Templates',
-    review: 'Needs review',
-    everything: 'Everything',
-    images: 'Images',
-    videos: 'Videos',
-  };
-  const browseTitle =
-    destinationTitle[initialBrowseQuery.destination ?? ''] ??
-    (optimisticMediaType === 'carousel'
-      ? 'Carousels'
-      : KIND_FILTERS.find((option) => option.value === optimisticKind)?.label);
+  const browseTitle = libraryBrowseTitle(
+    {
+      destination: initialBrowseQuery.destination,
+      mediaType: optimisticMediaType,
+      kind: optimisticKind,
+    },
+    translateUi,
+  );
 
   // A List column header can order by any key in either direction; the select still names it.
+  const translateLabel = (key: LibraryMessageKey) => translateUi(key);
   const sortOptions = LIBRARY_SORT_OPTIONS.filter(
     (option) => option.value !== 'manual' || selectedCollectionId,
-  );
+  ).map((option) => ({ ...option, label: libraryLabel(option.label, translateLabel) }));
   if (!sortOptions.some((option) => option.value === optimisticSort)) {
-    sortOptions.push({ value: optimisticSort, label: librarySortLabel(optimisticSort) });
+    sortOptions.push({
+      value: optimisticSort,
+      label: librarySortLabel(optimisticSort, translateLabel),
+    });
   }
 
   const showTemplates = initialBrowseQuery.templateOnly;
@@ -1589,8 +1587,10 @@ function ThenBySortControl({
 }) {
   const translateUi = useUiTranslations('library');
 
-  const labelOf = (key: string) =>
-    LIBRARY_THEN_BY_KEYS.find((option) => option.value === key)?.label ?? key;
+  const labelOf = (key: string) => {
+    const label = LIBRARY_THEN_BY_KEYS.find((option) => option.value === key)?.label;
+    return label ? libraryLabel(label, (messageKey) => translateUi(messageKey)) : key;
+  };
   const unused = LIBRARY_THEN_BY_KEYS.filter(
     (option) => !value.some((spec) => spec.key === option.value),
   );
@@ -1663,7 +1663,7 @@ function ThenBySortControl({
             <SelectContent>
               {unused.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+                  {labelOf(option.value)}
                 </SelectItem>
               ))}
             </SelectContent>

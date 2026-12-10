@@ -126,15 +126,112 @@ export const LIBRARY_THEN_BY_KEYS: FilterOption<LibrarySortKey>[] = [
   { value: 'comments', label: 'Comments' },
 ];
 
+export type LibraryMessageKey = keyof typeof import('../../../messages/library/en.json');
+
+// The library catalog key for each English label in the option lists above. The lists keep
+// their English (tests, search matching, badges); a surface shows libraryLabel(label, t).
+const LIBRARY_LABEL_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
+  'Recently added': 'recently_added_96ec5d33',
+  'Oldest first': 'oldest_first_6e2ebdab',
+  'Recently updated': 'recently_updated_474b2a86',
+  'Name A–Z': 'name_a_z_7ed96629',
+  'Name Z–A': 'name_z_a_a5b2d1d7',
+  'Largest first': 'largest_first_251452cb',
+  'Smallest first': 'smallest_first_4b15d87c',
+  'Longest first': 'longest_first_3120900a',
+  'Shortest first': 'shortest_first_3db1a0ff',
+  'Highest resolution': 'highest_resolution_ef1e8d63',
+  'Highest frame rate': 'highest_frame_rate_b80a821e',
+  'Highest bit rate': 'highest_bit_rate_b80aa9e7',
+  'Most used': 'most_used_d3365a6d',
+  'Best performing': 'best_performing_534a5900',
+  'Manual collection order': 'manual_collection_order_6ed5cffc',
+  'Date added': 'date_added_3321b9f6',
+  'Date updated': 'date_updated_759c2f4e',
+  Name: 'name_dcd1d522',
+  'File size': 'file_size_ff044294',
+  Duration: 'duration_4fc52a3c',
+  Resolution: 'resolution_d4055faf',
+  'Frame rate': 'frame_rate_68e19e4c',
+  'Bit rate': 'bit_rate_0087fbde',
+  Pages: 'pages_9046da16',
+  Format: 'format_2f343666',
+  'Review status': 'review_status_a410d701',
+  Comments: 'comments_355f79f2',
+  All: 'all_a52ace42',
+  Images: 'images_be7e2f20',
+  Videos: 'videos_c9a96394',
+  'Project files': 'project_files_2a3d9a24',
+  Audio: 'audio_bc1b8890',
+  Uploads: 'sourceUpload',
+  Upload: 'sourceUpload',
+  'AI Creations': 'ai_creations_257d4e8b',
+  'AI generated': 'ai_generated_5ed40148',
+  Canvas: 'canvas_3824a9f4',
+  Inspiration: 'sourceInspiration',
+  'Ad Creatives': 'sourceMetaAd',
+  'Ad import': 'ad_import_28d8cc15',
+  HyperFrames: 'sourceHyperframe',
+  HyperFrame: 'hyperframe_955b29d6',
+  'Chat Uploads': 'sourceChatUpload',
+  'Chat upload': 'chat_upload_50a098f7',
+  Clips: 'clips_4b782ddc',
+  Clip: 'clip_82337888',
+  Reels: 'sourceReel',
+  Reel: 'reel_9cb145e8',
+  Imported: 'sourceBackfill',
+  Figma: 'figma_ce460410',
+  'Forge renders': 'sourceForge',
+  Forge: 'forge_8899ecd1',
+  'Goal artifacts': 'sourceGoalArtifact',
+};
+
+/** An option label in the viewer's language; a label with no catalog key stays as it is. */
+export function libraryLabel(label: string, translate: (key: LibraryMessageKey) => string): string {
+  const key = LIBRARY_LABEL_KEYS[label];
+  return key ? translate(key) : label;
+}
+
+const DESTINATION_TITLE_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
+  home: 'home_3a786953',
+  canvas: 'canvas_3824a9f4',
+  elements: 'elements_e1ff7a90',
+  sources: 'source_files_fa125556',
+  templates: 'templates_56b564b7',
+  review: 'needs_review_07297fa9',
+  everything: 'everything_75304cf7',
+  images: 'images_be7e2f20',
+  videos: 'videos_c9a96394',
+};
+
+/** The Library page heading for a destination, the carousel view or a kind filter, translated. */
+export function libraryBrowseTitle(
+  view: {
+    destination?: LibraryBrowseQuery['destination'];
+    mediaType?: LibraryMediaType | null;
+    kind?: KindFilterValue | null;
+  },
+  translate: (key: LibraryMessageKey) => string,
+): string | undefined {
+  const destinationKey = DESTINATION_TITLE_KEYS[view.destination ?? ''];
+  if (destinationKey) return translate(destinationKey);
+  if (view.mediaType === 'carousel') return translate('carousels_0cfcbfc1');
+  const kindLabel = KIND_FILTERS.find((option) => option.value === view.kind)?.label;
+  return kindLabel ? libraryLabel(kindLabel, translate) : undefined;
+}
+
 /** A sort's label, including the ones only a List column header sets (`frame_rate_asc`). */
-export function librarySortLabel(sort: LibrarySort): string {
+export function librarySortLabel(
+  sort: LibrarySort,
+  translate?: (key: LibraryMessageKey) => string,
+): string {
+  const shown = (label: string) => (translate ? libraryLabel(label, translate) : label);
   const named = LIBRARY_SORT_OPTIONS.find((option) => option.value === sort);
-  if (named) return named.label;
+  if (named) return shown(named.label);
   const key = sort.slice(0, sort.lastIndexOf('_'));
   const words = key.replaceAll('_', ' ');
-  const label =
-    LIBRARY_THEN_BY_KEYS.find((option) => option.value === key)?.label ??
-    words.charAt(0).toUpperCase() + words.slice(1);
+  const thenBy = LIBRARY_THEN_BY_KEYS.find((option) => option.value === key)?.label;
+  const label = thenBy ? shown(thenBy) : words.charAt(0).toUpperCase() + words.slice(1);
   return `${label} ${sort.endsWith('_asc') ? '↑' : '↓'}`;
 }
 

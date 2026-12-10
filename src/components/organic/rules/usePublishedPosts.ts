@@ -13,16 +13,19 @@
 //   broken. More than 25 therefore has to come from more requests, not a bigger
 //   one — a client who posts often would otherwise be unable to point a rule at
 //   anything older than a couple of weeks.
-// - The windows come from the metrics gallery's own helper, which tiles history
-//   without overlapping or skipping a day. Reusing it means the picker and the
-//   gallery cannot disagree about what "the last 90 days" means.
-// - Ids are de-duplicated on the way out. The windows do not overlap today, and
-//   a boundary change that made them overlap must not double a tile.
-// - An empty window advances by itself. The first window is only the last seven
+// - The pages come from the metrics gallery's own cursor (firstPostPage /
+//   nextPostPage), so the picker and the gallery read the same history: a full
+//   page stays in its window ending on its oldest post's day, and past the 90-day
+//   boundaries the read is open-ended until a page comes back short. Reading one
+//   page per window instead dropped everything past a window's newest 25 posts and
+//   everything older than 90 days.
+// - Ids are de-duplicated on the way out: a full page's next read starts on its
+//   oldest post's day, so that day's posts come back twice.
+// - An empty page advances by itself. The first window is only the last seven
 //   days, so an account that posted nine days ago opens to an empty grid and a
 //   button — "show me my posts" must not require clicking past windows that hold
-//   nothing. Bounded by the window count, so an account with no posts at all
-//   makes a handful of requests and stops.
+//   nothing. An account with no posts at all reads each window and the history
+//   once, then stops.
 // - The account id must be the METRICS `integrationAccountId`, which is what the
 //   analytics route resolves posts by. The publisher's own account id is a
 //   different identifier for the same account: passing it is accepted, returns
@@ -38,16 +41,21 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React from 'react';
-import { postWindowRange } from '@/components/organic/organic-metrics-utils';
+import {
+  firstPostPage,
+  nextPostPage,
+  POST_PAGE_LIMIT,
+  type PostPageCursor,
+  postPageRange,
+} from '@/components/organic/organic-metrics-utils';
 import { fetchOrganicAnalytics } from '@/lib/api/organicAnalytics.client';
 import type { OrganicPost } from '@/lib/schemas/organicMetrics';
 
-const POSTS_PER_WINDOW = 25;
 const STALE_TIME = 15 * 60_000;
 
-interface PostWindow {
+interface PostPage {
   posts: OrganicPost[];
-  offset: number;
+  cursor: PostPageCursor;
 }
 
 export interface PublishedPosts {
@@ -82,37 +90,38 @@ export function usePublishedPosts(input: {
 
   const [force, setForce] = React.useState(0);
 
-  const query = useInfiniteQuery<PostWindow>({
+  const query = useInfiniteQuery<PostPage>({
     queryKey: ['comment-rules', 'published-posts', brandId ?? 'none', accountId ?? 'none', force],
     enabled: enabled && brandId !== null && accountId !== null,
     staleTime: STALE_TIME,
     retry: 1,
-    initialPageParam: 0,
+    initialPageParam: firstPostPage(),
     queryFn: async ({ pageParam }) => {
-      const offset = pageParam as number;
-      const range = postWindowRange(offset);
-      if (range === null) return { posts: [], offset };
+      const cursor = pageParam as PostPageCursor;
       const result = await fetchOrganicAnalytics({
         brandId: brandId as string,
         integrationAccountId: accountId as string,
         platform: 'instagram',
-        range: { preset: 'custom', custom: range },
+        range: { preset: 'custom', custom: postPageRange(cursor) },
         scope: 'posts',
-        postsLimit: POSTS_PER_WINDOW,
+        postsLimit: POST_PAGE_LIMIT,
         forceRefresh: force > 0,
       });
-      return { posts: result?.posts ?? [], offset };
+      return { posts: result?.posts ?? [], cursor };
     },
-    getNextPageParam: (last) =>
-      postWindowRange(last.offset + 1) === null ? undefined : last.offset + 1,
+    getNextPageParam: (last) => nextPostPage(last.cursor, last.posts) ?? undefined,
   });
 
   const posts = dedupeById((query.data?.pages ?? []).flatMap((page) => page.posts));
 
   const { isFetching, hasNextPage, fetchNextPage } = query;
+  // The page count is a dependency because a page that answers before the fetching
+  // state renders leaves every other dependency unchanged, and the walk would stall.
+  const pageCount = query.data?.pages.length ?? 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pageCount re-runs the walk after a page that landed without a visible fetching state
   React.useEffect(() => {
     if (posts.length === 0 && hasNextPage && !isFetching) void fetchNextPage();
-  }, [posts.length, hasNextPage, isFetching, fetchNextPage]);
+  }, [pageCount, posts.length, hasNextPage, isFetching, fetchNextPage]);
 
   return {
     posts,

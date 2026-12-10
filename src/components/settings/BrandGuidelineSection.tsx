@@ -1,6 +1,4 @@
-import { useLocale } from 'next-intl';
-
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { RegenerateGuidelineButton } from './RegenerateGuidelineButton';
 
@@ -24,9 +22,7 @@ type GuidelineRow = {
 };
 
 export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionProps) {
-  const uiLocale = useLocale();
-
-  const tUi = await getTranslations('settings');
+  const [uiLocale, tUi] = await Promise.all([getLocale(), getTranslations('settings')]);
 
   const supabase = await createSupabaseServerClient();
 

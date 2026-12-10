@@ -199,10 +199,14 @@ export function resetDraftFetches(): void {
   draftFetches.clear();
 }
 
-export function fetchDraftById(draftId: string): Promise<FetchedDraft | null> {
+/** `timeZone` is the brand's (the planner's): agent rows store no zone of their own. */
+export function fetchDraftById(
+  draftId: string,
+  timeZone?: string | null,
+): Promise<FetchedDraft | null> {
   const pending = draftFetches.get(draftId);
   if (pending) return pending;
-  const fetching = loadDraftById(draftId).then((result) => {
+  const fetching = loadDraftById(draftId, timeZone).then((result) => {
     if (!result) draftFetches.delete(draftId);
     return result;
   });
@@ -210,20 +214,23 @@ export function fetchDraftById(draftId: string): Promise<FetchedDraft | null> {
   return fetching;
 }
 
-async function loadDraftById(draftId: string): Promise<FetchedDraft | null> {
+async function loadDraftById(
+  draftId: string,
+  timeZone?: string | null,
+): Promise<FetchedDraft | null> {
   try {
     // The route returns the whole row; brand_id is what signing its media needs.
     const row = await request<PersistedOrganicDraftRow & { brand_id?: string | null }>({
       path: `/api/organic/calendar/drafts/${encodeURIComponent(draftId)}`,
     });
     const day: OrganicCalendarDay = {
-      id: resolvePersistedRowDayId(row),
+      id: resolvePersistedRowDayId(row, timeZone),
       label: '',
       dateLabel: '',
       suggestedTimes: [],
       slots: [],
     };
-    const draft = mapPersistedRowToCalendarEntry(row, [day])?.draft;
+    const draft = mapPersistedRowToCalendarEntry(row, [day], timeZone)?.draft;
     return draft ? { draft, brandId: row.brand_id ?? null } : null;
   } catch {
     return null;
@@ -258,6 +265,7 @@ export function useDraftChatMedia(
     selectDraftById(state.days, state.backlogDrafts, draftId),
   );
   const storeBrandId = useCalendarStore((state) => state.accountContext?.brandId ?? null);
+  const brandTimeZone = useCalendarStore((state) => state.accountContext?.timeZone ?? null);
   const [fetched, setFetched] = useState<{
     id: string;
     draft: OrganicCalendarDraft;
@@ -279,7 +287,7 @@ export function useDraftChatMedia(
     if (!draftId || storeDraft || fetchedDraft) return;
     let cancelled = false;
     const load = () => {
-      void fetchDraftById(draftId).then((result) => {
+      void fetchDraftById(draftId, brandTimeZone).then((result) => {
         if (cancelled) return;
         if (result) setFetched({ id: draftId, ...result });
         else setMissingId(draftId);
@@ -291,7 +299,7 @@ export function useDraftChatMedia(
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [draftId, storeDraft, fetchedDraft, recoverRound]);
+  }, [draftId, storeDraft, fetchedDraft, recoverRound, brandTimeZone]);
 
   // A fetched row was never re-signed; a store draft was, at calendar load. Either way a
   // failed tile means the signature lapsed, so recovery re-signs.

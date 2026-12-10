@@ -169,6 +169,38 @@ async function unwrap<T>(response: Response, what: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/**
+ * forge-store's history API for a template (Backend `/templates/:assetId/vcs/*`): the graph,
+ * compare, proposals and a fork's upstream. 404 `template_forge_versioning_off` when the brand's
+ * versioning is not on the forge yet.
+ */
+export async function readForgeHistory<T>(
+  brandId: string,
+  assetId: string,
+  action: string,
+  query: Record<string, string> = {},
+): Promise<T> {
+  const params = new URLSearchParams({ brandId, ...query });
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/vcs/${action}?${params.toString()}`,
+  );
+  return unwrap<{ data?: T } & T>(response, 'Template history').then((body) => (body.data ?? body) as T);
+}
+
+export async function writeForgeHistory<T>(
+  brandId: string,
+  assetId: string,
+  method: 'POST' | 'PUT',
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/vcs/${action}`,
+    { method, body: JSON.stringify({ brandId, ...body }) },
+  );
+  return unwrap<{ data?: T } & T>(response, 'Template history').then((answer) => (answer.data ?? answer) as T);
+}
+
 /** The brand's templates a page at a time, newest first, until the list runs out. */
 export async function* streamTemplateSources(
   brandId: string,

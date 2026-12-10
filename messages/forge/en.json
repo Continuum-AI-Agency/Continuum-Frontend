@@ -2552,5 +2552,20 @@
   "draft_saved_revision_revision_8ad702f": "Draft saved · revision {revision}",
   "the_edit_could_not_be_applied_53973ec": "The edit could not be applied.",
   "the_changes_could_not_be_saved_they_remain_in_410a32f": "The changes could not be saved. They remain in this workspace.",
-  "history_could_not_be_restored_dcc791e": "History could not be restored."
+  "history_could_not_be_restored_dcc791e": "History could not be restored.",
+  "pick_two_versions_to_compare_90351448": "Pick two versions to compare.",
+  "no_changes_between_these_versions_0238efad": "No changes between these versions.",
+  "files_changed_b42c8ffb": "Files changed",
+  "proposals_834cfc1e": "Proposals",
+  "no_open_proposals_539a08fd": "No open proposals.",
+  "merge_8851aaa7": "Merge",
+  "the_template_you_forked_from_has_a_4aea593f": "The template you forked from has a new version.",
+  "take_the_update_aeb54cb1": "Take the update",
+  "not_now_a0e63d7c": "Not now",
+  "merge_283128ac": "merge",
+  "version_history_for_this_template_i_36d456a3": "Version history for this template is not on the forge yet.",
+  "this_proposal_conflicts_pick_a_side_830e825e": "This proposal conflicts. Pick a side for each part, then merge.",
+  "keep_current_1c215e3e": "Keep current",
+  "use_the_proposal_s_d4ba14fc": "Use the proposal's",
+  "merge_with_these_choices_3db76e03": "Merge with these choices"
 }

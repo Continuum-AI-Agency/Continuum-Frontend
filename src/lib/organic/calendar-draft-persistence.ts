@@ -1,10 +1,8 @@
 import {
   applyPlannerFutureFloor,
-  deriveOrganicMediaStage,
   draftFormatCandidates,
   formatPlannerTimeOfDay,
   type OrganicMediaStage,
-  organicMediaStageSchema,
   organicUgcSpecSchema,
   PLANNER_DEFAULT_TIME_OF_DAY,
   PUBLISH_PLATFORM_ORDER,
@@ -16,6 +14,7 @@ import {
   plannerInstantFromDayTime,
   plannerTimeOfDayInZone,
   publishOptionsByPlatformSchema,
+  resolveOrganicMediaStage,
   resolvePlannerTimeZone,
   toPlannerTimeLabel,
 } from '@continuum/contracts';
@@ -385,8 +384,15 @@ function mapSlotDataDraftId(slotData: Record<string, unknown>, rowId: string): s
  * shape (manual slot_data, generated content_json, raw scheduled_date). Rows with
  * no resolvable date (a null scheduled_date from an agent/bulk write) collapse to
  * the UNSCHEDULED sentinel so they surface in the list instead of vanishing.
+ *
+ * `timeZone` is the planner's (brand) zone: agent/MCP rows carry no zone of their
+ * own, and reading them in the browser's put a 6 PM Mexico City post on the next
+ * day for anyone not sitting in that zone.
  */
-export function resolvePersistedRowDayId(row: PersistedOrganicDraftRow): string {
+export function resolvePersistedRowDayId(
+  row: PersistedOrganicDraftRow,
+  timeZone?: string | null,
+): string {
   const slotData = asRecord(row.slot_data);
   const scheduleData = asRecord(slotData.schedule);
   const placementSchedule = asRecord(asRecord(row.content_json).schedule);
@@ -394,8 +400,13 @@ export function resolvePersistedRowDayId(row: PersistedOrganicDraftRow): string 
   return (
     readString(slotData.dayId) ??
     readString(scheduleData.dayId) ??
+    // The instant before content_json's dayId: several backend writers derive that
+    // dayId as `scheduledAt.slice(0, 10)` — a UTC day — so every post at or after
+    // 6 PM in Mexico City (00:00Z) was filed under tomorrow.
+    (scheduledIso
+      ? plannerDayIdInZone(scheduledIso, readString(slotData.timeZone) ?? timeZone)
+      : null) ??
     readString(placementSchedule.dayId) ??
-    (scheduledIso ? plannerDayIdInZone(scheduledIso, readString(slotData.timeZone)) : null) ??
     UNSCHEDULED_DAY_ID
   );
 }
@@ -629,10 +640,10 @@ function resolveMediaStage(
   columnValue: string | null | undefined,
   placement: Record<string, unknown>,
 ): OrganicMediaStage {
-  const parsed = organicMediaStageSchema.safeParse(columnValue);
-  if (parsed.success) return parsed.data;
-  // Legacy rows predate the column: derive from the durable placement signals.
-  return deriveOrganicMediaStage(placement as Parameters<typeof deriveOrganicMediaStage>[0]);
+  return resolveOrganicMediaStage(
+    columnValue,
+    placement as Parameters<typeof resolveOrganicMediaStage>[1],
+  );
 }
 
 // The contracts platform order, so a card's badges do not reshuffle between refetches
@@ -726,6 +737,8 @@ export function collapseDraftGroups(entries: PersistedCalendarEntry[]): Persiste
 export function mapPersistedRowToCalendarEntry(
   row: PersistedOrganicDraftRow,
   days: OrganicCalendarDay[],
+  /** The planner's (brand) zone, for rows that stored none of their own. */
+  timeZone?: string | null,
 ): PersistedCalendarEntry | null {
   if (!row.id) return null;
 
@@ -744,7 +757,8 @@ export function mapPersistedRowToCalendarEntry(
   const placementSchedule = asRecord(placement.schedule);
   const scheduledIso = readString(row.scheduled_date);
 
-  const dayId = resolvePersistedRowDayId(row);
+  const rowTimeZone = readString(slotData.timeZone) ?? timeZone;
+  const dayId = resolvePersistedRowDayId(row, timeZone);
   const day = days.find((item) => item.id === dayId);
   if (!day) return null;
   const isUnscheduled = dayId === UNSCHEDULED_DAY_ID;
@@ -797,7 +811,7 @@ export function mapPersistedRowToCalendarEntry(
       toPlannerTimeLabelOrNull(readString(slotData.timeOfDay)) ??
       readString(slotData.timeLabel) ??
       readString(snapshot.timeLabel) ??
-      timeLabelFromInstant(scheduledIso, readString(slotData.timeZone)) ??
+      timeLabelFromInstant(scheduledIso, rowTimeZone) ??
       day.suggestedTimes[0] ??
       toPlannerTimeLabel(PLANNER_DEFAULT_TIME_OF_DAY),
     dateLabel: isUnscheduled ? '' : `${day.label}, ${day.dateLabel}`,
