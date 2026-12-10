@@ -526,9 +526,8 @@ describe('CalendarDraftCard', () => {
     );
 
     expect(screen.getByText('Publish failed')).toBeTruthy();
-    expect(
-      screen.getByText('(#10) Application does not have permission for this action'),
-    ).toBeTruthy();
+    expect(screen.getByText('Instagram permission missing')).toBeTruthy();
+    expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
     expect(screen.queryByText('Retry')).toBeNull();
     expect(screen.getByText('Clear')).toBeTruthy();
   });
@@ -550,7 +549,7 @@ describe('CalendarDraftCard', () => {
     );
 
     expect(screen.getByText('Last publish failed')).toBeTruthy();
-    expect(screen.getByText('(#200) Permissions error')).toBeTruthy();
+    expect(screen.getByText('Instagram permission missing')).toBeTruthy();
   });
 
   it('keeps a published card free of an old publish failure', () => {
@@ -564,7 +563,7 @@ describe('CalendarDraftCard', () => {
       />,
     );
 
-    expect(screen.queryByText('(#200) Permissions error')).toBeNull();
+    expect(screen.queryByText('Instagram permission missing')).toBeNull();
   });
 
   it('invokes the onMouseEnter hover callback for the preview surface', () => {
