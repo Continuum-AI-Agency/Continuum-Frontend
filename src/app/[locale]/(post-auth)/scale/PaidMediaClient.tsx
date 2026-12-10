@@ -194,7 +194,8 @@ const CreativeInsightsPage = dynamic(
 // legacy CampaignPerformanceTab component is preserved on disk (see risks note
 // for where it should be re-surfaced) but is no longer wired into this slot.
 const OptimizerTab = dynamic(
-  () => import('@/components/paid-media/optimizer/OptimizerTab').then((mod) => mod.OptimizerTab),
+  () =>
+    import('@/components/paid-media/optimizer/NamedOptimizerTab').then((mod) => mod.NamedOptimizerTab),
   { ssr: false, loading: () => <OptimizerSurfaceSkeleton /> },
 );
 
@@ -933,11 +934,11 @@ export default function PaidMediaClientPage({
                 value="performance"
                 className={SCALE_TAB_CLASS}
                 onMouseEnter={() => {
-                  void import('@/components/paid-media/optimizer/OptimizerTab');
+                  void import('@/components/paid-media/optimizer/NamedOptimizerTab');
                   prefetchOptimizerOverview();
                 }}
                 onFocus={() => {
-                  void import('@/components/paid-media/optimizer/OptimizerTab');
+                  void import('@/components/paid-media/optimizer/NamedOptimizerTab');
                   prefetchOptimizerOverview();
                 }}
               >

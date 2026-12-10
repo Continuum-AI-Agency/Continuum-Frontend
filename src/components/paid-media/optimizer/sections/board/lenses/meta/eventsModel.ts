@@ -12,6 +12,7 @@
 
 import type { PortfolioListItem } from '@continuum/contracts';
 import {
+  brandPurchaseWords,
   getOptimizationMetricDefinition,
   metaEventsGoalSentence,
   metaEventsLostSentence,
@@ -91,6 +92,8 @@ function eventLabelOf(portfolio: PortfolioListItem): string {
     return portfolio.conversion_descriptor?.result_label ?? 'Custom conversion';
   }
   const metric = portfolio.target_metric ?? portfolio.objective;
+  const own = metric === 'purchase' ? brandPurchaseWords() : null;
+  if (own) return own.many;
   return EVENT_LABELS[metric] ?? getOptimizationMetricDefinition(metric).resultLabel;
 }
 

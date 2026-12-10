@@ -11,6 +11,8 @@
 //    Easy Fit writes them in Spanish; the English ones are here too, so an account that names its
 //    campaigns in English reads the same way. Every token is folded: no accents, upper case.
 
+import { purchaseCopyWords } from '../purchaseWords';
+
 // ── Campaign-name tokens ────────────────────────────────────────────────────────────────────
 
 /** Month names and their abbreviations, Spanish and English, folded. */
@@ -167,7 +169,10 @@ export type MetaCopyResult = 'purchases' | 'leads' | 'conversations';
 
 /** The word for one result and for many, in the account's language. */
 export const metaResultWords: Record<MetaCopyResult, { one: string; many: string }> = {
-  purchases: { one: 'compra', many: 'compras' },
+  /** The brand's own words while its page is mounted (purchaseWords.ts). */
+  get purchases() {
+    return purchaseCopyWords();
+  },
   leads: { one: 'lead', many: 'leads' },
   conversations: { one: 'conversación', many: 'conversaciones' },
 };
@@ -213,7 +218,8 @@ export function metaBranchesSingleSentence(
   reference: MetaCopyReference | null,
 ): string {
   const words = metaResultWords[result];
-  const the = result === 'purchases' || result === 'conversations' ? 'las' : 'los';
+  const the =
+    result === 'purchases' ? purchaseCopyWords().the : result === 'conversations' ? 'las' : 'los';
   return `${best.label} trae el ${best.resultShare} de ${the} ${words.many}, a ${best.cost}${referenceClause(reference)}.`;
 }
 

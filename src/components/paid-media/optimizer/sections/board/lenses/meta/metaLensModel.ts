@@ -13,7 +13,7 @@
 // different facts, and a view that printed the first as the second would invent a failure.
 
 import type { PaidRankedEntity, PortfolioListItem } from '@continuum/contracts';
-import { getOptimizationMetricDefinition } from '@continuum/contracts';
+import { brandPurchaseWords, getOptimizationMetricDefinition } from '@continuum/contracts';
 import { currencySymbol, formatCurrency } from '@/components/paid-media/optimizer/format';
 
 /** One ranked entity (campaign, ad set or ad), reduced to what the views read. */
@@ -67,7 +67,11 @@ export type ResultWords = { one: string; many: string };
 
 /** Product chrome (English). */
 export const RESULT_WORDS_EN: Record<MetaResultKind, ResultWords> = {
-  purchases: { one: 'purchase', many: 'purchases' },
+  /** The brand's own words while its page is mounted (contracts purchaseWords.ts). */
+  get purchases() {
+    const own = brandPurchaseWords();
+    return own ? { one: own.one, many: own.many.toLowerCase() } : { one: 'purchase', many: 'purchases' };
+  },
   leads: { one: 'lead', many: 'leads' },
   conversations: { one: 'conversation', many: 'conversations' },
 };

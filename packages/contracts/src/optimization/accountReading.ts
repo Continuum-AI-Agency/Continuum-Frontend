@@ -12,6 +12,7 @@
 // The output types (AdAccountReading and what it holds) are the seam every board module in the
 // Frontend renders from. Change them additively only.
 
+import { purchaseCopyWords } from './purchaseWords';
 import { z } from 'zod';
 import { formatMoney } from './money';
 
@@ -363,7 +364,9 @@ type ResultWords = { one: string; many: string; the: 'los' | 'las' };
 
 const RESULT_WORDS: Record<string, ResultWords> = {
   leads: { one: 'lead', many: 'leads', the: 'los' },
-  purchases: { one: 'compra', many: 'compras', the: 'las' },
+  get purchases() {
+    return purchaseCopyWords();
+  },
   conversations: { one: 'conversación', many: 'conversaciones', the: 'las' },
   signups: { one: 'registro', many: 'registros', the: 'los' },
   appInstalls: { one: 'instalación', many: 'instalaciones', the: 'las' },
@@ -381,7 +384,9 @@ const RESULTS: ResultWords = { one: 'resultado', many: 'resultados', the: 'los' 
 const REAL_RESULTS = 'leads y ventas reales';
 
 const OBJECTIVE_EVENTS: Record<string, string> = {
-  purchase: 'compras',
+  get purchase() {
+    return purchaseCopyWords().many;
+  },
   lead: 'leads',
   conversations: 'conversaciones',
   signup: 'registros',
