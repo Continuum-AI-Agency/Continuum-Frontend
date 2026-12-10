@@ -89,13 +89,13 @@ import { librarySearchPath, withReviewStates } from '@/lib/library/libraryHref';
 import { fetchTemplateSources } from '@/lib/library/templateSources';
 import {
   buildLibraryBrowseParams,
-  KIND_FILTERS,
   type KindFilterValue,
   kindToMediaType,
   LIBRARY_SORT_OPTIONS,
   LIBRARY_THEN_BY_KEYS,
   type LibraryMessageKey,
   type LibraryTagOption,
+  libraryBrowseTitle,
   libraryLabel,
   librarySortLabel,
   mediaTypeToKind,
@@ -399,22 +399,14 @@ export function LibraryViewer({
   const activeCollection = selectedCollectionId
     ? initialCollections.find((c) => c.id === selectedCollectionId)
     : null;
-  const destinationTitle: Record<string, string> = {
-    home: 'Home',
-    canvas: 'Canvas',
-    elements: 'Elements',
-    sources: 'Source files',
-    templates: 'Templates',
-    review: 'Needs review',
-    everything: 'Everything',
-    images: 'Images',
-    videos: 'Videos',
-  };
-  const browseTitle =
-    destinationTitle[initialBrowseQuery.destination ?? ''] ??
-    (optimisticMediaType === 'carousel'
-      ? 'Carousels'
-      : KIND_FILTERS.find((option) => option.value === optimisticKind)?.label);
+  const browseTitle = libraryBrowseTitle(
+    {
+      destination: initialBrowseQuery.destination,
+      mediaType: optimisticMediaType,
+      kind: optimisticKind,
+    },
+    translateUi,
+  );
 
   // A List column header can order by any key in either direction; the select still names it.
   const translateLabel = (key: LibraryMessageKey) => translateUi(key);

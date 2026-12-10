@@ -273,6 +273,24 @@ export function deriveOrganicMediaStage(
 }
 
 /**
+ * The stage a reader should show: the stamped column, unless the draft already carries the
+ * final media the stamp predates. A Library attach or a content_json edit that wrote
+ * publishingAssets without restamping left drafts reading "text only" with their image on
+ * board (Neurosensory 2026-12-04: six attached images the planner and agent called missing).
+ * A null stamp (a row older than the column) derives.
+ */
+export function resolveOrganicMediaStage(
+  stamp: string | null | undefined,
+  placement: Parameters<typeof deriveOrganicMediaStage>[0],
+): z.infer<typeof organicMediaStageSchema> {
+  const derived = deriveOrganicMediaStage(placement);
+  const parsed = organicMediaStageSchema.safeParse(stamp);
+  if (!parsed.success) return derived;
+  const behind = parsed.data === 'text_only' || parsed.data === 'storyboard_ready';
+  return behind && derived === 'realized' ? 'realized' : parsed.data;
+}
+
+/**
  * How strongly brand assets are imprinted on the GENERATED media for a concept.
  * Chosen contextually by the blueprint stage (visual_technical): brand-aligned
  * media should match the brand's vision/voice/aesthetic, NOT always stamp the

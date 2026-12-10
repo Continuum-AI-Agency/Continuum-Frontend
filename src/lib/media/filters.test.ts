@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { libraryBrowseQuerySchema } from '@continuum/contracts';
+import es from '../../../messages/library/es.json';
 import {
   buildLibraryBrowseParams,
   kindToMediaType,
+  type LibraryMessageKey,
+  libraryBrowseTitle,
   mediaTypeToKind,
   parseTagsParam,
 } from './filters';
@@ -81,5 +84,18 @@ describe('Library browse URL', () => {
       'Launch',
       'winning',
     ]);
+  });
+});
+
+describe('Library page heading', () => {
+  const spanish = (key: LibraryMessageKey) => es[key];
+
+  test('names every destination, the carousel view and a kind in the viewer language', () => {
+    expect(libraryBrowseTitle({ destination: 'review' }, spanish)).toBe('Necesita revisión');
+    expect(libraryBrowseTitle({ destination: 'sources' }, spanish)).toBe('Archivos originales');
+    expect(libraryBrowseTitle({ destination: 'everything' }, spanish)).toBe('Todo');
+    expect(libraryBrowseTitle({ mediaType: 'carousel' }, spanish)).toBe('Carruseles');
+    expect(libraryBrowseTitle({ kind: 'image' }, spanish)).toBe('Imágenes');
+    expect(libraryBrowseTitle({}, spanish)).toBeUndefined();
   });
 });

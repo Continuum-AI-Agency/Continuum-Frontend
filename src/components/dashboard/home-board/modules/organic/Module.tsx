@@ -263,14 +263,16 @@ function ReachPerPost({ read }: { read: OrganicWeekRead }) {
 export default function OrganicWeekModule({
   brandId,
   organicAccounts,
+  brandTimeZone,
 }: {
   brandId: string;
   organicAccounts: SnapshotAccountRef[];
+  brandTimeZone?: string;
 }) {
   const uiText = useTranslations('dashboard');
   const uiLocale = useLocale();
   const draft = useHomeDraft();
-  const load = useOrganicWeek(brandId, organicAccounts);
+  const load = useOrganicWeek(brandId, organicAccounts, brandTimeZone);
   const read = useOrganicWeekRead(brandId, organicAccounts.length > 0);
   const { approveAndSchedule } = useApproveScheduleDraft();
   const queryClient = useQueryClient();

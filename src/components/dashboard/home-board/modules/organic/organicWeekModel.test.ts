@@ -79,6 +79,26 @@ describe('buildOrganicWeek — seven day columns from the calendar reads', () =>
     expect(week.isEmpty).toBe(false);
   });
 
+  it('files a draft with no zone of its own on its day in the brand zone, not the browser zone', () => {
+    // 02:00Z Thursday is Wednesday 8 PM in Mexico City; the agent stored no zone on the row.
+    const agentRow = {
+      ...DRAFT_ROWS[0],
+      id: 'd13',
+      status: 'scheduled',
+      group_id: null,
+      slot_data: { title: 'Agent post' },
+      scheduled_date: '2026-11-05T02:00:00+00:00',
+    };
+    const brandWeek = buildOrganicWeek({
+      now: NOW,
+      posts: [],
+      drafts: [agentRow],
+      timeZone: 'America/Mexico_City',
+    });
+    expect(brandWeek.days[2]?.scheduled.map((card) => card.backendDraftId)).toEqual(['d13']);
+    expect(brandWeek.days[3]?.scheduled).toEqual([]);
+  });
+
   it('drops a published post outside the week', () => {
     const late = { ...POSTS[0], id: 'p-old', dayId: '2026-10-22' } as (typeof POSTS)[number];
     expect(buildOrganicWeek({ now: NOW, posts: [late], drafts: [] }).published).toBe(0);

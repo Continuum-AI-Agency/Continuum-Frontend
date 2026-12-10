@@ -53,7 +53,12 @@ export type OrganicWeekLoad = {
   retry: () => void;
 };
 
-export function useOrganicWeek(brandId: string, accounts: SnapshotAccountRef[]): OrganicWeekLoad {
+export function useOrganicWeek(
+  brandId: string,
+  accounts: SnapshotAccountRef[],
+  /** The brand's zone, which buckets drafts that stored none of their own. */
+  timeZone?: string,
+): OrganicWeekLoad {
   const queryClient = useQueryClient();
   const enabled = accounts.length > 0;
   // Today's Monday, fixed for the life of the mount so the cache key does not move.
@@ -83,9 +88,14 @@ export function useOrganicWeek(brandId: string, accounts: SnapshotAccountRef[]):
   const week = useMemo(
     () =>
       drafts.data && !posts.isLoading
-        ? buildOrganicWeek({ now: new Date(), posts: posts.posts, drafts: drafts.data.drafts })
+        ? buildOrganicWeek({
+            now: new Date(),
+            posts: posts.posts,
+            drafts: drafts.data.drafts,
+            timeZone,
+          })
         : null,
-    [drafts.data, posts.isLoading, posts.posts],
+    [drafts.data, posts.isLoading, posts.posts, timeZone],
   );
 
   const { retry: retryPosts } = posts;
