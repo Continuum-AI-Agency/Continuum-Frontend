@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { purchaseWordsOf } from '@continuum/contracts';
+import compile from 'icu-minify/compile';
 import { createTranslator } from 'next-intl';
 import en from '../../../messages/scale/en.json';
 import es from '../../../messages/scale/es.json';
-import { messagesWithPurchaseWords, renamePurchases } from './purchaseWords';
+import pt from '../../../messages/scale/pt-BR.json';
+import { messagesWithPurchaseWords, renameCompiledPurchases, renamePurchases } from './purchaseWords';
 
 const words = purchaseWordsOf('Tours programados');
 if (!words) throw new Error('no words');
@@ -50,6 +52,22 @@ describe('messagesWithPurchaseWords', () => {
         expect(value.replace(/[^{}]/g, '')).toBe(before.replace(/[^{}]/g, ''));
         expect(value.replace(/\bpurchases? \{/g, '')).not.toMatch(/\b(compras?|purchases?)\b/i);
       }
+    }
+  });
+
+  // A production build hands the page compiled messages, never their text (next.config precompile).
+  it('renames a compiled message exactly as it renames its text, in every message', () => {
+    for (const [locale, catalog] of Object.entries({ es, en, 'pt-BR': pt })) {
+      let renamed = 0;
+      for (const [key, value] of Object.entries(catalog as Record<string, unknown>)) {
+        if (typeof value !== 'string') continue;
+        const plain = JSON.parse(JSON.stringify(compile(value)));
+        const named = renameCompiledPurchases(key, plain, words, locale);
+        const expected = compile(renamePurchases(key, value, words, locale));
+        expect({ key, named }).toEqual({ key, named: JSON.parse(JSON.stringify(expected)) });
+        if (Array.isArray(plain) && JSON.stringify(named) !== JSON.stringify(plain)) renamed += 1;
+      }
+      expect(renamed).toBeGreaterThan(10);
     }
   });
 

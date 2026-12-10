@@ -5,6 +5,9 @@
 // that one branch, in whatever language the page is in. "Compra" the verb ("qué compra este
 // portafolio") is in no such branch and stays. Google's own selects stay too: the name is for what
 // Meta reports as a purchase.
+//
+// A message comes in two shapes: its ICU text (tests, the dev server) and, in a production build, the
+// tree `precompile` (next.config.ts) makes of it. Both are renamed by the same rule.
 
 import type { PurchaseWords } from '@continuum/contracts';
 import type { AbstractIntlMessages } from 'next-intl';
@@ -86,6 +89,69 @@ export function renamePurchases(
   return out + message.slice(from);
 }
 
+// --- the precompiled shape (icu-minify) --------------------------------------------------------
+// A message or a branch is literal text or a list of nodes. A node is literal text, 0 for `#`,
+// [arg], [arg, 1 select | 2 plural | 3 ordinal, branches], [arg, 4..6, style] or [tag, ...children].
+
+const BRANCHING: ReadonlySet<unknown> = new Set([1, 2, 3]);
+const PURCHASE_BRANCH = /^purchases?$/;
+
+type Branches = Record<string, unknown>;
+
+const branchesOf = (node: unknown): Branches | null =>
+  Array.isArray(node) && BRANCHING.has(node[1]) ? (node[2] as Branches) : null;
+
+/** The nodes directly inside a node that is a tag. */
+const childrenOf = (node: unknown): unknown[] =>
+  Array.isArray(node) && typeof node[1] !== 'number' ? node.slice(1) : [];
+
+function someNode(nodes: unknown, test: (node: unknown) => boolean): boolean {
+  if (!Array.isArray(nodes)) return false;
+  return nodes.some(
+    (node) =>
+      test(node) ||
+      Object.values(branchesOf(node) ?? {}).some((branch) => someNode(branch, test)) ||
+      someNode(childrenOf(node), test),
+  );
+}
+
+const compiledCountsMeta = (message: unknown[]): boolean =>
+  someNode(message, (node) => Object.hasOwn(branchesOf(node) ?? {}, 'conversations')) &&
+  !someNode(message, (node) => Array.isArray(node) && node[0] === 'bucket' && node[1] === 1);
+
+function renameNodes(nodes: unknown, words: PurchaseWords, inside: boolean): unknown {
+  if (typeof nodes === 'string') return inside ? renameNouns(nodes, words) : nodes;
+  if (!Array.isArray(nodes)) return nodes;
+  return nodes.map((node) => {
+    if (!Array.isArray(node)) return renameNodes(node, words, inside);
+    const branches = branchesOf(node);
+    if (branches) {
+      const named = Object.entries(branches).map(([key, branch]) => [
+        key,
+        renameNodes(branch, words, inside || PURCHASE_BRANCH.test(key)),
+      ]);
+      return [node[0], node[1], Object.fromEntries(named)];
+    }
+    const children = childrenOf(node);
+    return children.length > 0
+      ? [node[0], ...(renameNodes(children, words, inside) as unknown[])]
+      : node;
+  });
+}
+
+/** `renamePurchases` for a message a production build already compiled. */
+export function renameCompiledPurchases(
+  key: string,
+  message: unknown,
+  words: PurchaseWords,
+  locale = 'es',
+): unknown {
+  if (typeof message === 'string') return renamePurchases(key, message, words, locale);
+  if (!Array.isArray(message) || key.startsWith('google') || !compiledCountsMeta(message))
+    return message;
+  return renameNodes(message, words, false);
+}
+
 /** `scale`'s messages with the brand's words; every other namespace as it was. */
 export function messagesWithPurchaseWords(
   messages: AbstractIntlMessages,
@@ -99,8 +165,8 @@ export function messagesWithPurchaseWords(
     scale: Object.fromEntries(
       Object.entries(scale).map(([key, value]) => [
         key,
-        typeof value === 'string' ? renamePurchases(key, value, words, locale) : value,
+        renameCompiledPurchases(key, value, words, locale),
       ]),
-    ),
+    ) as AbstractIntlMessages,
   };
 }
