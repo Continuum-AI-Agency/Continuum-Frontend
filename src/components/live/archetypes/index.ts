@@ -15,5 +15,6 @@ export {
 export { archetypeLocaleOf, useArchetypeLocale } from './copy';
 export { formatDelta, formatFigureValue, formatLiveDate } from './format';
 export { DeltaChip, FigureValue, ToneBadge } from './primitives';
+export { readContextOf } from './readContext';
 export { LIVE_ARCHETYPES } from './registry';
 export type { ArchetypeRenderer, ArchetypeRendererProps, ArchetypeSize } from './types';

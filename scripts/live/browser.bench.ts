@@ -23,12 +23,14 @@
  *     any frame, a ready frame never empty, every ready figure label of a kpi_strip / metric_hero
  *     on screen with a digit, and a missing / unavailable frame that says why.
  *   - The layout: no two module cells overlap, no frame overflows sideways, no sideways scroll.
- *   - V3.1, the demo's canvas: on desktop the canvas is fitted to the stage and the page does not
- *     scroll, every piece sits inside the stage, the focus holds at most LIVE_FOCUS_MAX unpinned
- *     modules and the rail LIVE_RAIL_MAX (the rest are chips on the shelf strip).
+ *   - The canvas stream: the headline first, then one section per turn, newest first (the "on
+ *     open" section last); every module the Backend holds that is not removed is drawn in full
+ *     (nothing ages off to a shelf); on desktop the canvas scrolls down inside its stage and never
+ *     sideways.
  *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
- *     opens its drawer, and "Chat" opens the chat drawer.
+ *     opens its drawer, "Chat" opens the chat drawer, and (desktop) the first button hides the
+ *     Ahora / Lienzos column so the canvas takes its width.
  *   - The Recipe: a chip opens with at most LIVE_RECIPE_MAX_ALTERNATIVES alternatives.
  *   - Point and ask: a bar (a mark of a breakdown, ranked list, comparison, chart or table) opens
  *     the "ask about this" popover naming what was pointed at.
@@ -56,9 +58,7 @@ import { fileURLToPath } from 'node:url';
 import {
   LIVE_ACTIONS_HTTP_PATHS,
   LIVE_DEFAULT_NOW_TYPES,
-  LIVE_FOCUS_MAX,
   LIVE_HTTP_PATHS,
-  LIVE_RAIL_MAX,
   LIVE_RECIPE_MAX_ALTERNATIVES,
   type LiveModule,
   type LiveNowResponse,
@@ -556,8 +556,8 @@ type ModuleReading = {
   envelope: string;
   text: string;
   marks: number;
-  /** Shelf cards draw the header only: their body checks do not apply. */
-  zone: string;
+  /** The canvas section the frame sits in (`headline`, `turn:<n>`, `open`). */
+  section: string;
   /** How many px the frame is wider than its box (0 when it fits). */
   overflow: number;
 };
@@ -574,23 +574,11 @@ async function readModules(page: Page): Promise<ModuleReading[]> {
         envelope: element.dataset.envelope ?? '',
         text: (body ?? element).innerText.trim(),
         marks: body ? body.querySelectorAll('svg, img, canvas').length : 0,
-        zone: element.closest('[data-testid="live-cell"]')?.getAttribute('data-zone') ?? '',
+        section: element.closest('[data-testid="live-cell"]')?.getAttribute('data-section') ?? '',
         overflow: Math.max(0, element.scrollWidth - element.clientWidth),
       };
     }),
   );
-}
-
-/** The Now grid's state, for the notes: `measuring` (the pre-hydration markup), `fitted` or `flow`. */
-async function gridState(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const grid = document.querySelector<HTMLElement>('[data-testid="live-grid"]');
-    if (!grid) return 'missing';
-    if (grid.dataset.measuring === 'true') {
-      return `measuring (visibility: ${getComputedStyle(grid).visibility})`;
-    }
-    return grid.dataset.fit === 'true' ? 'fitted' : 'flow';
-  });
 }
 
 /** Pairs of module cells whose boxes overlap by more than a pixel. */
@@ -630,52 +618,47 @@ async function sidewaysScroll(page: Page): Promise<string | null> {
 }
 
 /**
- * V3.1 (the demo's canvas): on a desktop-wide stage the page is one screen. Reads whether the
- * Live frame scrolls, how many cells each zone holds, and any cell that leaves the stage.
+ * The canvas stream as drawn: whether the grid scrolls down inside its stage and never sideways,
+ * the section turns top to bottom ("open" for the seeded section), and whether the headline sits
+ * above every section.
  */
-async function oneScreen(page: Page): Promise<{
-  fitted: boolean;
-  pageScroll: number;
-  focus: string[];
-  rail: number;
-  outside: string[];
+async function canvasStream(page: Page): Promise<{
+  scrollsDown: boolean;
+  sideways: number;
+  turns: string[];
+  headlineFirst: boolean;
+  headlineId: string;
 }> {
   return page.evaluate(() => {
-    const frame = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
     const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
-    const stage = grid?.getBoundingClientRect();
-    const cells = [...document.querySelectorAll<HTMLElement>('[data-testid="live-cell"]')];
-    const outside = stage
-      ? cells
-          .filter((cell) => cell.dataset.zone !== 'shelf')
-          .filter((cell) => {
-            const r = cell.getBoundingClientRect();
-            return (
-              r.left < stage.left - 1 ||
-              r.top < stage.top - 1 ||
-              r.right > stage.right + 1 ||
-              r.bottom > stage.bottom + 1
-            );
-          })
-          .map(
-            (cell) =>
-              cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-type') ??
-              '?',
-          )
-      : [];
+    const style = grid ? getComputedStyle(grid) : null;
+    const sections = [
+      ...document.querySelectorAll<HTMLElement>('[data-testid="live-canvas-section"]'),
+    ];
+    const headline = document.querySelector<HTMLElement>('[data-testid="live-zone-headline"]');
+    const firstSection = sections[0];
+    const headlineFirst =
+      !headline ||
+      !firstSection ||
+      Boolean(headline.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING);
     return {
-      fitted: grid?.dataset.fit === 'true',
-      pageScroll: frame ? Math.max(0, frame.scrollHeight - frame.clientHeight) : 0,
-      focus: cells
-        .filter((cell) => cell.dataset.zone === 'focus')
-        .map(
-          (cell) =>
-            cell.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ?? '',
-        ),
-      rail: cells.filter((cell) => cell.dataset.zone === 'rail').length,
-      outside,
+      scrollsDown: style ? ['auto', 'scroll'].includes(style.overflowY) : false,
+      sideways: grid ? Math.max(0, grid.scrollWidth - grid.clientWidth) : 0,
+      turns: sections.map((section) => section.dataset.sectionTurn ?? ''),
+      headlineFirst,
+      headlineId:
+        headline?.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ??
+        '',
     };
   });
+}
+
+/** Section turns are newest first, with the seeded ("open") section only at the bottom. */
+function turnsNewestFirst(turns: readonly string[]): boolean {
+  const opened = turns.indexOf('open');
+  if (opened !== -1 && opened !== turns.length - 1) return false;
+  const numbered = turns.filter((turn) => turn !== 'open').map(Number);
+  return numbered.every((turn, index) => index === 0 || turn < (numbered[index - 1] ?? Infinity));
 }
 
 /** V3.1: the header's tools live in its "…" menu; opens it (idempotent). */
@@ -694,7 +677,12 @@ async function openChat(page: Page): Promise<void> {
 
 async function closeChat(page: Page): Promise<void> {
   const toggle = page.getByTestId('live-chat-toggle');
-  if ((await toggle.getAttribute('aria-pressed')) === 'true') await toggle.click();
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') return;
+  // On a phone the open drawer covers the header's toggle: close it the way a person does there,
+  // with the drawer's own X.
+  const close = page.getByTestId('live-chat-close');
+  if (await close.isVisible().catch(() => false)) await close.click();
+  else await toggle.click();
   await sleep(700);
 }
 
@@ -735,10 +723,13 @@ async function shoot(
   }
   // The Live frame owns its scroll inside a fixed-height shell, so a full-page capture would show
   // one screen. Growing the viewport to the frame's content shows the whole canvas, as laid out.
+  // The canvas grid scrolls inside its stage too: grow by what it hides below the fold.
   const contentHeight = await page.evaluate(() => {
     const frame = document.querySelector('[data-testid="live-page"]') as HTMLElement | null;
-    if (!frame) return document.documentElement.scrollHeight;
-    return frame.scrollHeight + frame.getBoundingClientRect().top + 24;
+    const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
+    const hidden = grid ? Math.max(0, grid.scrollHeight - grid.clientHeight) : 0;
+    if (!frame) return document.documentElement.scrollHeight + hidden;
+    return frame.scrollHeight + frame.getBoundingClientRect().top + 24 + hidden;
   });
   await page.setViewportSize({
     width: viewport.width,
@@ -781,6 +772,8 @@ type Expected = {
   score: number | null;
   /** The Backend's Now as it stands now: module id → envelope status. */
   reread: () => Promise<Map<string, string>>;
+  /** The canvas order's head among the drawn modules: the headline the page must put first. */
+  head: string | null;
 };
 
 async function benchVariant(
@@ -853,33 +846,10 @@ async function benchVariant(
     }
 
     // The server's markup already holds Now (initialNow), so the frames settle before the page
-    // hydrates. Until the grid's first measure (LiveGrid `data-measuring`) that markup is the flow
-    // layout, invisible from md up, and on a desktop the measure replaces those flow cells with the
-    // fitted ones (new nodes). Read the frames the page keeps: after the measure, and on a desktop
-    // after the fit — bounded, and named in the notes.
+    // hydrates; a new cell enters with a short rise (LiveGrid's motion): let it land before boxes
+    // are read.
     await settle(page, expected.moduleIds.size);
-    const firstRead = await gridState(page);
-    const measureStartedAt = Date.now();
-    const measured = await page
-      .waitForFunction(
-        (desktop) => {
-          const grids = [...document.querySelectorAll<HTMLElement>('[data-testid="live-grid"]')];
-          return (
-            grids.length > 0 &&
-            grids.every((grid) => grid.dataset.measuring !== 'true') &&
-            (!desktop || grids.some((grid) => grid.dataset.fit === 'true'))
-          );
-        },
-        !variant.mobile,
-        { timeout: 30_000, polling: 100 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    // A fitted piece enters with a short rise (LiveGrid's motion): let it land before boxes are read.
-    if (measured && !variant.mobile) await sleep(500);
-    notes.push(
-      `${tag}: first read on a ${firstRead} grid; the grid ${measured ? (variant.mobile ? 'measured' : 'fitted') : 'had not measured / fitted'} ${Date.now() - measureStartedAt} ms after the modules settled`,
-    );
+    await sleep(500);
     const modules = await settle(page, expected.moduleIds.size);
     // Other benches write the bench brand's Now too: a module is owed to the page only while the
     // Backend still holds it after the page settled.
@@ -910,7 +880,8 @@ async function benchVariant(
         'WARN',
         neverLanded.map((m) => m.type).join(', '),
       );
-    const bodies = modules.filter((m) => m.zone !== 'shelf');
+    // Nothing sits on a shelf any more: every frame draws its body.
+    const bodies = modules;
 
     const bad = modules
       .filter((m) => BAD_TEXT.test(m.text))
@@ -987,7 +958,7 @@ async function benchVariant(
     );
     const overflowing = modules
       .filter((m) => m.overflow > 1)
-      .map((m) => `${m.type} (${m.zone}, +${m.overflow}px)`);
+      .map((m) => `${m.type} (${m.section}, +${m.overflow}px)`);
     check(
       `${tag}: no module frame overflows sideways`,
       overflowing.length === 0,
@@ -996,28 +967,25 @@ async function benchVariant(
     const sideways = await sidewaysScroll(page);
     check(`${tag}: no sideways scroll`, sideways === null, sideways ?? undefined);
 
-    // V3.1 — the demo's canvas: one screen on desktop, the focus capped, the rest on the shelf.
-    // Read after the fit (awaited above, before the frames were read).
-    const screen = await oneScreen(page);
-    const unheldFocus = screen.focus.filter((id) => {
-      const module = expected.modules.get(id);
-      return !(module?.pinned || module?.locked);
-    });
+    // The canvas stream: the headline first, sections newest first, scrolling down only.
+    const stream = await canvasStream(page);
     check(
-      `${tag}: the focus holds at most ${LIVE_FOCUS_MAX} unpinned modules and the rail ${LIVE_RAIL_MAX}`,
-      unheldFocus.length <= LIVE_FOCUS_MAX && screen.rail <= LIVE_RAIL_MAX,
-      `focus ${screen.focus.length} (${unheldFocus.length} unpinned), rail ${screen.rail}`,
+      `${tag}: the headline sits first and the sections run newest turn first`,
+      stream.headlineFirst &&
+        turnsNewestFirst(stream.turns) &&
+        (expected.head === null || stream.headlineId === expected.head),
+      `headline ${stream.headlineId || 'none'}, sections ${stream.turns.join(' > ') || 'none'}`,
+    );
+    check(
+      `${tag}: the canvas never scrolls sideways`,
+      stream.sideways <= 1,
+      stream.sideways > 1 ? `grid hides ${stream.sideways}px sideways` : undefined,
     );
     if (!variant.mobile) {
       check(
-        `${tag}: the canvas is fitted to the stage and the page does not scroll`,
-        screen.fitted && screen.pageScroll <= 1,
-        `fitted ${screen.fitted}, page scrolls ${screen.pageScroll}px`,
-      );
-      check(
-        `${tag}: every piece sits inside the stage`,
-        screen.outside.length === 0,
-        screen.outside.join(', ') || undefined,
+        `${tag}: the canvas scrolls down inside its stage`,
+        stream.scrollsDown,
+        stream.scrollsDown ? undefined : 'the grid does not scroll',
       );
     }
 
@@ -1081,6 +1049,34 @@ async function benchVariant(
     if (!briefSettled) notes.push(`${tag}: the brief in the chat drawer was still loading at 45 s`);
     await shoot(page, `${tag}-chat.png`, false, { width: variant.width, height: variant.height });
     await closeChat(page).catch(() => undefined);
+    // The left column (Ahora + Lienzos) hides from the header's first button and the canvas takes
+    // its width; shown again, it is back. Desktop only: below lg the column is not drawn.
+    if (variant.width >= 1024) {
+      const sidebarToggle = page.getByTestId('live-sidebar-toggle');
+      const sidebar = page.getByTestId('live-sidebar');
+      const canvasWidth = async () =>
+        (await page.getByTestId('live-canvas').boundingBox().catch(() => null))?.width ?? 0;
+      const before = await canvasWidth();
+      await sidebarToggle.click().catch(() => undefined);
+      await sleep(700);
+      const hiddenOpen = await sidebar.getAttribute('data-open').catch(() => null);
+      const widened = await canvasWidth();
+      check(
+        `${tag}: the header hides the Ahora / Lienzos column and the canvas takes its width`,
+        hiddenOpen === 'false' && widened > before + 150,
+        `canvas ${Math.round(before)} → ${Math.round(widened)} px`,
+      );
+      await shoot(page, `${tag}-no-sidebar.png`, false, {
+        width: variant.width,
+        height: variant.height,
+      });
+      await sidebarToggle.click().catch(() => undefined);
+      await sleep(700);
+      check(
+        `${tag}: the column comes back from the same button`,
+        (await sidebar.getAttribute('data-open').catch(() => null)) === 'true',
+      );
+    }
     await shoot(page, `${tag}.png`, false, { width: variant.width, height: variant.height });
     await shoot(page, `${tag}-full.png`, true, { width: variant.width, height: variant.height });
 
@@ -1092,35 +1088,52 @@ async function benchVariant(
           await run();
         } catch (error) {
           await page.keyboard.press('Escape').catch(() => undefined);
-          check(step, false, error instanceof Error ? error.message.split('\n')[0] : String(error));
+          // Keep Playwright's call log (what intercepted the click, what never became visible):
+          // its first line alone ("Timeout exceeded") says nothing about why.
+          check(
+            step,
+            false,
+            error instanceof Error
+              ? error.message.split('\n').slice(0, 12).join(' | ')
+              : String(error),
+          );
         }
       };
 
       // Recipe (V3.1): the chips live in each module's "…" menu, under "Ajustar". Open the menu of
       // the first module that has an enabled chip, then press the first chip inside it: it opens
       // with at most the cap of alternatives.
-      const withChips = page
-        .locator('[data-testid="live-module"]')
-        .filter({ has: page.locator('[data-testid="recipe-chip"]:not([disabled])') });
+      // The chips are rendered only inside the open menu, so each module's menu is opened in turn
+      // until one holds an enabled chip.
       await attempt(`${tag}: a Recipe chip opens`, async () => {
-        if ((await withChips.count()) === 0) {
+        const hosts = page.locator(
+          '[data-testid="live-module"]:has([data-testid="live-module-menu"])',
+        );
+        const menu = page.getByTestId('live-module-menu-content');
+        const enabledChip = menu.locator(
+          '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
+        );
+        let found = false;
+        for (let index = 0; index < Math.min(await hosts.count(), 12) && !found; index += 1) {
+          const host = hosts.nth(index);
+          await host.scrollIntoViewIfNeeded({ timeout: 10_000 });
+          await host.hover();
+          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
+          await menu.waitFor({ state: 'visible', timeout: 10_000 });
+          found = (await enabledChip.count()) > 0;
+          if (!found) {
+            await page.keyboard.press('Escape');
+            await menu.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+          }
+        }
+        if (!found) {
           check(
             `${tag}: a Recipe chip is on a module`,
             false,
-            'no module with an enabled recipe-chip on the page',
+            'no module menu holds an enabled recipe-chip',
           );
         } else {
-          const host = withChips.first();
-          await host.hover();
-          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
-          const menu = page.getByTestId('live-module-menu-content');
-          await menu.waitFor({ state: 'visible', timeout: 10_000 });
-          await menu
-            .locator(
-              '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
-            )
-            .first()
-            .click({ timeout: 15_000 });
+          await enabledChip.first().click({ timeout: 15_000 });
           const options = page.getByTestId('recipe-chip-options');
           const opened = await options
             .waitFor({ state: 'visible', timeout: 10_000 })
@@ -1649,9 +1662,10 @@ async function benchV2Surfaces(
       await sleep(400);
     });
 
-    // E — a session's replay in the Sessions tab.
+    // E — a session's replay in Sessions (an entry of the header's "…" menu).
     await attempt(`${tag}: a session opens with its replay`, async () => {
-      await page.getByTestId('live-tab-sessions').click({ timeout: 10_000 });
+      await openHeaderMenu(page);
+      await page.getByTestId('live-menu-sessions').click({ timeout: 10_000 });
       await page
         .getByTestId('live-session-row')
         .first()
@@ -1685,7 +1699,7 @@ async function benchV2Surfaces(
       await sleep(1_500);
       await v2Shot(page, `${tag}-session-replay.png`);
       check(`${tag}: a session opens with its replay`, replay);
-      await page.getByTestId('live-tab-now').click();
+      await page.getByTestId('live-sessions-back').click();
     });
 
     check(
@@ -1852,6 +1866,7 @@ async function main(): Promise<void> {
         pending: count.pending,
         score: meter?.meter.score ?? null,
         reread,
+        head: now.canvas.moduleIds.find((id) => visible.some((m) => m.id === id)) ?? null,
       };
     };
     const first = await readExpected();

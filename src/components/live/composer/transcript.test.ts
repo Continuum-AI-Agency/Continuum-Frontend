@@ -2,11 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import { parseAskDetail, parseRecipeLine } from './events';
 import {
   type ChatLine,
+  canvasBaseline,
   jainaAnswer,
   jainaTurnCount,
   lastAgentOf,
   organicAnswer,
   organicTurnCount,
+  turnModuleIds,
 } from './transcript';
 
 const jainaMessages = [
@@ -96,7 +98,7 @@ describe('event details', () => {
     type: 'paid-top-campaigns',
     title: 'Campañas principales',
     params: {},
-    elements: [{ kind: 'row', label: 'ITESO // FEBRERO 2026' }],
+    elements: [{ kind: 'row', label: 'NORTE // FEBRERO 2026' }],
     surface: 'web',
   };
   it('takes the typed text, else the selection question, and refuses a bad selection', () => {
@@ -118,5 +120,46 @@ describe('event details', () => {
     expect(
       parseRecipeLine({ moduleId: 'm', brandId: 'b', kind: 'changed', note: { es: '', en: '' } }),
     ).toBeNull();
+  });
+});
+
+describe('turnModuleIds', () => {
+  const mod = (
+    id: string,
+    seq: number,
+    sessionId: string | null,
+    origin: 'jaina' | 'mcp' | 'system' = sessionId ? 'jaina' : 'system',
+  ) => ({
+    id,
+    seq,
+    origin,
+    state: 'active' as const,
+    sessionRef: sessionId ? { agent: 'jaina' as const, sessionId } : null,
+    spec: { tool: 't', args: {} },
+  });
+
+  it("names what the session's turn placed and what it updated, never another conversation's", () => {
+    const baseline = canvasBaseline([
+      mod('untouched', 3, 's1'),
+      mod('updated', 1, 's1'),
+      mod('folded', 7, 'claude', 'mcp'),
+      mod('claude', 2, 'claude', 'mcp'),
+    ]);
+    const now = [
+      mod('untouched', 3, 's1'),
+      mod('updated', 2, 's1'),
+      // A Jaina read folded into a module a Claude conversation had placed: Jaina wrote it last.
+      mod('folded', 8, 'claude', 'jaina'),
+      mod('new', 1, 's1'),
+      mod('claude', 3, 'claude', 'mcp'),
+      mod('other', 1, 's2', 'mcp'),
+      mod('agentless', 1, null),
+    ];
+    expect(turnModuleIds(now, 's1', baseline)).toEqual(['updated', 'folded', 'new']);
+  });
+
+  it('drops a removed module', () => {
+    const removed = { ...mod('gone', 1, 's1'), state: 'removed' as const };
+    expect(turnModuleIds([removed], 's1', {})).toEqual([]);
   });
 });

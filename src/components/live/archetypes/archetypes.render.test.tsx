@@ -59,13 +59,15 @@ beforeAll(async () => {
   if (probe) {
     const view = render(
       <Provider locale="en">
-        <ArchetypeBody module={moduleOf(probe)} size="M" />
+        <ArchetypeBody view="data" module={moduleOf(probe)} size="M" />
       </Provider>,
     );
     stubActive = view.container.querySelector('[data-testid="executable-form-stub"]') !== null;
     view.unmount();
   }
-});
+  // The cold import pulls the archetype renderers and every visual form: past bun's 5 s hook
+  // default when other files load in parallel, though seconds alone.
+}, 30_000);
 
 afterEach(cleanup);
 afterAll(() => restoreMeasure?.());
@@ -95,7 +97,7 @@ function draw(module: LiveModule, size: ArchetypeSize, locale: string) {
   try {
     const view = render(
       <Provider locale={locale}>
-        <ArchetypeBody module={module} size={size} />
+        <ArchetypeBody view="data" module={module} size={size} />
       </Provider>,
     );
     return { ...view, errors };
@@ -260,6 +262,21 @@ for (const archetype of LIVE_ARCHETYPES_LIST) {
         ).toBeGreaterThan(0);
         unmount();
       }
+    });
+
+    it('never shows a machine code as the reason; the code stays in the tooltip', () => {
+      const carrier = stateModule(archetype, 'unavailable');
+      const raw = 'edge_function_error:paid-media-reporting/metrics:502';
+      const module: LiveModule = {
+        ...carrier,
+        envelope: liveUnavailable(carrier.envelope.source, 'platform_error', raw),
+      };
+      const { container, unmount } = draw(module, 'S', 'es');
+      const reason = container.querySelector('[data-envelope-reason]');
+      expect(reason?.textContent).not.toContain('edge_function_error');
+      expect(reason?.textContent?.length).toBeGreaterThan(0);
+      expect(reason?.getAttribute('title')).toBe(raw);
+      unmount();
     });
 
     it('refuses a ready payload that does not match its schema', () => {

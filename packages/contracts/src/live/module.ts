@@ -95,6 +95,41 @@ export const liveModuleSchema = z.object({
 });
 export type LiveModule = z.infer<typeof liveModuleSchema>;
 
+/**
+ * Origins whose writes are an agent turn: each burst of theirs advances `LiveCanvas.turn` and
+ * stamps the modules it places, folds into, transforms or re-reads with that turn. The person's
+ * own ops (`user`) and the seeds (`system`) never advance it and never re-stamp a module's turn.
+ */
+export const LIVE_TURN_ORIGINS: readonly LiveOrigin[] = [
+  'jaina',
+  'organic',
+  'mcp',
+  'watchman',
+  'context',
+];
+
+/**
+ * THE contract for "touched by the latest turn" (the canvas draws these with the purple border):
+ * a module the canvas's latest agent turn placed, folded into, transformed or re-read. True when
+ * the module carries that turn and an agent turn wrote it last:
+ *
+ *   module.turn === canvas.turn && canvas.turn > 0 && LIVE_TURN_ORIGINS has module.origin
+ *
+ * Seeds and starter canvases are `system` (never touched); a module the person placed is `user`.
+ * The person's window switch, refresh, pin and lock keep the module's turn, so they never mark it.
+ */
+export function liveTouchedByLatestTurn(
+  module: Pick<LiveModule, 'turn' | 'origin' | 'state'>,
+  canvasTurn: number,
+): boolean {
+  return (
+    canvasTurn > 0 &&
+    module.state !== 'removed' &&
+    module.turn === canvasTurn &&
+    LIVE_TURN_ORIGINS.includes(module.origin)
+  );
+}
+
 /** Turns after which an unpinned module ages, then shelves. */
 export const LIVE_AGING_TURNS = 1;
 export const LIVE_SHELF_TURNS = 2;

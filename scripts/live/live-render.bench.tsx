@@ -2,13 +2,14 @@
  * Live render bench (lane D) — run by scripts/live/fe-render.bench.ts under `bun test` from
  * Continuum-Frontend, so the happy-dom preload applies.
  *
- * Renders the real Live page (LiveShell: header, tabs, canvas rail, Now, Sessions, composer) and
+ * Renders the real Live page (LiveShell: header, its menu, canvas rail, Now, Sessions, composer) and
  * the real module frames / archetype bodies, with the canvas, canvases and sessions RECORDED from
  * the Backend Live service reading a beta brand (Continuum-Backend/scripts/live/record-render-fixtures.ts). Asserts:
  *   - the recording is a contract-valid /api/live answer with real variety in it;
- *   - the zone solver never overlaps, caps the rail and shelves aged modules, for the recorded
+ *   - the canvas stream never overlaps, puts the canvas order head first and the turns newest
+ *     first, and draws every module that is not removed (nothing ages off), for the recorded
  *     canvas and for hundreds of mixes drawn from the recorded modules;
- *   - the rendered page in es and en: every module drawn in its zone, honest envelope states,
+ *   - the rendered page in es and en: every module drawn in its section, honest envelope states,
  *     origin chips, labels from the real message catalogs;
  *   - Sessions: the list, the module counts, an opened session's own modules;
  *   - realtime: a broadcast row transforms its module in place (same DOM node), a truncated row
@@ -23,12 +24,9 @@
 
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import {
-  LIVE_AGING_TURNS,
   LIVE_CATALOG,
-  LIVE_RAIL_MAX,
   LIVE_REALTIME_TABLE_KEY,
   LIVE_REALTIME_TRUNCATED_KEY,
-  LIVE_SHELF_TURNS,
   type LiveCanvas,
   type LiveModule,
   type LiveSession,
@@ -119,7 +117,7 @@ const { LiveShell } = await import('@/components/live/shell/LiveShell');
 const { LiveCanvasView } = await import('@/components/live/now/LiveCanvasView');
 const { LiveContextProvider } = await import('@/components/live/shell/LiveContext');
 const { AllModulesView } = await import('@/components/live/shell/AllModulesView');
-const { layoutProblems, layoutRects, solveLiveLayout } = await import(
+const { solveLiveStream, streamCount, streamOrder, streamProblems } = await import(
   '@/components/live/layout/solver'
 );
 const { liveQueryKeys } = await import('@/lib/live/cache');
@@ -241,28 +239,31 @@ describe('the recording is a real, varied /api/live answer', () => {
   });
 });
 
-describe('zone solver', () => {
-  test('the recorded canvas: no overlap, headline is the canvas order head, rail capped', () => {
-    const layout = solveLiveLayout(now.modules, {
-      order: now.canvas.moduleIds,
-      canvasTurn: now.canvas.turn,
-    });
-    expect(layoutProblems(layout)).toEqual([]);
-    expect(layout.headline?.id).toBe(now.canvas.moduleIds[0]);
-    expect(layout.rail.length).toBeLessThanOrEqual(LIVE_RAIL_MAX);
-    const railZoned = now.modules.filter((m) => m.zone === 'rail').map((m) => m.id);
-    expect(layout.rail.map((p) => p.id).sort()).toEqual(railZoned.slice(0, LIVE_RAIL_MAX).sort());
-    expect(layoutRects(layout).length).toBe(visible(now.modules).length);
+/** The turn order a stream's sections must keep: newest first, the "on open" section last. */
+function sectionTurnsSound(turns: readonly (number | null)[]): boolean {
+  const opened = turns.indexOf(null);
+  if (opened !== -1 && opened !== turns.length - 1) return false;
+  const numbered = turns.filter((turn): turn is number => turn !== null);
+  return numbered.every((turn, index) => index === 0 || turn < (numbered[index - 1] ?? Infinity));
+}
+
+describe('canvas stream', () => {
+  test('the recorded canvas: no overlap, headline is the canvas order head, newest turn first', () => {
+    const stream = solveLiveStream(now.modules, now.canvas.moduleIds);
+    expect(streamProblems(stream)).toEqual([]);
+    expect(stream.headline).toBe(now.canvas.moduleIds[0] ?? null);
+    expect(sectionTurnsSound(stream.sections.map((section) => section.turn))).toBe(true);
+    expect(streamCount(stream)).toBe(visible(now.modules).length);
   });
 
-  test('400 module mixes drawn from the recorded modules never overlap', () => {
+  test('400 module mixes drawn from the recorded modules never overlap and drop nothing', () => {
     let seed = 7;
     const next = () => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       return seed / 0x7fffffff;
     };
     const sizes = ['S', 'M', 'L', 'XL'] as const;
-    const zones = ['focus', 'rail', 'shelf'] as const;
+    const states = ['active', 'aging', 'shelved'] as const;
     let checked = 0;
     for (let mix = 0; mix < 400; mix += 1) {
       const count = 1 + Math.floor(next() * 30);
@@ -272,71 +273,64 @@ describe('zone solver', () => {
           ...base,
           id: `${base.id.slice(0, 24)}${(mix * 100 + i).toString(16).padStart(12, '0')}`,
           size: sizes[Math.floor(next() * sizes.length)] ?? 'M',
-          zone: zones[Math.floor(next() * zones.length)] ?? 'focus',
           pinned: next() < 0.15,
           locked: next() < 0.05,
-          state: next() < 0.08 ? 'removed' : base.state,
+          state:
+            next() < 0.08 ? 'removed' : (states[Math.floor(next() * states.length)] ?? 'active'),
           turn: Math.floor(next() * 12),
         };
       });
       const order = next() < 0.5 ? modules.map((m) => m.id).reverse() : undefined;
-      const layout = solveLiveLayout(modules, { canvasTurn: 12, order });
-      expect(layoutProblems(layout)).toEqual([]);
-      expect(layout.rail.length).toBeLessThanOrEqual(LIVE_RAIL_MAX);
-      expect(layoutRects(layout).length).toBe(visible(modules).length);
+      const stream = solveLiveStream(modules, order);
+      expect(streamProblems(stream)).toEqual([]);
+      expect(streamCount(stream)).toBe(visible(modules).length);
+      expect(new Set(streamOrder(stream))).toEqual(new Set(visible(modules).map((m) => m.id)));
       checked += 1;
     }
     expect(checked).toBe(400);
   });
 
-  test('ageing: modules age, then shelve; the headline, pinned and locked ones never do', () => {
-    const aging = solveLiveLayout(now.modules, {
-      order: now.canvas.moduleIds,
-      canvasTurn: now.canvas.turn + LIVE_AGING_TURNS,
-    });
-    const head = now.canvas.moduleIds[0];
-    const exempt = (id: string) => {
-      const module = now.modules.find((m) => m.id === id);
-      return !module || module.pinned || module.locked || id === head;
-    };
-    const ageing = [...aging.focus, ...aging.rail].filter((p) => !exempt(p.id));
-    expect(ageing.length).toBeGreaterThan(0);
-    expect(ageing.every((p) => p.state === 'aging')).toBe(true);
-    expect(aging.headline?.state).toBe('active');
-    const shelved = solveLiveLayout(now.modules, {
-      order: now.canvas.moduleIds,
-      canvasTurn: now.canvas.turn + LIVE_SHELF_TURNS + 1,
-    });
-    const keep = now.modules.filter((m) => m.pinned || m.locked || m.id === head).length;
-    expect(shelved.shelf.length).toBe(visible(now.modules).length - keep);
-    expect(shelved.headline?.id).toBe(head);
-    expect(layoutProblems(shelved)).toEqual([]);
-    const locked = solveLiveLayout(now.modules, {
-      order: now.canvas.moduleIds,
-      canvasTurn: now.canvas.turn + LIVE_SHELF_TURNS + 1,
-      canvasLocked: true,
-    });
-    expect(locked.shelf.length).toBe(now.modules.filter((m) => m.zone === 'shelf').length);
+  test('nothing ages off: a canvas the Backend aged or shelved still draws every module', () => {
+    const shelved = now.modules.map((m, index) =>
+      index === 0 ? m : { ...m, state: m.state === 'removed' ? m.state : ('shelved' as const) },
+    );
+    const stream = solveLiveStream(shelved, now.canvas.moduleIds);
+    expect(streamProblems(stream)).toEqual([]);
+    expect(streamCount(stream)).toBe(visible(now.modules).length);
   });
 });
 
 for (const locale of ['en', 'es'] as const) {
   describe(`the Live page renders the recorded canvas (${locale})`, () => {
-    test('header, tabs, canvas rail and every module in its zone', async () => {
+    test('header, its menu, canvas rail and every module in its zone', async () => {
       const { view } = renderShell(locale);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         dash(locale, 'live_title'),
       );
-      expect(screen.getByTestId('live-tab-now').textContent).toBe(dash(locale, 'live_tab_now'));
-      expect(screen.getByTestId('live-tab-sessions').textContent).toBe(
+      // The demo's one header line: brand · canvas, then the tools; Sessions, saving and the
+      // gallery are entries of the "…" menu, not tabs or sidebar buttons.
+      expect(screen.getByTestId('live-header-title').textContent).toBe(
+        `Brand A · ${dash(locale, 'live_canvases_now')}`,
+      );
+      expect(screen.queryAllByRole('tab')).toHaveLength(0);
+      const menu = screen.getByTestId('live-header-menu-panel');
+      expect(within(menu).getByTestId('live-menu-sessions').textContent).toBe(
         dash(locale, 'live_tab_sessions'),
+      );
+      expect(within(menu).getByTestId('live-menu-save').textContent).toBe(
+        dash(locale, 'live_canvases_save_title'),
+      );
+      expect(within(menu).getByTestId('live-all-modules-link').textContent).toBe(
+        dash(locale, 'live_canvases_all_modules'),
       );
       expect(screen.getByTestId('live-canvas-now').textContent).toContain(
         dash(locale, 'live_canvases_now'),
       );
-      expect(screen.getByTestId('live-all-modules-link').textContent).toBe(
-        dash(locale, 'live_canvases_all_modules'),
-      );
+      // The sidebar is Ahora and the saved canvases, nothing else.
+      const sidebar = screen.getByTestId('live-canvas-rail');
+      expect(within(sidebar).queryByTestId('live-all-modules-link')).toBeNull();
+      expect(within(sidebar).queryByTestId('live-canvas-save')).toBeNull();
+      expect(within(sidebar).queryAllByRole('link')).toHaveLength(0);
       for (const canvas of canvases.filter((c) => c.kind === 'saved')) {
         expect(within(screen.getByTestId('live-canvas-rail')).getByText(canvas.name)).toBeTruthy();
         expect(within(screen.getByTestId('live-canvas-chips')).getByText(canvas.name)).toBeTruthy();
@@ -358,10 +352,16 @@ for (const locale of ['en', 'es'] as const) {
       expect(
         within(headline).getAllByTestId('live-module')[0]?.getAttribute('data-module-id'),
       ).toBe(now.canvas.moduleIds[0]);
-      const rail = view.container.querySelector('[data-testid="live-zone-rail"]');
-      expect(
-        rail ? within(rail as HTMLElement).getAllByTestId('live-module').length : 0,
-      ).toBeLessThanOrEqual(LIVE_RAIL_MAX);
+      // Sections follow the headline, newest turn first, the "on open" section last.
+      const turns = screen
+        .getAllByTestId('live-canvas-section')
+        .map((section) => section.getAttribute('data-section-turn'))
+        .map((turn) => (turn === 'open' ? null : Number(turn)));
+      expect(turns.length).toBeGreaterThan(0);
+      expect(sectionTurnsSound(turns)).toBe(true);
+      for (const label of screen.getAllByTestId('live-canvas-section-label')) {
+        expect((label.textContent ?? '').trim().length).toBeGreaterThan(0);
+      }
       // Honest states: a non-ready envelope is named, never drawn as a figure.
       const notReady = now.modules.filter((m) => m.envelope.status !== 'ready');
       for (const module of notReady) {
@@ -372,25 +372,35 @@ for (const locale of ['en', 'es'] as const) {
       }
       // Cells never share a grid cell in the DOM either: read the placements the grid drew.
       const cells = Array.from(
-        view.container.querySelectorAll<HTMLElement>('[data-testid="live-cell"]'),
+        view.container.querySelectorAll<HTMLElement>(
+          '[data-testid="live-cell"]:not([data-section="headline"])',
+        ),
       );
       const taken = new Set<string>();
       for (const cell of cells) {
-        const zone = cell.dataset.zone ?? '';
+        const section = cell.dataset.section ?? '';
         const col = Number(cell.dataset.col);
         const span = Number(cell.dataset.span);
         const row = Number(cell.dataset.row);
+        expect(col + span - 1).toBeLessThanOrEqual(12);
         for (let c = col; c < col + span; c += 1) {
-          const key = `${zone}:${row}:${c}`;
+          const key = `${section}:${row}:${c}`;
           expect(taken.has(key)).toBe(false);
           taken.add(key);
         }
       }
+      // The stage scrolls down, never sideways.
+      const grid = screen.getByTestId('live-grid');
+      expect(grid.getAttribute('data-scroll')).toBe('true');
+      expect(grid.className).toContain('overflow-x-hidden');
     });
 
     test('Sessions: the list, module counts, and an opened session shows its own modules', async () => {
       const { view } = renderShell(locale);
-      fireEvent.click(screen.getByTestId('live-tab-sessions'));
+      fireEvent.click(screen.getByTestId('live-menu-sessions'));
+      expect(screen.getByTestId('live-header-title').textContent).toBe(
+        `Brand A · ${dash(locale, 'live_tab_sessions')}`,
+      );
       await waitFor(() =>
         expect(screen.getAllByTestId('live-session-row').length).toBe(sessions.length),
       );
@@ -421,6 +431,12 @@ for (const locale of ['en', 'es'] as const) {
         expect(within(detail).getAllByTestId('live-module').length).toBe(own.length),
       );
       expect(screen.getByText(dash(locale, 'live_sessions_back'))).toBeTruthy();
+      // Sessions has a clear way back to the canvas.
+      const back = screen.getByTestId('live-sessions-back');
+      expect(back.textContent).toBe(dash(locale, 'live_canvases_back_to_now'));
+      fireEvent.click(back);
+      expect(screen.queryByTestId('live-sessions-view')).toBeNull();
+      expect(screen.getByTestId('live-now-view')).toBeTruthy();
     });
   });
 }
@@ -513,7 +529,9 @@ describe('V2: the agency tools and the client view on the real page', () => {
     'live-menu-remake',
     'live-chat-toggle',
     'live-sidebar',
-    'live-tab-sessions',
+    'live-menu-sessions',
+    'live-menu-save',
+    'live-all-modules-link',
     'live-canvas-rail',
     'live-canvas-chips',
     'live-now-brief',
@@ -547,7 +565,7 @@ describe('V2: the agency tools and the client view on the real page', () => {
       );
       // The agency view carries its tools.
       expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-tab-sessions')).toBeTruthy();
+      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
       expect(screen.getByTestId('trends-button')).toBeTruthy();
       expect(screen.getByTestId('listening-button')).toBeTruthy();
@@ -605,7 +623,7 @@ describe('V2: the agency tools and the client view on the real page', () => {
         expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
       );
       expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-tab-sessions')).toBeTruthy();
+      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
       expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
       expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
     });
@@ -691,7 +709,7 @@ describe('realtime keeps the page live', () => {
   });
 });
 
-describe('canvases and the shelf', () => {
+describe('canvases', () => {
   test('opening the saved canvas reads it and names it locked', async () => {
     const { view } = renderShell('es');
     const saved = canvases.find((c) => c.kind === 'saved') as LiveCanvas;
@@ -702,35 +720,28 @@ describe('canvases and the shelf', () => {
     );
     if (saved.locked)
       expect(view.container.textContent).toContain(dash('es', 'live_canvases_locked_note'));
-    expect(view.container.textContent).toContain(
-      dash('es', 'live_canvases_viewing').replace('{name}', saved.name),
-    );
+    expect(screen.getByTestId('live-header-title').textContent).toBe(`Brand A · ${saved.name}`);
   });
 
-  test('aged modules render on the shelf, compact', async () => {
+  test('aged and shelved modules stay on the canvas, drawn in full', async () => {
     const queryClient = client();
-    const canvasTurn = now.canvas.turn + LIVE_SHELF_TURNS + 1;
+    const aged = now.modules.map((m, index) =>
+      index === 0 || m.state === 'removed'
+        ? m
+        : { ...m, state: 'shelved' as const, zone: 'shelf' as const },
+    );
     const view = render(
       <Providers locale="en" queryClient={queryClient}>
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-          <LiveCanvasView
-            modules={now.modules}
-            order={now.canvas.moduleIds}
-            canvasTurn={canvasTurn}
-          />
+          <LiveCanvasView modules={aged} order={now.canvas.moduleIds} scroll />
         </LiveContextProvider>
       </Providers>,
     );
-    const shelf = await screen.findByTestId('live-zone-shelf');
-    const expected = solveLiveLayout(now.modules, { order: now.canvas.moduleIds, canvasTurn }).shelf
-      .length;
-    expect(expected).toBeGreaterThan(0);
-    expect(within(shelf).getAllByTestId('live-module').length).toBe(expected);
-    for (const el of within(shelf).getAllByTestId('live-module')) {
-      expect(el.getAttribute('data-state')).toBe('shelved');
-      expect(el.querySelector('[data-testid="live-module-body"]')).toBeNull();
+    await waitFor(() => expect(moduleEls(view.container).length).toBe(visible(aged).length));
+    expect(screen.queryByTestId('live-zone-shelf')).toBeNull();
+    for (const el of moduleEls(view.container)) {
+      expect(el.querySelector('[data-testid="live-module-body"]')).not.toBeNull();
     }
-    expect(shelf.textContent).toContain(dash('en', 'live_now_shelf'));
     view.unmount();
   });
 

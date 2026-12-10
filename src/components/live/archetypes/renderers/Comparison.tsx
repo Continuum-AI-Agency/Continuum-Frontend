@@ -16,9 +16,9 @@ import { cn } from '@/lib/utils';
 import { useArchetypeCopy } from '../copy';
 import {
   ArchetypeRoot,
-  Caption,
   DeltaChip,
   FigureValue,
+  ReadContext,
   seriesColor,
   ToneBadge,
   ToneDot,
@@ -36,7 +36,7 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
     thresholds.find((threshold) => threshold.appliesTo === label);
   return (
     <ArchetypeRoot archetype="comparison" size={size}>
-      <Caption>{data.basis}</Caption>
+      <ReadContext>{data.basis}</ReadContext>
       <table
         className="@md/archetype:table hidden w-full table-fixed border-collapse"
         data-layout="grid"
@@ -173,7 +173,11 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
         ))}
       </div>
       {data.verdict ? (
-        <p className="text-muted-foreground text-xs leading-snug @md/archetype:text-sm">
+        <p
+          className="line-clamp-1 text-muted-foreground text-xs leading-snug @md/archetype:text-sm"
+          data-comparison-verdict=""
+          title={data.verdict}
+        >
           {data.verdict}
         </p>
       ) : null}

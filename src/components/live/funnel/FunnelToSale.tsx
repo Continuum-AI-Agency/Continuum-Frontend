@@ -48,7 +48,7 @@ export function FunnelSalesOffer({ brandId, module }: { brandId: string; module:
 export function FunnelToSale({ brandId, module }: { brandId: string; module: LiveModule }) {
   return (
     <div className="flex min-w-0 flex-col" data-testid="funnel-to-sale">
-      <ArchetypeBody module={module} />
+      <ArchetypeBody module={module} view="data" />
       <FunnelSalesOffer brandId={brandId} module={module} />
     </div>
   );

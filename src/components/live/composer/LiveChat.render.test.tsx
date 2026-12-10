@@ -16,6 +16,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { NextIntlClientProvider } from 'next-intl';
 import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
 import { ApiError } from '@/lib/api/errors';
+import { moduleOf, RECORDED, type RecordedEntry } from '../archetypes/__fixtures__';
 import recordedJson from './__fixtures__/route.recorded.json';
 import type * as ComposerModule from './index';
 
@@ -197,12 +198,16 @@ describe('LiveChat', () => {
         .getByTestId('live-chat-agent-chip')
         .getAttribute('data-agent'),
     ).toBe('jaina');
-    expect(within(paid as HTMLElement).getByTestId('live-chat-answer').textContent).toContain(
-      'Jaina responde #1',
-    );
-    expect(within(paid as HTMLElement).getByTestId('live-chat-tool').textContent).toBe(
-      'get_campaigns',
-    );
+    // Jaina's answer shapes the canvas: the chat shows the receipt, never the answer itself.
+    const paidAnswer = within(paid as HTMLElement).getByTestId('live-chat-answer');
+    expect(paidAnswer.textContent).not.toContain('Jaina responde #1');
+    expect(within(paid as HTMLElement).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
+    expect(within(paid as HTMLElement).queryByTestId('live-chat-tool')).toBeNull();
+    expect(
+      within(paid as HTMLElement)
+        .getByTestId('live-chat-open-jaina')
+        .getAttribute('href'),
+    ).toBe(`/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`);
     expect(
       within(organic as HTMLElement)
         .getByTestId('live-chat-agent-chip')
@@ -232,9 +237,8 @@ describe('LiveChat', () => {
     await waitFor(() => expect(jainaSent).toHaveLength(2));
     expect(routeSent[1]?.lastAgent).toBe('jaina');
     const second = turns()[1] as HTMLElement;
-    expect(within(second).getByTestId('live-chat-answer').textContent).toContain(
-      'Jaina responde #2',
-    );
+    expect(within(second).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
+    expect(second.textContent).not.toContain('Jaina responde');
   });
 
   it("shows the router's reason on the chip and switches the question to the other agent", async () => {
@@ -347,22 +351,97 @@ describe('LiveChat', () => {
     expect(jainaSent).toHaveLength(0);
   });
 
-  it('starts a fresh unified session on "New session"', async () => {
-    renderChat();
+  it('"Empezar de cero" starts a fresh unified session and asks the shell to clear the canvas', async () => {
+    let cleared = 0;
+    renderChat({ onStartFresh: () => (cleared += 1) });
     const first = sessionOf();
     await askText(ORGANIC?.text ?? '');
     await waitFor(() => expect(organicSent).toHaveLength(1));
+    const button = screen.getByTestId('live-chat-new');
+    expect(button.textContent).toBe('Empezar de cero');
     await act(async () => {
-      fireEvent.click(screen.getByTestId('live-chat-new'));
+      fireEvent.click(button);
     });
     expect(sessionOf()).not.toBe(first);
     expect(screen.queryAllByTestId('live-chat-turn')).toHaveLength(0);
+    expect(cleared).toBe(1);
   });
 
   it('speaks English when the locale is English', async () => {
     renderChat({}, 'en');
     expect(screen.getByTestId('live-chat-input').getAttribute('placeholder')).toBe(
       'Ask about paid or organic — Live picks who answers',
+    );
+    expect(screen.getByTestId('live-chat-new').textContent).toBe('Start fresh');
+  });
+
+  it('turns a Jaina answer into a receipt: the modules it placed as chips, a link to Jaina', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const view = renderChat({ modules: [] });
+    const session = sessionOf() ?? '';
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+
+    // The turn's answer lands on the canvas: one module of this session, one of another session.
+    const placed = {
+      ...base,
+      id: '00000000-0000-4000-8000-0000000000a1',
+      title: 'Module A',
+      sessionRef: { agent: 'jaina' as const, sessionId: session },
+    };
+    const elsewhere = {
+      ...base,
+      id: '00000000-0000-4000-8000-0000000000a2',
+      title: 'Module B',
+      origin: 'mcp' as const,
+      sessionRef: { agent: 'mcp' as const, sessionId: 'another-session' },
+    };
+    view.rerender(
+      <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+        <Composer.LiveChat
+          brandId={BRAND}
+          brandName="Brand A"
+          userId="user-1"
+          adAccountId="act_100000000000001"
+          modules={[placed, elsewhere]}
+        />
+      </NextIntlClientProvider>,
+    );
+    const receipt = screen.getByTestId('live-chat-jaina-receipt');
+    expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
+    expect(receipt.textContent).not.toContain('Jaina responde #1');
+    const chips = within(receipt).getAllByTestId('live-chat-module-chip');
+    expect(chips.map((chip) => chip.getAttribute('data-module-id'))).toEqual([placed.id]);
+    expect(chips[0]?.textContent).toBe('Module Anuevo');
+    expect(chips[0]?.getAttribute('data-fresh')).toBe('true');
+
+    // A chip brings its module into view and rings it.
+    const target = document.createElement('div');
+    target.setAttribute('data-testid', 'live-module');
+    target.setAttribute('data-module-id', placed.id);
+    let scrolled = 0;
+    target.scrollIntoView = () => {
+      scrolled += 1;
+    };
+    document.body.append(target);
+    await act(async () => {
+      fireEvent.click(chips[0] as HTMLElement);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(scrolled).toBe(1);
+    expect(target.hasAttribute('data-live-flash')).toBe(true);
+    target.remove();
+  });
+
+  it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {
+    renderChat({ modules: [] });
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    const receipt = screen.getByTestId('live-chat-jaina-receipt');
+    expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
+    expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
+    expect(within(receipt).getByTestId('live-chat-open-jaina').getAttribute('target')).toBe(
+      '_blank',
     );
   });
 });

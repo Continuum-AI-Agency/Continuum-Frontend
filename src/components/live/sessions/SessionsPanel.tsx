@@ -303,7 +303,6 @@ export function SessionDetail({
         <LiveCanvasView
           modules={modules}
           order={now.data?.canvas.moduleIds}
-          canvasTurn={now.data?.canvas.turn}
           emptyTitle={t('live_sessions_no_modules')}
           emptyBody={session.preview || undefined}
         />

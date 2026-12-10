@@ -1198,5 +1198,22 @@
   "m_59028c51a7": "A plataforma não respondeu. Tente novamente em alguns minutos.",
   "m_d67e5e118f": "Não foi possível conectar. Motivo: {v0}",
   "m_35a4791a79": "Não foi possível conectar {v0}",
-  "m_a8c1255a61": "Voltar para Configurações"
+  "m_a8c1255a61": "Voltar para Configurações",
+  "m_5165369124": "ElevenLabs",
+  "m_b77bfe2289": "Use sua própria chave da ElevenLabs para vozes e sincronização labial no AI Studio e via MCP. As gerações são cobradas no seu plano da ElevenLabs, não pela Continuum.",
+  "m_23964c9529": "Verificando a chave da ElevenLabs…",
+  "m_94f04c9c4c": "Não foi possível verificar a chave da ElevenLabs.",
+  "m_ecbf3da29d": "Conectada, chave terminando em {hint}",
+  "m_ec58c33894": "Plano da ElevenLabs: {tier}",
+  "m_59232113a9": "A sincronização labial exige o plano Pro da ElevenLabs ou superior.",
+  "m_07d554f513": "Alguém da equipe conectou esta chave. Substituí-la passa a usar a sua própria chave nesta marca.",
+  "m_3bcc3a713e": "Cole sua chave de API da ElevenLabs",
+  "m_c44ab480a6": "Chave de API da ElevenLabs",
+  "m_afc1655c9a": "Conectar chave",
+  "m_7d9a4f9f99": "Substituir chave",
+  "m_8fa650f09c": "Desconectar",
+  "m_6b1dab223c": "A ElevenLabs não aceitou esta chave. Verifique e tente novamente.",
+  "m_0b3c4a6d2c": "Não foi possível salvar a chave. Tente novamente.",
+  "m_7dd8f1cc04": "Escolha uma marca para conectar uma chave da ElevenLabs.",
+  "m_d95cebaef5": "A chave é armazenada criptografada e nunca é exibida novamente."
 }

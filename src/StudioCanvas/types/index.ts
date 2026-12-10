@@ -346,6 +346,20 @@ export interface ExtendVideoNodeData extends BaseNodeData {
   generatedVideoBucket?: string;
 }
 
+export interface LipSyncNodeData extends BaseNodeData {
+  model?: 'creatify-aurora-2' | 'creatify-aurora';
+  resolution?: '480p' | '720p' | '1080p';
+  /** Face index (0 = A) for each line, in wiring order; a missing entry alternates. */
+  turnSpeakers?: number[];
+  lipSyncPendingJobId?: string;
+  lipSyncPendingInputHash?: string;
+  lipSyncProgress?: { completed: number; total: number };
+  generatedVideo?: string | Blob;
+  generatedVideoUrl?: string;
+  generatedVideoStoragePath?: string;
+  generatedVideoBucket?: string;
+}
+
 export interface VideoDecodeNodeData extends BaseNodeData {
   value: string;
 }
@@ -941,6 +955,7 @@ export type StudioNodeData =
   | VideoGenNodeData
   | OmniGenNodeData
   | ExtendVideoNodeData
+  | LipSyncNodeData
   | TimelineEditorNodeData
   | FastCutNodeData
   | PlannerDraftNodeData

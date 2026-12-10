@@ -7,11 +7,14 @@ import 'server-only';
 // serve Live yet. Either way the page keeps the classic Home for that brand.
 //
 // Bounded: past LIVE_SERVER_READ_MS the page renders Live and lets the client read Now itself.
+// It asks in the brand's language (brandLocale.server.ts): a first visit seeds Now and the starter
+// canvases with titles in it.
 
 import { type LiveNowResponse, liveHttpPath, liveNowResponseSchema } from '@continuum/contracts';
 import { cache } from 'react';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { readLiveBrandLocale } from './brandLocale.server';
 
 export const LIVE_SERVER_READ_MS = 6_000;
 
@@ -50,13 +53,13 @@ async function errorCode(response: Response): Promise<string | null> {
 export const readLiveNowOnServer = cache(async function readLiveNowOnServer(
   brandId: string,
 ): Promise<LiveServerRead> {
-  const token = await accessToken();
+  const [token, locale] = await Promise.all([accessToken(), readLiveBrandLocale(brandId)]);
   if (!token) return { kind: 'deferred', reason: 'no session token' };
   const url = `${getApiBaseUrl()}${liveHttpPath('now')}?brandId=${encodeURIComponent(brandId)}`;
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, 'Accept-Language': locale },
       cache: 'no-store',
       signal: AbortSignal.timeout(LIVE_SERVER_READ_MS),
     });

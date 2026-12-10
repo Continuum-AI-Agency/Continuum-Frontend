@@ -17,14 +17,16 @@
 // V3.1: the chat is the demo's drawer beside the canvas (the shell owns whether it is open and
 // toggles it from the header's "Chat"): the conversation on top, the composer at the bottom. Any
 // question handed in opens it. With nothing said yet it shows `emptyState` (the shell's brief).
+// "Empezar de cero" starts a new session id and asks the shell to clear the canvas too.
 
 import {
   describeLiveSelection,
+  type LiveModule,
   type LiveRoutedAgent,
   type LiveRouteResponse,
   type LiveSelection,
 } from '@continuum/contracts';
-import { ArrowUpRight, Plus, Send, Sparkles, Sprout, X } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -50,15 +52,18 @@ import { cn } from '@/lib/utils';
 import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
+import { JainaBuilding, JainaReceipt } from './JainaReceipt';
 import {
   type ChatLine,
   type ChatTurn,
+  canvasBaseline,
   jainaAnswer,
   jainaTurnCount,
   lastAgentOf,
   organicAnswer,
   organicTurnCount,
   type TurnAnswer,
+  turnModuleIds,
 } from './transcript';
 
 export type LiveChatProps = {
@@ -79,10 +84,21 @@ export type LiveChatProps = {
   onOpenChange?: (open: boolean) => void;
   /** Drawn while nothing has been said yet (the shell's "since your last visit" and questions). */
   emptyState?: ReactNode;
+  /**
+   * "Empezar de cero" clears the conversation here; the shell clears the canvas being viewed
+   * (its unpinned, unlocked modules) through this.
+   */
+  onStartFresh?: () => void;
+  /**
+   * The modules on the canvas being viewed. A Jaina turn's answer shapes them, so the chat shows
+   * which ones the turn placed instead of printing the answer.
+   */
+  modules?: readonly LiveModule[];
   className?: string;
 };
 
 const AGENT_ICON = { jaina: Sparkles, organic: Sprout } as const;
+const NO_MODULES: readonly LiveModule[] = [];
 const OTHER: Record<LiveRoutedAgent, LiveRoutedAgent> = { jaina: 'organic', organic: 'jaina' };
 
 const newId = (): string =>
@@ -255,6 +271,33 @@ function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoute
   );
 }
 
+/** A Jaina turn: "building the canvas" while it runs, then the receipt (never the answer text). */
+function JainaTurn({
+  answer,
+  href,
+  modules,
+  fresh,
+  onLeaveChat,
+}: {
+  answer: TurnAnswer | null;
+  href: string;
+  modules: readonly LiveModule[];
+  fresh: ReadonlySet<string>;
+  onLeaveChat: () => void;
+}) {
+  if (!answer || answer.streaming) return <JainaBuilding />;
+  return (
+    <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
+      <JainaReceipt fresh={fresh} href={href} modules={modules} onLeaveChat={onLeaveChat} />
+      {answer.error ? (
+        <p className="text-xs text-destructive" role="alert">
+          {answer.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function LiveChat({
   brandId,
   brandName,
@@ -267,6 +310,8 @@ export function LiveChat({
   open = true,
   onOpenChange,
   emptyState,
+  onStartFresh,
+  modules = NO_MODULES,
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
@@ -291,6 +336,8 @@ export function LiveChat({
   jainaMessagesRef.current = jaina.messages;
   const organicMessagesRef = useRef(organicState.messages);
   organicMessagesRef.current = organicState.messages;
+  const modulesRef = useRef(modules);
+  modulesRef.current = modules;
 
   useEffect(() => {
     dispatch({ type: 'SESSION_SWITCH', sessionId, messages: [] });
@@ -339,13 +386,27 @@ export function LiveChat({
           });
           return;
         }
-        updateTurn(turn.id, {
-          agent,
-          routing,
-          picked,
-          status: 'sent',
-          agentIndex: jainaTurnCount(jainaMessagesRef.current),
-        });
+        // The canvas as it stands is this turn's baseline; the turn before it stops collecting
+        // modules now (what lands from here on is this turn's).
+        const canvas = modulesRef.current;
+        setLines((current) =>
+          current.map((line) => {
+            if (line.kind !== 'turn') return line;
+            if (line.id === turn.id)
+              return {
+                ...line,
+                agent,
+                routing,
+                picked,
+                status: 'sent' as const,
+                agentIndex: jainaTurnCount(jainaMessagesRef.current),
+                baseline: canvasBaseline(canvas),
+              };
+            if (line.agent === 'jaina' && line.baseline && !line.moduleIds)
+              return { ...line, moduleIds: turnModuleIds(canvas, sessionId, line.baseline) };
+            return line;
+          }),
+        );
         void jaina.sendTurn({
           query: wire,
           displayText: turn.text,
@@ -447,11 +508,12 @@ export function LiveChat({
     [dispatchTo],
   );
 
-  const newSession = useCallback(() => {
+  const startFresh = useCallback(() => {
     organic.detach();
     setLines([]);
     setSessionId(newId());
-  }, [organic]);
+    onStartFresh?.();
+  }, [organic, onStartFresh]);
 
   useLiveChatEvents(brandId, {
     // F05: narrow the pointed-at part first (a failed scope still asks, with the selection alone).
@@ -503,6 +565,24 @@ export function LiveChat({
     return organicAnswer(organicState.messages, turn.agentIndex, organicState.streamingMessageId);
   };
 
+  /** Which of a turn's modules were not on the canvas when it was sent. */
+  const freshIds = (turn: ChatTurn): ReadonlySet<string> => {
+    const baseline = turn.baseline ?? {};
+    return new Set(
+      receiptModules(turn)
+        .filter((module) => baseline[module.id] === undefined)
+        .map((module) => module.id),
+    );
+  };
+
+  /** The modules a Jaina turn placed or updated, still on the canvas, in canvas order. */
+  const receiptModules = (turn: ChatTurn): LiveModule[] => {
+    const ids =
+      turn.moduleIds ?? (turn.baseline ? turnModuleIds(modules, sessionId, turn.baseline) : []);
+    const wanted = new Set(ids);
+    return modules.filter((module) => wanted.has(module.id) && module.state !== 'removed');
+  };
+
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const question = text.trim();
@@ -546,11 +626,12 @@ export function LiveChat({
             variant="ghost"
             size="sm"
             className="h-7 gap-1 px-2 text-xs"
-            onClick={newSession}
+            onClick={startFresh}
+            title={copy.startFreshHint}
             data-testid="live-chat-new"
           >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {copy.newSession}
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            {copy.startFresh}
           </Button>
           <Button
             variant="ghost"
@@ -629,6 +710,14 @@ export function LiveChat({
                       <p className="text-xs text-destructive" role="alert">
                         {line.error ?? copy.failed}
                       </p>
+                    ) : line.agent === 'jaina' ? (
+                      <JainaTurn
+                        answer={answerOf(line)}
+                        href={agentHref('jaina', sessionId, adAccountId)}
+                        modules={receiptModules(line)}
+                        fresh={freshIds(line)}
+                        onLeaveChat={() => setOpen(false)}
+                      />
                     ) : (
                       <Answer answer={answerOf(line)} agent={line.agent} />
                     )}

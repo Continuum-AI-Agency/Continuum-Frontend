@@ -277,7 +277,7 @@ describe('AddNodeCommandPalette', () => {
 
       const popup = openCategory('Video', 'video');
       expect(labelsIn(popup)).toEqual([]);
-      expect(subTriggerLabels(popup)).toEqual(['Google', 'Fal', 'Continuum']);
+      expect(subTriggerLabels(popup)).toEqual(['Google', 'Fal', 'ElevenLabs', 'Continuum']);
 
       const falPopup = openSubGroup(popup, 'video', 'fal');
       expect(labelsIn(falPopup)).toEqual(fal.rows.map((row) => row.label));

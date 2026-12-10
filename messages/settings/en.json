@@ -1198,5 +1198,22 @@
   "m_59028c51a7": "The platform did not respond. Try again in a few minutes.",
   "m_d67e5e118f": "Connection failed. Reason: {v0}",
   "m_35a4791a79": "Couldn't connect {v0}",
-  "m_a8c1255a61": "Back to Settings"
+  "m_a8c1255a61": "Back to Settings",
+  "m_5165369124": "ElevenLabs",
+  "m_b77bfe2289": "Use your own ElevenLabs key for voices and lip sync in AI Studio and over MCP. Generations bill to your ElevenLabs plan, not to Continuum.",
+  "m_23964c9529": "Checking the ElevenLabs key…",
+  "m_94f04c9c4c": "Could not check the ElevenLabs key.",
+  "m_ecbf3da29d": "Connected, key ending in {hint}",
+  "m_ec58c33894": "ElevenLabs plan: {tier}",
+  "m_59232113a9": "Lip sync needs an ElevenLabs Pro plan or higher.",
+  "m_07d554f513": "A teammate connected this key. Replacing it uses your own key for this brand.",
+  "m_3bcc3a713e": "Paste your ElevenLabs API key",
+  "m_c44ab480a6": "ElevenLabs API key",
+  "m_afc1655c9a": "Connect key",
+  "m_7d9a4f9f99": "Replace key",
+  "m_8fa650f09c": "Disconnect",
+  "m_6b1dab223c": "ElevenLabs did not accept this key. Check it and try again.",
+  "m_0b3c4a6d2c": "The key could not be saved. Try again.",
+  "m_7dd8f1cc04": "Pick a brand to connect an ElevenLabs key.",
+  "m_d95cebaef5": "The key is stored encrypted and is never shown again."
 }

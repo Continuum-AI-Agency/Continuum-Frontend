@@ -59,6 +59,8 @@ export type RecipeBarProps = {
   onChanged?: (event: RecipeBarEvent) => void;
   /** The module sits on a locked canvas: the recipe is shown but cannot change. */
   locked?: boolean;
+  /** A heading over the chips (the module menu's "Adjust"); none by default. */
+  chipsLabel?: string;
   className?: string;
 };
 
@@ -212,7 +214,13 @@ function Question({
 
 type Notice = { id: number; text: string; undoable: boolean };
 
-export function RecipeBar({ module, onChanged, locked = false, className }: RecipeBarProps) {
+export function RecipeBar({
+  module,
+  onChanged,
+  locked = false,
+  chipsLabel,
+  className,
+}: RecipeBarProps) {
   const locale = useRecipeLocale();
   const copy = useRecipeCopy();
   const brandId = module.brandId;
@@ -303,6 +311,11 @@ export function RecipeBar({ module, onChanged, locked = false, className }: Reci
           })
         }
       />
+      {held.ingredients.length > 0 && chipsLabel ? (
+        <p className="pt-1 text-xs text-muted-foreground" data-testid="recipe-chips-label">
+          {chipsLabel}
+        </p>
+      ) : null}
       {held.ingredients.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1" data-testid="recipe-chips">
           {held.ingredients.map((chip) => (

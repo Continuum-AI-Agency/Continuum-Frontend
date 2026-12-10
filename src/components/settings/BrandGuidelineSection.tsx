@@ -22,8 +22,6 @@ type GuidelineRow = {
 };
 
 export async function BrandGuidelineSection({ brandId }: BrandGuidelineSectionProps) {
-  // Never a hook here: `use()` inside an async Server Component throws "Expected a suspended
-  // thenable" whenever the promise it reads is still pending, which took Settings down.
   const [uiLocale, tUi] = await Promise.all([getLocale(), getTranslations('settings')]);
 
   const supabase = await createSupabaseServerClient();

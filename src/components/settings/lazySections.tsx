@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import dynamic from 'next/dynamic';
-import type { SectionKey } from '@/components/settings/shell/sections';
+import dynamic from "next/dynamic";
+import type { SectionKey } from "@/components/settings/shell/sections";
 
 // Settings renders ONE section per request, yet every client component the page imports joins
 // the route's single client chunk group, so any section paid for all of them. `dynamic` only
@@ -14,155 +14,225 @@ import type { SectionKey } from '@/components/settings/shell/sections';
 // The nav warms a section's imports on intent (warmSection), so its code is usually loaded
 // before the server answers the switch.
 
-const importers = {
-  BrandAdNamingSection: () => import('@/components/settings/brand/BrandAdNamingSection'),
-  BrandBookView: () => import('@/components/settings/brand/BrandBookView'),
-  BrandBillingPanel: () => import('@/components/settings/brand/BrandBillingPanel'),
-  BrandDangerZone: () => import('@/components/settings/brand/BrandDangerZone'),
-  BrandDocumentsSection: () => import('@/components/settings/BrandDocumentsSection'),
-  BrandIdentitySection: () => import('@/components/settings/brand/BrandIdentitySection'),
-  BrandIntelligenceWorkspace: () =>
-    import('@/components/settings/brand/BrandIntelligenceWorkspace'),
-  BrandInvitesSection: () => import('@/components/settings/brand/BrandInvitesSection'),
-  BrandMembersSection: () => import('@/components/settings/BrandMembersSection'),
-  BrandPulseSection: () => import('@/components/settings/brand/BrandPulseSection'),
-  BrandSlackRoomsSection: () => import('@/components/settings/brand/BrandSlackRoomsSection'),
-  BrandSlackWorkspacesSection: () =>
-    import('@/components/settings/brand/BrandSlackWorkspacesSection'),
-  ChatConnectionsSection: () => import('@/components/settings/account/ChatConnectionsSection'),
-  DesignSystemSection: () => import('@/components/settings/brand/DesignSystemSection'),
-  McpActivityTable: () => import('@/components/settings/account/McpActivityTable'),
-  McpConnectionsSection: () => import('@/components/settings/account/McpConnectionsSection'),
-  NotificationPreferences: () => import('@/components/notifications/NotificationPreferences'),
-  OptimizerNotificationsSection: () =>
-    import('@/components/settings/account/OptimizerNotificationsSection'),
-  ProjectsSettingsSection: () => import('@/components/settings/projects/ProjectsSettingsSection'),
-  PromptsSettingsSection: () => import('@/components/settings/brand/PromptsSettingsSection'),
-  RoleCapabilityLegend: () => import('@/components/settings/RoleCapabilityLegend'),
-  RunStrategicAnalysisButton: () =>
-    import('@/components/strategic-analyses/RunStrategicAnalysisButton'),
-  SignOutEverywhereSection: () => import('@/components/settings/account/SignOutEverywhereSection'),
-  SkillsSettingsSection: () => import('@/components/settings/brand/SkillsSettingsSection'),
-  UserBrandsPanel: () => import('@/components/settings/account/UserBrandsPanel'),
-  UserConnectionsSwitcher: () => import('@/components/settings/account/UserConnectionsSwitcher'),
-  UserProfileSection: () => import('@/components/settings/account/UserProfileSection'),
-};
-
 // On a slow or flaky connection the first chunk request can fail outright, and a section that
 // fails to import takes the whole Settings route to its error boundary. One retry absorbs that.
 export function retryOnce<T>(importer: () => Promise<T>): () => Promise<T> {
-  return () => importer().catch(() => importer());
+	return () => importer().catch(() => importer());
 }
 
-const load = Object.fromEntries(
-  Object.entries(importers).map(([name, importer]) => [name, retryOnce(importer)]),
-) as typeof importers;
+const load = {
+	BrandAdNamingSection: retryOnce(
+		() => import("@/components/settings/brand/BrandAdNamingSection"),
+	),
+	BrandBookView: retryOnce(
+		() => import("@/components/settings/brand/BrandBookView"),
+	),
+	BrandBillingPanel: retryOnce(
+		() => import("@/components/settings/brand/BrandBillingPanel"),
+	),
+	BrandDangerZone: retryOnce(
+		() => import("@/components/settings/brand/BrandDangerZone"),
+	),
+	BrandDocumentsSection: retryOnce(
+		() => import("@/components/settings/BrandDocumentsSection"),
+	),
+	BrandIdentitySection: retryOnce(
+		() => import("@/components/settings/brand/BrandIdentitySection"),
+	),
+	BrandIntelligenceWorkspace: retryOnce(
+		() => import("@/components/settings/brand/BrandIntelligenceWorkspace"),
+	),
+	BrandInvitesSection: retryOnce(
+		() => import("@/components/settings/brand/BrandInvitesSection"),
+	),
+	BrandMembersSection: retryOnce(
+		() => import("@/components/settings/BrandMembersSection"),
+	),
+	BrandPulseSection: retryOnce(
+		() => import("@/components/settings/brand/BrandPulseSection"),
+	),
+	BrandSlackRoomsSection: retryOnce(
+		() => import("@/components/settings/brand/BrandSlackRoomsSection"),
+	),
+	BrandSlackWorkspacesSection: retryOnce(
+		() => import("@/components/settings/brand/BrandSlackWorkspacesSection"),
+	),
+	ChatConnectionsSection: retryOnce(
+		() => import("@/components/settings/account/ChatConnectionsSection"),
+	),
+	DesignSystemSection: retryOnce(
+		() => import("@/components/settings/brand/DesignSystemSection"),
+	),
+	ElevenLabsKeySection: retryOnce(
+		() => import("@/components/settings/account/ElevenLabsKeySection"),
+	),
+	McpActivityTable: retryOnce(
+		() => import("@/components/settings/account/McpActivityTable"),
+	),
+	McpConnectionsSection: retryOnce(
+		() => import("@/components/settings/account/McpConnectionsSection"),
+	),
+	NotificationPreferences: retryOnce(
+		() => import("@/components/notifications/NotificationPreferences"),
+	),
+	OptimizerNotificationsSection: retryOnce(
+		() => import("@/components/settings/account/OptimizerNotificationsSection"),
+	),
+	ProjectsSettingsSection: retryOnce(
+		() => import("@/components/settings/projects/ProjectsSettingsSection"),
+	),
+	PromptsSettingsSection: retryOnce(
+		() => import("@/components/settings/brand/PromptsSettingsSection"),
+	),
+	RoleCapabilityLegend: retryOnce(
+		() => import("@/components/settings/RoleCapabilityLegend"),
+	),
+	RunStrategicAnalysisButton: retryOnce(
+		() => import("@/components/strategic-analyses/RunStrategicAnalysisButton"),
+	),
+	SignOutEverywhereSection: retryOnce(
+		() => import("@/components/settings/account/SignOutEverywhereSection"),
+	),
+	SkillsSettingsSection: retryOnce(
+		() => import("@/components/settings/brand/SkillsSettingsSection"),
+	),
+	UserBrandsPanel: retryOnce(
+		() => import("@/components/settings/account/UserBrandsPanel"),
+	),
+	UserConnectionsSwitcher: retryOnce(
+		() => import("@/components/settings/account/UserConnectionsSwitcher"),
+	),
+	UserProfileSection: retryOnce(
+		() => import("@/components/settings/account/UserProfileSection"),
+	),
+};
 
 export const BrandAdNamingSection = dynamic(() =>
-  load.BrandAdNamingSection().then((m) => m.BrandAdNamingSection),
+	load.BrandAdNamingSection().then((m) => m.BrandAdNamingSection),
 );
-export const BrandBookView = dynamic(() => load.BrandBookView().then((m) => m.BrandBookView));
+export const BrandBookView = dynamic(() =>
+	load.BrandBookView().then((m) => m.BrandBookView),
+);
 export const BrandBillingPanel = dynamic(() =>
-  load.BrandBillingPanel().then((m) => m.BrandBillingPanel),
+	load.BrandBillingPanel().then((m) => m.BrandBillingPanel),
 );
-export const BrandDangerZone = dynamic(() => load.BrandDangerZone().then((m) => m.BrandDangerZone));
+export const BrandDangerZone = dynamic(() =>
+	load.BrandDangerZone().then((m) => m.BrandDangerZone),
+);
 export const BrandDocumentsSection = dynamic(() =>
-  load.BrandDocumentsSection().then((m) => m.BrandDocumentsSection),
+	load.BrandDocumentsSection().then((m) => m.BrandDocumentsSection),
 );
 export const BrandIdentitySection = dynamic(() =>
-  load.BrandIdentitySection().then((m) => m.BrandIdentitySection),
+	load.BrandIdentitySection().then((m) => m.BrandIdentitySection),
 );
 export const BrandIntelligenceWorkspace = dynamic(() =>
-  load.BrandIntelligenceWorkspace().then((m) => m.BrandIntelligenceWorkspace),
+	load.BrandIntelligenceWorkspace().then((m) => m.BrandIntelligenceWorkspace),
 );
 export const BrandInvitesSection = dynamic(() =>
-  load.BrandInvitesSection().then((m) => m.BrandInvitesSection),
+	load.BrandInvitesSection().then((m) => m.BrandInvitesSection),
 );
 export const BrandMembersSection = dynamic(() =>
-  load.BrandMembersSection().then((m) => m.BrandMembersSection),
+	load.BrandMembersSection().then((m) => m.BrandMembersSection),
 );
 export const BrandPulseSection = dynamic(() =>
-  load.BrandPulseSection().then((m) => m.BrandPulseSection),
+	load.BrandPulseSection().then((m) => m.BrandPulseSection),
 );
 export const BrandSlackRoomsSection = dynamic(() =>
-  load.BrandSlackRoomsSection().then((m) => m.BrandSlackRoomsSection),
+	load.BrandSlackRoomsSection().then((m) => m.BrandSlackRoomsSection),
 );
 export const BrandSlackWorkspacesSection = dynamic(() =>
-  load.BrandSlackWorkspacesSection().then((m) => m.BrandSlackWorkspacesSection),
+	load.BrandSlackWorkspacesSection().then((m) => m.BrandSlackWorkspacesSection),
 );
 export const ChatConnectionsSection = dynamic(() =>
-  load.ChatConnectionsSection().then((m) => m.ChatConnectionsSection),
+	load.ChatConnectionsSection().then((m) => m.ChatConnectionsSection),
 );
 export const DesignSystemSection = dynamic(() =>
-  load.DesignSystemSection().then((m) => m.DesignSystemSection),
+	load.DesignSystemSection().then((m) => m.DesignSystemSection),
+);
+export const ElevenLabsKeySection = dynamic(() =>
+	load.ElevenLabsKeySection().then((m) => m.ElevenLabsKeySection),
 );
 export const McpActivityTable = dynamic(() =>
-  load.McpActivityTable().then((m) => m.McpActivityTable),
+	load.McpActivityTable().then((m) => m.McpActivityTable),
 );
 export const McpConnectionsSection = dynamic(() =>
-  load.McpConnectionsSection().then((m) => m.McpConnectionsSection),
+	load.McpConnectionsSection().then((m) => m.McpConnectionsSection),
 );
 export const NotificationPreferences = dynamic(() =>
-  load.NotificationPreferences().then((m) => m.NotificationPreferences),
+	load.NotificationPreferences().then((m) => m.NotificationPreferences),
 );
 export const OptimizerNotificationsSection = dynamic(() =>
-  load.OptimizerNotificationsSection().then((m) => m.OptimizerNotificationsSection),
+	load
+		.OptimizerNotificationsSection()
+		.then((m) => m.OptimizerNotificationsSection),
 );
 export const ProjectsSettingsSection = dynamic(() =>
-  load.ProjectsSettingsSection().then((m) => m.ProjectsSettingsSection),
+	load.ProjectsSettingsSection().then((m) => m.ProjectsSettingsSection),
 );
 export const PromptsSettingsSection = dynamic(() =>
-  load.PromptsSettingsSection().then((m) => m.PromptsSettingsSection),
+	load.PromptsSettingsSection().then((m) => m.PromptsSettingsSection),
 );
 export const RoleCapabilityLegend = dynamic(() =>
-  load.RoleCapabilityLegend().then((m) => m.RoleCapabilityLegend),
+	load.RoleCapabilityLegend().then((m) => m.RoleCapabilityLegend),
 );
 export const RunStrategicAnalysisButton = dynamic(() =>
-  load.RunStrategicAnalysisButton().then((m) => m.RunStrategicAnalysisButton),
+	load.RunStrategicAnalysisButton().then((m) => m.RunStrategicAnalysisButton),
 );
 export const SignOutEverywhereSection = dynamic(() =>
-  load.SignOutEverywhereSection().then((m) => m.SignOutEverywhereSection),
+	load.SignOutEverywhereSection().then((m) => m.SignOutEverywhereSection),
 );
 export const SkillsSettingsSection = dynamic(() =>
-  load.SkillsSettingsSection().then((m) => m.SkillsSettingsSection),
+	load.SkillsSettingsSection().then((m) => m.SkillsSettingsSection),
 );
-export const UserBrandsPanel = dynamic(() => load.UserBrandsPanel().then((m) => m.UserBrandsPanel));
+export const UserBrandsPanel = dynamic(() =>
+	load.UserBrandsPanel().then((m) => m.UserBrandsPanel),
+);
 export const UserConnectionsSwitcher = dynamic(() =>
-  load.UserConnectionsSwitcher().then((m) => m.UserConnectionsSwitcher),
+	load.UserConnectionsSwitcher().then((m) => m.UserConnectionsSwitcher),
 );
 export const UserProfileSection = dynamic(() =>
-  load.UserProfileSection().then((m) => m.UserProfileSection),
+	load.UserProfileSection().then((m) => m.UserProfileSection),
 );
 
 // Activation and Drive render only server components: nothing to warm.
 const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
-  general: [
-    'BrandIdentitySection',
-    'BrandMembersSection',
-    'RoleCapabilityLegend',
-    'BrandPulseSection',
-    'BrandInvitesSection',
-    'BrandDangerZone',
-  ],
-  projects: ['ProjectsSettingsSection'],
-  skills: ['SkillsSettingsSection'],
-  prompts: ['PromptsSettingsSection'],
-  'brand-intelligence': ['BrandIntelligenceWorkspace', 'BrandBookView', 'DesignSystemSection'],
-  integrations: ['BrandSlackWorkspacesSection', 'BrandSlackRoomsSection', 'BrandAdNamingSection'],
-  knowledge: ['RunStrategicAnalysisButton', 'BrandDocumentsSection'],
-  billing: ['BrandBillingPanel'],
-  profile: ['UserProfileSection', 'SignOutEverywhereSection'],
-  connections: [
-    'UserConnectionsSwitcher',
-    'ChatConnectionsSection',
-    'OptimizerNotificationsSection',
-    'McpConnectionsSection',
-  ],
-  notifications: ['NotificationPreferences'],
-  activity: ['McpActivityTable'],
-  brands: ['UserBrandsPanel'],
+	general: [
+		"BrandIdentitySection",
+		"BrandMembersSection",
+		"RoleCapabilityLegend",
+		"BrandPulseSection",
+		"BrandInvitesSection",
+		"BrandDangerZone",
+	],
+	projects: ["ProjectsSettingsSection"],
+	skills: ["SkillsSettingsSection"],
+	prompts: ["PromptsSettingsSection"],
+	"brand-intelligence": [
+		"BrandIntelligenceWorkspace",
+		"BrandBookView",
+		"DesignSystemSection",
+	],
+	integrations: [
+		"BrandSlackWorkspacesSection",
+		"BrandSlackRoomsSection",
+		"BrandAdNamingSection",
+	],
+	knowledge: ["RunStrategicAnalysisButton", "BrandDocumentsSection"],
+	billing: ["BrandBillingPanel"],
+	profile: ["UserProfileSection", "SignOutEverywhereSection"],
+	connections: [
+		"UserConnectionsSwitcher",
+		"ChatConnectionsSection",
+		"OptimizerNotificationsSection",
+		"McpConnectionsSection",
+	],
+	notifications: ["NotificationPreferences"],
+	activity: ["McpActivityTable"],
+	brands: ["UserBrandsPanel"],
 };
 
 export function warmSection(section: SectionKey) {
-  return Promise.all((sectionImports[section] ?? []).map((name) => load[name]()));
+	return Promise.all(
+		(sectionImports[section] ?? []).map((name) => load[name]()),
+	);
 }

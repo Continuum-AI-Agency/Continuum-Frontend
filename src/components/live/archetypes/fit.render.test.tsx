@@ -22,7 +22,10 @@ import { measureChartContainers } from './__fixtures__/measuredChart';
 import type { ArchetypeBodyProps } from './ArchetypeBody';
 import type { fitClass as FitClass } from './fit';
 import type { kpiFitColumns as KpiFitColumns } from './renderers/KpiStrip';
-import type { tableColumnFit as TableColumnFit } from './renderers/Table';
+import type {
+  tableColumnFit as TableColumnFit,
+  tableColumnFitWith as TableColumnFitWith,
+} from './renderers/Table';
 
 const fitClass: typeof FitClass = {
   figure: 'fit-figure',
@@ -38,12 +41,13 @@ const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
 let tableColumnFit: typeof TableColumnFit;
+let tableColumnFitWith: typeof TableColumnFitWith;
 let kpiFitColumns: typeof KpiFitColumns;
 let restoreMeasure: (() => void) | null = null;
 beforeAll(async () => {
   restoreMeasure = measureChartContainers();
   ({ ArchetypeBody } = await import('./ArchetypeBody'));
-  ({ tableColumnFit } = await import('./renderers/Table'));
+  ({ tableColumnFit, tableColumnFitWith } = await import('./renderers/Table'));
   ({ kpiFitColumns } = await import('./renderers/KpiStrip'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
@@ -77,7 +81,7 @@ describe('fit classes', () => {
     for (const entry of ready('kpi_strip')) {
       const { container } = render(
         <Provider>
-          <ArchetypeBody module={moduleOf(entry)} size="L" />
+          <ArchetypeBody view="data" module={moduleOf(entry)} size="L" />
         </Provider>,
       );
       const values = container.querySelectorAll(`.${fitClass.figure}`);
@@ -99,7 +103,9 @@ describe('fit classes', () => {
     expect(strip).toMatch(/min-height: clamp\(0px, calc\(100cqh - [0-9.]+rem\)/);
     expect(strip).toContain('align-content: space-evenly');
     // The wrapped columns apply only to a wide piece that is not a short band.
-    expect(css).toMatch(/@container piece \(min-width: [0-9.]+rem\) and \(max-aspect-ratio: 3 \/ 1\)/);
+    expect(css).toMatch(
+      /@container piece \(min-width: [0-9.]+rem\) and \(max-aspect-ratio: 3 \/ 1\)/,
+    );
     expect([1, 2, 3, 4, 5, 6, 7, 8].map(kpiFitColumns)).toEqual([1, 2, 3, 2, 3, 3, 4, 4]);
   });
 
@@ -108,7 +114,7 @@ describe('fit classes', () => {
       ready(archetype).some((entry) => {
         const { container } = render(
           <Provider>
-            <ArchetypeBody module={moduleOf(entry)} size="L" />
+            <ArchetypeBody view="data" module={moduleOf(entry)} size="L" />
           </Provider>,
         );
         const found = container.querySelector(`.${className}`) !== null;
@@ -133,18 +139,28 @@ describe('a table in a narrow cell', () => {
     expect(tableColumnFit(9)).toBe(tableColumnFit(5));
   });
 
+  it('a table that ends with an action lets its trailing columns step out one breakpoint sooner', () => {
+    expect(tableColumnFitWith(1, true)).toBeUndefined();
+    expect(tableColumnFitWith(2, true)).toBe(tableColumnFit(3));
+    expect(tableColumnFitWith(3, true)).toBe(tableColumnFit(4));
+    expect(tableColumnFitWith(2, false)).toBe(tableColumnFit(2));
+  });
+
   it('hides a header and its cells together, and wraps headers instead of clipping', () => {
     for (const entry of ready('table')) {
       const { container } = render(
         <Provider>
-          <ArchetypeBody module={moduleOf(entry)} size="M" />
+          <ArchetypeBody view="data" module={moduleOf(entry)} size="M" />
         </Provider>,
       );
       const headers = [...container.querySelectorAll('th[data-column-index]')];
       expect(headers.length).toBeGreaterThan(0);
+      const rows = (moduleOf(entry).envelope as { data?: { rows?: { action?: unknown }[] } }).data
+        ?.rows;
+      const hasActions = Boolean(rows?.some((row) => row.action));
       for (const header of headers) {
         const index = Number(header.getAttribute('data-column-index'));
-        const step = tableColumnFit(index);
+        const step = tableColumnFitWith(index, hasActions);
         expect(header.className).toContain('whitespace-normal');
         expect(header.className.includes(step ?? '@max-')).toBe(step !== undefined);
         for (const cell of container.querySelectorAll(`td[data-column-index="${index}"]`)) {

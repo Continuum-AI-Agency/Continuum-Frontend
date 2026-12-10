@@ -256,6 +256,25 @@ describe('calendar draft persistence utils', () => {
     expect(mapPersistedRowToCalendarEntry(row, days)?.draft.mediaStage).toBe('storyboard_ready');
   });
 
+  it('shows attached media even when the stamped stage predates it', () => {
+    const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
+    const row: PersistedOrganicDraftRow = {
+      id: 'stale-stamp',
+      status: 'draft',
+      scheduled_date: '2026-04-21',
+      platform_account_id: 'acct-1',
+      media_stage: 'text_only',
+      slot_data: { dayId: '2026-04-21' },
+      content_json: {
+        schedule: { dayId: '2026-04-21' },
+        publishingAssets: [{ storagePath: 'brand/asset/image.jpeg' }],
+      },
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.mediaStage).toBe('realized');
+    const rendering = { ...row, id: 'regenerating', media_stage: 'realizing' };
+    expect(mapPersistedRowToCalendarEntry(rendering, days)?.draft.mediaStage).toBe('realizing');
+  });
+
   it('derives a media_stage fallback from content_json when the column is null (legacy rows)', () => {
     const days = buildWeekDays(new Date('2026-04-20T12:00:00'));
     const realizedRow: PersistedOrganicDraftRow = {
@@ -388,6 +407,25 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     row.slot_data = { timeZone: 'America/Denver' };
     (row.content_json as Record<string, unknown>).schedule = {};
     expect(resolvePersistedRowDayId(row)).toBe('2026-05-31');
+  });
+
+  it('files an agent post at 6 PM in the brand zone on that day, not the UTC day', () => {
+    // Gallery House: an MCP draft for 6 PM Dec 8 Mexico City is 00:00Z Dec 9, and the
+    // backend stamped content_json.schedule.dayId with that UTC day.
+    const row: PersistedOrganicDraftRow = {
+      id: 'agent-6pm',
+      status: 'scheduled',
+      scheduled_date: '2026-12-09 00:00:00+00',
+      platform_account_id: 'acct-1',
+      slot_data: { origin: 'mcp' },
+      content_json: {
+        schedule: { dayId: '2026-12-09', timeOfDay: null, scheduledAt: '2026-12-09T00:00:00.000Z' },
+      },
+    };
+    const days = buildWeekDays(new Date('2026-12-07T12:00:00'));
+    const entry = mapPersistedRowToCalendarEntry(row, days, 'America/Mexico_City');
+    expect(entry?.dayId).toBe('2026-12-08');
+    expect(entry?.draft.timeLabel).toBe('6:00 PM');
   });
 
   it('leaves contentPlanId null for non-bulk (ad-hoc) drafts', () => {

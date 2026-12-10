@@ -9,11 +9,11 @@ import { barPercent, maxMeasured } from '../format';
 import {
   ActionButton,
   ArchetypeRoot,
-  Caption,
   DeltaChip,
   EntityLabel,
   FigureValue,
   MoreLine,
+  ReadContext,
   ToneBadge,
   ValueBar,
 } from '../primitives';
@@ -28,9 +28,11 @@ export function RankedListView({ module, data, size }: ArchetypeViewProps<'ranke
     1;
   const max = sameUnit ? maxMeasured(data.items.map((item) => item.figure.value)) : null;
   const showThumbs = size !== 'S';
+  // The ranked figure's name heads its column once; rows ranked by different figures keep theirs.
+  const oneFigure = new Set(shown.map((item) => item.figure.label)).size === 1;
   return (
     <ArchetypeRoot archetype="ranked_list" size={size}>
-      <Caption>{data.rankedBy}</Caption>
+      <ReadContext>{data.rankedBy}</ReadContext>
       {shown.length === 0 ? (
         <p className="text-muted-foreground text-xs">{copy.noItems}</p>
       ) : (
@@ -69,7 +71,11 @@ export function RankedListView({ module, data, size }: ArchetypeViewProps<'ranke
                     {item.badge && size !== 'S' ? <ToneBadge badge={item.badge} /> : null}
                   </div>
                   {item.sublabel ? (
-                    <span className="line-clamp-2 text-muted-foreground text-xs">
+                    <span
+                      className="truncate text-muted-foreground text-xs"
+                      data-ranked-sublabel=""
+                      title={item.sublabel}
+                    >
                       {item.sublabel}
                     </span>
                   ) : null}
@@ -93,7 +99,7 @@ export function RankedListView({ module, data, size }: ArchetypeViewProps<'ranke
                   {item.figure.delta ? (
                     <DeltaChip delta={item.figure.delta} figure={item.figure} />
                   ) : null}
-                  {size !== 'S' ? (
+                  {size !== 'S' && (index === 0 || !oneFigure) ? (
                     <span className="text-muted-foreground text-xs">{item.figure.label}</span>
                   ) : null}
                 </div>

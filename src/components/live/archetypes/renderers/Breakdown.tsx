@@ -13,9 +13,9 @@ import { fitClass } from '../fit';
 import { barPercent, maxMeasured } from '../format';
 import {
   ArchetypeRoot,
-  Caption,
   FigureValue,
   MoreLine,
+  ReadContext,
   seriesColor,
   ValueBar,
 } from '../primitives';
@@ -69,15 +69,13 @@ export function BreakdownView({ module, data, size }: ArchetypeViewProps<'breakd
   const max = maxMeasured(data.slices.map((slice) => slice.figure.value));
   return (
     <ArchetypeRoot archetype="breakdown" size={size}>
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-        <Caption>{data.dimension}</Caption>
-        {data.total ? (
-          <span className="inline-flex items-baseline gap-1.5 text-xs">
-            <span className="text-muted-foreground">{data.total.label || copy.total}</span>
-            <FigureValue figure={data.total} />
-          </span>
-        ) : null}
-      </div>
+      <ReadContext>{data.dimension}</ReadContext>
+      {data.total ? (
+        <span className="inline-flex items-baseline gap-1.5 text-xs">
+          <span className="text-muted-foreground">{data.total.label || copy.total}</span>
+          <FigureValue figure={data.total} />
+        </span>
+      ) : null}
       {form === 'donut' ? (
         <div
           className="flex min-w-0 flex-col items-center gap-4 @sm/archetype:flex-row @sm/archetype:items-center"

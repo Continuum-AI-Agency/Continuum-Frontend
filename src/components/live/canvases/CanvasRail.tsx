@@ -1,7 +1,8 @@
 'use client';
 
-// The left column of Live: the brand's Now canvas, its saved canvases (open, rename, lock), the
-// "Save current" action, and the way to every module Live can place.
+// The left column of Live — the demo's sidebar: "Ahora" and the brand's saved canvases (open, and
+// from each row's menu rename, lock, share, use as template). Nothing else: saving the canvas being
+// viewed and the gallery of every module are entries of the header's "…" menu.
 //
 // A saved canvas is a named copy of Now. Locked, it does not change with new context, and agents
 // may read it as context ("the board we agreed on"). "Use as template" (F06) copies one into
@@ -18,24 +19,15 @@ import {
   Lock,
   MoreHorizontal,
   Pencil,
-  Plus,
   Radio,
   Share2,
   Unlock,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { UseAsTemplateDialog } from '@/components/live/recipe';
 import { ShareDialog, useShareCopy } from '@/components/live/share';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,101 +35,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { useToastContext } from '@/components/ui/ToastProvider';
-import { Link } from '@/i18n/navigation';
-import {
-  useLiveCanvases,
-  useRenameLiveCanvas,
-  useSaveLiveCanvas,
-  useSetLiveCanvasLock,
-} from '@/lib/live/api';
+import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
+import { CanvasNameDialog } from './CanvasNameDialog';
 
 const ROW =
   'group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
-
-type NameDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  description?: string;
-  initialName: string;
-  withLock: boolean;
-  pending: boolean;
-  onSubmit: (name: string, locked: boolean) => void;
-};
-
-function NameDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  initialName,
-  withLock,
-  pending,
-  onSubmit,
-}: NameDialogProps) {
-  const t = useTranslations('dashboard');
-  const [name, setName] = useState(initialName);
-  const [locked, setLocked] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setName(initialName);
-    setLocked(false);
-  }, [open, initialName]);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed) onSubmit(trimmed, locked);
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            {description ? <DialogDescription>{description}</DialogDescription> : null}
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="live-canvas-name">{t('live_canvases_name')}</Label>
-            <Input
-              id="live-canvas-name"
-              value={name}
-              maxLength={120}
-              autoFocus
-              placeholder={t('live_canvases_name_placeholder')}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          {withLock ? (
-            <div className="flex items-start gap-3">
-              <Switch id="live-canvas-lock" checked={locked} onCheckedChange={setLocked} />
-              <Label
-                htmlFor="live-canvas-lock"
-                className="text-sm font-normal leading-snug text-muted-foreground"
-              >
-                {t('live_canvases_lock_on_save')}
-              </Label>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t('live_canvases_cancel')}
-            </Button>
-            <Button type="submit" disabled={pending || !name.trim()}>
-              {pending ? t('live_canvases_saving') : t('live_canvases_save')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function SavedCanvasRow({
   canvas,
@@ -246,9 +152,7 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
   const { brandId, canvasId } = useLiveContext();
   const toast = useToastContext();
   const canvases = useLiveCanvases(brandId);
-  const save = useSaveLiveCanvas(brandId);
   const rename = useRenameLiveCanvas(brandId);
-  const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState<LiveCanvas | null>(null);
   const [templating, setTemplating] = useState<LiveCanvas | null>(null);
   const [sharing, setSharing] = useState<LiveCanvas | null>(null);
@@ -285,22 +189,9 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
       </div>
 
       <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between px-2">
-          <h2 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {t('live_canvases_heading')}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground"
-            aria-label={t('live_canvases_save_current')}
-            title={t('live_canvases_save_current')}
-            onClick={() => setSaving(true)}
-            data-testid="live-canvas-save"
-          >
-            <Plus />
-          </Button>
-        </div>
+        <h2 className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {t('live_canvases_heading')}
+        </h2>
         {canvases.isPending ? (
           <div className="flex flex-col gap-1 px-2">
             <Skeleton className="h-6 rounded bg-muted/70" />
@@ -323,47 +214,8 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
             ))}
           </ul>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="mx-2 mt-1 justify-start"
-          onClick={() => setSaving(true)}
-        >
-          <Plus />
-          {t('live_canvases_save_current')}
-        </Button>
       </div>
 
-      <Link
-        href="/dashboard/modules"
-        className={cn(ROW, 'text-muted-foreground hover:bg-muted/60')}
-        data-testid="live-all-modules-link"
-      >
-        <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1">{t('live_canvases_all_modules')}</span>
-      </Link>
-
-      <NameDialog
-        open={saving}
-        onOpenChange={setSaving}
-        title={t('live_canvases_save_title')}
-        description={t('live_canvases_save_body')}
-        initialName=""
-        withLock
-        pending={save.isPending}
-        onSubmit={(name, locked) =>
-          save.mutate(
-            { name, locked },
-            {
-              onSuccess: (response) => {
-                setSaving(false);
-                onOpenCanvas(response.canvas.id);
-              },
-              onError: failed,
-            },
-          )
-        }
-      />
       {sharing ? (
         <ShareDialog
           brandId={brandId}
@@ -386,7 +238,7 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
           }}
         />
       ) : null}
-      <NameDialog
+      <CanvasNameDialog
         open={renaming !== null}
         onOpenChange={(open) => {
           if (!open) setRenaming(null);
@@ -448,10 +300,6 @@ export function CanvasChips({
           {canvas.name}
         </button>
       ))}
-      <Link href="/dashboard/modules" className={chip(false)}>
-        <LayoutGrid className="size-3" aria-hidden="true" />
-        {t('live_canvases_all_modules')}
-      </Link>
     </div>
   );
 }

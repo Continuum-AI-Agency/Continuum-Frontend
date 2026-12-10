@@ -9,7 +9,13 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import { fitClass } from '../fit';
-import { ArchetypeRoot, Caption, DeltaChip, FigureValue, figureValueClass } from '../primitives';
+import {
+  ArchetypeRoot,
+  DeltaChip,
+  FigureValue,
+  figureValueClass,
+  ReadContext,
+} from '../primitives';
 import type { ArchetypeViewProps } from '../types';
 
 /**
@@ -63,7 +69,7 @@ export function KpiStripView({ data, size }: ArchetypeViewProps<'kpi_strip'>) {
           </div>
         ))}
       </dl>
-      {data.window ? <Caption>{data.window}</Caption> : null}
+      {data.window ? <ReadContext>{data.window}</ReadContext> : null}
     </ArchetypeRoot>
   );
 }

@@ -1,0 +1,496 @@
+// Parts of a whole: how a total splits. Only additive metrics (spend, results) whose measured
+// values are all non-negative; a cost per result never adds up, so it never draws as parts. Parts
+// past the fifth fold into one "Others" part made of their real values, never an invented rest.
+
+import type { ArchetypeLocale } from '../../archetypes/copy';
+import { type ItemsShape, measuredItems } from '../shape';
+import {
+  arcPath,
+  Chart,
+  clip,
+  fmt,
+  INK,
+  Label,
+  Legend,
+  n1,
+  partColor,
+  pctOf,
+  textWidth,
+  VIEW_W,
+} from '../svg';
+import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
+
+type Part = { key: string; label: string; value: number };
+
+function canAdd(shape: ItemsShape): boolean {
+  const items = measuredItems(shape);
+  return shape.metric.additive && items.length >= 2 && items.every((item) => item.value >= 0);
+}
+
+/** The measured items, largest first, with everything past `keep` folded into one "Others". */
+function partsOf(shape: ItemsShape, locale: ArchetypeLocale, keep = 5): Part[] {
+  const items = [...measuredItems(shape)].sort((a, b) => b.value - a.value);
+  const head = items
+    .slice(0, keep)
+    .map((item) => ({ key: item.key, label: item.label, value: item.value }));
+  const rest = items.slice(keep);
+  if (rest.length === 0) return head;
+  return [
+    ...head,
+    {
+      key: '__others',
+      label: say(locale, 'Otros', 'Others'),
+      value: rest.reduce((sum, item) => sum + item.value, 0),
+    },
+  ];
+}
+
+const totalOf = (parts: readonly Part[]) => parts.reduce((sum, part) => sum + part.value, 0);
+
+/** Whole-number shares that add up to `total` (largest remainder). */
+function largestRemainder(values: readonly number[], total: number): number[] {
+  const whole = values.reduce((sum, value) => sum + value, 0);
+  if (whole <= 0) return values.map(() => 0);
+  const raw = values.map((value) => (value / whole) * total);
+  const base = raw.map(Math.floor);
+  let left = total - base.reduce((sum, value) => sum + value, 0);
+  raw
+    .map((value, index) => [value - Math.floor(value), index] as const)
+    .sort((a, b) => b[0] - a[0])
+    .forEach(([, index]) => {
+      if (left > 0) {
+        base[index] = (base[index] ?? 0) + 1;
+        left -= 1;
+      }
+    });
+  return base;
+}
+
+function partsLegend(parts: readonly Part[], total: number) {
+  return (
+    <Legend
+      entries={parts.map((part, index) => ({
+        label: `${clip(part.label, 22)} ${pctOf(part.value, total)}%`,
+        color: partColor(index),
+      }))}
+    />
+  );
+}
+
+/** "X takes 34% of the total." — from the largest part. */
+function leaderRead(shape: ItemsShape, locale: ArchetypeLocale, withHero: boolean): FormReading {
+  const parts = partsOf(shape, locale);
+  const total = totalOf(parts);
+  const top = parts[0];
+  if (!top) return { take: shape.metric.label };
+  const share = pctOf(top.value, total);
+  return {
+    ...(withHero
+      ? {
+          hero: {
+            value: fmt(shape.metric, total, locale),
+            caption: say(locale, 'en total', 'in total'),
+          },
+        }
+      : {}),
+    take: say(
+      locale,
+      `${clip(top.label, 28)} se lleva ${share}% del total.`,
+      `${clip(top.label, 28)} takes ${share}% of the total.`,
+    ),
+  };
+}
+
+// --- donut ---------------------------------------------------------------------------------
+
+function DonutChart({ shape, locale }: FormChartProps<'items'>) {
+  const parts = partsOf(shape, locale);
+  const total = totalOf(parts);
+  const cx = VIEW_W / 2;
+  const cy = 78;
+  let angle = -Math.PI / 2;
+  return (
+    <>
+      <Chart height={156} label={shape.metric.label}>
+        {parts.map((part, index) => {
+          const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
+          const a0 = angle;
+          angle += sweep;
+          if (sweep <= 0) return null;
+          // A part that is the whole circle is drawn a hair short, so the arc has two distinct ends.
+          const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
+          return (
+            <path
+              d={arcPath(cx, cy, 46, 70, a0 + 0.012, Math.max(a0 + 0.012, end))}
+              data-form-item={part.key}
+              fill={partColor(index)}
+              key={part.key}
+            />
+          );
+        })}
+        <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
+          {fmt(shape.metric, total, locale)}
+        </Label>
+        <Label anchor="middle" x={cx} y={cy + 20}>
+          {say(locale, 'total', 'total')}
+        </Label>
+      </Chart>
+      {partsLegend(parts, total)}
+    </>
+  );
+}
+
+const donut = defineForm({
+  id: 'donut',
+  kind: 'items' as const,
+  family: 'parts',
+  rank: 80,
+  fits: (shape) => {
+    if (!canAdd(shape)) return false;
+    const count = partsOf(shape, 'en').length;
+    return count >= 2 && count <= 6;
+  },
+  Chart: DonutChart,
+  read: (shape, locale) => leaderRead(shape, locale, false),
+});
+
+// --- treemap -------------------------------------------------------------------------------
+
+type Rect = Part & { index: number; x: number; y: number; w: number; h: number };
+
+function splitRects(
+  parts: readonly (Part & { index: number })[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Rect[] {
+  const [only] = parts;
+  if (parts.length === 1 && only) return [{ ...only, x, y, w, h }];
+  const total = totalOf(parts);
+  let acc = 0;
+  let cut = 0;
+  while (cut < parts.length - 1 && acc + (parts[cut]?.value ?? 0) <= total / 2) {
+    acc += parts[cut]?.value ?? 0;
+    cut += 1;
+  }
+  if (cut === 0) {
+    acc = parts[0]?.value ?? 0;
+    cut = 1;
+  }
+  const ratio = total > 0 ? acc / total : 0.5;
+  const a = parts.slice(0, cut);
+  const b = parts.slice(cut);
+  return w >= h
+    ? [...splitRects(a, x, y, w * ratio, h), ...splitRects(b, x + w * ratio, y, w * (1 - ratio), h)]
+    : [
+        ...splitRects(a, x, y, w, h * ratio),
+        ...splitRects(b, x, y + h * ratio, w, h * (1 - ratio)),
+      ];
+}
+
+const TREEMAP_H = 170;
+
+function TreemapChart({ shape, locale }: FormChartProps<'items'>) {
+  const parts = partsOf(shape, locale, 8).filter((part) => part.value > 0);
+  const rects = splitRects(
+    parts.map((part, index) => ({ ...part, index })),
+    0,
+    0,
+    VIEW_W,
+    TREEMAP_H,
+  );
+  return (
+    <Chart height={TREEMAP_H} label={shape.metric.label}>
+      {rects.map((rect) => {
+        const fits = rect.w > 70 && rect.h > 34;
+        return (
+          <g data-form-item={rect.key} key={rect.key}>
+            <rect
+              fill={partColor(rect.index)}
+              fillOpacity={0.85}
+              height={n1(Math.max(rect.h - 2, 1))}
+              rx={5}
+              width={n1(Math.max(rect.w - 2, 1))}
+              x={n1(rect.x + 1)}
+              y={n1(rect.y + 1)}
+            >
+              <title>{`${rect.label}: ${fmt(shape.metric, rect.value, locale)}`}</title>
+            </rect>
+            {fits ? (
+              <>
+                <Label max={Math.floor(rect.w / 6.5)} tone="inverse" x={rect.x + 7} y={rect.y + 17}>
+                  {rect.label}
+                </Label>
+                <Label tone="inverse" x={rect.x + 7} y={rect.y + 31}>
+                  {fmt(shape.metric, rect.value, locale)}
+                </Label>
+              </>
+            ) : null}
+          </g>
+        );
+      })}
+    </Chart>
+  );
+}
+
+const treemap = defineForm({
+  id: 'treemap',
+  kind: 'items' as const,
+  family: 'parts',
+  rank: 75,
+  fits: (shape) =>
+    canAdd(shape) && measuredItems(shape).filter((item) => item.value > 0).length >= 4,
+  Chart: TreemapChart,
+  read: (shape, locale) => {
+    const parts = partsOf(shape, locale, 8);
+    const total = totalOf(parts);
+    const [first, second] = parts;
+    if (!first || !second) return { take: shape.metric.label };
+    const share = pctOf(first.value + second.value, total);
+    return {
+      hero: {
+        value: fmt(shape.metric, total, locale),
+        caption: say(locale, 'en total', 'in total'),
+      },
+      take: say(
+        locale,
+        `Los dos más grandes concentran ${share}% del total.`,
+        `The two largest hold ${share}% of the total.`,
+      ),
+    };
+  },
+});
+
+// --- waffle --------------------------------------------------------------------------------
+
+function WaffleChart({ shape, locale }: FormChartProps<'items'>) {
+  const parts = partsOf(shape, locale);
+  const total = totalOf(parts);
+  const cells = largestRemainder(
+    parts.map((part) => part.value),
+    100,
+  );
+  const size = 20;
+  const gap = 4;
+  const ox = (VIEW_W - (10 * size + 9 * gap)) / 2;
+  const squares: { key: string; color: string; x: number; y: number }[] = [];
+  let k = 0;
+  parts.forEach((part, index) => {
+    for (let j = 0; j < (cells[index] ?? 0); j += 1, k += 1) {
+      squares.push({
+        key: `${part.key}-${j}`,
+        color: partColor(index),
+        x: ox + (k % 10) * (size + gap),
+        y: Math.floor(k / 10) * (size + gap),
+      });
+    }
+  });
+  return (
+    <>
+      <Chart height={10 * (size + gap) - gap} label={shape.metric.label}>
+        {squares.map((square) => (
+          <rect
+            fill={square.color}
+            height={size}
+            key={square.key}
+            rx={4}
+            width={size}
+            x={n1(square.x)}
+            y={n1(square.y)}
+          />
+        ))}
+      </Chart>
+      {partsLegend(parts, total)}
+    </>
+  );
+}
+
+const waffle = defineForm({
+  id: 'waffle',
+  kind: 'items' as const,
+  family: 'parts',
+  rank: 45,
+  fits: (shape) => {
+    if (!canAdd(shape)) return false;
+    const count = partsOf(shape, 'en').length;
+    return count >= 2 && count <= 6;
+  },
+  Chart: WaffleChart,
+  read: (shape, locale) => {
+    const parts = partsOf(shape, locale);
+    const cells = largestRemainder(
+      parts.map((part) => part.value),
+      100,
+    );
+    const top = parts[0];
+    if (!top) return { take: shape.metric.label };
+    return {
+      take: say(
+        locale,
+        `De cada 100, ${cells[0] ?? 0} van a ${clip(top.label, 28)}.`,
+        `Out of every 100, ${cells[0] ?? 0} go to ${clip(top.label, 28)}.`,
+      ),
+    };
+  },
+});
+
+// --- stacked 100% bar ----------------------------------------------------------------------
+
+function StackedChart({ shape, locale }: FormChartProps<'items'>) {
+  const parts = partsOf(shape, locale);
+  const total = totalOf(parts);
+  let x = 0;
+  return (
+    <>
+      <Chart height={42} label={shape.metric.label}>
+        {parts.map((part, index) => {
+          const w = total > 0 ? (part.value / total) * VIEW_W : 0;
+          const x0 = x;
+          x += w;
+          return (
+            <g data-form-item={part.key} key={part.key}>
+              <rect
+                fill={partColor(index)}
+                height={40}
+                rx={5}
+                width={n1(Math.max(w - 2, 1))}
+                x={n1(x0)}
+                y={0}
+              />
+              {w > 40 ? (
+                <Label tone="inverse" x={x0 + 8} y={25}>
+                  {`${pctOf(part.value, total)}%`}
+                </Label>
+              ) : null}
+            </g>
+          );
+        })}
+      </Chart>
+      {partsLegend(parts, total)}
+    </>
+  );
+}
+
+const stacked100 = defineForm({
+  id: 'stacked-100',
+  kind: 'items' as const,
+  family: 'parts',
+  rank: 40,
+  fits: (shape) => {
+    if (!canAdd(shape)) return false;
+    const count = partsOf(shape, 'en').length;
+    return count >= 2 && count <= 6;
+  },
+  Chart: StackedChart,
+  read: (shape, locale) => leaderRead(shape, locale, true),
+});
+
+// --- waterfall -----------------------------------------------------------------------------
+
+const FALL_H = 150;
+
+function WaterfallChart({ shape, locale }: FormChartProps<'items'>) {
+  const parts = partsOf(shape, locale, 6);
+  const total = totalOf(parts);
+  const base = FALL_H - 22;
+  const cols = parts.length + 1;
+  const slot = VIEW_W / cols;
+  const bw = slot - 10;
+  const y = (value: number) => (total > 0 ? base - (value / total) * (base - 16) : base);
+  // A step's value sits over its column only when it fits the column: wider, it would run over
+  // the next step, which climbs exactly where the text is. The total always says its value; the
+  // last step gives way to it when the total's value is wider than its own column.
+  const fits = (text: string) => textWidth(text, 10) <= slot - 2;
+  const totalText = fmt(shape.metric, total, locale);
+  const totalFits = fits(totalText);
+  let acc = 0;
+  return (
+    <Chart height={FALL_H} label={shape.metric.label}>
+      <line stroke={INK.line} x1={0} x2={VIEW_W} y1={base} y2={base} />
+      {parts.map((part, index) => {
+        const x = index * slot + 5;
+        const from = acc;
+        acc += part.value;
+        const text = `+${fmt(shape.metric, part.value, locale)}`;
+        const last = index === parts.length - 1;
+        const showValue = fits(text) && (!last || totalFits);
+        return (
+          <g data-form-item={part.key} key={part.key}>
+            <rect
+              fill={partColor(index)}
+              height={n1(Math.max(y(from) - y(acc), 1))}
+              rx={3}
+              width={n1(bw)}
+              x={n1(x)}
+              y={n1(y(acc))}
+            />
+            {showValue ? (
+              <Label anchor="middle" size={10} tone="value" x={x + bw / 2} y={y(acc) - 4}>
+                {text}
+              </Label>
+            ) : null}
+            <Label
+              anchor="middle"
+              max={Math.max(4, Math.floor(slot / 6.5))}
+              x={x + bw / 2}
+              y={FALL_H - 6}
+            >
+              {part.label}
+            </Label>
+          </g>
+        );
+      })}
+      <rect
+        fill={INK.text}
+        height={n1(Math.max(base - y(total), 1))}
+        rx={3}
+        width={n1(bw)}
+        x={n1(parts.length * slot + 5)}
+        y={n1(y(total))}
+      />
+      <Label
+        anchor={totalFits ? 'middle' : 'end'}
+        size={10}
+        tone="value"
+        x={totalFits ? parts.length * slot + 5 + bw / 2 : VIEW_W}
+        y={y(total) - 4}
+      >
+        {totalText}
+      </Label>
+      <Label anchor="middle" x={parts.length * slot + 5 + bw / 2} y={FALL_H - 6}>
+        {say(locale, 'Total', 'Total')}
+      </Label>
+    </Chart>
+  );
+}
+
+const waterfall = defineForm({
+  id: 'waterfall',
+  kind: 'items' as const,
+  family: 'parts',
+  rank: 35,
+  fits: (shape) => {
+    if (!canAdd(shape)) return false;
+    const count = partsOf(shape, 'en', 6).length;
+    return count >= 3 && count <= 7;
+  },
+  Chart: WaterfallChart,
+  read: (shape, locale) => {
+    const parts = partsOf(shape, locale, 6);
+    const total = totalOf(parts);
+    return {
+      hero: {
+        value: fmt(shape.metric, total, locale),
+        caption: say(locale, 'en total', 'in total'),
+      },
+      take: say(
+        locale,
+        `Así se suman las ${parts.length} partes al total.`,
+        `How the ${parts.length} parts add up to the total.`,
+      ),
+    };
+  },
+});
+
+export const PARTS_FORMS: AnyFormSpec[] = [donut, treemap, waffle, stacked100, waterfall];
