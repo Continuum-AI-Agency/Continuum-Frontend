@@ -70,6 +70,85 @@ function rowToStub(row: MediaAssetRow): MediaAsset {
   };
 }
 
+/**
+ * Whether a realtime row belongs at the top of this grid, answered from the row's own columns.
+ * Only a newest-first view qualifies, and only when every filter in force is one the payload
+ * can answer; anything else is left to the next fetch rather than guessed at.
+ */
+export function realtimeRowLeadsView(
+  query: LibraryBrowseQuery,
+  narrowed: boolean,
+  row: MediaAssetRow,
+  top?: MediaAsset,
+): boolean {
+  if (row.deleted_at) return false;
+  // A collection view shows only its members, which a raw row is not. A custom-field filter
+  // or a custom review state cannot be answered from the asset row at all.
+  if (query.collectionId || narrowed) return false;
+  // A fresh row is the newest by both clocks. Under created_desc, a row that is only now
+  // turning ready must still be newer than what the grid already leads with.
+  if (query.sort === 'created_desc') {
+    if (top && Date.parse(row.created_at) < Date.parse(top.createdAt)) return false;
+  } else if (query.sort !== 'updated_desc') {
+    return false;
+  }
+  // Format groups, ranges, codecs and field ranges are SQL predicates the payload
+  // cannot answer; a then-by ordering is likewise left to the next fetch.
+  if (
+    query.placements.length > 0 ||
+    query.campaignIds.length > 0 ||
+    query.usageRights.length > 0 ||
+    query.used != null ||
+    query.shared != null ||
+    query.leadingOnly ||
+    query.search ||
+    query.families.length > 0 ||
+    query.ranges ||
+    query.technical ||
+    query.fieldRanges.length > 0 ||
+    query.thenBy.length > 0
+  ) {
+    return false;
+  }
+  const tags = row.tags ?? [];
+  // Carousel slide rows never render as grid tiles — the cover row represents the group.
+  if (tags.includes(CAROUSEL_SLIDE_TAG)) return false;
+  // The destinations the browse RPC filters on (library_filter_sql), as far as a row can say.
+  switch (query.destination) {
+    case undefined:
+    case 'everything':
+      break;
+    case 'home':
+      // Home lists READY images and videos only, so a fresh upload is not one of its rows
+      // until processing finishes — that UPDATE, not the INSERT, is what surfaces it.
+      if ((row.kind !== 'image' && row.kind !== 'video') || row.status !== 'ready') return false;
+      break;
+    case 'canvas':
+      if (row.source !== 'canvas') return false;
+      break;
+    case 'sources':
+      if (row.kind !== 'file') return false;
+      break;
+    case 'images':
+    case 'videos':
+      if (row.kind !== (query.destination === 'images' ? 'image' : 'video')) return false;
+      break;
+    default:
+      return false;
+  }
+  if (query.createdWith.length > 0 && !query.createdWith.includes(row.source)) return false;
+  const kind = mediaTypeToKind(query.mediaType);
+  if (kind && row.kind !== kind) return false;
+  if (query.mediaType === 'carousel') return false;
+  if (
+    query.reviewStatuses.length > 0 &&
+    !query.reviewStatuses.includes(row.review_status ?? 'none')
+  ) {
+    return false;
+  }
+  return query.tags.every((tag) => tags.includes(tag));
+}
+
 /** Which browse read failed: the first page (nothing to show) or the next one (pagination paused). */
 export type LibraryBrowseError = 'first-page' | 'next-page';
 
@@ -220,6 +299,16 @@ export function useMediaLibrary(params: {
     [brandId],
   );
 
+  const assetsRef = useRef(assets);
+  assetsRef.current = assets;
+  const surfaceRow = useCallback(
+    (row: MediaAssetRow) => {
+      setAssets((prev) => (prev.some((a) => a.id === row.id) ? prev : [rowToStub(row), ...prev]));
+      void hydrateSignedUrl(row.id);
+    },
+    [hydrateSignedUrl],
+  );
+
   useEffect(() => {
     if (!brandId) return;
 
@@ -229,67 +318,27 @@ export function useMediaLibrary(params: {
         {
           event: 'UPDATE',
           onRow: (row) => {
+            const updated = row as MediaAssetRow;
+            // A row this grid lacks can now belong at its top: an upload turning ready on
+            // Home, which never listed it while it was processing.
+            const shown = assetsRef.current;
+            if (
+              !shown.some((asset) => asset.id === updated.id) &&
+              realtimeRowLeadsView(query, narrowed, updated, shown[0])
+            ) {
+              surfaceRow(updated);
+              return;
+            }
             // Covers deletes from every origin — this grid, another member's session,
             // the Backend, an agent — not just our own toolbar.
-            setAssets((prev) => applyRealtimeUpdate(prev, row as MediaAssetRow));
+            setAssets((prev) => applyRealtimeUpdate(prev, updated));
           },
         },
         {
           event: 'INSERT',
           onRow: (row) => {
-            // Only auto-surface inserts in the unfiltered Everything dump; a
-            // collection view shows only its members, which a raw insert is not.
-            // Likewise respect active source/type/tag chips so a filtered view
-            // never gains a non-matching row. A custom-field filter cannot be
-            // answered from the asset row at all (the values live in their own
-            // table, and a brand-new asset holds none), so an insert under one is
-            // left to the next fetch rather than guessed at.
-            // A custom review state is not on the realtime payload's filter either.
-            if (query.collectionId || narrowed) return;
-            if (query.sort !== 'created_desc') return;
-            // Format groups, ranges, codecs and field ranges are SQL predicates the payload
-            // cannot answer; a then-by ordering is likewise left to the next fetch.
-            if (
-              query.placements.length > 0 ||
-              query.campaignIds.length > 0 ||
-              query.usageRights.length > 0 ||
-              query.used != null ||
-              query.shared != null ||
-              query.leadingOnly ||
-              query.search ||
-              query.families.length > 0 ||
-              query.ranges ||
-              query.technical ||
-              query.fieldRanges.length > 0 ||
-              query.thenBy.length > 0
-            ) {
-              return;
-            }
             const inserted = row as MediaAssetRow;
-            const insertedTags = inserted.tags ?? [];
-            // Carousel slide rows never render as grid tiles — the cover row
-            // (which follows in the same batch) represents the group.
-            if (insertedTags.includes(CAROUSEL_SLIDE_TAG)) return;
-            if (query.createdWith.length > 0 && !query.createdWith.includes(inserted.source)) {
-              return;
-            }
-            const kind = mediaTypeToKind(query.mediaType);
-            if (kind && inserted.kind !== kind) return;
-            if (query.mediaType === 'carousel') return;
-            if (
-              query.reviewStatuses.length > 0 &&
-              !query.reviewStatuses.includes(inserted.review_status ?? 'none')
-            ) {
-              return;
-            }
-            if (query.tags.length > 0 && !query.tags.every((tag) => insertedTags.includes(tag))) {
-              return;
-            }
-            setAssets((prev) => {
-              if (prev.some((a) => a.id === inserted.id)) return prev;
-              return [rowToStub(inserted), ...prev];
-            });
-            void hydrateSignedUrl(inserted.id);
+            if (realtimeRowLeadsView(query, narrowed, inserted)) surfaceRow(inserted);
           },
         },
         {
@@ -301,7 +350,7 @@ export function useMediaLibrary(params: {
         },
       ],
     });
-  }, [brandId, queryKey, query, narrowed, hydrateSignedUrl]);
+  }, [brandId, queryKey, query, narrowed, surfaceRow]);
 
   return useMemo(
     () => ({ assets, hasMore, loadingMore, loadMore, browseError, retry }),

@@ -8,13 +8,17 @@ import {
   dayOverDayComparisonFromTrends,
   enumerateDates,
   filterPostsByYoutubeType,
+  firstPostPage,
   formatWatchTime,
   isTrendKeyGraphable,
   isYouTubeShort,
   latestNumericDate,
   MIN_GRAPHABLE_TREND_POINTS,
+  nextPostPage,
   normalizeDailyBreakdown,
   POST_GALLERY_MAX_DAYS,
+  POST_PAGE_LIMIT,
+  postPageRange,
   postPeriodComparisons,
   postWindowDays,
   postWindowRange,
@@ -561,6 +565,33 @@ describe('normalizeDailyBreakdown', () => {
       { date: '2026-07-25', views: 1 },
     ]);
     expect(points.map((point) => point.date)).toEqual(['2026-07-25', '2026-07-26']);
+  });
+});
+
+describe('post gallery paging', () => {
+  // Gallery House on 2026-12-07: a few posts this week, one in the 90-day band,
+  // and the rest of its history older than that. The feed used to stop at 90 days
+  // and trust each window's (edge-capped) page as complete.
+  it('stays in a truncated window, then pages past the 90-day boundaries until history runs out', () => {
+    const now = new Date('2026-12-07T22:32:00.000Z');
+    const postedOn = (timestamp: string) => ({ timestamp });
+
+    const first = firstPostPage(now);
+    expect(postPageRange(first, now)).toEqual({ from: '2026-12-01', to: '2026-12-07' });
+
+    const fullPage = Array.from({ length: POST_PAGE_LIMIT }, () =>
+      postedOn('2026-12-04T19:00:00+0000'),
+    );
+    expect(nextPostPage(first, fullPage, now)).toEqual({ windowOffset: 0, to: '2026-12-04' });
+
+    let cursor = nextPostPage(first, [postedOn('2026-12-02T19:01:40+0000')], now);
+    cursor = cursor && nextPostPage(cursor, [], now);
+    cursor = cursor && nextPostPage(cursor, [], now);
+    cursor = cursor && nextPostPage(cursor, [postedOn('2026-09-12T00:13:58+0000')], now);
+    expect(cursor && postPageRange(cursor, now)).toEqual({ from: '2010-10-06', to: '2026-09-08' });
+
+    const history = [postedOn('2026-08-21T23:10:12+0000'), postedOn('2025-12-17T07:39:58+0000')];
+    expect(cursor && nextPostPage(cursor, history, now)).toBeNull();
   });
 });
 
