@@ -9,6 +9,7 @@ import {
 import { FileUp, FolderUp } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { FORGE_DESIGN_EXTENSIONS } from '@/components/forge/designFiles';
 import { NewPresentationButton } from '@/components/forge/presentations/NewPresentationButton';
 import { FigmaImportDialog } from '@/components/library/FigmaImportDialog';
 import { Button } from '@/components/ui/button';
@@ -21,14 +22,7 @@ import {
 import { cn } from '@/lib/utils';
 
 export const FORGE_PROJECT_ACCEPT =
-  '.aep,.aepx,.aet,.zip,.html,.htm,.psd,.ai,.blend,.pptx,.potx,.ttf,.otf';
-
-/** Layered Photoshop and Illustrator files the Forge turns into a template: every layer comes in,
- * text stays live. */
-export const FORGE_DESIGN_EXTENSIONS = ['.psd', '.ai'];
-
-export const isForgeDesignFile = (name: string) =>
-  FORGE_DESIGN_EXTENSIONS.includes(name.slice(name.lastIndexOf('.')).toLowerCase());
+  '.aep,.aepx,.aet,.zip,.html,.htm,.psd,.psb,.ai,.prproj,.blend,.pptx,.potx,.ttf,.otf';
 
 /** The Library upload records no checksum above this size, so a bigger file has nothing to match. */
 const HASHED_UP_TO_BYTES = 64 * 1024 * 1024;

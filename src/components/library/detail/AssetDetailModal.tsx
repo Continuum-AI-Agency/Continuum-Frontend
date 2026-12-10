@@ -58,6 +58,7 @@ import { CompareAssetsDialog } from './compare/CompareAssetsDialog';
 import { DeleteAssetButton } from './DeleteAssetButton';
 import { FilePreviewStage, PdfPreview } from './FilePreviewStage';
 import { ImageAnnotationLayer } from './ImageAnnotationLayer';
+import { MakeTemplateButton } from './MakeTemplateButton';
 import { OlderFileStage } from './OlderFileStage';
 import { OpenInCanvasButton } from './OpenInCanvasButton';
 import { PerformancePanel } from './PerformancePanel';
@@ -737,6 +738,7 @@ function AssetDetailDialog({
                       onAssetChanged={onAssetChanged}
                     />
                     <SetBrandLogoButton brandId={brandId} asset={asset} />
+                    <MakeTemplateButton brandId={brandId} asset={asset} />
                     {asset.kind === 'image' ? (
                       <BrandIdentityTagMenu
                         key={asset.id}
