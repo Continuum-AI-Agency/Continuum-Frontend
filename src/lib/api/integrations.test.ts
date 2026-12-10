@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
 type MaybeSingleResult = { data: { id: string } | null; error: null };
-type SingleResult = { data: { id: string }; error: null };
+type SingleResult = {
+  data: { id: string } | null;
+  error: { code: string; message: string } | null;
+};
 type DeleteResult = { error: null };
 
 const lookupMaybeSingle = mock<() => Promise<MaybeSingleResult>>(() =>
@@ -72,6 +75,22 @@ describe('brand integration assignment helpers', () => {
     expect(schemaMock).toHaveBeenCalledWith('brand_profiles');
     expect(fromMock).toHaveBeenCalledWith('brand_profile_integration_accounts');
     expect(insertSelectSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it('names who may assign when row-level security refuses the row (42501)', async () => {
+    lookupMaybeSingle.mockResolvedValue({ data: null, error: null });
+    insertSelectSingle.mockResolvedValue({
+      data: null,
+      error: {
+        code: '42501',
+        message:
+          'new row violates row-level security policy for table "brand_profile_integration_accounts"',
+      },
+    });
+
+    await expect(assignBrandIntegrationAccount('brand-1', 'asset-1')).rejects.toMatchObject({
+      code: 'account_assign_denied',
+    });
   });
 
   it('returns existing assignment id without inserting (idempotent)', async () => {
