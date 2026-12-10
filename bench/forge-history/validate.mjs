@@ -22,7 +22,7 @@ function problems(c, file) {
   need(c.surface === 'web', 'surface');
   need(OPS.includes(c.op), 'op');
   for (const f of ['scenario', 'role', 'templateId']) need(isString(c[f]) && c[f], f);
-  need(basename(file) === `${c.op}.${c.role}.json`, 'file name is <op>.<role>.json');
+  need(basename(file) === `${c.op}.${c.role}.${String(c.templateId).slice(0, 8)}.json`, 'file name is <op>.<role>.<id8>.json');
   need(isObject(c.reach) && typeof c.reach.bound === 'boolean', 'reach.bound');
   need(c.reach?.bound ? isString(c.reach.control) : c.reach?.control === null, 'reach.control');
   need(Array.isArray(c.steps), 'steps');
@@ -83,6 +83,9 @@ for (const file of run.written) {
   row.errors += c.error ? 1 : 0;
 }
 const uncovered = OPS.filter((op) => !covered.has(op));
+// One case per (operation, template): a file named twice would have overwritten a template's case.
+const distinct = new Set(run.written.map((file) => basename(file))).size;
+const short = run.expected - distinct;
 
 console.log(`fixtures ${run.fixtures}${run.sample ? ' (SAMPLE: not recorded)' : ''}`);
 console.log(`cases    ${run.cases}  split=${run.split}  roles=${run.roles.join(',')}`);
@@ -98,4 +101,6 @@ console.log(
 );
 for (const line of invalid) console.log(`INVALID ${line}`);
 if (uncovered.length) console.log(`NO CASE for ${uncovered.join(', ')}`);
-process.exit(invalid.length || uncovered.length ? 1 : 0);
+console.log(`cases per (op, template): ${distinct} distinct of ${run.expected} expected`);
+if (short) console.log(`MISSING ${short} (op, template) cases`);
+process.exit(invalid.length || uncovered.length || short ? 1 : 0);

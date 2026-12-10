@@ -65,8 +65,16 @@ type Step = {
   fixtureKey: string;
 };
 
-const fixtureFiles = (dir: string) =>
-  existsSync(dir)
+/** One fixture per scenario template: the files index.json lists, else every <scenario>/*.json. */
+const fixtureFiles = (dir: string): string[] => {
+  const index = join(dir, 'index.json');
+  const listed = existsSync(index)
+    ? ((JSON.parse(readFileSync(index, 'utf8')) as { roles?: Array<{ file?: string }> }).roles ?? [])
+        .map((r) => r.file)
+        .filter((file): file is string => Boolean(file))
+    : [];
+  if (listed.length) return listed.map((file) => join(dir, file));
+  return existsSync(dir)
     ? readdirSync(dir, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .flatMap((d) =>
@@ -75,6 +83,7 @@ const fixtureFiles = (dir: string) =>
             .map((f) => join(dir, d.name, f)),
         )
     : [];
+};
 
 const realFixtures = join(HARNESS, 'fixtures');
 const sample = !process.env.GITLIB_FIXTURES && fixtureFiles(realFixtures).length === 0;
@@ -311,9 +320,11 @@ mkdirSync(CASES, { recursive: true });
 for (const op of OPS) {
   const roles = fixtures.filter((f) => f.scenario === SCENARIO[op]);
   for (const fixture of roles) {
-    test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}`, async () => {
+    const id8 = fixture.templateId.slice(0, 8);
+    test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}.${id8}`, async () => {
       const caseFile = await runCase(op, fixture, BOUND[op]);
-      const path = join(CASES, `${op}.${fixture.role}.json`);
+      // One case per (operation, template): several templates share a role.
+      const path = join(CASES, `${op}.${fixture.role}.${id8}.json`);
       writeFileSync(path, `${JSON.stringify(caseFile, null, 2)}\n`);
       written.push(path);
       expect(caseFile.error ?? '').not.toStartWith('driver:');
@@ -324,7 +335,7 @@ for (const op of OPS) {
 test('run manifest for the validator', () => {
   writeFileSync(
     join(HERE, '.last-run.json'),
-    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => f.role), written }, null, 2)}\n`,
+    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => SCENARIO[op] === f.scenario).length, 0), written }, null, 2)}\n`,
   );
   expect(fixtures.length).toBeGreaterThan(0);
 });
