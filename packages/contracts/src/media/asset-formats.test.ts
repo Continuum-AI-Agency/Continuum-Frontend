@@ -88,7 +88,6 @@ describe('container video (MKV / AVI / WMV)', () => {
 describe('office documents', () => {
   it.each([
     ['brief.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    ['deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
     ['budget.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
     ['old.doc', 'application/msword'],
     ['old.ppt', 'application/vnd.ms-powerpoint'],
@@ -332,5 +331,21 @@ describe('libraryUploadRefusal (decided before any byte is sent)', () => {
       'must be 250 MB',
     );
     expect(libraryUploadRefusal({ fileName: 'comp.aep', sizeBytes: 250 * MB })).toBeNull();
+  });
+});
+
+
+describe('presentation templates', () => {
+  it.each([
+    ['brand.pptx', 'application/octet-stream'],
+    ['brand.potx', 'application/vnd.openxmlformats-officedocument.presentationml.template'],
+    ['upload', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  ])('%s is a presentation source', (fileName, mimeType) => {
+    const format = classifyLibraryFile({ fileName, mimeType });
+    if (!format.accepted) throw new Error('expected presentation to be accepted');
+    expect(format.family).toBe('presentation');
+    expect(format.originalKind).toBe('file');
+    expect(format.previewStrategy).toBe('companion');
+    expect(libraryStorageBucket(format)).toBe('media-source');
   });
 });

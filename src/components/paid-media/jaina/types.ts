@@ -1,6 +1,7 @@
 import type {
   AgentDelegatedFrameData,
   JainaOptimizerCard,
+  JainaHyperframeSet,
   JainaPaidCreativeRenderPayload,
   JainaToolApprovalRequiredPayload,
   JainaToolApprovalResolvedPayload,
@@ -64,6 +65,8 @@ export type JainaChatMessage = {
    * quietly become a snapshot of numbers nobody can trace.
    */
   optimizerCitations?: JainaOptimizerCard[];
+  /** Durable HTML HyperFrames emitted from stored optimizer reads. */
+  optimizerHyperframes?: JainaHyperframeSet[];
   pendingClarification?: {
     id?: string;
     question: string;

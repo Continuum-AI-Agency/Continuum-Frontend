@@ -1,0 +1,5 @@
+Inter 4.1 — Rasmus Andersson. OFL-1.1; see Inter-LICENSE.txt. Source: https://github.com/rsms/inter/tree/v4.1
+
+Ubuntu Light — bundled by epaint_default_fonts 0.36.2. Ubuntu Font Licence 1.0; see Ubuntu-LICENSE.txt.
+Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+Source: https://crates.io/crates/epaint_default_fonts/0.36.2

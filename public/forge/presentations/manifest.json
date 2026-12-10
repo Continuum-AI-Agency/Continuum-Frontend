@@ -1,0 +1,57 @@
+{
+  "engineVersion": "457406a7-forge-1-font4989b125",
+  "fontBundleHash": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+  "upstreamCommit": "457406a7a5b62425e915926c8ccb0984e61a198c",
+  "fontSource": "https://github.com/rsms/inter/blob/v4.1/docs/font-files/InterVariable.ttf",
+  "assets": {
+    "FONT-NOTICES.txt": {
+      "sha256": "52373b7b8f841310555512a566d364fb435e5ccef9851aac21d73bb7401c81c8",
+      "bytes": 354
+    },
+    "Inter-LICENSE.txt": {
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+      "bytes": 4380
+    },
+    "Ubuntu-LICENSE.txt": {
+      "sha256": "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002",
+      "bytes": 4673
+    },
+    "forge_deckcraft.d.ts": {
+      "sha256": "451c9c6943480a4f9f2169890583b76b9074978d5a156da4d98f93d5e1ab1104",
+      "bytes": 1623
+    },
+    "forge_deckcraft.js": {
+      "sha256": "32df845fbb6e786e28bbedaab114eceb70a906c66924a335ee9f2240171ab6bb",
+      "bytes": 6822
+    },
+    "forge_deckcraft_bg.wasm": {
+      "sha256": "eb7cf1f2c42677960c9dbadc742a71ca3ae0ba0745c8ff92de49170f81e1cd42",
+      "bytes": 21626002
+    },
+    "forge_deckcraft_bg.wasm.d.ts": {
+      "sha256": "891c9bfad1899e202a5ee947046ddbeed392f10deff0d648df50459da80e5d50",
+      "bytes": 480
+    },
+    "worker.js": {
+      "sha256": "6d01d9610a7aa611d2a9dadad53c37e7b2ca67feb1ec1ed0a10d28ba634288db",
+      "bytes": 481
+    }
+  },
+  "fonts": [
+    {
+      "family": "Inter",
+      "version": "4.1",
+      "sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+      "license": "Inter-LICENSE.txt"
+    },
+    {
+      "family": "Ubuntu Light",
+      "dependency": "epaint_default_fonts 0.36.2",
+      "sha256": "80307b8da7649aa4ee4d484b232140e3ce1ec0ca093073d3c53c8f5a5ced7a70",
+      "license": "Ubuntu-LICENSE.txt"
+    }
+  ],
+  "profile": "release",
+  "forgeCommit": "f70fcf3a50196d6e57b167a29e55f9c2130787c4",
+  "sourceFingerprint": "21c1d4adf24fbe473ebaddb38f347aa85e8c43b62532657c225fcc71571d4fc0"
+}

@@ -11,6 +11,7 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { uploadRefusal } from '@/components/forge/ForgeProjectDrop';
 import { repairMissingMediaZip } from '@/components/forge/repairMissingMedia';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -43,6 +44,7 @@ type SourceRebindProps = {
   repairOnly?: boolean;
   onNeedsReview?: (versionId: string) => void;
   aepName?: string;
+  sourceFamily?: 'presentation';
   onConfirmed: () => Promise<void>;
   missingFootage?: Array<{ name: string | null; file: string }>;
   /** A file dropped on the gallery as this template's next revision: uploaded once, on arrival. */
@@ -67,6 +69,7 @@ function SourceRebindForm({
   repairOnly = false,
   onNeedsReview,
   aepName,
+  sourceFamily,
   onConfirmed,
   initialFile,
   onInitialFileTaken,
@@ -371,7 +374,7 @@ function SourceRebindForm({
             setPreview(null);
           }}
         >
-          <SelectTrigger className="w-72" aria-label="Source revision">
+          <SelectTrigger className="w-72 max-w-full" aria-label="Source revision">
             <SelectValue placeholder="Choose an existing version">
               {versionLabel(versions.find((item) => item.id === versionId))}
             </SelectValue>
@@ -396,7 +399,7 @@ function SourceRebindForm({
         <Label className="cursor-pointer">
           <Input
             type="file"
-            accept=".aep,.aepx,.aet,.zip"
+            accept={sourceFamily === 'presentation' ? '.pptx,.potx' : '.aep,.aepx,.aet,.zip'}
             className="sr-only"
             disabled={busy}
             onChange={(event) => {
@@ -423,11 +426,26 @@ function SourceRebindForm({
       ) : null}
       {preview ? (
         <div className="flex flex-col gap-3">
-          <div className="overflow-hidden border-y border-border">
+          {preview.presentation ? (
+            <Alert>
+              <AlertTitle>Presentation source changes</AlertTitle>
+              <AlertDescription>
+                {preview.presentation.previousSlideCount} → {preview.presentation.nextSlideCount}{' '}
+                slides; {preview.presentation.previousObjectCount} →{' '}
+                {preview.presentation.nextObjectCount} objects.
+                {preview.presentation.diagnostics.map((diagnostic, index) => (
+                  <p key={`${diagnostic.code}:${index}`}>{diagnostic.message}</p>
+                ))}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="overflow-auto border-y border-border">
             <table className="w-full text-xs">
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-3 py-2 text-left">Slot</th>
+                  <th className="px-3 py-2 text-left">
+                    {sourceFamily === 'presentation' ? 'Object or field' : 'Slot'}
+                  </th>
                   <th className="px-3 py-2 text-left">Kind</th>
                   <th className="px-3 py-2 text-left">Change</th>
                 </tr>

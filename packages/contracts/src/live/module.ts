@@ -1,0 +1,99 @@
+// Continuum Live — a module: one typed statement placed on a canvas.
+//
+// A module is the persisted row (`public.live_modules`) and the payload the Frontend renders. Its
+// `spec` is the re-runnable statement (tool + action + args): refreshing a module re-runs the spec
+// and replaces the envelope in place, under the same `id`, so the Frontend transforms the module
+// rather than adding a new one. `reason` says why it appeared, citing the figure or the turn.
+//
+// Layout: `zone` is decided by the Backend's zone solver (focus 8 cols, rail 4 cols capped at two
+// modules, shelf for aged modules). Modules age per turn: `active` → `aging` → `shelved`. A pinned
+// or locked module never ages; a locked module's envelope is not replaced by context changes.
+
+import { z } from 'zod';
+import { liveArchetypeSchema } from './archetypes';
+import { liveSizeSchema } from './catalog';
+import { liveEnvelopeSchema } from './envelope';
+import { liveVisibilitySchema } from './visibility';
+
+export const liveOriginSchema = z.enum([
+  'jaina',
+  'organic',
+  'mcp',
+  'watchman',
+  'context',
+  'system',
+  'user',
+]);
+export type LiveOrigin = z.infer<typeof liveOriginSchema>;
+
+export const liveAgentSchema = z.enum(['jaina', 'organic', 'mcp']);
+export type LiveAgent = z.infer<typeof liveAgentSchema>;
+
+/** The conversation that produced a module. */
+export const liveSessionRefSchema = z.object({
+  agent: liveAgentSchema,
+  sessionId: z.string().min(1),
+});
+export type LiveSessionRef = z.infer<typeof liveSessionRefSchema>;
+
+export const liveZoneSchema = z.enum(['focus', 'rail', 'shelf']);
+export type LiveZone = z.infer<typeof liveZoneSchema>;
+
+export const liveModuleStateSchema = z.enum(['active', 'aging', 'shelved', 'removed']);
+export type LiveModuleState = z.infer<typeof liveModuleStateSchema>;
+
+/** String-valued params; numbers and dates travel as strings so agent tool schemas stay flat. */
+export const liveParamsSchema = z.record(z.string(), z.string());
+export type LiveParams = z.infer<typeof liveParamsSchema>;
+
+/** The re-runnable statement behind a module. */
+export const liveModuleSpecSchema = z.object({
+  tool: z.string().min(1),
+  action: z.string().optional(),
+  args: z.record(z.string(), z.unknown()),
+  /** Date range the read covers, when it has one: `last_7d`, `2026-11-01..2026-11-30`. */
+  range: z.string().optional(),
+});
+export type LiveModuleSpec = z.infer<typeof liveModuleSpecSchema>;
+
+export const liveModuleSchema = z.object({
+  id: z.string().uuid(),
+  brandId: z.string().uuid(),
+  /** The canvas the module sits on (the brand's Now canvas included; a saved canvas holds its
+   *  own copies). Null only for a module that has not been stored on a canvas yet. */
+  canvasId: z.string().uuid().nullable(),
+  /** Catalog type (kebab id). */
+  type: z.string().min(1),
+  archetype: liveArchetypeSchema,
+  title: z.string().min(1),
+  /** Why it appeared — cites the figure or the turn. */
+  reason: z.string(),
+  origin: liveOriginSchema,
+  sessionRef: liveSessionRefSchema.nullable(),
+  params: liveParamsSchema,
+  spec: liveModuleSpecSchema,
+  envelope: liveEnvelopeSchema,
+  zone: liveZoneSchema,
+  size: liveSizeSchema,
+  pinned: z.boolean(),
+  locked: z.boolean(),
+  state: liveModuleStateSchema,
+  /** The canvas turn the module was last placed or refreshed on; drives ageing. */
+  turn: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  /** Monotonic per database; the Frontend drops a broadcast older than what it holds. */
+  seq: z.number().int(),
+  /** V2 (F40): who the module is for. Absent on V1 rows, which read as `agency`. */
+  visibility: liveVisibilitySchema.optional(),
+});
+export type LiveModule = z.infer<typeof liveModuleSchema>;
+
+/** Turns after which an unpinned module ages, then shelves. */
+export const LIVE_AGING_TURNS = 3;
+export const LIVE_SHELF_TURNS = 6;
+/** The right rail holds at most this many modules. */
+export const LIVE_RAIL_MAX = 2;
+export const LIVE_GRID_COLUMNS = 12;
+export const LIVE_FOCUS_COLUMNS = 8;
+export const LIVE_RAIL_COLUMNS = 4;

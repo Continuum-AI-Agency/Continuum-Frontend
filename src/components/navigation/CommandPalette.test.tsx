@@ -3,7 +3,9 @@
 // (mirrors AdminUserList.test.tsx / OrganicWorkspaceTabs.test.tsx; the focused
 // agent-validate runner does not apply this preload, so run it in the batch).
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { LayerDraftState } from '@/components/forge/layerDraft';
+import { useForgeExitGuard } from '@/components/forge/useForgeExitGuard';
 
 // Mutable route + navigation spy, controlled per test.
 let pathnameState = '/scale';
@@ -78,6 +80,28 @@ mock.module('motion/react', () => ({
 
 import { CommandPalette } from './CommandPalette';
 
+function DirtyForgeDraft() {
+  const guard = useForgeExitGuard();
+  const draft: LayerDraftState = {
+    dirty: true,
+    busy: false,
+    saveLabel: 'Save variant',
+    save: async () => {
+      guard.onDraftChange(null);
+      return true;
+    },
+    discard: () => guard.onDraftChange(null),
+  };
+  return (
+    <>
+      <button type="button" onClick={() => guard.onDraftChange(draft)}>
+        Make draft dirty
+      </button>
+      {guard.dialog}
+    </>
+  );
+}
+
 function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   const match = Array.from(root.querySelectorAll('button')).find(
     (b) => b.textContent?.trim() === text,
@@ -115,13 +139,45 @@ describe('CommandPalette contextual suggestions', () => {
     expect(container.textContent).not.toContain('Ask Jaina');
   });
 
-  it("navigates to a suggestion's deep link when selected", () => {
+  it("navigates to a suggestion's deep link when selected", async () => {
     pathnameState = '/scale';
     const { container } = render(<CommandPalette />);
 
     fireEvent.click(buttonByText(container, 'Ask Jaina'));
 
-    expect(pushMock).toHaveBeenCalledWith('/scale?tab=jaina');
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/scale?tab=jaina'));
+  });
+
+  it('keeps the command palette route pending when the person stays in Forge', async () => {
+    pathnameState = '/scale';
+    const { container } = render(
+      <>
+        <DirtyForgeDraft />
+        <CommandPalette />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Make draft dirty' }));
+    fireEvent.click(buttonByText(container, 'Ask Jaina'));
+
+    expect(pushMock).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('continues command palette navigation only after guarded save succeeds', async () => {
+    pathnameState = '/scale';
+    const { container } = render(
+      <>
+        <DirtyForgeDraft />
+        <CommandPalette />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Make draft dirty' }));
+    fireEvent.click(buttonByText(container, 'Ask Jaina'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save variant' }));
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/scale?tab=jaina'));
   });
 
   it('omits the suggestions group on a route with no curated actions', () => {

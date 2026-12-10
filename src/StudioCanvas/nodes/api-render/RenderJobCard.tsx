@@ -188,7 +188,7 @@ export function RenderJobCard({
       {job.outputs.map((output) => (
         <div key={output.id} className="mt-1 space-y-1">
           {/* A master (MOV/MXF) is a download: browsers cannot play ProRes or MXF inline. */}
-          {isBucketOnlyRenderFile(output.fileName) ? null : output.kind === 'video' ? (
+          {isBucketOnlyRenderFile(output.fileName) || output.kind === 'file' ? null : output.kind === 'video' ? (
             // biome-ignore lint/a11y/useMediaCaption: a rendered ad has no caption track
             <video
               className="nodrag w-full rounded border border-border/60"

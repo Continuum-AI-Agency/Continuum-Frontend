@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { presentationDiagnosticSchema } from './presentation';
 
 export const templateRebindSlotSchema = z
   .object({
@@ -20,6 +21,7 @@ export const templateRebindPreviewSchema = z
     slots: z.array(templateRebindSlotSchema),
     missingFootage: z.array(z.object({ name: z.string().nullable(), file: z.string() })).optional(),
     requiresReview: z.boolean(),
+    presentation: z.object({ previousSlideCount: z.number().int().nonnegative(), nextSlideCount: z.number().int().nonnegative(), previousObjectCount: z.number().int().nonnegative(), nextObjectCount: z.number().int().nonnegative(), diagnostics: z.array(presentationDiagnosticSchema) }).strict().optional(),
   })
   .strict();
 export type TemplateRebindPreview = z.infer<typeof templateRebindPreviewSchema>;

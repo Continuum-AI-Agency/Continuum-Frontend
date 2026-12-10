@@ -14,6 +14,7 @@ import {
   Download,
   Eye,
   FolderOpen,
+  GitCommitHorizontal,
   Loader2,
   Play,
   Plus,
@@ -21,7 +22,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { Fragment, type ReactNode, type Ref } from 'react';
+import { Fragment, type ReactNode, type Ref, useId } from 'react';
 import { RatioGlyph } from '@/components/forge/RatioGlyph';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,6 +42,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
+import type { CheckpointGraph } from './templateCheckpoints';
+import { shortSha } from './templateVersion';
 
 // The Render tab's toolbar: four controls, left to right in the order a person uses them —
 // which template, add rows, import rows, save and render. Which set the rows belong to is the
@@ -74,6 +77,9 @@ export function RenderToolbar({
   onAddFromInputs,
   layerSwitches,
   onAskSwitch,
+  checkpoints,
+  templateRef,
+  onTemplateRefChange,
   onUpload,
   onDownloadTemplate,
   dirty,
@@ -86,6 +92,7 @@ export function RenderToolbar({
   fireHint,
   busy,
   onRender,
+  onReviewMissingFonts,
 }: {
   templates: ApiRenderTemplateSummary[];
   templateKey: string;
@@ -103,6 +110,10 @@ export function RenderToolbar({
   onDraftWithAi: () => void;
   draftAnchorRef?: Ref<HTMLButtonElement>;
   onAddFromInputs: (set: ApiRenderInputSet) => void;
+  /** The template's checkpoints (null until its history is read) and the one this render pins. */
+  checkpoints: CheckpointGraph | null;
+  templateRef: string | null;
+  onTemplateRefChange: (ref: string | null) => void;
   /** Layer Show switches no row can change yet; picking one asks for it per row. */
   layerSwitches: ApiRenderVariable[];
   onAskSwitch: (variable: ApiRenderVariable) => void;
@@ -123,6 +134,7 @@ export function RenderToolbar({
   fireHint: string | null;
   busy: 'saving' | 'firing' | null;
   onRender: () => void;
+  onReviewMissingFonts?: () => void;
 }) {
   const current = templates.find(
     (template) => template.key === templateKey && (!bindingId || template.bindingId === bindingId),
@@ -176,6 +188,13 @@ export function RenderToolbar({
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {checkpoints?.live ? (
+          <CheckpointPicker
+            graph={checkpoints}
+            templateRef={templateRef}
+            onChange={onTemplateRefChange}
+          />
+        ) : null}
       </Control>
 
       {ready ? (
@@ -321,6 +340,7 @@ export function RenderToolbar({
               fireHint={fireHint}
               firing={busy === 'firing'}
               onRender={onRender}
+              onReviewMissingFonts={onReviewMissingFonts}
             />
           </Control>
         </>
@@ -333,7 +353,7 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 
 /**
  * `Render 4 rows · 12 files`, with the files per ratio on hover. A disabled button takes no
- * pointer, so while it waits it says why in its title instead.
+ * pointer, so while it waits the reason remains visible beside it.
  */
 function RenderButton({
   selectedCount,
@@ -342,6 +362,7 @@ function RenderButton({
   fireHint,
   firing,
   onRender,
+  onReviewMissingFonts,
 }: {
   selectedCount: number;
   files: { total: number; byRatio: Array<[ratio: string, count: number]>; replacements: number };
@@ -349,7 +370,10 @@ function RenderButton({
   fireHint: string | null;
   firing: boolean;
   onRender: () => void;
+  onReviewMissingFonts?: () => void;
 }) {
+  const hintId = useId();
+  const showHint = disabled && selectedCount > 0 && Boolean(fireHint);
   const button = (
     <Button
       type="button"
@@ -357,6 +381,7 @@ function RenderButton({
       className="gap-1.5"
       disabled={disabled}
       title={disabled ? (fireHint ?? undefined) : undefined}
+      aria-describedby={showHint ? hintId : undefined}
       onClick={onRender}
     >
       {firing ? (
@@ -369,8 +394,7 @@ function RenderButton({
         : 'Render'}
     </Button>
   );
-  if (!selectedCount) return button;
-  return (
+  const content = !selectedCount ? button : (
     <Tooltip>
       <TooltipTrigger render={button} />
       <TooltipContent side="bottom" className="font-mono text-2xs tabular-nums">
@@ -389,5 +413,102 @@ function RenderButton({
         ) : null}
       </TooltipContent>
     </Tooltip>
+  );
+  return (
+    <div className="flex max-w-md flex-col items-start gap-1">
+      {content}
+      {onReviewMissingFonts ? (
+        <Button type="button" size="xs" variant="outline" onClick={onReviewMissingFonts}>
+          Review font override
+        </Button>
+      ) : null}
+      {showHint ? (
+        <p id={hintId} role="status" className="text-xs text-muted-foreground">
+          {fireHint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Which checkpoint of the template this render uses — git's choice between following a branch and
+ * checking out a commit. "Follow live" renders whatever is live when the render runs; "Pin" sends
+ * the live checkpoint's name, and the preflight refuses if the template's live checkpoint has moved
+ * since. A checkpoint that is not live is listed but cannot be picked: the fleet renders one live
+ * checkpoint per template, so rendering another one means making it live first.
+ */
+function CheckpointPicker({
+  graph,
+  templateRef,
+  onChange,
+}: {
+  graph: CheckpointGraph;
+  templateRef: string | null;
+  onChange: (ref: string | null) => void;
+}) {
+  const live = graph.live;
+  if (!live) return null;
+  const others = graph.rows.filter((row) => !row.live);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="gap-1.5 px-2 text-xs"
+            aria-label="Checkpoint"
+          >
+            <GitCommitHorizontal className="size-3.5" aria-hidden />
+            <span className="font-mono">{shortSha(live.id)}</span>
+            <span className="text-muted-foreground">{templateRef ? 'pinned' : 'live'}</span>
+            <ChevronDown className="size-3.5" aria-hidden />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="start" className="w-80">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+            Which checkpoint of this template renders
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={templateRef ?? 'live'}
+            onValueChange={(value) => onChange(value === 'live' ? null : value)}
+          >
+            <DropdownMenuRadioItem value="live">
+              Follow live — whatever is live when it renders
+            </DropdownMenuRadioItem>
+            {graph.liveRef ? (
+              <DropdownMenuRadioItem value={graph.liveRef}>
+                Pin {live.kind.toLowerCase()} {shortSha(live.id)} — refuse if live moves
+              </DropdownMenuRadioItem>
+            ) : null}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        {others.length ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+                Not live — make one live to render from it
+              </DropdownMenuLabel>
+              {others.map((row) => (
+                <DropdownMenuItem key={row.id} disabled>
+                  <span className="truncate">
+                    {row.kind}
+                    {row.branch ? ` · ${row.branch}` : ''}
+                  </span>
+                  <span className="ml-auto font-mono text-2xs text-muted-foreground">
+                    {shortSha(row.id)}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

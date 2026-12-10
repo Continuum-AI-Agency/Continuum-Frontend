@@ -4,6 +4,7 @@ import { Building2, Loader2, Moon, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import React from 'react';
+import { confirmForgeExit } from '@/components/forge/useForgeExitGuard';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { useTheme } from '@/components/theme-provider';
 import {
@@ -85,6 +86,22 @@ export function CommandPalette({
     fn();
   }
 
+  function navigate(href: string, recent?: RecentPage) {
+    void confirmForgeExit().then((allowed) => {
+      if (!allowed) return;
+      setOpen(false);
+      if (recent) {
+        const updated = [recent, ...recentPages.filter((page) => page.href !== recent.href)].slice(
+          0,
+          MAX_RECENT,
+        );
+        setRecentPages(updated);
+        saveRecent(activeBrandId, updated);
+      }
+      router.push(href);
+    });
+  }
+
   const footerItems = APP_NAVIGATION_FOOTER.filter((item) => !item.adminOnly || isAdmin);
   const visibleRecentPages = recentPages.filter(
     (page) => hasAutomationAccess || !page.href.startsWith('/automations'),
@@ -116,7 +133,7 @@ export function CommandPalette({
                   <CommandItem
                     key={page.href}
                     value={`recent ${page.label} ${page.href}`}
-                    onSelect={() => run(() => router.push(page.href))}
+                    onSelect={() => navigate(page.href)}
                   >
                     <span className="text-muted-foreground font-mono text-xs">↩</span>
                     {page.label}
@@ -137,7 +154,7 @@ export function CommandPalette({
                       key={suggestion.href}
                       value={`suggested ${suggestion.label}`}
                       onSelect={() =>
-                        run(() => router.push(suggestion.href), {
+                        navigate(suggestion.href, {
                           href: suggestion.href,
                           label: suggestion.label,
                         })
@@ -160,9 +177,7 @@ export function CommandPalette({
                 <CommandItem
                   key={item.href}
                   value={item.label}
-                  onSelect={() =>
-                    run(() => router.push(item.href), { href: item.href, label: item.label })
-                  }
+                  onSelect={() => navigate(item.href, { href: item.href, label: item.label })}
                 >
                   <Icon />
                   {item.label}
@@ -215,9 +230,7 @@ export function CommandPalette({
                 <CommandItem
                   key={item.href}
                   value={item.label}
-                  onSelect={() =>
-                    run(() => router.push(item.href), { href: item.href, label: item.label })
-                  }
+                  onSelect={() => navigate(item.href, { href: item.href, label: item.label })}
                 >
                   <Icon />
                   {item.label}

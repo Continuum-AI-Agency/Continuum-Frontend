@@ -6,7 +6,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/r
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ComponentProps } from 'react';
-import { type ElementType, Suspense, useEffect, useState } from 'react';
+import { type ElementType, Suspense, useCallback, useEffect, useState } from 'react';
 import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { Pill } from '@/components/kibo-ui/pill';
@@ -49,6 +49,7 @@ import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import { cn } from '@/lib/utils';
 import { BrandSwitcher } from './BrandSwitcher';
 import { useCommandPalette } from './CommandPaletteProvider';
+import { navigateAfterForgeExit as guardedNavigate } from './guardedNavigation';
 import {
   APP_NAVIGATION_FOOTER,
   APP_NAVIGATION_GROUPS,
@@ -149,6 +150,10 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const navigateAfterForgeExit = useCallback(
+    (href: string) => guardedNavigate(href, router.push),
+    [router],
+  );
   const { isMobile, state, collapseHover } = useSidebar();
   const { logout, isPending } = useAuth();
   const { user, activeBrandId, permissions } = useActiveBrandContext();
@@ -159,7 +164,7 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
     owner,
     pathname,
     section: searchParams.get('section'),
-    navigate: router.push,
+    navigate: navigateAfterForgeExit,
   });
   const { appearance, toggle } = useTheme();
   const { setOpen: openPalette } = useCommandPalette();
@@ -568,7 +573,7 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
                 view={billing}
                 onTopUp={
                   sidebarOpensTopUp(billing, owner)
-                    ? () => openTopUp('sidebar', () => router.push(billing.href))
+                    ? () => openTopUp('sidebar', () => navigateAfterForgeExit(billing.href))
                     : undefined
                 }
               />
