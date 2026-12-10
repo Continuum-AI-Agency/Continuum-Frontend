@@ -6,6 +6,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import type { LibraryMessageKey } from '@/lib/media/filters';
 import { cn } from '@/lib/utils';
 import {
   BUILT_IN_CARD_FIELDS,
@@ -19,13 +20,13 @@ import {
 import { BUILT_IN_LIST_COLUMNS } from './listSort';
 import { useLibraryFieldOptions } from './useLibraryFieldOptions';
 
-const GROUP_LABEL: Record<LibraryFieldGroup | 'custom', string> = {
-  file: 'File',
-  document: 'Document',
-  video: 'Video',
-  audio: 'Audio',
-  workflow: 'Workflow',
-  custom: 'Custom fields',
+const GROUP_LABEL: Record<LibraryFieldGroup | 'custom', LibraryMessageKey> = {
+  file: 'file_50009ce1',
+  document: 'document_d6bd8c0a',
+  video: 'video_d534be82',
+  audio: 'audio_bc1b8890',
+  workflow: 'workflow_2e2d5c56',
+  custom: 'custom_fields_5566db49',
 };
 
 // The List always shows these; offering them there would only toggle them on cards.
@@ -157,7 +158,7 @@ export function CardOptionsMenu({
           {groups.map(({ group, options }) => (
             <div key={group} className="flex flex-col gap-1.5">
               <p className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-                {GROUP_LABEL[group]}
+                {translateUi(GROUP_LABEL[group])}
               </p>
               {options.map((option) => (
                 <div key={option.key} className="flex items-center gap-2 text-sm">

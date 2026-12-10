@@ -329,12 +329,14 @@ function OrganicCalendarWorkspaceInner({
         Record<PublishPlatform, PlannerAccountOption[]>
       >,
       brandId: brandProfileId ?? null,
+      timeZone: brandTimeZone ?? null,
     });
   }, [
     platformAccountIds,
     platformAccountOptions,
     publishAccounts,
     brandProfileId,
+    brandTimeZone,
     setAccountContext,
   ]);
 

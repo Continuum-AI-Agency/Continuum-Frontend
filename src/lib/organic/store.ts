@@ -241,6 +241,8 @@ interface CalendarState {
     accountIds: Partial<Record<PublishPlatform, string>>;
     accountOptions: Partial<Record<PublishPlatform, PlannerAccountOption[]>>;
     brandId: string | null;
+    /** The brand's zone, for rows that stored none of their own (agent and MCP drafts). */
+    timeZone?: string | null;
   };
   gridStatus: GridStatus;
   gridProgress: {
@@ -386,6 +388,7 @@ interface CalendarState {
     accountIds: Partial<Record<PublishPlatform, string>>;
     accountOptions?: Partial<Record<PublishPlatform, PlannerAccountOption[]>>;
     brandId: string | null;
+    timeZone?: string | null;
   }) => void;
   /** Point one platform at a different one of the brand's accounts. */
   selectAccount: (platform: PublishPlatform, accountId: string) => void;
@@ -977,6 +980,7 @@ export const useCalendarStore = create<CalendarState>()(
             accountIds: ctx.accountIds,
             accountOptions: ctx.accountOptions ?? {},
             brandId: ctx.brandId,
+            timeZone: ctx.timeZone ?? null,
           },
         }),
 

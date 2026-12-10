@@ -5,12 +5,14 @@
 // opens on (calendar-utils startOfWeek). Each item lands on the day the calendar itself gives
 // it: a published post on its day in the brand's time zone (the calendar-posts route resolves
 // it), a draft on its stored day (slot_data / content_json dayId, else scheduled_date read in
-// the draft's own stored zone). So the Home and the calendar never disagree about a day.
+// the draft's own stored zone, else the brand's — agent and automation rows store none). So the
+// Home and the calendar never disagree about a day.
 //
 // Counting: a published post is one per platform (organic_published_posts is per platform), a
 // scheduled row is one per platform too, so "posts this week" is publications. A draft waiting
 // for approval counts once per CARD — one post on three platforms is one approval.
 
+import { plannerDayIdInZone } from '@continuum/contracts';
 import {
   buildWeekDays,
   formatDayId,
@@ -72,8 +74,11 @@ export function buildOrganicWeek(input: {
   now: Date;
   posts: OrganicCalendarPostedContent[];
   drafts: PersistedOrganicDraftRow[];
+  /** The brand's zone, as the planner reads it; absent = the browser's. */
+  timeZone?: string | null;
 }): OrganicWeek {
-  const todayId = formatDayId(input.now);
+  const todayId =
+    plannerDayIdInZone(input.now.toISOString(), input.timeZone) ?? formatDayId(input.now);
   // The calendar's own scaffold: a row whose day is not one of these seven maps to null.
   const scaffold = buildWeekDays(organicWeekStart(input.now));
   const days: OrganicWeekDay[] = scaffold.map((day) => ({
@@ -91,7 +96,7 @@ export function buildOrganicWeek(input: {
 
   const rawStatusById = new Map(input.drafts.map((row) => [row.id, rawStatusOf(row)]));
   const entries = input.drafts.flatMap((row) => {
-    const entry = mapPersistedRowToCalendarEntry(row, scaffold);
+    const entry = mapPersistedRowToCalendarEntry(row, scaffold, input.timeZone);
     return entry ? [entry] : [];
   });
 
