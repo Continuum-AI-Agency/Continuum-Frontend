@@ -11,6 +11,7 @@ import {
   ConflictPicker,
   type ForgeGraphVersion,
   type ForgeResolution,
+  forgeHistoryGraph,
   TemplateHistoryPanel,
 } from './TemplateHistoryPanel';
 
@@ -128,4 +129,12 @@ test('a conflicting merge waits until every part has a side, then sends each cho
       { target: 'comp:c/layer:2/prop:position', choice: 'theirs' },
     ],
   ]);
+});
+
+test('a brand off forge-store is asked once; a failing forge is asked again', () => {
+  const { retry } = forgeHistoryGraph(brandId, assetId);
+  expect(retry(0, new Error('template_forge_versioning_off'))).toBe(false);
+  expect(retry(0, new Error('template_revision_source_missing'))).toBe(false);
+  expect(retry(0, new Error('Template history failed (502)'))).toBe(true);
+  expect(retry(2, new Error('Template history failed (502)'))).toBe(false);
 });

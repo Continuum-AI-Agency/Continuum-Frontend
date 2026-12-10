@@ -56,6 +56,28 @@ const shown = (value: unknown) =>
       ? value
       : JSON.stringify(value);
 
+// The Backend's 404s for this API: the brand is not on forge-store, or the asset has no forge
+// template. Asking again cannot change either answer.
+const SETTLED_NO = new Set([
+  'template_forge_versioning_off',
+  'template_revision_source_missing',
+  'template_forge_route_not_found',
+]);
+
+/**
+ * The graph the panel opens with. Its answer is also the brand's switch: the tab shows only once it
+ * succeeds (TemplateDetail), so a brand whose versioning is not on forge-store sees no change.
+ */
+export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
+  queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, 'graph'),
+  queryFn: () =>
+    readForgeHistory<{ versions: ForgeGraphVersion[] }>(brandId, assetId, 'graph', {
+      limit: '200',
+    }),
+  staleTime: FORGE_STALE_MS.active,
+  retry: (failures: number, error: Error) => failures < 2 && !SETTLED_NO.has(error.message),
+});
+
 /** A template's history as forge-store keeps it: versions with their refs, compare, proposals, upstream. */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
@@ -68,14 +90,7 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
       queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, '').slice(0, 4),
     });
 
-  const graph = useQuery({
-    queryKey: key('graph'),
-    queryFn: () =>
-      readForgeHistory<{ versions: ForgeGraphVersion[] }>(brandId, assetId, 'graph', {
-        limit: '200',
-      }),
-    staleTime: FORGE_STALE_MS.active,
-  });
+  const graph = useQuery(forgeHistoryGraph(brandId, assetId));
   const proposals = useQuery({
     queryKey: key('proposals'),
     queryFn: () =>
