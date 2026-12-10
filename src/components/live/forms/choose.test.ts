@@ -49,4 +49,32 @@ describe('chooseForm', () => {
   it('is deterministic for the same canvas', () => {
     expect([...assignForms(modules)]).toEqual([...assignForms(modules)]);
   });
+
+  it('keeps every chart as it was when a newer module arrives or another leaves', () => {
+    const dated = modules.map((module, index) => ({
+      ...module,
+      id: `m${index}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    }));
+    const [newest, ...older] = [...dated].reverse();
+    if (!newest) throw new Error('no recorded module');
+    const before = assignForms(older);
+    const after = assignForms([newest, ...older]);
+    for (const [id, form] of before) expect(after.get(id)).toBe(form);
+
+    const without = older.slice(0, -1);
+    const left = assignForms(without, before);
+    for (const module of without) expect(left.get(module.id)).toBe(before.get(module.id));
+  });
+
+  it('changes a form only when its own data no longer fits it', () => {
+    const module = modules.find((candidate) => {
+      const shape = shapeOfModule(candidate);
+      return shape !== null && candidatesFor(shape).length > 0;
+    });
+    if (!module) throw new Error('no drawable module');
+    const misfit = LIVE_FORMS.find((form) => form.kind !== shapeOfModule(module)?.kind);
+    if (!misfit) throw new Error('one form kind only');
+    expect(assignForms([module], new Map([[module.id, misfit.id]])).get(module.id)).not.toBe(misfit.id);
+  });
 });

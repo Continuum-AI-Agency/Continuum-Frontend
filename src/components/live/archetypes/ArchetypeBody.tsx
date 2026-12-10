@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { useFormFor } from '../forms/FormsProvider';
 import { shapeOf } from '../forms/shape';
 import { VisualCard } from '../forms/VisualCard';
+import { BodyBoundary } from './BodyBoundary';
 import { LIVE_ARCHETYPES } from './registry';
 import { InvalidState, MissingState, PendingState, UnavailableState } from './states';
 import type { ArchetypeSize } from './types';
@@ -100,7 +101,13 @@ export function ArchetypeBody({ module, size, view = 'auto', className }: Archet
         key={`${module.envelope.status}:${module.archetype}`}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Body module={module} size={drawn} view={view} />
+        <BodyBoundary
+          fallback={<InvalidState />}
+          moduleType={module.type}
+          resetKey={module.envelope}
+        >
+          <Body module={module} size={drawn} view={view} />
+        </BodyBoundary>
       </motion.div>
     </div>
   );

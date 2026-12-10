@@ -59,7 +59,7 @@ export function chooseForm(
   return candidates.find((form) => !used.has(form.id)) ?? candidates[0] ?? null;
 }
 
-type Drawable = Pick<LiveModule, 'id' | 'archetype' | 'envelope'>;
+type Drawable = Pick<LiveModule, 'id' | 'archetype' | 'envelope'> & Partial<Pick<LiveModule, 'createdAt'>>;
 
 export function shapeOfModule(module: Drawable): VisualShape | null {
   return module.envelope.status === 'ready'
@@ -67,12 +67,38 @@ export function shapeOfModule(module: Drawable): VisualShape | null {
     : null;
 }
 
-/** Module id → form id for a canvas, in the canvas's reading order. */
-export function assignForms(modules: readonly Drawable[]): Map<string, string> {
+/**
+ * Module id → form id for a canvas. Modules pick in the order they were placed, oldest first, so a
+ * module that arrives never takes the form of one already there; `kept` (what the canvas drew
+ * last) holds each module to its form while the form still fits its data, so one that leaves or a
+ * new read does not redraw its neighbours either. A person learns a chart by its shape: it only
+ * changes when its own data no longer fits it.
+ */
+export function assignForms(
+  modules: readonly Drawable[],
+  kept: ReadonlyMap<string, string> = new Map(),
+): Map<string, string> {
   const used = new Set<string>();
   const out = new Map<string, string>();
+  const shapes = new Map(modules.map((module) => [module.id, shapeOfModule(module)]));
   for (const module of modules) {
-    const shape = shapeOfModule(module);
+    const shape = shapes.get(module.id);
+    const id = kept.get(module.id);
+    if (!id) continue;
+    // A module re-reading (no shape yet) keeps its form for when the read lands.
+    if (shape && !candidatesFor(shape).some((form) => form.id === id)) continue;
+    used.add(id);
+    out.set(module.id, id);
+  }
+  const placed = modules
+    .map((module, index) => ({ module, index }))
+    .sort(
+      (a, b) =>
+        (a.module.createdAt ?? '').localeCompare(b.module.createdAt ?? '') || a.index - b.index,
+    );
+  for (const { module } of placed) {
+    if (out.has(module.id)) continue;
+    const shape = shapes.get(module.id);
     if (!shape) continue;
     const form = chooseForm(shape, used);
     if (!form) continue;
