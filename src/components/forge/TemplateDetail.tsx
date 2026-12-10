@@ -2105,7 +2105,9 @@ export function TemplateDetail({
               />
             )}
           </TabsContent>
-          {forgeHistory ? (
+          {/* The content follows the build flag alone: a variant opened from History lands here
+              before its own graph answers, and the panel shows its loading or error itself. */}
+          {FORGE_HISTORY ? (
             <TabsContent value="history" className="p-[var(--card-pad)]">
               <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
             </TabsContent>

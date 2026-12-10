@@ -75,7 +75,7 @@ export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
       limit: '200',
     }),
   staleTime: FORGE_STALE_MS.active,
-  retry: (failures: number, error: Error) => failures < 2 && !SETTLED_NO.has(error.message),
+  retry: (failures: number, error: Error) => failures < 1 && !SETTLED_NO.has(error.message),
 });
 
 /** A template's history as forge-store keeps it: versions with their refs, compare, proposals, upstream. */

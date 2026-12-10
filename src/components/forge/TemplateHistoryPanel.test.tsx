@@ -136,5 +136,5 @@ test('a brand off forge-store is asked once; a failing forge is asked again', ()
   expect(retry(0, new Error('template_forge_versioning_off'))).toBe(false);
   expect(retry(0, new Error('template_revision_source_missing'))).toBe(false);
   expect(retry(0, new Error('Template history failed (502)'))).toBe(true);
-  expect(retry(2, new Error('Template history failed (502)'))).toBe(false);
+  expect(retry(1, new Error('Template history failed (502)'))).toBe(false);
 });
