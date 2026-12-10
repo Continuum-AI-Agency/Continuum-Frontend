@@ -10,9 +10,11 @@ import type {
   LiveFigure,
   LiveModule,
   LiveSelectionElement,
+  TimeseriesData,
 } from '@continuum/contracts';
 import { type RefObject, useEffect, useMemo } from 'react';
 import { useLiveSelectionContext } from '../ask/context';
+import { timeseriesInstantElements } from '../ask/elements';
 import type { VisualShape } from './shape';
 
 const KIND_BY_ARCHETYPE: Partial<Record<LiveArchetype, LiveSelectionElement['kind']>> = {
@@ -57,12 +59,24 @@ export function pointableElements(
   return out;
 }
 
+/** Everything a trend shows at an instant (one element per line), by the instant. */
+function instantElements(module: LiveModule, shape: VisualShape): Map<string, LiveSelectionElement[]> {
+  const out = new Map<string, LiveSelectionElement[]>();
+  if (shape.kind !== 'series' || module.archetype !== 'timeseries') return out;
+  const data = module.envelope.data as TimeseriesData;
+  for (const point of shape.series[0]?.points ?? []) {
+    const elements = timeseriesInstantElements(data, point.t);
+    if (elements.length > 0) out.set(point.t, elements);
+  }
+  return out;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const SELECTED_STYLE = 'drop-shadow(0 0 0.35rem var(--primary))';
 
 /** A tag may be a composite (`subject:figure`); its first part names the element. */
-function elementOf(map: Map<string, LiveSelectionElement>, tag: string | null) {
+function elementsOf(map: Map<string, LiveSelectionElement[]>, tag: string | null) {
   if (!tag) return undefined;
   return map.get(tag) ?? map.get(tag.split(':')[0] ?? '');
 }
@@ -74,22 +88,25 @@ export function useFormPointing(
   active: boolean,
 ): void {
   const context = useLiveSelectionContext();
-  const elements = useMemo(
-    () => pointableElements(module.archetype, shape),
-    [module.archetype, shape],
-  );
+  const elements = useMemo(() => {
+    const out = instantElements(module, shape);
+    for (const [key, element] of pointableElements(module.archetype, shape)) out.set(key, [element]);
+    return out;
+  }, [module, shape]);
 
   // Mark every tagged node the way a selectable row is marked, and paint the selected ones.
   useEffect(() => {
     const node = root.current;
     if (!node || !context || !active || elements.size === 0) return;
     for (const mark of node.querySelectorAll<HTMLElement | SVGElement>('[data-form-item]')) {
-      const element = elementOf(elements, mark.getAttribute('data-form-item'));
+      const element = elementsOf(elements, mark.getAttribute('data-form-item'))?.[0];
       if (!element) continue;
       const selected = context.isSelected(module.id, element);
       mark.setAttribute('data-live-select', element.kind);
       mark.setAttribute('role', 'button');
-      mark.setAttribute('tabindex', '0');
+      // A trend's slots are one control: Tab reaches the first, the arrows walk the rest.
+      const slot = mark.getAttribute('data-form-slot');
+      mark.setAttribute('tabindex', slot === null || slot === '0' ? '0' : '-1');
       mark.setAttribute('aria-pressed', String(selected));
       mark.setAttribute('aria-label', element.label);
       mark.style.cursor = 'pointer';
@@ -109,9 +126,9 @@ export function useFormPointing(
       const target = event.target instanceof Element ? event.target : null;
       const mark = target?.closest('[data-form-item]');
       if (!mark || !node.contains(mark)) return false;
-      const element = elementOf(elements, mark.getAttribute('data-form-item'));
-      if (!element) return false;
-      context.select(module, [element], mark, event.shiftKey || event.metaKey || event.ctrlKey);
+      const picked = elementsOf(elements, mark.getAttribute('data-form-item'));
+      if (!picked) return false;
+      context.select(module, picked, mark, event.shiftKey || event.metaKey || event.ctrlKey);
       return true;
     };
     const onClick = (event: MouseEvent) => {

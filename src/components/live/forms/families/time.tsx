@@ -5,6 +5,7 @@
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
 import { arcPath, Chart, fmt, INK, Label, Legend, n1, partColor, pctDiff, VIEW_W } from '../svg';
+import { DayReader } from '../DayReader';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 type Measured = { t: string; value: number; index: number };
@@ -170,6 +171,14 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
             {pointLabel(last, shape.granularity, locale)}
           </Label>
         ) : null}
+        <DayReader
+          base={height - 20}
+          locale={locale}
+          shape={shape}
+          when={(t) => pointLabel(t, shape.granularity, locale)}
+          x={x}
+          y={y}
+        />
       </Chart>
       <Legend
         entries={shape.series.map((series, i) => {
@@ -268,6 +277,14 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
           {pointLabel(series.points[total].t, shape.granularity, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={x}
+        y={y}
+      />
     </Chart>
   );
 }
@@ -350,6 +367,14 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
           {pointLabel(series.points[length - 1]?.t ?? '', shape.granularity, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={(index) => (index + 0.5) * bw}
+        y={y}
+      />
     </Chart>
   );
 }
@@ -469,6 +494,14 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
           {fmt(shape.metric, worst.value, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={x}
+        y={y}
+      />
     </Chart>
   );
 }
