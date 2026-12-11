@@ -2704,5 +2704,6 @@
   "no_version_matches_e3896c8b": "No version matches.",
   "message_2f77668a": "Message",
   "property_40040cb1": "Property",
-  "part_8570a2e1": "Part"
+  "part_8570a2e1": "Part",
+  "put_aside_but_the_branch_still_has_875b23f3": "Put aside, but the branch still has this change. Retry to undo it there."
 }

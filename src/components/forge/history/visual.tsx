@@ -61,7 +61,9 @@ function useComparedPair({ brandId, assetId }: HistoryScope): [string, string] |
       const key = event.query.queryKey;
       if (key.length !== prefix.length + 2 || !prefix.every((part, i) => part === key[i])) return;
       const [from, to] = key.slice(prefix.length) as [string, string];
-      setPair((now) => (now?.[0] === from && now[1] === to ? now : from && to ? [from, to] : null));
+      // A diff not yet asked (a closed search result, a branch whose merge base is pending) names no pair.
+      if (!from || !to || event.observer.options.enabled === false) return;
+      setPair((now) => (now?.[0] === from && now[1] === to ? now : [from, to]));
     });
   }, [queryCache, brandId, assetId]);
   return pair;

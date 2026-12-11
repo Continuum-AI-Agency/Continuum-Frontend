@@ -2704,5 +2704,6 @@
   "no_version_matches_e3896c8b": "Ninguna versión coincide.",
   "message_2f77668a": "Mensaje",
   "property_40040cb1": "Propiedad",
-  "part_8570a2e1": "Parte"
+  "part_8570a2e1": "Parte",
+  "put_aside_but_the_branch_still_has_875b23f3": "Apartado, pero la rama aún tiene este cambio. Reintenta para deshacerlo allí."
 }

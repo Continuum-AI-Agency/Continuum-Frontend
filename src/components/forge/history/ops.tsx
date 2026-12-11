@@ -21,7 +21,7 @@ import {
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { type ForgeBranchRow, reachable, useForgeBranches } from './branches';
-import { ChangeList, changesOf, diffChanges, useForgeDiff } from './changes';
+import { ChangeList, changesOf, diffChanges, type ForgeDiff } from './changes';
 import { ConflictPicker } from './merge-revert';
 import { HistoryRefusal, type RefusalMeaning } from './release';
 import {
@@ -175,6 +175,14 @@ export function HistoryOps({
   );
 }
 
+/** A pick as the preview showed it: the change, the ref, the head it expects, the sides chosen. */
+type PickTarget = {
+  commit: string;
+  onto: string;
+  base: string | null;
+  chosen: ForgeResolution[];
+};
+
 type RefNames = { nameOf: (ref: string) => string; headOf: (ref: string) => string | null };
 
 /**
@@ -195,59 +203,62 @@ function CherryPick({
   const onPublished = reachable(versions, headOf(PUBLISHED));
   const [picked, setPicked] = useState<string | null>(null);
   const [onto, setOnto] = useState(PUBLISHED);
-  const [resolutions, setResolutions] = useState<ForgeResolution[]>([]);
   // A change published lacks first: the one people copy to bring a branch's work across.
   const commit =
     picked ?? (pickable.find((v) => !onPublished.has(v.id)) ?? pickable[0])?.id ?? null;
   const head = headOf(onto);
-  const body = (ref: string, expectedHead: string | null, chosen: ForgeResolution[]) => ({
-    commit,
-    onto: ref,
-    ...(expectedHead ? { expectedHead } : {}),
-    ...(chosen.length ? { resolutions: chosen } : {}),
-  });
+  const write = (target: PickTarget, ref: string, expectedHead: string | null) =>
+    writeForgeHistory<Replayed>(scope.brandId, scope.assetId, 'POST', 'cherry-picks', {
+      commit: target.commit,
+      onto: ref,
+      ...(expectedHead ? { expectedHead } : {}),
+      ...(target.chosen.length ? { resolutions: target.chosen } : {}),
+    });
   const preview = useMutation({
-    mutationFn: () =>
+    mutationFn: (target: Omit<PickTarget, 'chosen'>) =>
       writeForgeHistory<ReplayPreview>(
         scope.brandId,
         scope.assetId,
         'POST',
         'cherry-picks/preview',
-        body(onto, head, []),
+        {
+          commit: target.commit,
+          onto: target.onto,
+          ...(target.base ? { expectedHead: target.base } : {}),
+        },
       ),
   });
-  const base = preview.data?.ours ?? head;
+  // A preview answers for the change and ref it was asked about. A graph refresh can move the
+  // default change, so once either differs the preview is gone and the pick waits on a new one.
+  const asked = preview.variables;
+  const previewed =
+    asked && asked.commit === commit && asked.onto === onto ? (preview.data ?? null) : null;
+  // The pick and its proposal carry their own change, ref and head: what the preview showed.
   const pick = useMutation({
-    mutationFn: (chosen: ForgeResolution[]) => {
-      setResolutions(chosen);
-      return writeForgeHistory<Replayed>(
-        scope.brandId,
-        scope.assetId,
-        'POST',
-        'cherry-picks',
-        body(onto, base, chosen),
-      );
-    },
+    mutationFn: (target: PickTarget) => write(target, target.onto, target.base),
     onSuccess: refresh,
   });
   const propose = useMutation({
-    mutationFn: () =>
+    mutationFn: (target: PickTarget) =>
       proposeOnBranch(scope, {
-        name: `pick-${short(commit ?? '')}`,
-        into: onto,
-        head: base ?? '',
-        title: `${translateUi('copy_a_change_onto_a_branch_bee67d07')} (${short(commit ?? '')})`,
-        write: (ref) =>
-          writeForgeHistory(
-            scope.brandId,
-            scope.assetId,
-            'POST',
-            'cherry-picks',
-            body(ref, base, resolutions),
-          ),
+        name: `pick-${short(target.commit)}`,
+        into: target.onto,
+        head: target.base ?? '',
+        title: `${translateUi('copy_a_change_onto_a_branch_bee67d07')} (${short(target.commit)})`,
+        write: (ref) => write(target, ref, target.base),
       }),
     onSuccess: refresh,
   });
+  const pickPreviewed = (chosen: ForgeResolution[]) =>
+    asked && previewed
+      ? pick.mutate({
+          commit: asked.commit,
+          onto: asked.onto,
+          base: previewed.ours ?? asked.base,
+          chosen,
+        })
+      : undefined;
+  const refused = pick.variables;
   const reset = () => {
     preview.reset();
     pick.reset();
@@ -257,7 +268,7 @@ function CherryPick({
     reset();
     refresh();
   };
-  const conflicts = preview.data?.conflicts ?? [];
+  const conflicts = previewed?.conflicts ?? [];
   const done = pick.data ?? null;
   return (
     <section
@@ -306,7 +317,7 @@ function CherryPick({
           disabled={!commit || preview.isPending}
           onClick={() => {
             reset();
-            preview.mutate();
+            if (commit) preview.mutate({ commit, onto, base: head });
           }}
         >
           {translateUi('preview_324b134f')}
@@ -327,18 +338,18 @@ function CherryPick({
               : 'copied_the_branch_has_a_new_version_c212f627',
           )}
         </p>
-      ) : preview.data?.upToDate ? (
+      ) : previewed?.upToDate ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('that_branch_already_has_this_change_aa97150e')}
         </p>
-      ) : preview.data ? (
+      ) : previewed ? (
         <>
-          <ChangeList changes={changesOf(preview.data)} />
+          <ChangeList changes={changesOf(previewed)} />
           {conflicts.length ? (
             <ConflictPicker
               conflicts={conflicts}
               busy={pick.isPending}
-              onMerge={(chosen) => pick.mutate(chosen)}
+              onMerge={pickPreviewed}
               onCancel={reset}
             />
           ) : (
@@ -346,7 +357,7 @@ function CherryPick({
               size="sm"
               className="self-start"
               disabled={pick.isPending}
-              onClick={() => pick.mutate([])}
+              onClick={() => pickPreviewed([])}
             >
               {translateUi('copy_it_fded3c90')}
             </Button>
@@ -358,7 +369,7 @@ function CherryPick({
           error={pick.error}
           meanings={PICK_REFUSALS}
           onRefresh={retry}
-          onPropose={commit && base ? () => propose.isPending || propose.mutate() : undefined}
+          onPropose={refused?.base ? () => propose.isPending || propose.mutate(refused) : undefined}
         />
       ) : null}
       {propose.error ? (
@@ -367,6 +378,9 @@ function CherryPick({
     </section>
   );
 }
+
+/** A stash just saved, and the undo on its branch that completes putting it aside. */
+type SavedStash = { branch: string; parent: string; head: string };
 
 type HistoryItem = { kind: string; version?: string; parent?: string | null; ops?: string | null };
 
@@ -404,9 +418,26 @@ function Stashes({
     (active.find((r) => r.draft !== headOf(PUBLISHED)) ?? active[0] ?? null)?.branch.id ??
     null;
   const row = active.find((r) => r.branch.id === ref) ?? null;
+  // A stash saved whose undo on the branch failed: the work is put aside, the branch still has it.
+  // The retry finishes that undo instead of stashing again, while the branch still sits where the
+  // stash was taken; once it moves, the undo is moot and putting aside starts over.
+  const [saved, setSaved] = useState<SavedStash | null>(null);
+  const unfinished =
+    saved && active.some((r) => draftRef(r) === saved.branch && r.draft === saved.head)
+      ? saved
+      : null;
+  const undoOnBranch = async (stash: SavedStash) => {
+    await writeForgeHistory(scope.brandId, scope.assetId, 'POST', 'reverts', {
+      ref: stash.branch,
+      to: stash.parent,
+      expected: stash.head,
+    });
+    setSaved(null);
+  };
   const putAside = useMutation({
     mutationFn: async () => {
-      if (!row?.draft) return null;
+      if (unfinished) return undoOnBranch(unfinished);
+      if (!row?.draft) return;
       const branch = draftRef(row);
       const head = row.draft;
       // The version's recorded edits are on its history item. The default page (100) misses a
@@ -426,13 +457,11 @@ function Stashes({
         ops: made.ops,
         ...(note.trim() ? { message: note.trim() } : {}),
       });
-      return writeForgeHistory(scope.brandId, scope.assetId, 'POST', 'reverts', {
-        ref: branch,
-        to: parent,
-        expected: head,
-      });
+      const taken = { branch, parent, head };
+      setSaved(taken);
+      setNote('');
+      return undoOnBranch(taken);
     },
-    onSuccess: () => setNote(''),
     onSettled: refresh,
   });
   const list = stashes.data?.stashes ?? [];
@@ -471,6 +500,21 @@ function Stashes({
             onClick={() => putAside.mutate()}
           >
             {translateUi('put_aside_40934b5f')}
+          </Button>
+        </div>
+      ) : null}
+      {unfinished ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="flex-1">
+            {translateUi('put_aside_but_the_branch_still_has_875b23f3')}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={putAside.isPending}
+            onClick={() => putAside.mutate()}
+          >
+            {translateUi('retry_942087cc')}
           </Button>
         </div>
       ) : null}
@@ -816,7 +860,6 @@ function SearchHitRow({
 }) {
   const translateUi = useUiTranslations('forge');
   const [open, setOpen] = useState(false);
-  const diff = useForgeDiff(scope, open ? hit.parent : null, open ? hit.versionId : null);
   return (
     <li data-history-row="" className="flex flex-col gap-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -844,7 +887,23 @@ function SearchHitRow({
           )
           .join(' · ')}
       </p>
-      {open ? <ChangeList changes={diffChanges(diff.data)} /> : null}
+      {open && hit.parent ? (
+        <HitChanges scope={scope} from={hit.parent} to={hit.versionId} />
+      ) : null}
     </li>
   );
+}
+
+/**
+ * What a search hit changed. Read under its own key: the visual compare follows the compare's
+ * `diff` reads (history/visual.tsx), and a search result must not change what it shows.
+ */
+function HitChanges({ scope, from, to }: { scope: HistoryScope; from: string; to: string }) {
+  const { key } = useHistoryKeys(scope);
+  const diff = useQuery({
+    queryKey: key('search-diff', from, to),
+    queryFn: () => readForgeHistory<ForgeDiff>(scope.brandId, scope.assetId, 'diff', { from, to }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  return <ChangeList changes={diffChanges(diff.data)} />;
 }
