@@ -142,13 +142,15 @@ function StillsCompared({ visual }: { visual: ForgeVisual }) {
     <>
       <p className="text-sm">
         {visual.changed
-          ? translateUi('changed_pixels_changed_percent_of_t_a4675630', {
+          ? // The plural sits in its own message: next-intl types ICU arguments, and a plural inside
+            // a sentence with other arguments made tsc need over 14 GB (the 8 GB Vercel build hung).
+            translateUi('changed_pixels_changed_percent_in_areas_3b9c51e4', {
               changed: format.number(visual.changed),
               percent: format.number(visual.ratio ?? 0, {
                 style: 'percent',
                 maximumFractionDigits: 2,
               }),
-              areas: boxes.length,
+              areas: translateUi('count_areas_8f2d6a10', { count: boxes.length }),
             })
           : translateUi('no_pixel_changed_between_these_vers_6283cad5')}
       </p>
