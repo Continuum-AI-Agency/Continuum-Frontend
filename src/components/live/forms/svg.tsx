@@ -74,13 +74,76 @@ type TextProps = {
   size?: number;
   /** Characters before the label is cut with an ellipsis. */
   max?: number;
+  /** Width, in viewBox units, the label is cut to: a name in capitals takes half again as much
+   *  room as the same letters in lower case, so a column of names is cut by width. */
+  fit?: number;
+  /** The label already cut (`clipNames`); `children` stays the whole name, one hover away. */
+  short?: string;
+  /** Clears what runs behind the text (a reference line) so the figure stays readable. */
+  halo?: boolean;
 };
 
 export function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…` : text;
 }
 
-export function Label({ x, y, children, anchor = 'start', tone = 'muted', size, max }: TextProps) {
+/** How wide a character of the card's sans draws, in em; capitals and round letters run wide. */
+function charEm(char: string): number {
+  if (/[\s.,:;|!'’iíjlIÍ]/.test(char)) return 0.3;
+  if (/[/()[\]\-–·frt]/.test(char)) return 0.4;
+  if (/[MW@%mw]/.test(char)) return 0.9;
+  return char !== char.toLowerCase() ? 0.69 : 0.56;
+}
+
+const wide = (chars: readonly string[], size: number): number =>
+  chars.reduce((sum, char) => sum + charEm(char), 0) * size;
+
+/** The longest start of a label that fits a width, with an ellipsis when it was cut. */
+export function clipToWidth(text: string, width: number, size = 11): string {
+  const chars = [...text];
+  if (wide(chars, size) <= width) return text;
+  let end = chars.length;
+  while (end > 1 && wide(chars.slice(0, end), size) + size > width) end -= 1;
+  return `${chars.slice(0, end).join('').trimEnd()}…`;
+}
+
+/** Where names that start alike stop being alike, at the start of that word. */
+function partingWord(names: readonly string[]): number {
+  const [first = '', ...rest] = names;
+  let at = 0;
+  while (at < first.length && rest.every((name) => name[at] === first[at])) at += 1;
+  while (at > 0 && !/\s/.test(first[at - 1] as string)) at -= 1;
+  return at;
+}
+
+/** A column of names cut to a width. Names that start alike ("North // Nov - Broad", "North // Nov
+ *  - Lookalike") would be cut to the same text, so those show their start and where they part. */
+export function clipNames(names: readonly string[], width: number, size = 11): string[] {
+  const cut = names.map((name) => clipToWidth(name, width, size));
+  return names.map((name, index) => {
+    const shown = cut[index] as string;
+    const alike = names.filter((_, at) => cut[at] === shown);
+    if (new Set(alike).size < 2) return shown;
+    const start = clipToWidth(name, width * 0.45, size);
+    const rest = name.slice(partingWord(alike));
+    return `${start}${clipToWidth(rest, width - wide([...start], size), size)}`;
+  });
+}
+
+export function Label({
+  x,
+  y,
+  children,
+  anchor = 'start',
+  tone = 'muted',
+  size,
+  max,
+  fit,
+  short,
+  halo = false,
+}: TextProps) {
+  const clipped = max ? clip(children, max) : children;
+  const shown = short ?? (fit ? clipToWidth(clipped, fit, size ?? 11) : clipped);
   const fill = tone === 'inverse' ? '#fff' : tone === 'muted' ? INK.muted : INK.text;
   return (
     <text
@@ -91,9 +154,10 @@ export function Label({ x, y, children, anchor = 'start', tone = 'muted', size, 
       textAnchor={anchor}
       x={n1(x)}
       y={n1(y)}
+      {...(halo ? { paintOrder: 'stroke', stroke: INK.card, strokeWidth: 4 } : {})}
     >
-      {max ? clip(children, max) : children}
-      {max && children.length > max ? <title>{children}</title> : null}
+      {shown}
+      {shown === children ? null : <title>{children}</title>}
     </text>
   );
 }

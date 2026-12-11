@@ -2,7 +2,7 @@
 // for a cost, highest otherwise) takes the accent, the rest stay quiet.
 
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
-import { Chart, fmt, INK, Label, n1, pctDiff, textWidth, VIEW_W } from '../svg';
+import { Chart, clipNames, fmt, INK, Label, n1, pctDiff, textWidth, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const TOP = 5;
@@ -26,6 +26,10 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
   const max = Math.max(...items.map((item) => item.value), avg);
   const scale = (value: number) => (max <= 0 ? 0 : (value / max) * (VIEW_W - labelW - valueW));
   const avgX = labelW + scale(avg);
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
     <Chart height={height + 16} label={shape.metric.label}>
       <line
@@ -43,7 +47,7 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
         const y = index * rowH;
         return (
           <g data-form-item={item.key} key={item.key}>
-            <Label max={20} tone="text" x={0} y={y + 18}>
+            <Label short={names[index]} tone="text" x={0} y={y + 18}>
               {item.label}
             </Label>
             <rect
@@ -54,13 +58,12 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
               x={labelW}
               y={y + 6}
             />
-            <Label tone="value" x={labelW + scale(item.value) + 6} y={y + 18}>
+            <Label halo tone="value" x={labelW + scale(item.value) + 6} y={y + 18}>
               {fmt(shape.metric, item.value, locale)}
             </Label>
           </g>
         );
       })}
-
     </Chart>
   );
 }
@@ -116,6 +119,10 @@ function LollipopChart({ shape, locale }: FormChartProps<'items'>) {
   const max = Math.max(...items.map((item) => item.value));
   const scale = (value: number) =>
     max <= 0 ? 0 : (Math.max(value, 0) / max) * (VIEW_W - labelW - valueW);
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
     <Chart height={height} label={shape.metric.label}>
       {items.map((item, index) => {
@@ -124,7 +131,7 @@ function LollipopChart({ shape, locale }: FormChartProps<'items'>) {
         const color = index === 0 ? INK.accent : INK.dim;
         return (
           <g data-form-item={item.key} key={item.key}>
-            <Label max={20} tone="text" x={0} y={y + 4}>
+            <Label short={names[index]} tone="text" x={0} y={y + 4}>
               {item.label}
             </Label>
             <line stroke={color} strokeWidth={2} x1={labelW} x2={n1(end)} y1={y} y2={y} />
@@ -195,6 +202,10 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
   const half = Math.max((VIEW_W - labelW) / 2 - valueW, 16);
   const maxAbs = Math.max(...items.map((entry) => Math.abs(entry.diff))) || 1;
   const height = items.length * rowH;
+  const names = clipNames(
+    items.map(({ item }) => item.label),
+    labelW - 8,
+  );
   return (
     <Chart height={height} label={shape.metric.label}>
       <line stroke={INK.text} x1={n1(zero)} x2={n1(zero)} y1={0} y2={height} />
@@ -206,7 +217,7 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
         const left = diff < 0;
         return (
           <g data-form-item={item.key} data-form-good={good ? 'true' : 'false'} key={item.key}>
-            <Label max={17} tone="text" x={0} y={y + 16}>
+            <Label short={names[index]} tone="text" x={0} y={y + 16}>
               {item.label}
             </Label>
             <rect
@@ -329,7 +340,7 @@ function SlopeChart({ shape, locale }: FormChartProps<'items'>) {
             <circle cx={xr} cy={yOf(row.right)} fill={color} r={3.5} />
             <Label
               anchor="end"
-              max={18}
+              fit={xl - 12}
               tone={on ? 'text' : 'muted'}
               x={xl - 8}
               y={yOf(row.left) + 4}
@@ -455,6 +466,10 @@ function BulletChart({ shape, locale }: FormChartProps<'items'>) {
   const scale = (value: number) => (Math.max(value, 0) / max) * trackW;
   const meanX = labelW + scale(mean);
   const height = items.length * rowH;
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
     <Chart height={height + 16} label={shape.metric.label}>
       {items.map((item, index) => {
@@ -462,7 +477,7 @@ function BulletChart({ shape, locale }: FormChartProps<'items'>) {
         const good = isGoodVsMean(shape, item.value, mean);
         return (
           <g data-form-item={item.key} key={item.key}>
-            <Label max={15} tone="text" x={0} y={y + 19}>
+            <Label short={names[index]} tone="text" x={0} y={y + 19}>
               {item.label}
             </Label>
             <rect fill={INK.track} height={18} rx={3} width={n1(trackW)} x={labelW} y={y + 6} />

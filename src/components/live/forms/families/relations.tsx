@@ -439,7 +439,7 @@ function FunnelStepsChart({ shape, locale }: FormChartProps<'stages'>) {
         const rate = conv[index];
         return (
           <g data-form-item={stage.key} key={stage.key}>
-            <Label max={15} tone="text" x={0} y={y + 15}>
+            <Label fit={labelW - 8} tone="text" x={0} y={y + 15}>
               {stage.label}
             </Label>
             {rate != null ? (

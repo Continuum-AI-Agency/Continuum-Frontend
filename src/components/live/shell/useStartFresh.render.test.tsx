@@ -108,19 +108,21 @@ describe('useStartFresh', () => {
       ops: [
         { op: 'remove', moduleId: moduleId(1) },
         { op: 'remove', moduleId: moduleId(2) },
+        { op: 'remove', moduleId: moduleId(5) },
       ],
       origin: 'user',
     });
-    expect(held()?.modules.map((m) => m.id)).toEqual([HEADLINE, 3, 4, 5].map(moduleId));
-    expect(toasts[0]?.title).toBe('Empezaste de cero: 2 módulos salieron del lienzo');
+    expect(held()?.modules.map((m) => m.id)).toEqual([HEADLINE, 3, 4].map(moduleId));
+    expect(toasts[0]?.title).toBe('Empezaste de cero: 3 módulos salieron del lienzo');
     expect(toasts[0]?.action?.label).toBe('Deshacer');
 
     await act(async () => {
       toasts[0]?.action?.onClick();
     });
     await waitFor(() => expect(sent).toHaveLength(2));
-    // Under the headline and the pinned and locked modules that stayed, both land in reverse order.
+    // Under the headline and the pinned and locked modules that stayed, all land in reverse order.
     expect(sent[1]?.ops.map((op) => [op.op, op.module?.id])).toEqual([
+      ['place', moduleId(5)],
       ['place', moduleId(2)],
       ['place', moduleId(1)],
     ]);

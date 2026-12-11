@@ -403,7 +403,7 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
           const lineColor = winner < 0 ? INK.dim : partColor(winner);
           return (
             <g data-form-item={label} key={label}>
-              <Label max={15} tone="text" x={0} y={y + 4}>
+              <Label fit={labelW - 8} tone="text" x={0} y={y + 4}>
                 {label}
               </Label>
               <line
