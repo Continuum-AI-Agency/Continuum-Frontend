@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * A History section, closed until its heading is pressed. Its content mounts, and so sends its
- * reads, only while open. `open`/`onOpenChange` let another section open this one.
+ * reads, once first opened, then stays mounted (hidden when closed) so an unfinished operation
+ * keeps its state. `open`/`onOpenChange` let another section open this one.
  */
 export function HistoryFold({
   label,
@@ -23,6 +24,8 @@ export function HistoryFold({
 }) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   const toggle = () => {
     setOwn(!open);
     onOpenChange?.(!open);
@@ -43,7 +46,7 @@ export function HistoryFold({
           {label}
         </button>
       </h3>
-      {open ? children : null}
+      {opened ? <div hidden={!open}>{children}</div> : null}
     </section>
   );
 }

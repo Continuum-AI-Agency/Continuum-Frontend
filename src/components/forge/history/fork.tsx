@@ -285,7 +285,9 @@ function UpstreamChanges({
   const from = useMergeBase(
     scope,
     versions,
-    { ref: PUBLISHED, head: publishedHeadOf(versions) },
+    // The upstream read is fresh; the graph may predate another editor's publish. A head the graph
+    // does not hold sends the merge base to the server.
+    { ref: PUBLISHED, head: upstream.published ?? publishedHeadOf(versions) },
     { ref: UPSTREAM, head: to },
     Boolean(to) && upstream.state !== 'current',
   );
