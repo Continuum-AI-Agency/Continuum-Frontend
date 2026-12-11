@@ -73,6 +73,7 @@ export type BoundOp = {
 
 const VERSIONS = { section: 'versions_f89ea270' };
 const COMPARE = { section: 'compare_e888155d' };
+const VISUAL = { section: 'visual_compare_eedeea61' };
 const PROPOSALS = { section: 'proposals_834cfc1e' };
 
 /** Operations with a control in the History panel today; every other one is unbound. */
@@ -86,6 +87,12 @@ export const BOUND: Record<string, BoundOp> = {
   L04: {
     control: 'History tab › Versions › pick two › Compare',
     region: COMPARE,
+    drive: { kind: 'compare' },
+    missing: [],
+  },
+  L05: {
+    control: 'History tab › Versions › pick two › Visual compare',
+    region: VISUAL,
     drive: { kind: 'compare' },
     missing: [],
   },
