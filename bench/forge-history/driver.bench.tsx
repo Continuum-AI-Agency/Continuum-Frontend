@@ -388,6 +388,43 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       });
       await press(button(label('save_1509f561'), region(bound.region)));
     }
+    // The operation sections (history/ops.tsx) list their rows as [data-history-row].
+    const rowsOf = () => [...(region(bound.region)?.querySelectorAll('[data-history-row]') ?? [])];
+    const proposeInstead = () =>
+      press(button(label('propose_instead_02384657'), region(bound.region)));
+    const pickSides = async () => {
+      if (!region(bound.region)?.querySelector('input[type="radio"]')) return false;
+      await takeTheirs();
+      return true;
+    };
+    if (bound.drive.kind === 'cherry-pick') {
+      if (await press(button(label('preview_324b134f'), region(bound.region)))) {
+        if (!(await pickSides()))
+          await press(button(label('copy_it_fded3c90'), region(bound.region)));
+        await proposeInstead();
+      }
+    }
+    if (bound.drive.kind === 'stash') {
+      await press(button(label('put_aside_40934b5f'), region(bound.region)));
+      const first = () => rowsOf()[0] ?? null;
+      if (await press(button(label('preview_324b134f'), first()))) {
+        if (!(await pickSides())) await press(button(label('apply_31e392d1'), first()));
+      }
+      await press(button(label('drop_c8af9ae3'), first()));
+    }
+    if (bound.drive.kind === 'reflog-undo') {
+      const undo = label('undo_this_move_be7a4d53');
+      const row = rowsOf().find((r) => button(undo, r));
+      if (row && (await press(button(undo, row)))) await proposeInstead();
+    }
+    if (bound.drive.kind === 'search') {
+      if (await type('search_messages_authors_layers_and_d7d913a6', bound.drive.q)) {
+        await press(button(label('search_49c266ba'), region(bound.region)));
+        const open = label('open_ed077f3d');
+        const row = rowsOf().find((r) => button(open, r));
+        await press(row ? button(open, row) : null);
+      }
+    }
     if (bound.drive.kind === 'merge-proposals') {
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {

@@ -88,7 +88,18 @@ export type Drive =
   /** Press Find what broke it on the first layer (the one record.mjs's S5 check failed on). */
   | { kind: 'culprit' }
   /** Uncheck every protected version and press Save (record.mjs turns protection off). */
-  | { kind: 'unprotect' };
+  | { kind: 'unprotect' }
+  /**
+   * Press Preview with the defaults (the newest change published lacks, onto published), then take the
+   * change's side of each conflicting part or press Copy it; a protected ref offers Propose instead.
+   */
+  | { kind: 'cherry-pick' }
+  /** Press Put aside, then Preview and Apply (the stash's side of each conflict) and Drop on the first. */
+  | { kind: 'stash' }
+  /** Press Undo this move on the first move that offers it (the newest); a protected ref: Propose instead. */
+  | { kind: 'reflog-undo' }
+  /** Type `q` and press Search, then Open on the first result that offers it. */
+  | { kind: 'search'; q: string };
 
 export type BoundOp = {
   control: string;
@@ -108,6 +119,10 @@ const RELEASES = { section: 'releases_1a6f7cae' };
 const BLAME = { section: 'who_changed_what_92f4a9cd' };
 const COMMENTS = { section: 'comments_355f79f2' };
 const PROTECTION = { section: 'protection_0e97ad02' };
+const PICK = { section: 'copy_a_change_onto_a_branch_bee67d07' };
+const STASH = { section: 'work_put_aside_26b2fcf5' };
+const REFLOG = { section: 'where_each_branch_moved_8a0b1d06' };
+const SEARCH = { section: 'search_history_df165949' };
 
 /** Operations with a control in the History panel today; every other one is unbound. */
 export const BOUND: Record<string, BoundOp> = {
@@ -222,6 +237,31 @@ export const BOUND: Record<string, BoundOp> = {
     region: PROPOSALS,
     drive: { kind: 'merge-proposals' },
     missing: ['POST proposals', 'POST proposals/:id/reviews', 'PUT proposals/:id'],
+  },
+  L12: {
+    control: 'History tab › Copy a change onto a branch › Preview › Copy it (conflict picker)',
+    region: PICK,
+    drive: { kind: 'cherry-pick' },
+    missing: [],
+  },
+  L25: {
+    control: 'History tab › Work put aside › Put aside, Preview, Apply, Drop',
+    region: STASH,
+    drive: { kind: 'stash' },
+    missing: [],
+  },
+  L26: {
+    control: 'History tab › Where each branch moved › Undo this move',
+    region: REFLOG,
+    drive: { kind: 'reflog-undo' },
+    missing: [],
+  },
+  L27: {
+    control: 'History tab › Search history › Search › Open',
+    region: SEARCH,
+    // The AE text property every scenario template edits: a search a designer would type.
+    drive: { kind: 'search', q: 'Source Text' },
+    missing: [],
   },
 };
 
