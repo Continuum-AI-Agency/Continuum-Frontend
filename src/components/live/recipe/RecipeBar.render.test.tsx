@@ -150,10 +150,10 @@ describe('RecipeBar (recorded beta-brand answers)', () => {
     }
   });
 
-  it('a rewrite the catalog cannot answer goes to the agent', async () => {
-    const asks: unknown[] = [];
+  it('a rewrite the catalog cannot answer goes to the agent, with the module it is about', async () => {
+    const asks: Array<{ selection: { moduleId: string; question?: string } }> = [];
     const listener = (event: Event) => asks.push((event as CustomEvent).detail);
-    window.addEventListener('continuum:live-action', listener);
+    window.addEventListener('continuum:live-ask', listener);
     const events: RecipeModule.RecipeBarEvent[] = [];
     try {
       renderBar('es', (event) => events.push(event));
@@ -162,13 +162,10 @@ describe('RecipeBar (recorded beta-brand answers)', () => {
       fireEvent.change(input, { target: { value: NEEDS_AGENT.text } });
       fireEvent.submit(screen.getByTestId('recipe-question-form'));
       await waitFor(() => expect(events.some((e) => e.kind === 'needs_agent')).toBe(true));
-      expect(asks[0]).toMatchObject({
-        moduleId: MODULE.id,
-        action: { kind: 'ask', value: NEEDS_AGENT.text },
-      });
+      expect(asks[0]?.selection).toMatchObject({ moduleId: MODULE.id, question: NEEDS_AGENT.text });
       expect((await screen.findByTestId('recipe-notice')).textContent).toContain('agente');
     } finally {
-      window.removeEventListener('continuum:live-action', listener);
+      window.removeEventListener('continuum:live-ask', listener);
     }
   });
 

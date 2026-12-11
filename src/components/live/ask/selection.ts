@@ -67,3 +67,18 @@ export function askEventDetail(selection: LiveSelection, locale: 'es' | 'en'): L
 export function dispatchAsk(detail: LiveAskEventDetail): void {
   window.dispatchEvent(new CustomEvent<LiveAskEventDetail>(LIVE_ASK_EVENT, { detail }));
 }
+
+/**
+ * A question or a change about a whole module ("ponlo a 14 días"), handed to the chat with the
+ * module it is about, so the agent knows which card is meant instead of reading bare text.
+ */
+export function askAboutModule(
+  module: Pick<LiveModule, 'brandId' | 'id' | 'type' | 'title' | 'params'>,
+  question: string,
+  locale: 'es' | 'en',
+): boolean {
+  const selection = buildSelection(module, [{ kind: 'module', label: module.title }], question);
+  if (!selection || typeof window === 'undefined') return false;
+  dispatchAsk(askEventDetail(selection, locale));
+  return true;
+}

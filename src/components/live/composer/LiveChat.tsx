@@ -54,6 +54,7 @@ import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
 import { flashModuleWhenThere, JainaBuilding, JainaReceipt, onPhone } from './JainaReceipt';
+import { fetchChatHistory, organicMessagesOf, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
 import {
   type ChatLine,
@@ -391,16 +392,42 @@ export function LiveChat({
     onSessionChange?.(sessionId);
   }, [sessionId, onSessionChange]);
 
+  // A session asked for (a reload, "Continue session") is rebuilt from both agents' history once
+  // its id is the chat's; a session minted here has none to read.
+  const [restoring, setRestoring] = useState<string | null>(requestedSessionId);
   useEffect(() => {
     if (requestedSessionId && requestedSessionId !== sessionId) {
       organic.detach();
       setLines([]);
       setSessionId(requestedSessionId);
+      setRestoring(requestedSessionId);
       setOpen(true);
     }
     // Only a new requested id switches; the local id changing must not loop back here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedSessionId]);
+
+  const setJainaMessagesRef = useRef(jaina.setMessages);
+  setJainaMessagesRef.current = jaina.setMessages;
+  useEffect(() => {
+    if (!restoring || restoring !== sessionId) return;
+    let current = true;
+    void fetchChatHistory({ brandId, adAccountId, sessionId: restoring }).then((history) => {
+      // The person moved on, or already asked something here: what is on screen wins.
+      if (!current || linesRef.current.some((line) => line.kind === 'turn')) return;
+      setJainaMessagesRef.current(history.jaina);
+      dispatch({
+        type: 'SESSION_SWITCH',
+        sessionId: restoring,
+        messages: organicMessagesOf(history),
+      });
+      setLines(turnsOfHistory(history));
+      setRestoring(null);
+    });
+    return () => {
+      current = false;
+    };
+  }, [adAccountId, brandId, restoring, sessionId]);
 
   const updateTurn = useCallback((id: string, patch: Partial<ChatTurn>) => {
     setLines((current) =>
@@ -632,6 +659,7 @@ export function LiveChat({
 
   /** The ids a Jaina turn placed or updated on its canvas. */
   const touchedIds = (turn: ChatTurn): readonly string[] =>
+    (turn.restored ? (answerOf(turn)?.placed ?? []) : undefined) ??
     turn.moduleIds ??
     (turn.before
       ? turnModuleIds(
@@ -644,13 +672,20 @@ export function LiveChat({
   /** Those modules, still on the canvas, in canvas order. */
   const receiptModules = (turn: ChatTurn): LiveModule[] => {
     const wanted = new Set(touchedIds(turn));
-    return (canvasAt?.(turn.canvasId ?? null)?.modules ?? []).filter(
-      (module) => wanted.has(module.id) && module.state !== 'removed',
-    );
+    // A turn put back after a reload does not know its canvas: the one on screen, else Now.
+    const where = turn.restored ? [viewed.canvasId, null] : [turn.canvasId ?? null];
+    for (const canvasId of where) {
+      const found = (canvasAt?.(canvasId)?.modules ?? []).filter(
+        (module) => wanted.has(module.id) && module.state !== 'removed',
+      );
+      if (found.length > 0 || !turn.restored) return found;
+    }
+    return [];
   };
 
   /** Which of them were not on the canvas when the turn was sent. */
   const freshIds = (turn: ChatTurn): ReadonlySet<string> => {
+    if (turn.restored) return new Set(touchedIds(turn));
     const held = new Set(
       turn.before?.modules.filter((m) => m.state !== 'removed').map((m) => m.id),
     );
@@ -674,8 +709,8 @@ export function LiveChat({
 
   /** Brings a module of a turn into view, opening its canvas first when another one is on screen. */
   const showModule = (turn: ChatTurn, moduleId: string) => {
-    const there = (turn.canvasId ?? null) === viewed.canvasId;
-    if (!there) onOpenCanvas?.(turn.canvasId ?? null);
+    const there = (canvasAt?.(viewed.canvasId)?.modules ?? []).some((m) => m.id === moduleId);
+    if (!there) onOpenCanvas?.(turn.restored ? null : (turn.canvasId ?? null));
     if (onPhone()) setOpen(false);
     // The drawer closing on a phone, and another canvas loading, both take a moment.
     flashModuleWhenThere(moduleId, onPhone() ? 320 : 0);

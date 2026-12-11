@@ -125,7 +125,21 @@ function writeChatOpen(open: boolean) {
   }
 }
 
-function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: string | null }) {
+/** The chat's own session in the URL, so a reload opens the same conversation. */
+const CHAT_PARAM = 'chat';
+
+function readChatSession(): string | null {
+  if (typeof window === 'undefined') return null;
+  const id = new URL(window.location.href).searchParams.get(CHAT_PARAM);
+  return id && /^[\w-]{8,80}$/.test(id) ? id : null;
+}
+
+function writeUrl(state: {
+  tab: LiveTab;
+  canvasId: string | null;
+  sessionId: string | null;
+  chatSessionId: string | null;
+}) {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
   const set = (key: string, value: string | null) =>
@@ -133,6 +147,7 @@ function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: str
   set('tab', state.tab === 'now' ? null : state.tab);
   set('canvas', state.canvasId);
   set('session', state.tab === 'sessions' ? state.sessionId : null);
+  set(CHAT_PARAM, state.chatSessionId);
   window.history.replaceState(window.history.state, '', url);
 }
 
@@ -258,9 +273,15 @@ export function LiveShell({
   const placeOp = useLiveOp(brandId).mutate;
   useLiveRealtime(brandId);
 
+  // The chat's session as the chat holds it (minted, switched or continued), for the URL.
+  const [liveChatSessionId, setLiveChatSessionId] = useState<string | null>(null);
   useEffect(() => {
-    writeUrl({ tab, canvasId, sessionId });
-  }, [tab, canvasId, sessionId]);
+    const held = readChatSession();
+    if (held) setChatSessionId(held);
+  }, []);
+  useEffect(() => {
+    writeUrl({ tab, canvasId, sessionId, chatSessionId: liveChatSessionId });
+  }, [tab, canvasId, sessionId, liveChatSessionId]);
 
   const openSession = useCallback((ref: LiveSessionRef) => {
     setTab('sessions');
@@ -391,6 +412,7 @@ export function LiveShell({
                         prompt={chatPrompt}
                         onPromptConsumed={() => setChatPrompt(null)}
                         onOpenCanvas={openCanvas}
+                        onSessionChange={setLiveChatSessionId}
                         open={chatOpen}
                         onOpenChange={setChatOpen}
                         emptyState={

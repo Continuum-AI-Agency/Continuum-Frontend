@@ -103,7 +103,7 @@ mock.module('@/hooks/useJainaChat', () => ({
       },
       [sessionId],
     );
-    return { messages, status: 'ready', error: undefined, sendTurn };
+    return { messages, status: 'ready', error: undefined, sendTurn, setMessages };
   },
 }));
 
@@ -516,6 +516,36 @@ describe('LiveChat', () => {
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
     expect(jainaSent[0]?.live).toEqual({ canvasId: '00000000-0000-4000-8000-0000000000c1' });
+  });
+
+  it("puts a conversation back after a reload, from the agents' own history", async () => {
+    const realFetch = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      asked.push(String(input));
+      return new Response(
+        JSON.stringify({
+          sessions: [],
+          uiMessages: [
+            { id: 'u', role: 'user', parts: [{ type: 'text', text: '¿Cuánto gastamos ayer?' }] },
+            { id: 'a', role: 'assistant', parts: [{ type: 'text', text: 'Gastamos 1,200 MXN.' }] },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    try {
+      renderChat({ sessionId: 'session-held-1' });
+      const turn = await screen.findByTestId('live-chat-turn');
+      expect(turn.textContent).toContain('¿Cuánto gastamos ayer?');
+      expect(within(turn).getByTestId('live-chat-jaina-text').textContent).toBe(
+        'Gastamos 1,200 MXN.',
+      );
+      expect(asked[0]).toContain('sessionId=session-held-1');
+      expect(within(turn).queryByTestId('live-chat-turn-undo')).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 
   it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {

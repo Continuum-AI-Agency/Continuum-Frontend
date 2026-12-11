@@ -49,6 +49,8 @@ export type ChatTurn = {
   before?: LiveNowResponse;
   /** The person took the whole turn back. */
   undone?: boolean;
+  /** Put back from the agents' history after a reload: its canvas as it was is not known. */
+  restored?: boolean;
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };
@@ -70,6 +72,8 @@ export type TurnAnswer = {
   error?: string;
   /** What Jaina changed on the canvas itself (`manage_canvas`). */
   canvas?: LiveCanvasReceipt;
+  /** The canvas modules the answer's Live modules were placed as. */
+  placed?: string[];
 };
 
 type MessageLike = { role: string };
@@ -133,6 +137,16 @@ function canvasReceiptOf(part: unknown): LiveCanvasReceipt | null {
   return receipt.success ? receipt.data : null;
 }
 
+/** The canvas module a `live_module` block of the answer was placed as, or ''. */
+function placedModuleOf(part: unknown): string {
+  if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.reportBlock || !isRecord(part.data))
+    return '';
+  const block = part.data;
+  return block.category === 'live_module' && typeof block.canvas_module_id === 'string'
+    ? block.canvas_module_id
+    : '';
+}
+
 /** Jaina's answer to the `index`-th turn sent to it, or null before its user message lands. */
 export function jainaAnswer(
   messages: readonly JainaMessageLike[],
@@ -143,12 +157,14 @@ export function jainaAnswer(
   if (!slice) return null;
   const parts = slice.flatMap((message) => [...message.parts]);
   const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
+  const placed = unique(parts.map(placedModuleOf));
   return {
     text: parts.map(jainaPartText).join('').trim(),
     tools: unique(parts.map(jainaPartTool)),
     streaming: live.busy && live.isLastTurn,
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
     ...(canvas ? { canvas } : {}),
+    ...(placed.length > 0 ? { placed } : {}),
   };
 }
 

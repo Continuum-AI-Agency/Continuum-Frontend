@@ -58,13 +58,12 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { type ComponentType, useState } from 'react';
 import { readContextOf } from '@/components/live/archetypes';
-import { useArchetypeAction } from '@/components/live/archetypes/actions';
 import { LiveSelectionContext } from '@/components/live/ask/context';
+import { askAboutModule } from '@/components/live/ask/selection';
 import { FunnelSalesOffer } from '@/components/live/funnel';
 import { useKnowledgeHighlight } from '@/components/live/knowledge';
 import {
   LIVE_RECIPE_CHAT_EVENT,
-  RecipeBar,
   type RecipeChatNote,
   RecipeHighlight,
   useRecipe,
@@ -85,8 +84,9 @@ import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import type { LiveEffectiveState } from '../layout/solver';
 import { useLiveContext } from '../shell/LiveContext';
-import { switchesWindow, WindowChips } from './WindowChips';
+import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
+import { switchesWindow, WindowChips } from './WindowChips';
 
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
@@ -232,8 +232,7 @@ const MENU_ITEM =
   'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 
 /**
- * The module's "…" menu, shown on hover or focus: the Recipe (its question, editable, then its
- * chips under "Ajustar"; a module with no Recipe leaves the section out), pin, lock, refresh, size,
+ * The module's "…" menu, shown on hover or focus: pin, lock, refresh, size,
  * remove, and (V3.1, moved from the always-visible footer) the explanation level, the client
  * visibility, compare and the time the read is from.
  */
@@ -272,14 +271,6 @@ function ModuleMenu({ module }: { module: LiveModule }) {
         <MoreHorizontal className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
-        {module.archetype !== 'executable_form' ? (
-          <div
-            className="mb-1 hidden flex-col border-b border-border/70 px-2 pt-1 pb-2 has-[[data-testid^=recipe-bar]]:flex"
-            data-testid="live-module-adjust"
-          >
-            <RecipeBar module={module} locked={canvasLocked} chipsLabel={t('live_module_adjust')} />
-          </div>
-        ) : null}
         <button
           type="button"
           className={MENU_ITEM}
@@ -379,7 +370,6 @@ function useApplySuggestion(module: LiveModule) {
   const toast = useToastContext();
   const op = useLiveOp(brandId);
   const question = useRecipeQuestion(brandId, module.id, locale);
-  const act = useArchetypeAction(module);
   return (suggestion: LiveModuleSuggestion) => {
     const text = suggestion.apply.question[locale];
     const failed = () => toast?.show({ title: t('live_module_failed'), variant: 'error' });
@@ -403,7 +393,7 @@ function useApplySuggestion(module: LiveModule) {
     question.mutate(text, {
       onSuccess: (response) => {
         if (!response.change) {
-          act({ label: text, kind: 'ask', value: response.text || text });
+          askAboutModule(module, response.text || text, locale);
           return;
         }
         const detail: RecipeChatNote = {
@@ -414,7 +404,7 @@ function useApplySuggestion(module: LiveModule) {
         };
         window.dispatchEvent(new CustomEvent(LIVE_RECIPE_CHAT_EVENT, { detail }));
       },
-      onError: () => act({ label: text, kind: 'ask', value: text }),
+      onError: () => askAboutModule(module, text, locale),
     });
   };
 }
@@ -450,8 +440,7 @@ function ModuleFrame({
   const pending = module.envelope.status === 'pending';
   // What the latest question placed or changed wears Continuum's purple, so the eye finds what
   // moved; the next agent turn hands the border on. Not in the client view (no turns there).
-  const touched =
-    agency && canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
+  const touched = agency && canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   const hasRecipe = agency && module.archetype !== 'executable_form';
   // The same query the menu's Recipe reads (one request, shared by the cache).
@@ -542,6 +531,12 @@ function ModuleFrame({
             ) : (
               <LiveOriginChip origin={module.origin} />
             )}
+            {hasRecipe ? (
+              <ChangeThis
+                module={module}
+                recipe={recipe.data ? 'held' : recipe.isPending ? 'reading' : 'none'}
+              />
+            ) : null}
             {agency ? <ModuleMenu module={module} /> : null}
           </span>
         </header>

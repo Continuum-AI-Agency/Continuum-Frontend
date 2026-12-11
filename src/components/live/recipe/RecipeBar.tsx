@@ -30,7 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useArchetypeAction } from '@/components/live/archetypes/actions';
+import { askAboutModule } from '@/components/live/ask/selection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -228,7 +228,6 @@ export function RecipeBar({
   const change = useRecipeChange(brandId, module.id);
   const question = useRecipeQuestion(brandId, module.id, locale);
   const undo = useRecipeUndo(brandId, module.id);
-  const ask = useArchetypeAction(module);
   const reduce = useReducedMotion();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -296,7 +295,7 @@ export function RecipeBar({
             onSuccess: (response) => {
               if (response.change) landed('changed', response.change);
               else if (response.needsAgent) {
-                ask({ label: response.text, kind: 'ask', value: response.text });
+                askAboutModule(module, response.text, locale);
                 announce({
                   moduleId: module.id,
                   brandId,

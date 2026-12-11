@@ -89,8 +89,8 @@ function Providers({ children, canvasTurn }: { children: ReactNode; canvasTurn?:
   );
 }
 
-describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
-  it('the card carries no Recipe; the question is the title tooltip and the menu edits it above Adjust', async () => {
+describe('LiveModuleFrame — the Recipe lives behind "Cambiar esto"', () => {
+  it('the card carries no Recipe; the question is the title tooltip and "Cambiar esto" edits it above Adjust', async () => {
     render(
       <Providers>
         <LiveModuleFrame module={MODULE} state="active" />
@@ -103,9 +103,8 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
     expect(within(body).queryByTestId('recipe-bar')).toBeNull();
     expect(body.textContent).not.toContain(RECIPE.question.es);
 
-    fireEvent.click(screen.getByTestId('live-module-menu'));
-    const menu = await screen.findByTestId('live-module-menu-content');
-    const adjust = within(menu).getByTestId('live-module-adjust');
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
     // The question first, still editable; then "Adjust" over the chips.
     const question = await within(adjust).findByTestId('recipe-question');
     expect(question.textContent).toContain(RECIPE.question.es);
@@ -122,7 +121,7 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('picking an alternative from the menu still changes the module', async () => {
+  it('picking an alternative still changes the module', async () => {
     render(
       <Providers>
         <LiveModuleFrame module={MODULE} state="active" />
@@ -133,10 +132,8 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
         RECIPE.question.es,
       ),
     );
-    fireEvent.click(screen.getByTestId('live-module-menu'));
-    const adjust = within(await screen.findByTestId('live-module-menu-content')).getByTestId(
-      'live-module-adjust',
-    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
     const [chip] = within(adjust).getAllByTestId('recipe-chip');
     if (!chip) throw new Error('no chip in the menu');
     fireEvent.click(chip);
@@ -148,7 +145,7 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
         true,
       ),
     );
-    // The change landed where the person made it: the notice and its undo are in the menu.
+    // The change landed where the person made it: the notice and its undo are beside it.
     await waitFor(() => expect(within(adjust).getByTestId('recipe-notice')).toBeTruthy());
   });
 });
