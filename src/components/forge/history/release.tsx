@@ -179,8 +179,7 @@ export function ReleaseList({
   const items = releases.data?.items ?? [];
 
   return (
-    <section aria-label={translateUi('releases_1a6f7cae')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('releases_1a6f7cae')}</h3>
+    <div className="flex flex-col gap-1">
       {items.length ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {items.map((r) => (
@@ -274,6 +273,6 @@ export function ReleaseList({
           }}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

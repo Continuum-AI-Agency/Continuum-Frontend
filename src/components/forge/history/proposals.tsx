@@ -8,12 +8,14 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
-import { useForgeBranches } from './branches';
-import { ChangeList, changesOf, useBranchChanges } from './changes';
+import { BranchChanges, useForgeBranches } from './branches';
+import { ChangeList, changesOf } from './changes';
+import { RowDetails } from './fold';
 import { ConflictPicker, MergeRefusal, valueOf } from './merge-revert';
 import {
   type ForgeChange,
   type ForgeConflict,
+  type ForgeGraphVersion,
   type ForgeOp,
   type ForgeProposal,
   type ForgeResolution,
@@ -31,28 +33,37 @@ type MergePreview = {
 /** The merge last asked for: its proposal and what its preview said it would change. */
 type MergeAttempt = { proposal: ForgeProposal; changes: ForgeChange[] };
 
-/** A branch with no open proposal, and what it would bring into published; nothing when it brings none. */
+/** A branch with no open proposal; what it would bring into published is read once it is opened. */
 function Unproposed({
   scope,
+  versions,
   name,
   head,
   branchRef,
 }: {
   scope: HistoryScope;
+  versions: ForgeGraphVersion[];
   name: string;
   head: string;
   branchRef: string;
 }) {
-  const changes = useBranchChanges(scope, branchRef, head);
-  return changes.length ? (
-    <li className="flex flex-col gap-1 px-3 py-2 text-sm">
-      <span>{name}</span>
-      <ChangeList changes={changes} />
+  const translateUi = useUiTranslations('forge');
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+      <span className="flex-1">{name}</span>
+      <RowDetails label={translateUi('details_45989de4')}>
+        <BranchChanges scope={scope} versions={versions} branchRef={branchRef} head={head} />
+      </RowDetails>
     </li>
-  ) : null;
+  );
 }
 
-export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready: boolean }) {
+export function ProposalList({
+  brandId,
+  assetId,
+  ready,
+  versions,
+}: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
   const translateUi = useUiTranslations('forge');
   const { key, refresh } = useHistoryKeys({ brandId, assetId });
   const proposals = useQuery({
@@ -121,12 +132,14 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
     onSuccess: (merged) => {
       if (merged) setPending(null);
     },
-    onSettled: refresh,
+    // A preview that stopped on conflicts moved nothing: the picker waits, and nothing is read again.
+    onSettled: (merged, error) => {
+      if (error || merged) refresh();
+    },
   });
 
   return (
-    <section aria-label={translateUi('proposals_834cfc1e')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('proposals_834cfc1e')}</h3>
+    <div className="flex flex-col gap-1">
       {proposals.data?.proposals.length ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {proposals.data.proposals.map((p) => (
@@ -154,6 +167,7 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
               <Unproposed
                 key={row.branch.id}
                 scope={{ brandId, assetId }}
+                versions={versions}
                 name={row.branch.name}
                 head={row.draft as string}
                 branchRef={`draft.${row.branch.id}`}
@@ -193,6 +207,6 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
           <ChangeList changes={attempt.changes} />
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

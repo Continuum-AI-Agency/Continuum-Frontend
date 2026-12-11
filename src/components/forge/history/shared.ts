@@ -87,7 +87,14 @@ export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
   retry: (failures: number, error: Error) => failures < 1 && !SETTLED_NO.has(error.message),
 });
 
-/** The template's History query keys, and a refresh that refetches all of them after a write. */
+// Reads keyed by two version ids: a version never changes, so neither does their compare.
+const SETTLED_PAIRS = new Set(['diff', 'part-names', 'search-diff']);
+
+/**
+ * The template's History query keys, and a refresh after a write: it reads again what the open
+ * sections show (closed ones read when opened), except compares of two versions, which a write
+ * cannot change.
+ */
 export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
   const queryClient = useQueryClient();
   const key = (action: string, ...rest: string[]) =>
@@ -95,6 +102,7 @@ export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, '').slice(0, 4),
+      predicate: (query) => !SETTLED_PAIRS.has(String(query.queryKey[4])),
     });
   return { key, refresh };
 }

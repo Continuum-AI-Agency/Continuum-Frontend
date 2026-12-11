@@ -19,6 +19,12 @@ mock.module('@/lib/supabase/client', () => ({
 }));
 const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
 
+/** Every History section starts closed (history/fold.tsx); these tests read each one open. */
+const openSections = () => {
+  for (const heading of document.querySelectorAll('section > h3 > button[aria-expanded="false"]'))
+    fireEvent.click(heading);
+};
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
@@ -159,6 +165,7 @@ function renderPanel() {
       <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
     </QueryClientProvider>,
   );
+  openSections();
   return client;
 }
 const section = async (name: string) => within(await screen.findByRole('region', { name }));
@@ -327,7 +334,14 @@ test('a pick preview answers only for its change: a refresh that moves the defau
   expect(writesTo(sent)).not.toContain('POST cherry-picks');
 });
 
-const SAVED = { id: STASH, ref: DRAFT, base: id(2), message: null, by: 'ana', at: '2026-12-10T13:00:00Z' };
+const SAVED = {
+  id: STASH,
+  ref: DRAFT,
+  base: id(2),
+  message: null,
+  by: 'ana',
+  at: '2026-12-10T13:00:00Z',
+};
 
 test('put aside keeps a saved stash when the undo fails; the retry only finishes the undo', async () => {
   const sent = stub(
@@ -349,7 +363,9 @@ test('put aside keeps a saved stash when the undo fails; the retry only finishes
   );
   expect(aside.getByText('STORE_UNAVAILABLE')).toBeTruthy();
   // Until the undo is finished (or its stash dropped), Put aside waits: it would stash again.
-  expect((aside.getByRole('button', { name: 'Put aside' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((aside.getByRole('button', { name: 'Put aside' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
   fireEvent.click(aside.getByRole('button', { name: 'Retry' }));
   // Wait for the second undo to be sent first: a wait on the notice alone, started mid-send, hung here.
   await waitFor(() => expect(writesTo(sent)).toHaveLength(3));

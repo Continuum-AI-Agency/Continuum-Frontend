@@ -4,7 +4,7 @@
 // L26 reflog and undo, L27 search), one section each, all through the Backend's /vcs routes.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,7 @@ import {
 import { FORGE_STALE_MS } from '../queryKeys';
 import { type ForgeBranchRow, reachable, useForgeBranches } from './branches';
 import { ChangeList, changesOf, diffChanges, type ForgeDiff } from './changes';
+import { HistoryFold } from './fold';
 import { ConflictPicker } from './merge-revert';
 import { HistoryRefusal, type RefusalMeaning } from './release';
 import {
@@ -137,14 +138,57 @@ async function proposeOnBranch(
   });
 }
 
-/** The History panel's operation sections; the branch list they name refs by is the panel's one read. */
+/**
+ * The History panel's operation sections, each a fold that reads only once opened. The branch list
+ * they name refs by is one read (the Branches query), sent when the first of them opens.
+ */
 export function HistoryOps({
   brandId,
   assetId,
   ready,
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
+  const translateUi = useUiTranslations('forge');
   const scope = { brandId, assetId };
+  const named = { scope, ready, versions };
+  return (
+    <>
+      <HistoryFold label={translateUi('copy_a_change_onto_a_branch_bee67d07')}>
+        <WithRefNames {...named}>
+          {(refs) => <CherryPick scope={scope} versions={versions} {...refs} />}
+        </WithRefNames>
+      </HistoryFold>
+      <HistoryFold label={translateUi('work_put_aside_26b2fcf5')}>
+        <WithRefNames {...named}>
+          {(refs) => <Stashes scope={scope} ready={ready} versions={versions} {...refs} />}
+        </WithRefNames>
+      </HistoryFold>
+      <HistoryFold label={translateUi('where_each_branch_moved_8a0b1d06')}>
+        <WithRefNames {...named}>
+          {({ nameOf }) => <RefLog scope={scope} ready={ready} nameOf={nameOf} />}
+        </WithRefNames>
+      </HistoryFold>
+      <HistoryFold label={translateUi('search_history_df165949')}>
+        <WithRefNames {...named}>
+          {({ nameOf }) => <SearchHistory scope={scope} nameOf={nameOf} />}
+        </WithRefNames>
+      </HistoryFold>
+    </>
+  );
+}
+
+/** The live branches and how a ref is named and where it points, for the section it wraps. */
+function WithRefNames({
+  scope,
+  ready,
+  versions,
+  children,
+}: {
+  scope: HistoryScope;
+  ready: boolean;
+  versions: ForgeGraphVersion[];
+  children: (refs: RefNames & { active: ForgeBranchRow[] }) => ReactNode;
+}) {
   const rows = useForgeBranches(scope, ready).data?.branches ?? [];
   const active = rows.filter((r) => !r.branch.archivedAt && r.draft);
   const nameOf = (ref: string) => rows.find((r) => draftRef(r) === ref)?.branch.name ?? ref;
@@ -152,27 +196,7 @@ export function HistoryOps({
     rows.find((r) => draftRef(r) === ref)?.draft ??
     versions.find((v) => v.refs.includes(ref))?.id ??
     null;
-  return (
-    <>
-      <CherryPick
-        scope={scope}
-        versions={versions}
-        active={active}
-        nameOf={nameOf}
-        headOf={headOf}
-      />
-      <Stashes
-        scope={scope}
-        ready={ready}
-        versions={versions}
-        active={active}
-        nameOf={nameOf}
-        headOf={headOf}
-      />
-      <RefLog scope={scope} ready={ready} nameOf={nameOf} />
-      <SearchHistory scope={scope} nameOf={nameOf} />
-    </>
-  );
+  return <>{children({ active, nameOf, headOf })}</>;
 }
 
 /** A pick as the preview showed it: the change, the ref, the head it expects, the sides chosen. */
@@ -271,11 +295,7 @@ function CherryPick({
   const conflicts = previewed?.conflicts ?? [];
   const done = pick.data ?? null;
   return (
-    <section
-      aria-label={translateUi('copy_a_change_onto_a_branch_bee67d07')}
-      className="flex flex-col gap-2"
-    >
-      <h3 className="font-medium text-sm">{translateUi('copy_a_change_onto_a_branch_bee67d07')}</h3>
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <label className="flex flex-col gap-1">
           {translateUi('change_to_copy_7d28033c')}
@@ -375,7 +395,7 @@ function CherryPick({
       {propose.error ? (
         <HistoryRefusal error={propose.error} meanings={PICK_REFUSALS} onRefresh={retry} />
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -456,11 +476,17 @@ function Stashes({
       const parent = made?.parent ?? versions.find((v) => v.id === head)?.parent ?? null;
       if (!made?.ops || !parent)
         throw Object.assign(new Error(NO_RECORDED_EDITS), { code: NO_RECORDED_EDITS });
-      const stashed = await writeForgeHistory<{ id?: string }>(scope.brandId, scope.assetId, 'POST', 'stashes', {
-        ref: branch,
-        ops: made.ops,
-        ...(note.trim() ? { message: note.trim() } : {}),
-      });
+      const stashed = await writeForgeHistory<{ id?: string }>(
+        scope.brandId,
+        scope.assetId,
+        'POST',
+        'stashes',
+        {
+          ref: branch,
+          ops: made.ops,
+          ...(note.trim() ? { message: note.trim() } : {}),
+        },
+      );
       const taken = { branch, parent, head, stash: stashed?.id ?? null };
       setSaved(taken);
       setNote('');
@@ -470,8 +496,7 @@ function Stashes({
   });
   const list = stashes.data?.stashes ?? [];
   return (
-    <section aria-label={translateUi('work_put_aside_26b2fcf5')} className="flex flex-col gap-2">
-      <h3 className="font-medium text-sm">{translateUi('work_put_aside_26b2fcf5')}</h3>
+    <div className="flex flex-col gap-2">
       <p className="text-muted-foreground text-xs">
         {translateUi('put_aside_keeps_the_branch_s_newest_e165b283')}
       </p>
@@ -543,7 +568,7 @@ function Stashes({
           {translateUi('nothing_is_put_aside_4579f3e1')}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -675,11 +700,7 @@ function RefLog({
   // Newest first: a ref's first entry is where it points now.
   const headOf = (ref: string) => entries.find((e) => e.ref === ref)?.to ?? null;
   return (
-    <section
-      aria-label={translateUi('where_each_branch_moved_8a0b1d06')}
-      className="flex flex-col gap-2"
-    >
-      <h3 className="font-medium text-sm">{translateUi('where_each_branch_moved_8a0b1d06')}</h3>
+    <div className="flex flex-col gap-2">
       {entries.length ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {entries.map((entry) => (
@@ -697,7 +718,7 @@ function RefLog({
           {translateUi('nothing_has_moved_yet_e2b30f94')}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -815,8 +836,7 @@ function SearchHistory({
   });
   const results = hits.data?.results ?? [];
   return (
-    <section aria-label={translateUi('search_history_df165949')} className="flex flex-col gap-2">
-      <h3 className="font-medium text-sm">{translateUi('search_history_df165949')}</h3>
+    <div className="flex flex-col gap-2">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
@@ -849,7 +869,7 @@ function SearchHistory({
           {translateUi('no_version_matches_e3896c8b')}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 

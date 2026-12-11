@@ -20,6 +20,12 @@ mock.module('@/lib/supabase/client', () => ({
 }));
 const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
 
+/** Every History section starts closed (history/fold.tsx); these tests read each one open. */
+const openSections = () => {
+  for (const heading of document.querySelectorAll('section > h3 > button[aria-expanded="false"]'))
+    fireEvent.click(heading);
+};
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
@@ -69,11 +75,26 @@ function mount(routes: Record<string, Answer | Answer[]>) {
       <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
     </QueryClientProvider>,
   );
+  openSections();
   return writes;
 }
 const anyTemplate = { 'GET graph': { status: 200, body: { versions: [] } } };
+const version = (id: string, parent: string | null, refs: string[]) => ({
+  id,
+  parent,
+  merge: null,
+  by: 'designer',
+  at: '2026-12-01T00:00:00Z',
+  refs,
+});
 const aFork = {
-  ...anyTemplate,
+  // A fork's graph holds its parent's published as `upstream.published`: what marks it a fork.
+  'GET graph': {
+    status: 200,
+    body: {
+      versions: [version(theirs, base, ['upstream.published']), version(base, null, ['published'])],
+    },
+  },
   'GET upstream': { status: 200, body: upstream },
   'GET merge-base': { status: 200, body: { base } },
   'GET diff': {

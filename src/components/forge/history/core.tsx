@@ -7,8 +7,8 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
-import { VisualCompare } from './visual';
 import { type ForgeGraphVersion, type HistoryScope, short, who } from './shared';
+import { VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
 
@@ -66,8 +66,7 @@ function VersionList({
 }) {
   const translateUi = useUiTranslations('forge');
   return (
-    <section aria-label={translateUi('versions_f89ea270')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('versions_f89ea270')}</h3>
+    <div className="flex flex-col gap-1">
       <ul className="flex flex-col divide-y rounded-md border">
         {versions.map((v, index) => (
           <li key={v.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
@@ -106,7 +105,7 @@ function VersionList({
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 

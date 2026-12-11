@@ -109,12 +109,15 @@ const indexed = (dir: string): Map<string, Pick<Fixture, 'ops' | 'names'>> => {
       }
     ).roles ?? [];
   return new Map(
-    roles.flatMap((r) => (r.file ? [[join(dir, r.file), { ops: r.ops, names: r.names }] as const] : [])),
+    roles.flatMap((r) =>
+      r.file ? [[join(dir, r.file), { ops: r.ops, names: r.names }] as const] : [],
+    ),
   );
 };
 const meta = indexed(FIXTURES);
 /** An operation's cases: the roles ROLES names for it, and any role whose index entry lists it. */
-const covers = (op: string, f: Fixture) => Boolean(ROLES[op]?.includes(f.role) || f.ops?.includes(op));
+const covers = (op: string, f: Fixture) =>
+  Boolean(ROLES[op]?.includes(f.role) || f.ops?.includes(op));
 const fixtures = fixtureFiles(FIXTURES)
   .map((file) => ({ ...(JSON.parse(readFileSync(file, 'utf8')) as Fixture), ...meta.get(file) }))
   .filter((f) => SPLIT === 'all' || f.split === SPLIT);
@@ -276,6 +279,15 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
   try {
     await settle();
     snapshot();
+    // Every History section but the upstream banner is closed until its heading is pressed.
+    const fold = bound.fold ?? ('section' in bound.region ? bound.region.section : null);
+    if (fold) {
+      await press(
+        view.container.querySelector(
+          `section[aria-label="${label(fold)}"] > h3 > button[aria-expanded="false"]`,
+        ),
+      );
+    }
     if (bound.drive.kind === 'compare') {
       const boxes = [
         ...(region({ section: 'versions_f89ea270' })?.querySelectorAll('input[type="checkbox"]') ??
@@ -308,6 +320,13 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
           fireEvent.change(input, { target: { value: (bound.drive as { name: string }).name } });
         });
         await press(button(label('create_branch_f102a103'), region(bound.region)));
+        // A branch with work of its own: not the one just made from published.
+        const details = label('details_45989de4');
+        const made = (bound.drive as { name: string }).name;
+        const row = [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])].find(
+          (r) => r.firstElementChild?.textContent !== made && button(details, r),
+        );
+        await press(row ? button(details, row) : null);
       }
     }
     if (bound.drive.kind === 'branch-archive') {
@@ -327,11 +346,13 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       }
     }
     // Fork and upstream (history/fork.tsx): a <select> is set by its label's text, then pressed.
-    const choose = async (labelKey: string, value: string) => {
+    const choose = async (labelKey: string, value: string, { onlyIfChanged = false } = {}) => {
       const field = [...(region(bound.region)?.querySelectorAll('label') ?? [])]
         .find((l) => l.textContent?.startsWith(label(labelKey)))
         ?.querySelector('select');
       if (!field) return false;
+      // A select already on the value is no step a person takes.
+      if (onlyIfChanged && field.value === value) return true;
       await act(async () => {
         fireEvent.change(field, { target: { value } });
       });
@@ -365,7 +386,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     }
     if (bound.drive.kind === 'pull') {
       const { mode, then } = bound.drive;
-      if (await choose('take_updates_b9985973', mode)) {
+      if (await choose('take_updates_b9985973', mode, { onlyIfChanged: true })) {
         await press(button(label('take_the_update_now_56de87fa'), region(bound.region)));
         const way =
           then === 'merge' ? 'merge_the_update_in_d5596fd4' : 'rebase_my_changes_onto_it_9062d81b';
@@ -408,6 +429,9 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       });
       await press(button(label('save_1509f561'), region(bound.region)));
     }
+    // The first list row of the region that offers the named button.
+    const rowsWith = (name: string) =>
+      [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])].find((r) => button(name, r));
     // The operation sections (history/ops.tsx) list their rows as [data-history-row].
     const rowsOf = () => [...(region(bound.region)?.querySelectorAll('[data-history-row]') ?? [])];
     const proposeInstead = () =>
@@ -446,6 +470,11 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       }
     }
     if (bound.drive.kind === 'merge-proposals') {
+      if (bound.drive.details) {
+        const details = label('details_45989de4');
+        const row = rowsWith(details);
+        await press(row ? button(details, row) : null);
+      }
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {
         const row = region(bound.region)?.querySelectorAll('ul > li')[i] ?? null;
