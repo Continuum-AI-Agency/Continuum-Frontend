@@ -1,12 +1,11 @@
 'use client';
 
 // Family "visual" (L05): where the two compared versions' stills differ, beside the compare.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory } from '@/lib/library/templateSources';
-import { forgeQueryKeys } from '../queryKeys';
 import { type HistoryScope, useHistoryKeys } from './shared';
 
 /** A version's still as forge-store's producer records it (stills.rs), with `url` when the answer gives one. */
@@ -47,30 +46,13 @@ const POLL_FOR_MS = 60_000;
 export const stillPending = (diff: VisualDiff | undefined) =>
   Boolean(diff && !diff.visual && diff.from?.tree && diff.to?.tree);
 
-/**
- * The two versions the compare (history/core.tsx) has on screen, read from its diff query: the
- * compare owns the picks, so this follows the last diff it started observing.
- */
-function useComparedPair({ brandId, assetId }: HistoryScope): [string, string] | null {
-  const queryCache = useQueryClient().getQueryCache();
-  const [pair, setPair] = useState<[string, string] | null>(null);
-  useEffect(() => {
-    const prefix = forgeQueryKeys.forgeHistory(brandId, assetId, 'diff');
-    return queryCache.subscribe((event) => {
-      if (event.type !== 'observerAdded') return;
-      const key = event.query.queryKey;
-      if (key.length !== prefix.length + 2 || !prefix.every((part, i) => part === key[i])) return;
-      const [from, to] = key.slice(prefix.length) as [string, string];
-      setPair((now) => (now?.[0] === from && now[1] === to ? now : from && to ? [from, to] : null));
-    });
-  }, [queryCache, brandId, assetId]);
-  return pair;
-}
-
 /** The compared versions' stills side by side, their changed areas outlined. */
-export function VisualCompare(scope: HistoryScope) {
-  const pair = useComparedPair(scope);
-  return pair ? <VisualPair {...scope} from={pair[0]} to={pair[1]} /> : null;
+export function VisualCompare({
+  from,
+  to,
+  ...scope
+}: HistoryScope & { from: string | null; to: string | null }) {
+  return from && to ? <VisualPair {...scope} from={from} to={to} /> : null;
 }
 
 function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: string; to: string }) {

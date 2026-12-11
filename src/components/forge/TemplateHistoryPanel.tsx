@@ -9,11 +9,11 @@ import { CommentList } from './history/comments';
 import { CoreHistory } from './history/core';
 import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
+import { HistoryOps } from './history/ops';
 import { ProposalList } from './history/proposals';
 import { ProtectionPanel } from './history/protection';
 import { ReleaseList } from './history/release';
 import { forgeHistoryGraph } from './history/shared';
-import { VisualCompare } from './history/visual';
 
 export { ConflictPicker } from './history/merge-revert';
 export {
@@ -27,8 +27,9 @@ export {
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
  * upstream inbox, fork and upstream (fetch, pull, policy), the branches (whose pick the versions
- * follow), the versions and their compare (with its stills), releases, who changed what (and what
- * broke a check), comments, proposals, and protection.
+ * follow), the versions and their compare (with its stills), releases, the operations that move or
+ * find work (cherry-pick, put aside, the ref log with undo, search), who changed what (and what broke
+ * a check), comments, proposals, and protection.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
@@ -68,7 +69,12 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
         ready={graph.isSuccess}
         versions={versions ?? []}
       />
-      <VisualCompare brandId={brandId} assetId={assetId} />
+      <HistoryOps
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        versions={versions ?? []}
+      />
       <BlameView
         brandId={brandId}
         assetId={assetId}

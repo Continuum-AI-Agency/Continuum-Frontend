@@ -57,6 +57,9 @@ type Fixture = {
   assetId: string;
   split: string;
   answers: Record<string, Answer | Answer[]>;
+  /** From index.json (rubric v2): the operations the role covers, the names its scenario gave. */
+  ops?: string[];
+  names?: Record<string, string>;
 };
 type Step = {
   request: { method: string; action: string | null; query: Record<string, string>; body?: unknown };
@@ -95,8 +98,25 @@ const FIXTURES =
 const CASES =
   process.env.GITLIB_CASES ??
   (sample ? join(HERE, 'sample-cases/web') : join(HARNESS, 'cases/web'));
+/** index.json's word on each fixture file: a held-out role is new, so it names its own operations. */
+const indexed = (dir: string): Map<string, Pick<Fixture, 'ops' | 'names'>> => {
+  const index = join(dir, 'index.json');
+  if (!existsSync(index)) return new Map();
+  const roles =
+    (
+      JSON.parse(readFileSync(index, 'utf8')) as {
+        roles?: Array<{ file?: string } & Pick<Fixture, 'ops' | 'names'>>;
+      }
+    ).roles ?? [];
+  return new Map(
+    roles.flatMap((r) => (r.file ? [[join(dir, r.file), { ops: r.ops, names: r.names }] as const] : [])),
+  );
+};
+const meta = indexed(FIXTURES);
+/** An operation's cases: the roles ROLES names for it, and any role whose index entry lists it. */
+const covers = (op: string, f: Fixture) => Boolean(ROLES[op]?.includes(f.role) || f.ops?.includes(op));
 const fixtures = fixtureFiles(FIXTURES)
-  .map((file) => JSON.parse(readFileSync(file, 'utf8')) as Fixture)
+  .map((file) => ({ ...(JSON.parse(readFileSync(file, 'utf8')) as Fixture), ...meta.get(file) }))
   .filter((f) => SPLIT === 'all' || f.split === SPLIT);
 
 const forge = englishMessages.forge as Record<string, string>;
@@ -291,7 +311,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       }
     }
     if (bound.drive.kind === 'branch-archive') {
-      const { name } = bound.drive;
+      const name = fixture.names?.mergeable ?? bound.drive.name;
       const rows = [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])];
       const archive = (row: Element) => button(label('archive_66f4804e'), row);
       const row =
@@ -388,6 +408,43 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       });
       await press(button(label('save_1509f561'), region(bound.region)));
     }
+    // The operation sections (history/ops.tsx) list their rows as [data-history-row].
+    const rowsOf = () => [...(region(bound.region)?.querySelectorAll('[data-history-row]') ?? [])];
+    const proposeInstead = () =>
+      press(button(label('propose_instead_02384657'), region(bound.region)));
+    const pickSides = async () => {
+      if (!region(bound.region)?.querySelector('input[type="radio"]')) return false;
+      await takeTheirs();
+      return true;
+    };
+    if (bound.drive.kind === 'cherry-pick') {
+      if (await press(button(label('preview_324b134f'), region(bound.region)))) {
+        if (!(await pickSides()))
+          await press(button(label('copy_it_fded3c90'), region(bound.region)));
+        await proposeInstead();
+      }
+    }
+    if (bound.drive.kind === 'stash') {
+      await press(button(label('put_aside_40934b5f'), region(bound.region)));
+      const first = () => rowsOf()[0] ?? null;
+      if (await press(button(label('preview_324b134f'), first()))) {
+        if (!(await pickSides())) await press(button(label('apply_31e392d1'), first()));
+      }
+      await press(button(label('drop_c8af9ae3'), first()));
+    }
+    if (bound.drive.kind === 'reflog-undo') {
+      const undo = label('undo_this_move_be7a4d53');
+      const row = rowsOf().find((r) => button(undo, r));
+      if (row && (await press(button(undo, row)))) await proposeInstead();
+    }
+    if (bound.drive.kind === 'search') {
+      if (await type('search_messages_authors_layers_and_d7d913a6', bound.drive.q)) {
+        await press(button(label('search_49c266ba'), region(bound.region)));
+        const open = label('open_ed077f3d');
+        const row = rowsOf().find((r) => button(open, r));
+        await press(row ? button(open, row) : null);
+      }
+    }
     if (bound.drive.kind === 'merge-proposals') {
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {
@@ -429,7 +486,7 @@ afterEach(cleanup);
 const written: string[] = [];
 mkdirSync(CASES, { recursive: true });
 for (const op of OPS) {
-  const roles = fixtures.filter((f) => ROLES[op]?.includes(f.role));
+  const roles = fixtures.filter((f) => covers(op, f));
   for (const fixture of roles) {
     const id8 = fixture.templateId.slice(0, 8);
     test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}.${id8}`, async () => {
@@ -446,7 +503,7 @@ for (const op of OPS) {
 test('run manifest for the validator', () => {
   writeFileSync(
     join(HERE, '.last-run.json'),
-    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => ROLES[op]?.includes(f.role)).length, 0), written }, null, 2)}\n`,
+    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => covers(op, f)).length, 0), written }, null, 2)}\n`,
   );
   expect(fixtures.length).toBeGreaterThan(0);
 });

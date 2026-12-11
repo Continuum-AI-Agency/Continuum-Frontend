@@ -76,8 +76,10 @@ function mount() {
 
 test('the graph shows each version with its refs, and a merge as one', () => {
   mount();
-  expect(screen.getByText('published')).toBeTruthy();
-  expect(screen.getByText('draft.x')).toBeTruthy();
+  // The ref pickers name refs too: the graph's are its badges.
+  const badge = (ref: string) => screen.getAllByText(ref).some((e) => e.dataset.slot === 'badge');
+  expect(badge('published')).toBe(true);
+  expect(badge('draft.x')).toBe(true);
   expect(screen.getAllByText('merge').length).toBeGreaterThan(0);
 });
 
