@@ -1,27 +1,15 @@
 'use client';
 
-// Family "core" (L01-L04, L09): the version graph and the compare between two picked versions.
-import { useQuery } from '@tanstack/react-query';
+// Family "core" (L01-L04, L09): the version graph, what its newest and published versions changed,
+// and the compare between two picked versions.
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { readForgeHistory } from '@/lib/library/templateSources';
-import {
-  type ForgeGraphVersion,
-  type HistoryScope,
-  short,
-  shown,
-  useHistoryKeys,
-  who,
-} from './shared';
+import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
+import { RevertVersion } from './merge-revert';
+import { type ForgeGraphVersion, type HistoryScope, short, who } from './shared';
 
-type ForgeDiff = {
-  files: Array<{ path: string; change?: string }> | null;
-  ops?: Array<{ op?: string; target?: string; before?: unknown; after?: unknown }>;
-  semantic?: {
-    ops?: Array<{ op?: string; target?: string; before?: unknown; after?: unknown }>;
-  } | null;
-};
+const PUBLISHED = 'published';
 
 /** The versions with their refs (branches and tags show as badges), and the compare of two. */
 export function CoreHistory({
@@ -37,17 +25,39 @@ export function CoreHistory({
   }
   return (
     <>
-      <VersionList versions={versions ?? []} picked={picked} onPick={setPicked} />
+      <VersionList
+        brandId={brandId}
+        assetId={assetId}
+        versions={versions ?? []}
+        picked={picked}
+        onPick={setPicked}
+      />
       <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} />
     </>
   );
 }
 
+/**
+ * What a version changed from its parent, read for the versions people look for first: the one
+ * published points at, and the newest one shown when a branch or tag points at it. Reading it for
+ * every row would be a compare per version.
+ */
+function VersionChanges({ scope, version }: { scope: HistoryScope; version: ForgeGraphVersion }) {
+  const changes = diffChanges(useForgeDiff(scope, version.parent, version.id).data);
+  return changes.length ? (
+    <div className="basis-full pl-6">
+      <ChangeList changes={changes} />
+    </div>
+  ) : null;
+}
+
 function VersionList({
+  brandId,
+  assetId,
   versions,
   picked,
   onPick,
-}: {
+}: HistoryScope & {
   versions: ForgeGraphVersion[];
   picked: string[];
   onPick: (update: (now: string[]) => string[]) => void;
@@ -57,8 +67,8 @@ function VersionList({
     <section aria-label={translateUi('versions_f89ea270')} className="flex flex-col gap-1">
       <h3 className="font-medium text-sm">{translateUi('versions_f89ea270')}</h3>
       <ul className="flex flex-col divide-y rounded-md border">
-        {versions.map((v) => (
-          <li key={v.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+        {versions.map((v, index) => (
+          <li key={v.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
             <input
               type="checkbox"
               aria-label={v.id}
@@ -79,6 +89,18 @@ function VersionList({
             <span className="ml-auto text-muted-foreground text-xs">
               {who(v.by)} · {new Date(v.at).toLocaleString()}
             </span>
+            {v.parent && (v.refs.includes(PUBLISHED) || (index === 0 && v.refs.length > 0)) ? (
+              <>
+                <VersionChanges scope={{ brandId, assetId }} version={v} />
+                <RevertVersion
+                  brandId={brandId}
+                  assetId={assetId}
+                  branchRef={v.refs.includes(PUBLISHED) ? PUBLISHED : (v.refs[0] as string)}
+                  head={v.id}
+                  to={v.parent}
+                />
+              </>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -93,15 +115,9 @@ function CompareVersions({
   to,
 }: HistoryScope & { from: string | null; to: string | null }) {
   const translateUi = useUiTranslations('forge');
-  const { key } = useHistoryKeys({ brandId, assetId });
-  const diff = useQuery({
-    queryKey: key('diff', from ?? '', to ?? ''),
-    queryFn: () =>
-      readForgeHistory<ForgeDiff>(brandId, assetId, 'diff', { from: from ?? '', to: to ?? '' }),
-    enabled: Boolean(from && to),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-  const changes = diff.data?.semantic?.ops ?? diff.data?.ops ?? [];
+  const diff = useForgeDiff({ brandId, assetId }, from, to);
+  const changes = diffChanges(diff.data);
+  const files = filePaths(diff.data?.files);
   return (
     <section aria-label={translateUi('compare_e888155d')} className="flex flex-col gap-1">
       <h3 className="font-medium text-sm">{translateUi('compare_e888155d')}</h3>
@@ -109,24 +125,19 @@ function CompareVersions({
         <p className="text-muted-foreground text-sm">
           {translateUi('pick_two_versions_to_compare_90351448')}
         </p>
-      ) : diff.data && !changes.length && !diff.data.files?.length ? (
+      ) : diff.data && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1 text-xs">
-          {changes.map((op, index) => (
-            <li key={`${op.target}-${index}`}>
-              <code>{op.target ?? op.op}</code>: {shown(op.before)} → {shown(op.after)}
-            </li>
-          ))}
-          {diff.data?.files?.length ? (
-            <li className="text-muted-foreground">
-              {translateUi('files_changed_b42c8ffb')}:{' '}
-              {diff.data.files.map((f) => f.path).join(', ')}
-            </li>
+        <>
+          <ChangeList changes={changes} />
+          {files.length ? (
+            <p className="text-muted-foreground text-xs">
+              {translateUi('files_changed_b42c8ffb')}: {files.join(', ')}
+            </p>
           ) : null}
-        </ul>
+        </>
       )}
     </section>
   );

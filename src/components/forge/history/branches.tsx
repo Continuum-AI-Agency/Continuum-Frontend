@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
+import { ChangeList, useBranchChanges } from './changes';
 import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
 
 /** One branch as forge-store lists it (`GET …/branches`): its record and its two pointers. */
-type ForgeBranchRow = {
+export type ForgeBranchRow = {
   branch: { id: string; name: string; archivedAt: string | null };
   draft: string | null;
   published: string | null;
@@ -89,7 +90,13 @@ function Refusal({
   const way: Way = known ? known.way : 'refresh';
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {code ? <code className="text-xs">{code}</code> : null}
+      {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
+      {code ? (
+        <>
+          {' '}
+          <code className="text-xs">{code}</code>{' '}
+        </>
+      ) : null}
       <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
       {way === 'rename' ? (
         <Button size="sm" variant="outline" onClick={onRename}>
@@ -102,6 +109,36 @@ function Refusal({
       ) : null}
     </div>
   );
+}
+
+/** The template's branches; Branches and Proposals share the one read. */
+export function useForgeBranches(scope: HistoryScope, ready: boolean) {
+  const { key } = useHistoryKeys(scope);
+  return useQuery({
+    queryKey: key('branches'),
+    queryFn: () =>
+      readForgeHistory<{ branches: ForgeBranchRow[] }>(scope.brandId, scope.assetId, 'branches'),
+    staleTime: FORGE_STALE_MS.active,
+    enabled: ready,
+  });
+}
+
+/** What a branch changed since it last met published: the change it would bring in, by layer. */
+function BranchChanges({
+  scope,
+  branchRef,
+  head,
+}: {
+  scope: HistoryScope;
+  branchRef: string;
+  head: string;
+}) {
+  const changes = useBranchChanges(scope, branchRef, head);
+  return changes.length ? (
+    <div className="basis-full">
+      <ChangeList changes={changes} />
+    </div>
+  ) : null;
 }
 
 /** The branches, the form that makes one, and the switch the version list follows. */
@@ -119,13 +156,8 @@ export function BranchList({
   onView: (view: HistoryView | null) => void;
 }) {
   const translateUi = useUiTranslations('forge');
-  const { key, refresh } = useHistoryKeys({ brandId, assetId });
-  const branches = useQuery({
-    queryKey: key('branches'),
-    queryFn: () => readForgeHistory<{ branches: ForgeBranchRow[] }>(brandId, assetId, 'branches'),
-    staleTime: FORGE_STALE_MS.active,
-    enabled: ready,
-  });
+  const { refresh } = useHistoryKeys({ brandId, assetId });
+  const branches = useForgeBranches({ brandId, assetId }, ready);
   const [name, setName] = useState('');
   const [from, setFrom] = useState(PUBLISHED);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -184,7 +216,7 @@ export function BranchList({
           const head = row.draft as string;
           const mine = reachable(versions, head);
           return (
-            <li key={row.branch.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+            <li key={row.branch.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
               <span className="flex-1">{row.branch.name}</span>
               <code className="text-xs">{short(head)}</code>
               {publishedHead ? (
@@ -204,6 +236,11 @@ export function BranchList({
               >
                 {translateUi('archive_66f4804e')}
               </Button>
+              <BranchChanges
+                scope={{ brandId, assetId }}
+                branchRef={`draft.${row.branch.id}`}
+                head={head}
+              />
             </li>
           );
         })}

@@ -5,6 +5,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BranchList, type HistoryView, reachable } from './history/branches';
 import { CoreHistory } from './history/core';
+import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
 import { ProposalList } from './history/proposals';
 import { forgeHistoryGraph } from './history/shared';
@@ -21,8 +22,8 @@ export {
 
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
- * upstream inbox, the branches (whose pick the versions follow), the versions and their compare
- * (with its stills), and proposals.
+ * upstream inbox, fork and upstream (fetch, pull, policy), the branches (whose pick the versions
+ * follow), the versions and their compare (with its stills), and proposals.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
@@ -41,6 +42,7 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
   return (
     <div className="flex flex-col gap-4">
       <UpstreamInbox brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
+      <ForkPanel brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
       <BranchList
         brandId={brandId}
         assetId={assetId}

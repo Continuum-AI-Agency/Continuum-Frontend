@@ -67,7 +67,20 @@ export type Drive =
   /** Press Archive on the named branch's row (record.mjs archives `climb-mergeable`), else the first. */
   | { kind: 'branch-archive'; name: string }
   /** Press View on the first row (published), then on every branch after it. */
-  | { kind: 'branch-switch' };
+  | { kind: 'branch-switch' }
+  /** Type a title and press Fork this template (record.mjs forks with `climb:git-library: a fork`). */
+  | { kind: 'fork'; title: string }
+  /** Press Check for updates. */
+  | { kind: 'fetch' }
+  /**
+   * Pick a mode and press Take the update now; when it is refused as not a fast-forward, press the way
+   * offered for `then`, and when that conflicts, take the update's side of each part.
+   */
+  | { kind: 'pull'; mode: 'ff-only' | 'merge' | 'rebase'; then: 'merge' | 'rebase' }
+  /** Pick an upstream policy and press Save (record.mjs sets `pinned`). */
+  | { kind: 'policy'; policy: 'notify' | 'auto' | 'pinned' }
+  /** Press Undo this change on the first version row that offers it (the newest). */
+  | { kind: 'revert' };
 
 export type BoundOp = {
   control: string;
@@ -82,6 +95,7 @@ const COMPARE = { section: 'compare_e888155d' };
 const VISUAL = { section: 'visual_compare_eedeea61' };
 const PROPOSALS = { section: 'proposals_834cfc1e' };
 const BRANCHES = { section: 'branches_2eee037c' };
+const FORK = { section: 'fork_and_upstream_dc4d856a' };
 
 /** Operations with a control in the History panel today; every other one is unbound. */
 export const BOUND: Record<string, BoundOp> = {
@@ -122,23 +136,47 @@ export const BOUND: Record<string, BoundOp> = {
     // The Backend's /vcs passthrough (PASS) has no refs/*, so the switch reads the graph it has.
     missing: ['GET refs/:ref'],
   },
+  L11: {
+    control: 'History tab › Versions › Undo this change',
+    region: VERSIONS,
+    drive: { kind: 'revert' },
+    missing: [],
+  },
   L10: {
     control: 'History tab › Proposals › Merge (preview, conflict picker)',
     region: PROPOSALS,
     drive: { kind: 'merge-proposals' },
     missing: ['POST merges'],
   },
+  L14: {
+    control: 'History tab › Fork and upstream › Fork this template',
+    region: FORK,
+    drive: { kind: 'fork', title: 'climb:git-library: a fork' },
+    missing: [],
+  },
+  L16: {
+    control: 'History tab › Fork and upstream › Check for updates',
+    region: FORK,
+    drive: { kind: 'fetch' },
+    missing: [],
+  },
   L17: {
-    control: 'History tab › Take the update',
-    region: { banner: true },
-    drive: { kind: 'banner', press: ['take'] },
-    missing: ['POST pull +mode'],
+    control: 'History tab › Fork and upstream › Take updates (mode) › Take the update now',
+    region: FORK,
+    drive: { kind: 'pull', mode: 'ff-only', then: 'merge' },
+    missing: [],
+  },
+  L19: {
+    control: 'History tab › Fork and upstream › When it has a new version › Save',
+    region: FORK,
+    drive: { kind: 'policy', policy: 'pinned' },
+    missing: [],
   },
   L20: {
-    control: 'History tab › Not now / Take the update',
+    control: "History tab › Not now / Take the update / Don't ask again",
     region: { banner: true },
     drive: { kind: 'banner', press: ['decline', 'take'] },
-    missing: ['PUT upstream +pin'],
+    missing: [],
   },
   L21: {
     control: 'History tab › Proposals › Merge',
