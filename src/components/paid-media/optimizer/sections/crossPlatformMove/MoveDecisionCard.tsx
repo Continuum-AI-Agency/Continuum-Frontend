@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { GavelIcon } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { TEXT_DISCLOSURE } from '../../components/disclosure';
 import * as typeScale from '../../typeScale';
 import { ActionMeta } from '../actionCardParts';
 import { readActionChange } from '../actionRows';
@@ -246,7 +247,7 @@ export function MoveDecisionCard({
             </span>
             {leg.error || leg.revert?.error ? (
               <details className="text-muted-foreground text-xs">
-                <summary>{uiText('capiDiagnosticDetails')}</summary>
+                <summary className={TEXT_DISCLOSURE}>{uiText('capiDiagnosticDetails')}</summary>
                 <code>{[leg.error, leg.revert?.error].filter(Boolean).join(' · ')}</code>
               </details>
             ) : null}
