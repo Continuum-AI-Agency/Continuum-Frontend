@@ -7,12 +7,16 @@
 // agent's transcript holds after its k-th user message — each agent's hook stays the one owner of
 // its own messages, and nothing here re-folds a stream.
 
-import type {
-  LiveLocalized,
-  LiveModule,
-  LiveRoutedAgent,
-  LiveRouteResponse,
-  LiveSelection,
+import {
+  JAINA_UI_DATA_PART,
+  type LiveCanvasReceipt,
+  type LiveLocalized,
+  type LiveModule,
+  type LiveNowResponse,
+  type LiveRoutedAgent,
+  type LiveRouteResponse,
+  type LiveSelection,
+  liveCanvasReceiptSchema,
 } from '@continuum/contracts';
 
 export type ChatTurn = {
@@ -33,12 +37,18 @@ export type ChatTurn = {
   error?: string;
   /** This turn is the n-th (0-based) user message in its agent's transcript. */
   agentIndex: number;
+  /** The canvas the turn's answer lands on: the one on screen when it was sent (null is Now). */
+  canvasId?: string | null;
+  /** The canvas on screen was locked, so the answer went to Now instead. */
+  redirected?: boolean;
   /**
-   * The canvas as it stood when the turn was sent (module id → seq): what the turn placed or
-   * transformed is read against it, never against a clock, so a skewed server time cannot move a
-   * module into the wrong turn.
+   * That canvas as it stood when the turn was sent: what the turn placed or transformed is read
+   * against it, never against a clock, so a skewed server time cannot move a module into the wrong
+   * turn. It is also what Undo goes back to.
    */
-  baseline?: Readonly<Record<string, number>>;
+  before?: LiveNowResponse;
+  /** The person took the whole turn back. */
+  undone?: boolean;
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };
@@ -58,6 +68,8 @@ export type TurnAnswer = {
   tools: string[];
   streaming: boolean;
   error?: string;
+  /** What Jaina changed on the canvas itself (`manage_canvas`). */
+  canvas?: LiveCanvasReceipt;
 };
 
 type MessageLike = { role: string };
@@ -115,6 +127,12 @@ function jainaPartTool(part: unknown): string {
   return part.type.startsWith('tool-') ? part.type.slice('tool-'.length) : '';
 }
 
+function canvasReceiptOf(part: unknown): LiveCanvasReceipt | null {
+  if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.liveCanvas) return null;
+  const receipt = liveCanvasReceiptSchema.safeParse(part.data);
+  return receipt.success ? receipt.data : null;
+}
+
 /** Jaina's answer to the `index`-th turn sent to it, or null before its user message lands. */
 export function jainaAnswer(
   messages: readonly JainaMessageLike[],
@@ -124,11 +142,13 @@ export function jainaAnswer(
   const slice = answerSlice(messages, index, isSilent);
   if (!slice) return null;
   const parts = slice.flatMap((message) => [...message.parts]);
+  const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
   return {
     text: parts.map(jainaPartText).join('').trim(),
     tools: unique(parts.map(jainaPartTool)),
     streaming: live.busy && live.isLastTurn,
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
+    ...(canvas ? { canvas } : {}),
   };
 }
 
@@ -172,31 +192,37 @@ export function organicTurnCount(messages: readonly OrganicMessageLike[]): numbe
   return messages.filter((message) => message.role === 'user').length;
 }
 
-type ModuleLike = Pick<LiveModule, 'id' | 'seq' | 'sessionRef' | 'spec' | 'state' | 'origin'>;
+type ModuleLike = Pick<
+  LiveModule,
+  'id' | 'seq' | 'sessionRef' | 'state' | 'origin' | 'type' | 'params' | 'envelope' | 'turn'
+>;
 
-/** The canvas as it stands now (module id → seq): a turn's baseline. */
-export function canvasBaseline(modules: readonly ModuleLike[]): Record<string, number> {
-  return Object.fromEntries(modules.map((module) => [module.id, module.seq]));
-}
+const readOf = (module: ModuleLike): string =>
+  JSON.stringify([module.type, module.params, module.envelope]);
 
 /**
  * The modules a Jaina turn of this session changed on the canvas, in canvas order: every live
- * module that was not there when the turn was sent, and every one whose seq moved since (placed
- * again, folded into, transformed or re-read). A module counts when this session wrote it or Jaina
- * was its last writer — a read of Jaina's folds into a module another conversation placed.
+ * module that was not there when the turn was sent, and every one it wrote since (placed again,
+ * folded into, transformed or re-read). A module counts when this session wrote it or Jaina was
+ * its last writer — a read of Jaina's folds into a module another conversation placed. A row the
+ * layout alone rewrote (a new turn ages every older module, which moves its seq) is not the
+ * turn's work: its canvas turn and what it shows are the same.
  */
 export function turnModuleIds(
   modules: readonly ModuleLike[],
   sessionId: string,
-  baseline: Readonly<Record<string, number>>,
+  before: readonly ModuleLike[],
 ): string[] {
+  const held = new Map(before.map((module) => [module.id, module]));
   return modules
     .filter((module) => {
       if (module.state === 'removed') return false;
       const ours = module.sessionRef?.sessionId === sessionId || module.origin === 'jaina';
       if (!ours) return false;
-      const before = baseline[module.id];
-      return before === undefined || before !== module.seq;
+      const was = held.get(module.id);
+      if (!was || was.state === 'removed') return true;
+      if (was.seq === module.seq) return false;
+      return was.turn !== module.turn || readOf(was) !== readOf(module);
     })
     .map((module) => module.id);
 }

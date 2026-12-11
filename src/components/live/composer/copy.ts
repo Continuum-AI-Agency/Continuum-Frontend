@@ -1,7 +1,12 @@
 // The words Live's one chat box says, in the two languages Live ships in. The router's own reasons
 // and chip labels arrive from the Backend in both languages and are picked here by locale.
 
-import type { LiveLocalized, LiveRoutedAgent } from '@continuum/contracts';
+import type {
+  LiveCanvasAction,
+  LiveCanvasRefusal,
+  LiveLocalized,
+  LiveRoutedAgent,
+} from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type ChatLocale = 'es' | 'en';
@@ -57,6 +62,17 @@ type ChatCopy = {
   jainaBuilding: string;
   jainaReceiptModules: string;
   openJainaAnswer: string;
+  /** The turn changed the canvas itself and placed nothing. */
+  jainaChangedCanvas: string;
+  /** What it did, one line per kind, with the titles of the modules. */
+  canvasDid: Record<LiveCanvasAction, (titles: string) => string>;
+  canvasRefused: Record<LiveCanvasRefusal, (title: string) => string>;
+  turnUndo: string;
+  turnUndone: string;
+  turnUndoFailed: string;
+  /** The canvas on screen was locked: the answer is on Now. */
+  landedOnNow: string;
+  goToNow: string;
   /** The chat drawer's width handle. */
   resizeChat: string;
 };
@@ -79,7 +95,7 @@ const ES: ChatCopy = {
   close: 'Cerrar el chat',
   empty: 'Una sola conversación para todo',
   emptyHint:
-    'Lo de pauta lo responde Jaina; lo orgánico, el agente orgánico. Lo que lean aparece en Now.',
+    'Lo de pauta lo responde Jaina; lo orgánico, el agente orgánico. Lo que lean aparece en el lienzo que estás viendo.',
   routing: 'Eligiendo quién responde…',
   asking: '¿Quién responde?',
   agent: { jaina: 'Jaina', organic: 'Agente orgánico' },
@@ -100,8 +116,7 @@ const ES: ChatCopy = {
   jainaReceipt: (placed, updated) => {
     const p = placed === 1 ? '1 módulo' : `${placed} módulos`;
     const u = updated === 1 ? '1 módulo' : `${updated} módulos`;
-    if (placed > 0 && updated > 0)
-      return `Jaina armó ${p} y actualizó ${updated} en el lienzo`;
+    if (placed > 0 && updated > 0) return `Jaina armó ${p} y actualizó ${updated} en el lienzo`;
     if (placed > 0) return `Jaina armó ${p} en el lienzo`;
     return `Jaina actualizó ${u} del lienzo`;
   },
@@ -111,6 +126,28 @@ const ES: ChatCopy = {
   jainaBuilding: 'Jaina está armando el lienzo…',
   jainaReceiptModules: 'Módulos de esta respuesta',
   openJainaAnswer: 'Ver respuesta completa en Jaina',
+  jainaChangedCanvas: 'Jaina cambió el lienzo',
+  canvasDid: {
+    remove: (titles) => `Quitó ${titles}`,
+    move: (titles) => `Movió ${titles}`,
+    pin: (titles) => `Fijó ${titles}`,
+    unpin: (titles) => `Dejó de fijar ${titles}`,
+    refresh: (titles) => `Volvió a leer ${titles}`,
+    change: (titles) => `Cambió ${titles}`,
+  },
+  canvasRefused: {
+    canvas_locked: () => 'Este lienzo está bloqueado: no cambió nada.',
+    module_locked: (title) => `${title} sigue igual: está bloqueado.`,
+    module_gone: (title) => `${title} ya no está en el lienzo.`,
+    not_supported: (title) => `${title} no se puede ver así.`,
+    nothing_to_change: (title) => `${title} ya estaba así.`,
+    failed: (title) => `${title} no se pudo cambiar.`,
+  },
+  turnUndo: 'Deshacer',
+  turnUndone: 'Deshecho: el lienzo volvió a como estaba',
+  turnUndoFailed: 'No se pudo deshacer. Inténtalo de nuevo.',
+  landedOnNow: 'Este lienzo está bloqueado, así que la respuesta quedó en Ahora.',
+  goToNow: 'Ver en Ahora',
   resizeChat: 'Ancho del chat',
 };
 
@@ -131,7 +168,7 @@ const EN: ChatCopy = {
   close: 'Close the chat',
   empty: 'One conversation for everything',
   emptyHint:
-    'Paid questions go to Jaina; organic ones to the Organic agent. What they read lands on Now.',
+    'Paid questions go to Jaina; organic ones to the Organic agent. What they read lands on the canvas you are viewing.',
   routing: 'Picking who answers…',
   asking: 'Who should answer?',
   agent: { jaina: 'Jaina', organic: 'Organic agent' },
@@ -162,6 +199,28 @@ const EN: ChatCopy = {
   jainaBuilding: 'Jaina is building the canvas…',
   jainaReceiptModules: 'Modules from this answer',
   openJainaAnswer: 'See the full answer in Jaina',
+  jainaChangedCanvas: 'Jaina changed the canvas',
+  canvasDid: {
+    remove: (titles) => `Removed ${titles}`,
+    move: (titles) => `Moved ${titles}`,
+    pin: (titles) => `Pinned ${titles}`,
+    unpin: (titles) => `Unpinned ${titles}`,
+    refresh: (titles) => `Read ${titles} again`,
+    change: (titles) => `Changed ${titles}`,
+  },
+  canvasRefused: {
+    canvas_locked: () => 'This canvas is locked: nothing changed.',
+    module_locked: (title) => `${title} stays as it was: it is locked.`,
+    module_gone: (title) => `${title} is no longer on the canvas.`,
+    not_supported: (title) => `${title} cannot be shown that way.`,
+    nothing_to_change: (title) => `${title} was already like that.`,
+    failed: (title) => `${title} could not be changed.`,
+  },
+  turnUndo: 'Undo',
+  turnUndone: 'Undone: the canvas is back as it was',
+  turnUndoFailed: 'It could not be undone. Try again.',
+  landedOnNow: 'This canvas is locked, so the answer went to Now.',
+  goToNow: 'See it on Now',
   resizeChat: 'Chat width',
 };
 

@@ -47,7 +47,8 @@ export function clearOps(modules: readonly LiveModule[]): LiveOp[] {
   return modules.map((module) => ({ op: 'remove', moduleId: module.id }));
 }
 
-function restoreDraft(module: LiveModule): LiveModuleDraft {
+/** The `place` that puts a module back as it was, with the read it showed. */
+export function restoreDraft(module: LiveModule): LiveModuleDraft {
   return {
     id: module.id,
     type: module.type,

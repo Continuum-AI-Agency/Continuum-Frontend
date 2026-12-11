@@ -403,6 +403,7 @@ export function useOrganicAgentStream(
             documents: input.documents,
             documentScopeKey: input.documentScopeKey,
             locale: input.locale,
+            live: input.live,
           }),
           signal: controller.signal,
         });

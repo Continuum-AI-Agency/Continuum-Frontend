@@ -4,6 +4,7 @@
 //   update  ≈ updateDataModel — patch a module in place (envelope, title, reason, size, zone)
 //   remove  ≈ deleteSurface — the module leaves the canvas (state `removed`)
 //   pin / lock — hold a module where it is / freeze its envelope
+//   move    — the module takes another place in the canvas order (`position`, 0 is the headline)
 //   refresh — re-run the module's spec and replace its envelope in place
 //
 // Two shapes:
@@ -23,7 +24,15 @@ import {
   liveZoneSchema,
 } from './module';
 
-export const liveOpKindSchema = z.enum(['place', 'update', 'remove', 'pin', 'lock', 'refresh']);
+export const liveOpKindSchema = z.enum([
+  'place',
+  'update',
+  'remove',
+  'pin',
+  'lock',
+  'move',
+  'refresh',
+]);
 export type LiveOpKind = z.infer<typeof liveOpKindSchema>;
 
 /** A module to place. The Backend fills archetype from the catalog, and id/zone/turn/seq. */
@@ -67,6 +76,8 @@ export const liveOpSchema = z
     module: liveModuleDraftSchema.optional(),
     /** For `update`; for `pin`/`lock` the Backend reads `patch.pinned` / `patch.locked` (default true). */
     patch: liveModulePatchSchema.optional(),
+    /** Required for `move`: the place it takes in the canvas order, from 0; past the end is last. */
+    position: z.number().int().min(0).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.op === 'place' && !value.module) {
@@ -74,6 +85,9 @@ export const liveOpSchema = z
     }
     if (value.op !== 'place' && !value.moduleId) {
       ctx.addIssue({ code: 'custom', message: `${value.op} needs moduleId`, path: ['moduleId'] });
+    }
+    if (value.op === 'move' && value.position === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'move needs position', path: ['position'] });
     }
   });
 export type LiveOp = z.infer<typeof liveOpSchema>;
@@ -120,6 +134,8 @@ export const liveToolOpInputSchema = z.object({
   size: liveSizeSchema.optional(),
   /** For `pin` / `lock`: false un-pins / un-locks. Defaults to true. */
   value: z.boolean().optional(),
+  /** For `move`: the place in the canvas order, from 0 (the headline). */
+  position: z.number().int().min(0).optional(),
 });
 export type LiveToolOpInput = z.infer<typeof liveToolOpInputSchema>;
 
@@ -157,6 +173,16 @@ export function liveOpFromToolInput(
     case 'lock': {
       const patch: LiveModulePatch = input.op === 'pin' ? { pinned: flag } : { locked: flag };
       const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId, patch });
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
+    }
+    case 'move': {
+      const parsed = liveOpSchema.safeParse({
+        op: 'move',
+        moduleId: input.moduleId,
+        position: input.position,
+      });
       return parsed.success
         ? { ok: true, op: parsed.data }
         : { ok: false, error: parsed.error.message };

@@ -118,6 +118,12 @@ export type JainaUIDataTypes = {
    * `liveChangePreviewPayloadSchema` in ./jaina-live-change.
    */
   'jaina-live-change': Record<string, unknown>;
+  /**
+   * What the turn changed on the Live canvas the person is looking at, one part per turn: each
+   * change replaces the last, so the part is always the whole turn's. Canonical shape:
+   * `liveCanvasReceiptSchema` in ../live/agentCanvas.
+   */
+  'jaina-live-canvas': Record<string, unknown>;
 };
 
 /** Jaina's tools are discovered at run time, so they cross the wire as DYNAMIC tool parts. */
@@ -149,5 +155,6 @@ export const JAINA_UI_DATA_PART = {
   optimizerHyperframe: 'data-jaina-optimizer-hyperframe',
   campaignStructure: 'data-jaina-campaign-structure',
   liveChange: 'data-jaina-live-change',
+  liveCanvas: 'data-jaina-live-canvas',
   analysisProgress: 'data-jaina-analysis-progress',
 } as const satisfies Record<string, JainaUIDataPartType>;

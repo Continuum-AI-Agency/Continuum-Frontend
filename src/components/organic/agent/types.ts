@@ -271,4 +271,6 @@ export type AgentChatInput = {
   // The reader's own BCP-47 locale, so the agent answers and drafts in the language they are
   // actually working in rather than defaulting to English.
   locale?: string;
+  // Asked from the Live chat: the canvas on screen, where the modules its reads back land.
+  live?: { canvasId: string | null };
 };

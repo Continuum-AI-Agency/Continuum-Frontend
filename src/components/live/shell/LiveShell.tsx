@@ -34,6 +34,7 @@ import type {
   LiveSessionRef,
   LiveSuggestedQuestion,
 } from '@continuum/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -60,6 +61,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
+import { liveQueryKeys } from '@/lib/live/cache';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
 import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
@@ -72,6 +74,7 @@ import { LiveContextProvider, useLiveContext } from './LiveContext';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
+import { useTurnUndo } from './useTurnUndo';
 
 export type LiveShellProps = {
   brandId: string;
@@ -135,18 +138,37 @@ function writeUrl(state: { tab: LiveTab; canvasId: string | null; sessionId: str
 
 /**
  * The chat drawer's conversation, whose "Empezar de cero" also clears the canvas being viewed.
- * It reads the canvas on screen (the same cached query the canvas draws from) so a Jaina turn can
- * say which modules its answer placed instead of printing the answer.
+ * It reads the canvases the page holds (the same cached queries the canvas draws from), so a Jaina
+ * turn can say which modules its answer placed, on the canvas on screen or, when that one is
+ * locked, on Now.
  */
 function ShellChat({
   initialNow,
   ...props
-}: Omit<LiveChatProps, 'onStartFresh' | 'modules'> & { initialNow: LiveNowResponse | null }) {
+}: Omit<LiveChatProps, 'onStartFresh' | 'viewed' | 'canvasAt' | 'onUndoTurn'> & {
+  initialNow: LiveNowResponse | null;
+}) {
   const startFresh = useStartFresh();
-  const { brandId, canvasId } = useLiveContext();
-  // The same query (and seed) the header and the canvas read: no request of its own.
+  const { brandId, canvasId, canvasLocked } = useLiveContext();
+  const queryClient = useQueryClient();
+  const undoTurn = useTurnUndo(brandId);
+  // The same queries (and seed) the header and the canvas read. Now is held too while another
+  // canvas is on screen: an answer to a locked one lands there.
   const canvas = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
-  return <LiveChat {...props} modules={canvas.data?.modules} onStartFresh={startFresh} />;
+  useLiveCanvas(brandId, null, initialNow);
+  const canvasAt = (id: string | null) =>
+    queryClient.getQueryData<LiveNowResponse>(
+      id ? liveQueryKeys.canvas(brandId, id) : liveQueryKeys.now(brandId),
+    );
+  return (
+    <LiveChat
+      {...props}
+      canvasAt={canvasAt}
+      onStartFresh={startFresh}
+      onUndoTurn={undoTurn}
+      viewed={{ canvasId, locked: canvas.data?.canvas.locked ?? canvasLocked }}
+    />
+  );
 }
 
 /** Entering the client view leaves Sessions (the client view has no Sessions). */
@@ -368,6 +390,7 @@ export function LiveShell({
                         sessionId={chatSessionId}
                         prompt={chatPrompt}
                         onPromptConsumed={() => setChatPrompt(null)}
+                        onOpenCanvas={openCanvas}
                         open={chatOpen}
                         onOpenChange={setChatOpen}
                         emptyState={

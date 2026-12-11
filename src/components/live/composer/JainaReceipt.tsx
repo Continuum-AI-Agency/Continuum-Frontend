@@ -1,17 +1,20 @@
 'use client';
 
-// A Jaina turn in the Live chat, after it answers. Its answer is what shaped the canvas, so the
-// chat does not print it: one line says how many modules it built and updated there, a chip per
-// module (marked new or updated) takes you to that module — which also wears the canvas's purple
-// border while it is the latest turn's — and a link opens the full answer in Jaina's own chat.
+// A Jaina turn in the Live chat, after it answers, under a line or two of the answer: how many
+// modules it built and updated, a chip per module (marked new or updated) that takes you to it —
+// it also wears the canvas's purple border while it is the latest turn's —, what it did to the
+// canvas itself and what it could not, one Undo for the whole turn, and a link to the full answer
+// in Jaina's own chat.
 // While the turn runs, one quiet line says the canvas is being built — never the streamed text.
 
-import type { LiveModule } from '@continuum/contracts';
-import { ArrowUpRight, LayoutGrid, Sparkles } from 'lucide-react';
+import type { LiveCanvasAction, LiveCanvasReceipt, LiveModule } from '@continuum/contracts';
+import { ArrowUpRight, LayoutGrid, Sparkles, Undo2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
-import { useChatCopy } from './copy';
+import { type ChatLocale, useChatCopy, useChatLocale } from './copy';
 
 const FLASH_MS = 1200;
+/** How long a chip waits for its module when another canvas has to open first. */
+const WAIT_FOR_CANVAS_MS = 4_000;
 const PHONE = '(max-width: 767px)';
 
 const reducedMotion = () =>
@@ -19,7 +22,7 @@ const reducedMotion = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const onPhone = () =>
+export const onPhone = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia(PHONE).matches;
@@ -64,11 +67,76 @@ export function JainaBuilding() {
   );
 }
 
+/** Flashes a module as soon as it is on screen: at once, or once its canvas has loaded. */
+export function flashModuleWhenThere(moduleId: string, delayMs = 0): void {
+  const until = Date.now() + delayMs + WAIT_FOR_CANVAS_MS;
+  const attempt = () => {
+    if (flashModule(moduleId) || Date.now() > until) return;
+    window.setTimeout(attempt, 150);
+  };
+  window.setTimeout(attempt, delayMs);
+}
+
+/** "Gasto diario, Embudo y 3 más": the first titles, then how many more. */
+function titlesText(titles: readonly string[], locale: ChatLocale): string {
+  const named = titles.slice(0, 3).map((title) => `“${title}”`);
+  const more = titles.length - named.length;
+  if (more > 0) named.push(locale === 'es' ? `${more} más` : `${more} more`);
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(named);
+}
+
+/** What Jaina did to the canvas itself, one line per kind, and what it could not do and why. */
+function CanvasChanges({
+  changes,
+  chips,
+}: {
+  changes: LiveCanvasReceipt;
+  /** Modules the receipt already shows as chips ("updated"): their re-read is not said twice. */
+  chips: ReadonlySet<string>;
+}) {
+  const copy = useChatCopy();
+  const locale = useChatLocale();
+  const did = new Map<LiveCanvasAction, string[]>();
+  for (const { action, moduleId, title } of changes.changed) {
+    if ((action === 'change' || action === 'refresh') && chips.has(moduleId)) continue;
+    did.set(action, [...(did.get(action) ?? []), title]);
+  }
+  const refused = new Set(
+    changes.refused.map((item) =>
+      copy.canvasRefused[item.why](
+        item.title ? `“${item.title}”` : locale === 'es' ? 'Ese módulo' : 'That module',
+      ),
+    ),
+  );
+  if (did.size === 0 && refused.size === 0) return null;
+  return (
+    <ul className="flex flex-col gap-0.5 text-[12.5px]" data-testid="live-chat-canvas-changes">
+      {[...did].map(([action, titles]) => (
+        <li className="text-foreground" data-action={action} key={action}>
+          {copy.canvasDid[action](titlesText(titles, locale))}
+        </li>
+      ))}
+      {[...refused].map((line) => (
+        <li className="text-muted-foreground" data-testid="live-chat-canvas-refused" key={line}>
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const ACTION =
+  'inline-flex items-center gap-1 self-start font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary';
+
 export function JainaReceipt({
   modules,
   fresh,
   href,
-  onLeaveChat,
+  changes,
+  undone,
+  onShowModule,
+  onGoToNow,
+  onUndo,
 }: {
   /** The modules this turn placed or updated, in canvas order. */
   modules: readonly Pick<LiveModule, 'id' | 'title'>[];
@@ -76,23 +144,51 @@ export function JainaReceipt({
   fresh: ReadonlySet<string>;
   /** The full answer in Jaina's own chat. */
   href: string;
-  /** On a phone the drawer covers the canvas: close it before showing the module. */
-  onLeaveChat?: () => void;
+  /** What the turn changed on the canvas itself, when it did. */
+  changes?: LiveCanvasReceipt;
+  undone: boolean;
+  onShowModule: (moduleId: string) => void;
+  /** Set when the canvas on screen was locked and the answer went to Now. */
+  onGoToNow?: () => void;
+  /** Takes back everything the turn did; absent when there is nothing to take back. */
+  onUndo?: () => void;
 }) {
   const copy = useChatCopy();
   const placed = modules.filter((module) => fresh.has(module.id)).length;
+  const changed = (changes?.changed.length ?? 0) > 0;
+  const headline = undone
+    ? copy.turnUndone
+    : modules.length > 0
+      ? copy.jainaReceipt(placed, modules.length - placed)
+      : changed
+        ? copy.jainaChangedCanvas
+        : copy.jainaReceiptNone;
   return (
     <div
       className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5"
-      data-testid="live-chat-jaina-receipt"
       data-modules={modules.length}
+      data-testid="live-chat-jaina-receipt"
+      data-undone={undone ? 'true' : 'false'}
     >
       <p className="flex items-center gap-1.5 font-medium text-[13px] text-foreground">
-        <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-        {modules.length > 0
-          ? copy.jainaReceipt(placed, modules.length - placed)
-          : copy.jainaReceiptNone}
+        <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+        {headline}
       </p>
+      {onGoToNow && !undone ? (
+        <p className="text-[12.5px] text-muted-foreground" data-testid="live-chat-on-now">
+          {copy.landedOnNow}{' '}
+          <button
+            className="font-medium text-primary hover:underline"
+            onClick={onGoToNow}
+            type="button"
+          >
+            {copy.goToNow}
+          </button>
+        </p>
+      ) : null}
+      {changes && !undone ? (
+        <CanvasChanges changes={changes} chips={new Set(modules.map((module) => module.id))} />
+      ) : null}
       {modules.length > 0 ? (
         <ul aria-label={copy.jainaReceiptModules} className="flex flex-wrap gap-1.5">
           {modules.map((module) => (
@@ -102,11 +198,7 @@ export function JainaReceipt({
                 data-fresh={fresh.has(module.id) ? 'true' : 'false'}
                 data-module-id={module.id}
                 data-testid="live-chat-module-chip"
-                onClick={() => {
-                  if (onPhone()) onLeaveChat?.();
-                  // After the drawer closes on a phone, the module is where the eye can see it.
-                  window.setTimeout(() => flashModule(module.id), onPhone() ? 320 : 0);
-                }}
+                onClick={() => onShowModule(module.id)}
                 type="button"
               >
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
@@ -119,16 +211,29 @@ export function JainaReceipt({
           ))}
         </ul>
       ) : null}
-      <Link
-        className="inline-flex items-center gap-1 self-start font-medium text-primary text-xs hover:underline"
-        data-testid="live-chat-open-jaina"
-        href={href}
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        {copy.openJainaAnswer}
-        <ArrowUpRight aria-hidden="true" className="size-3" />
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Link
+          className={ACTION}
+          data-testid="live-chat-open-jaina"
+          href={href}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {copy.openJainaAnswer}
+          <ArrowUpRight aria-hidden="true" className="size-3" />
+        </Link>
+        {onUndo ? (
+          <button
+            className={ACTION}
+            data-testid="live-chat-turn-undo"
+            onClick={onUndo}
+            type="button"
+          >
+            <Undo2 aria-hidden="true" className="size-3" />
+            {copy.turnUndo}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

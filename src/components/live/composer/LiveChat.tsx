@@ -22,6 +22,7 @@
 import {
   describeLiveSelection,
   type LiveModule,
+  type LiveNowResponse,
   type LiveRoutedAgent,
   type LiveRouteResponse,
   type LiveSelection,
@@ -52,11 +53,11 @@ import { cn } from '@/lib/utils';
 import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
-import { JainaBuilding, JainaReceipt } from './JainaReceipt';
+import { flashModuleWhenThere, JainaBuilding, JainaReceipt, onPhone } from './JainaReceipt';
+import { shortAnswer } from './shortAnswer';
 import {
   type ChatLine,
   type ChatTurn,
-  canvasBaseline,
   jainaAnswer,
   jainaTurnCount,
   lastAgentOf,
@@ -90,15 +91,28 @@ export type LiveChatProps = {
    */
   onStartFresh?: () => void;
   /**
-   * The modules on the canvas being viewed. A Jaina turn's answer shapes them, so the chat shows
-   * which ones the turn placed instead of printing the answer.
+   * The canvas on screen (null is Now) and whether it is locked. An answer lands on it; a locked
+   * one sends the answer to Now, and the chat says so.
    */
-  modules?: readonly LiveModule[];
+  viewed?: { canvasId: string | null; locked: boolean };
+  /**
+   * A canvas of the brand as the page holds it now. A Jaina turn's answer shapes the canvas, so
+   * the chat shows which modules the turn placed, beside a line or two of the answer.
+   */
+  canvasAt?: (canvasId: string | null) => LiveNowResponse | undefined;
+  onOpenCanvas?: (canvasId: string | null) => void;
+  /** Puts a canvas back as it was before a turn, for the modules the turn touched. */
+  onUndoTurn?: (
+    canvasId: string | null,
+    before: LiveNowResponse,
+    touched: ReadonlySet<string>,
+  ) => Promise<boolean>;
   className?: string;
 };
 
 const AGENT_ICON = { jaina: Sparkles, organic: Sprout } as const;
-const NO_MODULES: readonly LiveModule[] = [];
+const NOW_UNLOCKED = { canvasId: null, locked: false } as const;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const OTHER: Record<LiveRoutedAgent, LiveRoutedAgent> = { jaina: 'organic', organic: 'jaina' };
 
 const newId = (): string =>
@@ -271,24 +285,52 @@ function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoute
   );
 }
 
-/** A Jaina turn: "building the canvas" while it runs, then the receipt (never the answer text). */
+/**
+ * A Jaina turn: "building the canvas" while it runs. Then, when it put modules on the canvas, a
+ * line or two of the answer and the receipt; an answer with no module is printed whole.
+ */
 function JainaTurn({
   answer,
+  turn,
   href,
   modules,
   fresh,
-  onLeaveChat,
+  onShowModule,
+  onOpenCanvas,
+  onUndo,
 }: {
   answer: TurnAnswer | null;
+  turn: ChatTurn;
   href: string;
   modules: readonly LiveModule[];
   fresh: ReadonlySet<string>;
-  onLeaveChat: () => void;
+  onShowModule: (moduleId: string) => void;
+  onOpenCanvas?: (canvasId: string | null) => void;
+  onUndo?: () => void;
 }) {
   if (!answer || answer.streaming) return <JainaBuilding />;
+  const text = modules.length > 0 ? shortAnswer(answer.text) : answer.text;
   return (
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
-      <JainaReceipt fresh={fresh} href={href} modules={modules} onLeaveChat={onLeaveChat} />
+      {text ? (
+        <div className="text-foreground text-sm leading-relaxed" data-testid="live-chat-jaina-text">
+          <SafeMarkdown content={text} mode="static" />
+        </div>
+      ) : null}
+      <JainaReceipt
+        changes={answer.canvas}
+        fresh={fresh}
+        href={href}
+        modules={modules}
+        onGoToNow={
+          turn.redirected && modules.length > 0 && onOpenCanvas
+            ? () => onOpenCanvas(null)
+            : undefined
+        }
+        onShowModule={onShowModule}
+        onUndo={onUndo}
+        undone={turn.undone ?? false}
+      />
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
           {answer.error}
@@ -311,7 +353,10 @@ export function LiveChat({
   onOpenChange,
   emptyState,
   onStartFresh,
-  modules = NO_MODULES,
+  viewed = NOW_UNLOCKED,
+  canvasAt,
+  onOpenCanvas,
+  onUndoTurn,
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
@@ -336,8 +381,10 @@ export function LiveChat({
   jainaMessagesRef.current = jaina.messages;
   const organicMessagesRef = useRef(organicState.messages);
   organicMessagesRef.current = organicState.messages;
-  const modulesRef = useRef(modules);
-  modulesRef.current = modules;
+  const viewedRef = useRef(viewed);
+  viewedRef.current = viewed;
+  const canvasAtRef = useRef(canvasAt);
+  canvasAtRef.current = canvasAt;
 
   useEffect(() => {
     dispatch({ type: 'SESSION_SWITCH', sessionId, messages: [] });
@@ -375,6 +422,11 @@ export function LiveChat({
             .filter((part) => part !== undefined)
             .join('\n')
         : turn.text;
+      // The answer lands on the canvas on screen; a locked one sends it to Now (the Backend holds
+      // the same rule on the canvas it reads).
+      const { canvasId: onScreen, locked } = viewedRef.current;
+      const canvasId = locked ? null : onScreen;
+      const live = { canvasId: onScreen };
       if (agent === 'jaina') {
         if (!adAccountId) {
           updateTurn(turn.id, {
@@ -388,7 +440,8 @@ export function LiveChat({
         }
         // The canvas as it stands is this turn's baseline; the turn before it stops collecting
         // modules now (what lands from here on is this turn's).
-        const canvas = modulesRef.current;
+        const before = canvasAtRef.current?.(canvasId);
+        const pointedAt = turn.selection?.moduleId;
         setLines((current) =>
           current.map((line) => {
             if (line.kind !== 'turn') return line;
@@ -400,10 +453,17 @@ export function LiveChat({
                 picked,
                 status: 'sent' as const,
                 agentIndex: jainaTurnCount(jainaMessagesRef.current),
-                baseline: canvasBaseline(canvas),
+                canvasId,
+                redirected: locked && onScreen !== null,
+                ...(before ? { before } : {}),
               };
-            if (line.agent === 'jaina' && line.baseline && !line.moduleIds)
-              return { ...line, moduleIds: turnModuleIds(canvas, sessionId, line.baseline) };
+            if (line.agent === 'jaina' && line.before && !line.moduleIds) {
+              const held = canvasAtRef.current?.(line.canvasId ?? null)?.modules ?? [];
+              return {
+                ...line,
+                moduleIds: turnModuleIds(held, sessionId, line.before.modules),
+              };
+            }
             return line;
           }),
         );
@@ -414,6 +474,10 @@ export function LiveChat({
           brandId,
           sessionId,
           ...(userId ? { userId } : {}),
+          live: {
+            ...live,
+            ...(pointedAt && UUID.test(pointedAt) ? { selectedModuleId: pointedAt } : {}),
+          },
           onDispatchError: (message) =>
             updateTurn(turn.id, { status: 'failed', error: message || copy.failed }),
         });
@@ -436,6 +500,7 @@ export function LiveChat({
           weekStart: weekStartIso(),
           timezone: browserTimezone(),
           locale: browserLocale(),
+          live,
         })
         .then((result) => {
           if (result.error) updateTurn(turn.id, { status: 'failed', error: result.error });
@@ -565,22 +630,55 @@ export function LiveChat({
     return organicAnswer(organicState.messages, turn.agentIndex, organicState.streamingMessageId);
   };
 
-  /** Which of a turn's modules were not on the canvas when it was sent. */
-  const freshIds = (turn: ChatTurn): ReadonlySet<string> => {
-    const baseline = turn.baseline ?? {};
-    return new Set(
-      receiptModules(turn)
-        .filter((module) => baseline[module.id] === undefined)
-        .map((module) => module.id),
+  /** The ids a Jaina turn placed or updated on its canvas. */
+  const touchedIds = (turn: ChatTurn): readonly string[] =>
+    turn.moduleIds ??
+    (turn.before
+      ? turnModuleIds(
+          canvasAt?.(turn.canvasId ?? null)?.modules ?? [],
+          sessionId,
+          turn.before.modules,
+        )
+      : []);
+
+  /** Those modules, still on the canvas, in canvas order. */
+  const receiptModules = (turn: ChatTurn): LiveModule[] => {
+    const wanted = new Set(touchedIds(turn));
+    return (canvasAt?.(turn.canvasId ?? null)?.modules ?? []).filter(
+      (module) => wanted.has(module.id) && module.state !== 'removed',
     );
   };
 
-  /** The modules a Jaina turn placed or updated, still on the canvas, in canvas order. */
-  const receiptModules = (turn: ChatTurn): LiveModule[] => {
-    const ids =
-      turn.moduleIds ?? (turn.baseline ? turnModuleIds(modules, sessionId, turn.baseline) : []);
-    const wanted = new Set(ids);
-    return modules.filter((module) => wanted.has(module.id) && module.state !== 'removed');
+  /** Which of them were not on the canvas when the turn was sent. */
+  const freshIds = (turn: ChatTurn): ReadonlySet<string> => {
+    const held = new Set(
+      turn.before?.modules.filter((m) => m.state !== 'removed').map((m) => m.id),
+    );
+    return new Set(touchedIds(turn).filter((id) => !held.has(id)));
+  };
+
+  /** Only the latest Jaina turn can be taken back: an older one lies under what came after it. */
+  const undoOf = (turn: ChatTurn, answer: TurnAnswer | null): (() => void) | undefined => {
+    const { before } = turn;
+    if (!onUndoTurn || !before || turn.undone || turn.agentIndex !== lastJainaIndex) return;
+    const touched = new Set([
+      ...touchedIds(turn),
+      ...(answer?.canvas?.changed.map((change) => change.moduleId) ?? []),
+    ]);
+    if (touched.size === 0) return;
+    return () =>
+      void onUndoTurn(turn.canvasId ?? null, before, touched).then((done) => {
+        if (done) updateTurn(turn.id, { undone: true, moduleIds: [] });
+      });
+  };
+
+  /** Brings a module of a turn into view, opening its canvas first when another one is on screen. */
+  const showModule = (turn: ChatTurn, moduleId: string) => {
+    const there = (turn.canvasId ?? null) === viewed.canvasId;
+    if (!there) onOpenCanvas?.(turn.canvasId ?? null);
+    if (onPhone()) setOpen(false);
+    // The drawer closing on a phone, and another canvas loading, both take a moment.
+    flashModuleWhenThere(moduleId, onPhone() ? 320 : 0);
   };
 
   const submit = (event?: FormEvent) => {
@@ -713,10 +811,13 @@ export function LiveChat({
                     ) : line.agent === 'jaina' ? (
                       <JainaTurn
                         answer={answerOf(line)}
+                        turn={line}
                         href={agentHref('jaina', sessionId, adAccountId)}
                         modules={receiptModules(line)}
                         fresh={freshIds(line)}
-                        onLeaveChat={() => setOpen(false)}
+                        onShowModule={(moduleId) => showModule(line, moduleId)}
+                        onOpenCanvas={onOpenCanvas}
+                        onUndo={undoOf(line, answerOf(line))}
                       />
                     ) : (
                       <Answer answer={answerOf(line)} agent={line.agent} />

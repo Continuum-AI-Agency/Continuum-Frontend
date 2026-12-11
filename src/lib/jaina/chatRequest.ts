@@ -17,6 +17,7 @@ import {
   type ConversationDataPlatform,
   type ConversationDataScopeV1,
   type JainaChatRequest as JainaChatStreamRequest,
+  type JainaLiveContext,
   jainaChatRequestSchema,
   type PlatformId,
 } from '@continuum/contracts';
@@ -69,6 +70,8 @@ export type JainaChatInput = {
    */
   operatorAction?: JainaOperatorAction;
   forceReportArtifact?: boolean;
+  /** Asked from the Live chat: the canvas on screen, where the answer lands and which Jaina may change. */
+  live?: JainaLiveContext;
   /**
    * Invoked when the request fails to reach the backend.
    *
@@ -178,6 +181,7 @@ export function buildJainaChatStreamRequest(
       ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
       ...(input.documents && input.documents.length > 0 ? { documents: input.documents } : {}),
       ...(input.documentScopeKey ? { documentScopeKey: input.documentScopeKey } : {}),
+      ...(input.live ? { live: input.live } : {}),
     },
   });
 }
