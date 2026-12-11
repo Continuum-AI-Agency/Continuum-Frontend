@@ -164,7 +164,11 @@ async function authorizedFetch(path: string, init?: RequestInit): Promise<Respon
 async function unwrap<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const detail = (await response.json().catch(() => ({}))) as { detail?: string; error?: string };
-    throw new Error(detail.detail ?? detail.error ?? `${what} failed (${response.status})`);
+    // The refusal's code rides along, so a caller can say what it means and offer the way past it.
+    throw Object.assign(
+      new Error(detail.detail ?? detail.error ?? `${what} failed (${response.status})`),
+      { code: detail.error ?? null, status: response.status },
+    );
   }
   return (await response.json()) as T;
 }

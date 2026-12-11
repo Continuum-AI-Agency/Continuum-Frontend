@@ -298,22 +298,65 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
         await press(button(label('view_dcc839a4'), row));
       }
     }
+    // Fork and upstream (history/fork.tsx): a <select> is set by its label's text, then pressed.
+    const choose = async (labelKey: string, value: string) => {
+      const field = [...(region(bound.region)?.querySelectorAll('label') ?? [])]
+        .find((l) => l.textContent?.startsWith(label(labelKey)))
+        ?.querySelector('select');
+      if (!field) return false;
+      await act(async () => {
+        fireEvent.change(field, { target: { value } });
+      });
+      return true;
+    };
+    const takeTheirs = async () => {
+      const theirs = [
+        ...(region(bound.region)?.querySelectorAll('input[type="radio"]') ?? []),
+      ].filter((radio) =>
+        radio.parentElement?.textContent?.includes(label('use_the_proposal_s_d4ba14fc')),
+      );
+      if (!theirs.length) return;
+      await act(async () => {
+        for (const radio of theirs) fireEvent.click(radio);
+      });
+      await press(button(label('merge_with_these_choices_3db76e03'), region(bound.region)));
+    };
+    if (bound.drive.kind === 'fork') {
+      const input = region(bound.region)?.querySelector(
+        `input[aria-label="${label('title_for_the_fork_3de8276d')}"]`,
+      );
+      if (input) {
+        await act(async () => {
+          fireEvent.change(input, { target: { value: (bound.drive as { title: string }).title } });
+        });
+        await press(button(label('fork_this_template_e81d1875'), region(bound.region)));
+      }
+    }
+    if (bound.drive.kind === 'fetch') {
+      await press(button(label('check_for_updates_f26f3275'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'pull') {
+      const { mode, then } = bound.drive;
+      if (await choose('take_updates_b9985973', mode)) {
+        await press(button(label('take_the_update_now_56de87fa'), region(bound.region)));
+        const way =
+          then === 'merge' ? 'merge_the_update_in_d5596fd4' : 'rebase_my_changes_onto_it_9062d81b';
+        if (await press(button(label(way), region(bound.region)))) await takeTheirs();
+      }
+    }
+    if (bound.drive.kind === 'policy') {
+      if (await choose('when_it_has_a_new_version_a58bc9e8', bound.drive.policy))
+        await press(button(label('save_1509f561'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'revert') {
+      await press(button(label('undo_this_change_c1497e90'), region(bound.region)));
+    }
     if (bound.drive.kind === 'merge-proposals') {
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {
         const row = region(bound.region)?.querySelectorAll('ul > li')[i] ?? null;
         await press(button(label('merge_8851aaa7'), row));
-        const theirs = [
-          ...(region(bound.region)?.querySelectorAll('input[type="radio"]') ?? []),
-        ].filter((radio) =>
-          radio.parentElement?.textContent?.includes(label('use_the_proposal_s_d4ba14fc')),
-        );
-        if (theirs.length) {
-          await act(async () => {
-            for (const radio of theirs) fireEvent.click(radio);
-          });
-          await press(button(label('merge_with_these_choices_3db76e03'), region(bound.region)));
-        }
+        await takeTheirs();
       }
     }
   } catch (caught) {
