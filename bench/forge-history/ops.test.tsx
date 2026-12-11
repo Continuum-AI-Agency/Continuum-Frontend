@@ -327,14 +327,19 @@ test('a pick preview answers only for its change: a refresh that moves the defau
   expect(writesTo(sent)).not.toContain('POST cherry-picks');
 });
 
+const SAVED = { id: STASH, ref: DRAFT, base: id(2), message: null, by: 'ana', at: '2026-12-10T13:00:00Z' };
+
 test('put aside keeps a saved stash when the undo fails; the retry only finishes the undo', async () => {
-  const sent = stub({
-    'POST stashes': [{ status: 201, body: { id: STASH } }],
-    'POST reverts': [
-      { status: 503, body: { error: 'STORE_UNAVAILABLE', detail: 'try again' } },
-      { status: 201, body: { versionId: id(4) } },
-    ],
-  });
+  const sent = stub(
+    {
+      'POST stashes': [{ status: 201, body: { id: STASH } }],
+      'POST reverts': [
+        { status: 503, body: { error: 'STORE_UNAVAILABLE', detail: 'try again' } },
+        { status: 201, body: { versionId: id(4) } },
+      ],
+    },
+    () => ({ stashes: sent.length ? [SAVED] : [] }),
+  );
   renderPanel();
   const aside = await section('Work put aside');
   await waitFor(() => expect(aside.getByText('Nothing is put aside.')).toBeTruthy());
@@ -343,6 +348,8 @@ test('put aside keeps a saved stash when the undo fails; the retry only finishes
     expect(aside.getByText(/Put aside, but the branch still has this change/)).toBeTruthy(),
   );
   expect(aside.getByText('STORE_UNAVAILABLE')).toBeTruthy();
+  // Until the undo is finished (or its stash dropped), Put aside waits: it would stash again.
+  expect((aside.getByRole('button', { name: 'Put aside' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(aside.getByRole('button', { name: 'Retry' }));
   // Wait for the second undo to be sent first: a wait on the notice alone, started mid-send, hung here.
   await waitFor(() => expect(writesTo(sent)).toHaveLength(3));
@@ -350,6 +357,32 @@ test('put aside keeps a saved stash when the undo fails; the retry only finishes
   expect(writesTo(sent)).toEqual(['POST stashes', 'POST reverts', 'POST reverts']);
   expect(sent[2]?.body).toMatchObject({ ref: DRAFT, to: id(2), expected: id(3) });
   expect(aside.queryByText('STORE_UNAVAILABLE')).toBeNull();
+});
+
+test('dropping the stash of an unfinished put aside ends it: no undo without the work kept', async () => {
+  let stored: unknown[] = [];
+  const sent = stub(
+    {
+      'POST stashes': [{ status: 201, body: { id: STASH } }],
+      'POST reverts': [{ status: 503, body: { error: 'STORE_UNAVAILABLE', detail: 'try again' } }],
+      [`DELETE stashes/${STASH}`]: [{ status: 200, body: { dropped: true } }],
+    },
+    () => ({ stashes: stored }),
+  );
+  renderPanel();
+  const aside = await section('Work put aside');
+  await waitFor(() => expect(aside.getByText('Nothing is put aside.')).toBeTruthy());
+  stored = [SAVED];
+  fireEvent.click(aside.getByRole('button', { name: 'Put aside' }));
+  await waitFor(() =>
+    expect(aside.getByText(/Put aside, but the branch still has this change/)).toBeTruthy(),
+  );
+  stored = [];
+  fireEvent.click(aside.getByRole('button', { name: 'Drop' }));
+  await waitFor(() => expect(aside.getByText('Nothing is put aside.')).toBeTruthy());
+  expect(aside.queryByText(/the branch still has this change/)).toBeNull();
+  expect(aside.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(writesTo(sent)).toEqual(['POST stashes', 'POST reverts', `DELETE stashes/${STASH}`]);
 });
 
 test('search results leave the visual compare on the two versions the compare picked', async () => {

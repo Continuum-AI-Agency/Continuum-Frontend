@@ -380,7 +380,7 @@ function CherryPick({
 }
 
 /** A stash just saved, and the undo on its branch that completes putting it aside. */
-type SavedStash = { branch: string; parent: string; head: string };
+type SavedStash = { branch: string; parent: string; head: string; stash: string | null };
 
 type HistoryItem = { kind: string; version?: string; parent?: string | null; ops?: string | null };
 
@@ -420,10 +420,13 @@ function Stashes({
   const row = active.find((r) => r.branch.id === ref) ?? null;
   // A stash saved whose undo on the branch failed: the work is put aside, the branch still has it.
   // The retry finishes that undo instead of stashing again, while the branch still sits where the
-  // stash was taken; once it moves, the undo is moot and putting aside starts over.
+  // stash was taken and the stash is still there; once the branch moves or the stash is dropped,
+  // the undo is moot (or would lose the work) and putting aside starts over.
   const [saved, setSaved] = useState<SavedStash | null>(null);
   const unfinished =
-    saved && active.some((r) => draftRef(r) === saved.branch && r.draft === saved.head)
+    saved &&
+    active.some((r) => draftRef(r) === saved.branch && r.draft === saved.head) &&
+    (saved.stash === null || (stashes.data?.stashes ?? []).some((s) => s.id === saved.stash))
       ? saved
       : null;
   const undoOnBranch = async (stash: SavedStash) => {
@@ -435,9 +438,10 @@ function Stashes({
     setSaved(null);
   };
   const putAside = useMutation({
-    mutationFn: async () => {
-      if (unfinished) return undoOnBranch(unfinished);
-      if (!row?.draft) return;
+    // `retry`: finish the unfinished undo, on its own branch whichever branch is picked now.
+    mutationFn: async (retry: boolean) => {
+      if (retry) return unfinished ? undoOnBranch(unfinished) : undefined;
+      if (unfinished || !row?.draft) return;
       const branch = draftRef(row);
       const head = row.draft;
       // The version's recorded edits are on its history item. The default page (100) misses a
@@ -452,12 +456,12 @@ function Stashes({
       const parent = made?.parent ?? versions.find((v) => v.id === head)?.parent ?? null;
       if (!made?.ops || !parent)
         throw Object.assign(new Error(NO_RECORDED_EDITS), { code: NO_RECORDED_EDITS });
-      await writeForgeHistory(scope.brandId, scope.assetId, 'POST', 'stashes', {
+      const stashed = await writeForgeHistory<{ id?: string }>(scope.brandId, scope.assetId, 'POST', 'stashes', {
         ref: branch,
         ops: made.ops,
         ...(note.trim() ? { message: note.trim() } : {}),
       });
-      const taken = { branch, parent, head };
+      const taken = { branch, parent, head, stash: stashed?.id ?? null };
       setSaved(taken);
       setNote('');
       return undoOnBranch(taken);
@@ -496,8 +500,8 @@ function Stashes({
           <Button
             size="sm"
             variant="outline"
-            disabled={!row || putAside.isPending}
-            onClick={() => putAside.mutate()}
+            disabled={!row || putAside.isPending || Boolean(unfinished)}
+            onClick={() => putAside.mutate(false)}
           >
             {translateUi('put_aside_40934b5f')}
           </Button>
@@ -512,7 +516,7 @@ function Stashes({
             size="sm"
             variant="outline"
             disabled={putAside.isPending}
-            onClick={() => putAside.mutate()}
+            onClick={() => putAside.mutate(true)}
           >
             {translateUi('retry_942087cc')}
           </Button>

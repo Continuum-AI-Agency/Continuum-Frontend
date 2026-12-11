@@ -14,7 +14,6 @@ import { ProposalList } from './history/proposals';
 import { ProtectionPanel } from './history/protection';
 import { ReleaseList } from './history/release';
 import { forgeHistoryGraph } from './history/shared';
-import { VisualCompare } from './history/visual';
 
 export { ConflictPicker } from './history/merge-revert';
 export {
@@ -70,7 +69,6 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
         ready={graph.isSuccess}
         versions={versions ?? []}
       />
-      <VisualCompare brandId={brandId} assetId={assetId} />
       <HistoryOps
         brandId={brandId}
         assetId={assetId}

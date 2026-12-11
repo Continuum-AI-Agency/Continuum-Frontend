@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
+import { VisualCompare } from './visual';
 import { type ForgeGraphVersion, type HistoryScope, short, who } from './shared';
 
 const PUBLISHED = 'published';
@@ -33,6 +34,7 @@ export function CoreHistory({
         onPick={setPicked}
       />
       <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} />
+      <VisualCompare brandId={brandId} assetId={assetId} from={from} to={to} />
     </>
   );
 }

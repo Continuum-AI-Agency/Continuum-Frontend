@@ -89,3 +89,9 @@ test('stills that cannot be compared name the reason and offer to check again', 
   expect(section.textContent).toContain('The stills could not be compared. OBJECT_NOT_FOUND');
   expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
 });
+
+test('deselecting a version clears the visual compare', async () => {
+  await compare(null);
+  fireEvent.click(screen.getByRole('checkbox', { name: v1 }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Visual compare' })).toBeNull());
+});
