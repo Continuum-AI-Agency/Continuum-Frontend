@@ -137,6 +137,17 @@ function canvasReceiptOf(part: unknown): LiveCanvasReceipt | null {
   return receipt.success ? receipt.data : null;
 }
 
+/** The prose of a report or checkpoint part (a reloaded answer), or ''. */
+function reportSummaryOf(part: unknown): string {
+  if (!isRecord(part) || !isRecord(part.data)) return '';
+  const data = part.data;
+  if (part.type === JAINA_UI_DATA_PART.reportMeta && typeof data.executive_summary === 'string')
+    return data.executive_summary.trim();
+  if (part.type === JAINA_UI_DATA_PART.checkpointSummary && typeof data.summary === 'string')
+    return data.summary.trim();
+  return '';
+}
+
 /** The canvas module a `live_module` block of the answer was placed as, or ''. */
 function placedModuleOf(part: unknown): string {
   if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.reportBlock || !isRecord(part.data))
@@ -158,8 +169,11 @@ export function jainaAnswer(
   const parts = slice.flatMap((message) => [...message.parts]);
   const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
   const placed = unique(parts.map(placedModuleOf));
+  // A reloaded report answer carries its prose in the report, not as streamed text.
+  const text =
+    parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
   return {
-    text: parts.map(jainaPartText).join('').trim(),
+    text,
     tools: unique(parts.map(jainaPartTool)),
     streaming: live.busy && live.isLastTurn,
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),

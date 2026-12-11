@@ -171,3 +171,28 @@ describe('turnModuleIds', () => {
     expect(turnModuleIds([removed], 's1', [])).toEqual([]);
   });
 });
+
+describe('jainaAnswer — a reloaded report answer', () => {
+  it('reads its prose from the report when no text streamed', () => {
+    const messages = [
+      { role: 'user', parts: [{ type: 'text', text: 'q' }] },
+      {
+        role: 'assistant',
+        parts: [
+          { type: 'data-jaina-report-meta', data: { executive_summary: 'Gastamos 1,200 MXN.' } },
+          {
+            type: 'data-jaina-report-block',
+            data: {
+              category: 'live_module',
+              canvas_module_id: '00000000-0000-4000-8000-0000000000a1',
+            },
+          },
+        ],
+      },
+    ];
+    expect(jainaAnswer(messages, 0, { busy: false, isLastTurn: true })).toMatchObject({
+      text: 'Gastamos 1,200 MXN.',
+      placed: ['00000000-0000-4000-8000-0000000000a1'],
+    });
+  });
+});

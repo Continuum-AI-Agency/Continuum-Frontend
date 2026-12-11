@@ -21,6 +21,7 @@
 
 import {
   describeLiveSelection,
+  type LiveCanvasReceipt,
   type LiveModule,
   type LiveNowResponse,
   type LiveRoutedAgent,
@@ -287,6 +288,24 @@ function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoute
 }
 
 /**
+ * What a turn changed, as far as it still holds: a turn put back after a reload says no
+ * "removed" for a module that is on the canvas again (it was undone, or placed back since).
+ */
+function stillTrue(
+  receipt: LiveCanvasReceipt,
+  turn: ChatTurn,
+  present: (moduleId: string) => boolean,
+): LiveCanvasReceipt {
+  if (!turn.restored) return receipt;
+  return {
+    ...receipt,
+    changed: receipt.changed.filter(
+      (change) => change.action !== 'remove' || !present(change.moduleId),
+    ),
+  };
+}
+
+/**
  * A Jaina turn: "building the canvas" while it runs. Then, when it put modules on the canvas, a
  * line or two of the answer and the receipt; an answer with no module is printed whole.
  */
@@ -297,6 +316,7 @@ function JainaTurn({
   modules,
   fresh,
   onShowModule,
+  present,
   onOpenCanvas,
   onUndo,
 }: {
@@ -306,6 +326,8 @@ function JainaTurn({
   modules: readonly LiveModule[];
   fresh: ReadonlySet<string>;
   onShowModule: (moduleId: string) => void;
+  /** Whether a module is on the canvas now (a restored turn's removals may have been undone). */
+  present: (moduleId: string) => boolean;
   onOpenCanvas?: (canvasId: string | null) => void;
   onUndo?: () => void;
 }) {
@@ -319,7 +341,7 @@ function JainaTurn({
         </div>
       ) : null}
       <JainaReceipt
-        changes={answer.canvas}
+        changes={answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined}
         fresh={fresh}
         href={href}
         modules={modules}
@@ -851,6 +873,13 @@ export function LiveChat({
                         modules={receiptModules(line)}
                         fresh={freshIds(line)}
                         onShowModule={(moduleId) => showModule(line, moduleId)}
+                        present={(moduleId) =>
+                          [viewed.canvasId, null].some((canvasId) =>
+                            (canvasAt?.(canvasId)?.modules ?? []).some(
+                              (module) => module.id === moduleId && module.state !== 'removed',
+                            ),
+                          )
+                        }
                         onOpenCanvas={onOpenCanvas}
                         onUndo={undoOf(line, answerOf(line))}
                       />
