@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '../../format';
+import { boardText } from './boardText';
 import { formatResultCount } from './modules/resultHeroModel';
 
 const MODE_ICON: Record<AdAccountMode, LucideIcon> = {
@@ -84,7 +85,7 @@ export function BoardHeader({
           variant="outline"
         >
           <Icon aria-hidden="true" />
-          {reading.modeLabel}
+          {boardText(reading.modeLabel, uiText)}
         </Badge>
         <span className="min-w-0 text-foreground" data-testid="board-mode-reason">
           {reading.modeReason}

@@ -6,6 +6,7 @@ import {
   PORTFOLIOS,
   TOP_CAMPAIGNS,
 } from './__fixtures__/easyFitMeta';
+import { scaleEn } from './__fixtures__/scaleEn';
 import { buildMix, foldTail, mixHeadline } from './branchesModel';
 import { type MetaRankRow, rankRowOf } from './metaLensModel';
 
@@ -66,7 +67,7 @@ describe('buildMix on Easy Fit (Oct 3 – Nov 2)', () => {
   });
 
   it('leads a small view with the cheapest-to-dearest range', () => {
-    expect(mixHeadline(mix, 'MXN')).toEqual({
+    expect(mixHeadline(mix, 'MXN', scaleEn)).toEqual({
       figure: '$305–$485 MXN',
       caption: 'Cost per purchase by branch',
     });
@@ -119,7 +120,7 @@ describe('buildMix without a goal or with another result', () => {
       CAMPAIGN.canadasForm.name,
       CAMPAIGN.canadas.name,
     ]);
-    expect(mixHeadline(mix, 'MXN').caption).toBe('Cost per purchase by campaign');
+    expect(mixHeadline(mix, 'MXN', scaleEn).caption).toBe('Cost per purchase by campaign');
   });
 
   it('is null when no campaign spent', () => {

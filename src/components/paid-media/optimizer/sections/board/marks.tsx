@@ -9,7 +9,9 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
+import type { UiLocale } from '@/i18n/config';
 import { cn } from '@/lib/utils';
+import { useBoardLocale } from './boardText';
 import { bulletScale, ringFraction, type TrendPoint, trendGeometry } from './marksModel';
 import { BOARD_COLOR } from './palette';
 
@@ -133,7 +135,7 @@ export function TrendLine({
   formatValue,
   label,
   goalLabel,
-  lastLabel = dayLabel,
+  lastLabel,
   className,
 }: {
   points: readonly TrendPoint[];
@@ -148,6 +150,7 @@ export function TrendLine({
   className?: string;
 }) {
   const reduce = useReducedMotion();
+  const locale = useBoardLocale();
   const geometry = trendGeometry(points, goal, TREND_W, TREND_H);
   const first = points[0];
   const lastDay = points[points.length - 1];
@@ -214,13 +217,13 @@ export function TrendLine({
         ) : null}
       </div>
       <figcaption className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
-        <span>{first ? dayLabel(first.day) : ''}</span>
+        <span>{first ? dayLabel(first.day, locale) : ''}</span>
         {geometry.last ? (
           <span className="font-medium text-foreground tabular-nums" data-testid="board-trend-last">
             {formatValue(geometry.last.value)}
             <span className="font-normal text-muted-foreground">
               {' '}
-              · {lastDay ? lastLabel(lastDay.day) : ''}
+              · {lastDay ? (lastLabel?.(lastDay.day) ?? dayLabel(lastDay.day, locale)) : ''}
             </span>
           </span>
         ) : null}
@@ -230,10 +233,10 @@ export function TrendLine({
 }
 
 /** "Oct 31", from a YYYY-MM-DD day read as UTC. */
-export function dayLabel(day: string): string {
+export function dayLabel(day: string, locale: UiLocale = 'en'): string {
   const ms = Date.parse(`${day}T00:00:00Z`);
   if (Number.isNaN(ms)) return day;
-  return new Date(ms).toLocaleDateString('en-US', {
+  return new Date(ms).toLocaleDateString(locale === 'en' ? 'en-US' : locale, {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

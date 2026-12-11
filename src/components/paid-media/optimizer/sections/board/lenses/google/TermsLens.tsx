@@ -43,6 +43,7 @@ import {
 } from '../../../google/views/lensParts';
 import { jainaTermsPrompt, type SearchTerm } from '../../../google/views/searchTermRoots';
 import { windowRangeLabel } from '../../../platforms/googleAdsOverviewModel';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { ModuleFrame } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import { BOARD_MODULE_TITLES } from '../../registry';
@@ -157,8 +158,9 @@ function TermsBody({
   size: BoardModuleSize;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   if (model.kind === 'unread') {
-    return <LensNote testId="terms-unread">— {model.reason}</LensNote>;
+    return <LensNote testId="terms-unread">— {word(model.reason)}</LensNote>;
   }
   if (model.kind === 'empty') {
     return (
@@ -198,6 +200,7 @@ function Headline({ model, money }: { model: ReadModel; money: Money }) {
 }
 
 function TermsTileBody({ model, money }: { model: ReadModel; money: Money }) {
+  const word = useBoardText();
   return (
     <div className="space-y-2.5">
       <Headline model={model} money={money} />
@@ -205,7 +208,7 @@ function TermsTileBody({ model, money }: { model: ReadModel; money: Money }) {
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs">
         {TERM_BUCKETS.filter((bucket) => model.buckets[bucket].spend > 0).map((bucket) => (
           <LegendKey color={BUCKET_COLOR[bucket]} hatched={bucket === 'wrong_intent'} key={bucket}>
-            {TERM_BUCKET_LABEL[bucket]} {pct(model.buckets[bucket].share)}
+            {word(TERM_BUCKET_LABEL[bucket])} {pct(model.buckets[bucket].share)}
           </LegendKey>
         ))}
       </div>
@@ -219,12 +222,13 @@ function BucketBar({ model, money }: { model: ReadModel; money: Money }) {
     (figure) => figure.spend > 0,
   );
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const reduce = useReducedMotion();
   return (
     <div
       aria-label={uiText('search_term_spend_by_intent_list_c72dd01', {
         list: parts
-          .map((figure) => `${TERM_BUCKET_LABEL[figure.bucket]} ${pct(figure.share)}`)
+          .map((figure) => `${word(TERM_BUCKET_LABEL[figure.bucket])} ${pct(figure.share)}`)
           .join(', '),
       })}
       className="flex h-2 w-full gap-0.5"
@@ -242,7 +246,7 @@ function BucketBar({ model, money }: { model: ReadModel; money: Money }) {
           initial={reduce ? false : { scaleX: 0 }}
           key={figure.bucket}
           style={{ backgroundColor: BUCKET_COLOR[figure.bucket], flexGrow: figure.spend }}
-          title={`${TERM_BUCKET_LABEL[figure.bucket]} · ${pct(figure.share)} · ${money(figure.spend)}`}
+          title={`${word(TERM_BUCKET_LABEL[figure.bucket])} · ${pct(figure.share)} · ${money(figure.spend)}`}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         />
       ))}
@@ -280,6 +284,7 @@ function TermsFullBody({
   size: BoardModuleSize;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const [selection, setSelection] = useState<Selection | null>(null);
   const tall = size === 'l';
   const listsRoots = tall || size === 'w';
@@ -316,7 +321,7 @@ function TermsFullBody({
         <Takeaway model={model} money={money} />
         <LensNote testId="terms-scope">
           {uiText('range_google_s_last_30_complete_days_count_pl_0226743', {
-            range: windowRangeLabel(model.window.since, model.window.until),
+            range: windowRangeLabel(model.window.since, model.window.until, uiLocale),
             count: model.termCount,
           })}
         </LensNote>
@@ -362,6 +367,7 @@ function Treemap({
   onSelect: (selection: Selection) => void;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const [ref, measured] = useBoxWidth<HTMLDivElement>();
   const width = measured ?? NARROWEST;
   const reduce = useReducedMotion();
@@ -393,8 +399,8 @@ function Treemap({
         const showMoney = showLabel && rect.h >= LABEL_MIN.hMoney;
         const share = tile.spend / model.total;
         const summary = uiText('label_bucket_share_count_plural_one_term_othe_7d82cc4', {
-          label: tile.label,
-          bucket: TERM_BUCKET_LABEL[tile.bucket],
+          label: word(tile.label),
+          bucket: word(TERM_BUCKET_LABEL[tile.bucket]),
           share: pct(share),
           count: tile.termCount,
           conversions: conversionCount(tile.conversions),
@@ -430,7 +436,7 @@ function Treemap({
               >
                 {showLabel ? (
                   <span className="w-full truncate font-semibold text-xs leading-tight">
-                    {tile.label}
+                    {word(tile.label)}
                   </span>
                 ) : null}
                 {showMoney ? (
@@ -459,6 +465,7 @@ function BucketLegend({
   selection: Selection | null;
   onSelect: (selection: Selection) => void;
 }) {
+  const word = useBoardText();
   return (
     <ul className="grid @sm/module:grid-cols-2 grid-cols-1 gap-1" data-testid="terms-legend">
       {TERM_BUCKETS.map((bucket) => {
@@ -476,8 +483,8 @@ function BucketLegend({
               data-testid="terms-legend-unknown"
               key={bucket}
             >
-              <span className="font-medium text-foreground">{TERM_BUCKET_LABEL[bucket]}</span> —{' '}
-              {figure.unknown}
+              <span className="font-medium text-foreground">{word(TERM_BUCKET_LABEL[bucket])}</span>{' '}
+              — {figure.unknown}
             </li>
           );
         }
@@ -497,7 +504,9 @@ function BucketLegend({
               type="button"
             >
               <LegendKey color={BUCKET_COLOR[bucket]} hatched={bucket === 'wrong_intent'}>
-                <span className="font-medium text-foreground">{TERM_BUCKET_LABEL[bucket]}</span>
+                <span className="font-medium text-foreground">
+                  {word(TERM_BUCKET_LABEL[bucket])}
+                </span>
               </LegendKey>
               <span className="shrink-0 text-muted-foreground tabular-nums">
                 <span className="font-medium text-foreground">{pct(figure.share)}</span> ·{' '}
@@ -543,6 +552,7 @@ function SelectedTerms({
   selection: Selection;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const terms = termsOfSelection(model, selection);
   const spend = terms.reduce((sum, term) => sum + term.totals.spend, 0);
   const tile = model.tiles.find(
@@ -554,8 +564,10 @@ function SelectedTerms({
   const title =
     tile?.label ??
     (selection.folded
-      ? uiText('bucket_smaller_groups_47854db', { bucket: TERM_BUCKET_LABEL[selection.bucket] })
-      : TERM_BUCKET_LABEL[selection.bucket]);
+      ? uiText('bucket_smaller_groups_47854db', {
+          bucket: word(TERM_BUCKET_LABEL[selection.bucket]),
+        })
+      : word(TERM_BUCKET_LABEL[selection.bucket]));
   return (
     <section
       aria-label={uiText('terms_in_title_7e1158b', { title })}

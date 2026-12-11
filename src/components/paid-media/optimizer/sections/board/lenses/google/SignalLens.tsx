@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { type FigureWindow, figureProps, formatCurrency } from '../../../../format';
 import { figureWindowOf } from '../../../platforms/googleAdsOverviewModel';
+import { useBoardText } from '../../boardText';
 import { ModuleFrame, type ModuleFrameState } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
@@ -134,9 +135,10 @@ function sectionsOf(model: SignalModel): Section[] {
 
 function SignalBody({ state, size }: { state: SignalLensState; size: BoardModuleSize }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   if (state.status === 'loading') return <LensLoading size={size} testId="signal" />;
   if (state.status !== 'ready') {
-    return <LensEmpty testId="signal-empty">{state.line}</LensEmpty>;
+    return <LensEmpty testId="signal-empty">{word(state.line)}</LensEmpty>;
   }
   const { model } = state;
   if (!hasSignal(model)) {

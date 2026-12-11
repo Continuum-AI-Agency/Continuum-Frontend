@@ -17,6 +17,7 @@
 // synthesised: a figure no read carried is null, and the hero says which one is missing.
 
 import type { AdAccountResult, EfficiencySeriesPoint } from '@continuum/contracts';
+import type { UiLocale } from '@/i18n/config';
 import type { ResultKind } from '../../account/overviewModel';
 import {
   type GoogleOverview,
@@ -165,12 +166,13 @@ export function portfolioWindowLabel(figures: readonly PortfolioFigure[]): strin
 export function resultWindowLabel(
   figures: ResultFigures,
   context: { portfolios: readonly PortfolioFigure[]; google: GoogleOverview | null },
+  uiLocale: UiLocale = 'en',
 ): string {
   if (figures.source === 'reading') {
     return `Last ${figures.windowDays} days · as the conversion card counts them`;
   }
   if (figures.source === 'google' && context.google) {
-    return `${windowRangeLabel(context.google.since, context.google.until)} · Google's read of the whole account`;
+    return `${windowRangeLabel(context.google.since, context.google.until, uiLocale)} · Google's read of the whole account`;
   }
   return portfolioWindowLabel(context.portfolios);
 }

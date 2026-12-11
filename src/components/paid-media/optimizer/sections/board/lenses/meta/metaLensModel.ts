@@ -15,6 +15,8 @@
 import type { PaidRankedEntity, PortfolioListItem } from '@continuum/contracts';
 import { brandPurchaseWords, getOptimizationMetricDefinition } from '@continuum/contracts';
 import { currencySymbol, formatCurrency } from '@/components/paid-media/optimizer/format';
+import type { UiLocale } from '@/i18n/config';
+import type { ScaleCopy } from '../../boardText';
 
 /** One ranked entity (campaign, ad set or ad), reduced to what the views read. */
 export type MetaRankRow = {
@@ -70,11 +72,22 @@ export const RESULT_WORDS_EN: Record<MetaResultKind, ResultWords> = {
   /** The brand's own words while its page is mounted (contracts purchaseWords.ts). */
   get purchases() {
     const own = brandPurchaseWords();
-    return own ? { one: own.one, many: own.many.toLowerCase() } : { one: 'purchase', many: 'purchases' };
+    return own
+      ? { one: own.one, many: own.many.toLowerCase() }
+      : { one: 'purchase', many: 'purchases' };
   },
   leads: { one: 'lead', many: 'leads' },
   conversations: { one: 'conversation', many: 'conversations' },
 };
+
+/** A result's words in the page's language, a purchase under the brand's own name (the message
+ *  catalogue already carries it, lib/paid-media/purchaseWords.ts). */
+export function resultWordsIn(kind: MetaResultKind, uiText: ScaleCopy): ResultWords {
+  return {
+    one: uiText('overviewResultWord', { kind, many: 'no' }),
+    many: uiText('overviewResultWord', { kind, many: 'yes' }),
+  };
+}
 
 export function resultCount(row: MetaRankRow, kind: MetaResultKind): number | null {
   return row[kind];
@@ -247,9 +260,9 @@ export function formatMoneyRange(lo: number, hi: number, currency: string | null
   return `${currencySymbol(currency)}${formatCurrency(lo, null)}–${formatCurrency(hi, currency)}`;
 }
 
-/** "Oct 15", product chrome. */
-export function monthDayEn(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
+/** "Oct 15", in the page's language. */
+export function monthDay(iso: string, locale: UiLocale = 'en'): string {
+  return new Date(iso).toLocaleDateString(locale === 'en' ? 'en-US' : locale, {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

@@ -15,6 +15,7 @@ import { useMemo } from 'react';
 import { figureProps, formatCurrency } from '@/components/paid-media/optimizer/format';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
 import {
@@ -38,7 +39,7 @@ import {
   WindowLine,
 } from './MetaLensParts';
 import type { MetaRankRow } from './metaLensModel';
-import { formatRoas, RESULT_WORDS_EN } from './metaLensModel';
+import { formatRoas } from './metaLensModel';
 import { type MetaReadState, useMetaRanking } from './metaReads';
 
 const TEST_ID = 'board-module-events';
@@ -114,8 +115,9 @@ export function EventsView({
 }
 
 function FlagBadge({ event }: { event: PortfolioEvent }) {
+  const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   if (!event.flag) return null;
-  const many = event.kind ? RESULT_WORDS_EN[event.kind].many : 'results';
   return (
     <Badge
       className="max-w-full whitespace-normal text-left"
@@ -125,7 +127,7 @@ function FlagBadge({ event }: { event: PortfolioEvent }) {
       }
     >
       <AlertTriangleIcon aria-hidden="true" />
-      {flagText(event.flag, many)}
+      {flagText(event.flag, event.kind, uiText, uiLocale)}
     </Badge>
   );
 }
@@ -150,6 +152,8 @@ function EventsSmall({
   valueNote: string | null;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
+  const word = useBoardText();
   const valued = model.valued;
   const first = model.events[0];
   const flagged = model.events.find((event) => event.flag);
@@ -183,7 +187,7 @@ function EventsSmall({
             key={event.portfolioId}
           >
             <span className="min-w-0 truncate text-muted-foreground" title={event.name}>
-              {event.eventLabel}
+              {word(event.eventLabel)}
             </span>
             <span className="shrink-0 font-mono tabular-nums">
               {event.valuePerResult != null
@@ -203,7 +207,7 @@ function EventsSmall({
           />
           <span>
             <span className="font-medium">{flagged.name}</span> ·{' '}
-            {flagText(flagged.flag, flagged.kind ? RESULT_WORDS_EN[flagged.kind].many : 'results')}
+            {flagText(flagged.flag, flagged.kind, uiText, uiLocale)}
           </span>
         </p>
       ) : null}
@@ -222,6 +226,7 @@ function EventsFull({
   valueNote: string | null;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   return (
     <div className="flex flex-col gap-3">
       <ul
@@ -242,7 +247,7 @@ function EventsFull({
             </span>
             <span className="text-muted-foreground text-xs">
               {uiText.rich('optimizes_for_b_event_b_129af52', {
-                event: event.eventLabel,
+                event: word(event.eventLabel),
                 b: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
               })}
             </span>

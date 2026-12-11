@@ -42,6 +42,7 @@ import {
 import { networkSplit } from '../../../google/views/pmaxHealthModel';
 import { windowRangeLabel } from '../../../platforms/googleAdsOverviewModel';
 import { portfolioGoalOf } from '../../../platforms/useGoogleAdsOverview';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { ModuleFrame } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import { BOARD_MODULE_TITLES } from '../../registry';
@@ -198,8 +199,10 @@ function PmaxBody({
   channels: ReactNode;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
+  const word = useBoardText();
   if (model.kind === 'unread')
-    return <LensNote testId="pmax-lens-unread">— {model.reason}</LensNote>;
+    return <LensNote testId="pmax-lens-unread">— {word(model.reason)}</LensNote>;
   if (model.kind === 'empty') {
     return (
       <LensNote testId="pmax-lens-empty">
@@ -255,7 +258,7 @@ function PmaxBody({
       ) : null}
       <LensNote testId="pmax-lens-scope">
         {uiText('range_google_s_last_30_complete_days_performa_ff42500', {
-          range: windowRangeLabel(model.window.since, model.window.until),
+          range: windowRangeLabel(model.window.since, model.window.until, uiLocale),
           share: pct(model.share),
         })}
       </LensNote>
@@ -507,6 +510,7 @@ function RankMeter({ share }: { share: number | null }) {
 
 function StrengthLadder({ campaign }: { campaign: PmaxCampaign }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const rated = AD_STRENGTHS.reduce((sum, strength) => sum + campaign.strengths[strength], 0);
   if (campaign.groups.length === 0) {
     return (
@@ -526,7 +530,7 @@ function StrengthLadder({ campaign }: { campaign: PmaxCampaign }) {
       <div
         aria-label={uiText('asset_groups_by_ad_strength_list_c810c7e', {
           list: AD_STRENGTHS.map(
-            (strength) => `${AD_STRENGTH_LABEL[strength]} ${campaign.strengths[strength]}`,
+            (strength) => `${word(AD_STRENGTH_LABEL[strength])} ${campaign.strengths[strength]}`,
           ).join(', '),
         })}
         className="grid grid-cols-4 gap-0.5"
@@ -544,7 +548,9 @@ function StrengthLadder({ campaign }: { campaign: PmaxCampaign }) {
               data-strength={strength}
               key={strength}
               title={
-                names.length > 0 ? `${AD_STRENGTH_LABEL[strength]}: ${names.join(', ')}` : undefined
+                names.length > 0
+                  ? `${word(AD_STRENGTH_LABEL[strength])}: ${names.join(', ')}`
+                  : undefined
               }
             >
               <span
@@ -562,7 +568,7 @@ function StrengthLadder({ campaign }: { campaign: PmaxCampaign }) {
                 )}
               >
                 <span className="font-medium tabular-nums">{count}</span>{' '}
-                {AD_STRENGTH_LABEL[strength]}
+                {word(AD_STRENGTH_LABEL[strength])}
               </span>
             </div>
           );

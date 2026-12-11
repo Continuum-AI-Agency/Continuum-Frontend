@@ -147,7 +147,7 @@ export function HeadroomView({
         right: plot.width - plot.right,
       });
   const unit = currencyColumnSuffix(currency);
-  const headline = headroomHeadline(model, mix, currency);
+  const headline = headroomHeadline(model, mix, currency, uiText);
   const called = new Set([model.cheapest?.key, model.best?.key].filter(Boolean));
   const referenceName = mix.reference?.kind === 'average' ? 'average' : 'goal';
 

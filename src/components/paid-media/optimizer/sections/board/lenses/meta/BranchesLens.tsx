@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useRef } from 'react';
 import { figureProps, formatCurrency } from '@/components/paid-media/optimizer/format';
 import { cn } from '@/lib/utils';
+import { useBoardText } from '../../boardText';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
 import { buildMix, foldTail, type MixModel, type MixRow, mixHeadline } from './branchesModel';
@@ -117,7 +118,7 @@ function rowTip(row: MixRow, model: MixModel, currency: string | null, uiText: S
 function BranchesSmall({ model, currency }: { model: MixModel; currency: string | null }) {
   const uiText = useTranslations('scale');
   const reduce = useReducedMotion();
-  const headline = mixHeadline(model, currency);
+  const headline = mixHeadline(model, currency, uiText);
   const rows = foldTail(model, MAX_ROWS.s).filter((row) => row.costPerResult != null);
   const goal = model.reference?.kind === 'goal' ? model.reference.value : null;
   const max = Math.max(goal ?? 0, ...rows.map((row) => row.costPerResult ?? 0)) * 1.05 || 1;
@@ -227,6 +228,7 @@ function BranchesFull({
   currency: string | null;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const reduce = useReducedMotion() ?? false;
   const host = useRef<HTMLDivElement>(null);
   const { tip, show, hide } = useChartTip(host);
@@ -334,7 +336,7 @@ function BranchesFull({
                       className="size-1.5 rounded-full"
                       style={{ background: toneColor(row.tone) }}
                     />
-                    {vsReferenceText(row.costPerResult, reference)}
+                    {word(vsReferenceText(row.costPerResult, reference))}
                   </span>
                 ) : null}
               </span>

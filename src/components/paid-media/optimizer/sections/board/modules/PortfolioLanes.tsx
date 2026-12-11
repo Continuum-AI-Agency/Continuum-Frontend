@@ -32,6 +32,7 @@ import { portfolioPlatforms } from '../../platforms/platformTabsModel';
 import { usePortfolioMemberStates } from '../../platforms/portfolioPlatforms';
 import { type PortfolioFigure, portfolioFigureFromReads } from '../../portfolioFigure';
 import { usePortfolioFigures } from '../../usePortfolioFigures';
+import { useBoardLocale, useBoardText } from '../boardText';
 import { ModuleFrame } from '../ModuleFrame';
 import { BulletMark } from '../marks';
 import { divergingColor, goalDistanceLabel } from '../marksModel';
@@ -57,6 +58,7 @@ export default function PortfolioLanes(props: BoardModuleProps) {
 }
 
 function MetaLanes({ ctx, slot }: BoardModuleProps) {
+  const uiText = useTranslations('scale');
   const ids = useMemo(() => ctx.portfolios.map((portfolio) => portfolio.id), [ctx.portfolios]);
   const efficiency = useOptimizerPortfolioEfficiency(ids);
   const { figures, pending } = usePortfolioFigures({
@@ -69,7 +71,7 @@ function MetaLanes({ ctx, slot }: BoardModuleProps) {
     <LanesView
       ctx={ctx}
       lanes={ctx.portfolios.map((portfolio) =>
-        portfolioLane(portfolio, figures.get(portfolio.id) ?? null, ctx.currency),
+        portfolioLane(portfolio, figures.get(portfolio.id) ?? null, ctx.currency, uiText),
       )}
       loading={efficiency.pending || pending}
       slot={slot}
@@ -78,20 +80,26 @@ function MetaLanes({ ctx, slot }: BoardModuleProps) {
 }
 
 function GoogleLanes({ ctx, slot }: BoardModuleProps) {
+  const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const ids = useMemo(() => ctx.portfolios.map((portfolio) => portfolio.id), [ctx.portfolios]);
   const efficiency = useOptimizerPortfolioEfficiency(ids);
   const metricsById = usePortfolioMemberStates(ids);
   const lanes = ctx.portfolios.map((portfolio, index) => {
     const state = metricsById.get(portfolio.id);
-    const figure: PortfolioFigure | null = portfolioFigureFromReads({
-      portfolio,
-      snapshots: null,
-      readAt: null,
-      memberIds: null,
-      series: efficiency.series[index] ?? [],
-      metrics: state?.status === 'ready' ? state.metrics : null,
-    });
-    return portfolioLane(portfolio, figure, ctx.currency);
+    const figure: PortfolioFigure | null = portfolioFigureFromReads(
+      {
+        portfolio,
+        snapshots: null,
+        readAt: null,
+        memberIds: null,
+        series: efficiency.series[index] ?? [],
+        metrics: state?.status === 'ready' ? state.metrics : null,
+      },
+      uiLocale,
+      uiText,
+    );
+    return portfolioLane(portfolio, figure, ctx.currency, uiText);
   });
   return (
     <LanesView
@@ -127,6 +135,7 @@ function LanesView({
   loading,
 }: BoardModuleProps & { lanes: PortfolioLane[]; loading: boolean }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const reduce = useReducedMotion();
   const [sort, setSort] = useState<LaneSort>('distance');
   const frame = {
@@ -182,7 +191,7 @@ function LanesView({
         >
           {SORTS.map((option) => (
             <ToggleGroupItem className="h-7 px-2 text-xs" key={option} value={option}>
-              {LANE_SORT_LABEL[option]}
+              {word(LANE_SORT_LABEL[option])}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -232,10 +241,11 @@ function laneFigureLine(lane: PortfolioLane, uiText: ReturnType<typeof useTransl
 
 function Lane({ lane, onSelect }: { lane: PortfolioLane; onSelect: () => void }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const { portfolio, status, cost, goal, currency } = lane;
   const style = STATUS_STYLE[status];
   const StatusIcon = style.icon;
-  const distance = goalDistanceLabel(cost, goal);
+  const distance = word(goalDistanceLabel(cost, goal));
   return (
     <button
       className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring @[40rem]/module:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_auto] @[40rem]/module:items-center"
@@ -251,7 +261,7 @@ function Lane({ lane, onSelect }: { lane: PortfolioLane; onSelect: () => void })
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
           <PlatformChips platforms={portfolioPlatforms(portfolio.platforms)} />
           <Badge className="bg-background" variant="outline">
-            {applyModeLabel(portfolio)}
+            {word(applyModeLabel(portfolio))}
           </Badge>
           <Badge
             className={cn('gap-1 bg-background', style.tone)}
@@ -259,7 +269,7 @@ function Lane({ lane, onSelect }: { lane: PortfolioLane; onSelect: () => void })
             variant="outline"
           >
             <StatusIcon aria-hidden="true" />
-            {LANE_STATUS_LABEL[status]}
+            {word(LANE_STATUS_LABEL[status])}
           </Badge>
         </div>
       </div>

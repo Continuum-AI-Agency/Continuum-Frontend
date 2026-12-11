@@ -20,6 +20,8 @@ import {
   metaEventsValuedSentence,
 } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
+import type { UiLocale } from '@/i18n/config';
+import { boardText, type ScaleCopy } from '../../boardText';
 import {
   accountResult,
   type CostTone,
@@ -29,10 +31,11 @@ import {
   isDate,
   type MetaRankRow,
   type MetaResultKind,
-  monthDayEn,
+  monthDay,
   portfolioResultKind,
   RESULT_WORDS_EN,
   type ResultWords,
+  resultWordsIn,
   totalsOf,
 } from './metaLensModel';
 
@@ -205,20 +208,30 @@ export function buildEvents(
   return { events: ordered, valued, takeaway: takeawayOf(ordered, valued, currency) };
 }
 
-/** What a flag says, in product chrome. */
-export function flagText(flag: PortfolioEventFlag, unitMany: string): string {
+/** What a flag says, in the page's language. */
+export function flagText(
+  flag: PortfolioEventFlag,
+  kind: MetaResultKind | null,
+  uiText: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string {
   switch (flag.kind) {
-    case 'lost': {
-      const what = flag.count != null ? `its ${flag.count} ad sets` : 'its ad sets';
-      return flag.since ? `Lost ${what} on ${monthDayEn(flag.since)}` : `Lost ${what}`;
-    }
+    case 'lost':
+      return uiText('boardFlagLost', {
+        hasCount: flag.count != null ? 'yes' : 'no',
+        count: flag.count ?? 0,
+        hasDate: flag.since ? 'yes' : 'no',
+        date: flag.since ? monthDay(flag.since, uiLocale) : '',
+      });
     case 'partial':
       return flag.count != null
-        ? `${flag.count} of its ad sets ${flag.count === 1 ? 'is' : 'are'} gone`
-        : 'Some of its ad sets are gone';
+        ? uiText('boardFlagPartial', { count: flag.count })
+        : boardText('Some of its ad sets are gone', uiText);
     case 'empty':
-      return 'No ad sets enrolled';
+      return boardText('No ad sets enrolled', uiText);
     case 'silent':
-      return `No ${unitMany} on the account in 30 days`;
+      return uiText('boardFlagSilent', {
+        results: kind ? resultWordsIn(kind, uiText).many : uiText('boardResults'),
+      });
   }
 }

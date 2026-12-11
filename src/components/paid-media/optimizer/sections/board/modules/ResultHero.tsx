@@ -33,6 +33,7 @@ import {
 } from '../../platforms/useGoogleAdsOverview';
 import { type PortfolioFigure, portfolioFigureFromReads } from '../../portfolioFigure';
 import { usePortfolioFigures } from '../../usePortfolioFigures';
+import { useBoardLocale, useBoardText } from '../boardText';
 import { ModuleFrame, type ModuleFrameState } from '../ModuleFrame';
 import { BulletMark, dayLabel, RingMark, TrendLine } from '../marks';
 import { divergingColor, goalDistanceLabel, goalSide, type TrendPoint } from '../marksModel';
@@ -101,6 +102,7 @@ function countingOf(
 
 function MetaResultHero({ ctx, slot }: BoardModuleProps) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const ids = useMemo(() => ctx.portfolios.map((portfolio) => portfolio.id), [ctx.portfolios]);
   const efficiency = useOptimizerPortfolioEfficiency(ids);
   const { figures, pending } = usePortfolioFigures({
@@ -110,7 +112,7 @@ function MetaResultHero({ ctx, slot }: BoardModuleProps) {
     series: efficiency.series,
   });
   const reading = ctx.reading.result;
-  const kinds = resultKinds(ctx.portfolios, figures);
+  const kinds = resultKinds(ctx.portfolios, figures, uiText);
   const kind = reading.kind ?? kinds[0]?.kind ?? null;
   const counting = countingOf(ctx.portfolios, figures, kind);
   const counted = resultFromPortfolios({ kinds, reading, currency: ctx.currency });
@@ -145,10 +147,12 @@ function MetaResultHero({ ctx, slot }: BoardModuleProps) {
           days: RESULT_TREND_DAYS,
         }),
         note: uiText('no_cycle_has_priced_this_result_yet_9e71388'),
-        lastLabel: (day) => uiText('cycle_of_day_a2c8721', { day: dayLabel(day) }),
+        lastLabel: (day) => uiText('cycle_of_day_a2c8721', { day: dayLabel(day, uiLocale) }),
       }}
       windowLabel={
-        counted ? resultWindowLabel(counted, { portfolios: counting.figures, google: null }) : ''
+        counted
+          ? resultWindowLabel(counted, { portfolios: counting.figures, google: null }, uiLocale)
+          : ''
       }
     />
   );
@@ -183,6 +187,7 @@ export function googleReadMissing(state: GoogleAdsOverviewState): {
 
 function GoogleResultHero({ ctx, slot }: BoardModuleProps) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const reading = ctx.reading.result;
   // The reading counts the real results of the V1 card: that count stands, over its own days. No
   // daily read counts those, and Google's own daily count is another result, so no trend either.
@@ -197,17 +202,21 @@ function GoogleResultHero({ ctx, slot }: BoardModuleProps) {
   const figures = new Map<string, PortfolioFigure>();
   ctx.portfolios.forEach((portfolio, index) => {
     const metrics = metricsById.get(portfolio.id);
-    const figure = portfolioFigureFromReads({
-      portfolio,
-      snapshots: null,
-      readAt: null,
-      memberIds: null,
-      series: efficiency.series[index] ?? [],
-      metrics: metrics?.status === 'ready' ? metrics.metrics : null,
-    });
+    const figure = portfolioFigureFromReads(
+      {
+        portfolio,
+        snapshots: null,
+        readAt: null,
+        memberIds: null,
+        series: efficiency.series[index] ?? [],
+        metrics: metrics?.status === 'ready' ? metrics.metrics : null,
+      },
+      uiLocale,
+      uiText,
+    );
     if (figure) figures.set(portfolio.id, figure);
   });
-  const kinds = resultKinds(ctx.portfolios, figures);
+  const kinds = resultKinds(ctx.portfolios, figures, uiText);
   const kind = reading.kind ?? kinds[0]?.kind ?? null;
   const counting = countingOf(ctx.portfolios, figures, kind);
   const portfoliosPending =
@@ -304,10 +313,14 @@ function GoogleResultHero({ ctx, slot }: BoardModuleProps) {
       trend={trend}
       windowLabel={
         counted
-          ? resultWindowLabel(counted, {
-              portfolios: counting.figures,
-              google: ready?.overview ?? null,
-            })
+          ? resultWindowLabel(
+              counted,
+              {
+                portfolios: counting.figures,
+                google: ready?.overview ?? null,
+              },
+              uiLocale,
+            )
           : ''
       }
     />
@@ -341,6 +354,7 @@ function ResultHeroView({
   error?: boolean;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const [showReported, setShowReported] = useState(false);
   const reportedLabelId = useId();
   const frame = (state: ModuleFrameState, body: ReactNode) => (
@@ -362,7 +376,7 @@ function ResultHeroView({
     return frame(
       error ? 'error' : 'missing',
       <p className="text-muted-foreground text-sm" data-testid="board-result-missing">
-        {missing}
+        {missing ? word(missing) : null}
       </p>,
     );
   }
@@ -400,7 +414,7 @@ function ResultHeroView({
       data-source={counted.source}
     >
       <p className="text-muted-foreground text-xs" data-testid="board-result-window">
-        {windowLabel}
+        {word(windowLabel)}
       </p>
       <div className="grid gap-4 @[30rem]/module:grid-cols-[11rem_minmax(0,1fr)] @[30rem]/module:items-center">
         <div className="flex justify-center">
@@ -488,7 +502,7 @@ function ResultHeroView({
                   data-testid="board-result-distance"
                   variant="outline"
                 >
-                  {goalDistanceLabel(cost, goal)}
+                  {word(goalDistanceLabel(cost, goal))}
                 </Badge>
               ) : null}
             </div>
@@ -593,7 +607,7 @@ function ResultHeroView({
           />
         ) : (
           <p className="text-muted-foreground text-xs" data-testid="board-trend-missing">
-            {trend.note}
+            {word(trend.note)}
           </p>
         )}
       </div>

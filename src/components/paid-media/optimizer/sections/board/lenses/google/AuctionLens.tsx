@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import type { UiLocale } from '@/i18n/config';
 import { cn } from '@/lib/utils';
 import { type FigureWindow, figureProps, formatCurrency } from '../../../../format';
 import { type GoogleReadWindow, useGoogleCampaigns } from '../../../google/googleReads';
@@ -23,6 +24,7 @@ import {
   type GoogleAdsOverviewState,
   useGoogleAdsOverview,
 } from '../../../platforms/useGoogleAdsOverview';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { ModuleFrame, type ModuleFrameState } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
@@ -123,8 +125,8 @@ export function auctionFrameState(state: AuctionLensState): ModuleFrameState {
 
 type CampaignRead = Pick<UseQueryResult<GoogleTopCampaigns>, 'data' | 'isError' | 'error'>;
 
-function enDay(day: string): string {
-  return windowRangeLabel(day, day).split(' – ')[0] ?? day;
+function dayIn(day: string, uiLocale: UiLocale): string {
+  return windowRangeLabel(day, day, uiLocale).split(' – ')[0] ?? day;
 }
 
 /** The lens's state from its reads. The calendar stands on the cards alone; the shares on the
@@ -135,12 +137,14 @@ export function auctionLensState({
   dark,
   campaigns,
   readWindow,
+  uiLocale = 'en',
 }: {
   google: GoogleAdsOverviewState;
   cards: LensCards;
   dark: AuctionDark | null;
   campaigns: CampaignRead;
   readWindow: GoogleReadWindow;
+  uiLocale?: UiLocale;
 }): AuctionLensState {
   if (cards.status === 'loading') return { status: 'loading' };
   if (dark) {
@@ -153,7 +157,7 @@ export function auctionLensState({
       currency: dark.currency,
       scope:
         first && last
-          ? `${enDay(first)} – ${enDay(last)} · the days Google showed no ad, from the Optimizer's last cycle`
+          ? `${dayIn(first, uiLocale)} – ${dayIn(last, uiLocale)} · the days Google showed no ad, from the Optimizer's last cycle`
           : "Google's delivery status, from the Optimizer's last cycle",
       figureWindow: 'none',
       windowDays: dark.windowDays,
@@ -182,7 +186,7 @@ export function auctionLensState({
         ? shares
         : { kind: 'empty', reason: 'No campaign served on Search in this window.' },
     currency: campaigns.data.currency ?? google.account.currency,
-    scope: `${windowRangeLabel(shares.since, shares.until)} · Google's impression share on Search, per campaign`,
+    scope: `${windowRangeLabel(shares.since, shares.until, uiLocale)} · Google's impression share on Search, per campaign`,
     figureWindow: figureWindowOf(days),
     windowDays: days,
     cardsUnread: cards.status === 'error' || cards.status === 'unavailable',
@@ -190,6 +194,7 @@ export function auctionLensState({
 }
 
 export default function AuctionLens({ ctx, slot }: BoardModuleProps) {
+  const uiLocale = useBoardLocale();
   const readWindow = useLensWindow();
   const google = useGoogleAdsOverview(ctx.brandId, readWindow);
   const cards = useLensCards(ctx.brandId);
@@ -208,7 +213,7 @@ export default function AuctionLens({ ctx, slot }: BoardModuleProps) {
     resultBucket: ready?.resultBucket ?? null,
     window: readWindow,
   });
-  const state = auctionLensState({ google, cards, dark, campaigns, readWindow });
+  const state = auctionLensState({ google, cards, dark, campaigns, readWindow, uiLocale });
   return <AuctionLensView reason={slot.reason} size={slot.size} state={state} />;
 }
 
@@ -242,12 +247,14 @@ export function AuctionLensView({
 }
 
 function AuctionBody({ state, size }: { state: AuctionLensState; size: BoardModuleSize }) {
+  const word = useBoardText();
   if (state.status === 'loading') return <LensLoading size={size} testId="auction" />;
   if (state.status !== 'ready') {
-    return <LensEmpty testId="auction-empty">{state.line}</LensEmpty>;
+    return <LensEmpty testId="auction-empty">{word(state.line)}</LensEmpty>;
   }
   const { model, currency, scope } = state;
-  if (model.kind === 'empty') return <LensEmpty testId="auction-empty">{model.reason}</LensEmpty>;
+  if (model.kind === 'empty')
+    return <LensEmpty testId="auction-empty">{word(model.reason)}</LensEmpty>;
   const small = isSmall(size);
   const takeaway = small
     ? null
@@ -266,10 +273,10 @@ function AuctionBody({ state, size }: { state: AuctionLensState; size: BoardModu
           size={size}
         />
       )}
-      {small ? null : <LensScope>{scope}</LensScope>}
+      {small ? null : <LensScope>{word(scope)}</LensScope>}
       {!small && state.cardsUnread ? (
         <p className="text-muted-foreground text-xs" data-testid="auction-cards-unread">
-          {CARDS_UNREAD}
+          {word(CARDS_UNREAD)}
         </p>
       ) : null}
       {takeaway ? <LensTakeaway testId="auction-takeaway">{takeaway}</LensTakeaway> : null}
@@ -493,6 +500,7 @@ function DayCell({
   compact: boolean;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const cell = compact ? 'h-2.5 rounded-[3px]' : 'h-7 rounded-md';
   const number = Number(day.day.slice(8));
   if (!day.inRange) return <span aria-hidden="true" className={cell} />;
@@ -514,7 +522,7 @@ function DayCell({
     <TipMark
       className={cn(cell, 'grid place-items-center', dark && 'border border-dashed')}
       grow="none"
-      label={enDay(day.day)}
+      label={dayIn(day.day, uiLocale)}
       style={dark ? { borderColor: BOARD_COLOR.above } : { background: SERVED_INK(shade) }}
       testId={dark ? 'auction-day-dark' : 'auction-day-served'}
       value={

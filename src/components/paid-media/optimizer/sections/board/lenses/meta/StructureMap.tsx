@@ -26,8 +26,10 @@ import {
 } from '@/components/paid-media/optimizer/format';
 import { useOptimizerAdAccounts } from '@/components/paid-media/optimizer/useOptimizerData';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import type { UiLocale } from '@/i18n/config';
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import { cn } from '@/lib/utils';
+import { boardText, useBoardLocale, useBoardText } from '../../boardText';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
 import {
@@ -48,7 +50,7 @@ import {
   useMeasuredWidth,
   WindowLine,
 } from './MetaLensParts';
-import { costLean, formatShare, type MetaRankRow, monthDayEn } from './metaLensModel';
+import { costLean, formatShare, type MetaRankRow, monthDay } from './metaLensModel';
 import {
   type MetaReadState,
   useCampaignAds,
@@ -183,6 +185,7 @@ function nodeTip(
   model: StructureModel,
   currency: string | null,
   uiText: ScaleCopy,
+  uiLocale: UiLocale,
 ) {
   const portfolio = node.portfolioId
     ? model.portfolios.find((candidate) => candidate.id === node.portfolioId)
@@ -190,7 +193,7 @@ function nodeTip(
   const result = model.result?.kind;
   return (
     <span className="flex flex-col gap-0.5">
-      <span className="font-medium">{node.name}</span>
+      <span className="font-medium">{boardText(node.name, uiText)}</span>
       <span>
         {uiText('spend_share_of_spend_815eff8', {
           spend: formatCurrency(node.spend, currency),
@@ -218,7 +221,7 @@ function nodeTip(
         <span>
           {node.lostSince
             ? uiText('lost_on_date_meta_no_longer_serves_it_1e73344', {
-                date: monthDayEn(node.lostSince),
+                date: monthDay(node.lostSince, uiLocale),
               })
             : uiText('lost_meta_no_longer_serves_it_8fa5deb')}
         </span>
@@ -256,12 +259,12 @@ export function StructureView({
   );
 }
 
-function lostText(group: LostGroup, uiText: ScaleCopy): string {
+function lostText(group: LostGroup, uiText: ScaleCopy, uiLocale: UiLocale): string {
   return group.since
     ? uiText('count_plural_one_ad_set_other_ad_sets_of_port_a6e3ba5', {
         count: group.count,
         portfolio: group.portfolioName,
-        date: monthDayEn(group.since),
+        date: monthDay(group.since, uiLocale),
       })
     : uiText('count_plural_one_ad_set_other_ad_sets_of_port_f9b16cd', {
         count: group.count,
@@ -271,8 +274,9 @@ function lostText(group: LostGroup, uiText: ScaleCopy): string {
 
 function StructureSmall({ model }: { model: StructureModel }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const cells = layoutIcicle(model, null, null).filter((cell) => cell.row > 0);
-  const lost = model.lost[0] ? lostText(model.lost[0], uiText) : null;
+  const lost = model.lost[0] ? lostText(model.lost[0], uiText, uiLocale) : null;
   return (
     <div className="flex flex-col gap-3">
       {model.managedShare != null ? (
@@ -337,6 +341,8 @@ function StructureFull({
   ads: MetaReadState<MetaRankRow[]>;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
+  const word = useBoardText();
   const reduce = useReducedMotion();
   const [color, setColor] = useState<StructureColor>('goal');
   const host = useRef<HTMLDivElement>(null);
@@ -365,13 +371,15 @@ function StructureFull({
     const enabled = cell.visible && isCampaign;
     const content = wide ? (
       <>
-        <span className="block truncate font-medium text-foreground text-xs">{entity.name}</span>
+        <span className="block truncate font-medium text-foreground text-xs">
+          {word(entity.name)}
+        </span>
         <span className="block truncate text-foreground/75 text-xs tabular-nums">
           {figureLine(entity, model, currency, uiText)}
         </span>
       </>
     ) : null;
-    const tipOf = () => nodeTip(entity, model, currency, uiText);
+    const tipOf = () => nodeTip(entity, model, currency, uiText, uiLocale);
     const common = {
       animate: {
         left: `${cell.x}%`,
@@ -405,8 +413,8 @@ function StructureFull({
           {...common}
           aria-label={
             zoomIn
-              ? uiText('zoom_into_name_ffd87af', { name: entity.name })
-              : uiText('back_to_every_campaign_from_name_2a41595', { name: entity.name })
+              ? uiText('zoom_into_name_ffd87af', { name: word(entity.name) })
+              : uiText('back_to_every_campaign_from_name_2a41595', { name: word(entity.name) })
           }
           disabled={!enabled}
           onBlur={hide}
@@ -426,7 +434,7 @@ function StructureFull({
       <motion.div
         key={entity.id}
         {...common}
-        aria-label={cell.visible ? entity.name : undefined}
+        aria-label={cell.visible ? word(entity.name) : undefined}
         role={cell.visible ? 'img' : undefined}
       >
         {content}
@@ -562,10 +570,10 @@ function StructureFull({
           <span>
             {group.unseen.length > 0
               ? uiText('lost_names_had_no_spend_in_30_days_8b95708', {
-                  lost: lostText(group, uiText),
+                  lost: lostText(group, uiText, uiLocale),
                   names: group.unseen.join(', '),
                 })
-              : lostText(group, uiText)}
+              : lostText(group, uiText, uiLocale)}
           </span>
         </p>
       ))}
