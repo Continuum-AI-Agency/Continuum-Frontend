@@ -333,6 +333,12 @@ function JainaTurn({
 }) {
   if (!answer || answer.streaming) return <JainaBuilding />;
   const text = modules.length > 0 ? shortAnswer(answer.text) : answer.text;
+  const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
+  // Everything the turn changed is back as it was: it was undone, before or after a reload.
+  const takenBack =
+    (answer.canvas?.changed.length ?? 0) > 0 &&
+    changes?.changed.length === 0 &&
+    modules.length === 0;
   return (
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
       {text ? (
@@ -341,7 +347,7 @@ function JainaTurn({
         </div>
       ) : null}
       <JainaReceipt
-        changes={answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined}
+        changes={changes}
         fresh={fresh}
         href={href}
         modules={modules}
@@ -352,7 +358,7 @@ function JainaTurn({
         }
         onShowModule={onShowModule}
         onUndo={onUndo}
-        undone={turn.undone ?? false}
+        undone={(turn.undone ?? false) || takenBack}
       />
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
