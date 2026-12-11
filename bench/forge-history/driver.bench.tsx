@@ -31,7 +31,7 @@ import {
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { englishMessages } from '@/i18n/__tests__/render';
 import { retryUnlessTimeout } from '@/lib/react-query/retry';
-import { BOUND, type BoundOp, familyOf, OPS, type Region, SCENARIO } from './ops';
+import { BOUND, type BoundOp, familyOf, OPS, type Region, ROLES } from './ops';
 
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
@@ -133,16 +133,24 @@ function fixtureFetch(fixture: Fixture) {
       const method = (init?.method ?? 'GET').toUpperCase();
       const write = method !== 'GET';
       if (write) writes.push({ method, url: url.pathname });
+      // backend.mjs routeKey: a /vcs/* action is its own key; another Backend route of the template
+      // (GET /releases, POST /releases) is keyed '/' + the route and sent by its full path.
       const vcs = url.pathname.match(/\/vcs\/(.+)$/);
-      const action = vcs ? decodeURIComponent(vcs[1] as string) : null;
+      const route = url.pathname.match(/^\/api\/ai-studio\/templates\/[^/]+(\/.+)$/);
+      const action = vcs
+        ? decodeURIComponent(vcs[1] as string)
+        : route
+          ? decodeURIComponent(url.pathname)
+          : null;
+      const routeKey = vcs ? action : route ? decodeURIComponent(route[1] as string) : null;
       const query = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'brandId'));
       const sent =
         typeof init?.body === 'string'
           ? (JSON.parse(init.body) as Record<string, unknown>)
           : undefined;
       const { brandId: _brand, ...body } = sent ?? {};
-      const fixtureKey = `${method} ${action ?? url.pathname}${Object.keys(query).length ? `?${queryKeyOf(query)}` : ''}`;
-      const answer = action ? answerFor(fixtureKey, write) : undefined;
+      const fixtureKey = `${method} ${routeKey ?? url.pathname}${!write && Object.keys(query).length ? `?${queryKeyOf(query)}` : ''}`;
+      const answer = routeKey ? answerFor(fixtureKey, write) : undefined;
       steps.push({
         phase: state.phase,
         fixtureKey,
@@ -351,6 +359,35 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     if (bound.drive.kind === 'revert') {
       await press(button(label('undo_this_change_c1497e90'), region(bound.region)));
     }
+    // A field in the region, found by its aria-label, set to `value`.
+    const type = async (labelKey: string, value: string) => {
+      const field = region(bound.region)?.querySelector(`[aria-label="${label(labelKey)}"]`);
+      if (!field) return false;
+      await act(async () => {
+        fireEvent.change(field, { target: { value } });
+      });
+      return true;
+    };
+    if (bound.drive.kind === 'release') {
+      await press(button(label('release_this_version_858e06dd'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'comment') {
+      if (await type('write_a_comment_134e8c4a', bound.drive.body))
+        await press(button(label('comment_44f5e3fb'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'culprit') {
+      await press(button(label('find_what_broke_it_12b21306'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'unprotect') {
+      const boxes = [
+        ...(region(bound.region)?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+          []),
+      ];
+      await act(async () => {
+        for (const box of boxes.filter((b) => b.checked)) fireEvent.click(box);
+      });
+      await press(button(label('save_1509f561'), region(bound.region)));
+    }
     if (bound.drive.kind === 'merge-proposals') {
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {
@@ -392,7 +429,7 @@ afterEach(cleanup);
 const written: string[] = [];
 mkdirSync(CASES, { recursive: true });
 for (const op of OPS) {
-  const roles = fixtures.filter((f) => f.scenario === SCENARIO[op]);
+  const roles = fixtures.filter((f) => ROLES[op]?.includes(f.role));
   for (const fixture of roles) {
     const id8 = fixture.templateId.slice(0, 8);
     test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}.${id8}`, async () => {
@@ -409,7 +446,7 @@ for (const op of OPS) {
 test('run manifest for the validator', () => {
   writeFileSync(
     join(HERE, '.last-run.json'),
-    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => SCENARIO[op] === f.scenario).length, 0), written }, null, 2)}\n`,
+    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => ROLES[op]?.includes(f.role)).length, 0), written }, null, 2)}\n`,
   );
   expect(fixtures.length).toBeGreaterThan(0);
 });

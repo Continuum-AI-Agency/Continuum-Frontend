@@ -205,6 +205,78 @@ export async function writeForgeHistory<T>(
   return unwrap<{ data?: T } & T>(response, 'Template history').then((answer) => (answer.data ?? answer) as T);
 }
 
+/**
+ * Where a release lands: one render workspace (binding) and the template key it renders by. A
+ * target the registry knows only by its key has no binding.
+ */
+export type TemplateReleaseTarget = {
+  bindingId: string | null;
+  templateKey: string;
+  family?: string;
+  workspace?: string;
+};
+export type TemplateReleaseRow = {
+  id: string;
+  revisionId: string;
+  bindingId: string | null;
+  templateKey: string;
+  createdAt: string | null;
+  createdBy: string;
+};
+/** `GET …/releases?includeTargets=true`: the releases newest first, each target's head, the targets. */
+export type TemplateReleases = {
+  items: TemplateReleaseRow[];
+  heads: Array<{ bindingId: string | null; templateKey: string; releaseId: string | null }>;
+  targets?: TemplateReleaseTarget[];
+};
+/**
+ * A release or a rollback at one target, as the Backend's release routes take it
+ * (`templateReleaseRequestSchema` / `templateReleaseRollbackRequestSchema` in
+ * packages/contracts/src/media/template-versioning.ts, which this app's vendored contracts do not
+ * carry yet). `expectedReleaseId` is the target's head as read, so a release made meanwhile is
+ * refused instead of overwritten; the key makes a retried press land once.
+ */
+type TemplateReleaseMove = {
+  brandId: string;
+  bindingId?: string;
+  templateKey: string;
+  expectedReleaseId: string | null;
+  idempotencyKey: string;
+};
+export type TemplateReleaseRequest = TemplateReleaseMove & { revisionId: string };
+export type TemplateRollbackRequest = TemplateReleaseMove & { releaseId: string };
+
+/** A template's releases from the Backend's release registry, with the targets it can release to. */
+export async function fetchTemplateReleases(
+  brandId: string,
+  assetId: string,
+): Promise<TemplateReleases> {
+  const query = new URLSearchParams({ brandId, includeTargets: 'true' });
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/releases?${query}`,
+  );
+  return unwrap<TemplateReleases>(response, 'Template releases');
+}
+
+/**
+ * Releases a version, or with `releaseId` rolls a target back to an earlier release, through the
+ * Backend's release routes: they hold the plan check (403 `template_forge_tier_required`).
+ */
+export async function moveTemplateRelease(
+  assetId: string,
+  request: TemplateReleaseRequest | TemplateRollbackRequest,
+) {
+  const route = 'releaseId' in request ? 'releases/rollback' : 'releases';
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/${route}`,
+    { method: 'POST', body: JSON.stringify(request) },
+  );
+  return unwrap<{ release: TemplateReleaseRow; pointerEventId: string }>(
+    response,
+    'Template release',
+  );
+}
+
 /** The brand's templates a page at a time, newest first, until the list runs out. */
 export async function* streamTemplateSources(
   brandId: string,
