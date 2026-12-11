@@ -3,9 +3,9 @@
 // ('YYYY-MM-DD') and are read at noon UTC so a timezone never moves a point to another day.
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { DayReader } from '../DayReader';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
 import { arcPath, Chart, fmt, INK, Label, Legend, n1, partColor, pctDiff, VIEW_W } from '../svg';
-import { DayReader } from '../DayReader';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 type Measured = { t: string; value: number; index: number };
@@ -449,6 +449,7 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
   const y = (value: number) => base - ((value - min) / span) * (base - 10);
   const worst = worstOf(shape, points);
   const goodColor = (value: number) => {
+    if (shape.metric.neutral) return INK.accent;
     const high = value > hi;
     return high === shape.metric.lowIsGood ? INK.bad : INK.good;
   };
@@ -865,8 +866,8 @@ function timelineOf(
     (top, point) => (point.value < top.value ? point : top),
     points[0] as Measured,
   );
-  const highTone = shape.metric.lowIsGood ? 'bad' : 'good';
-  const lowTone = shape.metric.lowIsGood ? 'good' : 'bad';
+  const highTone = shape.metric.neutral ? 'accent' : shape.metric.lowIsGood ? 'bad' : 'good';
+  const lowTone = shape.metric.neutral ? 'accent' : shape.metric.lowIsGood ? 'good' : 'bad';
   const events: TimelineEvent[] = [
     {
       t: high.t,

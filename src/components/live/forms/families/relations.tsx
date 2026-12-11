@@ -100,7 +100,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
         {say(locale, '↑ escalar · ↓ revisar', '↑ scale · ↓ review')}
       </Label>
       {points.map((p) => {
-        const color = better(p.y) ? INK.good : INK.bad;
+        const color = shape.metric.neutral ? INK.accent : better(p.y) ? INK.good : INK.bad;
         return (
           <circle
             cx={n1(x(p.x))}

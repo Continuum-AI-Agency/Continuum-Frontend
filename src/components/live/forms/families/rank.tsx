@@ -221,7 +221,7 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
               {item.label}
             </Label>
             <rect
-              fill={good ? INK.good : INK.bad}
+              fill={shape.metric.neutral ? INK.accent : good ? INK.good : INK.bad}
               height={14}
               rx={3}
               width={n1(Math.max(width, 1))}
@@ -482,7 +482,7 @@ function BulletChart({ shape, locale }: FormChartProps<'items'>) {
             </Label>
             <rect fill={INK.track} height={18} rx={3} width={n1(trackW)} x={labelW} y={y + 6} />
             <rect
-              fill={good ? INK.good : INK.text}
+              fill={shape.metric.neutral ? INK.accent : good ? INK.good : INK.text}
               height={8}
               rx={2}
               width={n1(Math.max(scale(item.value), 1))}

@@ -98,7 +98,7 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
               <i
                 aria-hidden="true"
                 className="size-2 shrink-0 rounded-full"
-                style={{ background: partColor(index) }}
+                style={{ background: partColor(index, subject.label) }}
               />
               <span className="truncate">{subject.label}</span>
             </span>
@@ -220,7 +220,7 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
                 return (
                   <g data-form-item={`${subject.key}:${label}`} key={subject.key}>
                     <rect
-                      fill={partColor(si)}
+                      fill={partColor(si, subject.label)}
                       height={n1(Math.max(base - y(value), 1))}
                       rx={3}
                       width={n1(colW)}
@@ -262,7 +262,7 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
       <Legend
         entries={subjects.map((subject, index) => ({
           label: subject.label,
-          color: partColor(index),
+          color: partColor(index, subject.label),
         }))}
       />
     </>
@@ -342,7 +342,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
         {shape.subjects.map((subject, si) => (
           <polygon
             data-form-item={subject.key}
-            fill={partColor(si)}
+            fill={partColor(si, subject.label)}
             fillOpacity={0.2}
             key={subject.key}
             points={labels
@@ -352,7 +352,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
                   .join(','),
               )
               .join(' ')}
-            stroke={partColor(si)}
+            stroke={partColor(si, subject.label)}
             strokeWidth={2}
           />
         ))}
@@ -360,7 +360,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
       <Legend
         entries={shape.subjects.map((subject, index) => ({
           label: subject.label,
-          color: partColor(index),
+          color: partColor(index, subject.label),
         }))}
       />
     </>
@@ -400,7 +400,7 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
           const x = (value: number) => labelW + (Math.max(value, 0) / rowMax) * (plotEnd - labelW);
           const y = index * rowH + 14;
           const winner = winnerOn(shape, label);
-          const lineColor = winner < 0 ? INK.dim : partColor(winner);
+          const lineColor = winner < 0 ? INK.dim : partColor(winner, shape.subjects[winner]?.label);
           return (
             <g data-form-item={label} key={label}>
               <Label fit={labelW - 8} tone="text" x={0} y={y + 4}>
@@ -414,8 +414,8 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
                 y1={y}
                 y2={y}
               />
-              <circle cx={n1(x(va))} cy={y} fill={partColor(0)} r={5.5} />
-              <circle cx={n1(x(vb))} cy={y} fill={partColor(1)} r={5.5} />
+              <circle cx={n1(x(va))} cy={y} fill={partColor(0, a.label)} r={5.5} />
+              <circle cx={n1(x(vb))} cy={y} fill={partColor(1, b.label)} r={5.5} />
               <Label anchor="end" size={10} tone="value" x={VIEW_W} y={y + 4}>
                 {`${clip(fv(fa, locale), 9)} / ${clip(fv(fb, locale), 9)}`}
               </Label>
@@ -425,8 +425,8 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
       </Chart>
       <Legend
         entries={[
-          { label: a.label, color: partColor(0) },
-          { label: b.label, color: partColor(1) },
+          { label: a.label, color: partColor(0, a.label) },
+          { label: b.label, color: partColor(1, b.label) },
         ]}
       />
     </>

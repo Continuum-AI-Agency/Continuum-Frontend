@@ -32,8 +32,19 @@ const SERIES = [
 ];
 
 /** The categorical colour of the i-th part; parts past the fifth share the muted ink. */
-export function partColor(index: number): string {
-  return SERIES[index] ?? INK.dim;
+/** A platform is always drawn in its own colour, whatever its place in the chart. Only the
+ *  ad platforms' own names: Facebook and Instagram are both Meta and would share one. */
+const PLATFORM_COLORS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^meta( ads)?$/i, 'var(--platform-meta)'],
+  [/^google( ads)?$/i, 'var(--platform-google)'],
+  [/^tiktok( ads)?$/i, 'var(--platform-tiktok)'],
+];
+
+/** The colour of the n-th part, or its platform's when the part is a platform. */
+export function partColor(index: number, label?: string): string {
+  const named = label?.trim();
+  const platform = named ? PLATFORM_COLORS.find(([match]) => match.test(named)) : undefined;
+  return platform?.[1] ?? SERIES[index] ?? INK.dim;
 }
 
 /** A number rounded to one decimal for SVG attributes. */

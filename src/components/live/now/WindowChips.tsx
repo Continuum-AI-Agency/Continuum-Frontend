@@ -99,7 +99,8 @@ export function WindowChips({
             aria-label={copy.chip(DAYS[range])}
             aria-pressed={on}
             className={cn(
-              'rounded-full px-1.5 py-px font-mono text-[10.5px] tabular-nums leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50',
+              // On a touch screen a chip is a finger's size (32px tall), not a mouse's.
+              'rounded-full px-1.5 py-px font-mono text-[10.5px] tabular-nums leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 [@media(pointer:coarse)]:min-h-8 [@media(pointer:coarse)]:min-w-9 [@media(pointer:coarse)]:px-2.5 [@media(pointer:coarse)]:text-xs',
               on
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-background hover:text-foreground',

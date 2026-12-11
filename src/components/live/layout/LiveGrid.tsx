@@ -132,6 +132,9 @@ function Section({
                 data-testid="live-cell"
                 initial={reduceMotion ? false : { opacity: 0, y: 10 }}
                 key={placement.id}
+                // A module that changes place (the person or Jaina moved it) glides there; a read
+                // landing changes no place, so it never moves anything.
+                layout={reduceMotion ? false : 'position'}
                 style={style}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}
               >

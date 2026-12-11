@@ -23,6 +23,8 @@ export type VisualMetric = {
   currency?: string;
   /** A smaller value is the better one (a cost per result, a CPM). */
   lowIsGood: boolean;
+  /** Neither more nor less is better (spend, budget): drawn in the accent, never green or red. */
+  neutral?: boolean;
   /** Values add up to a meaningful whole (spend, results), so parts-of-a-whole forms may draw them. */
   additive: boolean;
 };
@@ -88,6 +90,8 @@ export type ShapeOf<K extends ShapeKind> = Extract<VisualShape, { kind: K }>;
 // one is the good one when it is a cost.
 const COST_RATE =
   /\b(cpa|cpc|cpm|cpl|cpr|cpv|cpi)\b|cost(o)?\s+(per|por)|per\s+(result|lead|click|conversation|contact)|por\s+(resultado|lead|clic|conversaci[oó]n|contacto)/i;
+// Money put in: more of it is neither good nor bad by itself.
+const SPEND_WORDS = /\b(spend|spent|budget|investment|inversi[oó]n|gasto|gastado|presupuesto)\b/i;
 const RATE_WORDS =
   /\b(avg|average|promedio|media|rate|tasa|ctr|roas|frequency|frecuencia|share)\b|%|\bper\b|\bpor\b/i;
 
@@ -107,6 +111,7 @@ export function metricOf(figure: Pick<LiveFigure, 'label' | 'unit' | 'currency'>
     unit: figure.unit,
     ...(figure.currency ? { currency: figure.currency } : {}),
     lowIsGood: cost,
+    ...(!cost && SPEND_WORDS.test(figure.label) ? { neutral: true } : {}),
     additive: !rate && (figure.unit === 'currency' || figure.unit === 'count'),
   };
 }

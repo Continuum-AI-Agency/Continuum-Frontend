@@ -168,3 +168,23 @@ describe('items shapes', () => {
     }
   });
 });
+
+describe('metricOf — honest colour', () => {
+  it('spend is neither good nor bad; a cost per result is low-is-good; results are high-is-good', () => {
+    expect(metricOf({ label: 'Inversión', unit: 'currency', currency: 'MXN' }).neutral).toBe(true);
+    expect(metricOf({ label: 'Spend', unit: 'currency' }).neutral).toBe(true);
+    const cost = metricOf({ label: 'Costo por resultado', unit: 'currency' });
+    expect(cost.lowIsGood).toBe(true);
+    expect(cost.neutral).toBeUndefined();
+    expect(metricOf({ label: 'Resultados', unit: 'count' }).neutral).toBeUndefined();
+  });
+});
+
+describe('partColor', () => {
+  it('draws a platform in its own colour and anything else by its place', async () => {
+    const { partColor } = await import('./svg');
+    expect(partColor(1, 'Meta')).toBe('var(--platform-meta)');
+    expect(partColor(0, 'Google Ads')).toBe('var(--platform-google)');
+    expect(partColor(0, 'Instagram')).toBe(partColor(0));
+  });
+});

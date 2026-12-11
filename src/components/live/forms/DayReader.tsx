@@ -4,14 +4,46 @@
 // finger or the arrow keys pick one, and the chart marks it with a hairline, a dot on each line and
 // the values there, all from the module's own points. Each slot is tagged `data-form-item` with its
 // instant, so pointing.ts makes it askable like any bar: a click asks Jaina about that day.
+//
+// One day across the canvas: the day read on one trend is marked, quietly, on every other trend
+// that covers it (a dashed line and the values' dots, no label), so two charts read side by side.
 
-import { type KeyboardEvent, type PointerEvent, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import type { SeriesShape } from './shape';
 import { clip, fmt, INK, n1, partColor, textWidth, VIEW_W } from './svg';
 import { say } from './types';
 
 const LINE = 14;
+
+/** The day being read anywhere on the page, and which reader reads it. */
+type SharedDay = { day: string; reader: symbol } | null;
+let sharedDay: SharedDay = null;
+const listeners = new Set<() => void>();
+const dayOfInstant = (t: string) => t.slice(0, 10);
+
+function shareDay(next: SharedDay): void {
+  sharedDay = next;
+  for (const listener of listeners) listener();
+}
+
+function useSharedDay(): SharedDay {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => sharedDay,
+    () => null,
+  );
+}
 const MAX_LINES = 5;
 
 export function DayReader({
@@ -34,7 +66,24 @@ export function DayReader({
 }) {
   const [at, setAt] = useState<number | null>(null);
   const instants = (shape.series[0]?.points ?? []).map((point) => point.t);
+  const reader = useRef(Symbol('day-reader')).current;
+  const shared = useSharedDay();
+  const readDay = at === null ? null : (instants[at] ?? null);
+  useEffect(() => {
+    if (readDay) shareDay({ day: dayOfInstant(readDay), reader });
+    else if (sharedDay?.reader === reader) shareDay(null);
+  }, [readDay, reader]);
+  useEffect(
+    () => () => {
+      if (sharedDay?.reader === reader) shareDay(null);
+    },
+    [reader],
+  );
   if (instants.length < 2) return null;
+  const echo =
+    at === null && shared && shared.reader !== reader
+      ? instants.findIndex((instant) => dayOfInstant(instant) === shared.day)
+      : -1;
   const edge = (index: number) =>
     index <= 0 ? 0 : index >= instants.length ? VIEW_W : (x(index - 1) + x(index)) / 2;
 
@@ -59,7 +108,9 @@ export function DayReader({
   const many = shape.series.length > 1;
   const lines = read.map((line) => {
     const value =
-      line.value === null ? say(locale, 'sin dato', 'no data') : fmt(shape.metric, line.value, locale);
+      line.value === null
+        ? say(locale, 'sin dato', 'no data')
+        : fmt(shape.metric, line.value, locale);
     return many ? `${clip(line.label, 18)} ${value}` : value;
   });
   const title = t ? when(t) : '';
@@ -74,6 +125,30 @@ export function DayReader({
       onKeyDown={move}
       onPointerLeave={(event: PointerEvent) => event.pointerType === 'mouse' && setAt(null)}
     >
+      {echo >= 0 ? (
+        <g data-testid="live-form-day-echo" opacity={0.6} pointerEvents="none">
+          <line
+            stroke={INK.muted}
+            strokeDasharray="2 3"
+            x1={n1(x(echo))}
+            x2={n1(x(echo))}
+            y1={4}
+            y2={base}
+          />
+          {shape.series.slice(0, MAX_LINES).map((line, index) => {
+            const value = line.points[echo]?.value;
+            return value == null ? null : (
+              <circle
+                cx={n1(x(echo))}
+                cy={n1(y(value))}
+                fill={partColor(index)}
+                key={line.key}
+                r={2.5}
+              />
+            );
+          })}
+        </g>
+      ) : null}
       {at !== null ? (
         <g pointerEvents="none">
           <line stroke={INK.muted} strokeDasharray="2 3" x1={n1(px)} x2={n1(px)} y1={4} y2={base} />

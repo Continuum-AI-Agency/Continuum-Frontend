@@ -31,7 +31,10 @@ function trend(series: number): LiveModule {
         series: Array.from({ length: series }, (_, index) => ({
           key: `s${index}`,
           label: `Serie ${index + 1}`,
-          points: days.map((day) => ({ ...day, value: day.value === null ? null : day.value + index })),
+          points: days.map((day) => ({
+            ...day,
+            value: day.value === null ? null : day.value + index,
+          })),
         })),
       },
     ),
@@ -96,5 +99,20 @@ describe('DayReader', () => {
     fireEvent.click(slot(view.container, 2));
     expect(slot(view.container, 2).hasAttribute('data-live-selected')).toBe(true);
     expect(slot(view.container, 3).hasAttribute('data-live-selected')).toBe(false);
+  });
+});
+
+describe('DayReader — one day across the canvas', () => {
+  it('marks the day read on one trend on another trend, and lets it go', () => {
+    const first = draw('area-peak');
+    const second = draw('multi-line', 2);
+    const a = first.container;
+    const b = second.container;
+    expect(b.querySelector('[data-testid="live-form-day-echo"]')).toBeNull();
+    fireEvent.pointerEnter(slot(a, 3));
+    expect(b.querySelector('[data-testid="live-form-day-echo"]')).toBeTruthy();
+    expect(a.querySelector('[data-testid="live-form-day-echo"]')).toBeNull();
+    fireEvent.blur(slot(a, 3));
+    expect(b.querySelector('[data-testid="live-form-day-echo"]')).toBeNull();
   });
 });
