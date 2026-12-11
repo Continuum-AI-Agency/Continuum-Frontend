@@ -1,10 +1,9 @@
 'use client';
 
-// Live speaks the BRAND's language, not the reader's (owner decision 2026-12-07): an English
-// account on a Spanish brand reads a Spanish canvas — header, chat, every card's copy hook, dates
-// and numbers. The Live route reads the brand's language on the server and wraps the Live subtree
-// in this provider with that locale and its messages, so every useLocale()/useTranslations() under
-// it follows the brand; the app chrome around it (navigation, toasts) keeps the account language.
+// Live speaks the reader's Live language (lib/live/liveLocale.ts, owner decision 2026-12-11):
+// English unless they chose Spanish with the header's toggle or as their account language. The
+// Live route reads it on the server and wraps the Live subtree in this provider with that locale
+// and its messages, so every useLocale()/useTranslations() under it follows.
 //
 // While it is mounted it also registers the language for the Live HTTP calls
 // (src/lib/live/requestLocale.ts), so the Backend writes titles and reads in it too. Registered

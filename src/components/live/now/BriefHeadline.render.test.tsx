@@ -1,0 +1,79 @@
+// Jaina's brief as the canvas's title: the Backend's title line drawn large with its figures in
+// violet, the first figure each sentence cites as a key figure (with the goal's change), and the
+// sentences under them. Only a ready brief draws this way.
+
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
+import type { LiveModule, NarrativeData } from '@continuum/contracts';
+import { cleanup, render } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentType } from 'react';
+
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+
+let BriefHeadline: ComponentType<{ data: NarrativeData }>;
+let keyFiguresOf: (data: NarrativeData) => NarrativeData['figures'];
+let briefDataOf: (module: LiveModule) => NarrativeData | null;
+beforeAll(async () => {
+  ({ BriefHeadline, keyFiguresOf, briefDataOf } = await import('./BriefHeadline'));
+}, COLD_IMPORT_TIMEOUT_MS);
+afterEach(cleanup);
+
+const DATA: NarrativeData = {
+  headline: 'Purchases +22% vs. the same days last period',
+  paragraphs: [
+    'Purchases: 122[1] so far this month, against 100[2] over the same days last month.',
+    'The biggest opportunity: “Portfolio B”, 2,795 MXN[3] a day recoverable.',
+  ],
+  figures: [
+    {
+      label: 'Purchases so far this month',
+      value: 122,
+      unit: 'count',
+      delta: { value: 22, kind: 'percent', direction: 'up', good: true, versus: 'vs. last period' },
+    },
+    { label: 'Purchases over the same days last month', value: 100, unit: 'count' },
+    { label: 'Recoverable per day', value: 2795, unit: 'currency', currency: 'MXN' },
+  ],
+  attribution: 'Jaina brief',
+};
+
+const moduleWith = (type: string, envelope: unknown) => ({ type, envelope }) as LiveModule;
+
+describe('keyFiguresOf', () => {
+  it('takes the first figure each sentence cites, in reading order', () => {
+    expect(keyFiguresOf(DATA)?.map((figure) => figure.value)).toEqual([122, 2795]);
+  });
+
+  it('skips a sentence with no citation and never repeats a figure', () => {
+    const data = { ...DATA, paragraphs: ['No figures here.', 'A[1] then B[1] again.'] };
+    expect(keyFiguresOf(data)?.map((figure) => figure.value)).toEqual([122]);
+  });
+});
+
+describe('briefDataOf', () => {
+  it('reads only a ready brief', () => {
+    expect(briefDataOf(moduleWith('home-brief', { status: 'ready', data: DATA }))).toBe(DATA);
+    expect(briefDataOf(moduleWith('home-brief', { status: 'pending' }))).toBeNull();
+    expect(briefDataOf(moduleWith('home-goal', { status: 'ready', data: DATA }))).toBeNull();
+  });
+});
+
+describe('BriefHeadline', () => {
+  it('draws the title line, the key figures with the change, and the sentences', () => {
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
+        <BriefHeadline data={DATA} />
+      </NextIntlClientProvider>,
+    );
+    const title = view.getByTestId('live-brief-title');
+    expect(title.textContent).toBe('Purchases +22% vs. the same days last period');
+    expect(title.querySelector('.text-primary')?.textContent).toBe('+22%');
+    const keys = view.getAllByTestId('live-brief-key');
+    expect(keys).toHaveLength(2);
+    expect(keys[0]?.textContent).toContain('122');
+    expect(keys[0]?.querySelector('[data-testid="live-delta"]')?.textContent).toContain('22');
+    expect(keys[1]?.textContent).toContain('2,795');
+    expect(view.container.textContent).toContain('The biggest opportunity');
+    expect(view.container.textContent).not.toContain('[1]');
+  });
+});

@@ -55,6 +55,7 @@ import { Link } from '@/i18n/navigation';
 import { useLiveCanvas } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
+import { LiveLanguageToggle } from './LiveLanguageToggle';
 import { useLiveContext } from '../shell/LiveContext';
 
 export type LiveTab = 'now' | 'sessions';
@@ -329,6 +330,7 @@ export function LiveHeader({
             />
           </>
         )}
+        <LiveLanguageToggle />
         <HeaderMenu label={t('live_header_menu')}>
           {places ? (
             <nav className="flex flex-col" aria-label={t('live_header_menu_places')}>

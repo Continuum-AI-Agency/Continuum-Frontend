@@ -409,7 +409,7 @@ describe('LiveChat', () => {
     const session = sessionOf() ?? '';
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
-    expect(jainaSent[0]?.live).toEqual({ canvasId: null });
+    expect(jainaSent[0]?.live).toEqual({ canvasId: null, locale: 'es' });
 
     // The turn's answer lands on the canvas: one module of this session, one of another session.
     const placed = {
@@ -515,7 +515,10 @@ describe('LiveChat', () => {
     renderChat({ viewed: { canvasId: '00000000-0000-4000-8000-0000000000c1', locked: true } });
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
-    expect(jainaSent[0]?.live).toEqual({ canvasId: '00000000-0000-4000-8000-0000000000c1' });
+    expect(jainaSent[0]?.live).toEqual({
+      canvasId: '00000000-0000-4000-8000-0000000000c1',
+      locale: 'es',
+    });
   });
 
   it("puts a conversation back after a reload, from the agents' own history", async () => {

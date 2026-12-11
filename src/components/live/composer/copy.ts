@@ -12,7 +12,7 @@ import { useLocale } from 'next-intl';
 export type ChatLocale = 'es' | 'en';
 
 export function chatLocaleOf(locale: string | null | undefined): ChatLocale {
-  return locale?.toLowerCase().startsWith('en') ? 'en' : 'es';
+  return locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
 export function useChatLocale(): ChatLocale {

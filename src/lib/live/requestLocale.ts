@@ -1,8 +1,7 @@
-// The language every Live request asks the Backend to answer in: the BRAND's, not the reader's
-// (owner decision 2026-12-07). The Backend reads `?locale` or `Accept-Language` (localeOf in
-// Continuum-Backend/App/live/routes.ts) and writes module titles, reasons, seeded canvases and its
-// reads in it. Left alone, a browser sends the reader's own Accept-Language, so an English account
-// on a Spanish brand got English titles on a Spanish canvas.
+// The language every Live request asks the Backend to answer in: the page's Live language
+// (lib/live/liveLocale.ts). The Backend reads `?locale` or `Accept-Language` and writes module
+// titles, reasons, seeded canvases and its reads in it. Left alone, a browser sends its own
+// Accept-Language, which may not be the language the page is in.
 //
 // One Live page is on screen at a time, for one brand, so the language is held here while it is
 // mounted (LiveLocaleProvider registers it) and the HTTP client adds it to every /api/live call —

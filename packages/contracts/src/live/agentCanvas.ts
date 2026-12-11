@@ -9,6 +9,7 @@
 // Byte-identical in both contracts copies.
 
 import { z } from 'zod';
+import { liveLocaleSchema } from './catalog';
 
 /** Where a Live chat question was asked from. */
 export const jainaLiveContextSchema = z.object({
@@ -16,6 +17,8 @@ export const jainaLiveContextSchema = z.object({
   canvasId: z.string().uuid().nullable(),
   /** The module the person pointed at, when they did. */
   selectedModuleId: z.string().uuid().optional(),
+  /** The language the page is read in: what Jaina's modules are written in. English when absent. */
+  locale: liveLocaleSchema.optional(),
 });
 export type JainaLiveContext = z.infer<typeof jainaLiveContextSchema>;
 

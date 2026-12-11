@@ -3,20 +3,14 @@ import type { ReactNode } from 'react';
 import { LiveLocaleProvider } from '@/components/live/shell/LiveLocaleProvider';
 import manifest from '@/i18n/message-scopes.generated.json';
 import { selectMessages } from '@/i18n/selectMessages';
-import { readLiveBrandLocale } from '@/lib/live/brandLocale.server';
+import { readLiveReaderLocale } from '@/lib/live/readerLocale.server';
 
-// The Live subtree in the brand's language (see LiveLocaleProvider): the same message scope the
-// dashboard layout hands the page, read for the brand's locale instead of the account's.
+// The Live subtree in the reader's Live language (lib/live/liveLocale.ts): the same message scope
+// the dashboard layout hands the page, read for that locale.
 const LIVE_SCOPE = 'app/[locale]/(post-auth)/dashboard/layout.tsx' as const;
 
-export async function LiveBrandMessages({
-  brandId,
-  children,
-}: {
-  brandId: string;
-  children: ReactNode;
-}) {
-  const locale = await readLiveBrandLocale(brandId);
+export async function LiveMessages({ children }: { children: ReactNode }) {
+  const locale = await readLiveReaderLocale();
   const messages = await getMessages({ locale });
   return (
     <LiveLocaleProvider

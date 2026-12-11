@@ -18468,6 +18468,7 @@
         "live_kind_context",
         "live_kind_executable",
         "live_kind_read",
+        "live_language",
         "live_module_adjust",
         "live_module_as_of",
         "live_module_change",

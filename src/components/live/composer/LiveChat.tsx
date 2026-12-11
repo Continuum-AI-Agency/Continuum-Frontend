@@ -481,7 +481,7 @@ export function LiveChat({
       // the same rule on the canvas it reads).
       const { canvasId: onScreen, locked } = viewedRef.current;
       const canvasId = locked ? null : onScreen;
-      const live = { canvasId: onScreen };
+      const live = { canvasId: onScreen, locale };
       if (agent === 'jaina') {
         if (!adAccountId) {
           updateTurn(turn.id, {

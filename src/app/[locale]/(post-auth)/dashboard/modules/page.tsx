@@ -3,7 +3,7 @@ import { AllModulesView } from '@/components/live/shell/AllModulesView';
 import { LIVE_PAGE_FRAME, LIVE_PAGE_INNER } from '@/components/live/shell/frame';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { readLiveNowOnServer } from '@/lib/live/now.server';
-import { LiveBrandMessages } from '../LiveBrandMessages';
+import { LiveMessages } from '../LiveMessages';
 
 // /dashboard/modules — every module Live can place, with "Add to Now". Only a brand Live is on for
 // sees it; any other brand goes back to its Home, as /dashboard decides. Like the canvas, it speaks
@@ -20,9 +20,9 @@ export default async function LiveAllModulesPage() {
   return (
     <section className={LIVE_PAGE_FRAME}>
       <div className={LIVE_PAGE_INNER}>
-        <LiveBrandMessages brandId={activeBrandId}>
+        <LiveMessages>
           <AllModulesView brandId={activeBrandId} />
-        </LiveBrandMessages>
+        </LiveMessages>
       </div>
     </section>
   );

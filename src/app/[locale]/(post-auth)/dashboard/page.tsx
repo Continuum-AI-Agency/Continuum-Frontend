@@ -6,12 +6,12 @@ import { readLiveNowOnServer } from '@/lib/live/now.server';
 import { resolveInitialMetaAdAccountId } from '@/lib/paid-media/accountId';
 import { fetchAssignedAdAccounts } from '@/lib/paid-media/paid-media-data.server.ts';
 import { ClassicHome } from './ClassicHome';
-import { LiveBrandMessages } from './LiveBrandMessages';
+import { LiveMessages } from './LiveMessages';
 
 // /dashboard is Live: the canvas the agents feed (Now) and the conversations that fed it
 // (Sessions). The Now read happens here so the canvas paints from the HTML; when the Backend says
 // Live is not on for this brand (or does not serve Live), the classic Home renders instead. Live
-// speaks the brand's language (LiveBrandMessages); the classic Home keeps the account's.
+// speaks the reader's Live language (LiveMessages): English unless they chose Spanish.
 
 type SearchValue = string | string[] | undefined;
 
@@ -58,7 +58,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const tab: LiveTab = single(params?.tab) === 'sessions' ? 'sessions' : 'now';
 
   return (
-    <LiveBrandMessages brandId={activeBrandId}>
+    <LiveMessages>
       <LiveShell
         brandId={activeBrandId}
         brandName={brandName ?? ''}
@@ -69,6 +69,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         initialCanvasId={canvasParam && UUID.test(canvasParam) ? canvasParam : null}
         initialSessionId={single(params?.session)}
       />
-    </LiveBrandMessages>
+    </LiveMessages>
   );
 }
