@@ -7,13 +7,14 @@ import { BlameView } from './history/blame';
 import { BranchList, type HistoryView, reachable } from './history/branches';
 import { CommentList } from './history/comments';
 import { CoreHistory } from './history/core';
+import { HistoryFold } from './history/fold';
 import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
 import { HistoryOps } from './history/ops';
 import { ProposalList } from './history/proposals';
 import { ProtectionPanel } from './history/protection';
 import { ReleaseList } from './history/release';
-import { forgeHistoryGraph } from './history/shared';
+import { type ForgeGraphVersion, forgeHistoryGraph } from './history/shared';
 
 export { ConflictPicker } from './history/merge-revert';
 export {
@@ -30,14 +31,22 @@ export {
  * follow), the versions and their compare (with its stills), releases, the operations that move or
  * find work (cherry-pick, put aside, the ref log with undo, search), who changed what (and what broke
  * a check), comments, proposals, and protection.
+ *
+ * The tab reads the graph alone on open; each region is a fold that reads only once opened
+ * (history/fold.tsx). The upstream banner is the one region that shows unasked, and only a fork has
+ * one: its graph carries the copies of its parent's refs (`upstream.*`), so a template without them
+ * is never asked for an upstream it does not have.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
   const [view, setView] = useState<HistoryView | null>(null);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
   const proposals = useRef<HTMLDivElement>(null);
   const versions = graph.data?.versions;
   const viewed = view && versions ? reachable(versions, view.head) : null;
+  const ready = graph.isSuccess;
+  const fork = ready && isFork(versions ?? []);
 
   if (graph.error) {
     return (
@@ -48,58 +57,69 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
   }
   return (
     <div className="flex flex-col gap-4">
-      <UpstreamInbox brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
-      <ForkPanel brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
-      <BranchList
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        versions={versions ?? []}
-        view={view}
-        onView={setView}
-      />
-      <CoreHistory
-        brandId={brandId}
-        assetId={assetId}
-        versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
-      />
-      <ReleaseList
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        versions={versions ?? []}
-      />
-      <HistoryOps
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        versions={versions ?? []}
-      />
-      <BlameView
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        versions={versions ?? []}
-      />
-      <CommentList
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        versions={versions ?? []}
-      />
+      <UpstreamInbox brandId={brandId} assetId={assetId} ready={fork} />
+      <HistoryFold label={translateUi('fork_and_upstream_dc4d856a')}>
+        <ForkPanel brandId={brandId} assetId={assetId} ready={fork} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryFold label={translateUi('branches_2eee037c')}>
+        <BranchList
+          brandId={brandId}
+          assetId={assetId}
+          ready={ready}
+          versions={versions ?? []}
+          view={view}
+          onView={setView}
+        />
+      </HistoryFold>
+      <HistoryFold label={translateUi('versions_f89ea270')}>
+        <CoreHistory
+          brandId={brandId}
+          assetId={assetId}
+          versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
+        />
+      </HistoryFold>
+      <HistoryFold label={translateUi('releases_1a6f7cae')}>
+        <ReleaseList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryOps brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      <HistoryFold label={translateUi('who_changed_what_92f4a9cd')}>
+        <BlameView brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryFold label={translateUi('comments_355f79f2')}>
+        <CommentList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
       {/* A change to a protected version goes through a proposal: Propose instead lands here. */}
       <div ref={proposals} tabIndex={-1}>
-        <ProposalList brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
+        <HistoryFold
+          label={translateUi('proposals_834cfc1e')}
+          open={proposalsOpen}
+          onOpenChange={setProposalsOpen}
+        >
+          <ProposalList
+            brandId={brandId}
+            assetId={assetId}
+            ready={ready}
+            versions={versions ?? []}
+          />
+        </HistoryFold>
       </div>
-      <ProtectionPanel
-        brandId={brandId}
-        assetId={assetId}
-        ready={graph.isSuccess}
-        onPropose={() => {
-          proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-          proposals.current?.focus();
-        }}
-      />
+      <HistoryFold label={translateUi('protection_0e97ad02')}>
+        <ProtectionPanel
+          brandId={brandId}
+          assetId={assetId}
+          ready={ready}
+          onPropose={() => {
+            setProposalsOpen(true);
+            proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            proposals.current?.focus();
+          }}
+        />
+      </HistoryFold>
     </div>
   );
 }
+
+/** A fork's graph holds its parent's refs as `upstream.<ref>`; no other template has them. */
+const isFork = (versions: ForgeGraphVersion[]) =>
+  versions.some((v) => v.refs.some((ref) => ref.startsWith(UPSTREAM_PREFIX)));
+const UPSTREAM_PREFIX = 'upstream.';

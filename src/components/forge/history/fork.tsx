@@ -11,11 +11,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
-import { ChangeList, changesOf } from './changes';
+import { ChangeList, diffChanges, publishedHeadOf, useForgeDiff, useMergeBase } from './changes';
 import { ConflictPicker } from './merge-revert';
 import {
-  type ForgeChange,
   type ForgeConflict,
+  type ForgeGraphVersion,
   type ForgeResolution,
   type HistoryScope,
   refusalCode,
@@ -134,10 +134,13 @@ export function usePull(scope: HistoryScope) {
     onMutate: ({ resolutions }) => {
       if (!resolutions) setPending(null);
     },
+    // A pull that stopped on conflicts or was refused moved nothing, so nothing is read again: the
+    // picker waits, and each refusal offers its own way past (merge or rebase, refresh, fetch, propose).
     onSuccess: (pulled) => {
-      if (pulled) setPending(null);
+      if (!pulled) return;
+      setPending(null);
+      refresh();
     },
-    onSettled: refresh,
   });
   const propose = useMutation({
     mutationFn: () =>
@@ -273,33 +276,20 @@ function Refusal({
 function UpstreamChanges({
   brandId,
   assetId,
+  versions,
   upstream,
-}: HistoryScope & { upstream: ForgeUpstream }) {
+}: HistoryScope & { versions: ForgeGraphVersion[]; upstream: ForgeUpstream }) {
   const translateUi = useUiTranslations('forge');
-  const { key } = useHistoryKeys({ brandId, assetId });
+  const scope = { brandId, assetId };
   const to = upstream.tracked;
-  const base = useQuery({
-    queryKey: key('merge-base', PUBLISHED, UPSTREAM),
-    queryFn: () =>
-      readForgeHistory<{ base: string | null }>(brandId, assetId, 'merge-base', {
-        a: PUBLISHED,
-        b: UPSTREAM,
-      }),
-    enabled: Boolean(to) && upstream.state !== 'current',
-    staleTime: FORGE_STALE_MS.active,
-  });
-  const from = base.data?.base ?? null;
-  const diff = useQuery({
-    queryKey: key('diff', from ?? '', to ?? ''),
-    queryFn: () =>
-      readForgeHistory<{ changes?: ForgeChange[] }>(brandId, assetId, 'diff', {
-        from: from ?? '',
-        to: to ?? '',
-      }),
-    enabled: Boolean(from && to && from !== to),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-  const changes = changesOf(diff.data);
+  const from = useMergeBase(
+    scope,
+    versions,
+    { ref: PUBLISHED, head: publishedHeadOf(versions) },
+    { ref: UPSTREAM, head: to },
+    Boolean(to) && upstream.state !== 'current',
+  );
+  const changes = diffChanges(useForgeDiff(scope, from !== to ? from : null, to).data);
   if (!changes.length) return null;
   return (
     <div className="flex flex-col gap-1">
@@ -310,7 +300,12 @@ function UpstreamChanges({
 }
 
 /** Fork any template; on a fork, its standing against the parent and the controls that move it. */
-export function ForkPanel({ brandId, assetId, ready }: HistoryScope & { ready: boolean }) {
+export function ForkPanel({
+  brandId,
+  assetId,
+  ready,
+  versions,
+}: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
   const translateUi = useUiTranslations('forge');
   const scope = { brandId, assetId };
   const { refresh } = useHistoryKeys(scope);
@@ -337,8 +332,7 @@ export function ForkPanel({ brandId, assetId, ready }: HistoryScope & { ready: b
   const select = 'rounded-md border bg-background px-2 py-1 text-xs';
 
   return (
-    <section aria-label={translateUi('fork_and_upstream_dc4d856a')} className="flex flex-col gap-2">
-      <h3 className="font-medium text-sm">{translateUi('fork_and_upstream_dc4d856a')}</h3>
+    <div className="flex flex-col gap-2">
       {u ? (
         <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
           <p className="flex flex-wrap items-center gap-2">
@@ -349,7 +343,7 @@ export function ForkPanel({ brandId, assetId, ready }: HistoryScope & { ready: b
             {/* forge-store answers four states; an older or unknown one says nothing rather than guess. */}
             <span className="flex-1">{STATES[u.state] ? translateUi(STATES[u.state]) : null}</span>
           </p>
-          <UpstreamChanges brandId={brandId} assetId={assetId} upstream={u} />
+          <UpstreamChanges brandId={brandId} assetId={assetId} versions={versions} upstream={u} />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -442,6 +436,6 @@ export function ForkPanel({ brandId, assetId, ready }: HistoryScope & { ready: b
           { error: fork.error, reset: fork.reset },
         ]}
       />
-    </section>
+    </div>
   );
 }

@@ -174,8 +174,7 @@ export function BlameView({
   }
 
   return (
-    <section aria-label={translateUi('who_changed_what_92f4a9cd')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('who_changed_what_92f4a9cd')}</h3>
+    <div className="flex flex-col gap-1">
       {byLayer.size ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {[...byLayer].map(([layer, parts]) => (
@@ -208,6 +207,6 @@ export function BlameView({
           {translateUi('nothing_has_been_changed_by_hand_ye_9688e5e7')}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }

@@ -67,8 +67,7 @@ export function ProtectionPanel({
 
   if (!protection.data) return null;
   return (
-    <section aria-label={translateUi('protection_0e97ad02')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('protection_0e97ad02')}</h3>
+    <div className="flex flex-col gap-1">
       <p className="text-muted-foreground text-xs">
         {translateUi('only_an_approved_proposal_moves_the_0a936712')}
       </p>
@@ -123,6 +122,6 @@ export function ProtectionPanel({
           onPropose={onPropose}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

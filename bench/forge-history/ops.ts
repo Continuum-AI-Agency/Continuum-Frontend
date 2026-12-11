@@ -60,9 +60,13 @@ export type Region = { section: string } | { banner: true };
 export type Drive =
   | { kind: 'open' }
   | { kind: 'compare' }
-  | { kind: 'merge-proposals' }
+  /** Press Merge on each proposal; with `details`, first open what the first unproposed branch brings in. */
+  | { kind: 'merge-proposals'; details?: true }
   | { kind: 'banner'; press: Array<'take' | 'decline'> }
-  /** Type a name and press Create branch (record.mjs makes `climb-new-branch` from published). */
+  /**
+   * Type a name and press Create branch (record.mjs makes `climb-new-branch` from published), then
+   * open the first branch row's Details: the list says what each branch would bring in on demand.
+   */
   | { kind: 'branch-create'; name: string }
   /** Press Archive on the named branch's row (record.mjs archives `climb-mergeable`), else the first. */
   | { kind: 'branch-archive'; name: string }
@@ -104,6 +108,11 @@ export type Drive =
 export type BoundOp = {
   control: string;
   region: Region;
+  /**
+   * The closed section (history/fold.tsx) the driver opens first, by its heading: the region's own
+   * section unless the region sits inside another one (Compare and Visual compare are in Versions).
+   */
+  fold?: string;
   drive: Drive;
   /** The requests the operation needs that no control sends today (drivers.mjs WEB_NEEDS). */
   missing: string[];
@@ -135,17 +144,19 @@ export const BOUND: Record<string, BoundOp> = {
   L04: {
     control: 'History tab › Versions › pick two › Compare',
     region: COMPARE,
+    fold: VERSIONS.section,
     drive: { kind: 'compare' },
     missing: [],
   },
   L05: {
     control: 'History tab › Versions › pick two › Visual compare',
     region: VISUAL,
+    fold: VERSIONS.section,
     drive: { kind: 'compare' },
     missing: [],
   },
   L06: {
-    control: 'History tab › Branches › Create branch',
+    control: 'History tab › Branches › Create branch; Details',
     region: BRANCHES,
     drive: { kind: 'branch-create', name: 'climb-new-branch' },
     missing: [],
@@ -170,9 +181,9 @@ export const BOUND: Record<string, BoundOp> = {
     missing: [],
   },
   L10: {
-    control: 'History tab › Proposals › Merge (preview, conflict picker)',
+    control: 'History tab › Proposals › Details; Merge (preview, conflict picker)',
     region: PROPOSALS,
-    drive: { kind: 'merge-proposals' },
+    drive: { kind: 'merge-proposals', details: true },
     missing: ['POST merges'],
   },
   L14: {
@@ -188,7 +199,8 @@ export const BOUND: Record<string, BoundOp> = {
     missing: [],
   },
   L17: {
-    control: 'History tab › Fork and upstream › Take updates (mode) › Take the update now',
+    // ff-only is the mode the select starts on, so taking the update is the one press.
+    control: 'History tab › Fork and upstream › Take the update now',
     region: FORK,
     drive: { kind: 'pull', mode: 'ff-only', then: 'merge' },
     missing: [],

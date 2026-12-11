@@ -19,6 +19,12 @@ mock.module('@/lib/supabase/client', () => ({
 }));
 const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
 
+/** Every History section starts closed (history/fold.tsx); these tests read each one open. */
+const openSections = () => {
+  for (const heading of document.querySelectorAll('section > h3 > button[aria-expanded="false"]'))
+    fireEvent.click(heading);
+};
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
@@ -155,6 +161,7 @@ function panel(write: { status: number; body: unknown }, reads: Record<string, u
       <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
     </QueryClientProvider>,
   );
+  openSections();
   return { sent, region: (name: string) => screen.findByRole('region', { name }) };
 }
 
@@ -339,6 +346,8 @@ test('the owner turns protection off; a non-owner refused sees FORBIDDEN, why, a
     },
   });
   const protection = await region('Protection');
+  // The section is there from the start; its boxes come with the protection read.
+  await within(protection).findByRole('checkbox', { name: 'Published' });
   expect(protection.textContent).toContain('Published is protected');
   expect(within(protection).getByRole('button', { name: 'Propose instead' })).toBeTruthy();
   fireEvent.click(within(protection).getByRole('checkbox', { name: 'Published' }));
@@ -361,7 +370,8 @@ test('a Backend that says the user is not the owner leaves the boxes shut and sa
   );
   const protection = await region('Protection');
   expect(
-    (within(protection).getByRole('checkbox', { name: 'Published' }) as HTMLInputElement).disabled,
+    ((await within(protection).findByRole('checkbox', { name: 'Published' })) as HTMLInputElement)
+      .disabled,
   ).toBe(true);
   expect(protection.textContent).toContain(
     "Only the brand's owner can change which versions are protected.",

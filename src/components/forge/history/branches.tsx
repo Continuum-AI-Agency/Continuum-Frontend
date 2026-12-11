@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { ChangeList, useBranchChanges } from './changes';
+import { RowDetails } from './fold';
 import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
 
 /** One branch as forge-store lists it (`GET …/branches`): its record and its two pointers. */
@@ -123,17 +124,22 @@ export function useForgeBranches(scope: HistoryScope, ready: boolean) {
   });
 }
 
-/** What a branch changed since it last met published: the change it would bring in, by layer. */
-function BranchChanges({
+/**
+ * What a branch changed since it last met published: the change it would bring in, by layer. Read
+ * when its row is opened (a merge base and a compare per branch is too much to send on open).
+ */
+export function BranchChanges({
   scope,
+  versions,
   branchRef,
   head,
 }: {
   scope: HistoryScope;
+  versions: ForgeGraphVersion[];
   branchRef: string;
   head: string;
 }) {
-  const changes = useBranchChanges(scope, branchRef, head);
+  const changes = useBranchChanges(scope, versions, branchRef, head);
   return changes.length ? (
     <div className="basis-full">
       <ChangeList changes={changes} />
@@ -197,8 +203,7 @@ export function BranchList({
   );
 
   return (
-    <section aria-label={translateUi('branches_2eee037c')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('branches_2eee037c')}</h3>
+    <div className="flex flex-col gap-1">
       <p className="text-muted-foreground text-xs">
         {view
           ? translateUi('showing_versions_on_value0_49b06201', { value0: view.name })
@@ -236,11 +241,14 @@ export function BranchList({
               >
                 {translateUi('archive_66f4804e')}
               </Button>
-              <BranchChanges
-                scope={{ brandId, assetId }}
-                branchRef={`draft.${row.branch.id}`}
-                head={head}
-              />
+              <RowDetails label={translateUi('details_45989de4')}>
+                <BranchChanges
+                  scope={{ brandId, assetId }}
+                  versions={versions}
+                  branchRef={`draft.${row.branch.id}`}
+                  head={head}
+                />
+              </RowDetails>
             </li>
           );
         })}
@@ -284,6 +292,6 @@ export function BranchList({
         </Button>
       </form>
       {create.error ? <Refusal error={create.error} onRename={rename} onRefresh={refresh} /> : null}
-    </section>
+    </div>
   );
 }

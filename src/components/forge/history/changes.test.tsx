@@ -5,9 +5,10 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { forgeQueryKeys } from '../queryKeys';
-import { ChangeList, changesOf } from './changes';
+import { ChangeList, changesOf, mergeBaseIn } from './changes';
 import { CoreHistory } from './core';
 import { ConflictPicker, MergeRefusal } from './merge-revert';
 import { ProposalList } from './proposals';
@@ -164,7 +165,7 @@ test('the newest version says what it changed and offers to undo it', () => {
   expect(screen.getByRole('button', { name: 'Undo this change' })).toBeTruthy();
 });
 
-test('a branch with no proposal shows what it would bring into published', () => {
+test('a branch with no proposal shows what it would bring into published once opened', () => {
   const branch = { id: 'b1', name: 'climb-mergeable', archivedAt: null };
   const proposed = { id: 'b2', name: 'already-proposed', archivedAt: null };
   const client = seeded([
@@ -197,11 +198,13 @@ test('a branch with no proposal shows what it would bring into published', () =>
   ]);
   render(
     <QueryClientProvider client={client}>
-      <ProposalList brandId={brandId} assetId={assetId} ready />
+      <ProposalList brandId={brandId} assetId={assetId} ready versions={[]} />
     </QueryClientProvider>,
   );
   expect(screen.getByText('Not proposed yet')).toBeTruthy();
-  expect(screen.getByText('climb-mergeable')).toBeTruthy();
+  const row = screen.getByText('climb-mergeable').closest('li') as HTMLElement;
+  expect(screen.queryByText('Bajada')).toBeNull();
+  fireEvent.click(within(row).getByRole('button', { name: 'Details' }));
   expect(screen.getByText('Bajada').closest('li')?.textContent).toBe(
     'Bajada › Source Text: orig → S2 mergeable',
   );
@@ -221,4 +224,42 @@ test('a revert refused on a protected ref names the code and offers to propose i
   expect(screen.getByRole('alert').textContent).toContain('Propose your change');
   fireEvent.click(screen.getByRole('button', { name: 'Propose it' }));
   expect(proposed).toBe(1);
+});
+
+/** A graph newest first, as forge-store answers it: `[id, parent, merge?]`, ids sorting by time. */
+const graphOf = (rows: Array<[string, string | null, string?]>) =>
+  rows.map(([id, parent, merge]) => ({ id, parent, merge: merge ?? null, by: 'a', at, refs: [] }));
+
+test('where two heads last met is read from the graph when the graph can tell', () => {
+  // v1 ← v2 ← v3 (published); v2 ← v4 (a branch); v5 merges the branch into published.
+  const graph = graphOf([
+    ['v5', 'v3', 'v4'],
+    ['v4', 'v2'],
+    ['v3', 'v2'],
+    ['v2', 'v1'],
+    ['v1', null],
+  ]);
+  expect(mergeBaseIn(graph, 'v3', 'v4')).toBe('v2');
+  expect(mergeBaseIn(graph, 'v3', 'v3')).toBe('v3');
+  expect(mergeBaseIn(graph, 'v5', 'v4')).toBe('v4');
+  expect(mergeBaseIn(graph, 'v3', 'v1')).toBe('v1');
+});
+
+test('the graph defers to the merge base read when it cannot tell', () => {
+  // A head outside the graph, a walk that leaves its window, and two meeting points that tie.
+  const window = graphOf([
+    ['v3', 'v1'],
+    ['v2', 'v0'],
+    ['v1', 'v0'],
+  ]);
+  expect(mergeBaseIn(window, 'v3', 'v9')).toBeUndefined();
+  expect(mergeBaseIn(window, 'v3', 'v2')).toBeUndefined();
+  const crossed = graphOf([
+    ['v6', 'v3', 'v4'],
+    ['v5', 'v4', 'v3'],
+    ['v4', 'v1'],
+    ['v3', 'v1'],
+    ['v1', null],
+  ]);
+  expect(mergeBaseIn(crossed, 'v6', 'v5')).toBeUndefined();
 });

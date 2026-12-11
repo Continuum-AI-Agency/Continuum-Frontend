@@ -20,6 +20,12 @@ mock.module('@/lib/supabase/client', () => ({
 }));
 const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
 
+/** Every History section starts closed (history/fold.tsx); these tests read each one open. */
+const openSections = () => {
+  for (const heading of document.querySelectorAll('section > h3 > button[aria-expanded="false"]'))
+    fireEvent.click(heading);
+};
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
@@ -71,6 +77,7 @@ function panel(write: { status: number; body: unknown }) {
       <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
     </QueryClientProvider>,
   );
+  openSections();
   return { sent, section: screen.getByRole('region', { name: 'Branches' }) };
 }
 const versionBoxes = () =>

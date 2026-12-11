@@ -17,6 +17,12 @@ import {
   waitFor,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 
+/** Every History section starts closed (history/fold.tsx); these tests read each one open. */
+const openSections = () => {
+  for (const heading of document.querySelectorAll('section > h3 > button[aria-expanded="false"]'))
+    fireEvent.click(heading);
+};
+
 afterEach(cleanup);
 const brandId = '22222222-2222-4222-8222-222222222222';
 const assetId = '33333333-3333-4333-8333-333333333333';
@@ -41,6 +47,7 @@ async function compare(visual: ForgeVisual | null) {
       <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
     </QueryClientProvider>,
   );
+  openSections();
   expect(screen.queryByRole('region', { name: 'Visual compare' })).toBeNull();
   fireEvent.click(screen.getByRole('checkbox', { name: v2 }));
   fireEvent.click(screen.getByRole('checkbox', { name: v1 }));

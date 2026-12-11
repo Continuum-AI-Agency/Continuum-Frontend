@@ -80,8 +80,7 @@ export function CommentList({
   };
 
   return (
-    <section aria-label={translateUi('comments_355f79f2')} className="flex flex-col gap-1">
-      <h3 className="font-medium text-sm">{translateUi('comments_355f79f2')}</h3>
+    <div className="flex flex-col gap-1">
       {listed.length ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {listed.map((c) => (
@@ -170,6 +169,6 @@ export function CommentList({
           }}
         />
       ) : null}
-    </section>
+    </div>
   );
 }
