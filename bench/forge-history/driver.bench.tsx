@@ -109,12 +109,15 @@ const indexed = (dir: string): Map<string, Pick<Fixture, 'ops' | 'names'>> => {
       }
     ).roles ?? [];
   return new Map(
-    roles.flatMap((r) => (r.file ? [[join(dir, r.file), { ops: r.ops, names: r.names }] as const] : [])),
+    roles.flatMap((r) =>
+      r.file ? [[join(dir, r.file), { ops: r.ops, names: r.names }] as const] : [],
+    ),
   );
 };
 const meta = indexed(FIXTURES);
 /** An operation's cases: the roles ROLES names for it, and any role whose index entry lists it. */
-const covers = (op: string, f: Fixture) => Boolean(ROLES[op]?.includes(f.role) || f.ops?.includes(op));
+const covers = (op: string, f: Fixture) =>
+  Boolean(ROLES[op]?.includes(f.role) || f.ops?.includes(op));
 const fixtures = fixtureFiles(FIXTURES)
   .map((file) => ({ ...(JSON.parse(readFileSync(file, 'utf8')) as Fixture), ...meta.get(file) }))
   .filter((f) => SPLIT === 'all' || f.split === SPLIT);
@@ -337,12 +340,11 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       });
       return true;
     };
+    // The conflict picker (history/merge-revert.tsx) gives each side's radio its choice as its value.
     const takeTheirs = async () => {
       const theirs = [
-        ...(region(bound.region)?.querySelectorAll('input[type="radio"]') ?? []),
-      ].filter((radio) =>
-        radio.parentElement?.textContent?.includes(label('use_the_proposal_s_d4ba14fc')),
-      );
+        ...(region(bound.region)?.querySelectorAll('input[type="radio"][value="theirs"]') ?? []),
+      ];
       if (!theirs.length) return;
       await act(async () => {
         for (const radio of theirs) fireEvent.click(radio);
@@ -446,12 +448,42 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       }
     }
     if (bound.drive.kind === 'merge-proposals') {
-      const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
-      for (let i = 0; i < rows; i++) {
-        const row = region(bound.region)?.querySelectorAll('ul > li')[i] ?? null;
-        await press(button(label('merge_8851aaa7'), row));
+      // record.mjs merges the clean proposal, then the conflicting one, then the one from a fork; each
+      // merge moves published, so the order decides which preview conflicts. Any other row comes after.
+      const order = [fixture.names?.clean, fixture.names?.conflict, fixture.names?.cross];
+      const merge = label('merge_8851aaa7');
+      const titleOf = (row: Element) => row.firstElementChild?.textContent ?? '';
+      const titles = [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])]
+        .filter((row) => button(merge, row))
+        .map(titleOf);
+      const rank = (title: string) => {
+        const at = order.indexOf(title);
+        return at < 0 ? order.length : at;
+      };
+      for (const title of [...titles].sort((a, b) => rank(a) - rank(b))) {
+        const row = [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])].find(
+          (r) => titleOf(r) === title && button(merge, r),
+        );
+        await press(row ? button(merge, row) : null);
         await takeTheirs();
       }
+    }
+    if (bound.drive.kind === 'merge-branches') {
+      const rowNamed = (name: string | undefined) =>
+        [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])].find(
+          (r) => r.firstElementChild?.textContent === name,
+        ) ?? null;
+      const update = button(
+        label('update_from_published_d3d9cdbb'),
+        rowNamed(fixture.names?.conflicting ?? 'climb-conflicting'),
+      );
+      if (await press(update)) await takeTheirs();
+      await press(
+        button(
+          label('merge_into_published_eb595a46'),
+          rowNamed(fixture.names?.mergeable ?? 'climb-mergeable'),
+        ),
+      );
     }
   } catch (caught) {
     error = `driver: ${(caught as Error).message}`;

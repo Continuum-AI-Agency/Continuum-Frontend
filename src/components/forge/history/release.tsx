@@ -2,9 +2,8 @@
 
 // Family "core", L09 (tag and release): the template's releases at each render target, a release of
 // a version to a target, and a rollback to an earlier release. Releases go through the Backend's own
-// release routes, which hold the plan check. Also the refusal line release, comments and protection
-// share.
-import { useMutation, useQuery } from '@tanstack/react-query';
+// release routes, which hold the plan check. A refusal says what refusals.tsx says.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -13,106 +12,14 @@ import {
   fetchTemplateReleases,
   moveTemplateRelease,
   type TemplateReleaseRow,
+  type TemplateReleases,
   type TemplateReleaseTarget,
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
-import {
-  type ForgeGraphVersion,
-  type HistoryScope,
-  refusalCode,
-  short,
-  useHistoryKeys,
-} from './shared';
-
-/** A forge message key: what a refusal means, and the label of the control past it. */
-type ForgeKey = Parameters<ReturnType<typeof useUiTranslations<'forge'>>>[0];
-/** The way past a refusal: read the state again, change what was typed, or go through a proposal. */
-export type RefusalWay = 'refresh' | 'retype' | 'propose';
-export type RefusalMeaning = { key: ForgeKey; way: RefusalWay };
-
-/**
- * A refused History write: its code as a word of its own, what it means, and the one control that
- * gets past it. `meanings` maps each code the write may meet; an unknown code still names itself,
- * says the server's message, and offers Refresh.
- */
-export function HistoryRefusal({
-  error,
-  meanings,
-  retypeLabel,
-  onRefresh,
-  onRetype,
-  onPropose,
-}: {
-  error: Error;
-  meanings: Record<string, RefusalMeaning>;
-  /** The forge message key of the retype control's label (Pick another name, Edit the comment). */
-  retypeLabel?: ForgeKey;
-  onRefresh: () => void;
-  onRetype?: () => void;
-  onPropose?: () => void;
-}) {
-  const translateUi = useUiTranslations('forge');
-  const code = refusalCode(error);
-  const known = code ? meanings[code] : undefined;
-  const way: { label: ForgeKey; act: () => void } =
-    known?.way === 'retype' && onRetype && retypeLabel
-      ? { label: retypeLabel, act: onRetype }
-      : known?.way === 'propose' && onPropose
-        ? { label: 'propose_instead_02384657', act: onPropose }
-        : { label: 'refresh_0e916101', act: onRefresh };
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
-      {code ? (
-        <>
-          {' '}
-          <code className="text-xs">{code}</code>{' '}
-        </>
-      ) : null}
-      <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
-      <Button size="sm" variant="outline" onClick={way.act}>
-        {translateUi(way.label)}
-      </Button>
-    </div>
-  );
-}
+import { Refusal, useRefreshThen } from './refusals';
+import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
 
 const PUBLISHED = 'published';
-const plan: RefusalMeaning = {
-  key: 'your_brand_s_plan_doesn_t_include_r_f8ac89f4',
-  way: 'refresh',
-};
-const moved: RefusalMeaning = {
-  key: 'someone_released_to_this_target_mea_446deed9',
-  way: 'refresh',
-};
-const gone: RefusalMeaning = {
-  key: 'that_version_or_branch_is_gone_refr_5f275a01',
-  way: 'refresh',
-};
-const unverified: RefusalMeaning = {
-  key: 'this_version_s_files_aren_t_verifie_8bc1ad37',
-  way: 'retype',
-};
-const target: RefusalMeaning = {
-  key: 'that_target_can_t_take_this_release_8f95222a',
-  way: 'refresh',
-};
-// The Backend's release routes: the plan check (assertTemplateForgeAccess) and the registry's refusals.
-const RELEASE_REFUSALS: Record<string, RefusalMeaning> = {
-  template_forge_tier_required: plan,
-  FORBIDDEN: plan,
-  template_release_head_conflict: moved,
-  template_release_idempotency_conflict: moved,
-  template_release_source_unverified: unverified,
-  template_release_materialization_unverified: unverified,
-  template_release_target_required: target,
-  template_publication_target_invalid: target,
-  template_release_missing: gone,
-  template_revision_source_missing: gone,
-  template_variant_missing: gone,
-  template_variant_archived: gone,
-};
 
 /** A target's identity: its binding and template key. */
 const targetKey = (t: Pick<TemplateReleaseTarget, 'bindingId' | 'templateKey'>) =>
@@ -129,6 +36,8 @@ export function ReleaseList({
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
   const translateUi = useUiTranslations('forge');
   const { key, refresh } = useHistoryKeys({ brandId, assetId });
+  const queryClient = useQueryClient();
+  const refreshThen = useRefreshThen({ brandId, assetId });
   const releases = useQuery({
     queryKey: key('releases'),
     queryFn: () => fetchTemplateReleases(brandId, assetId),
@@ -150,6 +59,11 @@ export function ReleaseList({
   const where = targets.find((t) => targetKey(t) === pickedTarget) ?? targets[0] ?? null;
   const headOf = (t: TemplateReleaseTarget | null) =>
     (t && heads.find((h) => targetKey(h) === targetKey(t))?.releaseId) ?? null;
+  // A release expects the target's head as last read: after a refresh, the cache's, not this render's.
+  const freshHeadOf = (t: TemplateReleaseTarget) =>
+    queryClient
+      .getQueryData<TemplateReleases>(key('releases'))
+      ?.heads.find((h) => targetKey(h) === targetKey(t))?.releaseId ?? null;
   const [to, setTo] = useState(PUBLISHED);
   const versionPick = useRef<HTMLSelectElement>(null);
   const publishedHead = versions.find((v) => v.refs.includes(PUBLISHED)) ?? null;
@@ -163,7 +77,7 @@ export function ReleaseList({
         // A target known only by its key goes by the key alone.
         ...(at.bindingId ? { bindingId: at.bindingId } : {}),
         templateKey: at.templateKey,
-        expectedReleaseId: headOf(at),
+        expectedReleaseId: freshHeadOf(at),
         idempotencyKey: crypto.randomUUID(),
       };
       return moveTemplateRelease(
@@ -260,9 +174,9 @@ export function ReleaseList({
         </form>
       ) : null}
       {refused ? (
-        <HistoryRefusal
+        <Refusal
+          scope={{ brandId, assetId }}
           error={refused}
-          meanings={RELEASE_REFUSALS}
           retypeLabel="pick_another_version_bae66b9c"
           onRefresh={() => {
             move.reset();
@@ -272,6 +186,16 @@ export function ReleaseList({
             move.reset();
             versionPick.current?.focus();
           }}
+          onRetry={move.error ? () => move.mutate(move.variables ?? null) : undefined}
+          onUpdate={
+            move.error
+              ? refreshThen(() => {
+                  const rollback = move.variables ?? null;
+                  move.reset();
+                  move.mutate(rollback);
+                })
+              : undefined
+          }
         />
       ) : null}
     </section>

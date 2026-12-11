@@ -10,7 +10,8 @@ import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSourc
 import { FORGE_STALE_MS } from '../queryKeys';
 import { useForgeBranches } from './branches';
 import { ChangeList, changesOf, useBranchChanges } from './changes';
-import { ConflictPicker, MergeRefusal, valueOf } from './merge-revert';
+import { ConflictPicker, valueOf } from './merge-revert';
+import { Refusal } from './refusals';
 import {
   type ForgeChange,
   type ForgeConflict,
@@ -96,7 +97,8 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
           resolutions,
         });
       }
-      const from = typeof p.from === 'string' ? p.from : p.from.ref;
+      // A proposal from another template (a fork) is previewed as forge-store names its head.
+      const from = typeof p.from === 'string' ? p.from : `proposal.${p.id}`;
       setAttempt({ proposal: p, changes: [] });
       const preview = await writeForgeHistory<MergePreview>(
         brandId,
@@ -123,6 +125,16 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
     },
     onSettled: refresh,
   });
+  // A proposal whose source closed can no longer merge: closing it clears the list.
+  const close = useMutation({
+    mutationFn: (p: ForgeProposal) =>
+      writeForgeHistory(brandId, assetId, 'PUT', `proposals/${p.id}`, { state: 'closed' }),
+    onSuccess: () => merge.reset(),
+    onSettled: refresh,
+  });
+  const again = () => {
+    if (attempt) merge.mutate({ p: attempt.proposal });
+  };
 
   return (
     <section aria-label={translateUi('proposals_834cfc1e')} className="flex flex-col gap-1">
@@ -171,13 +183,28 @@ export function ProposalList({ brandId, assetId, ready }: HistoryScope & { ready
         />
       ) : null}
       {merge.error ? (
-        <MergeRefusal
+        <Refusal
+          scope={{ brandId, assetId }}
           error={merge.error}
           onRefresh={() => {
             merge.reset();
             refresh();
           }}
-          onPreview={() => attempt && merge.mutate({ p: attempt.proposal })}
+          onPreview={again}
+          onUpdate={again}
+          onRetry={() => merge.variables && merge.mutate(merge.variables)}
+          onClose={attempt ? () => close.mutate(attempt.proposal) : undefined}
+        />
+      ) : null}
+      {close.error ? (
+        <Refusal
+          scope={{ brandId, assetId }}
+          error={close.error}
+          onRefresh={() => {
+            close.reset();
+            refresh();
+          }}
+          onRetry={() => close.variables && close.mutate(close.variables)}
         />
       ) : null}
       {attempt && (merge.error || (merge.isSuccess && merge.data)) ? (

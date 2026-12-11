@@ -155,7 +155,7 @@ test('a protected published is proposed to the owner instead', async () => {
   });
   const region = await panel();
   fireEvent.click(await within(region).findByRole('button', { name: 'Take the update now' }));
-  fireEvent.click(await within(region).findByRole('button', { name: 'Propose it' }));
+  fireEvent.click(await within(region).findByRole('button', { name: 'Propose instead' }));
   await within(region).findByText(/the brand's owner can approve it/);
   expect(writes[1]).toMatchObject({
     action: 'proposals',
@@ -198,7 +198,7 @@ test('any template forks under the title typed; a refused fork says why', async 
   fireEvent.click(within(region).getByRole('button', { name: 'Fork this template' }));
   const alert = await within(region).findByRole('alert');
   expect(alert.textContent).toContain('FORBIDDEN');
-  expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  expect(within(alert).getByRole('button', { name: 'Ask the owner' })).toBeTruthy();
   fireEvent.click(within(region).getByRole('button', { name: 'Fork this template' }));
   await within(region).findByText('Forked as Summer cut.');
   expect(writes.map((w) => [w.action, w.body?.title])).toEqual([

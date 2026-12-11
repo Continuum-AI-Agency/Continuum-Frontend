@@ -9,7 +9,7 @@ import {
 import { forgeQueryKeys } from '../queryKeys';
 import { ChangeList, changesOf } from './changes';
 import { CoreHistory } from './core';
-import { ConflictPicker, MergeRefusal } from './merge-revert';
+import { ConflictPicker } from './merge-revert';
 import { ProposalList } from './proposals';
 
 afterEach(cleanup);
@@ -82,53 +82,6 @@ test('a conflict names its layer and property and shows the readable sides', () 
   expect(screen.getByText('Source Text')).toBeTruthy();
   expect(screen.getByText(/Founder/)).toBeTruthy();
   expect(screen.getByText('S4 other')).toBeTruthy();
-});
-
-const refused = (message: string, code: string | null) =>
-  Object.assign(new Error(message), { code, status: 409 });
-
-test('a guard refusal shows its code, what it means, and Refresh', () => {
-  let refreshed = 0;
-  render(
-    <MergeRefusal
-      error={refused(
-        "published is protected: published's head needs an approval",
-        'APPROVAL_REQUIRED',
-      )}
-      onRefresh={() => refreshed++}
-      onPreview={() => {}}
-    />,
-  );
-  expect(screen.getByRole('alert').textContent).toContain('APPROVAL_REQUIRED');
-  expect(screen.getByRole('alert').textContent).toContain('approving review');
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect(refreshed).toBe(1);
-});
-
-test('a merge that moved since its preview offers Preview again', () => {
-  let previewed = 0;
-  render(
-    <MergeRefusal
-      error={refused('stale', 'MERGE_PREVIEW_STALE')}
-      onRefresh={() => {}}
-      onPreview={() => previewed++}
-    />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Preview again' }));
-  expect(previewed).toBe(1);
-});
-
-test('an unknown refusal still names its code and offers Refresh', () => {
-  render(
-    <MergeRefusal
-      error={refused('something else', 'SOMETHING_NEW')}
-      onRefresh={() => {}}
-      onPreview={() => {}}
-    />,
-  );
-  expect(screen.getByRole('alert').textContent).toContain('SOMETHING_NEW');
-  expect(screen.getByRole('alert').textContent).toContain('something else');
-  expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
 });
 
 const brandId = '22222222-2222-4222-8222-222222222222';
@@ -206,19 +159,4 @@ test('a branch with no proposal shows what it would bring into published', () =>
     'Bajada › Source Text: orig → S2 mergeable',
   );
   expect(screen.queryByText('already-proposed')).toBeNull();
-});
-
-test('a revert refused on a protected ref names the code and offers to propose it', () => {
-  let proposed = 0;
-  render(
-    <MergeRefusal
-      error={refused('published is protected: it moves by an approved proposal', 'PROTECTED_REF')}
-      onRefresh={() => {}}
-      onPropose={() => proposed++}
-    />,
-  );
-  expect(screen.getByRole('alert').textContent).toContain(' PROTECTED_REF ');
-  expect(screen.getByRole('alert').textContent).toContain('Propose your change');
-  fireEvent.click(screen.getByRole('button', { name: 'Propose it' }));
-  expect(proposed).toBe(1);
 });

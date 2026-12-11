@@ -60,7 +60,13 @@ export type Region = { section: string } | { banner: true };
 export type Drive =
   | { kind: 'open' }
   | { kind: 'compare' }
+  /** Press Merge on each open proposal in the order record.mjs merges them (clean, conflict, cross). */
   | { kind: 'merge-proposals' }
+  /**
+   * record.mjs's L10 on a branch: Update from published on the conflicting branch (take the incoming
+   * side of each part), then Merge into published on the mergeable one (protected: Propose instead).
+   */
+  | { kind: 'merge-branches' }
   | { kind: 'banner'; press: Array<'take' | 'decline'> }
   /** Type a name and press Create branch (record.mjs makes `climb-new-branch` from published). */
   | { kind: 'branch-create'; name: string }
@@ -170,10 +176,11 @@ export const BOUND: Record<string, BoundOp> = {
     missing: [],
   },
   L10: {
-    control: 'History tab › Proposals › Merge (preview, conflict picker)',
-    region: PROPOSALS,
-    drive: { kind: 'merge-proposals' },
-    missing: ['POST merges'],
+    control:
+      'History tab › Branches › Update from published (conflict picker); Merge into published',
+    region: BRANCHES,
+    drive: { kind: 'merge-branches' },
+    missing: [],
   },
   L14: {
     control: 'History tab › Fork and upstream › Fork this template',

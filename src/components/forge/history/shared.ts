@@ -67,7 +67,7 @@ export const shown = (value: unknown) =>
 
 // The Backend's 404s for this API: the brand is not on forge-store, or the asset has no forge
 // template. Asking again cannot change either answer.
-const SETTLED_NO = new Set([
+export const SETTLED_NO = new Set([
   'template_forge_versioning_off',
   'template_revision_source_missing',
   'template_forge_route_not_found',
@@ -98,28 +98,6 @@ export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
     });
   return { key, refresh };
 }
-
-/** How a refused merge gets past its refusal: read the state again, or preview the merge again. */
-export type RefusalWay = 'refresh' | 'preview';
-// forge-store's merge refusals: what each means and the way past it. Guards (403/409) wait on
-// someone else, so the way is to refresh once they act; a moved or unresolved merge is previewed
-// again so the picker shows the parts as they are now.
-export const MERGE_REFUSALS = {
-  APPROVAL_REQUIRED: { key: 'this_proposal_needs_an_approving_re_2e1bdec0', way: 'refresh' },
-  PROTECTED_REF: { key: 'this_branch_is_protected_so_it_can_363c4769', way: 'refresh' },
-  template_protected_ref: { key: 'this_branch_is_protected_so_it_can_363c4769', way: 'refresh' },
-  TRACKING_REF: { key: 'this_branch_follows_another_templat_531658b5', way: 'refresh' },
-  RELEASE_REQUIRED: { key: 'this_branch_is_a_release_so_it_only_8072ae12', way: 'refresh' },
-  FORBIDDEN: { key: 'only_the_brand_s_editors_can_merge_41ea06ae', way: 'refresh' },
-  REF_CONFLICT: { key: 'this_proposal_or_the_branch_it_merg_bfc19869', way: 'preview' },
-  REF_MOVED: { key: 'this_proposal_or_the_branch_it_merg_bfc19869', way: 'preview' },
-  PROPOSAL_MOVED: { key: 'this_proposal_or_the_branch_it_merg_bfc19869', way: 'preview' },
-  MERGE_PREVIEW_STALE: { key: 'this_proposal_or_the_branch_it_merg_bfc19869', way: 'preview' },
-  NOT_FAST_FORWARD: { key: 'this_proposal_or_the_branch_it_merg_bfc19869', way: 'preview' },
-  MERGE_UNRESOLVED: { key: 'both_sides_changed_the_same_part_pr_6d9b7d15', way: 'preview' },
-  MERGE_CONFLICTS: { key: 'both_sides_changed_the_same_part_pr_6d9b7d15', way: 'preview' },
-} as const satisfies Record<string, { key: string; way: RefusalWay }>;
-export type MergeRefusalCode = keyof typeof MERGE_REFUSALS;
 
 /** A refusal's code: the error's `code` when the client kept it, else a message that is one. */
 export const refusalCode = (error: Error) =>

@@ -46,23 +46,25 @@ const versions = [
 ];
 const branch = { id: branchId, name: 'summer', archivedAt: null };
 
-/** The panel with its reads answered as listed, and every write answered by `write`. */
-function panel(write: { status: number; body: unknown }) {
+type Answer = { status: number; body: unknown };
+/** The panel with its reads answered as listed, and every write answered by `write` (or per action). */
+function panel(write: Answer | ((action: string) => Answer)) {
   const reads: Record<string, unknown> = {
     graph: { versions },
     branches: { branches: [{ branch, draft: id(4), published: null }] },
     proposals: { proposals: [] },
     upstream: { state: 'none' },
   };
-  const sent: Array<{ method: string; body: unknown }> = [];
+  const sent: Array<{ method: string; action: string; body: unknown }> = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
+    const action = new URL(url, 'http://localhost').pathname.split('/vcs/')[1] ?? '';
     if (method === 'GET') {
-      const action = new URL(url, 'http://localhost').pathname.split('/vcs/')[1] ?? '';
       return new Response(JSON.stringify(reads[action] ?? {}), { status: 200 });
     }
-    sent.push({ method, body: JSON.parse(String(init?.body ?? '{}')) });
-    return new Response(JSON.stringify(write.body), { status: write.status });
+    sent.push({ method, action, body: JSON.parse(String(init?.body ?? '{}')) });
+    const answer = typeof write === 'function' ? write(action) : write;
+    return new Response(JSON.stringify(answer.body), { status: answer.status });
   }) as typeof fetch;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   for (const [action, data] of Object.entries(reads)) client.setQueryData(key(action), data);
@@ -137,4 +139,73 @@ test('a refusal the panel has no meaning for shows its message and Refresh', asy
   const alert = await waitFor(() => within(section).getByRole('alert'));
   expect(alert.textContent).toContain('branch x is locked');
   expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+});
+
+test('a branch takes published in through the picker, and a protected published offers a proposal', async () => {
+  const conflict = {
+    target: 'comp:c_1/layer:17/prop:Source Text',
+    layer: 'Titular',
+    property: 'Source Text',
+    ours: 'branch words',
+    theirs: 'published words',
+  };
+  const previews = [
+    { status: 200, body: { previewToken: 'tok-1', conflicts: [conflict] } },
+    { status: 200, body: { previewToken: 'tok-2', conflicts: [] } },
+  ];
+  const merges = [
+    { status: 200, body: { state: 'merged', versionId: id(5) } },
+    {
+      status: 409,
+      body: {
+        error: 'PROTECTED_REF',
+        detail: 'published is protected: it moves by an approved proposal',
+      },
+    },
+  ];
+  const { sent, section } = panel((action) =>
+    action === 'merges/preview'
+      ? (previews.shift() as Answer)
+      : action === 'merges'
+        ? (merges.shift() as Answer)
+        : { status: 200, body: { id: 'p' } },
+  );
+  const row = within(section).getByText('summer').closest('li') as HTMLElement;
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  const theirs = await waitFor(() =>
+    within(section).getByRole('radio', { name: /Use the incoming one/ }),
+  );
+  fireEvent.click(theirs);
+  fireEvent.click(within(section).getByRole('button', { name: 'Merge with these choices' }));
+  await within(section).findByText('Merged Published into summer.');
+  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published' }));
+  const alert = await waitFor(() => within(section).getByRole('alert'));
+  expect(alert.textContent).toContain(' PROTECTED_REF ');
+  expect(alert.textContent).toContain("This branch is protected, so it can't change directly.");
+  fireEvent.click(within(alert).getByRole('button', { name: 'Propose instead' }));
+  await within(section).findByText(/the brand's owner can approve it/);
+  expect(sent.map((s) => [s.action, s.body])).toEqual([
+    ['merges/preview', { brandId, into: `draft.${branchId}`, from: 'published' }],
+    [
+      'merges',
+      {
+        brandId,
+        into: `draft.${branchId}`,
+        from: 'published',
+        previewToken: 'tok-1',
+        resolutions: [{ target: conflict.target, choice: 'theirs' }],
+      },
+    ],
+    ['merges/preview', { brandId, into: 'published', from: `draft.${branchId}` }],
+    ['merges', { brandId, into: 'published', from: `draft.${branchId}`, previewToken: 'tok-2' }],
+    [
+      'proposals',
+      {
+        brandId,
+        from: `draft.${branchId}`,
+        into: 'published',
+        title: 'Merge summer into Published',
+      },
+    ],
+  ]);
 });

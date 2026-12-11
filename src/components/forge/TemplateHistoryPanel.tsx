@@ -12,8 +12,9 @@ import { UpstreamInbox } from './history/inbox';
 import { HistoryOps } from './history/ops';
 import { ProposalList } from './history/proposals';
 import { ProtectionPanel } from './history/protection';
+import { REFUSALS, Refusal } from './history/refusals';
 import { ReleaseList } from './history/release';
-import { forgeHistoryGraph } from './history/shared';
+import { forgeHistoryGraph, refusalCode, SETTLED_NO } from './history/shared';
 import { VisualCompare } from './history/visual';
 
 export { ConflictPicker } from './history/merge-revert';
@@ -40,6 +41,18 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
   const versions = graph.data?.versions;
   const viewed = view && versions ? reachable(versions, view.head) : null;
 
+  // A refusal the graph read can get past (busy, access) says so; anything else means no history here.
+  const graphCode = graph.error ? refusalCode(graph.error) : null;
+  if (graph.error && graphCode && graphCode in REFUSALS && !SETTLED_NO.has(graphCode)) {
+    return (
+      <Refusal
+        scope={{ brandId, assetId }}
+        error={graph.error}
+        onRefresh={() => graph.refetch()}
+        onRetry={() => graph.refetch()}
+      />
+    );
+  }
   if (graph.error) {
     return (
       <p className="text-muted-foreground text-sm">

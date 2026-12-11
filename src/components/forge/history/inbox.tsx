@@ -51,7 +51,13 @@ export function UpstreamInbox({ brandId, assetId, ready }: HistoryScope & { read
       <PullOutcome
         scope={scope}
         puller={puller}
-        others={[{ error: answer.error, reset: answer.reset }]}
+        others={[
+          {
+            error: answer.error,
+            reset: answer.reset,
+            retry: () => answer.variables && answer.mutate(answer.variables),
+          },
+        ]}
       />
     </div>
   );

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
-import { HistoryRefusal, type RefusalMeaning } from './release';
+import { Refusal, type RefusalMeaning } from './refusals';
 import { type HistoryScope, useHistoryKeys } from './shared';
 
 /**
@@ -21,15 +21,14 @@ type ForgeProtection = { protect: string[]; defaulted?: boolean; canChange?: boo
 const PUBLISHED = 'published';
 /** What an owner can protect: published and everything under it, besides what is protected now. */
 const OFFERED = [PUBLISHED, `${PUBLISHED}.*`];
-// A non-owner waits on the owner, so the way is Refresh; a protected published also offers a proposal.
+// Only the brand's owner changes protection: anyone else asks them, or proposes the change instead.
 const owner: RefusalMeaning = {
   key: 'only_the_brand_s_owner_can_change_w_e488275e',
-  way: 'refresh',
+  way: 'ask-owner',
 };
-const PROTECTION_REFUSALS: Record<string, RefusalMeaning> = {
+const PROTECTION_MEANINGS: Record<string, RefusalMeaning> = {
   FORBIDDEN: owner,
   template_forbidden: owner,
-  INVALID_REF: { key: 'protection_names_branches_not_relea_0fbbe268', way: 'refresh' },
 };
 
 export function ProtectionPanel({
@@ -112,9 +111,11 @@ export function ProtectionPanel({
         </Button>
       )}
       {save.error ? (
-        <HistoryRefusal
+        <Refusal
+          scope={{ brandId, assetId }}
           error={save.error}
-          meanings={PROTECTION_REFUSALS}
+          meanings={PROTECTION_MEANINGS}
+          onRetry={() => save.mutate()}
           onRefresh={() => {
             save.reset();
             setEdited(null);

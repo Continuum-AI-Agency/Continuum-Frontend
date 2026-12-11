@@ -2,7 +2,7 @@
 
 // The History operations that move work between refs or find it again (L12 cherry-pick, L25 stash,
 // L26 reflog and undo, L27 search), one section each, all through the Backend's /vcs routes.
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -23,12 +23,13 @@ import { FORGE_STALE_MS } from '../queryKeys';
 import { type ForgeBranchRow, reachable, useForgeBranches } from './branches';
 import { ChangeList, changesOf, diffChanges, type ForgeDiff } from './changes';
 import { ConflictPicker } from './merge-revert';
-import { HistoryRefusal, type RefusalMeaning } from './release';
+import { Refusal, useRefreshThen } from './refusals';
 import {
   type ForgeChange,
   type ForgeConflict,
   type ForgeGraphVersion,
   type ForgeResolution,
+  forgeHistoryGraph,
   type HistoryScope,
   short,
   shown,
@@ -51,50 +52,9 @@ type ReplayPreview = {
 /** A pick or a stash applied: `current` when the ref already had it and nothing moved. */
 type Replayed = { state: 'applied' | 'current'; versionId: string | null };
 
-// What each refusal means and the way past it. A protected ref takes the change through a proposal;
-// a ref that moved, or a part left unresolved, is read again and previewed again.
-const protectedRef: RefusalMeaning = {
-  key: 'this_branch_is_protected_so_it_can_363c4769',
-  way: 'propose',
-};
-const moved: RefusalMeaning = {
-  key: 'someone_changed_this_branch_meanwhi_a80ae4df',
-  way: 'refresh',
-};
-const gone: RefusalMeaning = {
-  key: 'that_version_or_branch_is_gone_refr_5f275a01',
-  way: 'refresh',
-};
-const REFUSALS: Record<string, RefusalMeaning> = {
-  PROTECTED_REF: protectedRef,
-  template_protected_ref: protectedRef,
-  REF_CONFLICT: moved,
-  REF_MOVED: moved,
-  template_revision_head_conflict: moved,
-  VERSION_NOT_FOUND: gone,
-  REF_NOT_FOUND: gone,
-  MERGE_UNRESOLVED: { key: 'both_sides_changed_the_same_part_pr_6d9b7d15', way: 'refresh' },
-  RELEASE_REQUIRED: { key: 'this_branch_is_a_release_so_it_only_8072ae12', way: 'refresh' },
-  TRACKING_REF: { key: 'this_branch_follows_another_templat_531658b5', way: 'refresh' },
-  FORBIDDEN: { key: 'only_the_brand_s_editors_can_change_7b2944cf', way: 'refresh' },
-};
-const PICK_REFUSALS: Record<string, RefusalMeaning> = {
-  ...REFUSALS,
-  PICK_ROOT: { key: 'the_first_version_has_no_change_to_290ff36a', way: 'refresh' },
-  PICK_MERGE: { key: 'a_merge_cannot_be_copied_copy_one_o_313d8da0', way: 'refresh' },
-};
 // Put aside needs the newest change's recorded edits; a version written without them has none.
 const NO_RECORDED_EDITS = 'NO_RECORDED_EDITS';
 const HISTORY_PAGE = '1000';
-const STASH_REFUSALS: Record<string, RefusalMeaning> = {
-  ...REFUSALS,
-  STASH_NOT_FOUND: { key: 'that_work_is_no_longer_put_aside_re_02f52e1e', way: 'refresh' },
-  [NO_RECORDED_EDITS]: { key: 'this_branch_s_newest_change_has_no_9f038dec', way: 'refresh' },
-};
-const UNDO_REFUSALS: Record<string, RefusalMeaning> = {
-  ...REFUSALS,
-  REFLOG_ENTRY_NOT_FOUND: { key: 'that_move_is_too_old_to_undo_from_h_d0638ee1', way: 'refresh' },
-};
 const MATCH_FIELDS = {
   message: 'message_2f77668a',
   author: 'author_d95082a2',
@@ -135,6 +95,23 @@ async function proposeOnBranch(
     into: change.into,
     title: change.title,
   });
+}
+
+/**
+ * A ref's head as the cache holds it now: what a write retried after a refresh expects, read when it
+ * runs rather than from the render that was refused.
+ */
+function useFreshHead({ brandId, assetId }: HistoryScope) {
+  const queryClient = useQueryClient();
+  const { key } = useHistoryKeys({ brandId, assetId });
+  return (ref: string) =>
+    queryClient
+      .getQueryData<{ branches: ForgeBranchRow[] }>(key('branches'))
+      ?.branches.find((r) => draftRef(r) === ref)?.draft ??
+    queryClient
+      .getQueryData<{ versions: ForgeGraphVersion[] }>(forgeHistoryGraph(brandId, assetId).queryKey)
+      ?.versions.find((v) => v.refs.includes(ref))?.id ??
+    null;
 }
 
 /** The History panel's operation sections; the branch list they name refs by is the panel's one read. */
@@ -268,6 +245,14 @@ function CherryPick({
     reset();
     refresh();
   };
+  const freshHead = useFreshHead(scope);
+  const refreshThen = useRefreshThen(scope);
+  // Someone moved the ref: read it again, then preview the same change onto it as it is now.
+  const previewAgain = (target: { commit: string; onto: string } | undefined) =>
+    refreshThen(() => {
+      reset();
+      if (target) preview.mutate({ ...target, base: freshHead(target.onto) });
+    });
   const conflicts = previewed?.conflicts ?? [];
   const done = pick.data ?? null;
   return (
@@ -324,7 +309,13 @@ function CherryPick({
         </Button>
       </div>
       {preview.error ? (
-        <HistoryRefusal error={preview.error} meanings={PICK_REFUSALS} onRefresh={retry} />
+        <Refusal
+          scope={scope}
+          error={preview.error}
+          onRefresh={retry}
+          onUpdate={previewAgain(asked)}
+          onRetry={() => asked && preview.mutate(asked)}
+        />
       ) : null}
       {propose.isSuccess ? (
         <p className="text-muted-foreground text-sm">
@@ -365,15 +356,23 @@ function CherryPick({
         </>
       ) : null}
       {pick.error && !propose.isSuccess ? (
-        <HistoryRefusal
+        <Refusal
+          scope={scope}
           error={pick.error}
-          meanings={PICK_REFUSALS}
           onRefresh={retry}
           onPropose={refused?.base ? () => propose.isPending || propose.mutate(refused) : undefined}
+          onUpdate={previewAgain(refused)}
+          onPreview={previewAgain(refused)}
+          onRetry={() => refused && pick.mutate(refused)}
         />
       ) : null}
       {propose.error ? (
-        <HistoryRefusal error={propose.error} meanings={PICK_REFUSALS} onRefresh={retry} />
+        <Refusal
+          scope={scope}
+          error={propose.error}
+          onRefresh={retry}
+          onRetry={() => propose.variables && propose.mutate(propose.variables)}
+        />
       ) : null}
     </section>
   );
@@ -519,13 +518,14 @@ function Stashes({
         </div>
       ) : null}
       {putAside.error ? (
-        <HistoryRefusal
+        <Refusal
+          scope={scope}
           error={putAside.error}
-          meanings={STASH_REFUSALS}
           onRefresh={() => {
             putAside.reset();
             refresh();
           }}
+          onRetry={() => putAside.mutate()}
         />
       ) : null}
       {list.length ? (
@@ -581,6 +581,18 @@ function StashRow({
     refresh();
   };
   const error = drop.error ?? apply.error ?? preview.error;
+  const refreshThen = useRefreshThen(scope);
+  // The branch moved, or a part both changed is unresolved: preview the stash against it as it is now.
+  const previewAgain = refreshThen(() => {
+    apply.reset();
+    preview.mutate();
+  });
+  const sendAgain = () =>
+    drop.error
+      ? drop.mutate()
+      : apply.error
+        ? apply.mutate(apply.variables ?? [])
+        : preview.mutate();
   const conflicts = preview.data?.conflicts ?? [];
   return (
     <li data-history-row="" className="flex flex-col gap-1 px-3 py-2 text-sm">
@@ -635,7 +647,16 @@ function StashRow({
           )}
         </>
       ) : null}
-      {error ? <HistoryRefusal error={error} meanings={STASH_REFUSALS} onRefresh={retry} /> : null}
+      {error ? (
+        <Refusal
+          scope={scope}
+          error={error}
+          onRefresh={retry}
+          onUpdate={drop.error ? undefined : previewAgain}
+          onPreview={drop.error ? undefined : previewAgain}
+          onRetry={sendAgain}
+        />
+      ) : null}
     </li>
   );
 }
@@ -772,15 +793,21 @@ function ReflogRow({
         </p>
       ) : null}
       {undo.error && !propose.isSuccess ? (
-        <HistoryRefusal
+        <Refusal
+          scope={scope}
           error={undo.error}
-          meanings={UNDO_REFUSALS}
           onRefresh={retry}
           onPropose={head ? () => propose.isPending || propose.mutate() : undefined}
+          onRetry={() => undo.mutate()}
         />
       ) : null}
       {propose.error ? (
-        <HistoryRefusal error={propose.error} meanings={UNDO_REFUSALS} onRefresh={retry} />
+        <Refusal
+          scope={scope}
+          error={propose.error}
+          onRefresh={retry}
+          onRetry={() => propose.mutate()}
+        />
       ) : null}
       {propose.isSuccess ? (
         <p className="text-muted-foreground text-xs">
@@ -832,7 +859,12 @@ function SearchHistory({
         </Button>
       </form>
       {hits.error ? (
-        <HistoryRefusal error={hits.error} meanings={{}} onRefresh={() => hits.refetch()} />
+        <Refusal
+          scope={scope}
+          error={hits.error}
+          onRefresh={() => hits.refetch()}
+          onRetry={() => hits.refetch()}
+        />
       ) : null}
       {results.length ? (
         <ul className="flex flex-col divide-y rounded-md border">

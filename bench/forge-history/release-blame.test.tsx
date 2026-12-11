@@ -243,7 +243,7 @@ test('an earlier release rolls the target back through releases/rollback', async
   });
 });
 
-test('the plan check refuses with its code, why, and Refresh', async () => {
+test('the plan check refuses with its code, why, and Ask the owner', async () => {
   const { region } = panel({
     status: 403,
     body: { error: 'template_forge_tier_required', detail: 'template ingestion requires tier 3' },
@@ -255,7 +255,7 @@ test('the plan check refuses with its code, why, and Refresh', async () => {
   const alert = await waitFor(() => within(releases).getByRole('alert'));
   expect(alert.textContent).toContain('template_forge_tier_required');
   expect(alert.textContent).toContain("Your brand's plan doesn't include releases.");
-  expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  expect(within(alert).getByRole('button', { name: 'Ask the owner' })).toBeTruthy();
 });
 
 test('a version not verified for release offers to pick another', async () => {
@@ -349,7 +349,16 @@ test('the owner turns protection off; a non-owner refused sees FORBIDDEN, why, a
   expect(alert.textContent).toContain(
     "Only the brand's owner can change which versions are protected.",
   );
-  expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  // Asking the owner leaves the reason and the code on published's head, where the owner reads it.
+  fireEvent.click(within(alert).getByRole('button', { name: 'Ask the owner' }));
+  await waitFor(() => expect(sent.length).toBe(2));
+  const asked = sent[1] as {
+    method: string;
+    action: string;
+    body: { version?: string; body?: string };
+  };
+  expect([asked.method, asked.action, asked.body.version]).toEqual(['POST', 'comments', id(3)]);
+  expect(asked.body.body).toContain('(FORBIDDEN)');
 });
 
 test('a Backend that says the user is not the owner leaves the boxes shut and says why', async () => {
