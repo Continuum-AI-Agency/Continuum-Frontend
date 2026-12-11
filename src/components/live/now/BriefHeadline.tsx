@@ -21,7 +21,7 @@ export const LIVE_BRIEF_TYPE = 'home-brief';
 const MAX_KEY_FIGURES = 3;
 const MARKER = /\[(\d{1,2})\](?!\()/;
 /** A signed number, a percent or an amount inside the title line: drawn in violet. */
-const FIGURE_IN_TEXT = /([+−-]?\d[\d.,]*\s?%?)/g;
+const FIGURE_IN_TEXT = /((?<![\p{L}\p{N}])[+−-]?\d(?:[\d.,]*\d)?%?(?![\p{L}\p{N}]))/gu;
 
 /** The brief's data when the module is a ready brief; null otherwise. */
 export function briefDataOf(module: LiveModule): NarrativeData | null {
@@ -46,6 +46,13 @@ export function keyFiguresOf(data: NarrativeData): LiveFigure[] {
     .filter((figure): figure is LiveFigure => Boolean(figure));
 }
 
+const withoutMarkers = (text: string) => text.replace(/\[\d{1,2}\]/g, '').trim();
+
+/** The sentences under the title, minus one that only repeats it. */
+export function detailOf(data: NarrativeData, title: string): string[] {
+  return data.paragraphs.filter((paragraph) => withoutMarkers(paragraph) !== title);
+}
+
 function TitleLine({ text }: { text: string }): ReactNode {
   return text.split(FIGURE_IN_TEXT).map((part, index) =>
     index % 2 === 1 ? (
@@ -63,6 +70,7 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
   const keys = keyFiguresOf(data);
   const cited = citesFigures(data.paragraphs, data.figures?.length ?? 0);
   const title = data.headline ?? data.paragraphs[0] ?? '';
+  const plainTitle = cited ? withoutMarkers(title) : title;
   return (
     <div
       className="flex min-w-0 flex-col gap-4 px-3.5 pt-1 pb-4"
@@ -73,7 +81,7 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
         className="max-w-4xl text-balance font-semibold text-[22px] text-foreground leading-tight tracking-tight @3xl:text-[28px]"
         data-testid="live-brief-title"
       >
-        <TitleLine text={cited ? title.replace(/\[\d{1,2}\]/g, '') : title} />
+        <TitleLine text={plainTitle} />
       </p>
       {keys.length > 0 ? (
         <ul
@@ -109,7 +117,7 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
         </ul>
       ) : null}
       <div className="flex min-w-0 max-w-4xl flex-col gap-1 text-muted-foreground text-sm leading-relaxed">
-        {data.paragraphs.map((paragraph, index) => (
+        {detailOf(data, plainTitle).map((paragraph, index) => (
           <p key={`${index}:${paragraph.slice(0, 24)}`}>{renderInline(paragraph, cited)}</p>
         ))}
       </div>

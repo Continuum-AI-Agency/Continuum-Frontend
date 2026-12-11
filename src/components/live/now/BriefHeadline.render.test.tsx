@@ -59,6 +59,21 @@ describe('briefDataOf', () => {
 });
 
 describe('BriefHeadline', () => {
+  it('marks standalone figures only, and drops a sentence that repeats the title', () => {
+    const one: NarrativeData = {
+      paragraphs: ['Over the last 14 days, “WhatsApp // DIC26” got 1,336[1] conversations.'],
+      figures: [{ label: 'Conversations, 14d', value: 1336, unit: 'count' }],
+    };
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
+        <BriefHeadline data={one} />
+      </NextIntlClientProvider>,
+    );
+    const marked = [...view.getByTestId('live-brief-title').querySelectorAll('.text-primary')];
+    expect(marked.map((node) => node.textContent)).toEqual(['14', '1,336']);
+    expect(view.container.textContent?.match(/Over the last/g)).toHaveLength(1);
+  });
+
   it('draws the title line, the key figures with the change, and the sentences', () => {
     const view = render(
       <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
