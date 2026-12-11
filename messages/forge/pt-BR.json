@@ -2576,5 +2576,19 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "Esta proposta tem conflitos. Escolha um lado para cada parte e depois mescle.",
   "keep_current_1c215e3e": "Manter a atual",
   "use_the_proposal_s_d4ba14fc": "Usar a da proposta",
-  "merge_with_these_choices_3db76e03": "Mesclar com estas escolhas"
+  "merge_with_these_choices_3db76e03": "Mesclar com estas escolhas",
+  "branches_2eee037c": "Branches",
+  "view_dcc839a4": "Ver",
+  "showing_versions_on_value0_49b06201": "Mostrando versões em {value0}.",
+  "showing_versions_on_every_branch_457ceb2e": "Mostrando versões de todos os branches.",
+  "value0_ahead_value1_behind_publishe_ad73a1bf": "{value0} à frente, {value1} atrás do publicado",
+  "new_branch_name_514cee61": "Nome do novo branch",
+  "create_branch_f102a103": "Criar branch",
+  "pick_another_name_708fafe1": "Escolha outro nome",
+  "a_branch_with_that_name_already_exi_e193a2a7": "Já existe um branch com esse nome. Escolha outro nome.",
+  "a_branch_name_is_1_to_120_character_594265e9": "O nome de um branch tem de 1 a 120 caracteres. Escolha outro nome.",
+  "this_branch_is_protected_so_it_can_363c4769": "Este branch é protegido e não pode mudar diretamente. Proponha sua mudança a partir de outro branch.",
+  "someone_changed_this_branch_meanwhi_a80ae4df": "Alguém mudou este branch nesse meio-tempo. Atualize para ver e tente de novo.",
+  "that_version_or_branch_is_gone_refr_5f275a01": "Essa versão ou branch não existe mais. Atualize para ver o que há agora.",
+  "only_the_brand_s_editors_can_change_7b2944cf": "Só os editores da marca podem mudar branches. Peça a um editor para fazer essa mudança."
 }

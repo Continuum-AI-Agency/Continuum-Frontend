@@ -61,7 +61,13 @@ export type Drive =
   | { kind: 'open' }
   | { kind: 'compare' }
   | { kind: 'merge-proposals' }
-  | { kind: 'banner'; press: Array<'take' | 'decline'> };
+  | { kind: 'banner'; press: Array<'take' | 'decline'> }
+  /** Type a name and press Create branch (record.mjs makes `climb-new-branch` from published). */
+  | { kind: 'branch-create'; name: string }
+  /** Press Archive on the named branch's row (record.mjs archives `climb-mergeable`), else the first. */
+  | { kind: 'branch-archive'; name: string }
+  /** Press View on the first row (published), then on every branch after it. */
+  | { kind: 'branch-switch' };
 
 export type BoundOp = {
   control: string;
@@ -75,6 +81,7 @@ const VERSIONS = { section: 'versions_f89ea270' };
 const COMPARE = { section: 'compare_e888155d' };
 const VISUAL = { section: 'visual_compare_eedeea61' };
 const PROPOSALS = { section: 'proposals_834cfc1e' };
+const BRANCHES = { section: 'branches_2eee037c' };
 
 /** Operations with a control in the History panel today; every other one is unbound. */
 export const BOUND: Record<string, BoundOp> = {
@@ -97,10 +104,23 @@ export const BOUND: Record<string, BoundOp> = {
     missing: [],
   },
   L06: {
-    control: 'History tab › Versions (ref badges)',
-    region: VERSIONS,
-    drive: { kind: 'open' },
-    missing: ['POST branches'],
+    control: 'History tab › Branches › Create branch',
+    region: BRANCHES,
+    drive: { kind: 'branch-create', name: 'climb-new-branch' },
+    missing: [],
+  },
+  L07: {
+    control: 'History tab › Branches › Archive',
+    region: BRANCHES,
+    drive: { kind: 'branch-archive', name: 'climb-mergeable' },
+    missing: [],
+  },
+  L08: {
+    control: 'History tab › Branches › View',
+    region: BRANCHES,
+    drive: { kind: 'branch-switch' },
+    // The Backend's /vcs passthrough (PASS) has no refs/*, so the switch reads the graph it has.
+    missing: ['GET refs/:ref'],
   },
   L10: {
     control: 'History tab › Proposals › Merge (preview, conflict picker)',

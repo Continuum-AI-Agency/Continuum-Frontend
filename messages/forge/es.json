@@ -2576,5 +2576,19 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "Esta propuesta tiene conflictos. Elige un lado para cada parte y luego fusiona.",
   "keep_current_1c215e3e": "Mantener la actual",
   "use_the_proposal_s_d4ba14fc": "Usar la de la propuesta",
-  "merge_with_these_choices_3db76e03": "Fusionar con estas elecciones"
+  "merge_with_these_choices_3db76e03": "Fusionar con estas elecciones",
+  "branches_2eee037c": "Ramas",
+  "view_dcc839a4": "Ver",
+  "showing_versions_on_value0_49b06201": "Mostrando versiones en {value0}.",
+  "showing_versions_on_every_branch_457ceb2e": "Mostrando versiones de todas las ramas.",
+  "value0_ahead_value1_behind_publishe_ad73a1bf": "{value0} por delante, {value1} por detrás de publicado",
+  "new_branch_name_514cee61": "Nombre de la nueva rama",
+  "create_branch_f102a103": "Crear rama",
+  "pick_another_name_708fafe1": "Elige otro nombre",
+  "a_branch_with_that_name_already_exi_e193a2a7": "Ya existe una rama con ese nombre. Elige otro nombre.",
+  "a_branch_name_is_1_to_120_character_594265e9": "El nombre de una rama tiene de 1 a 120 caracteres. Elige otro nombre.",
+  "this_branch_is_protected_so_it_can_363c4769": "Esta rama está protegida y no puede cambiar directamente. Propón tu cambio desde otra rama.",
+  "someone_changed_this_branch_meanwhi_a80ae4df": "Alguien cambió esta rama mientras tanto. Actualiza para verla y vuelve a intentarlo.",
+  "that_version_or_branch_is_gone_refr_5f275a01": "Esa versión o rama ya no existe. Actualiza para ver lo que hay ahora.",
+  "only_the_brand_s_editors_can_change_7b2944cf": "Solo los editores de la marca pueden cambiar ramas. Pide a un editor que haga este cambio."
 }

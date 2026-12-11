@@ -69,7 +69,10 @@ type Step = {
 const fixtureFiles = (dir: string): string[] => {
   const index = join(dir, 'index.json');
   const listed = existsSync(index)
-    ? ((JSON.parse(readFileSync(index, 'utf8')) as { roles?: Array<{ file?: string }> }).roles ?? [])
+    ? (
+        (JSON.parse(readFileSync(index, 'utf8')) as { roles?: Array<{ file?: string }> }).roles ??
+        []
+      )
         .map((r) => r.file)
         .filter((file): file is string => Boolean(file))
     : [];
@@ -265,6 +268,34 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       for (const which of bound.drive.press) {
         const name = label(which === 'take' ? 'take_the_update_aeb54cb1' : 'not_now_a0e63d7c');
         await press(button(name, region(bound.region)));
+      }
+    }
+    if (bound.drive.kind === 'branch-create') {
+      const within = region(bound.region);
+      const input = within?.querySelector(
+        `input[aria-label="${label('new_branch_name_514cee61')}"]`,
+      );
+      if (input) {
+        await act(async () => {
+          fireEvent.change(input, { target: { value: (bound.drive as { name: string }).name } });
+        });
+        await press(button(label('create_branch_f102a103'), region(bound.region)));
+      }
+    }
+    if (bound.drive.kind === 'branch-archive') {
+      const { name } = bound.drive;
+      const rows = [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])];
+      const archive = (row: Element) => button(label('archive_66f4804e'), row);
+      const row =
+        rows.find((r) => r.firstElementChild?.textContent === name && archive(r)) ??
+        rows.find((r) => archive(r));
+      await press(row ? archive(row) : null);
+    }
+    if (bound.drive.kind === 'branch-switch') {
+      const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
+      for (let i = 0; i < rows; i++) {
+        const row = region(bound.region)?.querySelectorAll('ul > li')[i] ?? null;
+        await press(button(label('view_dcc839a4'), row));
       }
     }
     if (bound.drive.kind === 'merge-proposals') {

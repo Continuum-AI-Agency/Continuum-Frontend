@@ -2576,5 +2576,19 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "This proposal conflicts. Pick a side for each part, then merge.",
   "keep_current_1c215e3e": "Keep current",
   "use_the_proposal_s_d4ba14fc": "Use the proposal's",
-  "merge_with_these_choices_3db76e03": "Merge with these choices"
+  "merge_with_these_choices_3db76e03": "Merge with these choices",
+  "branches_2eee037c": "Branches",
+  "view_dcc839a4": "View",
+  "showing_versions_on_value0_49b06201": "Showing versions on {value0}.",
+  "showing_versions_on_every_branch_457ceb2e": "Showing versions on every branch.",
+  "value0_ahead_value1_behind_publishe_ad73a1bf": "{value0} ahead, {value1} behind published",
+  "new_branch_name_514cee61": "New branch name",
+  "create_branch_f102a103": "Create branch",
+  "pick_another_name_708fafe1": "Pick another name",
+  "a_branch_with_that_name_already_exi_e193a2a7": "A branch with that name already exists. Pick another name.",
+  "a_branch_name_is_1_to_120_character_594265e9": "A branch name is 1 to 120 characters. Pick another name.",
+  "this_branch_is_protected_so_it_can_363c4769": "This branch is protected, so it can't change directly. Propose your change from another branch instead.",
+  "someone_changed_this_branch_meanwhi_a80ae4df": "Someone changed this branch meanwhile. Refresh to see it, then try again.",
+  "that_version_or_branch_is_gone_refr_5f275a01": "That version or branch is gone. Refresh to see what's there now.",
+  "only_the_brand_s_editors_can_change_7b2944cf": "Only the brand's editors can change branches. Ask an editor to make this change."
 }

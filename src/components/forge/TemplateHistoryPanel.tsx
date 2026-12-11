@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { useState } from 'react';
+import { BranchList, type HistoryView, reachable } from './history/branches';
 import { CoreHistory } from './history/core';
 import { UpstreamInbox } from './history/inbox';
 import { ProposalList } from './history/proposals';
@@ -19,11 +21,15 @@ export {
 
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
- * upstream inbox, the versions and their compare (with its stills), and proposals.
+ * upstream inbox, the branches (whose pick the versions follow), the versions and their compare
+ * (with its stills), and proposals.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
+  const [view, setView] = useState<HistoryView | null>(null);
+  const versions = graph.data?.versions;
+  const viewed = view && versions ? reachable(versions, view.head) : null;
 
   if (graph.error) {
     return (
@@ -35,7 +41,19 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
   return (
     <div className="flex flex-col gap-4">
       <UpstreamInbox brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
-      <CoreHistory brandId={brandId} assetId={assetId} versions={graph.data?.versions} />
+      <BranchList
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        versions={versions ?? []}
+        view={view}
+        onView={setView}
+      />
+      <CoreHistory
+        brandId={brandId}
+        assetId={assetId}
+        versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
+      />
       <VisualCompare brandId={brandId} assetId={assetId} />
       <ProposalList brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
     </div>
