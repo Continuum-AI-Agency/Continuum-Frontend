@@ -5,6 +5,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BranchList, type HistoryView, reachable } from './history/branches';
 import { CoreHistory } from './history/core';
+import { useForgeEvents } from './history/events';
 import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
 import { ProposalList } from './history/proposals';
@@ -23,11 +24,13 @@ export {
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
  * upstream inbox, fork and upstream (fetch, pull, policy), the branches (whose pick the versions
- * follow), the versions and their compare (with its stills), and proposals.
+ * follow), the versions and their compare (with its stills), and proposals. While it is open, they
+ * refresh from forge-store's events (history/events.ts).
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
+  useForgeEvents({ brandId, assetId }, graph.isSuccess);
   const [view, setView] = useState<HistoryView | null>(null);
   const versions = graph.data?.versions;
   const viewed = view && versions ? reachable(versions, view.head) : null;

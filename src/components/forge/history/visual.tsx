@@ -36,13 +36,13 @@ type VisualDiff = {
   visual?: ForgeVisual | null;
 };
 
-const POLL_MS = 3000;
-// About a minute of asking; after that the designer asks again by hand.
-const POLL_FOR_MS = 60_000;
+// About a minute of waiting; after that the compare says so and offers to ask again by hand.
+const WAIT_FOR_MS = 60_000;
 
 /**
  * forge-store answers `visual: null` until both versions have a still, and starts producing a
- * missing one on that read, so a null with both trees named means "being made": ask again.
+ * missing one on that read, so a null with both trees named means "being made": the events loop
+ * (history/events.ts) asks again on each answer it gets.
  */
 export const stillPending = (diff: VisualDiff | undefined) =>
   Boolean(diff && !diff.visual && diff.from?.tree && diff.to?.tree);
@@ -76,19 +76,15 @@ export function VisualCompare(scope: HistoryScope) {
 function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: string; to: string }) {
   const translateUi = useUiTranslations('forge');
   const { key } = useHistoryKeys({ brandId, assetId });
-  // Polling runs a minute from here; "Check again" moves it so a slow still gets another minute.
-  const [pollSince, setPollSince] = useState(() => Date.now());
+  // The wait runs a minute from here; "Check again" moves it so a slow still gets another minute.
+  const [waitSince, setWaitSince] = useState(() => Date.now());
   const diff = useQuery({
     queryKey: key('diff', from, to),
     queryFn: () => readForgeHistory<VisualDiff>(brandId, assetId, 'diff', { from, to }),
     staleTime: Number.POSITIVE_INFINITY,
-    refetchInterval: (query) =>
-      stillPending(query.state.data) && query.state.dataUpdatedAt - pollSince < POLL_FOR_MS
-        ? POLL_MS
-        : false,
   });
   const pending = stillPending(diff.data);
-  const polling = diff.dataUpdatedAt - pollSince < POLL_FOR_MS;
+  const waiting = diff.dataUpdatedAt - waitSince < WAIT_FOR_MS;
   const visual = diff.data?.visual;
   if (!pending && !visual) return null;
   const checkAgain = (
@@ -97,7 +93,7 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
       variant="outline"
       className="self-start"
       onClick={() => {
-        setPollSince(Date.now());
+        setWaitSince(Date.now());
         void diff.refetch();
       }}
     >
@@ -111,11 +107,11 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
       {pending || !visual ? (
         <>
           <p aria-live="polite" className="text-muted-foreground text-sm">
-            {polling
+            {waiting
               ? translateUi('rendering_stills_of_both_versions_t_9bff3cc6')
               : translateUi('the_stills_are_taking_longer_than_u_d75b6830')}
           </p>
-          {polling ? null : checkAgain}
+          {waiting ? null : checkAgain}
         </>
       ) : visual.error ? (
         <>
