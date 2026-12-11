@@ -6,7 +6,6 @@ import { CoreHistory } from './history/core';
 import { UpstreamInbox } from './history/inbox';
 import { ProposalList } from './history/proposals';
 import { forgeHistoryGraph } from './history/shared';
-import { VisualCompare } from './history/visual';
 
 export { ConflictPicker } from './history/merge-revert';
 export {
@@ -19,7 +18,7 @@ export {
 
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
- * upstream inbox, the versions and their compare (with its stills), and proposals.
+ * upstream inbox, the versions and their compare, and proposals.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
@@ -36,7 +35,6 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
     <div className="flex flex-col gap-4">
       <UpstreamInbox brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
       <CoreHistory brandId={brandId} assetId={assetId} versions={graph.data?.versions} />
-      <VisualCompare brandId={brandId} assetId={assetId} />
       <ProposalList brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
     </div>
   );
