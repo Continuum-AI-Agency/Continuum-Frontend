@@ -205,6 +205,37 @@ export async function writeForgeHistory<T>(
   return unwrap<{ data?: T } & T>(response, 'Template history').then((answer) => (answer.data ?? answer) as T);
 }
 
+/** One forge-store event: a ref of a template moved (`kind` says why: publish, merge, fetch, …). */
+export type ForgeEvent = {
+  template?: string;
+  ref?: string;
+  kind?: string;
+  seq?: string;
+};
+export type ForgeEventsPage = { events: ForgeEvent[]; next: string };
+
+/**
+ * forge-store's events on the brand's templates (Backend `/forge/events`). Without `since` it answers
+ * at once with the newest cursor; with it, it holds up to `wait` seconds until an event arrives.
+ */
+export async function readForgeEvents(
+  brandId: string,
+  { since, wait, signal }: { since: string | null; wait: number; signal?: AbortSignal },
+): Promise<ForgeEventsPage> {
+  const params = new URLSearchParams({ brandId });
+  if (since) params.set('since', since);
+  if (wait) params.set('wait', String(wait));
+  const response = await authorizedFetch(`/api/ai-studio/forge/events?${params.toString()}`, {
+    signal,
+  });
+  const page = await unwrap<Partial<ForgeEventsPage>>(response, 'Template events');
+  // A page without a cursor would have the loop ask again at once, forever: treat it as a failure.
+  if (typeof page.next !== 'string' || !Array.isArray(page.events)) {
+    throw new Error('template_events_malformed');
+  }
+  return { events: page.events, next: page.next };
+}
+
 /** The brand's templates a page at a time, newest first, until the list runs out. */
 export async function* streamTemplateSources(
   brandId: string,
