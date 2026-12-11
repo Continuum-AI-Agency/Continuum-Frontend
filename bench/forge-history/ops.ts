@@ -1,38 +1,38 @@
 // The web surface's operations L01-L27 for the git-library climb: which History control each one
-// has today, and how the driver works it. Scenario and family tables are copied from
+// has today, and how the driver works it. Role and family tables are copied from
 // template-forge bench/git-library/grade.mjs (CASES, FAMILIES); that file is the source.
 
 export type OpId = `L${string}`;
 
-/** grade.mjs CASES: the scenario each operation runs on. */
-export const SCENARIO: Record<string, string> = {
-  L01: 'S1',
-  L02: 'S1',
-  L03: 'S1',
-  L04: 'S1',
-  L05: 'S1',
-  L08: 'S1',
-  L09: 'S1',
-  L11: 'S1',
-  L26: 'S1',
-  L27: 'S1',
-  L06: 'S2',
-  L07: 'S2',
-  L10: 'S2',
-  L12: 'S2',
-  L13: 'S2',
-  L25: 'S2',
-  L14: 'S3',
-  L15: 'S3',
-  L16: 'S3',
-  L17: 'S3',
-  L18: 'S3',
-  L19: 'S3',
-  L20: 'S3',
-  L21: 'S4',
-  L22: 'S4',
-  L24: 'S4',
-  L23: 'S5',
+/** grade.mjs CASES: the scenario roles each operation is graded on, one case per role template. */
+export const ROLES: Record<string, string[]> = {
+  L01: ['linear'],
+  L02: ['linear'],
+  L03: ['linear'],
+  L04: ['linear'],
+  L05: ['linear'],
+  L08: ['linear'],
+  L09: ['linear'],
+  L11: ['linear'],
+  L26: ['linear'],
+  L27: ['linear'],
+  L06: ['branches'],
+  L07: ['branches'],
+  L10: ['branches'],
+  L12: ['branches'],
+  L13: ['branches'],
+  L25: ['branches'],
+  L14: ['parent'],
+  L15: ['fork-clean'],
+  L16: ['fork-clean'],
+  L17: ['fork-clean', 'fork-worked'],
+  L18: ['fork-worked', 'offline'],
+  L19: ['fork-worked'],
+  L20: ['fork-clean', 'fork-worked'],
+  L21: ['proposals'],
+  L22: ['proposals', 'branches'],
+  L24: ['proposals', 'branches'],
+  L23: ['culprit'],
 };
 
 /** grade.mjs FAMILIES. */

@@ -201,6 +201,30 @@ test('a release goes through the Backend release route to a target, from its hea
   });
 });
 
+test('a target the registry knows only by its key releases by the key, with no binding', async () => {
+  const { sent, region } = panel(
+    { status: 200, body: { release: {}, pointerEventId: id(8) } },
+    {
+      'releases?includeTargets=true': {
+        items: [],
+        heads: [{ bindingId: null, templateKey: 'climb.v1', releaseId: null }],
+        targets: [],
+      },
+    },
+  );
+  const releases = await region('Releases');
+  fireEvent.click(
+    await waitFor(() => within(releases).getByRole('button', { name: 'Release this version' })),
+  );
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(releaseBody(sent)).toEqual({
+    brandId,
+    templateKey: 'climb.v1',
+    expectedReleaseId: null,
+    revisionId: id(3),
+  });
+});
+
 test('an earlier release rolls the target back through releases/rollback', async () => {
   const { sent, region } = panel({ status: 200, body: { release: {}, pointerEventId: id(8) } });
   const releases = await region('Releases');

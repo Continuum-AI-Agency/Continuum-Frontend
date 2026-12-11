@@ -160,7 +160,8 @@ export function ReleaseList({
       if (!at) throw new Error('template_release_target_required');
       const common = {
         brandId,
-        bindingId: at.bindingId,
+        // A target known only by its key goes by the key alone.
+        ...(at.bindingId ? { bindingId: at.bindingId } : {}),
         templateKey: at.templateKey,
         expectedReleaseId: headOf(at),
         idempotencyKey: crypto.randomUUID(),
@@ -186,7 +187,9 @@ export function ReleaseList({
             <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
               <code className="text-xs">{short(r.revisionId)}</code>
               <span className="flex-1 text-muted-foreground text-xs">
-                {r.templateKey} · {new Date(r.createdAt).toLocaleString()}
+                {r.createdAt
+                  ? `${r.templateKey} · ${new Date(r.createdAt).toLocaleString()}`
+                  : r.templateKey}
               </span>
               {headOf(r) === r.id ? (
                 <Badge variant="outline">{translateUi('current_e0d1b682')}</Badge>

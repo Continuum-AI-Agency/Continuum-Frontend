@@ -205,9 +205,12 @@ export async function writeForgeHistory<T>(
   return unwrap<{ data?: T } & T>(response, 'Template history').then((answer) => (answer.data ?? answer) as T);
 }
 
-/** Where a release lands: one render workspace (binding) and the template key it renders by. */
+/**
+ * Where a release lands: one render workspace (binding) and the template key it renders by. A
+ * target the registry knows only by its key has no binding.
+ */
 export type TemplateReleaseTarget = {
-  bindingId: string;
+  bindingId: string | null;
   templateKey: string;
   family?: string;
   workspace?: string;
@@ -215,15 +218,15 @@ export type TemplateReleaseTarget = {
 export type TemplateReleaseRow = {
   id: string;
   revisionId: string;
-  bindingId: string;
+  bindingId: string | null;
   templateKey: string;
-  createdAt: string;
+  createdAt: string | null;
   createdBy: string;
 };
 /** `GET …/releases?includeTargets=true`: the releases newest first, each target's head, the targets. */
 export type TemplateReleases = {
   items: TemplateReleaseRow[];
-  heads: Array<{ bindingId: string; templateKey: string; releaseId: string | null }>;
+  heads: Array<{ bindingId: string | null; templateKey: string; releaseId: string | null }>;
   targets?: TemplateReleaseTarget[];
 };
 /**
@@ -233,8 +236,10 @@ export type TemplateReleases = {
  * carry yet). `expectedReleaseId` is the target's head as read, so a release made meanwhile is
  * refused instead of overwritten; the key makes a retried press land once.
  */
-type TemplateReleaseMove = Pick<TemplateReleaseTarget, 'bindingId' | 'templateKey'> & {
+type TemplateReleaseMove = {
   brandId: string;
+  bindingId?: string;
+  templateKey: string;
   expectedReleaseId: string | null;
   idempotencyKey: string;
 };

@@ -76,9 +76,10 @@ for (const file of run.written) {
     (s) => s.answer?.code === 'fixture-missing',
   ).length;
   row.writes += c.writes?.length ?? 0;
-  // The one-graph gate: every write must go to a /vcs/* URL.
+  // The one-graph gate (rubric v1.3, backend.mjs ROUTES): a write goes to /vcs/*, or to the
+  // Backend's release routes, which move forge-store's release head.
   row['off-graph'] += (c.writes ?? []).filter(
-    (w) => !/\/api\/ai-studio\/templates\/[^/]+\/vcs\//.test(w.url),
+    (w) => !/\/api\/ai-studio\/templates\/[^/]+\/(vcs\/|releases(\/rollback)?$)/.test(w.url),
   ).length;
   row.errors += c.error ? 1 : 0;
 }

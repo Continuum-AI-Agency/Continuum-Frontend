@@ -31,7 +31,7 @@ import {
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { englishMessages } from '@/i18n/__tests__/render';
 import { retryUnlessTimeout } from '@/lib/react-query/retry';
-import { BOUND, type BoundOp, familyOf, OPS, type Region, SCENARIO } from './ops';
+import { BOUND, type BoundOp, familyOf, OPS, type Region, ROLES } from './ops';
 
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
@@ -133,16 +133,24 @@ function fixtureFetch(fixture: Fixture) {
       const method = (init?.method ?? 'GET').toUpperCase();
       const write = method !== 'GET';
       if (write) writes.push({ method, url: url.pathname });
+      // backend.mjs routeKey: a /vcs/* action is its own key; another Backend route of the template
+      // (GET /releases, POST /releases) is keyed '/' + the route and sent by its full path.
       const vcs = url.pathname.match(/\/vcs\/(.+)$/);
-      const action = vcs ? decodeURIComponent(vcs[1] as string) : null;
+      const route = url.pathname.match(/^\/api\/ai-studio\/templates\/[^/]+(\/.+)$/);
+      const action = vcs
+        ? decodeURIComponent(vcs[1] as string)
+        : route
+          ? decodeURIComponent(url.pathname)
+          : null;
+      const routeKey = vcs ? action : route ? decodeURIComponent(route[1] as string) : null;
       const query = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'brandId'));
       const sent =
         typeof init?.body === 'string'
           ? (JSON.parse(init.body) as Record<string, unknown>)
           : undefined;
       const { brandId: _brand, ...body } = sent ?? {};
-      const fixtureKey = `${method} ${action ?? url.pathname}${Object.keys(query).length ? `?${queryKeyOf(query)}` : ''}`;
-      const answer = action ? answerFor(fixtureKey, write) : undefined;
+      const fixtureKey = `${method} ${routeKey ?? url.pathname}${!write && Object.keys(query).length ? `?${queryKeyOf(query)}` : ''}`;
+      const answer = routeKey ? answerFor(fixtureKey, write) : undefined;
       steps.push({
         phase: state.phase,
         fixtureKey,
@@ -421,7 +429,7 @@ afterEach(cleanup);
 const written: string[] = [];
 mkdirSync(CASES, { recursive: true });
 for (const op of OPS) {
-  const roles = fixtures.filter((f) => f.scenario === SCENARIO[op]);
+  const roles = fixtures.filter((f) => ROLES[op]?.includes(f.role));
   for (const fixture of roles) {
     const id8 = fixture.templateId.slice(0, 8);
     test(`${op} ${familyOf(op)} on ${fixture.scenario} ${fixture.role}.${id8}`, async () => {
@@ -438,7 +446,7 @@ for (const op of OPS) {
 test('run manifest for the validator', () => {
   writeFileSync(
     join(HERE, '.last-run.json'),
-    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => SCENARIO[op] === f.scenario).length, 0), written }, null, 2)}\n`,
+    `${JSON.stringify({ fixtures: FIXTURES, sample, cases: CASES, split: SPLIT, roles: fixtures.map((f) => `${f.role}.${f.templateId.slice(0, 8)}`), expected: fixtures.reduce((n, f) => n + OPS.filter((op) => ROLES[op]?.includes(f.role)).length, 0), written }, null, 2)}\n`,
   );
   expect(fixtures.length).toBeGreaterThan(0);
 });
