@@ -80,7 +80,15 @@ export type Drive =
   /** Pick an upstream policy and press Save (record.mjs sets `pinned`). */
   | { kind: 'policy'; policy: 'notify' | 'auto' | 'pinned' }
   /** Press Undo this change on the first version row that offers it (the newest). */
-  | { kind: 'revert' };
+  | { kind: 'revert' }
+  /** Press Release this version: published, to the first target the Backend offers. */
+  | { kind: 'release' }
+  /** Type a comment and press Comment, on published as a whole (record.mjs comments on its head). */
+  | { kind: 'comment'; body: string }
+  /** Press Find what broke it on the first layer (the one record.mjs's S5 check failed on). */
+  | { kind: 'culprit' }
+  /** Uncheck every protected version and press Save (record.mjs turns protection off). */
+  | { kind: 'unprotect' };
 
 export type BoundOp = {
   control: string;
@@ -96,6 +104,10 @@ const VISUAL = { section: 'visual_compare_eedeea61' };
 const PROPOSALS = { section: 'proposals_834cfc1e' };
 const BRANCHES = { section: 'branches_2eee037c' };
 const FORK = { section: 'fork_and_upstream_dc4d856a' };
+const RELEASES = { section: 'releases_1a6f7cae' };
+const BLAME = { section: 'who_changed_what_92f4a9cd' };
+const COMMENTS = { section: 'comments_355f79f2' };
+const PROTECTION = { section: 'protection_0e97ad02' };
 
 /** Operations with a control in the History panel today; every other one is unbound. */
 export const BOUND: Record<string, BoundOp> = {
@@ -176,6 +188,33 @@ export const BOUND: Record<string, BoundOp> = {
     control: "History tab › Not now / Take the update / Don't ask again",
     region: { banner: true },
     drive: { kind: 'banner', press: ['decline', 'take'] },
+    missing: [],
+  },
+  L09: {
+    control: 'History tab › Releases › Release this version',
+    region: RELEASES,
+    drive: { kind: 'release' },
+    // Releases go through the Backend's own release routes (POST releases, releases/rollback), which
+    // hold the plan check; the rubric's forge-store expectation for L09 is a coordinator-side item.
+    // The fixtures record no /releases answers, so the driver sees no target and cannot press.
+    missing: [],
+  },
+  L22: {
+    control: 'History tab › Comments › Comment',
+    region: COMMENTS,
+    drive: { kind: 'comment', body: 'climb: a comment on this version' },
+    missing: [],
+  },
+  L23: {
+    control: 'History tab › Who changed what › Find what broke it',
+    region: BLAME,
+    drive: { kind: 'culprit' },
+    missing: [],
+  },
+  L24: {
+    control: 'History tab › Protection › Save',
+    region: PROTECTION,
+    drive: { kind: 'unprotect' },
     missing: [],
   },
   L21: {

@@ -351,6 +351,35 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     if (bound.drive.kind === 'revert') {
       await press(button(label('undo_this_change_c1497e90'), region(bound.region)));
     }
+    // A field in the region, found by its aria-label, set to `value`.
+    const type = async (labelKey: string, value: string) => {
+      const field = region(bound.region)?.querySelector(`[aria-label="${label(labelKey)}"]`);
+      if (!field) return false;
+      await act(async () => {
+        fireEvent.change(field, { target: { value } });
+      });
+      return true;
+    };
+    if (bound.drive.kind === 'release') {
+      await press(button(label('release_this_version_858e06dd'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'comment') {
+      if (await type('write_a_comment_134e8c4a', bound.drive.body))
+        await press(button(label('comment_44f5e3fb'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'culprit') {
+      await press(button(label('find_what_broke_it_12b21306'), region(bound.region)));
+    }
+    if (bound.drive.kind === 'unprotect') {
+      const boxes = [
+        ...(region(bound.region)?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+          []),
+      ];
+      await act(async () => {
+        for (const box of boxes.filter((b) => b.checked)) fireEvent.click(box);
+      });
+      await press(button(label('save_1509f561'), region(bound.region)));
+    }
     if (bound.drive.kind === 'merge-proposals') {
       const rows = region(bound.region)?.querySelectorAll('ul > li').length ?? 0;
       for (let i = 0; i < rows; i++) {

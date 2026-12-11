@@ -2,12 +2,16 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { BlameView } from './history/blame';
 import { BranchList, type HistoryView, reachable } from './history/branches';
+import { CommentList } from './history/comments';
 import { CoreHistory } from './history/core';
 import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
 import { ProposalList } from './history/proposals';
+import { ProtectionPanel } from './history/protection';
+import { ReleaseList } from './history/release';
 import { forgeHistoryGraph } from './history/shared';
 import { VisualCompare } from './history/visual';
 
@@ -23,12 +27,14 @@ export {
 /**
  * A template's history as forge-store keeps it, one region per operation family (history/): the
  * upstream inbox, fork and upstream (fetch, pull, policy), the branches (whose pick the versions
- * follow), the versions and their compare (with its stills), and proposals.
+ * follow), the versions and their compare (with its stills), releases, who changed what (and what
+ * broke a check), comments, proposals, and protection.
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
   const [view, setView] = useState<HistoryView | null>(null);
+  const proposals = useRef<HTMLDivElement>(null);
   const versions = graph.data?.versions;
   const viewed = view && versions ? reachable(versions, view.head) : null;
 
@@ -56,8 +62,38 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
         assetId={assetId}
         versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
       />
+      <ReleaseList
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        versions={versions ?? []}
+      />
       <VisualCompare brandId={brandId} assetId={assetId} />
-      <ProposalList brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
+      <BlameView
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        versions={versions ?? []}
+      />
+      <CommentList
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        versions={versions ?? []}
+      />
+      {/* A change to a protected version goes through a proposal: Propose instead lands here. */}
+      <div ref={proposals} tabIndex={-1}>
+        <ProposalList brandId={brandId} assetId={assetId} ready={graph.isSuccess} />
+      </div>
+      <ProtectionPanel
+        brandId={brandId}
+        assetId={assetId}
+        ready={graph.isSuccess}
+        onPropose={() => {
+          proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+          proposals.current?.focus();
+        }}
+      />
     </div>
   );
 }
