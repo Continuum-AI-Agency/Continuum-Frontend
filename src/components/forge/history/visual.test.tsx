@@ -1,0 +1,145 @@
+// The visual compare through the real History panel over a stubbed fetch: the changed parts by name
+// beside the stills, the bounded reads again while a still is pending, and where focus lands.
+import { afterEach, expect, mock, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
+import { type ForgeVisual, STILL_WAITS_MS, stillPending } from './visual';
+
+mock.module('@/lib/supabase/client', () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) },
+  }),
+}));
+const { TemplateHistoryPanel } = await import('@/components/forge/TemplateHistoryPanel');
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  cleanup();
+  globalThis.fetch = realFetch;
+});
+const brandId = '22222222-2222-4222-8222-222222222222';
+const assetId = '33333333-3333-4333-8333-333333333333';
+const [v1, v2] = ['01a26632-0000-7000-8000-000000000001', '01a26632-0000-7000-8000-000000000002'];
+const versions = [
+  { id: v2, parent: v1, merge: null, by: 'ana', at: '2026-12-08T10:00:00Z', refs: ['published'] },
+  { id: v1, parent: null, merge: null, by: 'ana', at: '2026-12-07T10:00:00Z', refs: [] },
+];
+const trees = { from: { id: v1, tree: 'a'.repeat(64) }, to: { id: v2, tree: 'b'.repeat(64) } };
+const change = {
+  comp: 'Main',
+  layer: 'Cargo empresa',
+  property: 'Source Text',
+  before: 'Founder',
+  after: 'S1 one',
+};
+const compared: ForgeVisual = {
+  from: { blob: 'c'.repeat(64), url: 'https://stills.example/from.png' },
+  to: { blob: 'd'.repeat(64), url: 'https://stills.example/to.png' },
+  width: 32,
+  height: 32,
+  changed: 12,
+  ratio: 12 / 1024,
+  boxes: [[5, 6, 4, 3]],
+};
+type State = 'pending' | 'ready' | 'missing';
+/** A compare answer as forge-store gives it: `visual` once both stills are in, each side's state. */
+const answer = (visual: ForgeVisual | null, state: State = visual ? 'ready' : 'pending') => ({
+  ...trees,
+  files: [],
+  changes: [change],
+  visual,
+  stills: { from: { tree: trees.from.tree, state }, to: { tree: trees.to.tree, state } },
+});
+
+/**
+ * The panel over a stub whose n-th read of the picked pair's compare answers `diffs[n]` (the last
+ * one again past the end), with both versions picked. Returns the reads of that compare.
+ */
+async function compare(diffs: unknown[]) {
+  const reads: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input), 'http://localhost');
+    const action = decodeURIComponent(url.pathname.split('/vcs/')[1] ?? '');
+    const pair = url.searchParams.get('from') === v1 && url.searchParams.get('to') === v2;
+    if (action === 'diff' && pair) reads.push(action);
+    const body =
+      action === 'graph'
+        ? { versions }
+        : action === 'diff' && pair
+          ? diffs[Math.min(reads.length, diffs.length) - 1]
+          : action === 'diff'
+            ? { files: [], changes: [] }
+            : {};
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <TemplateHistoryPanel brandId={brandId} assetId={assetId} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Versions' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: v2 }));
+  fireEvent.click(screen.getByRole('checkbox', { name: v1 }));
+  await waitFor(() => expect(reads.length).toBe(1));
+  return reads;
+}
+const visualCompare = () => screen.findByRole('region', { name: 'Visual compare' });
+const wholeWait = STILL_WAITS_MS.reduce((sum, ms) => sum + ms, 0);
+
+test('a pending still is read again until it is in: the parts by name, both stills, the areas outlined', async () => {
+  const reads = await compare([answer(null), answer(null), answer(compared)]);
+  const section = await visualCompare();
+  expect(section.textContent).toContain('Rendering stills of both versions.');
+  expect(section.textContent).toContain('Cargo empresa › Source Text: Founder → S1 one');
+  // The answer takes focus: the visual part, inside the compare.
+  await waitFor(() => expect(document.activeElement).toBe(section));
+  await waitFor(
+    () =>
+      expect(section.textContent).toContain('12 pixels changed (1.17% of the frame) in 1 area.'),
+    { timeout: wholeWait + 1000 },
+  );
+  expect(reads.length).toBe(3);
+  const images = [...section.querySelectorAll('img')];
+  expect(images.map((img) => [img.alt, img.getAttribute('src')])).toEqual([
+    ['Before', 'https://stills.example/from.png'],
+    ['After', 'https://stills.example/to.png'],
+  ]);
+  expect(section.querySelectorAll('rect').length).toBe(2);
+});
+
+test('the reads again are bounded; Check again waits once more', async () => {
+  const reads = await compare([answer(null)]);
+  const section = await visualCompare();
+  await screen.findByRole('button', { name: 'Check again' }, { timeout: wholeWait + 1000 });
+  expect(reads.length).toBe(1 + STILL_WAITS_MS.length);
+  expect(section.textContent).toContain('The stills are taking longer than usual');
+  expect(section.textContent).toContain('Cargo empresa › Source Text');
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() => expect(section.textContent).toContain('Rendering stills of both versions.'));
+  await screen.findByRole('button', { name: 'Check again' }, { timeout: wholeWait + 1000 });
+  expect(reads.length).toBe(1 + 2 * STILL_WAITS_MS.length);
+}, 10_000);
+
+test('a still nobody is making is not waited for: the compare lists the parts alone', async () => {
+  const reads = await compare([answer(null, 'missing')]);
+  const section = screen.getByRole('region', { name: 'Compare' });
+  await waitFor(() => expect(section.textContent).toContain('Cargo empresa › Source Text'));
+  expect(screen.queryByRole('region', { name: 'Visual compare' })).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, (STILL_WAITS_MS[0] ?? 0) + 100));
+  expect(reads.length).toBe(1);
+});
+
+test('pending is what the answer says: a side being made, else (older answers) both trees named', () => {
+  expect(stillPending(answer(null))).toBe(true);
+  expect(stillPending(answer(null, 'missing'))).toBe(false);
+  expect(stillPending(answer(compared))).toBe(false);
+  expect(stillPending({ ...trees, visual: null })).toBe(true);
+  expect(stillPending({ from: null, to: trees.to, visual: null })).toBe(false);
+});

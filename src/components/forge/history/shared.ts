@@ -89,7 +89,7 @@ export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
 });
 
 // Reads keyed by two version ids: a version never changes, so neither does their compare.
-const SETTLED_PAIRS = new Set(['diff', 'part-names', 'search-diff']);
+const SETTLED_PAIRS = new Set(['diff', 'stills', 'part-names', 'search-diff']);
 
 /**
  * The template's History query keys, and a refresh after a write: it reads again what the open

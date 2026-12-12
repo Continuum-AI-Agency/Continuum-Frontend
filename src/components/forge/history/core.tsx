@@ -9,7 +9,7 @@ import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
 import { Refusal } from './refusals';
 import { type ForgeGraphVersion, type HistoryScope, short, useFocusOn, who } from './shared';
-import { VisualCompare } from './visual';
+import { hasVisual, VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
 
@@ -35,7 +35,6 @@ export function CoreHistory({
         onPick={setPicked}
       />
       <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} />
-      <VisualCompare brandId={brandId} assetId={assetId} from={from} to={to} />
     </>
   );
 }
@@ -121,13 +120,14 @@ function CompareVersions({
   const changes = diffChanges(diff.data);
   const files = filePaths(diff.data?.files);
   // Picking the second version asks for the compare: focus moves to it once it is read (a refused
-  // read takes focus itself).
+  // read takes focus itself). With stills, the answer is the visual compare inside it.
   const answer = useFocusOn<HTMLElement>(
     from && to && diff.data ? `${from}:${to}:${diff.dataUpdatedAt}` : null,
   );
+  const visual = from && to && diff.data && hasVisual(diff.data) ? diff.data : null;
   return (
     <section
-      ref={answer}
+      ref={visual ? undefined : answer}
       tabIndex={-1}
       aria-label={translateUi('compare_e888155d')}
       className="flex flex-col gap-1 outline-none"
@@ -139,13 +139,25 @@ function CompareVersions({
         </p>
       ) : diff.error ? (
         <Refusal error={diff.error} onRefresh={() => diff.refetch()} />
-      ) : diff.data && !changes.length && !files.length ? (
+      ) : diff.data && !visual && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}
         </p>
       ) : (
         <>
-          <ChangeList changes={changes} />
+          {visual ? (
+            <VisualCompare
+              ref={answer}
+              brandId={brandId}
+              assetId={assetId}
+              from={from}
+              to={to}
+              diff={visual}
+              changes={changes}
+            />
+          ) : (
+            <ChangeList changes={changes} />
+          )}
           {files.length ? (
             <p className="text-muted-foreground text-xs">
               {translateUi('files_changed_b42c8ffb')}: {files.join(', ')}
