@@ -68,8 +68,12 @@ export function JainaBuilding() {
 }
 
 /** Flashes a module as soon as it is on screen: at once, or once its canvas has loaded. */
-export function flashModuleWhenThere(moduleId: string, delayMs = 0): void {
-  const until = Date.now() + delayMs + WAIT_FOR_CANVAS_MS;
+export function flashModuleWhenThere(
+  moduleId: string,
+  delayMs = 0,
+  waitMs = WAIT_FOR_CANVAS_MS,
+): void {
+  const until = Date.now() + delayMs + waitMs;
   const attempt = () => {
     if (flashModule(moduleId) || Date.now() > until) return;
     window.setTimeout(attempt, 150);

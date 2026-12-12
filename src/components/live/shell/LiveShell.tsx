@@ -41,6 +41,7 @@ import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from
 import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
 import { LiveChat, type LiveChatProps } from '@/components/live/composer';
+import { flashModuleWhenThere } from '@/components/live/composer/JainaReceipt';
 import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
 import {
   linkFromDrop,
@@ -132,6 +133,21 @@ function readChatSession(): string | null {
   if (typeof window === 'undefined') return null;
   const id = new URL(window.location.href).searchParams.get(CHAT_PARAM);
   return id && /^[\w-]{8,80}$/.test(id) ? id : null;
+}
+
+/** A module named in the URL (`?module=`, a link from Claude or a share): scrolled to and flashed
+ *  once the canvas draws it, then dropped from the URL so a reload does not flash it again. */
+const MODULE_PARAM = 'module';
+const UUID_PARAM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function takeLinkedModule(): string | null {
+  if (typeof window === 'undefined') return null;
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get(MODULE_PARAM);
+  if (!id) return null;
+  url.searchParams.delete(MODULE_PARAM);
+  window.history.replaceState(window.history.state, '', url.toString());
+  return UUID_PARAM.test(id) ? id : null;
 }
 
 function writeUrl(state: {
@@ -278,6 +294,9 @@ export function LiveShell({
   useEffect(() => {
     const held = readChatSession();
     if (held) setChatSessionId(held);
+    const linked = takeLinkedModule();
+    // A first visit draws the canvas in a few seconds: wait up to 20 for the module to appear.
+    if (linked) flashModuleWhenThere(linked, 300, 20_000);
   }, []);
   useEffect(() => {
     writeUrl({ tab, canvasId, sessionId, chatSessionId: liveChatSessionId });
