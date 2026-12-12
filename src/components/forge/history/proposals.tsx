@@ -213,7 +213,7 @@ export function ProposalList({
         />
       ) : null}
       {proposals.error ? (
-        <Refusal error={proposals.error} onRefresh={() => proposals.refetch()} />
+        <Refusal error={proposals.error} request={null} onRefresh={() => proposals.refetch()} />
       ) : null}
       {merge.error ? (
         <Refusal

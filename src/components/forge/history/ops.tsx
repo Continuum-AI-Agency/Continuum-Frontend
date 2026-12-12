@@ -530,7 +530,9 @@ function Stashes({
           )}
         </div>
       ) : null}
-      {stashes.error ? <Refusal error={stashes.error} onRefresh={() => stashes.refetch()} /> : null}
+      {stashes.error ? (
+        <Refusal error={stashes.error} request={null} onRefresh={() => stashes.refetch()} />
+      ) : null}
       {/* A saved stash whose undo is moot (dropped, or the branch moved) leaves no refusal to retry. */}
       {putAside.error && (unfinished || !saved) ? (
         <Refusal
@@ -721,7 +723,9 @@ function RefLog({
           {translateUi('nothing_has_moved_yet_e2b30f94')}
         </p>
       ) : null}
-      {log.error ? <Refusal error={log.error} onRefresh={() => log.refetch()} /> : null}
+      {log.error ? (
+        <Refusal error={log.error} request={null} onRefresh={() => log.refetch()} />
+      ) : null}
     </div>
   );
 }
@@ -865,7 +869,9 @@ function SearchHistory({
           {translateUi('search_49c266ba')}
         </Button>
       </form>
-      {hits.error ? <Refusal error={hits.error} onRefresh={() => hits.refetch()} /> : null}
+      {hits.error ? (
+        <Refusal error={hits.error} request={null} onRefresh={() => hits.refetch()} />
+      ) : null}
       {results.length ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {results.map((hit) => (

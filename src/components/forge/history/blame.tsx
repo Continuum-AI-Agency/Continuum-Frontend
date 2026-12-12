@@ -11,6 +11,9 @@ import { FORGE_STALE_MS } from '../queryKeys';
 import { ChangeList, diffChanges, type ForgeDiff, PartName } from './changes';
 import { Refusal } from './refusals';
 import {
+  ask,
+  FOCUS_RING,
+  type FocusRequest,
   type ForgeChange,
   type ForgeGraphVersion,
   type ForgeOp,
@@ -18,6 +21,7 @@ import {
   rowControl,
   short,
   useFocusOn,
+  useFocusRequest,
   useHistoryKeys,
   who,
 } from './shared';
@@ -94,10 +98,12 @@ function Culprit({
   scope,
   layer,
   nameOf,
+  request,
 }: {
   scope: HistoryScope;
   layer: string;
   nameOf: (target: string) => ForgeChange;
+  request: FocusRequest;
 }) {
   const translateUi = useUiTranslations('forge');
   const { key } = useHistoryKeys(scope);
@@ -107,16 +113,30 @@ function Culprit({
       readForgeHistory<ForgeCulprit>(scope.brandId, scope.assetId, 'blame', { target: layer }),
     staleTime: FORGE_STALE_MS.active,
   });
-  // The button that asked is gone once it is pressed: the answer takes its focus.
-  const answer = useFocusOn<HTMLDivElement>(culprit.data);
-  if (culprit.error) return <Refusal error={culprit.error} onRefresh={() => culprit.refetch()} />;
+  // The button that asked is gone once it is pressed: the answer takes its focus. Keyed by the read,
+  // not the data, so an answer back after a refused Retry takes it even when it reads the same.
+  const answer = useFocusOn<HTMLDivElement>(
+    culprit.data && !culprit.error ? culprit.dataUpdatedAt : null,
+    request,
+  );
+  if (culprit.error)
+    return (
+      <Refusal
+        error={culprit.error}
+        request={request}
+        onRefresh={() => {
+          ask(request);
+          void culprit.refetch();
+        }}
+      />
+    );
   if (!culprit.data) return null;
   const firstBad = (culprit.data.suspects ?? []).find((s) => s.firstBad);
   const changes = (firstBad?.ops ?? [])
     .filter((op) => typeof op.target === 'string')
     .map((op) => ({ ...nameOf(op.target as string), before: op.before, after: op.after }));
   return (
-    <div ref={answer} tabIndex={-1} className="flex flex-col gap-1 pl-3 text-xs outline-none">
+    <div ref={answer} tabIndex={-1} className={`flex flex-col gap-1 pl-3 text-xs ${FOCUS_RING}`}>
       {firstBad ? (
         <>
           <span>
@@ -167,6 +187,7 @@ export function BlameView({
   });
   const nameOf = usePartNames(scope, versions, blame.data?.at ?? null);
   const [asked, setAsked] = useState<string[]>([]);
+  const request = useFocusRequest();
   // Each layer's Find what broke it is named after the layer's first part.
   const rowId = useId();
   // The properties people changed, by layer; forge's own derivations (fonts, slots) are left out.
@@ -193,14 +214,17 @@ export function BlameView({
                 </span>
               ))}
               {asked.includes(layer) ? (
-                <Culprit scope={scope} layer={layer} nameOf={nameOf} />
+                <Culprit scope={scope} layer={layer} nameOf={nameOf} request={request} />
               ) : (
                 <Button
                   {...rowControl(`${rowId}-${index}-culprit`, `${rowId}-${index}-name`)}
                   size="sm"
                   variant="ghost"
                   className="self-start"
-                  onClick={() => setAsked((now) => [...now, layer])}
+                  onClick={() => {
+                    ask(request);
+                    setAsked((now) => [...now, layer]);
+                  }}
                 >
                   {translateUi('find_what_broke_it_12b21306')}
                 </Button>

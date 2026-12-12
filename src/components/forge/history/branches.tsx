@@ -418,7 +418,7 @@ export function BranchList({
         })}
       </ul>
       {branches.error ? (
-        <Refusal error={branches.error} onRefresh={() => branches.refetch()} />
+        <Refusal error={branches.error} request={null} onRefresh={() => branches.refetch()} />
       ) : null}
       <BranchMergeOutcome scope={{ brandId, assetId }} merger={merger} />
       {archive.error ? (
