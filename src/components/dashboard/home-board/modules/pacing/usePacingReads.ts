@@ -5,32 +5,22 @@
 //      cached portfolio read every Optimizer view selects from, so the Home and the Optimizer
 //      share it;
 //   2. for each portfolio whose flight contains today (usually none, sometimes one or two), the
-//      optimizer-status edge (optimizer_get_portfolio_performance) under the Optimizer's own
-//      `performance` key, parsed with the same CycleRunReportSchema, so the portfolio page and
-//      its prefetch reuse the entry. Only the latest run's pacing block is read from it.
+//      Optimizer's own fetchPerformance (optimizer_get_portfolio_performance) under its
+//      `performance` key, so the portfolio page and its prefetch reuse the entry. Only the
+//      latest run's pacing block is read from it.
 // Read-only: both check brand membership server-side.
 
-import { CycleRunReportSchema, CycleRunRowSchema, flightOf, todayIso } from '@continuum/contracts';
+import { CycleRunRowSchema, flightOf, todayIso } from '@continuum/contracts';
 import { useQueries } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
+  fetchPerformance,
   optimizerQueryKeys,
   useOptimizerPortfolios,
 } from '@/components/paid-media/optimizer/useOptimizerData';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { PacingRunRead, PortfoliosRead } from './pacingModel';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
-
-async function fetchLatestRunReport(portfolioId: string) {
-  const { data, error } = await createSupabaseBrowserClient().functions.invoke('optimizer-status', {
-    body: { portfolio_id: portfolioId },
-  });
-  if (error) throw new Error('optimizer-status unreachable');
-  const parsed = CycleRunReportSchema.safeParse(data);
-  if (!parsed.success) throw new Error('optimizer-status returned an unexpected report shape');
-  return parsed.data;
-}
 
 export type PacingReads = {
   portfolios: PortfoliosRead;
@@ -61,7 +51,7 @@ export function usePacingReads(brandId: string): PacingReads {
   const results = useQueries({
     queries: flightIds.map((portfolioId) => ({
       queryKey: optimizerQueryKeys.performance(portfolioId),
-      queryFn: () => fetchLatestRunReport(portfolioId),
+      queryFn: () => fetchPerformance(portfolioId),
       staleTime: FIVE_MINUTES,
       retry: 1,
     })),
