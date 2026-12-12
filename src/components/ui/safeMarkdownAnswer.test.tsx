@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
 import { SafeMarkdown } from './SafeMarkdown';
-import { looksLikeEntity } from './safeMarkdownAnswer';
+import { keepAnswerLines, looksLikeEntity } from './safeMarkdownAnswer';
 
 afterEach(cleanup);
 
@@ -116,5 +116,18 @@ describe('looksLikeEntity', () => {
   it('reads a bare number or an empty run as neither', () => {
     expect(looksLikeEntity('1234')).toBe(false);
     expect(looksLikeEntity('  ')).toBe(false);
+  });
+});
+
+describe('keepAnswerLines', () => {
+  it('breaks consecutive plain lines, so key figures stay one per line', () => {
+    expect(keepAnswerLines('Cost: $295\nTours: 117\nSpend: $34,488')).toBe(
+      'Cost: $295  \nTours: 117  \nSpend: $34,488',
+    );
+  });
+
+  it('leaves lists, tables, headings and paragraph breaks to Markdown', () => {
+    const text = 'Intro line\n\n- one\n- two\n\n| a | b |\n|---|---|\n### Label\nBody';
+    expect(keepAnswerLines(text)).toBe(text);
   });
 });

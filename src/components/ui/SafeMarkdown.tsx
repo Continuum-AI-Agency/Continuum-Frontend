@@ -7,7 +7,7 @@ import { harden } from 'rehype-harden';
 import { Streamdown } from 'streamdown';
 import 'katex/dist/katex.min.css';
 import { cn } from '@/lib/utils';
-import { ANSWER_BODY, ANSWER_COMPONENTS } from './safeMarkdownAnswer';
+import { ANSWER_BODY, ANSWER_COMPONENTS, keepAnswerLines } from './safeMarkdownAnswer';
 
 /**
  * `default` is Streamdown's own typography, which every product surface uses.
@@ -77,7 +77,7 @@ export function SafeMarkdown({
       rehypePlugins={REHYPE_PLUGINS}
       components={answer ? ANSWER_COMPONENTS : undefined}
     >
-      {content}
+      {answer ? keepAnswerLines(content) : content}
     </Streamdown>
   );
 }

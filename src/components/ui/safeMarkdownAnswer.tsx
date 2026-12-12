@@ -43,6 +43,25 @@ const CODE_SHAPE =
  * Whether a backtick run reads as a name — a campaign, an ad set, a brand — rather than code.
  * A name has a letter, fits on a line and has none of code's shapes.
  */
+const BLOCK_LINE = /^\s*([-*+>#|]|\d+[.)]\s|```)/;
+
+/**
+ * An answer keeps the lines its author broke: Jaina writes its key figures one per line, and
+ * Markdown would run them into one paragraph. A line followed by another plain line ends in a hard
+ * break; lists, tables, headings, quotes and blank lines are left to Markdown.
+ */
+export function keepAnswerLines(text: string): string {
+  const lines = text.split('\n');
+  return lines
+    .map((line, index) => {
+      const next = lines[index + 1];
+      const plain = (value: string | undefined) =>
+        value !== undefined && value.trim() !== '' && !BLOCK_LINE.test(value);
+      return plain(line) && plain(next) ? `${line.replace(/\s+$/, '')}  ` : line;
+    })
+    .join('\n');
+}
+
 export function looksLikeEntity(text: string): boolean {
   const value = text.trim();
   if (!value || value.length > 80) return false;
