@@ -4,6 +4,7 @@
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { DayReader } from '../DayReader';
+import { prefer, seriesPrefers } from '../prefers';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
 import {
   arcPath,
@@ -32,6 +33,13 @@ function dayOf(t: string): Date | null {
 }
 
 const DAY_MS = 86_400_000;
+
+/** Width each point wants: a line packs tighter than a column. */
+const LINE_POINT_PX = 18;
+const COLUMN_POINT_PX = 24;
+
+const longestSeries = (shape: SeriesShape) =>
+  Math.max(0, ...shape.series.map((series) => series.points.length));
 
 function shortDay(t: string, locale: ArchetypeLocale): string {
   const date = dayOf(t);
@@ -213,6 +221,7 @@ const multiLine = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 110,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), shape.series.length, LINE_POINT_PX),
   fits: (shape) => shape.series.length >= 2,
   Chart: MultiLineChart,
   read: (shape, locale) => {
@@ -311,6 +320,7 @@ const areaPeak = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 100,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => firstPoints(shape).length >= 3,
   Chart: AreaPeakChart,
   read: (shape, locale) => {
@@ -403,6 +413,7 @@ const dailyColumns = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 90,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, COLUMN_POINT_PX),
   fits: (shape) => {
     const length = shape.series[0]?.points.length ?? 0;
     return (
@@ -533,6 +544,7 @@ const band = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 80,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => firstPoints(shape).length >= 10,
   Chart: BandChart,
   read: (shape, locale) => {
@@ -716,6 +728,7 @@ const weekdayRose = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 65,
+  prefers: () => prefer(3, 4, 'none'),
   fits: dailyFits,
   Chart: WeekdayRoseChart,
   read: (shape, locale) => {
@@ -816,6 +829,7 @@ const histogram = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 55,
+  prefers: () => prefer(4, 6, 'x'),
   fits: (shape) => firstPoints(shape).length >= 14,
   Chart: HistogramChart,
   read: (shape, locale) => {
@@ -964,6 +978,7 @@ const eventsLine = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 75,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => eventsInWindow(shape).length >= 1 || firstPoints(shape).length >= 10,
   Chart: EventsLineChart,
   read: (shape, locale) => {
@@ -1079,6 +1094,7 @@ const monthPace = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 60,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   estimate: true,
   fits: (shape) =>
     shape.granularity === 'day' &&

@@ -28,9 +28,13 @@ function nameColumn(labels: readonly string[], base: number, width: number): num
   return Math.round(Math.min(width * 0.38, Math.max(base, longest + 10)));
 }
 
+import { listPrefers, prefer } from '../prefers';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const TOP = 5;
+
+/** The names a list draws, best first: what its size depends on. */
+const labelsOf = (shape: ItemsShape) => rankedItems(shape).map((item) => item.label);
 
 /** "Meta está en 0." / "Meta is at 0." — with "the rest" when more than two items. */
 function zeroTake(label: string, count: number, locale: 'es' | 'en'): string {
@@ -104,6 +108,7 @@ const sortedBars = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 100,
+  prefers: (shape) => listPrefers(labelsOf(shape), TOP),
   fits: (shape) => rankedItems(shape).length >= 2,
   Chart: SortedBarsChart,
   read: (shape, locale) => {
@@ -186,6 +191,7 @@ const lollipop = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 90,
+  prefers: (shape) => listPrefers(labelsOf(shape), LOLLIPOP_TOP),
   fits: (shape) => rankedItems(shape).length >= 2,
   Chart: LollipopChart,
   read: (shape, locale) => {
@@ -288,6 +294,7 @@ const diverging = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 85,
+  prefers: (shape) => listPrefers(labelsOf(shape), 8),
   fits: (shape) => measuredItems(shape).length >= 3,
   Chart: DivergingChart,
   read: (shape, locale) => {
@@ -402,6 +409,7 @@ const slope = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 65,
+  prefers: (shape) => ({ ...listPrefers(labelsOf(shape), SLOPE_ROWS), grows: 'none' }),
   fits: (shape) => measuredItems(shape).length >= 3 && slopeExtraIndex(shape) != null,
   Chart: SlopeChart,
   read: (shape, locale) => {
@@ -478,6 +486,7 @@ const podium = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 55,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => rankedItems(shape).length >= 3,
   Chart: PodiumChart,
   read: (shape, locale) => {
@@ -560,6 +569,7 @@ const bullet = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 70,
+  prefers: (shape) => listPrefers(labelsOf(shape), 8),
   fits: (shape) => {
     const count = measuredItems(shape).length;
     return count >= 2 && count <= 8 && !shape.metric.additive;

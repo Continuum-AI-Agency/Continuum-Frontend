@@ -4,6 +4,7 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { prefer } from '../prefers';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
 import { Chart, clip, fmt, INK, Label, n1, pctDiff, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -97,6 +98,7 @@ const gallery = defineForm({
   kind: 'items' as const,
   family: 'creative',
   rank: 110,
+  prefers: (shape) => prefer(4, Math.min(withThumbs(shape).length, GALLERY_MAX) * 2, 'x'),
   fits: (shape) => withThumbs(shape).length >= 3,
   Chart: GalleryChart,
   read: bestRead,
@@ -206,6 +208,7 @@ const mosaic = defineForm({
   kind: 'items' as const,
   family: 'creative',
   rank: 30,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) =>
     shape.metric.additive &&
     withThumbs(shape).length >= 3 &&

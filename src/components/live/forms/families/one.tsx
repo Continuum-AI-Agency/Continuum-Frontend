@@ -5,6 +5,7 @@
 import type { LiveDelta, LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatDelta, formatFigureValue } from '../../archetypes/format';
+import { figuresPrefers, prefer } from '../prefers';
 import { type FigureShape, type FiguresShape, measuredPoints, metricOf } from '../shape';
 import { arcPath, Chart, fmt, INK, Label, n1, pctDiff, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -102,6 +103,7 @@ const figureLine = defineForm({
   kind: 'figure' as const,
   family: 'one',
   rank: 100,
+  prefers: (shape) => prefer(3, measuredPoints(shape.spark).length > 20 ? 6 : 4, 'x'),
   fits: (shape) => valueOf(shape.figure) != null && measuredPoints(shape.spark).length >= 3,
   Chart: FigureLineChart,
   read: (shape, locale) => {
@@ -212,6 +214,7 @@ const gauge = defineForm({
   kind: 'figure' as const,
   family: 'one',
   rank: 90,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => {
     const value = valueOf(shape.figure);
     const target = shape.target ? valueOf(shape.target) : null;
@@ -274,6 +277,7 @@ const ring = defineForm({
   kind: 'figure' as const,
   family: 'one',
   rank: 85,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => ringShare(shape) != null,
   Chart: RingChart,
   read: (shape, locale) => {
@@ -361,6 +365,7 @@ const beforeAfterForm = defineForm({
   kind: 'figure' as const,
   family: 'one',
   rank: 80,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => beforeAfter(shape) != null,
   Chart: BeforeAfterChart,
   read: (shape, locale) => {
@@ -412,6 +417,7 @@ const pictogram = defineForm({
   kind: 'figure' as const,
   family: 'one',
   rank: 40,
+  prefers: () => prefer(4, 4, 'none'),
   fits: (shape) => {
     const value = valueOf(shape.figure);
     return (
@@ -526,6 +532,7 @@ const trio = defineForm({
   kind: 'figures' as const,
   family: 'one',
   rank: 100,
+  prefers: (shape) => figuresPrefers(shape.figures.length),
   fits: (shape) => {
     const count = measuredFigures(shape).length;
     return count >= 1 && shape.figures.length >= 2 && shape.figures.length <= 4;
@@ -543,6 +550,7 @@ const figureGrid = defineForm({
   kind: 'figures' as const,
   family: 'one',
   rank: 90,
+  prefers: (shape) => figuresPrefers(shape.figures.length),
   fits: (shape) => {
     const count = measuredFigures(shape).length;
     return count >= 1 && shape.figures.length >= 2 && shape.figures.length <= 8;

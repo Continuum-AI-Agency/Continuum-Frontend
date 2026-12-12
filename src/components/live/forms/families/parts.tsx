@@ -3,6 +3,7 @@
 // past the fifth fold into one "Others" part made of their real values, never an invented rest.
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { prefer } from '../prefers';
 import { type ItemsShape, measuredItems } from '../shape';
 import {
   arcPath,
@@ -168,6 +169,7 @@ const donut = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 80,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -264,6 +266,10 @@ const treemap = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 75,
+  prefers: (shape) => {
+    const parts = partsOf(shape, 'en', 8).length;
+    return prefer(4, parts > 6 ? 8 : 6, 'both', parts > 6);
+  },
   fits: (shape) =>
     canAdd(shape) && measuredItems(shape).filter((item) => item.value > 0).length >= 4,
   Chart: TreemapChart,
@@ -336,6 +342,7 @@ const waffle = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 45,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -402,6 +409,7 @@ const stacked100 = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 40,
+  prefers: () => prefer(4, 6, 'x'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -495,6 +503,7 @@ const waterfall = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 35,
+  prefers: (shape) => prefer(4, partsOf(shape, 'en', 6).length > 5 ? 8 : 6, 'x'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en', 6).length;

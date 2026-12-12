@@ -5,6 +5,7 @@
 import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
+import { listPrefers, prefer } from '../prefers';
 import { metricOf, type SubjectsShape } from '../shape';
 import { Chart, clip, fmt, INK, Label, Legend, n1, partColor, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
@@ -138,6 +139,7 @@ const sideBySide = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 100,
+  prefers: (shape) => prefer(shape.subjects.length + 1, shape.subjects.length * 2, 'none'),
   fits: (shape) =>
     shape.subjects.length >= 2 &&
     shape.subjects.length <= 4 &&
@@ -275,6 +277,8 @@ const groupedColumns = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 90,
+  prefers: (shape) =>
+    prefer(4, oneUnitLabels(shape).length * Math.min(shape.subjects.length, 4) > 8 ? 8 : 6, 'x'),
   fits: (shape) => shape.subjects.length >= 2 && oneUnitLabels(shape).length >= 2,
   Chart: GroupedColumnsChart,
   read: (shape, locale) => ({ take: winsTake(shape, oneUnitLabels(shape), locale) }),
@@ -373,6 +377,7 @@ const radar = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 80,
+  prefers: () => prefer(4, 4, 'none', true),
   fits: (shape) =>
     shape.subjects.length >= 2 && shape.subjects.length <= 3 && radarLabels(shape).length >= 3,
   Chart: RadarChart,
@@ -440,6 +445,7 @@ const dumbbell = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 70,
+  prefers: (shape) => listPrefers(sharedLabels(shape), 6),
   fits: (shape) => shape.subjects.length === 2 && sharedLabels(shape).length >= 2,
   Chart: DumbbellChart,
   read: (shape, locale) => ({ take: winsTake(shape, sharedLabels(shape).slice(0, 6), locale) }),

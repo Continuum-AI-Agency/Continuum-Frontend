@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/empty';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
+import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -65,7 +66,14 @@ export function LiveCanvasView({
       ),
     [pairing],
   );
-  const stream = useMemo(() => solveLiveStream(laidOut, order), [laidOut, order]);
+  // A paired original keeps the width its pair needs: its content alone would size it smaller.
+  const stream = useMemo(
+    () =>
+      solveLiveStream(laidOut, order, (module) =>
+        pairing.pairOf(module.id) ? null : contentSizeOf(module),
+      ),
+    [laidOut, order, pairing],
+  );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
     const byId = new Map(laidOut.map((module) => [module.id, module]));

@@ -7,7 +7,7 @@
 // session's modules) the page scrolls.
 //
 // Every module cell is the demo's `.piece`: a size container named `piece` with a fixed height
-// (a short row for S and M modules, a tall one for L and XL), so what a module draws fits the cell
+// (a short row, or a tall one when the module needs it — solver.ts), so what a module draws fits the cell
 // it was given (container units, archetypes.module.css and the forms' height caps). Narrower than
 // the canvas breakpoint, cells stack one per row at the same heights.
 //
@@ -89,7 +89,12 @@ function Section({
   reduceMotion: boolean;
 }) {
   const label = sectionLabel(section, byId.get(section.leadId), locale);
-  const sizeOf = (placement: LivePlacement) => byId.get(placement.id)?.size ?? 'M';
+  // A module's own height when cells stack: what the solver says it needs; by its size otherwise.
+  const tallCell = (placement: LivePlacement) => {
+    if (placement.tall !== undefined) return placement.tall;
+    const size = byId.get(placement.id)?.size ?? 'M';
+    return size === 'L' || size === 'XL';
+  };
   const rows = section.rows.map((row) => ROW_HEIGHT[row]).join(' ');
   return (
     <section
@@ -114,7 +119,7 @@ function Section({
           .map((placement) => {
             const module = byId.get(placement.id);
             if (!module) return null;
-            const tall = sizeOf(placement) === 'L' || sizeOf(placement) === 'XL';
+            const tall = tallCell(placement);
             const style: CellStyle = {
               '--c': placement.col,
               '--s': placement.colSpan,

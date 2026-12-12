@@ -5,6 +5,7 @@
 import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
+import { prefer } from '../prefers';
 import {
   type ItemsShape,
   meanOf,
@@ -149,6 +150,7 @@ const quadrant = defineForm({
   kind: 'items' as const,
   family: 'relations',
   rank: 60,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) => measuredItems(shape).length >= 3 && extraIndex(shape) >= 0,
   Chart: QuadrantChart,
   read: (shape, locale) => {
@@ -269,6 +271,7 @@ const scatter = defineForm({
   kind: 'series' as const,
   family: 'relations',
   rank: 50,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) => shape.series.length === 2 && pairs(shape).length >= 8,
   Chart: ScatterChart,
   read: (shape, locale) => {
@@ -392,6 +395,7 @@ const funnel = defineForm({
   kind: 'stages' as const,
   family: 'relations',
   rank: 100,
+  prefers: () => prefer(4, 6, 'x'),
   fits: fitsFunnel,
   Chart: FunnelChart,
   read: (shape, locale) => {
@@ -473,6 +477,7 @@ const funnelSteps = defineForm({
   kind: 'stages' as const,
   family: 'relations',
   rank: 90,
+  prefers: (shape) => prefer(4, Math.min(shape.stages.length, 6) * 2, 'x'),
   fits: fitsFunnel,
   Chart: FunnelStepsChart,
   read: (shape, locale) => {
