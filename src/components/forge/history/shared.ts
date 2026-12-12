@@ -154,7 +154,12 @@ export function useFocusOn<T extends HTMLElement>(settled: unknown, request?: Fo
       if (asker === undefined) return;
       request.current = undefined;
       const now = document.activeElement;
-      if (now !== asker && now !== document.body && now !== null) return;
+      // Body or nothing: only because the asking control was removed, not because the person clicked away.
+      if (
+        now !== asker &&
+        !(asker && !asker.isConnected && (now === document.body || now === null))
+      )
+        return;
     }
     ref.current?.focus();
   }, [settled, request]);

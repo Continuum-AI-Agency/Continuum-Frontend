@@ -69,6 +69,22 @@ test('a refused read takes focus only while the person is still on the control t
   away.remove();
 });
 
+test('focus on the page body moves only when the asking control was removed', () => {
+  const asker = document.body.appendChild(document.createElement('button'));
+  const request: FocusRequest = { current: asker };
+  (document.activeElement as HTMLElement | null)?.blur();
+  const { rerender } = render(
+    <Refusal error={refused('gone', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(document.body);
+  asker.remove();
+  request.current = asker;
+  rerender(
+    <Refusal error={refused('again', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
+});
+
 test('a way the section cannot take falls back to Refresh, with the reason still said', () => {
   const { calls, as } = counter();
   render(<Refusal error={refused('protected', 'PROTECTED_REF')} onRefresh={as('refresh')} />);
