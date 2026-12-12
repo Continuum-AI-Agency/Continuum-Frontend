@@ -2705,5 +2705,17 @@
   "message_2f77668a": "Mensaje",
   "property_40040cb1": "Propiedad",
   "part_8570a2e1": "Parte",
-  "put_aside_but_the_branch_still_has_875b23f3": "Apartado, pero la rama aún tiene este cambio. Reintenta para deshacerlo allí."
+  "put_aside_but_the_branch_still_has_875b23f3": "Apartado, pero la rama aún tiene este cambio. Reintenta para deshacerlo allí.",
+  "a_tag_names_one_version_for_good_so_7e54d92a": "Una etiqueta nombra una versión para siempre, así que nunca se mueve. Publica esta versión con un nombre nuevo.",
+  "you_don_t_have_the_access_this_need_e25d1c40": "No tienes el acceso que esto necesita en esta plantilla. Pídeselo al propietario de la marca y luego actualiza.",
+  "the_template_this_proposal_comes_fr_83f92a7c": "La plantilla de la que viene esta propuesta ya no deja editar a su autor, así que no se puede fusionar. Vuelve a proponerla desde una plantilla que puedas editar.",
+  "this_proposal_is_already_merged_or_bb1b6618": "Esta propuesta ya se fusionó o se cerró. Actualiza para verla.",
+  "the_history_is_busy_right_now_wait_1d3427df": "El historial está ocupado en este momento. Espera un momento y vuelve a intentarlo.",
+  "update_from_published_d3d9cdbb": "Actualizar desde Publicado",
+  "merge_into_published_eb595a46": "Fusionar en Publicado",
+  "this_branch_and_the_one_you_re_merg_2f11580f": "Esta rama y la que estás fusionando cambiaron las mismas partes. Elige un lado para cada parte y luego fusiona.",
+  "keep_this_branch_s_07b02f39": "Mantener la de esta rama",
+  "use_the_incoming_one_19da7a1c": "Usar la entrante",
+  "merge_value0_into_value1_4c19cf3e": "Fusionar {value0} en {value1}",
+  "merged_value0_into_value1_a697c911": "Se fusionó {value0} en {value1}."
 }

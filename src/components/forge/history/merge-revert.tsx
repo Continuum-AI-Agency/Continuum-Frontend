@@ -1,42 +1,46 @@
 'use client';
 
-// Family "merge-revert" (L10, L11): the side picker a conflicting merge waits on, what a refused
-// merge or revert says and offers, and the revert of a ref's newest change.
+// Family "merge-revert" (L10, L11): the side picker a conflicting merge waits on, and the revert of a
+// ref's newest change. What a refusal says and offers is refusals.tsx's.
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { writeForgeHistory } from '@/lib/library/templateSources';
 import { PartName } from './changes';
+import { type ForgeKey, Refusal } from './refusals';
 import {
   type ForgeConflict,
   type ForgeResolution,
   type HistoryScope,
-  MERGE_REFUSALS,
-  type MergeRefusalCode,
-  refusalCode,
   short,
   shown,
   useHistoryKeys,
 } from './shared';
 
-// A protected ref moves only through an approved proposal (forge-store PROTECTED_REF; the
-// Backend's own routes spell it template_protected_ref).
-const PROTECTED = new Set(['PROTECTED_REF', 'template_protected_ref']);
+/** The picker's words: what it asks, and each side's name (a proposal's by default). */
+export type PickerWords = { intro: ForgeKey; ours: ForgeKey; theirs: ForgeKey };
+const PROPOSAL_WORDS: PickerWords = {
+  intro: 'this_proposal_conflicts_pick_a_side_830e825e',
+  ours: 'keep_current_1c215e3e',
+  theirs: 'use_the_proposal_s_d4ba14fc',
+};
 
 /** A conflict's value on one side, as the preview shows it to a person. */
 export const valueOf = (c: ForgeConflict, side: 'base' | 'ours' | 'theirs') =>
   c.display && side in c.display ? c.display[side] : c[side];
 
-/** A side for each conflicting part: the target's current value, or the proposal's. */
+/** A side for each conflicting part: the target's current value, or the incoming one. */
 export function ConflictPicker({
   conflicts,
   busy,
+  words = PROPOSAL_WORDS,
   onMerge,
   onCancel,
 }: {
   conflicts: ForgeConflict[];
   busy: boolean;
+  words?: PickerWords;
   onMerge: (resolutions: ForgeResolution[]) => void;
   onCancel: () => void;
 }) {
@@ -51,6 +55,7 @@ export function ConflictPicker({
       <input
         type="radio"
         name={c.target}
+        value={choice}
         checked={choices[c.target] === choice}
         onChange={() => setChoices((now) => ({ ...now, [c.target]: choice }))}
       />
@@ -59,7 +64,7 @@ export function ConflictPicker({
   );
   return (
     <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-      <p>{translateUi('this_proposal_conflicts_pick_a_side_830e825e')}</p>
+      <p>{translateUi(words.intro)}</p>
       <ul className="flex flex-col gap-2">
         {conflicts.map((c) => (
           <li key={c.target} className="flex flex-col gap-1">
@@ -72,8 +77,8 @@ export function ConflictPicker({
                 {translateUi('original_88d759ea')}: {shown(valueOf(c, 'base'))}
               </span>
             ) : null}
-            {side(c, 'ours', translateUi('keep_current_1c215e3e'))}
-            {side(c, 'theirs', translateUi('use_the_proposal_s_d4ba14fc'))}
+            {side(c, 'ours', translateUi(words.ours))}
+            {side(c, 'theirs', translateUi(words.theirs))}
           </li>
         ))}
       </ul>
@@ -89,56 +94,6 @@ export function ConflictPicker({
           {translateUi('cancel_19766ed6')}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/**
- * A refused merge: its code, what the code means, and the control past it. A guard waits on someone
- * else (a reviewer, an editor), so it offers Refresh; a merge that moved or was left unresolved
- * offers Preview again, which shows the parts as they are now. An unknown code still names itself
- * and offers Refresh.
- */
-export function MergeRefusal({
-  error,
-  onRefresh,
-  onPreview,
-  onPropose,
-}: {
-  error: Error;
-  onRefresh: () => void;
-  /** Absent where there is no preview to take again (a revert): every refusal then offers Refresh. */
-  onPreview?: () => void;
-  /** Where the refused change can go through a proposal instead: a protected ref offers it. */
-  onPropose?: () => void;
-}) {
-  const translateUi = useUiTranslations('forge');
-  const code = refusalCode(error);
-  const known =
-    code && code in MERGE_REFUSALS ? MERGE_REFUSALS[code as MergeRefusalCode] : undefined;
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
-      {code ? (
-        <>
-          {' '}
-          <code className="text-xs">{code}</code>{' '}
-        </>
-      ) : null}
-      <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
-      {code && PROTECTED.has(code) && onPropose ? (
-        <Button size="sm" variant="outline" onClick={onPropose}>
-          {translateUi('propose_it_9cf95b48')}
-        </Button>
-      ) : known?.way === 'preview' && onPreview ? (
-        <Button size="sm" variant="outline" onClick={onPreview}>
-          {translateUi('preview_again_2dd16fef')}
-        </Button>
-      ) : (
-        <Button size="sm" variant="outline" onClick={onRefresh}>
-          {translateUi('refresh_0e916101')}
-        </Button>
-      )}
     </div>
   );
 }
@@ -210,15 +165,17 @@ export function RevertVersion({
         {translateUi('undo_this_change_c1497e90')}
       </Button>
       {revert.error && !propose.isSuccess ? (
-        <MergeRefusal
+        <Refusal
           error={revert.error}
+          busy={propose.isPending}
           onRefresh={retry}
-          onPropose={() => {
-            if (!propose.isPending) propose.mutate();
-          }}
+          onRetry={() => revert.mutate()}
+          onPropose={() => propose.mutate()}
         />
       ) : null}
-      {propose.error ? <MergeRefusal error={propose.error} onRefresh={retry} /> : null}
+      {propose.error ? (
+        <Refusal error={propose.error} onRefresh={retry} onRetry={() => propose.mutate()} />
+      ) : null}
       {propose.isSuccess ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('proposed_the_brand_s_owner_can_appr_597998da')}

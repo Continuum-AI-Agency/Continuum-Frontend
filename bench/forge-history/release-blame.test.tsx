@@ -358,7 +358,8 @@ test('the owner turns protection off; a non-owner refused sees FORBIDDEN, why, a
   expect(alert.textContent).toContain(
     "Only the brand's owner can change which versions are protected.",
   );
-  expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  // The owner decides; the non-owner's own way through is a proposal.
+  expect(within(alert).getByRole('button', { name: 'Propose instead' })).toBeTruthy();
 });
 
 test('a Backend that says the user is not the owner leaves the boxes shut and says why', async () => {

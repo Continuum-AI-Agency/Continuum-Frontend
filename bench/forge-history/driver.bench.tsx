@@ -358,12 +358,11 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       });
       return true;
     };
+    // The conflict picker (history/merge-revert.tsx) gives each side's radio its side as its value.
     const takeTheirs = async () => {
       const theirs = [
-        ...(region(bound.region)?.querySelectorAll('input[type="radio"]') ?? []),
-      ].filter((radio) =>
-        radio.parentElement?.textContent?.includes(label('use_the_proposal_s_d4ba14fc')),
-      );
+        ...(region(bound.region)?.querySelectorAll('input[type="radio"][value="theirs"]') ?? []),
+      ];
       if (!theirs.length) return;
       await act(async () => {
         for (const radio of theirs) fireEvent.click(radio);
@@ -481,6 +480,21 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
         await press(button(label('merge_8851aaa7'), row));
         await takeTheirs();
       }
+    }
+    if (bound.drive.kind === 'merge-branches') {
+      const rowNamed = (name: string) =>
+        [...(region(bound.region)?.querySelectorAll('ul > li') ?? [])].find(
+          (r) => r.firstElementChild?.textContent === name,
+        ) ?? null;
+      const { update, merge } = bound.drive;
+      const updated = button(
+        label('update_from_published_d3d9cdbb'),
+        rowNamed(fixture.names?.conflicting ?? update),
+      );
+      if (await press(updated)) await takeTheirs();
+      await press(
+        button(label('merge_into_published_eb595a46'), rowNamed(fixture.names?.mergeable ?? merge)),
+      );
     }
   } catch (caught) {
     error = `driver: ${(caught as Error).message}`;

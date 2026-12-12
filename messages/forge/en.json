@@ -2705,5 +2705,17 @@
   "message_2f77668a": "Message",
   "property_40040cb1": "Property",
   "part_8570a2e1": "Part",
-  "put_aside_but_the_branch_still_has_875b23f3": "Put aside, but the branch still has this change. Retry to undo it there."
+  "put_aside_but_the_branch_still_has_875b23f3": "Put aside, but the branch still has this change. Retry to undo it there.",
+  "a_tag_names_one_version_for_good_so_7e54d92a": "A tag names one version for good, so it never moves. Release this version under a new name instead.",
+  "you_don_t_have_the_access_this_need_e25d1c40": "You don't have the access this needs on this template. Ask the brand's owner for it, then refresh.",
+  "the_template_this_proposal_comes_fr_83f92a7c": "The template this proposal comes from no longer lets its author edit it, so it can't merge. Propose it again from a template you can edit.",
+  "this_proposal_is_already_merged_or_bb1b6618": "This proposal is already merged or closed. Refresh to see it.",
+  "the_history_is_busy_right_now_wait_1d3427df": "The history is busy right now. Wait a moment, then try again.",
+  "update_from_published_d3d9cdbb": "Update from published",
+  "merge_into_published_eb595a46": "Merge into published",
+  "this_branch_and_the_one_you_re_merg_2f11580f": "This branch and the one you're merging changed the same parts. Pick a side for each part, then merge.",
+  "keep_this_branch_s_07b02f39": "Keep this branch's",
+  "use_the_incoming_one_19da7a1c": "Use the incoming one",
+  "merge_value0_into_value1_4c19cf3e": "Merge {value0} into {value1}",
+  "merged_value0_into_value1_a697c911": "Merged {value0} into {value1}."
 }

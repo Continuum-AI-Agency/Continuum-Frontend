@@ -2705,5 +2705,17 @@
   "message_2f77668a": "Mensagem",
   "property_40040cb1": "Propriedade",
   "part_8570a2e1": "Parte",
-  "put_aside_but_the_branch_still_has_875b23f3": "Guardado, mas o branch ainda tem esta alteração. Tente novamente para desfazê-la lá."
+  "put_aside_but_the_branch_still_has_875b23f3": "Guardado, mas o branch ainda tem esta alteração. Tente novamente para desfazê-la lá.",
+  "a_tag_names_one_version_for_good_so_7e54d92a": "Uma tag nomeia uma versão para sempre, então nunca se move. Publique esta versão com um nome novo.",
+  "you_don_t_have_the_access_this_need_e25d1c40": "Você não tem o acesso que isto exige neste template. Peça ao proprietário da marca e depois atualize.",
+  "the_template_this_proposal_comes_fr_83f92a7c": "O template de onde vem esta proposta não deixa mais o autor editá-lo, então ela não pode ser mesclada. Proponha de novo a partir de um template que você possa editar.",
+  "this_proposal_is_already_merged_or_bb1b6618": "Esta proposta já foi mesclada ou fechada. Atualize para vê-la.",
+  "the_history_is_busy_right_now_wait_1d3427df": "O histórico está ocupado agora. Aguarde um momento e tente de novo.",
+  "update_from_published_d3d9cdbb": "Atualizar a partir de Publicado",
+  "merge_into_published_eb595a46": "Mesclar em Publicado",
+  "this_branch_and_the_one_you_re_merg_2f11580f": "Este branch e o que você está mesclando mudaram as mesmas partes. Escolha um lado para cada parte e depois mescle.",
+  "keep_this_branch_s_07b02f39": "Manter a deste branch",
+  "use_the_incoming_one_19da7a1c": "Usar a que está chegando",
+  "merge_value0_into_value1_4c19cf3e": "Mesclar {value0} em {value1}",
+  "merged_value0_into_value1_a697c911": "{value0} foi mesclado em {value1}."
 }
