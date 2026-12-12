@@ -10,6 +10,7 @@ import {
   type LiveCatalogEntry,
   type LiveLocale,
   type LiveProduct,
+  liveCatalogOffers,
   liveText,
 } from '@continuum/contracts';
 import { ArrowLeft, Check, Plus, Search } from 'lucide-react';
@@ -132,7 +133,10 @@ export function AllModulesView({ brandId }: { brandId: string }) {
   const t = useTranslations('dashboard');
   const locale = catalogLocale(useLocale());
   const [query, setQuery] = useState('');
-  const groups = useMemo(() => groupCatalog(LIVE_CATALOG, query, locale), [query, locale]);
+  const groups = useMemo(
+    () => groupCatalog(LIVE_CATALOG.filter(liveCatalogOffers), query, locale),
+    [query, locale],
+  );
   const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
 
   return (

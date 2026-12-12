@@ -75,6 +75,38 @@ export const LIVE_CATALOG_PARTS = {
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
 
+/**
+ * Types no longer offered (owner decision 2026-12-11, one catalog): copies of another type's
+ * figures, or of an Optimizer board card. They still read and draw wherever a canvas or the
+ * Optimizer board already holds them; the gallery and catalog search leave them out.
+ */
+export const LIVE_RETIRED_TYPES: ReadonlySet<string> = new Set([
+  'paid-result-hero',
+  'paid-cost-per-result',
+  'paid-account-kpis',
+  'paid-period-compare',
+  'paid-platforms-overview',
+  'paid-platform-comparison',
+  'paid-spend-share',
+  'paid-results-by-kind',
+  'paid-decisions-waiting',
+  'paid-account-coverage',
+  'opt-result',
+  'opt-decisions',
+  'opt-portfolios',
+  'opt-google-terms',
+  'opt-google-quality',
+  'opt-google-pmax',
+  'opt-google-signal',
+  'opt-meta-events',
+  'opt-meta-structure',
+]);
+
+/** Whether a person or an agent may still pick this entry from the catalog. */
+export function liveCatalogOffers(entry: Pick<LiveCatalogEntry, 'type'>): boolean {
+  return !LIVE_RETIRED_TYPES.has(entry.type);
+}
+
 export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_HOME_CATALOG,
   ...LIVE_PERFORMANCE_CORE_CATALOG,
