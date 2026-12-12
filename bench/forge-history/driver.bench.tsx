@@ -31,6 +31,15 @@ import {
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { englishMessages } from '@/i18n/__tests__/render';
 import { retryUnlessTimeout } from '@/lib/react-query/retry';
+import {
+  type Access,
+  type AccessControl,
+  announced,
+  describeControl,
+  focusOf,
+  refusalBox,
+  refusalShown,
+} from './access';
 import { BOUND, type BoundOp, familyOf, OPS, type Region, ROLES } from './ops';
 
 mock.module('@/lib/supabase/client', () => ({
@@ -129,12 +138,23 @@ const errorCode = (body: unknown): string | null => {
   const b = body as { errors?: Array<{ code?: string }>; error?: string; code?: string } | null;
   return b?.errors?.[0]?.code ?? b?.error ?? b?.code ?? null;
 };
+/** What a refusal shows a person: its code and its message, as the answer body gave them. */
+const refusalTexts = (body: unknown): string[] => {
+  const b = body as {
+    errors?: Array<{ code?: unknown; message?: unknown }>;
+    error?: unknown;
+    code?: unknown;
+    message?: unknown;
+  } | null;
+  const texts = [b?.errors?.[0]?.code, b?.errors?.[0]?.message, b?.error, b?.code, b?.message];
+  return [...new Set(texts.filter((t): t is string => typeof t === 'string' && t.length > 0))];
+};
 const queryKeyOf = (query: Record<string, string>) =>
   new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b))).toString();
 
 /** A fetch that answers from the fixture, in order for a write, and logs every request. */
 function fixtureFetch(fixture: Fixture) {
-  const steps: Array<Omit<Step, 'shown'> & { phase: number }> = [];
+  const steps: Array<Omit<Step, 'shown'> & { phase: number; refusal?: string[] }> = [];
   const writes: Array<{ method: string; url: string }> = [];
   const cursors = new Map<string, number>();
   const state = { inflight: 0, phase: 0 };
@@ -181,6 +201,10 @@ function fixtureFetch(fixture: Fixture) {
         answer: answer
           ? { status: answer.status, code: answer.status >= 400 ? errorCode(answer.body) : null }
           : { status: null, code: 'fixture-missing' },
+        // A refused step (4xx, CONTRACT.md "Rubric v2.1"): the text the panel may show for it.
+        ...(answer && answer.status >= 400 && answer.status < 500
+          ? { refusal: refusalTexts(answer.body) }
+          : {}),
       });
       await Promise.resolve();
       return new Response(JSON.stringify(answer?.body ?? { error: 'fixture_missing' }), {
@@ -210,7 +234,15 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     templateId: fixture.templateId,
   };
   if (!bound) {
-    return { ...base, reach: { bound: false, control: null }, steps: [], writes: [], error: null };
+    const access: Access = { controls: [], announced: null, focus: null };
+    return {
+      ...base,
+      reach: { bound: false, control: null },
+      steps: [],
+      writes: [],
+      error: null,
+      access,
+    };
   }
   const { fetchStub, steps, writes, state } = fixtureFetch(fixture);
   const realFetch = globalThis.fetch;
@@ -250,8 +282,19 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     }
   };
   const shownAfter: Array<Step['shown']> = [];
+  // Rubric v2.1 access: each control as the driver reaches it, and per refused step whether its text
+  // landed in a live region once its phase settled.
+  const controls: AccessControl[] = [];
+  const heard: boolean[] = [];
+  const use = (el: Element) => {
+    controls.push(describeControl(el));
+    (el as HTMLElement).focus?.();
+  };
   let before = buttonNames(region(bound.region));
   const snapshot = () => {
+    for (const step of steps)
+      if (step.phase === state.phase && step.refusal)
+        heard.push(announced(document.body, step.refusal));
     const el = region(bound.region);
     const text = (el?.textContent ?? '').trim();
     const now = buttonNames(el);
@@ -265,7 +308,9 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
   const press = async (el: Element | null | undefined) => {
     if (!el) return false;
     state.phase += 1;
+    // A keyboard user's press: the control takes focus, then activates.
     await act(async () => {
+      use(el);
       fireEvent.click(el);
     });
     await settle();
@@ -276,6 +321,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     [...(within?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === name);
 
   let error: string | null = null;
+  let focus: Access['focus'] = null;
   try {
     await settle();
     snapshot();
@@ -297,8 +343,10 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       if (boxes.length >= 2) {
         state.phase += 1;
         await act(async () => {
-          fireEvent.click(boxes[0] as Element);
-          fireEvent.click(boxes[boxes.length - 1] as Element);
+          for (const box of [boxes[0], boxes[boxes.length - 1]] as Element[]) {
+            use(box);
+            fireEvent.click(box);
+          }
         });
         await settle();
         snapshot();
@@ -317,6 +365,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       );
       if (input) {
         await act(async () => {
+          use(input);
           fireEvent.change(input, { target: { value: (bound.drive as { name: string }).name } });
         });
         await press(button(label('create_branch_f102a103'), region(bound.region)));
@@ -354,6 +403,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       // A select already on the value is no step a person takes.
       if (onlyIfChanged && field.value === value) return true;
       await act(async () => {
+        use(field);
         fireEvent.change(field, { target: { value } });
       });
       return true;
@@ -365,7 +415,10 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       ];
       if (!theirs.length) return;
       await act(async () => {
-        for (const radio of theirs) fireEvent.click(radio);
+        for (const radio of theirs) {
+          use(radio);
+          fireEvent.click(radio);
+        }
       });
       await press(button(label('merge_with_these_choices_3db76e03'), region(bound.region)));
     };
@@ -375,6 +428,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       );
       if (input) {
         await act(async () => {
+          use(input);
           fireEvent.change(input, { target: { value: (bound.drive as { title: string }).title } });
         });
         await press(button(label('fork_this_template_e81d1875'), region(bound.region)));
@@ -404,6 +458,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       const field = region(bound.region)?.querySelector(`[aria-label="${label(labelKey)}"]`);
       if (!field) return false;
       await act(async () => {
+        use(field);
         fireEvent.change(field, { target: { value } });
       });
       return true;
@@ -424,7 +479,10 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
           []),
       ];
       await act(async () => {
-        for (const box of boxes.filter((b) => b.checked)) fireEvent.click(box);
+        for (const box of boxes.filter((b) => b.checked)) {
+          use(box);
+          fireEvent.click(box);
+        }
       });
       await press(button(label('save_1509f561'), region(bound.region)));
     }
@@ -499,6 +557,9 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
   } catch (caught) {
     error = `driver: ${(caught as Error).message}`;
   } finally {
+    // Every refusal still on screen: focus inside one of them is on the refusal.
+    const shown = steps.flatMap((s) => (s.refusal ? refusalShown(document.body, s.refusal) : []));
+    focus = focusOf(document, region(bound.region), shown.map(refusalBox));
     view.unmount();
     client.clear();
     globalThis.fetch = realFetch;
@@ -514,13 +575,18 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       control: bound.control,
       ...(bound.missing.length ? { partial: true, missing: bound.missing } : {}),
     },
-    steps: steps.map(({ phase, fixtureKey, ...step }) => ({
+    steps: steps.map(({ phase, fixtureKey, refusal: _refusal, ...step }) => ({
       ...step,
       ...(step.answer.code === 'fixture-missing' ? { fixtureKey } : {}),
       shown: shownAfter[phase] ?? { text: '', codes: [], actions: [] },
     })),
     writes,
     error,
+    access: {
+      controls,
+      announced: heard.length ? heard.every(Boolean) : null,
+      focus,
+    } satisfies Access,
   };
 }
 
