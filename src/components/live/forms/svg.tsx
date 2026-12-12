@@ -1,14 +1,48 @@
-// The drawing kit every form shares: one 320-unit-wide viewBox that scales to the card, theme
-// tokens for every colour (the series palette, success/destructive for good/bad, muted for the
-// rest), and text that never overflows its slot. A form draws to scale and names only values it
-// reaches.
+// The drawing kit every form shares: a viewBox that scales to the card, theme tokens for every
+// colour (the series palette, success/destructive for good/bad, muted for the rest), and text that
+// never overflows its slot. A form draws to scale and names only values it reaches.
+//
+// Two ways to draw. A fixed form draws in a 320-unit-wide box that the card scales down whole
+// (letterboxed when the card is wider). A fitted form (owner rule 2026-12-11: no grey margins)
+// reads the measured box of its card's chart slot (useChartBox, in viewBox units, UNIT_PX pixels
+// each) and draws to its full width and as much of its height as its content can use, passing that
+// width to <Chart>. Forms move to fitted one family at a time; both draw correctly meanwhile.
 
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import { formatAxisValue, formatFigureValue } from '../archetypes/format';
 import type { VisualMetric } from './shape';
 
 export const VIEW_W = 320;
+
+/** Pixels per viewBox unit a fitted form draws at: a 10.5-unit label reads about 12px. */
+export const UNIT_PX = 1.15;
+
+/** The chart slot's box in viewBox units. `h` is 0 when it has not been measured (server render,
+ *  a test, a flowing card with no height of its own): a fitted form then uses its own height. */
+export type ChartBox = { w: number; h: number };
+
+const ChartBoxContext = createContext<ChartBox>({ w: VIEW_W, h: 0 });
+export const ChartBoxProvider = ChartBoxContext.Provider;
+
+export function useChartBox(): ChartBox {
+  return useContext(ChartBoxContext);
+}
+
+/** A measured slot in pixels as the box a fitted form draws in: never narrower than VIEW_W. */
+export function chartBoxOf(px: { width: number; height: number }): ChartBox {
+  return {
+    w: Math.max(VIEW_W, Math.round(px.width / UNIT_PX)),
+    h: Math.max(0, Math.round(px.height / UNIT_PX)),
+  };
+}
+
+/** A fitted form's height: the room the slot offers, held between what its content needs and
+ *  the most it can use; its own `fallback` when the slot was not measured. */
+export function fitHeight(box: ChartBox, fallback: number, min: number, max: number): number {
+  if (box.h <= 0) return fallback;
+  return Math.round(Math.min(max, Math.max(min, box.h)));
+}
 
 export const INK = {
   accent: 'var(--live-series-1)',
@@ -52,24 +86,33 @@ export const n1 = (value: number): string => String(Math.round(value * 10) / 10)
 
 export function Chart({
   height,
+  width,
   label,
   children,
 }: {
   height: number;
+  /** A fitted form's width (useChartBox().w); absent for a fixed 320-unit form. */
+  width?: number;
   label: string;
   children: ReactNode;
 }) {
+  const fitted = width !== undefined;
   return (
     <svg
       aria-label={label}
-      className="mx-auto block h-auto max-h-full w-full max-w-[34rem] overflow-visible [&_text]:pointer-events-none"
-      // On the fitted canvas the piece is a size container: the drawing takes at most about half
-      // its height, so the hero, the line and "Ver datos" always fit under it.
-      style={{ maxHeight: 'min(48cqh, 26rem)' }}
+      className={
+        fitted
+          ? 'block h-auto max-h-full w-full overflow-visible [&_text]:pointer-events-none'
+          : 'mx-auto block h-auto max-h-full w-full max-w-[34rem] overflow-visible [&_text]:pointer-events-none'
+      }
+      // A fixed form takes at most about half the piece's height, so the hero, the line and
+      // "Ver datos" always fit under it. A fitted form was drawn to the slot's own height.
+      style={fitted ? undefined : { maxHeight: 'min(48cqh, 26rem)' }}
       data-testid="live-form-chart"
+      data-fitted={fitted ? 'true' : undefined}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      viewBox={`0 0 ${VIEW_W} ${height}`}
+      viewBox={`0 0 ${fitted ? width : VIEW_W} ${height}`}
     >
       {children}
     </svg>

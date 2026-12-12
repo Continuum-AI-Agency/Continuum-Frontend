@@ -2,7 +2,32 @@
 // for a cost, highest otherwise) takes the accent, the rest stay quiet.
 
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
-import { Chart, clipNames, fmt, INK, Label, n1, pctDiff, textWidth, VIEW_W } from '../svg';
+import {
+  Chart,
+  type ChartBox,
+  clipNames,
+  fmt,
+  INK,
+  Label,
+  n1,
+  pctDiff,
+  textWidth,
+  useChartBox,
+} from '../svg';
+
+/** A fitted row list's geometry: rows share the measured height (within `base`..1.5×`base`), and
+ *  the name column is as wide as the longest name needs, up to 38% of the width. */
+function rowsFit(box: ChartBox, rows: number, base: number, reserve: number) {
+  const rowH =
+    box.h > 0 && rows > 0 ? Math.min(base * 1.5, Math.max(base, (box.h - reserve) / rows)) : base;
+  return { width: box.w, rowH };
+}
+
+function nameColumn(labels: readonly string[], base: number, width: number): number {
+  const longest = Math.max(0, ...labels.map((label) => textWidth(label)));
+  return Math.round(Math.min(width * 0.38, Math.max(base, longest + 10)));
+}
+
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const TOP = 5;
@@ -19,19 +44,24 @@ type Measured = VisualItem & { value: number };
 function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, TOP);
   const avg = meanOf(rankedItems(shape).map((item) => item.value));
-  const rowH = 28;
-  const labelW = 122;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 28, 16);
+  const barH = Math.round(rowH * 0.57);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    122,
+    width,
+  );
   const valueW = 74;
   const height = items.length * rowH;
   const max = Math.max(...items.map((item) => item.value), avg);
-  const scale = (value: number) => (max <= 0 ? 0 : (value / max) * (VIEW_W - labelW - valueW));
+  const scale = (value: number) => (max <= 0 ? 0 : (value / max) * (width - labelW - valueW));
   const avgX = labelW + scale(avg);
   const names = clipNames(
     items.map((item) => item.label),
     labelW - 8,
   );
   return (
-    <Chart height={height + 16} label={shape.metric.label}>
+    <Chart height={height + 16} label={shape.metric.label} width={width}>
       <line
         stroke={INK.text}
         strokeDasharray="3 3"
@@ -45,20 +75,21 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
       </Label>
       {items.map((item, index) => {
         const y = index * rowH;
+        const mid = y + rowH / 2;
         return (
           <g data-form-item={item.key} key={item.key}>
-            <Label short={names[index]} tone="text" x={0} y={y + 18}>
+            <Label short={names[index]} tone="text" x={0} y={mid + 4}>
               {item.label}
             </Label>
             <rect
               fill={index === 0 ? INK.accent : INK.dim}
-              height={16}
+              height={barH}
               rx={4}
               width={n1(Math.max(scale(item.value), 1))}
               x={labelW}
-              y={y + 6}
+              y={n1(mid - barH / 2)}
             />
-            <Label halo tone="value" x={labelW + scale(item.value) + 6} y={y + 18}>
+            <Label halo tone="value" x={labelW + scale(item.value) + 6} y={mid + 4}>
               {fmt(shape.metric, item.value, locale)}
             </Label>
           </g>
@@ -112,21 +143,25 @@ const LOLLIPOP_TOP = 6;
 
 function LollipopChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, LOLLIPOP_TOP);
-  const rowH = 26;
-  const labelW = 122;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 26, 0);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    122,
+    width,
+  );
   const valueW = 74;
   const height = items.length * rowH;
   const max = Math.max(...items.map((item) => item.value));
   const scale = (value: number) =>
-    max <= 0 ? 0 : (Math.max(value, 0) / max) * (VIEW_W - labelW - valueW);
+    max <= 0 ? 0 : (Math.max(value, 0) / max) * (width - labelW - valueW);
   const names = clipNames(
     items.map((item) => item.label),
     labelW - 8,
   );
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={width}>
       {items.map((item, index) => {
-        const y = index * rowH + 13;
+        const y = index * rowH + rowH / 2;
         const end = labelW + scale(item.value);
         const color = index === 0 ? INK.accent : INK.dim;
         return (
@@ -188,8 +223,13 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     .map((item) => ({ item, diff: item.value - mean }))
     .sort((a, b) => (shape.metric.lowIsGood ? a.diff - b.diff : b.diff - a.diff))
     .slice(0, 8);
-  const rowH = 24;
-  const labelW = 108;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 24, 0);
+  const barH = Math.round(rowH * 0.58);
+  const labelW = nameColumn(
+    items.map(({ item }) => item.label),
+    108,
+    width,
+  );
   const valueOf = (diff: number) =>
     `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(shape.metric, Math.abs(diff), locale)}`;
   // Each side keeps room for the widest value it writes, so a value beside a long bar below the
@@ -198,8 +238,8 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     72,
     Math.max(...items.map((entry) => textWidth(valueOf(entry.diff))), 24) + 6,
   );
-  const zero = labelW + (VIEW_W - labelW) / 2;
-  const half = Math.max((VIEW_W - labelW) / 2 - valueW, 16);
+  const zero = labelW + (width - labelW) / 2;
+  const half = Math.max((width - labelW) / 2 - valueW, 16);
   const maxAbs = Math.max(...items.map((entry) => Math.abs(entry.diff))) || 1;
   const height = items.length * rowH;
   const names = clipNames(
@@ -207,32 +247,32 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     labelW - 8,
   );
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={width}>
       <line stroke={INK.text} x1={n1(zero)} x2={n1(zero)} y1={0} y2={height} />
       {items.map(({ item, diff }, index) => {
-        const y = index * rowH;
-        const width = (Math.abs(diff) / maxAbs) * half;
+        const mid = index * rowH + rowH / 2;
+        const length = (Math.abs(diff) / maxAbs) * half;
         const good = isGoodVsMean(shape, item.value, mean);
         // Below the mean grows left of the axis, above grows right, whatever is "good".
         const left = diff < 0;
         return (
           <g data-form-item={item.key} data-form-good={good ? 'true' : 'false'} key={item.key}>
-            <Label short={names[index]} tone="text" x={0} y={y + 16}>
+            <Label short={names[index]} tone="text" x={0} y={mid + 4}>
               {item.label}
             </Label>
             <rect
               fill={shape.metric.neutral ? INK.accent : good ? INK.good : INK.bad}
-              height={14}
+              height={barH}
               rx={3}
-              width={n1(Math.max(width, 1))}
-              x={n1(left ? zero - width : zero)}
-              y={y + 5}
+              width={n1(Math.max(length, 1))}
+              x={n1(left ? zero - length : zero)}
+              y={n1(mid - barH / 2)}
             />
             <Label
               anchor={left ? 'end' : 'start'}
               tone="value"
-              x={left ? zero - width - 4 : zero + width + 4}
-              y={y + 16}
+              x={left ? zero - length - 4 : zero + length + 4}
+              y={mid + 4}
             >
               {valueOf(diff)}
             </Label>
@@ -458,10 +498,15 @@ const podium = defineForm({
 function BulletChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, 8);
   const mean = meanOf(measuredItems(shape).map((item) => item.value));
-  const rowH = 30;
-  const labelW = 96;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 30, 16);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    96,
+    width,
+  );
   const valueW = 72;
-  const trackW = VIEW_W - labelW - valueW;
+  const trackW = width - labelW - valueW;
+  const pad = (rowH - 30) / 2;
   const max = Math.max(...items.map((item) => item.value), mean) * 1.1 || 1;
   const scale = (value: number) => (Math.max(value, 0) / max) * trackW;
   const meanX = labelW + scale(mean);
@@ -471,9 +516,9 @@ function BulletChart({ shape, locale }: FormChartProps<'items'>) {
     labelW - 8,
   );
   return (
-    <Chart height={height + 16} label={shape.metric.label}>
+    <Chart height={height + 16} label={shape.metric.label} width={width}>
       {items.map((item, index) => {
-        const y = index * rowH;
+        const y = index * rowH + pad;
         const good = isGoodVsMean(shape, item.value, mean);
         return (
           <g data-form-item={item.key} key={item.key}>

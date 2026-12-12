@@ -5,13 +5,14 @@
 // figure), and back.
 
 import type { LiveModule } from '@continuum/contracts';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useArchetypeLocale } from '../archetypes/copy';
 import { livePaletteClass } from '../archetypes/palette';
 import type { ArchetypeSize } from '../archetypes/types';
 import { useFormPointing } from './pointing';
 import type { VisualShape } from './shape';
+import { type ChartBox, ChartBoxProvider, chartBoxOf, VIEW_W } from './svg';
 import { type AnyFormSpec, say } from './types';
 
 /** A money hero is drawn without its ISO code (like the chart's own labels); the code follows it
@@ -46,6 +47,7 @@ export function VisualCard({
   const Chart = form.Chart;
   const chartRef = useRef<HTMLDivElement>(null);
   useFormPointing(chartRef, module, shape, !showData);
+  const box = useSlotBox(chartRef, !showData);
   return (
     <div
       className={cn('flex h-full min-h-0 min-w-0 flex-col gap-2 text-sm', livePaletteClass)}
@@ -81,7 +83,9 @@ export function VisualCard({
             </p>
           ) : null}
           <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5" ref={chartRef}>
-            <Chart locale={locale} shape={shape} size={size} />
+            <ChartBoxProvider value={box}>
+              <Chart locale={locale} shape={shape} size={size} />
+            </ChartBoxProvider>
           </div>
           <p className="line-clamp-2 text-[13px] leading-snug" data-testid="live-form-take">
             {reading.take}
@@ -109,4 +113,22 @@ export function VisualCard({
       </div>
     </div>
   );
+}
+
+/** The chart slot's box, measured while the chart shows and re-measured when the card resizes. */
+function useSlotBox(ref: RefObject<HTMLDivElement | null>, active: boolean): ChartBox {
+  const [box, setBox] = useState<ChartBox>({ w: VIEW_W, h: 0 });
+  useEffect(() => {
+    const slot = ref.current;
+    if (!active || !slot || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const next = chartBoxOf({ width: slot.clientWidth, height: slot.clientHeight });
+      setBox((held) => (held.w === next.w && Math.abs(held.h - next.h) < 4 ? held : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [ref, active]);
+  return box;
 }

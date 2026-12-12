@@ -8,6 +8,7 @@ import {
   arcPath,
   Chart,
   clip,
+  fitHeight,
   fmt,
   INK,
   Label,
@@ -16,6 +17,7 @@ import {
   partColor,
   pctOf,
   textWidth,
+  useChartBox,
   VIEW_W,
 } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -103,40 +105,61 @@ function leaderRead(shape: ItemsShape, locale: ArchetypeLocale, withHero: boolea
 
 // --- donut ---------------------------------------------------------------------------------
 
+/** Wider than this (width over height), the legend sits beside the ring instead of under it. */
+const DONUT_SIDE_LEGEND = 1.6;
+
 function DonutChart({ shape, locale }: FormChartProps<'items'>) {
   const parts = partsOf(shape, locale);
   const total = totalOf(parts);
-  const cx = VIEW_W / 2;
-  const cy = 78;
+  const box = useChartBox();
+  const beside = box.h > 0 && box.w / box.h > DONUT_SIDE_LEGEND;
+  // Beside: a square ring as tall as the slot. Under: the slot's width, a ring as tall as fits.
+  const height = beside ? fitHeight(box, 156, 120, 300) : fitHeight(box, 156, 140, 260);
+  const width = beside ? height : box.w;
+  const cx = width / 2;
+  const cy = height / 2;
+  const outer = Math.max(40, Math.min(height / 2 - 6, width / 2 - 6, 130));
+  const inner = outer * 0.66;
   let angle = -Math.PI / 2;
+  const ring = (
+    <Chart height={height} label={shape.metric.label} width={width}>
+      {parts.map((part, index) => {
+        const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
+        const a0 = angle;
+        angle += sweep;
+        if (sweep <= 0) return null;
+        // A part that is the whole circle is drawn a hair short, so the arc has two distinct ends.
+        const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
+        return (
+          <path
+            d={arcPath(cx, cy, inner, outer, a0 + 0.012, Math.max(a0 + 0.012, end))}
+            data-form-item={part.key}
+            fill={partColor(index)}
+            key={part.key}
+          />
+        );
+      })}
+      <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
+        {fmt(shape.metric, total, locale)}
+      </Label>
+      <Label anchor="middle" x={cx} y={cy + 20}>
+        {say(locale, 'total', 'total')}
+      </Label>
+    </Chart>
+  );
+  if (!beside) {
+    return (
+      <>
+        {ring}
+        {partsLegend(parts, total)}
+      </>
+    );
+  }
   return (
-    <>
-      <Chart height={156} label={shape.metric.label}>
-        {parts.map((part, index) => {
-          const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
-          const a0 = angle;
-          angle += sweep;
-          if (sweep <= 0) return null;
-          // A part that is the whole circle is drawn a hair short, so the arc has two distinct ends.
-          const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
-          return (
-            <path
-              d={arcPath(cx, cy, 46, 70, a0 + 0.012, Math.max(a0 + 0.012, end))}
-              data-form-item={part.key}
-              fill={partColor(index)}
-              key={part.key}
-            />
-          );
-        })}
-        <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
-          {fmt(shape.metric, total, locale)}
-        </Label>
-        <Label anchor="middle" x={cx} y={cy + 20}>
-          {say(locale, 'total', 'total')}
-        </Label>
-      </Chart>
-      {partsLegend(parts, total)}
-    </>
+    <div className="flex min-w-0 items-center gap-4" data-testid="live-form-donut-beside">
+      <div className="min-w-0 shrink-0 basis-[42%]">{ring}</div>
+      <div className="min-w-0 flex-1">{partsLegend(parts, total)}</div>
+    </div>
   );
 }
 
@@ -193,15 +216,17 @@ const TREEMAP_H = 170;
 
 function TreemapChart({ shape, locale }: FormChartProps<'items'>) {
   const parts = partsOf(shape, locale, 8).filter((part) => part.value > 0);
+  const box = useChartBox();
+  const height = fitHeight(box, TREEMAP_H, 120, 360);
   const rects = splitRects(
     parts.map((part, index) => ({ ...part, index })),
     0,
     0,
-    VIEW_W,
-    TREEMAP_H,
+    box.w,
+    height,
   );
   return (
-    <Chart height={TREEMAP_H} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={box.w}>
       {rects.map((rect) => {
         const fits = rect.w > 70 && rect.h > 34;
         return (
