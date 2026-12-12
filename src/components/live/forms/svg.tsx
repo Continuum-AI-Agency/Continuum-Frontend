@@ -18,6 +18,9 @@ export const VIEW_W = 320;
 /** Pixels per viewBox unit a fitted form draws at: a 10.5-unit label reads about 12px. */
 export const UNIT_PX = 1.15;
 
+/** The share of the measured slot height a fitted form draws in. */
+const SLOT_SHARE = 0.92;
+
 /** The chart slot's box in viewBox units. `h` is 0 when it has not been measured (server render,
  *  a test, a flowing card with no height of its own): a fitted form then uses its own height. */
 export type ChartBox = { w: number; h: number };
@@ -33,7 +36,9 @@ export function useChartBox(): ChartBox {
 export function chartBoxOf(px: { width: number; height: number }): ChartBox {
   return {
     w: Math.max(VIEW_W, Math.round(px.width / UNIT_PX)),
-    h: Math.max(0, Math.round(px.height / UNIT_PX)),
+    // A little short of the slot: a drawing that took every pixel would push the line under it
+    // and the card would cut its last row.
+    h: Math.max(0, Math.round((px.height * SLOT_SHARE) / UNIT_PX)),
   };
 }
 

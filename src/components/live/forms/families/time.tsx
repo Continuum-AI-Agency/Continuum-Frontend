@@ -5,7 +5,20 @@
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { DayReader } from '../DayReader';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
-import { arcPath, Chart, fmt, INK, Label, Legend, n1, partColor, pctDiff, VIEW_W } from '../svg';
+import {
+  arcPath,
+  Chart,
+  fitHeight,
+  fmt,
+  INK,
+  Label,
+  Legend,
+  n1,
+  partColor,
+  pctDiff,
+  useChartBox,
+  VIEW_W,
+} from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 type Measured = { t: string; value: number; index: number };
@@ -121,28 +134,30 @@ function linePath(points: readonly { x: number; y: number }[]): string {
 }
 
 /** Text anchor that keeps a label inside 0..320 for a label centred at x. */
-function anchorFor(x: number): 'start' | 'middle' | 'end' {
-  return x < 70 ? 'start' : x > VIEW_W - 70 ? 'end' : 'middle';
+function anchorFor(width: number, x: number): 'start' | 'middle' | 'end' {
+  return x < 70 ? 'start' : x > width - 70 ? 'end' : 'middle';
 }
 
 // --- multi-line ------------------------------------------------------------------------------
 
 function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 280);
   const lines = shape.series.map((series) => measuredPoints(series.points));
   const all = lines.flat().map((point) => point.value);
   const min = Math.min(...all);
   const max = Math.max(...all);
   const span = max - min || 1;
   const length = Math.max(...shape.series.map((series) => series.points.length), 2);
-  const x = (index: number) => 4 + (index / (length - 1)) * (VIEW_W - 8);
+  const x = (index: number) => 4 + (index / (length - 1)) * (W - 8);
   const y = (value: number) => height - 20 - ((value - min) / span) * (height - 32);
   const first = shape.series[0]?.points[0]?.t;
   const last = shape.series[0]?.points[shape.series[0].points.length - 1]?.t;
   return (
     <>
-      <Chart height={height} label={shape.metric.label}>
-        <line stroke={INK.line} x1={0} x2={VIEW_W} y1={height - 20} y2={height - 20} />
+      <Chart width={W} height={height} label={shape.metric.label}>
+        <line stroke={INK.line} x1={0} x2={W} y1={height - 20} y2={height - 20} />
         {lines.map((points, i) => {
           const color = partColor(i);
           const end = points[points.length - 1];
@@ -167,7 +182,7 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
           </Label>
         ) : null}
         {last ? (
-          <Label anchor="end" x={VIEW_W} y={height - 4}>
+          <Label anchor="end" x={W} y={height - 4}>
             {pointLabel(last, shape.granularity, locale)}
           </Label>
         ) : null}
@@ -227,7 +242,9 @@ const multiLine = defineForm({
 // --- area-peak -------------------------------------------------------------------------------
 
 function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 120;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 120, 100, 280);
   const series = shape.series[0];
   const points = firstPoints(shape);
   const total = Math.max((series?.points.length ?? 2) - 1, 1);
@@ -235,7 +252,7 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
   const min = Math.min(0, ...points.map((point) => point.value));
   const span = max - min || 1;
   const base = height - 18;
-  const x = (index: number) => (index / total) * VIEW_W;
+  const x = (index: number) => (index / total) * W;
   const y = (value: number) => base - ((value - min) / span) * (base - 22);
   const peak = points.reduce(
     (top, point) => (point.value > top.value ? point : top),
@@ -245,10 +262,10 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
   const first = coords[0];
   const lastCoord = coords[coords.length - 1];
   const px = x(peak.index);
-  const peakAnchor = px > VIEW_W - 90 ? 'end' : px < 90 ? 'start' : 'middle';
+  const peakAnchor = px > W - 90 ? 'end' : px < 90 ? 'start' : 'middle';
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} x1={0} x2={VIEW_W} y1={base} y2={base} />
+    <Chart width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
       {first && lastCoord ? (
         <polygon
           fill={INK.accent}
@@ -273,7 +290,7 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
         </Label>
       ) : null}
       {series?.points[total] ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
+        <Label anchor="end" x={W} y={height - 4}>
           {pointLabel(series.points[total].t, shape.granularity, locale)}
         </Label>
       ) : null}
@@ -321,7 +338,9 @@ const areaPeak = defineForm({
 // --- daily-columns ---------------------------------------------------------------------------
 
 function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 118;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 118, 100, 280);
   const base = height - 18;
   const series = shape.series[0];
   const length = series?.points.length ?? 1;
@@ -330,10 +349,10 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
   const max = Math.max(...values, 0) || 1;
   const mean = meanOf(values);
   const best = bestOf(shape, points);
-  const bw = VIEW_W / length;
+  const bw = W / length;
   const y = (value: number) => base - (Math.max(value, 0) / max) * (base - 14);
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart width={W} height={height} label={shape.metric.label}>
       {points.map((point) => (
         <rect
           data-form-best={point === best ? '' : undefined}
@@ -350,11 +369,11 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
         stroke={INK.text}
         strokeDasharray="3 3"
         x1={0}
-        x2={VIEW_W}
+        x2={W}
         y1={n1(y(mean))}
         y2={n1(y(mean))}
       />
-      <Label anchor="end" x={VIEW_W} y={y(mean) - 5}>
+      <Label anchor="end" x={W} y={y(mean) - 5}>
         {`${say(locale, 'promedio', 'average')} ${fmt(shape.metric, mean, locale)}`}
       </Label>
       {series?.points[0] ? (
@@ -363,7 +382,7 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
         </Label>
       ) : null}
       {series?.points[length - 1] ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
+        <Label anchor="end" x={W} y={height - 4}>
           {pointLabel(series.points[length - 1]?.t ?? '', shape.granularity, locale)}
         </Label>
       ) : null}
@@ -437,7 +456,9 @@ function bandOf(shape: SeriesShape) {
 }
 
 function BandChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 280);
   const base = height - 16;
   const { points, lo, hi } = bandOf(shape);
   const length = Math.max((shape.series[0]?.points.length ?? 2) - 1, 1);
@@ -445,7 +466,7 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
   const max = Math.max(...values, hi);
   const min = Math.min(...values, lo, 0);
   const span = max - min || 1;
-  const x = (index: number) => 4 + (index / length) * (VIEW_W - 8);
+  const x = (index: number) => 4 + (index / length) * (W - 8);
   const y = (value: number) => base - ((value - min) / span) * (base - 10);
   const worst = worstOf(shape, points);
   const goodColor = (value: number) => {
@@ -454,12 +475,12 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
     return high === shape.metric.lowIsGood ? INK.bad : INK.good;
   };
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart width={W} height={height} label={shape.metric.label}>
       <rect
         fill={INK.accent}
         fillOpacity={0.1}
         height={n1(Math.max(y(lo) - y(hi), 1))}
-        width={VIEW_W}
+        width={W}
         x={0}
         y={n1(y(hi))}
       />
@@ -482,12 +503,12 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
             r={4}
           />
         ))}
-      <Label anchor="end" x={VIEW_W - 4} y={y(hi) + 13}>
+      <Label anchor="end" x={W - 4} y={y(hi) + 13}>
         {say(locale, 'lo normal', 'normal range')}
       </Label>
       {worst ? (
         <Label
-          anchor={anchorFor(x(worst.index))}
+          anchor={anchorFor(W, x(worst.index))}
           tone="value"
           x={x(worst.index)}
           y={Math.max(y(worst.value) - 8, 10)}
@@ -745,18 +766,20 @@ function quartiles(values: readonly number[]): { q1: number; q3: number } {
 }
 
 function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
   const values = firstPoints(shape).map((point) => point.value);
   const buckets = bucketsOf(values);
-  const height = 116;
+  const height = fitHeight(box, 116, 100, 260);
   const base = height - 18;
-  const bw = VIEW_W / buckets.length;
+  const bw = W / buckets.length;
   const max = Math.max(...buckets.map((bucket) => bucket.count)) || 1;
   const mode = buckets.findIndex((bucket) => bucket.count === max);
   const y = (count: number) => base - (count / max) * (base - 14);
   const first = buckets[0];
   const last = buckets[buckets.length - 1];
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart width={W} height={height} label={shape.metric.label}>
       {buckets.map((bucket, i) => (
         <g key={bucket.from}>
           <rect
@@ -780,7 +803,7 @@ function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
         </Label>
       ) : null}
       {last ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
+        <Label anchor="end" x={W} y={height - 4}>
           {fmt(shape.metric, last.to, locale)}
         </Label>
       ) : null}
@@ -887,7 +910,9 @@ function timelineOf(
 }
 
 function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 240);
   const mid = 70;
   const { events } = timelineOf(shape, locale);
   const window = windowOf(shape);
@@ -904,12 +929,12 @@ function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
   };
   const color = { accent: INK.accent, good: INK.good, bad: INK.bad } as const;
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} strokeWidth={2} x1={10} x2={VIEW_W - 10} y1={mid} y2={mid} />
+    <Chart width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} strokeWidth={2} x1={10} x2={W - 10} y1={mid} y2={mid} />
       {events.map((event, i) => {
-        const x = 10 + position(event.t) * (VIEW_W - 20);
+        const x = 10 + position(event.t) * (W - 20);
         const up = i % 2 === 0;
-        const anchor = anchorFor(x);
+        const anchor = anchorFor(W, x);
         const ty = up ? mid - 44 : mid + 32;
         return (
           <g data-form-event="" key={`${event.t}-${event.title}`}>
@@ -996,12 +1021,14 @@ function monthOf(shape: SeriesShape) {
 }
 
 function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
   const month = monthOf(shape);
   if (!month) return null;
-  const height = 120;
+  const height = fitHeight(box, 120, 100, 280);
   const base = height - 18;
   const top = Math.max(month.projected, month.sum) * 1.05 || 1;
-  const x = (day: number) => 8 + ((day - 1) / Math.max(month.days - 1, 1)) * (VIEW_W - 16);
+  const x = (day: number) => 8 + ((day - 1) / Math.max(month.days - 1, 1)) * (W - 16);
   const y = (value: number) => base - (value / top) * (base - 12);
   let running = 0;
   const coords = month.inMonth.map((point) => {
@@ -1014,8 +1041,8 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
     new Date(Date.UTC(month.year, month.month, 15)),
   );
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} x1={8} x2={VIEW_W - 8} y1={base} y2={base} />
+    <Chart width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} x1={8} x2={W - 8} y1={base} y2={base} />
       <polyline
         fill="none"
         points={`${n1(x(firstDay))},${n1(y(0))} ${linePath(coords)}`}
@@ -1042,7 +1069,7 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
         </>
       ) : null}
       <Label x={8} y={height - 4}>{`1 ${monthName}`}</Label>
-      <Label anchor="end" x={VIEW_W - 8} y={height - 4}>{`${month.days} ${monthName}`}</Label>
+      <Label anchor="end" x={W - 8} y={height - 4}>{`${month.days} ${monthName}`}</Label>
     </Chart>
   );
 }

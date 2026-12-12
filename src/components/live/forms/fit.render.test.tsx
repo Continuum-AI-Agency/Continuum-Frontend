@@ -41,7 +41,7 @@ function viewBoxOf(form: AnyFormSpec, shape: ItemsShape, box?: { w: number; h: n
 
 describe('the measured box', () => {
   it('turns pixels into viewBox units, never narrower than the fixed width', () => {
-    expect(chartBoxOf({ width: 805, height: 230 })).toEqual({ w: 700, h: 200 });
+    expect(chartBoxOf({ width: 805, height: 250 })).toEqual({ w: 700, h: 200 });
     expect(chartBoxOf({ width: 200, height: 100 }).w).toBe(VIEW_W);
   });
 

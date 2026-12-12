@@ -104,6 +104,50 @@ export function liveWindowSwitchOp(moduleId: string, range: LiveSwitchableRange)
   return { op: 'update', moduleId, patch: { params: { range } } };
 }
 
+/** Calendar months a person can switch a module to (owner decision 2026-12-11), on entries whose
+ *  read takes explicit `since`/`until`: the month so far (to yesterday) and the whole last month. */
+export const LIVE_MONTH_WINDOWS = ['this_month', 'last_month'] as const;
+export type LiveMonthWindow = (typeof LIVE_MONTH_WINDOWS)[number];
+
+/** Whether an entry's read takes explicit calendar days, so it can read a month. */
+export function liveEntryReadsMonths(entry: { params: readonly string[] }): boolean {
+  return entry.params.includes('since') && entry.params.includes('until');
+}
+
+const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+
+/**
+ * The days a month window covers on `today` (an ISO date, the reader's calendar day): this month
+ * runs from its first day to yesterday, so it is null on the first of the month; last month is
+ * the whole previous month.
+ */
+export function liveMonthDates(
+  window: LiveMonthWindow,
+  today: string,
+): { since: string; until: string } | null {
+  const [year, month, day] = today.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  if (window === 'this_month') {
+    if (day === 1) return null;
+    return {
+      since: isoDay(new Date(Date.UTC(year, month - 1, 1))),
+      until: isoDay(new Date(Date.UTC(year, month - 1, day - 1))),
+    };
+  }
+  return {
+    since: isoDay(new Date(Date.UTC(year, month - 2, 1))),
+    until: isoDay(new Date(Date.UTC(year, month - 1, 0))),
+  };
+}
+
+/** The person's op that re-reads a module over a calendar month. */
+export function liveMonthSwitchOp(
+  moduleId: string,
+  dates: { since: string; until: string },
+): LiveOp {
+  return { op: 'update', moduleId, patch: { params: { since: dates.since, until: dates.until } } };
+}
+
 export const LIVE_OP_VERSION = '1' as const;
 
 export const liveOpEnvelopeSchema = z.object({

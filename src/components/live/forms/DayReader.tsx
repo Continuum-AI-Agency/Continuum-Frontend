@@ -18,7 +18,7 @@ import {
 } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import type { SeriesShape } from './shape';
-import { clip, fmt, INK, n1, partColor, textWidth, VIEW_W } from './svg';
+import { clip, fmt, INK, n1, partColor, textWidth, useChartBox } from './svg';
 import { say } from './types';
 
 const LINE = 14;
@@ -65,6 +65,8 @@ export function DayReader({
   when: (t: string) => string;
 }) {
   const [at, setAt] = useState<number | null>(null);
+  // The drawing's width: the fitted box when its form draws to the card, 320 units otherwise.
+  const VIEW_W = useChartBox().w;
   const instants = (shape.series[0]?.points ?? []).map((point) => point.t);
   const reader = useRef(Symbol('day-reader')).current;
   const shared = useSharedDay();
