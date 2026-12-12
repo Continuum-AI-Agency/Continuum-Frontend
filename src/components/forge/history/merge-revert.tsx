@@ -4,7 +4,7 @@
 // ref's newest change. What a refusal says and offers is refusals.tsx's.
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { writeForgeHistory } from '@/lib/library/templateSources';
 import { PartName } from './changes';
@@ -122,21 +122,32 @@ export function RevertVersion({
       }),
     onSuccess: refresh,
   });
+  // How far an earlier proposal of this undo got: its branch, and whether the undo landed there.
+  // Retry carries on from there: making `undo-<head>` again is refused (BRANCH_EXISTS), and so is
+  // undoing a branch that has already moved off `head`.
+  const proposing = useRef<{ head: string; branch: string; reverted: boolean } | null>(null);
   const propose = useMutation({
     mutationFn: async () => {
-      const made = await writeForgeHistory<{ branch: { id: string } }>(
-        brandId,
-        assetId,
-        'POST',
-        'branches',
-        { name: `undo-${short(head)}`, from: head },
-      );
-      const branch = `draft.${made.branch.id}`;
-      await writeForgeHistory(brandId, assetId, 'POST', 'reverts', {
-        ref: branch,
-        to,
-        expected: head,
-      });
+      if (proposing.current?.head !== head) {
+        const made = await writeForgeHistory<{ branch: { id: string } }>(
+          brandId,
+          assetId,
+          'POST',
+          'branches',
+          { name: `undo-${short(head)}`, from: head },
+        );
+        proposing.current = { head, branch: `draft.${made.branch.id}`, reverted: false };
+      }
+      const step = proposing.current;
+      const { branch } = step;
+      if (!step.reverted) {
+        await writeForgeHistory(brandId, assetId, 'POST', 'reverts', {
+          ref: branch,
+          to,
+          expected: head,
+        });
+        step.reverted = true;
+      }
       return writeForgeHistory(brandId, assetId, 'POST', 'proposals', {
         from: branch,
         into: branchRef,

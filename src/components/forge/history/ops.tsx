@@ -440,6 +440,8 @@ function Stashes({
     mutationFn: async (retry: boolean) => {
       if (retry) return unfinished ? undoOnBranch(unfinished) : undefined;
       if (unfinished || !row?.draft) return;
+      // A new put aside: an earlier one's saved stash is moot by now, and must not hide this one's error.
+      setSaved(null);
       const branch = draftRef(row);
       const head = row.draft;
       // The version's recorded edits are on its history item. The default page (100) misses a

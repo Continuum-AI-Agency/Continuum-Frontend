@@ -54,7 +54,7 @@ const branch = { id: branchId, name: 'summer', archivedAt: null };
 
 type Answer = { status: number; body: unknown };
 /** The panel with its reads answered as listed, and each write answered by `write` (or by its action). */
-function panel(write: Answer | ((action: string) => Answer)) {
+function panel(write: Answer | ((action: string, body: unknown) => Answer)) {
   const reads: Record<string, unknown> = {
     graph: { versions },
     branches: { branches: [{ branch, draft: id(4), published: null }] },
@@ -66,8 +66,9 @@ function panel(write: Answer | ((action: string) => Answer)) {
     const method = init?.method ?? 'GET';
     const action = new URL(url, 'http://localhost').pathname.split('/vcs/')[1] ?? '';
     if (method === 'GET') return new Response(JSON.stringify(reads[action] ?? {}), { status: 200 });
-    sent.push({ method, action, body: JSON.parse(String(init?.body ?? '{}')) });
-    const answer = typeof write === 'function' ? write(action) : write;
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    sent.push({ method, action, body });
+    const answer = typeof write === 'function' ? write(action, body) : write;
     return new Response(JSON.stringify(answer.body), { status: answer.status });
   }) as typeof fetch;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -78,7 +79,7 @@ function panel(write: Answer | ((action: string) => Answer)) {
     </QueryClientProvider>,
   );
   openSections();
-  return { sent, section: screen.getByRole('region', { name: 'Branches' }) };
+  return { sent, reads, section: screen.getByRole('region', { name: 'Branches' }) };
 }
 const versionBoxes = () =>
   within(screen.getByRole('region', { name: 'Versions' }))
@@ -207,4 +208,128 @@ test('Merge into a protected published says why and proposes the same merge inst
     into: 'published',
     title: 'Merge summer into Published',
   });
+});
+
+/** Answers each write by its action; `merges` answers in turn, the last answer repeating. */
+const answering =
+  (
+    merges: Answer[],
+    preview: Answer = { status: 200, body: { previewToken: 'tok', conflicts: [] } },
+  ) =>
+  (action: string): Answer => {
+    if (action === 'merges/preview') return preview;
+    if (action === 'merges') return (merges.length > 1 ? merges.shift() : merges[0]) as Answer;
+    return { status: 200, body: { id: 'p1' } };
+  };
+const PROTECTED = {
+  status: 409,
+  body: { error: 'PROTECTED_REF', detail: 'published is protected' },
+};
+const MERGED = { status: 200, body: { state: 'merged', versionId: id(5) } };
+const PROPOSED = "the brand's owner can approve it";
+
+test('a merge after a proposal shows that merge, not the earlier proposal', async () => {
+  const { section } = panel(answering([PROTECTED, MERGED]));
+  const row = within(section).getByText('summer').closest('li') as HTMLElement;
+  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published' }));
+  const alert = await waitFor(() => within(section).getByRole('alert'));
+  fireEvent.click(within(alert).getByRole('button', { name: 'Propose instead' }));
+  await waitFor(() => expect(section.textContent).toContain(PROPOSED));
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  await waitFor(() => expect(section.textContent).toContain('Merged Published into summer.'));
+  expect(section.textContent).not.toContain(PROPOSED);
+});
+
+test('the viewed branch follows its head when Update from published merges into it', async () => {
+  const { reads, section } = panel(answering([MERGED]));
+  const row = within(section).getByText('summer').closest('li') as HTMLElement;
+  fireEvent.click(within(row).getByRole('button', { name: 'View' }));
+  expect(versionBoxes()).toEqual([id(4), id(3), id(1)]);
+  // The merge makes v5 on the branch: v4 and published's v2 are its parents.
+  reads.graph = {
+    versions: [
+      { id: id(5), parent: id(4), merge: id(2), by: 'ana', at: '2026-12-08T13:00:00Z', refs: [] },
+      ...versions,
+    ],
+  };
+  reads.branches = { branches: [{ branch, draft: id(5), published: null }] };
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  await waitFor(() => expect(section.textContent).toContain('Merged Published into summer.'));
+  await waitFor(() => expect(versionBoxes()).toEqual([id(5), id(4), id(3), id(2), id(1)]));
+  expect(section.textContent).toContain('Showing versions on summer.');
+});
+
+test('a refused merge with the picked sides shows why beside the picker; Retry sends the same sides', async () => {
+  const { sent, section } = panel(
+    answering([{ status: 503, body: { error: 'EVENTS_BUSY', detail: 'EVENTS_BUSY' } }, MERGED], {
+      status: 200,
+      body: { previewToken: 'tok', conflicts: [conflict] },
+    }),
+  );
+  const row = within(section).getByText('summer').closest('li') as HTMLElement;
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  fireEvent.click(
+    await waitFor(() => within(section).getByRole('radio', { name: /Use the incoming one/ })),
+  );
+  fireEvent.click(within(section).getByRole('button', { name: 'Merge with these choices' }));
+  const alert = await waitFor(() => within(section).getByRole('alert'));
+  expect(alert.textContent).toContain('EVENTS_BUSY');
+  // The picker is still there, with the side picked.
+  expect(
+    (within(section).getByRole('radio', { name: /Use the incoming one/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(section.textContent).toContain('Merged Published into summer.'));
+  const merges = sent.filter((s) => s.action === 'merges').map((s) => s.body);
+  expect(merges).toHaveLength(2);
+  expect(merges[1]).toEqual(merges[0] as object);
+  expect(merges[1]).toEqual({
+    brandId,
+    into: `draft.${branchId}`,
+    from: 'published',
+    previewToken: 'tok',
+    resolutions: [{ target: conflict.target, choice: 'theirs' }],
+  });
+});
+
+test('Retry of a proposed undo carries on with the undo branch the refused attempt made', async () => {
+  const undoBranch = '66666666-6666-4666-8666-666666666666';
+  let branchesMade = 0;
+  let undosOnBranch = 0;
+  const { sent } = panel((action, body) => {
+    const { ref } = body as { ref?: string };
+    if (action === 'branches')
+      return branchesMade++
+        ? { status: 409, body: { error: 'BRANCH_EXISTS', detail: 'BRANCH_EXISTS' } }
+        : { status: 201, body: { branch: { id: undoBranch, name: `undo-${id(2).slice(-8)}` } } };
+    if (action === 'reverts' && ref === 'published')
+      return { status: 403, body: { error: 'PROTECTED_REF', detail: 'published is protected' } };
+    if (action === 'reverts')
+      return undosOnBranch++
+        ? { status: 200, body: { versionId: id(6) } }
+        : { status: 503, body: { error: 'EVENTS_BUSY', detail: 'EVENTS_BUSY' } };
+    return { status: 201, body: { id: 'p1' } };
+  });
+  const versionsRegion = screen.getByRole('region', { name: 'Versions' });
+  fireEvent.click(within(versionsRegion).getByRole('button', { name: 'Undo this change' }));
+  const refused = await waitFor(() => within(versionsRegion).getByRole('alert'));
+  fireEvent.click(within(refused).getByRole('button', { name: 'Propose instead' }));
+  const busy = await waitFor(() => {
+    const alert = within(versionsRegion)
+      .getAllByRole('alert')
+      .find((a) => a.textContent?.includes('EVENTS_BUSY'));
+    expect(alert).toBeTruthy();
+    return alert as HTMLElement;
+  });
+  fireEvent.click(within(busy).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(versionsRegion.textContent).toContain(PROPOSED));
+  expect(sent.map((s) => [s.action, (s.body as { ref?: string }).ref ?? null])).toEqual([
+    ['reverts', 'published'],
+    ['branches', null],
+    ['reverts', `draft.${undoBranch}`],
+    ['reverts', `draft.${undoBranch}`],
+    ['proposals', null],
+  ]);
+  expect(sent[4]?.body).toMatchObject({ from: `draft.${undoBranch}`, into: 'published' });
 });

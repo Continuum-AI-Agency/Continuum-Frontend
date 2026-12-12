@@ -401,6 +401,43 @@ test('dropping the stash of an unfinished put aside ends it: no undo without the
   expect(writesTo(sent)).toEqual(['POST stashes', 'POST reverts', `DELETE stashes/${STASH}`]);
 });
 
+test('a new put aside after a moot one shows its own refusal, not the old saved stash', async () => {
+  let stored: unknown[] = [];
+  const recorded = READS['history?limit=1000'];
+  const sent = stub(
+    {
+      'POST stashes': [{ status: 201, body: { id: STASH } }],
+      'POST reverts': [{ status: 503, body: { error: 'STORE_UNAVAILABLE', detail: 'try again' } }],
+      [`DELETE stashes/${STASH}`]: [{ status: 200, body: { dropped: true } }],
+    },
+    () => ({ stashes: stored }),
+  );
+  try {
+    renderPanel();
+    const aside = await section('Work put aside');
+    await waitFor(() => expect(aside.getByText('Nothing is put aside.')).toBeTruthy());
+    stored = [SAVED];
+    fireEvent.click(aside.getByRole('button', { name: 'Put aside' }));
+    await waitFor(() =>
+      expect(aside.getByText(/Put aside, but the branch still has this change/)).toBeTruthy(),
+    );
+    stored = [];
+    fireEvent.click(aside.getByRole('button', { name: 'Drop' }));
+    await waitFor(() => expect(aside.getByText('Nothing is put aside.')).toBeTruthy());
+    // The branch's newest change now has no recorded edits: this put aside is refused on its own.
+    READS['history?limit=1000'] = { items: [] };
+    const putAside = aside.getByRole('button', { name: 'Put aside' }) as HTMLButtonElement;
+    await waitFor(() => expect(putAside.disabled).toBe(false));
+    fireEvent.click(putAside);
+    await waitFor(() =>
+      expect(aside.getByRole('alert').textContent).toContain('NO_RECORDED_EDITS'),
+    );
+    expect(writesTo(sent)).toEqual(['POST stashes', 'POST reverts', `DELETE stashes/${STASH}`]);
+  } finally {
+    READS['history?limit=1000'] = recorded;
+  }
+});
+
 test('search results leave the visual compare on the two versions the compare picked', async () => {
   const still = (n: number) => ({
     blob: `${n}`.repeat(64),

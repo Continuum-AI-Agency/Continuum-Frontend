@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import {
   fetchTemplateReleases,
   moveTemplateRelease,
+  type TemplateReleaseRequest,
   type TemplateReleaseRow,
   type TemplateReleaseTarget,
+  type TemplateRollbackRequest,
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { Refusal, type RefusalMeaning } from './refusals';
@@ -67,27 +69,34 @@ export function ReleaseList({
   const versionPick = useRef<HTMLSelectElement>(null);
   const publishedHead = versions.find((v) => v.refs.includes(PUBLISHED)) ?? null;
   const version = to === PUBLISHED ? publishedHead : (versions.find((v) => v.id === to) ?? null);
+  // The request is built once, when the person submits it: Retry sends that same request (its key,
+  // version and expected head), never one rebuilt from what the selects or the reads show by then.
+  const requestFor = (
+    rollback: TemplateReleaseRow | null,
+  ): TemplateReleaseRequest | TemplateRollbackRequest | null => {
+    const at = rollback ?? where;
+    if (!at) return null;
+    const common = {
+      brandId,
+      // A target known only by its key goes by the key alone.
+      ...(at.bindingId ? { bindingId: at.bindingId } : {}),
+      templateKey: at.templateKey,
+      expectedReleaseId: headOf(at),
+      idempotencyKey: crypto.randomUUID(),
+    };
+    return rollback
+      ? { ...common, releaseId: rollback.id }
+      : { ...common, revisionId: revisionOf(version as ForgeGraphVersion) };
+  };
   const move = useMutation({
-    mutationFn: (rollback: TemplateReleaseRow | null) => {
-      const at = rollback ?? where;
-      if (!at) throw new Error('template_release_target_required');
-      const common = {
-        brandId,
-        // A target known only by its key goes by the key alone.
-        ...(at.bindingId ? { bindingId: at.bindingId } : {}),
-        templateKey: at.templateKey,
-        expectedReleaseId: headOf(at),
-        idempotencyKey: crypto.randomUUID(),
-      };
-      return moveTemplateRelease(
-        assetId,
-        rollback
-          ? { ...common, releaseId: rollback.id }
-          : { ...common, revisionId: revisionOf(version as ForgeGraphVersion) },
-      );
-    },
+    mutationFn: (request: TemplateReleaseRequest | TemplateRollbackRequest) =>
+      moveTemplateRelease(assetId, request),
     onSettled: refresh,
   });
+  const submit = (rollback: TemplateReleaseRow | null) => {
+    const request = requestFor(rollback);
+    if (request) move.mutate(request);
+  };
   const refused = move.error ?? releases.error;
   const items = releases.data?.items ?? [];
 
@@ -110,7 +119,7 @@ export function ReleaseList({
                   size="sm"
                   variant="ghost"
                   disabled={move.isPending}
-                  onClick={() => move.mutate(r)}
+                  onClick={() => submit(r)}
                 >
                   {translateUi('roll_back_to_this_4070b3ee')}
                 </Button>
@@ -133,7 +142,7 @@ export function ReleaseList({
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            move.mutate(null);
+            submit(null);
           }}
         >
           <label className="flex items-center gap-1 text-xs">
@@ -181,7 +190,9 @@ export function ReleaseList({
             move.reset();
             refresh();
           }}
-          onRetry={() => (move.error ? move.mutate(move.variables ?? null) : releases.refetch())}
+          onRetry={() =>
+            move.error && move.variables ? move.mutate(move.variables) : releases.refetch()
+          }
           onRetype={() => {
             move.reset();
             versionPick.current?.focus();

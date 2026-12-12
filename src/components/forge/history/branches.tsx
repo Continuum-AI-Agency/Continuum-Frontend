@@ -5,7 +5,7 @@
 // archive one, bring published's changes into one, or merge one into published.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
@@ -106,8 +106,11 @@ function useBranchMerge(scope: HistoryScope) {
         previewToken: preview.previewToken,
       });
     },
+    // A new merge starts over: the picker and the previous proposal's outcome are the last one's.
     onMutate: ({ resolutions }) => {
-      if (!resolutions) setPending(null);
+      if (resolutions) return;
+      setPending(null);
+      propose.reset();
     },
     // A preview that stopped on conflicts moved nothing: the picker waits, and nothing is read again.
     onSuccess: (merged) => {
@@ -126,7 +129,11 @@ function useBranchMerge(scope: HistoryScope) {
           value1: m.intoName,
         }),
       }),
-    onSuccess: () => merge.reset(),
+    // The proposal takes the merge's place, the picker it waited on included.
+    onSuccess: () => {
+      setPending(null);
+      merge.reset();
+    },
     onSettled: refresh,
   });
   return { merge, propose, pending, cancel: () => setPending(null) };
@@ -145,30 +152,32 @@ function BranchMergeOutcome({
   const { merge, propose, pending, cancel } = merger;
   const asked = merge.variables?.m;
   const again = () => asked && merge.mutate({ m: asked });
-  if (pending)
-    return (
-      <ConflictPicker
-        conflicts={pending.conflicts}
-        busy={merge.isPending}
-        words={BRANCH_WORDS}
-        onMerge={(resolutions) => merge.mutate({ m: pending.merge, resolutions })}
-        onCancel={cancel}
-      />
-    );
   const startOver = () => {
+    cancel();
     merge.reset();
     propose.reset();
     refresh();
   };
+  // A merge with the picker's choices that is refused leaves the picker open, its choices kept, with
+  // the refusal under it: Retry sends the same choices again.
   return (
     <>
+      {pending ? (
+        <ConflictPicker
+          conflicts={pending.conflicts}
+          busy={merge.isPending}
+          words={BRANCH_WORDS}
+          onMerge={(resolutions) => merge.mutate({ m: pending.merge, resolutions })}
+          onCancel={cancel}
+        />
+      ) : null}
       {merge.error && asked ? (
         <Refusal
           error={merge.error}
           meanings={BRANCH_MEANINGS}
           busy={merge.isPending || propose.isPending}
           onRefresh={startOver}
-          onRetry={again}
+          onRetry={() => merge.variables && merge.mutate(merge.variables)}
           onPreview={again}
           onPropose={() => propose.mutate(asked)}
         />
@@ -273,6 +282,17 @@ export function BranchList({
   const publishedHead = versions.find((v) => v.refs.includes(PUBLISHED))?.id ?? null;
   const published = reachable(versions, publishedHead);
   const live = (branches.data?.branches ?? []).filter((row) => !row.branch.archivedAt && row.draft);
+  // The view follows its ref, not the version it was opened on: a merge, an undo or anyone else's
+  // write moves the ref, and the versions shown move with it once the graph holds the new head.
+  const viewedHead =
+    view?.ref === PUBLISHED
+      ? publishedHead
+      : (live.find((row) => `draft.${row.branch.id}` === view?.ref)?.draft ?? null);
+  const headKnown = versions.some((v) => v.id === viewedHead);
+  useEffect(() => {
+    if (view && viewedHead && headKnown && viewedHead !== view.head)
+      onView({ ...view, head: viewedHead });
+  }, [view, viewedHead, headKnown, onView]);
   const rename = () => {
     create.reset();
     setName('');
