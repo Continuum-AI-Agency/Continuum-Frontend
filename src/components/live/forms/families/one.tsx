@@ -6,7 +6,7 @@ import type { LiveDelta, LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatDelta, formatFigureValue } from '../../archetypes/format';
 import { type FigureShape, type FiguresShape, measuredPoints, metricOf } from '../shape';
-import { arcPath, Chart, fmt, INK, Label, n1, pctDiff, VIEW_W } from '../svg';
+import { arcPath, Chart, fmt, INK, Label, n1, pctDiff, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
 
 // --- shared -------------------------------------------------------------------------------------
@@ -45,6 +45,7 @@ function heroOf(figure: LiveFigure, locale: ArchetypeLocale): FormReading['hero'
 // --- figure-line ---------------------------------------------------------------------------------
 
 function FigureLineChart({ shape, locale }: FormChartProps<'figure'>) {
+  const W = useChartBox().w;
   const points = measuredPoints(shape.spark);
   const total = Math.max(shape.spark.length - 1, 1);
   const height = 72;
@@ -53,13 +54,13 @@ function FigureLineChart({ shape, locale }: FormChartProps<'figure'>) {
   const min = Math.min(...values, ...(target != null ? [target] : []));
   const max = Math.max(...values, ...(target != null ? [target] : []));
   const span = max - min || 1;
-  const x = (index: number) => (index / total) * VIEW_W;
+  const x = (index: number) => (index / total) * W;
   const y = (value: number) => height - 6 - ((value - min) / span) * (height - 14);
   const line = points.map((point) => `${n1(x(point.index))},${n1(y(point.value))}`).join(' ');
   const first = points[0];
   const last = points[points.length - 1];
   return (
-    <Chart height={height} label={shape.figure.label}>
+    <Chart width={W} height={height} label={shape.figure.label}>
       {first && last ? (
         <polygon
           fill={INK.accent}
@@ -73,7 +74,7 @@ function FigureLineChart({ shape, locale }: FormChartProps<'figure'>) {
             stroke={INK.good}
             strokeDasharray="4 3"
             x1={0}
-            x2={VIEW_W}
+            x2={W}
             y1={n1(y(target))}
             y2={n1(y(target))}
           />

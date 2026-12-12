@@ -13,7 +13,7 @@ import {
   type SeriesShape,
   type StagesShape,
 } from '../shape';
-import { Chart, fmt, INK, Label, n1, VIEW_W } from '../svg';
+import { Chart, fmt, INK, Label, n1, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const isNum = (value: number | null | undefined): value is number =>
@@ -57,6 +57,7 @@ function placed(shape: ItemsShape): { points: Placed[]; xFigure: LiveFigure | un
 }
 
 function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
+  const W = useChartBox().w;
   const { points, xFigure } = placed(shape);
   const height = 214;
   const pad = 28;
@@ -68,7 +69,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   const [yMin, yMax] = [Math.min(...ys), Math.max(...ys)];
   const ySpan = yMax - yMin || 1;
   const xSpan = xMax - xMin || 1;
-  const x = (value: number) => pad + ((value - xMin) / xSpan) * (VIEW_W - pad - 12);
+  const x = (value: number) => pad + ((value - xMin) / xSpan) * (W - pad - 12);
   // The better value sits on top: low on top for a cost, high on top otherwise.
   const y = (value: number) => {
     const t = (value - yMin) / ySpan;
@@ -85,18 +86,18 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   const mean = meanOf(ys);
   const better = (value: number) => (shape.metric.lowIsGood ? value <= mean : value >= mean);
   return (
-    <Chart height={height} label={say(locale, 'Cuadrante', 'Quadrant')}>
+    <Chart width={W} height={height} label={say(locale, 'Cuadrante', 'Quadrant')}>
       <rect
         fill={INK.good}
         fillOpacity={0.07}
         height={n1(Math.max(ay - band + 10, 0))}
-        width={n1(VIEW_W - pad - 12)}
+        width={n1(W - pad - 12)}
         x={pad}
         y={band - 10}
       />
-      <line stroke={INK.line} x1={pad} x2={VIEW_W - 12} y1={n1(ay)} y2={n1(ay)} />
+      <line stroke={INK.line} x1={pad} x2={W - 12} y1={n1(ay)} y2={n1(ay)} />
       <line stroke={INK.line} x1={n1(ax)} x2={n1(ax)} y1={band - 10} y2={height - pad + 4} />
-      <Label anchor="end" x={VIEW_W - 12} y={10}>
+      <Label anchor="end" x={W - 12} y={10}>
         {say(locale, '↑ escalar · ↓ revisar', '↑ scale · ↓ review')}
       </Label>
       {points.map((p) => {
@@ -117,7 +118,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
       {points
         .filter((p) => p.key === best || p.key === worst)
         .map((p) => {
-          const right = x(p.x) > VIEW_W / 2;
+          const right = x(p.x) > W / 2;
           return (
             <Label
               anchor={right ? 'end' : 'start'}
@@ -134,7 +135,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
       <Label max={22} x={pad} y={height - 8}>
         {`${say(locale, 'menos', 'less')} ${xFigure?.label ?? ''}`.trim()}
       </Label>
-      <Label anchor="end" x={VIEW_W - 12} y={height - 8}>
+      <Label anchor="end" x={W - 12} y={height - 8}>
         {`${say(locale, 'más', 'more')} →`}
       </Label>
     </Chart>
