@@ -13,7 +13,7 @@ import {
   type SeriesShape,
   type StagesShape,
 } from '../shape';
-import { Chart, fmt, INK, Label, n1, useChartBox, VIEW_W } from '../svg';
+import { Chart, fitHeight, fmt, INK, Label, n1, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const isNum = (value: number | null | undefined): value is number =>
@@ -57,9 +57,11 @@ function placed(shape: ItemsShape): { points: Placed[]; xFigure: LiveFigure | un
 }
 
 function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
-  const W = useChartBox().w;
+  const box = useChartBox();
+  const W = box.w;
   const { points, xFigure } = placed(shape);
-  const height = 214;
+  // As tall as the slot allows, so its lowest points and their labels stay inside the card.
+  const height = fitHeight(box, 214, 150, 300);
   const pad = 28;
   // The plot starts under a band that holds the "scale" note, so no point label can sit on it.
   const band = 24;

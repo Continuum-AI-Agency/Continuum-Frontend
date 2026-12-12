@@ -284,11 +284,44 @@ describe('JainaReportV2 — the answer reads as the answer', () => {
     render(<JainaReportV2 report={report} isStreaming={false} />);
     const summary = screen.getByText('Account performance summary');
     expect(summary.className).toContain('text-foreground');
-    expect(summary.className).toContain('text-xl');
-    // The lead sentence: the answer step at semibold, so it outweighs every module under it.
+    // The lead sentence: the answer step (17px) at semibold, so it outweighs every module
+    // under it without shouting at 20px.
+    expect(summary.className).toContain('text-[17px]');
+    expect(summary.className).not.toContain('text-xl');
     expect(summary.className).toContain('font-semibold');
     expect(summary.className).not.toContain('font-medium');
     expect(summary.className).not.toContain('text-muted-foreground');
+  });
+
+  it('sets only the first sentence of the summary as the lead; the rest is body', () => {
+    render(
+      <JainaReportV2
+        report={{
+          ...report,
+          executive_summary:
+            'Campaign A leads on cost per lead. It spent 12.5% less than last week. Next step: move budget to it.',
+        }}
+        isStreaming={false}
+      />,
+    );
+    const lead = document.querySelector('[data-summary-part="lead"]');
+    const body = document.querySelector('[data-summary-part="body"]');
+    expect(lead?.textContent).toBe('Campaign A leads on cost per lead.');
+    expect(body?.textContent).toBe(
+      'It spent 12.5% less than last week. Next step: move budget to it.',
+    );
+    const leadText = screen.getByText('Campaign A leads on cost per lead.');
+    expect(leadText.className).toContain('text-[17px]');
+    expect(leadText.className).toContain('font-semibold');
+    const bodyText = screen.getByText(/It spent 12\.5% less/u);
+    expect(bodyText.className).toContain('text-md');
+    expect(bodyText.className).toContain('text-foreground');
+    expect(bodyText.className).not.toContain('font-semibold');
+    expect(bodyText.className).not.toContain('text-[17px]');
+    // Both halves stay inside the one sentence container placement and export look for.
+    const sentence = document.querySelector('[data-report-part="sentence"]');
+    expect(sentence?.contains(lead)).toBe(true);
+    expect(sentence?.contains(body)).toBe(true);
   });
 
   it('puts the answer above the module controls that operate on its evidence', () => {

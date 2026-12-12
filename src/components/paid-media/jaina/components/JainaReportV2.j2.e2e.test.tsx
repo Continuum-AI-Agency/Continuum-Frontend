@@ -95,7 +95,7 @@ describe.skipIf(REPORT_PATH.length === 0)(
       // A sentence with prose marks renders as several runs inside one answer-step root; a
       // plain one as a single run. The container is the sentence either way.
       const sentence = document.querySelector('[data-report-part="sentence"]');
-      expect(sentence?.querySelector('.text-xl')).not.toBeNull();
+      expect(sentence?.querySelector('[data-summary-part="lead"] .text-\\[17px\\]')).not.toBeNull();
       expect(sentence?.textContent ?? '').toMatch(/\d/u);
       await waitFor(() =>
         expect(screen.queryAllByTestId('metric-grid-block').length).toBe(gridBlocks.length),

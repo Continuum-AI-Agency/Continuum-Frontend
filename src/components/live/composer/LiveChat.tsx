@@ -54,6 +54,7 @@ import { cn } from '@/lib/utils';
 import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
+import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaBuilding, JainaReceipt, onPhone } from './JainaReceipt';
 import { fetchChatHistory, organicMessagesOf, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
@@ -331,8 +332,13 @@ function JainaTurn({
   onOpenCanvas?: (canvasId: string | null) => void;
   onUndo?: () => void;
 }) {
+  const [unfolded, setUnfolded] = useState(false);
+  const [beside, setBeside] = useState(false);
+  const copy = useChatCopy();
   if (!answer || answer.streaming) return <JainaBuilding />;
-  const text = modules.length > 0 ? shortAnswer(answer.text) : answer.text;
+  const short = modules.length > 0 ? shortAnswer(answer.text) : answer.text;
+  const folds = short.trim() !== answer.text.trim();
+  const text = folds && unfolded ? answer.text : short;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -343,13 +349,43 @@ function JainaTurn({
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
       {text ? (
         <div className="text-foreground text-sm leading-relaxed" data-testid="live-chat-jaina-text">
-          <SafeMarkdown content={text} mode="static" />
+          <SafeMarkdown content={text} mode="static" variant="answer" />
         </div>
       ) : null}
+      {folds ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            aria-expanded={unfolded}
+            className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+            data-testid="live-chat-unfold"
+            onClick={() => setUnfolded((value) => !value)}
+            type="button"
+          >
+            {unfolded ? copy.shortAnswer : copy.fullAnswer}
+          </button>
+          <button
+            className="font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
+            data-testid="live-chat-open-beside"
+            onClick={() => setBeside(true)}
+            type="button"
+          >
+            {copy.openBeside}
+          </button>
+        </div>
+      ) : null}
+      <FullAnswerSheet
+        modules={modules}
+        onOpenChange={setBeside}
+        onShowModule={onShowModule}
+        open={beside}
+        question={turn.text}
+        text={answer.text}
+      />
       <JainaReceipt
         changes={changes}
         fresh={fresh}
         href={href}
+        onOpenFull={() => setBeside(true)}
         modules={modules}
         onGoToNow={
           turn.redirected && modules.length > 0 && onOpenCanvas
@@ -899,20 +935,22 @@ export function LiveChat({
           )}
         </ol>
 
-        {agentsInSession.length > 0 ? (
+        {agentsInSession.some((agent) => agent !== 'jaina') ? (
           <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-3.5 py-2">
-            {agentsInSession.map((agent) => (
-              <Link
-                key={agent}
-                href={agentHref(agent, sessionId, adAccountId)}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                data-testid="live-chat-open-full"
-                data-agent={agent}
-              >
-                {copy.openFull(copy.agent[agent])}
-                <ArrowUpRight className="size-3" aria-hidden="true" />
-              </Link>
-            ))}
+            {agentsInSession
+              .filter((agent) => agent !== 'jaina')
+              .map((agent) => (
+                <Link
+                  key={agent}
+                  href={agentHref(agent, sessionId, adAccountId)}
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  data-testid="live-chat-open-full"
+                  data-agent={agent}
+                >
+                  {copy.openFull(copy.agent[agent])}
+                  <ArrowUpRight className="size-3" aria-hidden="true" />
+                </Link>
+              ))}
           </footer>
         ) : null}
       </section>

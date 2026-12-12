@@ -6,12 +6,22 @@ import type React from 'react';
 import { harden } from 'rehype-harden';
 import { Streamdown } from 'streamdown';
 import 'katex/dist/katex.min.css';
+import { cn } from '@/lib/utils';
+import { ANSWER_BODY, ANSWER_COMPONENTS } from './safeMarkdownAnswer';
+
+/**
+ * `default` is Streamdown's own typography, which every product surface uses.
+ * `answer` is an analyst's answer read as prose: 14px body, small section labels instead of
+ * 30px headings, plain inline names instead of grey code boxes, bold at medium weight.
+ */
+export type SafeMarkdownVariant = 'default' | 'answer';
 
 type SafeMarkdownProps = {
   content: string;
   className?: string;
   isAnimating?: boolean;
   mode?: 'streaming' | 'static';
+  variant?: SafeMarkdownVariant;
 };
 
 const getDefaultOrigin = () => {
@@ -52,17 +62,20 @@ export function SafeMarkdown({
   className,
   isAnimating,
   mode = 'streaming',
+  variant = 'default',
 }: SafeMarkdownProps) {
   if (!content || !content.trim()) return null;
+  const answer = variant === 'answer';
 
   return (
     <Streamdown
-      className={className}
+      className={answer ? cn(ANSWER_BODY, className) : className}
       isAnimating={isAnimating}
       mode={mode}
       linkSafety={LINK_SAFETY}
       plugins={PLUGINS}
       rehypePlugins={REHYPE_PLUGINS}
+      components={answer ? ANSWER_COMPONENTS : undefined}
     >
       {content}
     </Streamdown>

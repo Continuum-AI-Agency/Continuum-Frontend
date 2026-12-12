@@ -226,11 +226,10 @@ describe('LiveChat', () => {
     expect(paidAnswer.textContent).toContain('Jaina responde #1');
     expect(within(paid as HTMLElement).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
     expect(within(paid as HTMLElement).queryByTestId('live-chat-tool')).toBeNull();
-    expect(
-      within(paid as HTMLElement)
-        .getByTestId('live-chat-open-jaina')
-        .getAttribute('href'),
-    ).toBe(`/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`);
+    // The full answer opens inside Live (a panel beside the canvas), never in another tab.
+    const openFull = within(paid as HTMLElement).getByTestId('live-chat-open-jaina');
+    expect(openFull.tagName).toBe('BUTTON');
+    expect(openFull.getAttribute('href')).toBeNull();
     expect(
       within(organic as HTMLElement)
         .getByTestId('live-chat-agent-chip')
@@ -246,10 +245,8 @@ describe('LiveChat', () => {
     const links = screen
       .getAllByTestId('live-chat-open-full')
       .map((link) => link.getAttribute('href'));
-    expect(links).toContain(
-      `/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`,
-    );
-    expect(links).toContain(`/organic?tab=agent&sessionId=${session}`);
+    // Jaina's answer reads whole inside Live; only the Organic agent's own page is a link out.
+    expect(links).toEqual([`/organic?tab=agent&sessionId=${session}`]);
   });
 
   it("routes a follow-up with the previous agent and answers it as that agent's next turn", async () => {
@@ -559,8 +556,7 @@ describe('LiveChat', () => {
     expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
     expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
     expect(within(receipt).queryByTestId('live-chat-turn-undo')).toBeNull();
-    expect(within(receipt).getByTestId('live-chat-open-jaina').getAttribute('target')).toBe(
-      '_blank',
-    );
+    fireEvent.click(within(receipt).getByTestId('live-chat-open-jaina'));
+    await waitFor(() => expect(screen.getByTestId('live-chat-full-answer')).toBeTruthy());
   });
 });

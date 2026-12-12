@@ -132,6 +132,7 @@ export function JainaReceipt({
   modules,
   fresh,
   href,
+  onOpenFull,
   changes,
   undone,
   onShowModule,
@@ -142,8 +143,10 @@ export function JainaReceipt({
   modules: readonly Pick<LiveModule, 'id' | 'title'>[];
   /** Which of them the turn placed (the rest it updated). */
   fresh: ReadonlySet<string>;
-  /** The full answer in Jaina's own chat. */
+  /** The full answer in Jaina's own chat; only a fallback when the chat cannot show it itself. */
   href: string;
+  /** Shows the whole answer inside Live (the panel beside the canvas). */
+  onOpenFull?: () => void;
   /** What the turn changed on the canvas itself, when it did. */
   changes?: LiveCanvasReceipt;
   undone: boolean;
@@ -212,16 +215,27 @@ export function JainaReceipt({
         </ul>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Link
-          className={ACTION}
-          data-testid="live-chat-open-jaina"
-          href={href}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {copy.openJainaAnswer}
-          <ArrowUpRight aria-hidden="true" className="size-3" />
-        </Link>
+        {onOpenFull ? (
+          <button
+            className={ACTION}
+            data-testid="live-chat-open-jaina"
+            onClick={onOpenFull}
+            type="button"
+          >
+            {copy.openJainaAnswer}
+          </button>
+        ) : (
+          <Link
+            className={ACTION}
+            data-testid="live-chat-open-jaina"
+            href={href}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {copy.openJainaAnswer}
+            <ArrowUpRight aria-hidden="true" className="size-3" />
+          </Link>
+        )}
         {onUndo ? (
           <button
             className={ACTION}

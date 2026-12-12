@@ -176,7 +176,7 @@ export const JUDGEMENT_RULE: Record<Judgement, string> = {
  * two smallest were below what the design system calls legible. Each block and template
  * under `jaina/` now takes its sizes from here and nowhere else:
  *
- *   answer   20px / 500        the one sentence that answers the question
+ *   answer   17px / 600        the one sentence that answers the question (its first sentence only)
  *   figure   16px mono / 600   a number something measured
  *   body     15px / 400        the prose a figure sits in
  *   table    14px / 400        table cells, the window line, captions
@@ -187,7 +187,7 @@ export const JUDGEMENT_RULE: Record<Judgement, string> = {
  * elsewhere in the app and are not allowed under `jaina/` — `typeScale.test.ts` counts them.
  */
 export const JAINA_TYPE = {
-  answer: 'text-xl font-medium leading-snug text-foreground',
+  answer: 'text-[17px] font-semibold leading-snug text-foreground',
   figure: 'font-mono text-base font-semibold tabular-nums',
   body: 'text-md leading-6',
   table: 'text-sm',
@@ -224,13 +224,21 @@ export const JAINA_TABLE = {
  * that second class is not "quieter styling": muted ink means *nobody judged this*, applied
  * to the one paragraph somebody did.
  *
- * The answer is the `answer` step of the scale. A markdown table inside it drops to table
+ * The answer is the `answer` step of the scale — applied to the answer's FIRST SENTENCE only
+ * (`leadSentence.ts`); the sentences after it are `JAINA_BODY_PROSE`. Set on a whole
+ * summary, 20px semibold turned four sentences into a wall. A markdown table inside it drops to table
  * size and regular weight: the sentence is the claim, the table is its evidence.
  * `tabular-nums` on the cells is here because Streamdown's own table classes set padding
  * and alignment and no numeric variant, so a markdown table of figures renders with
  * proportional digits and columns that do not line up.
  */
 export const JAINA_ANSWER_PROSE = `${JAINA_TYPE.answer} [&_table]:${JAINA_TYPE.table} [&_table]:font-normal [&_td]:tabular-nums [&_th]:tabular-nums`;
+
+/**
+ * The rest of Jaina's answer after its lead sentence, and a plain chat turn: body size in
+ * reading ink, with the same table treatment as the answer.
+ */
+export const JAINA_BODY_PROSE = `${JAINA_TYPE.body} text-foreground [&_table]:${JAINA_TYPE.table} [&_td]:tabular-nums [&_th]:tabular-nums`;
 
 /**
  * Supporting prose: a reasoning trace, a block's own body, an aside. Body size, and quieter

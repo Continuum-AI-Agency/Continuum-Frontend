@@ -62,6 +62,12 @@ type ChatCopy = {
   jainaBuilding: string;
   jainaReceiptModules: string;
   openJainaAnswer: string;
+  /** The answer whole, unfolded in the chat, and folded back. */
+  fullAnswer: string;
+  shortAnswer: string;
+  /** The answer whole in a panel beside the canvas, inside Live. */
+  openBeside: string;
+  besideTitle: string;
   /** The turn changed the canvas itself and placed nothing. */
   jainaChangedCanvas: string;
   /** What it did, one line per kind, with the titles of the modules. */
@@ -125,7 +131,11 @@ const ES: ChatCopy = {
   jainaReceiptUpdated: 'actualizado',
   jainaBuilding: 'Jaina está armando el lienzo…',
   jainaReceiptModules: 'Módulos de esta respuesta',
-  openJainaAnswer: 'Ver respuesta completa en Jaina',
+  openJainaAnswer: 'Ver respuesta completa',
+  fullAnswer: 'Ver respuesta completa',
+  shortAnswer: 'Ver menos',
+  openBeside: 'Abrir al lado',
+  besideTitle: 'Respuesta de Jaina',
   jainaChangedCanvas: 'Jaina cambió el lienzo',
   canvasDid: {
     remove: (titles) => `Quitó ${titles}`,
@@ -198,7 +208,11 @@ const EN: ChatCopy = {
   jainaReceiptUpdated: 'updated',
   jainaBuilding: 'Jaina is building the canvas…',
   jainaReceiptModules: 'Modules from this answer',
-  openJainaAnswer: 'See the full answer in Jaina',
+  openJainaAnswer: 'See the full answer',
+  fullAnswer: 'See the full answer',
+  shortAnswer: 'Show less',
+  openBeside: 'Open beside',
+  besideTitle: 'Jaina’s answer',
   jainaChangedCanvas: 'Jaina changed the canvas',
   canvasDid: {
     remove: (titles) => `Removed ${titles}`,
