@@ -7,7 +7,7 @@
 // not know shows the server's own message and Retry.
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { refusalCode } from './shared';
+import { FOCUS_RING, type FocusRequest, refusalCode, useFocusOn } from './shared';
 
 /** A forge message key: what a refusal means, and the label of the control past it. */
 export type ForgeKey = Parameters<ReturnType<typeof useUiTranslations<'forge'>>>[0];
@@ -172,11 +172,22 @@ export type RefusalHandlers = {
 export function Refusal({
   error,
   meanings,
+  request,
   ...handlers
-}: RefusalHandlers & { error: Error; meanings?: Record<string, RefusalMeaning> }) {
+}: RefusalHandlers & {
+  error: Error;
+  meanings?: Record<string, RefusalMeaning>;
+  /**
+   * Whose answer this is, as useFocusOn takes it: omitted for a refused write (it takes focus), the
+   * section's request for a read the person asked for, null for a read nobody asked for (announced,
+   * focus stays where it is).
+   */
+  request?: FocusRequest | null;
+}) {
   const translateUi = useUiTranslations('forge');
   const code = refusalCode(error);
   const known = codeMeaning(code, meanings);
+  const box = useFocusOn<HTMLDivElement>(error, request);
   const control = (label: ForgeKey, act: () => void) => (
     <Button key={label} size="sm" variant="outline" disabled={handlers.busy} onClick={act}>
       {translateUi(label)}
@@ -202,7 +213,12 @@ export function Refusal({
                 ? [control('retry_942087cc', handlers.onRetry ?? handlers.onRefresh)]
                 : [control('refresh_0e916101', handlers.onRefresh)];
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
+    <div
+      ref={box}
+      role="alert"
+      tabIndex={-1}
+      className={`flex flex-wrap items-center gap-2 text-destructive text-sm ${FOCUS_RING}`}
+    >
       {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
       {code ? (
         <>

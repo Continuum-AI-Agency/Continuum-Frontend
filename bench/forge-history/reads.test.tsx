@@ -116,10 +116,21 @@ test("a fork's banner reads its upstream on open; what the update changes comes 
 });
 
 test("a fork published since the graph was read asks the server where it met the parent's copy", async () => {
-  const sent = mount([version(4, 3, ['upstream.published']), version(3, 2, ['published']), version(2, null, [])], {
-    upstream: { parent: 'p', latest: id(4), tracked: id(4), published: id(9), policy: 'notify', declined: null, state: 'available' },
-    'merge-base': { base: id(3) },
-  });
+  const sent = mount(
+    [version(4, 3, ['upstream.published']), version(3, 2, ['published']), version(2, null, [])],
+    {
+      upstream: {
+        parent: 'p',
+        latest: id(4),
+        tracked: id(4),
+        published: id(9),
+        policy: 'notify',
+        declined: null,
+        state: 'available',
+      },
+      'merge-base': { base: id(3) },
+    },
+  );
   await screen.findByRole('status');
   open('Fork and upstream');
   await screen.findByText('What the update changes');
@@ -141,11 +152,11 @@ test('a branch row reads what it brings in only once opened, and a write leaves 
   open('Branches');
   const row = (await screen.findByText('summer')).closest('li') as HTMLElement;
   await waitFor(() => expect(sent).toEqual(['GET graph', 'GET branches']));
-  fireEvent.click(within(row).getByRole('button', { name: 'Details' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Details summer' }));
   await within(row).findByText('Titular');
   expect(sent).toEqual(['GET graph', 'GET branches', 'GET diff']);
 
-  fireEvent.click(within(row).getByRole('button', { name: 'Archive' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Archive summer' }));
   await waitFor(() => expect(sent.filter((s) => s === 'GET branches')).toHaveLength(2));
   expect(sent).toEqual([
     'GET graph',
@@ -159,14 +170,18 @@ test('a branch row reads what it brings in only once opened, and a write leaves 
 
 test('a section closed after opening keeps what it holds, hidden, and reads nothing again', async () => {
   const sent = mount([version(3, 2, ['published']), version(2, null, [])], {
-    branches: { branches: [{ branch: { id: 'b1', name: 'summer', archivedAt: null }, draft: id(3), published: null }] },
+    branches: {
+      branches: [
+        { branch: { id: 'b1', name: 'summer', archivedAt: null }, draft: id(3), published: null },
+      ],
+    },
   });
   open('Branches');
   await screen.findByText('summer');
   open('Branches');
-  expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Details summer' })).toBeNull();
   expect(screen.getByText('summer').closest('[hidden]')).not.toBeNull();
   open('Branches');
-  expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Details summer' })).toBeTruthy();
   expect(sent.filter((s) => s === 'GET branches')).toHaveLength(1);
 });

@@ -6,6 +6,7 @@ import {
   screen,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { codeMeaning, REFUSALS, Refusal } from './refusals';
+import type { FocusRequest } from './shared';
 
 afterEach(cleanup);
 
@@ -30,6 +31,58 @@ test('a protected ref names its code, says it moves by proposal, and offers Prop
   expect(alert()).toContain('Propose your change');
   fireEvent.click(screen.getByRole('button', { name: 'Propose instead' }));
   expect(calls).toEqual(['propose']);
+});
+
+test('a refusal takes focus when it arrives, so a keyboard user lands on it', () => {
+  render(<Refusal error={refused('protected', 'PROTECTED_REF')} onRefresh={() => {}} />);
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
+});
+
+test('a read nobody asked for is announced but leaves focus where the person is', () => {
+  const input = document.body.appendChild(document.createElement('input'));
+  input.focus();
+  render(<Refusal error={refused('gone', 'NOPE_CODE')} request={null} onRefresh={() => {}} />);
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(document.activeElement).toBe(input);
+  input.remove();
+});
+
+test('a refused read takes focus only while the person is still on the control that asked', () => {
+  const [asker, away] = ['button', 'input'].map((tag) =>
+    document.body.appendChild(document.createElement(tag)),
+  ) as [HTMLElement, HTMLElement];
+  const request: FocusRequest = { current: asker };
+  away.focus();
+  const { rerender } = render(
+    <Refusal error={refused('gone', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(away);
+  expect(request.current).toBeUndefined();
+  // Asked again from the control that is still focused: the next refusal answers it.
+  asker.focus();
+  request.current = asker;
+  rerender(
+    <Refusal error={refused('again', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
+  asker.remove();
+  away.remove();
+});
+
+test('focus on the page body moves only when the asking control was removed', () => {
+  const asker = document.body.appendChild(document.createElement('button'));
+  const request: FocusRequest = { current: asker };
+  (document.activeElement as HTMLElement | null)?.blur();
+  const { rerender } = render(
+    <Refusal error={refused('gone', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(document.body);
+  asker.remove();
+  request.current = asker;
+  rerender(
+    <Refusal error={refused('again', 'NOPE_CODE')} request={request} onRefresh={() => {}} />,
+  );
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
 });
 
 test('a way the section cannot take falls back to Refresh, with the reason still said', () => {

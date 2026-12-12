@@ -175,7 +175,9 @@ test('blame names each part by layer › property and who; Find what broke it na
   expect(blame.textContent).toContain('bruno');
   expect(blame.textContent).not.toContain('font:Inter');
   const row = within(blame).getByText('Nombre speaker').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'Find what broke it' }));
+  fireEvent.click(
+    within(row).getByRole('button', { name: 'Find what broke it Nombre speaker › Source Text' }),
+  );
   await waitFor(() =>
     expect(row.textContent).toContain(
       `The check first failed at ${id(2).slice(-8)}, changed by carla:`,

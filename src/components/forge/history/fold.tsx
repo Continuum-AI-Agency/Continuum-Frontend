@@ -3,8 +3,9 @@
 // The History tab opens on the version graph alone. Every other section reads only once a person
 // opens it, so an operation sends the reads it needs, not the whole tab's.
 import { ChevronRight } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { rowControl } from './shared';
 
 /**
  * A History section, closed until its heading is pressed. Its content mounts, and so sends its
@@ -53,14 +54,25 @@ export function HistoryFold({
 
 /**
  * A row's details (what a branch or version changed), read only once the row is opened: a list of
- * branches is one read, not a merge base and a compare per branch.
+ * branches is one read, not a merge base and a compare per branch. `nameId` names the row, so each
+ * row's Details is its own control.
  */
-export function RowDetails({ label, children }: { label: string; children: ReactNode }) {
+export function RowDetails({
+  label,
+  nameId,
+  children,
+}: {
+  label: string;
+  nameId: string;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   return (
     <>
       <button
         type="button"
+        {...rowControl(id, nameId)}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="text-muted-foreground text-xs underline-offset-2 hover:underline"

@@ -66,7 +66,9 @@ export function ProtectionPanel({
         : ref;
 
   if (protection.error)
-    return <Refusal error={protection.error} onRefresh={() => protection.refetch()} />;
+    return (
+      <Refusal error={protection.error} request={null} onRefresh={() => protection.refetch()} />
+    );
   if (!protection.data) return null;
   return (
     <div className="flex flex-col gap-1">

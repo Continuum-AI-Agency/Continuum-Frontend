@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS, forgeQueryKeys } from '../queryKeys';
 
@@ -111,3 +112,56 @@ export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
 export const refusalCode = (error: Error) =>
   (error as Error & { code?: string | null }).code ??
   (/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(error.message) ? error.message : null);
+
+/**
+ * A row's control named by its own label and then the row's (`nameIds`): "Archive climb-draft", so
+ * every Archive in a list is one control a screen reader or a role query can tell apart, and the
+ * visible label still starts its name.
+ */
+export const rowControl = (id: string, ...nameIds: string[]) => ({
+  id,
+  'aria-labelledby': [id, ...nameIds].join(' '),
+});
+
+/**
+ * A person's outstanding request for an answer: the element that had focus when they asked, or
+ * undefined once it is answered (or nobody asked). `ask` arms it from the control's handler.
+ */
+export type FocusRequest = { current: Element | null | undefined };
+export const useFocusRequest = (): FocusRequest => useRef<Element | null | undefined>(undefined);
+export const ask = (request: FocusRequest) => {
+  request.current = document.activeElement;
+};
+
+/** The ring a focused answer or refusal shows (it takes focus by script, so it has no outline). */
+export const FOCUS_RING = 'rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/**
+ * Moves focus to the returned element when `settled` becomes a new truthy value (an operation's
+ * answer or refusal), so a keyboard or screen-reader user lands on what they came to instead of on a
+ * control that is gone. With a `request`, only to answer it: once, and only while focus is still on
+ * the control that asked (or was dropped with it), so a background read, a poll or an answer that
+ * comes after the person moved on moves nothing. `null`: never. Omitted: every new value, for a
+ * refused write, which always answers the press that sent it. The element takes `tabIndex={-1}`
+ * and FOCUS_RING.
+ */
+export function useFocusOn<T extends HTMLElement>(settled: unknown, request?: FocusRequest | null) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!settled || request === null) return;
+    if (request) {
+      const asker = request.current;
+      if (asker === undefined) return;
+      request.current = undefined;
+      const now = document.activeElement;
+      // Body or nothing: only because the asking control was removed, not because the person clicked away.
+      if (
+        now !== asker &&
+        !(asker && !asker.isConnected && (now === document.body || now === null))
+      )
+        return;
+    }
+    ref.current?.focus();
+  }, [settled, request]);
+  return ref;
+}

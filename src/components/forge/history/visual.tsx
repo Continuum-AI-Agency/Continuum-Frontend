@@ -92,7 +92,7 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="font-medium text-sm">{title}</h3>
       {diff.error ? (
-        <Refusal error={diff.error} onRefresh={() => diff.refetch()} />
+        <Refusal error={diff.error} request={null} onRefresh={() => diff.refetch()} />
       ) : pending || !visual ? (
         <>
           <p aria-live="polite" className="text-muted-foreground text-sm">

@@ -183,6 +183,7 @@ export function ReleaseList({
       {refused ? (
         <Refusal
           error={refused}
+          request={move.error ? undefined : null}
           meanings={RELEASE_MEANINGS}
           busy={move.isPending}
           retypeLabel="pick_another_version_bae66b9c"

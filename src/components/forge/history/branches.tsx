@@ -5,7 +5,7 @@
 // archive one, bring published's changes into one, or merge one into published.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
@@ -19,6 +19,7 @@ import {
   type ForgeGraphVersion,
   type ForgeResolution,
   type HistoryScope,
+  rowControl,
   short,
   useHistoryKeys,
 } from './shared';
@@ -262,6 +263,10 @@ export function BranchList({
   const [name, setName] = useState('');
   const [from, setFrom] = useState(PUBLISHED);
   const nameInput = useRef<HTMLInputElement>(null);
+  // Each row's controls are named after the row: its id here, its branch's id after.
+  const rowId = useId();
+  const control = (rowKey: string, what: string) =>
+    rowControl(`${rowId}-${rowKey}-${what}`, `${rowId}-${rowKey}-name`);
   const create = useMutation({
     mutationFn: () =>
       writeForgeHistory(brandId, assetId, 'POST', 'branches', { name: name.trim(), from }),
@@ -298,8 +303,9 @@ export function BranchList({
     setName('');
     nameInput.current?.focus();
   };
-  const viewButton = (next: HistoryView) => (
+  const viewButton = (next: HistoryView, rowKey: string) => (
     <Button
+      {...control(rowKey, 'view')}
       size="sm"
       variant={view?.ref === next.ref ? 'secondary' : 'ghost'}
       aria-pressed={view?.ref === next.ref}
@@ -319,9 +325,11 @@ export function BranchList({
       <ul className="flex flex-col divide-y rounded-md border">
         {publishedHead ? (
           <li className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span className="flex-1">{publishedName}</span>
+            <span id={`${rowId}-${PUBLISHED}-name`} className="flex-1">
+              {publishedName}
+            </span>
             <code className="text-xs">{short(publishedHead)}</code>
-            {viewButton({ ref: PUBLISHED, name: publishedName, head: publishedHead })}
+            {viewButton({ ref: PUBLISHED, name: publishedName, head: publishedHead }, PUBLISHED)}
           </li>
         ) : null}
         {live.map((row) => {
@@ -329,7 +337,9 @@ export function BranchList({
           const mine = reachable(versions, head);
           return (
             <li key={row.branch.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              <span className="flex-1">{row.branch.name}</span>
+              <span id={`${rowId}-${row.branch.id}-name`} className="flex-1">
+                {row.branch.name}
+              </span>
               <code className="text-xs">{short(head)}</code>
               {publishedHead ? (
                 <span className="text-muted-foreground text-xs">
@@ -339,10 +349,14 @@ export function BranchList({
                   })}
                 </span>
               ) : null}
-              {viewButton({ ref: `draft.${row.branch.id}`, name: row.branch.name, head })}
+              {viewButton(
+                { ref: `draft.${row.branch.id}`, name: row.branch.name, head },
+                row.branch.id,
+              )}
               {publishedHead ? (
                 <>
                   <Button
+                    {...control(row.branch.id, 'update')}
                     size="sm"
                     variant="ghost"
                     disabled={merger.merge.isPending}
@@ -360,6 +374,7 @@ export function BranchList({
                     {translateUi('update_from_published_d3d9cdbb')}
                   </Button>
                   <Button
+                    {...control(row.branch.id, 'merge')}
                     size="sm"
                     variant="ghost"
                     disabled={merger.merge.isPending}
@@ -379,6 +394,7 @@ export function BranchList({
                 </>
               ) : null}
               <Button
+                {...control(row.branch.id, 'archive')}
                 size="sm"
                 variant="ghost"
                 onClick={() => archive.mutate(row)}
@@ -386,7 +402,10 @@ export function BranchList({
               >
                 {translateUi('archive_66f4804e')}
               </Button>
-              <RowDetails label={translateUi('details_45989de4')}>
+              <RowDetails
+                label={translateUi('details_45989de4')}
+                nameId={`${rowId}-${row.branch.id}-name`}
+              >
                 <BranchChanges
                   scope={{ brandId, assetId }}
                   versions={versions}
@@ -399,7 +418,7 @@ export function BranchList({
         })}
       </ul>
       {branches.error ? (
-        <Refusal error={branches.error} onRefresh={() => branches.refetch()} />
+        <Refusal error={branches.error} request={null} onRefresh={() => branches.refetch()} />
       ) : null}
       <BranchMergeOutcome scope={{ brandId, assetId }} merger={merger} />
       {archive.error ? (

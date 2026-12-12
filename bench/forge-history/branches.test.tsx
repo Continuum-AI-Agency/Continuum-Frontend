@@ -92,10 +92,10 @@ test('each branch shows its head and how far it is from published; View narrows 
   expect(row.textContent).toContain(id(4).slice(-8));
   expect(row.textContent).toContain('2 ahead, 1 behind published');
   expect(versionBoxes()).toHaveLength(4);
-  fireEvent.click(within(row).getByRole('button', { name: 'View' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'View summer' }));
   expect(versionBoxes()).toEqual([id(4), id(3), id(1)]);
   expect(section.textContent).toContain('Showing versions on summer.');
-  fireEvent.click(within(row).getByRole('button', { name: 'View' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'View summer' }));
   expect(versionBoxes()).toHaveLength(4);
 });
 
@@ -112,7 +112,7 @@ test('a branch is made from the picked version and archived by its id', async ()
     name: 'autumn',
     from: id(3),
   });
-  fireEvent.click(within(section).getByRole('button', { name: 'Archive' }));
+  fireEvent.click(within(section).getByRole('button', { name: 'Archive summer' }));
   await waitFor(() => expect(sent.some((s) => s.method === 'PUT')).toBe(true));
   expect(sent.find((s) => s.method === 'PUT')?.body).toEqual({
     brandId,
@@ -126,7 +126,7 @@ test('a refusal whose code the client kept says what it means and offers the way
     status: 409,
     body: { error: 'REF_CONFLICT', detail: 'REF_CONFLICT' },
   });
-  fireEvent.click(within(section).getByRole('button', { name: 'Archive' }));
+  fireEvent.click(within(section).getByRole('button', { name: 'Archive summer' }));
   const alert = await waitFor(() => within(section).getByRole('alert'));
   expect(alert.textContent).toContain('REF_CONFLICT');
   expect(alert.textContent).toContain('Someone changed this branch meanwhile.');
@@ -164,7 +164,7 @@ test('Update from published previews, waits on a side for each part both changed
       : { status: 200, body: { state: 'merged', versionId: id(5) } },
   );
   const row = within(section).getByText('summer').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published summer' }));
   const theirs = await waitFor(() =>
     within(section).getByRole('radio', { name: /Use the incoming one/ }),
   );
@@ -196,7 +196,7 @@ test('Merge into a protected published says why and proposes the same merge inst
         : { status: 200, body: { id: 'p1' } },
   );
   const row = within(section).getByText('summer').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published summer' }));
   const alert = await waitFor(() => within(section).getByRole('alert'));
   expect(alert.textContent).toContain(' PROTECTED_REF ');
   fireEvent.click(within(alert).getByRole('button', { name: 'Propose instead' }));
@@ -231,11 +231,11 @@ const PROPOSED = "the brand's owner can approve it";
 test('a merge after a proposal shows that merge, not the earlier proposal', async () => {
   const { section } = panel(answering([PROTECTED, MERGED]));
   const row = within(section).getByText('summer').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Merge into published summer' }));
   const alert = await waitFor(() => within(section).getByRole('alert'));
   fireEvent.click(within(alert).getByRole('button', { name: 'Propose instead' }));
   await waitFor(() => expect(section.textContent).toContain(PROPOSED));
-  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published summer' }));
   await waitFor(() => expect(section.textContent).toContain('Merged Published into summer.'));
   expect(section.textContent).not.toContain(PROPOSED);
 });
@@ -243,7 +243,7 @@ test('a merge after a proposal shows that merge, not the earlier proposal', asyn
 test('the viewed branch follows its head when Update from published merges into it', async () => {
   const { reads, section } = panel(answering([MERGED]));
   const row = within(section).getByText('summer').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'View' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'View summer' }));
   expect(versionBoxes()).toEqual([id(4), id(3), id(1)]);
   // The merge makes v5 on the branch: v4 and published's v2 are its parents.
   reads.graph = {
@@ -253,7 +253,7 @@ test('the viewed branch follows its head when Update from published merges into 
     ],
   };
   reads.branches = { branches: [{ branch, draft: id(5), published: null }] };
-  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published summer' }));
   await waitFor(() => expect(section.textContent).toContain('Merged Published into summer.'));
   await waitFor(() => expect(versionBoxes()).toEqual([id(5), id(4), id(3), id(2), id(1)]));
   expect(section.textContent).toContain('Showing versions on summer.');
@@ -267,7 +267,7 @@ test('a refused merge with the picked sides shows why beside the picker; Retry s
     }),
   );
   const row = within(section).getByText('summer').closest('li') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'Update from published' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Update from published summer' }));
   fireEvent.click(
     await waitFor(() => within(section).getByRole('radio', { name: /Use the incoming one/ })),
   );

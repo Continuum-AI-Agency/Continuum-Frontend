@@ -99,7 +99,8 @@ for (const file of run.written) {
     (w) => !/\/api\/ai-studio\/templates\/[^/]+\/(vcs\/|releases(\/rollback)?$)/.test(w.url),
   ).length;
   row.errors += c.error ? 1 : 0;
-  for (const k of c.access?.controls ?? []) {
+  // Malformed evidence is already reported by problems(); only well-formed controls are counted.
+  for (const k of Array.isArray(c.access?.controls) ? c.access.controls.filter((k) => k && typeof k === 'object') : []) {
     access.controls += 1;
     access.reachable += k.reachable ? 1 : 0;
     access.unnamed += k.name && k.role ? 0 : 1;

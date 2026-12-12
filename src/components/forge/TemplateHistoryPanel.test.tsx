@@ -104,12 +104,17 @@ test('picking two versions compares them oldest to newest, part by part', () => 
   fireEvent.click(screen.getByLabelText(v1));
   expect(screen.getByText('comp:c/layer:7/prop:text')).toBeTruthy();
   expect(screen.getByText(/Files changed/).textContent).toContain('a.aep');
+  // The compare is what the pick came to: focus lands on it, not on the checkbox.
+  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Compare' }));
 });
 
 test('open proposals list with a merge action', () => {
   mount();
   expect(screen.getByText('Bigger headline')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy();
+  // Each proposal's Merge is named after its proposal, so a list of them is not a list of "Merge".
+  expect(
+    screen.getByRole('button', { name: 'Merge Bigger headline draft.x → published' }),
+  ).toBeTruthy();
 });
 
 test('a conflicting merge waits until every part has a side, then sends each choice', () => {
