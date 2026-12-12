@@ -8,7 +8,17 @@ import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
 import { Refusal } from './refusals';
-import { type ForgeGraphVersion, type HistoryScope, short, useFocusOn, who } from './shared';
+import {
+  ask,
+  FOCUS_RING,
+  type FocusRequest,
+  type ForgeGraphVersion,
+  type HistoryScope,
+  short,
+  useFocusOn,
+  useFocusRequest,
+  who,
+} from './shared';
 import { hasVisual, VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
@@ -20,6 +30,8 @@ export function CoreHistory({
   versions,
 }: HistoryScope & { versions: ForgeGraphVersion[] | undefined }) {
   const [picked, setPicked] = useState<string[]>([]);
+  // A pick asks for the compare; the compare's answer (or refusal) answers it once.
+  const request = useFocusRequest();
   const [from, to] =
     picked.length === 2 ? [...picked].sort((a, b) => order(a) - order(b)) : [null, null];
   function order(id: string) {
@@ -32,9 +44,12 @@ export function CoreHistory({
         assetId={assetId}
         versions={versions ?? []}
         picked={picked}
-        onPick={setPicked}
+        onPick={(update) => {
+          ask(request);
+          setPicked(update);
+        }}
       />
-      <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} />
+      <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} request={request} />
     </>
   );
 }
@@ -114,15 +129,18 @@ function CompareVersions({
   assetId,
   from,
   to,
-}: HistoryScope & { from: string | null; to: string | null }) {
+  request,
+}: HistoryScope & { from: string | null; to: string | null; request: FocusRequest }) {
   const translateUi = useUiTranslations('forge');
   const diff = useForgeDiff({ brandId, assetId }, from, to);
   const changes = diffChanges(diff.data);
   const files = filePaths(diff.data?.files);
   // Picking the second version asks for the compare: focus moves to it once it is read (a refused
-  // read takes focus itself). With stills, the answer is the visual compare inside it.
+  // read takes focus itself). With stills, the answer is the visual compare inside it; its still
+  // reads answer nobody.
   const answer = useFocusOn<HTMLElement>(
     from && to && diff.data ? `${from}:${to}:${diff.dataUpdatedAt}` : null,
+    request,
   );
   const visual = from && to && diff.data && hasVisual(diff.data) ? diff.data : null;
   return (
@@ -130,7 +148,7 @@ function CompareVersions({
       ref={visual ? undefined : answer}
       tabIndex={-1}
       aria-label={translateUi('compare_e888155d')}
-      className="flex flex-col gap-1 outline-none"
+      className={`flex flex-col gap-1 ${FOCUS_RING}`}
     >
       <h3 className="font-medium text-sm">{translateUi('compare_e888155d')}</h3>
       {!from || !to ? (
@@ -138,7 +156,7 @@ function CompareVersions({
           {translateUi('pick_two_versions_to_compare_90351448')}
         </p>
       ) : diff.error ? (
-        <Refusal error={diff.error} onRefresh={() => diff.refetch()} />
+        <Refusal error={diff.error} request={request} onRefresh={() => diff.refetch()} />
       ) : diff.data && !visual && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}

@@ -149,7 +149,7 @@ export function CommentList({
         </div>
       </form>
       {comments.error ? (
-        <Refusal error={comments.error} onRefresh={() => comments.refetch()} />
+        <Refusal error={comments.error} request={null} onRefresh={() => comments.refetch()} />
       ) : null}
       {send.error ? (
         <Refusal

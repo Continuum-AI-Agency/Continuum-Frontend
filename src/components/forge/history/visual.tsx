@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { ChangeList } from './changes';
 import { Refusal } from './refusals';
-import { type ForgeChange, type HistoryScope, useHistoryKeys } from './shared';
+import { FOCUS_RING, type ForgeChange, type HistoryScope, useHistoryKeys } from './shared';
 
 /** A version's still as forge-store's producer records it (stills.rs), with `url` when the answer gives one. */
 type ForgeStill = {
@@ -133,12 +133,12 @@ export function VisualCompare({
       ref={ref}
       tabIndex={-1}
       aria-label={title}
-      className="flex flex-col gap-2 outline-none"
+      className={`flex flex-col gap-2 ${FOCUS_RING}`}
     >
       <h4 className="font-medium text-sm">{title}</h4>
       <ChangeList changes={changes} />
       {stills.error ? (
-        <Refusal error={stills.error} onRefresh={() => stills.refetch()} />
+        <Refusal error={stills.error} request={null} onRefresh={() => stills.refetch()} />
       ) : visual?.error ? (
         <>
           <p className="text-muted-foreground text-sm">
