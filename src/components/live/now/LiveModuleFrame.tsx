@@ -86,6 +86,7 @@ import type { LiveEffectiveState } from '../layout/solver';
 import { useLiveContext } from '../shell/LiveContext';
 import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
+import { AddedByAgent, ModuleHistory } from './ModuleHistory';
 import { switchesWindow, WindowChips } from './WindowChips';
 
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
@@ -345,6 +346,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
           <Trash2 />
           {t('live_module_remove')}
         </button>
+        <ModuleHistory module={module} />
         <div className="mt-1 flex flex-col gap-2 border-t border-border/70 px-2 pt-2 pb-1">
           <ModuleShareControls brandId={brandId} module={module} />
           {asOf ? (
@@ -575,14 +577,17 @@ function ModuleFrame({
         </div>
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
         {shown.reason && !headline ? (
-          <p
-            className="mx-3 mt-1 mb-2.5 inline-flex max-w-[calc(100%-1.5rem)] shrink-0 items-center gap-1.5 self-start rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
-            title={shown.reason}
-            data-testid="live-module-reason"
-          >
-            <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{whyChip(shown.reason)}</span>
-          </p>
+          <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <p
+              className="inline-flex min-w-0 max-w-full items-center gap-1.5 self-start rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
+              title={shown.reason}
+              data-testid="live-module-reason"
+            >
+              <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{whyChip(shown.reason)}</span>
+            </p>
+            {agency ? <AddedByAgent module={module} /> : null}
+          </div>
         ) : null}
       </article>
     </RecipeHighlight>

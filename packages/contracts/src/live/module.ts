@@ -59,6 +59,9 @@ export const liveModuleSpecSchema = z.object({
   /** V3.1: how many tool calls of one question this module folds together (16 ad-set reads →
    *  one ranking). Absent means one. */
   mergedCalls: z.number().int().positive().optional(),
+  /** The question that brought the module, as the person asked it (its first line, at most 300
+   *  characters). Absent for seeds, a person's own place and modules stored before it existed. */
+  asked: z.string().max(300).optional(),
 });
 export type LiveModuleSpec = z.infer<typeof liveModuleSpecSchema>;
 
