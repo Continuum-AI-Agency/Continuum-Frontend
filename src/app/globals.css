@@ -675,7 +675,7 @@ body {
 
 .react-flow__edge.studio-edge--connected .react-flow__edge-path,
 .react-flow__edge.studio-edge--connected .studio-edge-path {
-  animation: studio-edge-connect 720ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: studio-edge-connect 300ms cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .studio-edge-path {

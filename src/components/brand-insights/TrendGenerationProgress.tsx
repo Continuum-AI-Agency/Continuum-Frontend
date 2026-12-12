@@ -84,7 +84,7 @@ export function TrendGenerationProgress({
           transform={`rotate(-90 ${center} ${center})`}
           style={{
             stroke: isError ? 'var(--destructive)' : 'var(--primary)',
-            transition: 'stroke-dashoffset 600ms ease, stroke 300ms ease',
+            transition: 'stroke-dashoffset 300ms ease, stroke 300ms ease',
           }}
         />
       </svg>

@@ -7,7 +7,7 @@ const SKIP = '[data-row-resolve="skip"]';
 
 export const ROW_STAGGER_MS = 70;
 export const MAX_STAGGERED_ROWS = 12;
-const ROW_DURATION_MS = 320;
+const ROW_DURATION_MS = 300;
 const REDUCED_DURATION_MS = 150;
 const ROW_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const MAX_WRAPPER_DEPTH = 3;

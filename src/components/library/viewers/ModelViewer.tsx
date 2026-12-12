@@ -61,7 +61,7 @@ type Stage = {
 
 type Frozen = { src: string; orbit: Orbit; restoredPinId: string | null };
 
-const FLIGHT_MS = 600;
+const FLIGHT_MS = 300;
 const POSTER_MAX_PX = 1024;
 const ATTRIBUTE_INTERVAL_MS = 100;
 const SETTLED_DEG = 0.05;
