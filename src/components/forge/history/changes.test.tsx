@@ -157,7 +157,8 @@ test('a branch with no proposal shows what it would bring into published once op
   expect(screen.getByText('Not proposed yet')).toBeTruthy();
   const row = screen.getByText('climb-mergeable').closest('li') as HTMLElement;
   expect(screen.queryByText('Bajada')).toBeNull();
-  fireEvent.click(within(row).getByRole('button', { name: 'Details' }));
+  // Each row's Details is named after its branch.
+  fireEvent.click(within(row).getByRole('button', { name: 'Details climb-mergeable' }));
   expect(screen.getByText('Bajada').closest('li')?.textContent).toBe(
     'Bajada › Source Text: orig → S2 mergeable',
   );

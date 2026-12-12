@@ -4,7 +4,7 @@
 // picker when both sides changed a part), then named by what the merge changed or why it was refused.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
@@ -21,6 +21,7 @@ import {
   type ForgeProposal,
   type ForgeResolution,
   type HistoryScope,
+  rowControl,
   useHistoryKeys,
 } from './shared';
 
@@ -59,10 +60,13 @@ function Unproposed({
   branchRef: string;
 }) {
   const translateUi = useUiTranslations('forge');
+  const nameId = useId();
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-      <span className="flex-1">{name}</span>
-      <RowDetails label={translateUi('details_45989de4')}>
+      <span id={nameId} className="flex-1">
+        {name}
+      </span>
+      <RowDetails label={translateUi('details_45989de4')} nameId={nameId}>
         <BranchChanges scope={scope} versions={versions} branchRef={branchRef} head={head} />
       </RowDetails>
     </li>
@@ -76,6 +80,8 @@ export function ProposalList({
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
   const translateUi = useUiTranslations('forge');
+  // Each proposal's Merge is named after its proposal.
+  const rowId = useId();
   const { key, refresh } = useHistoryKeys({ brandId, assetId });
   const proposals = useQuery({
     queryKey: key('proposals'),
@@ -155,11 +161,22 @@ export function ProposalList({
         <ul className="flex flex-col divide-y rounded-md border">
           {proposals.data.proposals.map((p) => (
             <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="flex-1">{p.title}</span>
-              <code className="text-xs">
+              <span id={`${rowId}-${p.id}-title`} className="flex-1">
+                {p.title}
+              </span>
+              <code id={`${rowId}-${p.id}-refs`} className="text-xs">
                 {typeof p.from === 'string' ? p.from : p.from.ref} → {p.into}
               </code>
-              <Button size="sm" onClick={() => merge.mutate({ p })} disabled={merge.isPending}>
+              <Button
+                {...rowControl(
+                  `${rowId}-${p.id}-merge`,
+                  `${rowId}-${p.id}-title`,
+                  `${rowId}-${p.id}-refs`,
+                )}
+                size="sm"
+                onClick={() => merge.mutate({ p })}
+                disabled={merge.isPending}
+              >
                 {translateUi('merge_8851aaa7')}
               </Button>
             </li>

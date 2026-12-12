@@ -4,7 +4,7 @@
 // who made it, and for a layer a failed check bisected to the change that broke it.
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
@@ -15,7 +15,9 @@ import {
   type ForgeGraphVersion,
   type ForgeOp,
   type HistoryScope,
+  rowControl,
   short,
+  useFocusOn,
   useHistoryKeys,
   who,
 } from './shared';
@@ -105,6 +107,8 @@ function Culprit({
       readForgeHistory<ForgeCulprit>(scope.brandId, scope.assetId, 'blame', { target: layer }),
     staleTime: FORGE_STALE_MS.active,
   });
+  // The button that asked is gone once it is pressed: the answer takes its focus.
+  const answer = useFocusOn<HTMLDivElement>(culprit.data);
   if (culprit.error) return <Refusal error={culprit.error} onRefresh={() => culprit.refetch()} />;
   if (!culprit.data) return null;
   const firstBad = (culprit.data.suspects ?? []).find((s) => s.firstBad);
@@ -112,7 +116,7 @@ function Culprit({
     .filter((op) => typeof op.target === 'string')
     .map((op) => ({ ...nameOf(op.target as string), before: op.before, after: op.after }));
   return (
-    <div className="flex flex-col gap-1 pl-3 text-xs">
+    <div ref={answer} tabIndex={-1} className="flex flex-col gap-1 pl-3 text-xs outline-none">
       {firstBad ? (
         <>
           <span>
@@ -163,6 +167,8 @@ export function BlameView({
   });
   const nameOf = usePartNames(scope, versions, blame.data?.at ?? null);
   const [asked, setAsked] = useState<string[]>([]);
+  // Each layer's Find what broke it is named after the layer's first part.
+  const rowId = useId();
   // The properties people changed, by layer; forge's own derivations (fonts, slots) are left out.
   const byLayer = new Map<string, Array<[string, BlameEntry]>>();
   for (const [target, entry] of Object.entries(blame.data?.targets ?? {})) {
@@ -174,11 +180,13 @@ export function BlameView({
     <div className="flex flex-col gap-1">
       {byLayer.size ? (
         <ul className="flex flex-col divide-y rounded-md border">
-          {[...byLayer].map(([layer, parts]) => (
+          {[...byLayer].map(([layer, parts], index) => (
             <li key={layer} className="flex flex-col gap-1 px-3 py-2 text-sm">
-              {parts.map(([target, entry]) => (
+              {parts.map(([target, entry], part) => (
                 <span key={target} className="flex flex-wrap items-center gap-2">
-                  <PartName part={nameOf(target)} />
+                  <span id={part === 0 ? `${rowId}-${index}-name` : undefined}>
+                    <PartName part={nameOf(target)} />
+                  </span>
                   <span className="text-muted-foreground text-xs">
                     {madeBy(entry)} · <code>{short(entry.version)}</code>
                   </span>
@@ -188,6 +196,7 @@ export function BlameView({
                 <Culprit scope={scope} layer={layer} nameOf={nameOf} />
               ) : (
                 <Button
+                  {...rowControl(`${rowId}-${index}-culprit`, `${rowId}-${index}-name`)}
                   size="sm"
                   variant="ghost"
                   className="self-start"

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS, forgeQueryKeys } from '../queryKeys';
 
@@ -111,3 +112,26 @@ export function useHistoryKeys({ brandId, assetId }: HistoryScope) {
 export const refusalCode = (error: Error) =>
   (error as Error & { code?: string | null }).code ??
   (/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(error.message) ? error.message : null);
+
+/**
+ * A row's control named by its own label and then the row's (`nameIds`): "Archive climb-draft", so
+ * every Archive in a list is one control a screen reader or a role query can tell apart, and the
+ * visible label still starts its name.
+ */
+export const rowControl = (id: string, ...nameIds: string[]) => ({
+  id,
+  'aria-labelledby': [id, ...nameIds].join(' '),
+});
+
+/**
+ * Moves focus to the returned element each time `settled` becomes a new truthy value: an operation's
+ * answer or refusal, so a keyboard or screen-reader user lands on what it came to instead of on a
+ * control that is gone. The element takes `tabIndex={-1}`.
+ */
+export function useFocusOn<T extends HTMLElement>(settled: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (settled) ref.current?.focus();
+  }, [settled]);
+  return ref;
+}

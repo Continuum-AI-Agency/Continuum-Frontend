@@ -32,6 +32,11 @@ test('a protected ref names its code, says it moves by proposal, and offers Prop
   expect(calls).toEqual(['propose']);
 });
 
+test('a refusal takes focus when it arrives, so a keyboard user lands on it', () => {
+  render(<Refusal error={refused('protected', 'PROTECTED_REF')} onRefresh={() => {}} />);
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
+});
+
 test('a way the section cannot take falls back to Refresh, with the reason still said', () => {
   const { calls, as } = counter();
   render(<Refusal error={refused('protected', 'PROTECTED_REF')} onRefresh={as('refresh')} />);

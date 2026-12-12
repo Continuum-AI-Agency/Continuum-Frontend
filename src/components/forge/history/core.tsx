@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
 import { Refusal } from './refusals';
-import { type ForgeGraphVersion, type HistoryScope, short, who } from './shared';
+import { type ForgeGraphVersion, type HistoryScope, short, useFocusOn, who } from './shared';
 import { VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
@@ -120,8 +120,18 @@ function CompareVersions({
   const diff = useForgeDiff({ brandId, assetId }, from, to);
   const changes = diffChanges(diff.data);
   const files = filePaths(diff.data?.files);
+  // Picking the second version asks for the compare: focus moves to it once it is read (a refused
+  // read takes focus itself).
+  const answer = useFocusOn<HTMLElement>(
+    from && to && diff.data ? `${from}:${to}:${diff.dataUpdatedAt}` : null,
+  );
   return (
-    <section aria-label={translateUi('compare_e888155d')} className="flex flex-col gap-1">
+    <section
+      ref={answer}
+      tabIndex={-1}
+      aria-label={translateUi('compare_e888155d')}
+      className="flex flex-col gap-1 outline-none"
+    >
       <h3 className="font-medium text-sm">{translateUi('compare_e888155d')}</h3>
       {!from || !to ? (
         <p className="text-muted-foreground text-sm">

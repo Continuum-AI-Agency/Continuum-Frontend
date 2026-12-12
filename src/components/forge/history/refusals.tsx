@@ -7,7 +7,7 @@
 // not know shows the server's own message and Retry.
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { refusalCode } from './shared';
+import { refusalCode, useFocusOn } from './shared';
 
 /** A forge message key: what a refusal means, and the label of the control past it. */
 export type ForgeKey = Parameters<ReturnType<typeof useUiTranslations<'forge'>>>[0];
@@ -177,6 +177,7 @@ export function Refusal({
   const translateUi = useUiTranslations('forge');
   const code = refusalCode(error);
   const known = codeMeaning(code, meanings);
+  const box = useFocusOn<HTMLDivElement>(error);
   const control = (label: ForgeKey, act: () => void) => (
     <Button key={label} size="sm" variant="outline" disabled={handlers.busy} onClick={act}>
       {translateUi(label)}
@@ -202,7 +203,12 @@ export function Refusal({
                 ? [control('retry_942087cc', handlers.onRetry ?? handlers.onRefresh)]
                 : [control('refresh_0e916101', handlers.onRefresh)];
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
+    <div
+      ref={box}
+      role="alert"
+      tabIndex={-1}
+      className="flex flex-wrap items-center gap-2 text-destructive text-sm outline-none"
+    >
       {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
       {code ? (
         <>
