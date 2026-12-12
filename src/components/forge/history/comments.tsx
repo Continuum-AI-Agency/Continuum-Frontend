@@ -11,7 +11,7 @@ import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSourc
 import { FORGE_STALE_MS } from '../queryKeys';
 import { useNamedChanges } from './blame';
 import { PartName } from './changes';
-import { HistoryRefusal, type RefusalMeaning } from './release';
+import { Refusal, type RefusalMeaning } from './refusals';
 import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys, who } from './shared';
 
 /** One comment as forge-store keeps it (`GET …/comments`), oldest first. */
@@ -25,14 +25,8 @@ export type ForgeComment = {
 };
 
 const WHOLE = '';
-const retype: RefusalMeaning = {
-  key: 'a_comment_is_1_to_4_000_characters_1fd85e0f',
-  way: 'retype',
-};
-const COMMENT_REFUSALS: Record<string, RefusalMeaning> = {
-  INVALID_COMMENT: retype,
-  SECRET_IN_COMMENT: { key: 'this_comment_holds_a_password_or_ke_bb55a5e9', way: 'retype' },
-  VERSION_NOT_FOUND: { key: 'that_version_or_branch_is_gone_refr_5f275a01', way: 'refresh' },
+// Who may comment, said for a comment; every other refusal means what refusals.tsx says.
+const COMMENT_MEANINGS: Record<string, RefusalMeaning> = {
   FORBIDDEN: { key: 'only_people_on_this_brand_can_comme_f94a832a', way: 'refresh' },
 };
 
@@ -154,15 +148,20 @@ export function CommentList({
           </Button>
         </div>
       </form>
+      {comments.error ? (
+        <Refusal error={comments.error} onRefresh={() => comments.refetch()} />
+      ) : null}
       {send.error ? (
-        <HistoryRefusal
+        <Refusal
           error={send.error}
-          meanings={COMMENT_REFUSALS}
+          meanings={COMMENT_MEANINGS}
+          busy={send.isPending}
           retypeLabel="edit_the_comment_745be817"
           onRefresh={() => {
             send.reset();
             refresh();
           }}
+          onRetry={() => send.mutate()}
           onRetype={() => {
             send.reset();
             bodyInput.current?.focus();

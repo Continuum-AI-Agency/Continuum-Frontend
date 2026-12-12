@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
+import { Refusal } from './refusals';
 import { type ForgeGraphVersion, type HistoryScope, short, who } from './shared';
 import { VisualCompare } from './visual';
 
@@ -126,6 +127,8 @@ function CompareVersions({
         <p className="text-muted-foreground text-sm">
           {translateUi('pick_two_versions_to_compare_90351448')}
         </p>
+      ) : diff.error ? (
+        <Refusal error={diff.error} onRefresh={() => diff.refetch()} />
       ) : diff.data && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}

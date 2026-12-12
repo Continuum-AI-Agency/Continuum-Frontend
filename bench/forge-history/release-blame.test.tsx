@@ -138,6 +138,7 @@ const READS: Record<string, unknown> = {
 function panel(write: { status: number; body: unknown }, reads: Record<string, unknown> = {}) {
   const answers = { ...READS, ...reads };
   const sent: Array<{ method: string; action: string; body: unknown }> = [];
+  const got: string[] = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const at = new URL(url, 'http://localhost');
     // A /vcs action, else the Backend route after the template (releases, releases/rollback).
@@ -147,6 +148,7 @@ function panel(write: { status: number; body: unknown }, reads: Record<string, u
     if (method === 'GET') {
       at.searchParams.delete('brandId');
       const query = at.searchParams.toString();
+      got.push(action);
       const answer = answers[query ? `${action}?${query}` : action];
       return new Response(JSON.stringify(answer ?? { error: 'fixture_missing' }), {
         status: answer ? 200 : 404,
@@ -162,7 +164,7 @@ function panel(write: { status: number; body: unknown }, reads: Record<string, u
     </QueryClientProvider>,
   );
   openSections();
-  return { sent, region: (name: string) => screen.findByRole('region', { name }) };
+  return { sent, got, answers, region: (name: string) => screen.findByRole('region', { name }) };
 }
 
 test('blame names each part by layer › property and who; Find what broke it names the culprit', async () => {
@@ -206,6 +208,33 @@ test('a release goes through the Backend release route to a target, from its hea
     expectedReleaseId: rel(1),
     revisionId: id(3),
   });
+});
+
+test('Retry after a busy refusal sends the submitted release again, not what Published moved to', async () => {
+  const write = {
+    status: 503,
+    body: { error: 'EVENTS_BUSY', detail: 'The history is busy.' },
+  };
+  const { sent, got, answers, region } = panel(write);
+  const releases = await region('Releases');
+  const button = await waitFor(() =>
+    within(releases).getByRole('button', { name: 'Release this version' }),
+  );
+  // Published moves to v2 meanwhile: the read after the refusal sees it.
+  answers['graph?limit=200'] = {
+    versions: versions.map((v) => ({ ...v, refs: v.id === id(2) ? ['published'] : [] })),
+  };
+  const graphReads = got.filter((a) => a === 'graph').length;
+  fireEvent.click(button);
+  const alert = await waitFor(() => within(releases).getByRole('alert'));
+  expect((sent[0]?.body as { revisionId: string }).revisionId).toBe(id(3));
+  await waitFor(() => expect(got.filter((a) => a === 'graph').length).toBeGreaterThan(graphReads));
+  write.status = 200;
+  write.body = { release: {}, pointerEventId: id(8) } as never;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]?.body).toEqual(sent[0]?.body as object);
+  expect((sent[1]?.body as { revisionId: string }).revisionId).toBe(id(3));
 });
 
 test('a target the registry knows only by its key releases by the key, with no binding', async () => {
@@ -358,7 +387,8 @@ test('the owner turns protection off; a non-owner refused sees FORBIDDEN, why, a
   expect(alert.textContent).toContain(
     "Only the brand's owner can change which versions are protected.",
   );
-  expect(within(alert).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  // The owner decides; the non-owner's own way through is a proposal.
+  expect(within(alert).getByRole('button', { name: 'Propose instead' })).toBeTruthy();
 });
 
 test('a Backend that says the user is not the owner leaves the boxes shut and says why', async () => {

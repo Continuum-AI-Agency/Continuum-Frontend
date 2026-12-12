@@ -13,6 +13,7 @@ import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSourc
 import { FORGE_STALE_MS } from '../queryKeys';
 import { ChangeList, diffChanges, publishedHeadOf, useForgeDiff, useMergeBase } from './changes';
 import { ConflictPicker } from './merge-revert';
+import { Refusal, type RefusalMeaning } from './refusals';
 import {
   type ForgeConflict,
   type ForgeGraphVersion,
@@ -56,29 +57,31 @@ const STATES = {
   pinned: 'pinned_its_new_versions_are_not_off_d6f774d7',
 } as const satisfies Record<ForgeUpstream['state'], string>;
 
-/** The way past a refused fork, fetch, pull or policy write. */
-type Way = 'merge-or-rebase' | 'propose' | 'fetch' | 'refresh';
-const MEANINGS = {
-  NOT_FAST_FORWARD: { key: 'this_template_has_changes_of_its_ow_f64b4fe1', way: 'merge-or-rebase' },
-  MERGE_PREVIEW_STALE: { key: 'this_template_changed_while_you_wer_75be46fa', way: 'refresh' },
-  REF_CONFLICT: { key: 'this_template_changed_while_you_wer_75be46fa', way: 'refresh' },
-  REF_MOVED: { key: 'this_template_changed_while_you_wer_75be46fa', way: 'refresh' },
-  template_revision_head_conflict: {
-    key: 'this_template_changed_while_you_wer_75be46fa',
-    way: 'refresh',
-  },
-  PROTECTED_REF: { key: 'published_is_protected_only_the_bra_44570762', way: 'propose' },
-  template_protected_ref: { key: 'published_is_protected_only_the_bra_44570762', way: 'propose' },
-  TRACKING_REF: { key: 'the_copy_of_the_original_template_m_c00aca51', way: 'fetch' },
-  FORBIDDEN: { key: 'you_can_t_do_this_here_it_needs_edi_a583f417', way: 'refresh' },
-  template_forbidden: { key: 'you_can_t_do_this_here_it_needs_edi_a583f417', way: 'refresh' },
-  NOT_A_FORK: { key: 'this_template_was_not_forked_from_a_11c2bf23', way: 'refresh' },
-  REF_NOT_FOUND: { key: 'that_version_or_branch_is_gone_refr_5f275a01', way: 'refresh' },
-  VERSION_NOT_FOUND: { key: 'that_version_or_branch_is_gone_refr_5f275a01', way: 'refresh' },
-  TEMPLATE_NOT_FOUND: { key: 'that_version_or_branch_is_gone_refr_5f275a01', way: 'refresh' },
-} as const satisfies Record<string, { key: string; way: Way }>;
-const meaningOf = (code: string | null) =>
-  code && code in MEANINGS ? MEANINGS[code as keyof typeof MEANINGS] : undefined;
+// What a refusal means for a fork, where the template's own word says it better: published takes an
+// update only from its owner, and a moved head is this template moving under the pull. Every other
+// refusal means what refusals.tsx says.
+const ownerTakes: RefusalMeaning = {
+  key: 'published_is_protected_only_the_bra_44570762',
+  way: 'propose',
+};
+const changed: RefusalMeaning = {
+  key: 'this_template_changed_while_you_wer_75be46fa',
+  way: 'refresh',
+};
+const notHere: RefusalMeaning = {
+  key: 'you_can_t_do_this_here_it_needs_edi_a583f417',
+  way: 'refresh',
+};
+const FORK_MEANINGS: Record<string, RefusalMeaning> = {
+  PROTECTED_REF: ownerTakes,
+  template_protected_ref: ownerTakes,
+  REF_CONFLICT: changed,
+  REF_MOVED: changed,
+  template_revision_head_conflict: changed,
+  MERGE_PREVIEW_STALE: changed,
+  FORBIDDEN: notHere,
+  template_forbidden: notHere,
+};
 const UNRESOLVED = new Set(['MERGE_UNRESOLVED', 'MERGE_CONFLICTS']);
 
 /** The template's upstream, shared by the inbox banner and the fork panel (one query, one key). */
@@ -207,10 +210,11 @@ export function PullOutcome({
           <Refusal
             key={`${refusalCode(error)}-${error.message}`}
             error={error}
+            meanings={FORK_MEANINGS}
             busy={pull.isPending || propose.isPending || fetchUpdates.isPending}
             onMode={(mode) => pull.mutate({ mode })}
+            onPull={() => pull.mutate({ mode: 'ff-only' })}
             onPropose={() => propose.mutate()}
-            onFetch={() => fetchUpdates.mutate()}
             onRefresh={startOver}
           />
         ) : null,
@@ -219,56 +223,6 @@ export function PullOutcome({
         <p className="text-sm">{translateUi('proposed_the_brand_s_owner_can_appr_597998da')}</p>
       ) : null}
     </>
-  );
-}
-
-function Refusal({
-  error,
-  busy,
-  onMode,
-  onPropose,
-  onFetch,
-  onRefresh,
-}: {
-  error: Error;
-  busy: boolean;
-  onMode: (mode: PullMode) => void;
-  onPropose: () => void;
-  onFetch: () => void;
-  onRefresh: () => void;
-}) {
-  const translateUi = useUiTranslations('forge');
-  const code = refusalCode(error);
-  const known = meaningOf(code);
-  const action = (label: string, onClick: () => void) => (
-    <Button size="sm" variant="outline" disabled={busy} onClick={onClick}>
-      {label}
-    </Button>
-  );
-  const way = known?.way ?? 'refresh';
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {/* Spaced so the code reads as its own word in the region's text, not run into its neighbours. */}
-      {code ? (
-        <>
-          {' '}
-          <code className="text-xs">{code}</code>{' '}
-        </>
-      ) : null}
-      <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
-      {way === 'merge-or-rebase' ? (
-        <>
-          {action(translateUi('merge_the_update_in_d5596fd4'), () => onMode('merge'))}
-          {action(translateUi('rebase_my_changes_onto_it_9062d81b'), () => onMode('rebase'))}
-        </>
-      ) : way === 'propose' ? (
-        action(translateUi('propose_it_9cf95b48'), onPropose)
-      ) : way === 'fetch' ? (
-        action(translateUi('check_for_updates_f26f3275'), onFetch)
-      ) : (
-        action(translateUi('refresh_0e916101'), onRefresh)
-      )}
-    </div>
   );
 }
 
@@ -434,6 +388,8 @@ export function ForkPanel({
         scope={scope}
         puller={puller}
         others={[
+          // A fork's upstream read refused: Refresh reads it again with the rest.
+          { error: upstream.error, reset: () => undefined },
           { error: setUpstreamPolicy.error, reset: setUpstreamPolicy.reset },
           { error: fork.error, reset: fork.reset },
         ]}

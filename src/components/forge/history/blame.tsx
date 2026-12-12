@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { ChangeList, diffChanges, type ForgeDiff, PartName } from './changes';
-import { HistoryRefusal } from './release';
+import { Refusal } from './refusals';
 import {
   type ForgeChange,
   type ForgeGraphVersion,
@@ -105,10 +105,7 @@ function Culprit({
       readForgeHistory<ForgeCulprit>(scope.brandId, scope.assetId, 'blame', { target: layer }),
     staleTime: FORGE_STALE_MS.active,
   });
-  if (culprit.error)
-    return (
-      <HistoryRefusal error={culprit.error} meanings={{}} onRefresh={() => culprit.refetch()} />
-    );
+  if (culprit.error) return <Refusal error={culprit.error} onRefresh={() => culprit.refetch()} />;
   if (!culprit.data) return null;
   const firstBad = (culprit.data.suspects ?? []).find((s) => s.firstBad);
   const changes = (firstBad?.ops ?? [])

@@ -176,7 +176,7 @@ test('a protected published is proposed to the owner instead', async () => {
   });
   const region = await panel();
   fireEvent.click(await within(region).findByRole('button', { name: 'Take the update now' }));
-  fireEvent.click(await within(region).findByRole('button', { name: 'Propose it' }));
+  fireEvent.click(await within(region).findByRole('button', { name: 'Propose instead' }));
   await within(region).findByText(/the brand's owner can approve it/);
   expect(writes[1]).toMatchObject({
     action: 'proposals',

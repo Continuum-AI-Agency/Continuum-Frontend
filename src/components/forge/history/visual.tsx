@@ -6,6 +6,7 @@ import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { readForgeHistory } from '@/lib/library/templateSources';
+import { Refusal } from './refusals';
 import { type HistoryScope, useHistoryKeys } from './shared';
 
 /** A version's still as forge-store's producer records it (stills.rs), with `url` when the answer gives one. */
@@ -72,7 +73,7 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
   const pending = stillPending(diff.data);
   const polling = diff.dataUpdatedAt - pollSince < POLL_FOR_MS;
   const visual = diff.data?.visual;
-  if (!pending && !visual) return null;
+  if (!pending && !visual && !diff.error) return null;
   const checkAgain = (
     <Button
       size="sm"
@@ -90,7 +91,9 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="font-medium text-sm">{title}</h3>
-      {pending || !visual ? (
+      {diff.error ? (
+        <Refusal error={diff.error} onRefresh={() => diff.refetch()} />
+      ) : pending || !visual ? (
         <>
           <p aria-live="polite" className="text-muted-foreground text-sm">
             {polling

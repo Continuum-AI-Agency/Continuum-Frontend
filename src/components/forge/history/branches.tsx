@@ -1,17 +1,27 @@
 'use client';
 
-// Family "branches" (L06-L08): the template's branches with their heads and how far each is from
-// published; make one from a version, switch the History view to one, archive one.
+// Family "branches" (L06-L08, and L10's merge of a branch): the template's branches with their heads
+// and how far each is from published; make one from a version, switch the History view to one,
+// archive one, bring published's changes into one, or merge one into published.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { ChangeList, useBranchChanges } from './changes';
 import { RowDetails } from './fold';
-import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
+import { ConflictPicker, type PickerWords } from './merge-revert';
+import { Refusal, type RefusalMeaning } from './refusals';
+import {
+  type ForgeConflict,
+  type ForgeGraphVersion,
+  type ForgeResolution,
+  type HistoryScope,
+  short,
+  useHistoryKeys,
+} from './shared';
 
 /** One branch as forge-store lists it (`GET …/branches`): its record and its two pointers. */
 export type ForgeBranchRow = {
@@ -44,71 +54,156 @@ export function reachable(versions: ForgeGraphVersion[], head: string | null): S
 const count = (from: Set<string>, minus: Set<string>) =>
   [...from].filter((id) => !minus.has(id)).length;
 
-// What each refusal means and the way past it. The /vcs passthrough sends forge-store's code; the
-// Backend's own routes spell some of them differently (template_*), so both name one meaning.
-type Way = 'rename' | 'refresh' | null;
-const MEANINGS = {
-  exists: { key: 'a_branch_with_that_name_already_exi_e193a2a7', way: 'rename' },
-  badName: { key: 'a_branch_name_is_1_to_120_character_594265e9', way: 'rename' },
-  protectedRef: { key: 'this_branch_is_protected_so_it_can_363c4769', way: null },
-  moved: { key: 'someone_changed_this_branch_meanwhi_a80ae4df', way: 'refresh' },
-  gone: { key: 'that_version_or_branch_is_gone_refr_5f275a01', way: 'refresh' },
-  forbidden: { key: 'only_the_brand_s_editors_can_change_7b2944cf', way: null },
-} as const;
-const REFUSALS: Record<string, keyof typeof MEANINGS> = {
-  BRANCH_EXISTS: 'exists',
-  template_variant_exists: 'exists',
-  INVALID_BRANCH: 'badName',
-  PROTECTED_REF: 'protectedRef',
-  template_protected_ref: 'protectedRef',
-  REF_CONFLICT: 'moved',
-  REF_MOVED: 'moved',
-  template_revision_head_conflict: 'moved',
-  VERSION_NOT_FOUND: 'gone',
-  REF_NOT_FOUND: 'gone',
-  FORBIDDEN: 'forbidden',
+// Who may change branches, said for branches; every other refusal means what refusals.tsx says.
+const editorsChange: RefusalMeaning = {
+  key: 'only_the_brand_s_editors_can_change_7b2944cf',
+  way: 'refresh',
+};
+const BRANCH_MEANINGS: Record<string, RefusalMeaning> = {
+  FORBIDDEN: editorsChange,
+  template_forbidden: editorsChange,
+};
+const BRANCH_WORDS: PickerWords = {
+  intro: 'this_branch_and_the_one_you_re_merg_2f11580f',
+  ours: 'keep_this_branch_s_07b02f39',
+  theirs: 'use_the_incoming_one_19da7a1c',
 };
 
-/** The refusal's code: the error's `code` when the client kept it, else a message that is one. */
-const codeOf = (error: Error) =>
-  (error as Error & { code?: string | null }).code ??
-  (/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(error.message) ? error.message : null);
+/** A merge of one ref into another, with the names a person knows them by. */
+type BranchMerge = { into: string; from: string; fromName: string; intoName: string };
+type PendingBranchMerge = { merge: BranchMerge; previewToken: string; conflicts: ForgeConflict[] };
 
-/** A refused write: its code, what it means, and the control that gets past it. */
-function Refusal({
-  error,
-  onRename,
-  onRefresh,
+/**
+ * L10 on a branch: preview the merge, wait on a side for each part both changed, then merge with the
+ * preview's token. A protected target refuses it, and the way past is a proposal of the same merge.
+ */
+function useBranchMerge(scope: HistoryScope) {
+  const { brandId, assetId } = scope;
+  const translateUi = useUiTranslations('forge');
+  const { refresh } = useHistoryKeys(scope);
+  const [pending, setPending] = useState<PendingBranchMerge | null>(null);
+  const merge = useMutation({
+    mutationFn: async ({ m, resolutions }: { m: BranchMerge; resolutions?: ForgeResolution[] }) => {
+      const { into, from } = m;
+      if (resolutions && pending)
+        return writeForgeHistory(brandId, assetId, 'POST', 'merges', {
+          into,
+          from,
+          previewToken: pending.previewToken,
+          resolutions,
+        });
+      const preview = await writeForgeHistory<{
+        previewToken: string;
+        conflicts: ForgeConflict[];
+      }>(brandId, assetId, 'POST', 'merges/preview', { into, from });
+      if (preview.conflicts.length) {
+        setPending({ merge: m, previewToken: preview.previewToken, conflicts: preview.conflicts });
+        return null;
+      }
+      return writeForgeHistory(brandId, assetId, 'POST', 'merges', {
+        into,
+        from,
+        previewToken: preview.previewToken,
+      });
+    },
+    // A new merge starts over: the picker and the previous proposal's outcome are the last one's.
+    onMutate: ({ resolutions }) => {
+      if (resolutions) return;
+      setPending(null);
+      propose.reset();
+    },
+    // A preview that stopped on conflicts moved nothing: the picker waits, and nothing is read again.
+    onSuccess: (merged) => {
+      if (!merged) return;
+      setPending(null);
+      refresh();
+    },
+  });
+  const propose = useMutation({
+    mutationFn: (m: BranchMerge) =>
+      writeForgeHistory(brandId, assetId, 'POST', 'proposals', {
+        from: m.from,
+        into: m.into,
+        title: translateUi('merge_value0_into_value1_4c19cf3e', {
+          value0: m.fromName,
+          value1: m.intoName,
+        }),
+      }),
+    // The proposal takes the merge's place, the picker it waited on included.
+    onSuccess: () => {
+      setPending(null);
+      merge.reset();
+    },
+    onSettled: refresh,
+  });
+  return { merge, propose, pending, cancel: () => setPending(null) };
+}
+
+/** What a branch merge came to: the picker it waits on, its refusal with the way past, or the result. */
+function BranchMergeOutcome({
+  scope,
+  merger,
 }: {
-  error: Error;
-  onRename: () => void;
-  onRefresh: () => void;
+  scope: HistoryScope;
+  merger: ReturnType<typeof useBranchMerge>;
 }) {
   const translateUi = useUiTranslations('forge');
-  const code = codeOf(error);
-  const refusal = code ? REFUSALS[code] : undefined;
-  const known = refusal ? MEANINGS[refusal] : undefined;
-  const way: Way = known ? known.way : 'refresh';
+  const { refresh } = useHistoryKeys(scope);
+  const { merge, propose, pending, cancel } = merger;
+  const asked = merge.variables?.m;
+  const again = () => asked && merge.mutate({ m: asked });
+  const startOver = () => {
+    cancel();
+    merge.reset();
+    propose.reset();
+    refresh();
+  };
+  // A merge with the picker's choices that is refused leaves the picker open, its choices kept, with
+  // the refusal under it: Retry sends the same choices again.
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
-      {code ? (
-        <>
-          {' '}
-          <code className="text-xs">{code}</code>{' '}
-        </>
+    <>
+      {pending ? (
+        <ConflictPicker
+          conflicts={pending.conflicts}
+          busy={merge.isPending}
+          words={BRANCH_WORDS}
+          onMerge={(resolutions) => merge.mutate({ m: pending.merge, resolutions })}
+          onCancel={cancel}
+        />
       ) : null}
-      <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
-      {way === 'rename' ? (
-        <Button size="sm" variant="outline" onClick={onRename}>
-          {translateUi('pick_another_name_708fafe1')}
-        </Button>
-      ) : way === 'refresh' ? (
-        <Button size="sm" variant="outline" onClick={onRefresh}>
-          {translateUi('refresh_0e916101')}
-        </Button>
+      {merge.error && asked ? (
+        <Refusal
+          error={merge.error}
+          meanings={BRANCH_MEANINGS}
+          busy={merge.isPending || propose.isPending}
+          onRefresh={startOver}
+          onRetry={() => merge.variables && merge.mutate(merge.variables)}
+          onPreview={again}
+          onPropose={() => propose.mutate(asked)}
+        />
       ) : null}
-    </div>
+      {propose.error ? (
+        <Refusal
+          error={propose.error}
+          meanings={BRANCH_MEANINGS}
+          busy={propose.isPending}
+          onRefresh={startOver}
+          onRetry={() => propose.variables && propose.mutate(propose.variables)}
+        />
+      ) : null}
+      {propose.isSuccess ? (
+        <p className="text-muted-foreground text-sm">
+          {translateUi('proposed_the_brand_s_owner_can_appr_597998da')}
+        </p>
+      ) : merge.data && asked ? (
+        <p className="text-muted-foreground text-sm">
+          {translateUi('merged_value0_into_value1_a697c911', {
+            value0: asked.fromName,
+            value1: asked.intoName,
+          })}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -173,6 +268,7 @@ export function BranchList({
     onSuccess: () => setName(''),
     onSettled: refresh,
   });
+  const merger = useBranchMerge({ brandId, assetId });
   const archive = useMutation({
     mutationFn: (row: ForgeBranchRow) =>
       writeForgeHistory(brandId, assetId, 'PUT', 'branches', { id: row.branch.id, archived: true }),
@@ -186,6 +282,17 @@ export function BranchList({
   const publishedHead = versions.find((v) => v.refs.includes(PUBLISHED))?.id ?? null;
   const published = reachable(versions, publishedHead);
   const live = (branches.data?.branches ?? []).filter((row) => !row.branch.archivedAt && row.draft);
+  // The view follows its ref, not the version it was opened on: a merge, an undo or anyone else's
+  // write moves the ref, and the versions shown move with it once the graph holds the new head.
+  const viewedHead =
+    view?.ref === PUBLISHED
+      ? publishedHead
+      : (live.find((row) => `draft.${row.branch.id}` === view?.ref)?.draft ?? null);
+  const headKnown = versions.some((v) => v.id === viewedHead);
+  useEffect(() => {
+    if (view && viewedHead && headKnown && viewedHead !== view.head)
+      onView({ ...view, head: viewedHead });
+  }, [view, viewedHead, headKnown, onView]);
   const rename = () => {
     create.reset();
     setName('');
@@ -233,6 +340,44 @@ export function BranchList({
                 </span>
               ) : null}
               {viewButton({ ref: `draft.${row.branch.id}`, name: row.branch.name, head })}
+              {publishedHead ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={merger.merge.isPending}
+                    onClick={() =>
+                      merger.merge.mutate({
+                        m: {
+                          into: `draft.${row.branch.id}`,
+                          from: PUBLISHED,
+                          fromName: publishedName,
+                          intoName: row.branch.name,
+                        },
+                      })
+                    }
+                  >
+                    {translateUi('update_from_published_d3d9cdbb')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={merger.merge.isPending}
+                    onClick={() =>
+                      merger.merge.mutate({
+                        m: {
+                          into: PUBLISHED,
+                          from: `draft.${row.branch.id}`,
+                          fromName: row.branch.name,
+                          intoName: publishedName,
+                        },
+                      })
+                    }
+                  >
+                    {translateUi('merge_into_published_eb595a46')}
+                  </Button>
+                </>
+              ) : null}
               <Button
                 size="sm"
                 variant="ghost"
@@ -253,8 +398,21 @@ export function BranchList({
           );
         })}
       </ul>
+      {branches.error ? (
+        <Refusal error={branches.error} onRefresh={() => branches.refetch()} />
+      ) : null}
+      <BranchMergeOutcome scope={{ brandId, assetId }} merger={merger} />
       {archive.error ? (
-        <Refusal error={archive.error} onRename={rename} onRefresh={refresh} />
+        <Refusal
+          error={archive.error}
+          meanings={BRANCH_MEANINGS}
+          busy={archive.isPending}
+          onRefresh={() => {
+            archive.reset();
+            refresh();
+          }}
+          onRetry={() => archive.variables && archive.mutate(archive.variables)}
+        />
       ) : null}
       <form
         className="flex flex-wrap items-center gap-2"
@@ -291,7 +449,20 @@ export function BranchList({
           {translateUi('create_branch_f102a103')}
         </Button>
       </form>
-      {create.error ? <Refusal error={create.error} onRename={rename} onRefresh={refresh} /> : null}
+      {create.error ? (
+        <Refusal
+          error={create.error}
+          meanings={BRANCH_MEANINGS}
+          busy={create.isPending}
+          retypeLabel="pick_another_name_708fafe1"
+          onRetype={rename}
+          onRefresh={() => {
+            create.reset();
+            refresh();
+          }}
+          onRetry={() => create.mutate()}
+        />
+      ) : null}
     </div>
   );
 }

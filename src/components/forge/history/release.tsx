@@ -2,8 +2,7 @@
 
 // Family "core", L09 (tag and release): the template's releases at each render target, a release of
 // a version to a target, and a rollback to an earlier release. Releases go through the Backend's own
-// release routes, which hold the plan check. Also the refusal line release, comments and protection
-// share.
+// release routes, which hold the plan check.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -12,107 +11,23 @@ import { Button } from '@/components/ui/button';
 import {
   fetchTemplateReleases,
   moveTemplateRelease,
+  type TemplateReleaseRequest,
   type TemplateReleaseRow,
   type TemplateReleaseTarget,
+  type TemplateRollbackRequest,
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
-import {
-  type ForgeGraphVersion,
-  type HistoryScope,
-  refusalCode,
-  short,
-  useHistoryKeys,
-} from './shared';
-
-/** A forge message key: what a refusal means, and the label of the control past it. */
-type ForgeKey = Parameters<ReturnType<typeof useUiTranslations<'forge'>>>[0];
-/** The way past a refusal: read the state again, change what was typed, or go through a proposal. */
-export type RefusalWay = 'refresh' | 'retype' | 'propose';
-export type RefusalMeaning = { key: ForgeKey; way: RefusalWay };
-
-/**
- * A refused History write: its code as a word of its own, what it means, and the one control that
- * gets past it. `meanings` maps each code the write may meet; an unknown code still names itself,
- * says the server's message, and offers Refresh.
- */
-export function HistoryRefusal({
-  error,
-  meanings,
-  retypeLabel,
-  onRefresh,
-  onRetype,
-  onPropose,
-}: {
-  error: Error;
-  meanings: Record<string, RefusalMeaning>;
-  /** The forge message key of the retype control's label (Pick another name, Edit the comment). */
-  retypeLabel?: ForgeKey;
-  onRefresh: () => void;
-  onRetype?: () => void;
-  onPropose?: () => void;
-}) {
-  const translateUi = useUiTranslations('forge');
-  const code = refusalCode(error);
-  const known = code ? meanings[code] : undefined;
-  const way: { label: ForgeKey; act: () => void } =
-    known?.way === 'retype' && onRetype && retypeLabel
-      ? { label: retypeLabel, act: onRetype }
-      : known?.way === 'propose' && onPropose
-        ? { label: 'propose_instead_02384657', act: onPropose }
-        : { label: 'refresh_0e916101', act: onRefresh };
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive text-sm">
-      {/* Spaces keep the code a word of its own in the region's text, as a reader or search sees it. */}
-      {code ? (
-        <>
-          {' '}
-          <code className="text-xs">{code}</code>{' '}
-        </>
-      ) : null}
-      <span className="flex-1">{known ? translateUi(known.key) : error.message}</span>
-      <Button size="sm" variant="outline" onClick={way.act}>
-        {translateUi(way.label)}
-      </Button>
-    </div>
-  );
-}
+import { Refusal, type RefusalMeaning } from './refusals';
+import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
 
 const PUBLISHED = 'published';
+// The release routes' plan check answers FORBIDDEN: on a release it is the plan that refuses, not a
+// role. Every other refusal means what refusals.tsx says.
 const plan: RefusalMeaning = {
   key: 'your_brand_s_plan_doesn_t_include_r_f8ac89f4',
   way: 'refresh',
 };
-const moved: RefusalMeaning = {
-  key: 'someone_released_to_this_target_mea_446deed9',
-  way: 'refresh',
-};
-const gone: RefusalMeaning = {
-  key: 'that_version_or_branch_is_gone_refr_5f275a01',
-  way: 'refresh',
-};
-const unverified: RefusalMeaning = {
-  key: 'this_version_s_files_aren_t_verifie_8bc1ad37',
-  way: 'retype',
-};
-const target: RefusalMeaning = {
-  key: 'that_target_can_t_take_this_release_8f95222a',
-  way: 'refresh',
-};
-// The Backend's release routes: the plan check (assertTemplateForgeAccess) and the registry's refusals.
-const RELEASE_REFUSALS: Record<string, RefusalMeaning> = {
-  template_forge_tier_required: plan,
-  FORBIDDEN: plan,
-  template_release_head_conflict: moved,
-  template_release_idempotency_conflict: moved,
-  template_release_source_unverified: unverified,
-  template_release_materialization_unverified: unverified,
-  template_release_target_required: target,
-  template_publication_target_invalid: target,
-  template_release_missing: gone,
-  template_revision_source_missing: gone,
-  template_variant_missing: gone,
-  template_variant_archived: gone,
-};
+const RELEASE_MEANINGS: Record<string, RefusalMeaning> = { FORBIDDEN: plan };
 
 /** A target's identity: its binding and template key. */
 const targetKey = (t: Pick<TemplateReleaseTarget, 'bindingId' | 'templateKey'>) =>
@@ -154,27 +69,34 @@ export function ReleaseList({
   const versionPick = useRef<HTMLSelectElement>(null);
   const publishedHead = versions.find((v) => v.refs.includes(PUBLISHED)) ?? null;
   const version = to === PUBLISHED ? publishedHead : (versions.find((v) => v.id === to) ?? null);
+  // The request is built once, when the person submits it: Retry sends that same request (its key,
+  // version and expected head), never one rebuilt from what the selects or the reads show by then.
+  const requestFor = (
+    rollback: TemplateReleaseRow | null,
+  ): TemplateReleaseRequest | TemplateRollbackRequest | null => {
+    const at = rollback ?? where;
+    if (!at) return null;
+    const common = {
+      brandId,
+      // A target known only by its key goes by the key alone.
+      ...(at.bindingId ? { bindingId: at.bindingId } : {}),
+      templateKey: at.templateKey,
+      expectedReleaseId: headOf(at),
+      idempotencyKey: crypto.randomUUID(),
+    };
+    return rollback
+      ? { ...common, releaseId: rollback.id }
+      : { ...common, revisionId: revisionOf(version as ForgeGraphVersion) };
+  };
   const move = useMutation({
-    mutationFn: (rollback: TemplateReleaseRow | null) => {
-      const at = rollback ?? where;
-      if (!at) throw new Error('template_release_target_required');
-      const common = {
-        brandId,
-        // A target known only by its key goes by the key alone.
-        ...(at.bindingId ? { bindingId: at.bindingId } : {}),
-        templateKey: at.templateKey,
-        expectedReleaseId: headOf(at),
-        idempotencyKey: crypto.randomUUID(),
-      };
-      return moveTemplateRelease(
-        assetId,
-        rollback
-          ? { ...common, releaseId: rollback.id }
-          : { ...common, revisionId: revisionOf(version as ForgeGraphVersion) },
-      );
-    },
+    mutationFn: (request: TemplateReleaseRequest | TemplateRollbackRequest) =>
+      moveTemplateRelease(assetId, request),
     onSettled: refresh,
   });
+  const submit = (rollback: TemplateReleaseRow | null) => {
+    const request = requestFor(rollback);
+    if (request) move.mutate(request);
+  };
   const refused = move.error ?? releases.error;
   const items = releases.data?.items ?? [];
 
@@ -197,7 +119,7 @@ export function ReleaseList({
                   size="sm"
                   variant="ghost"
                   disabled={move.isPending}
-                  onClick={() => move.mutate(r)}
+                  onClick={() => submit(r)}
                 >
                   {translateUi('roll_back_to_this_4070b3ee')}
                 </Button>
@@ -220,7 +142,7 @@ export function ReleaseList({
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            move.mutate(null);
+            submit(null);
           }}
         >
           <label className="flex items-center gap-1 text-xs">
@@ -259,14 +181,18 @@ export function ReleaseList({
         </form>
       ) : null}
       {refused ? (
-        <HistoryRefusal
+        <Refusal
           error={refused}
-          meanings={RELEASE_REFUSALS}
+          meanings={RELEASE_MEANINGS}
+          busy={move.isPending}
           retypeLabel="pick_another_version_bae66b9c"
           onRefresh={() => {
             move.reset();
             refresh();
           }}
+          onRetry={() =>
+            move.error && move.variables ? move.mutate(move.variables) : releases.refetch()
+          }
           onRetype={() => {
             move.reset();
             versionPick.current?.focus();

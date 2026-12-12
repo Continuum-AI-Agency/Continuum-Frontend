@@ -62,6 +62,11 @@ export type Drive =
   | { kind: 'compare' }
   /** Press Merge on each proposal; with `details`, first open what the first unproposed branch brings in. */
   | { kind: 'merge-proposals'; details?: true }
+  /**
+   * A branch merge both ways (record.mjs L10): Update from published on the `conflicting` branch,
+   * taking the incoming side of each part, then Merge into published on the `mergeable` one.
+   */
+  | { kind: 'merge-branches'; update: string; merge: string }
   | { kind: 'banner'; press: Array<'take' | 'decline'> }
   /**
    * Type a name and press Create branch (record.mjs makes `climb-new-branch` from published), then
@@ -181,10 +186,11 @@ export const BOUND: Record<string, BoundOp> = {
     missing: [],
   },
   L10: {
-    control: 'History tab › Proposals › Details; Merge (preview, conflict picker)',
-    region: PROPOSALS,
-    drive: { kind: 'merge-proposals', details: true },
-    missing: ['POST merges'],
+    control:
+      'History tab › Branches › Update from published (conflict picker); Merge into published',
+    region: BRANCHES,
+    drive: { kind: 'merge-branches', update: 'climb-conflicting', merge: 'climb-mergeable' },
+    missing: [],
   },
   L14: {
     control: 'History tab › Fork and upstream › Fork this template',

@@ -11,7 +11,8 @@ import { FORGE_STALE_MS } from '../queryKeys';
 import { BranchChanges, useForgeBranches } from './branches';
 import { ChangeList, changesOf } from './changes';
 import { RowDetails } from './fold';
-import { ConflictPicker, MergeRefusal, valueOf } from './merge-revert';
+import { ConflictPicker, valueOf } from './merge-revert';
+import { Refusal, type RefusalMeaning } from './refusals';
 import {
   type ForgeChange,
   type ForgeConflict,
@@ -22,6 +23,16 @@ import {
   type HistoryScope,
   useHistoryKeys,
 } from './shared';
+
+// Who may merge, said for a merge; every other refusal means what refusals.tsx says.
+const editorsMerge: RefusalMeaning = {
+  key: 'only_the_brand_s_editors_can_merge_41ea06ae',
+  way: 'refresh',
+};
+const MERGE_MEANINGS: Record<string, RefusalMeaning> = {
+  FORBIDDEN: editorsMerge,
+  template_forbidden: editorsMerge,
+};
 
 type PendingMerge = { proposal: ForgeProposal; previewToken: string; conflicts: ForgeConflict[] };
 type MergePreview = {
@@ -184,14 +195,20 @@ export function ProposalList({
           onCancel={() => setPending(null)}
         />
       ) : null}
+      {proposals.error ? (
+        <Refusal error={proposals.error} onRefresh={() => proposals.refetch()} />
+      ) : null}
       {merge.error ? (
-        <MergeRefusal
+        <Refusal
           error={merge.error}
+          meanings={MERGE_MEANINGS}
+          busy={merge.isPending}
           onRefresh={() => {
             merge.reset();
             refresh();
           }}
           onPreview={() => attempt && merge.mutate({ p: attempt.proposal })}
+          onRetry={() => attempt && merge.mutate({ p: attempt.proposal })}
         />
       ) : null}
       {attempt && (merge.error || (merge.isSuccess && merge.data)) ? (
