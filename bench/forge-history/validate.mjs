@@ -22,7 +22,10 @@ function problems(c, file) {
   need(c.surface === 'web', 'surface');
   need(OPS.includes(c.op), 'op');
   for (const f of ['scenario', 'role', 'templateId']) need(isString(c[f]) && c[f], f);
-  need(basename(file) === `${c.op}.${c.role}.${String(c.templateId).slice(0, 8)}.json`, 'file name is <op>.<role>.<id8>.json');
+  need(
+    basename(file) === `${c.op}.${c.role}.${String(c.templateId).slice(0, 8)}.json`,
+    'file name is <op>.<role>.<id8>.json',
+  );
   need(isObject(c.reach) && typeof c.reach.bound === 'boolean', 'reach.bound');
   need(c.reach?.bound ? isString(c.reach.control) : c.reach?.control === null, 'reach.control');
   need(Array.isArray(c.steps), 'steps');
@@ -52,6 +55,19 @@ function problems(c, file) {
     'writes',
   );
   need(c.error === null || isString(c.error), 'error');
+  // Rubric v2.1 (contract.mjs checkAccess): every case this driver writes carries its access evidence.
+  const a = c.access;
+  need(isObject(a), 'access');
+  need(
+    Array.isArray(a?.controls) &&
+      a.controls.every(
+        (k) =>
+          isObject(k) && isString(k.name) && isString(k.role) && typeof k.reachable === 'boolean',
+      ),
+    'access.controls',
+  );
+  need(a?.announced === null || typeof a?.announced === 'boolean', 'access.announced');
+  need(['result', 'refusal', 'lost', null].includes(a?.focus), 'access.focus');
   return out;
 }
 
@@ -63,6 +79,7 @@ const rows = Object.fromEntries(
 );
 const invalid = [];
 const covered = new Set();
+const access = { controls: 0, reachable: 0, unnamed: 0, refused: 0, announced: 0, focus: {} };
 for (const file of run.written) {
   const c = JSON.parse(readFileSync(file, 'utf8'));
   const wrong = problems(c, file);
@@ -82,6 +99,14 @@ for (const file of run.written) {
     (w) => !/\/api\/ai-studio\/templates\/[^/]+\/(vcs\/|releases(\/rollback)?$)/.test(w.url),
   ).length;
   row.errors += c.error ? 1 : 0;
+  for (const k of c.access?.controls ?? []) {
+    access.controls += 1;
+    access.reachable += k.reachable ? 1 : 0;
+    access.unnamed += k.name && k.role ? 0 : 1;
+  }
+  access.refused += c.access?.announced === null || c.access?.announced === undefined ? 0 : 1;
+  access.announced += c.access?.announced === true ? 1 : 0;
+  if (c.reach?.bound) access.focus[c.access?.focus] = (access.focus[c.access?.focus] ?? 0) + 1;
 }
 const uncovered = OPS.filter((op) => !covered.has(op));
 // One case per (operation, template): a file named twice would have overwritten a template's case.
@@ -99,6 +124,14 @@ console.log(
   `total: ${total.cases} cases, ${total.bound} bound, ${total.steps} steps, ${total['fixture-missing']} fixture-missing, ` +
     `${total.writes} writes (${total['off-graph']} off-graph), ${total.errors} with error; ` +
     `ops covered ${covered.size}/${OPS.length}; contract-valid ${run.written.length - invalid.length}/${run.written.length}`,
+);
+console.log(
+  `access: ${access.controls} controls (${access.reachable} reachable, ${access.unnamed} without role or name); ` +
+    `${access.announced}/${access.refused} refused cases announced; focus ${Object.entries(
+      access.focus,
+    )
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ')}`,
 );
 for (const line of invalid) console.log(`INVALID ${line}`);
 if (uncovered.length) console.log(`NO CASE for ${uncovered.join(', ')}`);
