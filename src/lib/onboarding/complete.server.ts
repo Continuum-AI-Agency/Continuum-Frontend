@@ -64,7 +64,9 @@ export async function completeOnboarding(
   // Warm the dashboard caches the first-value report reads, so the email that the
   // completedAt trigger just enqueued has full data and the dashboard the user is
   // about to open is already warm. Fire-and-forget; the report worker also warms
-  // defensively on its first attempt.
+  // defensively on its first attempt. Everything in here must be request-free: by
+  // the time after() runs the request is over, and connection()/cookies() throw.
+  // The brand was authorized above (readBrandAccess + the RLS-bound patch).
   after(async () => {
     try {
       const { warmBrandNowServer } = await import('@/lib/api/warmBrand.server.ts');
