@@ -7,6 +7,7 @@
   },
   "common": {
     "accountAlreadyExists": "Ya existe una cuenta con este correo.",
+    "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.",
     "authenticationRequired": "Inicia sesión para continuar.",
     "close_7d9eb7a": "Cerrar",
     "codeExpired": "Este código no es válido o ha vencido. Solicita uno nuevo.",

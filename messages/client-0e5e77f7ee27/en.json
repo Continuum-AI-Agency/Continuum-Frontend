@@ -7,6 +7,7 @@
   },
   "common": {
     "accountAlreadyExists": "An account with this email already exists.",
+    "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it.",
     "authenticationRequired": "Please sign in to continue.",
     "close_7d9eb7a": "Close",
     "codeExpired": "This code is invalid or expired. Request a new code.",
