@@ -133,6 +133,7 @@ export function useLiveCanvas(
   brandId: string,
   canvasId: string | null,
   initialNow?: LiveNowResponse | null,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: canvasId ? liveQueryKeys.canvas(brandId, canvasId) : liveQueryKeys.now(brandId),
@@ -141,6 +142,7 @@ export function useLiveCanvas(
       ? { initialData: initialNow, initialDataUpdatedAt: Date.now() }
       : {}),
     staleTime: 30_000,
+    enabled,
     retry: noRetryOnRefusal,
   });
 }

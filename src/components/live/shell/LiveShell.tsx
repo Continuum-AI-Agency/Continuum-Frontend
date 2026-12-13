@@ -37,7 +37,7 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type DragEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useState } from 'react';
 import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
 import { LiveChat, type LiveChatProps } from '@/components/live/composer';
@@ -69,6 +69,7 @@ import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { NowPanel } from '../now/NowPanel';
 import { SessionsPanel } from '../sessions/SessionsPanel';
+import { LiveVitals } from '../vitals';
 import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_DOTS, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
@@ -183,10 +184,12 @@ function ShellChat({
   const { brandId, canvasId, canvasLocked } = useLiveContext();
   const queryClient = useQueryClient();
   const undoTurn = useTurnUndo(brandId);
-  // The same queries (and seed) the header and the canvas read. Now is held too while another
-  // canvas is on screen: an answer to a locked one lands there.
+  // The same queries (and seed) the header and the canvas read. Now is read too while another
+  // canvas is on screen only when that one is locked: an answer to it lands on Now. An open saved
+  // canvas never pays for a Now read it does not show.
   const canvas = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
-  useLiveCanvas(brandId, null, initialNow);
+  const viewedLocked = canvas.data?.canvas.locked ?? canvasLocked;
+  useLiveCanvas(brandId, null, initialNow, canvasId !== null && viewedLocked);
   const canvasAt = (id: string | null) =>
     queryClient.getQueryData<LiveNowResponse>(
       id ? liveQueryKeys.canvas(brandId, id) : liveQueryKeys.now(brandId),
@@ -197,7 +200,7 @@ function ShellChat({
       canvasAt={canvasAt}
       onStartFresh={startFresh}
       onUndoTurn={undoTurn}
-      viewed={{ canvasId, locked: canvas.data?.canvas.locked ?? canvasLocked }}
+      viewed={{ canvasId, locked: viewedLocked }}
     />
   );
 }
@@ -382,6 +385,7 @@ export function LiveShell({
       <ArchetypeActionsProvider value={actions}>
         <LiveSelectionProvider locale={locale}>
           <ExplainLevelProvider>
+            <LiveVitals brandId={brandId} />
             <section className={LIVE_STAGE_FRAME} data-testid="live-page">
               <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
                 <LiveHeader

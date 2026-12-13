@@ -90,6 +90,43 @@ function Providers({ children, canvasTurn }: { children: ReactNode; canvasTurn?:
 }
 
 describe('LiveModuleFrame — the Recipe lives behind "Cambiar esto"', () => {
+  it('reads no Recipe on mount; reaching for the card reads it once', async () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    const recipeReads = () => sent.filter((call) => call.path.includes('/recipe')).length;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(recipeReads()).toBe(0);
+    expect(screen.getByTestId('live-module-title').getAttribute('title')).not.toContain(
+      RECIPE.question.es,
+    );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
+    await waitFor(() =>
+      expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(
+        RECIPE.question.es,
+      ),
+    );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    await screen.findByTestId('recipe-question');
+    expect(recipeReads()).toBe(1);
+  });
+
+  it('opening "Cambiar esto" without a hover (touch) still reads the Recipe', async () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
+    expect((await within(adjust).findByTestId('recipe-question')).textContent).toContain(
+      RECIPE.question.es,
+    );
+  });
+
   it('the card carries no Recipe; the question is the title tooltip and "Cambiar esto" edits it above Adjust', async () => {
     render(
       <Providers>
@@ -97,6 +134,7 @@ describe('LiveModuleFrame — the Recipe lives behind "Cambiar esto"', () => {
       </Providers>,
     );
     const title = screen.getByTestId('live-module-title');
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
     await waitFor(() => expect(title.getAttribute('title')).toContain(RECIPE.question.es));
     // Nothing on the card reads as a question or a filter bar.
     const body = screen.getByTestId('live-module-body');
@@ -127,6 +165,7 @@ describe('LiveModuleFrame — the Recipe lives behind "Cambiar esto"', () => {
         <LiveModuleFrame module={MODULE} state="active" />
       </Providers>,
     );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
     await waitFor(() =>
       expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(
         RECIPE.question.es,
@@ -193,7 +232,10 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
     render(
       <Providers canvasTurn={3}>
         <LiveModuleFrame
-          module={moduleOf(missing, { turn: 3, spec: { tool: 'x', args: {}, morphedFrom: 'Otra' } })}
+          module={moduleOf(missing, {
+            turn: 3,
+            spec: { tool: 'x', args: {}, morphedFrom: 'Otra' },
+          })}
           state="aging"
         />
       </Providers>,

@@ -7,7 +7,6 @@ import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider, useFormatter, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import { BRAND_ID } from './__fixtures__/canvas';
 
 /** The first import compiles the module graph, which is slow when many files run at once. */
@@ -98,13 +97,13 @@ function Page({ brandLocale }: { brandLocale: 'es' | 'en' }) {
 const text = (testId: string) => screen.getByTestId(testId).textContent;
 
 describe('LiveLocaleProvider', () => {
-  it('renders Live in Spanish for an English account on a Spanish brand', () => {
+  it('renders Live in Spanish for an English account on a Spanish brand', async () => {
     render(<Page brandLocale="es" />);
     // Outside Live: the account's English.
     expect(text('account-chrome')).toBe('Now');
-    // The header line, its tools and its "…" menu.
+    // The header line, its tools and its "…" menu. The bell mounts once the page goes idle.
     expect(text('live-header-title')).toBe('Brand A · Ahora');
-    expect(screen.getByTestId('inbox-counter').getAttribute('aria-label')).toBe(
+    expect((await screen.findByTestId('inbox-counter')).getAttribute('aria-label')).toBe(
       'Bandeja: 0 cambios pendientes',
     );
     expect(screen.getByTestId('live-header-tools').getAttribute('aria-label')).toBe(

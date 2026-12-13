@@ -31,13 +31,19 @@ const single = (value: SearchValue): string | null =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const params = await searchParams;
-  const { activeBrandId, brandSummaries, user } = await getActiveBrandContext();
+  const [params, { activeBrandId, brandSummaries, user }] = await Promise.all([
+    searchParams,
+    getActiveBrandContext(),
+  ]);
   if (!activeBrandId) {
     redirect('/onboarding');
   }
   const brandName = brandSummaries.find((brand) => brand.id === activeBrandId)?.name ?? null;
 
+  // The Now read and the ad-account read only need the brand, so they run side by side instead of
+  // one after the other. The account read is a cheap RPC that never throws; a brand without Live
+  // drops its answer unread.
+  const assignedAccountsRead = fetchAssignedAdAccounts(activeBrandId);
   const live = await readLiveNowOnServer(activeBrandId);
 
   if (live.kind === 'not_enabled' || live.kind === 'not_deployed') {
@@ -52,8 +58,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     );
   }
 
-  // Only Live's chat reads the ad account, so the classic Home never pays for it.
-  const assignedAccounts = await fetchAssignedAdAccounts(activeBrandId);
+  const assignedAccounts = await assignedAccountsRead;
   const canvasParam = single(params?.canvas);
   const tab: LiveTab = single(params?.tab) === 'sessions' ? 'sessions' : 'now';
 

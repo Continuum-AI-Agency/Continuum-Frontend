@@ -20,10 +20,13 @@ import { useLiveContext } from '../shell/LiveContext';
 export function ChangeThis({
   module,
   recipe,
+  onReach,
 }: {
   module: LiveModule;
   /** Whether the module has a Recipe: then its question is the field; else a plain one is. */
   recipe: 'held' | 'reading' | 'none';
+  /** Opening the field reads the Recipe when nothing has yet (touch screens never hover). */
+  onReach?: () => void;
 }) {
   const t = useTranslations('dashboard');
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
@@ -41,7 +44,13 @@ export function ChangeThis({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onReach?.();
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
         render={
           <Button

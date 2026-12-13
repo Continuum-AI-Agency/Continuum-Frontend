@@ -7,9 +7,11 @@
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLiveCanvas } from '@/lib/live/api';
+import { useLiveCanvasReady } from '@/lib/liveVitals';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
 import { LiveCanvasView } from './LiveCanvasView';
@@ -37,6 +39,16 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const context = useLiveContext();
   const query = useLiveCanvas(context.brandId, context.canvasId, initialNow);
   const refused = useRefreshOnLiveRefusal(query.error);
+  const canvasLocked = query.data?.canvas.locked ?? context.canvasLocked;
+  const canvasTurn = query.data?.canvas.turn;
+  // One value per lock/turn: a fold that changes a module leaves every frame's context alone.
+  const value = useMemo(
+    () => ({ ...context, canvasLocked, ...(canvasTurn === undefined ? {} : { canvasTurn }) }),
+    [context, canvasLocked, canvasTurn],
+  );
+
+  // Speed in the field: the time until every module on screen at first paint has its answer.
+  useLiveCanvasReady(query.data?.modules);
 
   if (query.isPending) return <NowSkeleton />;
   if (query.isError) {
@@ -60,9 +72,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
 
   const { canvas, modules } = query.data;
   return (
-    <LiveContextProvider
-      value={{ ...context, canvasLocked: canvas.locked, canvasTurn: canvas.turn }}
-    >
+    <LiveContextProvider value={value}>
       <LiveCanvasView scroll={scroll} modules={modules} order={canvas.moduleIds} />
     </LiveContextProvider>
   );

@@ -14,6 +14,12 @@
 // Nothing was removed, only moved: the menu panel stays mounted while closed, so a tool's own
 // sheet or overlay keeps working after the menu closes.
 //
+// Speed: the header never competes with the canvas's first paint. The meter and the bell (the
+// only badges in sight) read once the browser goes idle after the canvas painted, behind
+// size-stable placeholders; the tools in the "…" menu read nothing until the person reaches for
+// the menu (hover, focus or open), since their badges only show inside it. A tool that polls does
+// so through React Query's refetchInterval, which pauses while the tab is hidden.
+//
 // In the client view (F40) the header keeps the title and what a client may open (the competition
 // wall, present, the switch back); the bell, the meter, the chat, the team's tools, saving, the
 // gallery and Sessions step out.
@@ -53,10 +59,11 @@ import { WatchmanButton } from '@/components/live/watchman';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { useLiveCanvas } from '@/lib/live/api';
+import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
-import { LiveLanguageToggle } from './LiveLanguageToggle';
 import { useLiveContext } from '../shell/LiveContext';
+import { LiveLanguageToggle } from './LiveLanguageToggle';
 
 export type LiveTab = 'now' | 'sessions';
 
@@ -94,7 +101,16 @@ const CloseMenu = createContext<() => void>(() => undefined);
  * keep their own sheets open after it closes. It closes on Escape, on a press outside it, and when
  * one of its own entries (MenuEntry) is chosen.
  */
-function HeaderMenu({ label, children }: { label: string; children: ReactNode }) {
+function HeaderMenu({
+  label,
+  onReach,
+  children,
+}: {
+  label: string;
+  /** The person reached for the menu (hover, focus or open): its tools may start reading. */
+  onReach?: () => void;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useRef<HTMLDivElement>(null);
@@ -122,7 +138,12 @@ function HeaderMenu({ label, children }: { label: string; children: ReactNode })
         title={label}
         aria-expanded={open}
         aria-haspopup="true"
-        onClick={() => setOpen((value) => !value)}
+        onPointerEnter={onReach}
+        onFocus={onReach}
+        onClick={() => {
+          onReach?.();
+          setOpen((value) => !value);
+        }}
         className={cn(open && 'border-primary text-primary')}
         data-testid="live-header-menu"
       >
@@ -254,6 +275,9 @@ export function LiveHeader({
   const canvas = canvasRead.data?.canvas ?? null;
   const modules = canvasRead.data?.modules ?? [];
   const [saving, setSaving] = useState(false);
+  const idle = useAfterIdle();
+  const [toolsReached, setToolsReached] = useState(false);
+  const reachTools = useCallback(() => setToolsReached(true), []);
   const inSessions = tab === 'sessions';
   const places = !clientView && (onOpenCanvas || onShowSessions);
 
@@ -307,7 +331,15 @@ export function LiveHeader({
       >
         {clientView ? null : (
           <>
-            <ContextMeterButton brandId={brandId} />
+            {idle ? (
+              <ContextMeterButton brandId={brandId} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="inline-flex h-7 w-[6.75rem] shrink-0 rounded-md border border-border/70 bg-muted/40"
+                data-testid="context-meter-placeholder"
+              />
+            )}
             {onChatOpenChange ? (
               <Button
                 variant={chatOpen ? 'default' : 'outline'}
@@ -321,17 +353,25 @@ export function LiveHeader({
                 {t('live_chat_toggle')}
               </Button>
             ) : null}
-            <InboxCounter
-              brandId={brandId}
-              {...(userId ? { currentUserId: userId } : {})}
-              {...(onOpenSession ? { onOpenSession } : {})}
-              {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-              {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-            />
+            {idle || inboxOpen ? (
+              <InboxCounter
+                brandId={brandId}
+                {...(userId ? { currentUserId: userId } : {})}
+                {...(onOpenSession ? { onOpenSession } : {})}
+                {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
+                {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="inline-flex size-7 shrink-0 rounded-md border border-border/70 bg-muted/40"
+                data-testid="inbox-counter-placeholder"
+              />
+            )}
           </>
         )}
         <LiveLanguageToggle />
-        <HeaderMenu label={t('live_header_menu')}>
+        <HeaderMenu label={t('live_header_menu')} onReach={reachTools}>
           {places ? (
             <nav className="flex flex-col" aria-label={t('live_header_menu_places')}>
               {onOpenCanvas ? (
@@ -359,14 +399,14 @@ export function LiveHeader({
             </nav>
           ) : null}
           <MenuSection title={t('live_header_menu_tools')}>
-            {clientView ? null : (
+            {!toolsReached ? null : clientView ? null : (
               <>
                 <ConnectionLights brandId={brandId} />
                 <WatchmanButton brandId={brandId} />
               </>
             )}
-            <CompetitionButton brandId={brandId} />
-            {clientView ? null : (
+            {toolsReached ? <CompetitionButton brandId={brandId} /> : null}
+            {!toolsReached || clientView ? null : (
               <>
                 {/* V3: the radar's "make a creative" shows credits and files inbox Actions, and
                     the listening feed proposes replies — the agency's tools, never the client's. */}

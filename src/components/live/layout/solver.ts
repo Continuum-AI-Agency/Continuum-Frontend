@@ -23,12 +23,8 @@
 // Nothing ages off the canvas: every module that is not `removed` is drawn, whatever state the
 // Backend gave it; only "Empezar de cero" or a person's own remove takes a module out.
 
-import {
-  getLiveCatalogEntry,
-  LIVE_GRID_COLUMNS,
-  type LiveModule,
-  type LiveSize,
-} from '@continuum/contracts';
+import { LIVE_GRID_COLUMNS, type LiveModule, type LiveSize } from '@continuum/contracts';
+import { liveCatalogSize } from '@/lib/live/catalogIndex';
 import type { FormPrefers } from '../forms/prefers';
 import { contentSizeOf } from '../forms/size';
 
@@ -69,8 +65,8 @@ function labelNeedsTall(module: LiveModule): boolean {
  */
 export function sizedByContent(module: Pick<LiveModule, 'type' | 'size' | 'origin' | 'locked'>) {
   if (module.locked) return false;
-  const entry = getLiveCatalogEntry(module.type);
-  return entry ? module.size === entry.size : module.origin !== 'user';
+  const size = liveCatalogSize(module.type);
+  return size ? module.size === size : module.origin !== 'user';
 }
 
 /** The columns a module asks for, shrunk to what its content needs when nobody sized it. */

@@ -56,7 +56,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ComponentType, useState } from 'react';
+import { type ComponentType, memo, useState } from 'react';
 import { readContextOf } from '@/components/live/archetypes';
 import { LiveSelectionContext } from '@/components/live/ask/context';
 import { askAboutModule } from '@/components/live/ask/selection';
@@ -418,9 +418,29 @@ type LiveModuleFrameProps = {
   variant?: 'full' | 'headline';
 };
 
-export function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
-  return <ModuleFrame module={module} state={state} headline={variant === 'headline'} />;
+/**
+ * The same module when it is the same object, or a copy with the same fields (the layout hands a
+ * compared pair's original as a copy widened to L on every pass). A realtime fold replaces only the
+ * module it changed, so it re-renders one frame, not the canvas.
+ */
+function sameModule(a: LiveModule, b: LiveModule): boolean {
+  if (a === b) return true;
+  const keys = Object.keys(a) as (keyof LiveModule)[];
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key])
+  );
 }
+
+export const LiveModuleFrame = memo(
+  function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
+    return <ModuleFrame module={module} state={state} headline={variant === 'headline'} />;
+  },
+  (prev, next) =>
+    prev.state === next.state &&
+    prev.variant === next.variant &&
+    sameModule(prev.module, next.module),
+);
 
 function ModuleFrame({
   module,
@@ -445,8 +465,12 @@ function ModuleFrame({
   const touched = agency && canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   const hasRecipe = agency && module.archetype !== 'executable_form';
-  // The same query the menu's Recipe reads (one request, shared by the cache).
-  const recipe = useRecipe(brandId, module.id, locale, hasRecipe);
+  // The Recipe is read when the person reaches for the card (hover, focus, or "Cambiar esto"
+  // opening), never on mount: a 50-module canvas opens without 50 Recipe requests. The same query
+  // the menu's Recipe reads (one request, shared by the cache).
+  const [reached, setReached] = useState(false);
+  const reach = reached ? undefined : () => setReached(true);
+  const recipe = useRecipe(brandId, module.id, locale, hasRecipe && reached);
   const tooltip = titleTooltip([
     shown.title,
     hasRecipe ? recipe.data?.question[locale] : null,
@@ -480,6 +504,8 @@ function ModuleFrame({
         data-client-view={clientView ? 'true' : undefined}
         aria-busy={pending || undefined}
         aria-label={shown.title}
+        onPointerEnter={hasRecipe ? reach : undefined}
+        onFocus={hasRecipe ? reach : undefined}
       >
         <header className="flex min-w-0 items-center gap-1.5 px-3.5 pt-3">
           {pending ? (
@@ -537,6 +563,7 @@ function ModuleFrame({
               <ChangeThis
                 module={module}
                 recipe={recipe.data ? 'held' : recipe.isPending ? 'reading' : 'none'}
+                onReach={reach}
               />
             ) : null}
             {agency ? <ModuleMenu module={module} /> : null}

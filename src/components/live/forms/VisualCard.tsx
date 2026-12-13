@@ -115,6 +115,30 @@ export function VisualCard({
   );
 }
 
+type Measure = () => void;
+
+/**
+ * One ResizeObserver for every card on the canvas: 50 cards are 50 targets of one observer, not
+ * 50 observers each waking the main thread on a resize.
+ */
+const sharedSlots = (() => {
+  let observer: ResizeObserver | null = null;
+  const measures = new Map<Element, Measure>();
+  return {
+    observe(slot: Element, measure: Measure): () => void {
+      observer ??= new ResizeObserver((entries) => {
+        for (const entry of entries) measures.get(entry.target)?.();
+      });
+      measures.set(slot, measure);
+      observer.observe(slot);
+      return () => {
+        measures.delete(slot);
+        observer?.unobserve(slot);
+      };
+    },
+  };
+})();
+
 /** The chart slot's box, measured while the chart shows and re-measured when the card resizes. */
 function useSlotBox(ref: RefObject<HTMLDivElement | null>, active: boolean): ChartBox {
   const [box, setBox] = useState<ChartBox>({ w: VIEW_W, h: 0 });
@@ -126,9 +150,7 @@ function useSlotBox(ref: RefObject<HTMLDivElement | null>, active: boolean): Cha
       setBox((held) => (held.w === next.w && Math.abs(held.h - next.h) < 4 ? held : next));
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(slot);
-    return () => observer.disconnect();
+    return sharedSlots.observe(slot, measure);
   }, [ref, active]);
   return box;
 }

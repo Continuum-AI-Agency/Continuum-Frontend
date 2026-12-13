@@ -6,14 +6,11 @@
 // counts as the latest question). Only modules whose catalog entry takes `range` draw the chips.
 
 import {
-  LIVE_CATALOG,
   LIVE_MONTH_WINDOWS,
   LIVE_SWITCHABLE_RANGES,
   type LiveModule,
   type LiveMonthWindow,
   type LiveSwitchableRange,
-  liveEntryReadsMonths,
-  liveEntryWindows,
   liveMonthDates,
   liveMonthSwitchOp,
   liveWindowSwitchOp,
@@ -21,6 +18,7 @@ import {
 import { useLocale } from 'next-intl';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp } from '@/lib/live/api';
+import { liveCatalogReadsMonths, liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
 
@@ -48,10 +46,6 @@ const COPY = {
   },
 } as const;
 
-const MONTHS = new Set(
-  LIVE_CATALOG.filter((entry) => liveEntryReadsMonths(entry)).map((entry) => entry.type),
-);
-
 /** The reader's calendar day, as an ISO date. */
 function todayIso(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -63,22 +57,16 @@ export function monthsOf(
   module: Pick<LiveModule, 'type'>,
   today = todayIso(),
 ): Array<{ window: LiveMonthWindow; since: string; until: string }> {
-  if (!MONTHS.has(module.type)) return [];
+  if (!liveCatalogReadsMonths(module.type)) return [];
   return LIVE_MONTH_WINDOWS.flatMap((window) => {
     const dates = liveMonthDates(window, today);
     return dates ? [{ window, ...dates }] : [];
   });
 }
 
-const WINDOWS = new Map(
-  LIVE_CATALOG.map((entry) => [entry.type, liveEntryWindows(entry)] as const).filter(
-    ([, windows]) => windows.length > 0,
-  ),
-);
-
 /** The windows a person can switch this module to; empty when it is not read over a window. */
 export function windowsOf(module: Pick<LiveModule, 'type'>): readonly LiveSwitchableRange[] {
-  return WINDOWS.get(module.type) ?? [];
+  return liveCatalogWindows(module.type);
 }
 
 /** True when a person can switch this module's window. */

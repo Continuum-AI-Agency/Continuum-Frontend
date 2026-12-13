@@ -9,12 +9,7 @@
 // Ending the call runs the V2 post-call review and shows it (CallReview): requests wait in the Inbox
 // as proposals; nothing runs from this panel.
 
-import {
-  type CallLiveCloseResponse,
-  type CallLiveVia,
-  getLiveCatalogEntry,
-  type LiveCallStream,
-} from '@continuum/contracts';
+import type { CallLiveCloseResponse, CallLiveVia, LiveCallStream } from '@continuum/contracts';
 import { Mic, MicOff, MonitorUp, Radio } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
+import { loadLiveCatalogTitles } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import { CallReview, clockOf } from '../calls';
 import { type CallLiveApi, callLiveApi } from './api';
@@ -75,6 +71,23 @@ export function CallLivePanel({
   // Chunks go one after another: each waits for the one before it, numbered from the stream's count.
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextSeq = useRef(0);
+  // The catalog's titles are their own chunk, read once the call starts naming modules.
+  const [titles, setTitles] = useState<Readonly<Record<string, { es: string; en: string }>> | null>(
+    null,
+  );
+  const namesModules = stream !== null;
+  useEffect(() => {
+    if (!namesModules || titles) return;
+    let cancelled = false;
+    loadLiveCatalogTitles()
+      .then((loaded) => {
+        if (!cancelled) setTitles(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [namesModules, titles]);
 
   const ctor = useMemo(() => (speech === undefined ? speechRecognitionCtor() : speech), [speech]);
   const lang = recognitionLang(
@@ -181,7 +194,8 @@ export function CallLivePanel({
     }
   };
 
-  const typeLabel = (type: string) => getLiveCatalogEntry(type)?.title[locale] ?? type;
+  const typeLabel = (type: string) =>
+    (titles && Object.hasOwn(titles, type) ? titles[type]?.[locale] : undefined) ?? type;
 
   if (closed) {
     return (
