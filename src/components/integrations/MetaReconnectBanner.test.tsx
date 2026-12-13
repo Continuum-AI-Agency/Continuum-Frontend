@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { renderWithConnectionMessages as render } from '@/lib/integrations/__fixtures__/renderWithConnectionMessages';
+import { renderWithConnectionMessages as render } from '@/lib/integrations/__fixtures__/renderWithConnectionMessages.testing';
 
 const startMetaSyncMock = mock((_input: { callbackUrl: string; mode?: string }) =>
   Promise.resolve({ url: 'https://www.facebook.com/dialog/oauth' }),

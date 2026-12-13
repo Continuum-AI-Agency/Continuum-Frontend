@@ -5,7 +5,7 @@ import { createTranslator } from 'next-intl';
 import {
   connectionTestMessages,
   renderWithConnectionMessages as render,
-} from '@/lib/integrations/__fixtures__/renderWithConnectionMessages';
+} from '@/lib/integrations/__fixtures__/renderWithConnectionMessages.testing';
 import type { BrandMetaConnectionIssue } from '@/lib/integrations/metaConnectionIssue';
 
 // The brand's "Shared with this brand" section hosts the Meta reconnect banner. The server-only

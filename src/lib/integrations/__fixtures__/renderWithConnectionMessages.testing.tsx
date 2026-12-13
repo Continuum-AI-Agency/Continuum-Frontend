@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
-import { CONNECTION_MESSAGES } from './connectionMessages';
+import { CONNECTION_MESSAGES } from './connectionMessages.testing';
 
 // The real English catalogs with the connection-health entries laid over them, and the same
 // throw-on-missing-key behaviour as the shared test render.

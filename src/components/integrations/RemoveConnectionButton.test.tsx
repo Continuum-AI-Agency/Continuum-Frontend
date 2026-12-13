@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { AffectedDraft, DisconnectPreview, DisconnectResult } from '@/lib/api/integrations';
-import { renderWithConnectionMessages as render } from '@/lib/integrations/__fixtures__/renderWithConnectionMessages';
+import { renderWithConnectionMessages as render } from '@/lib/integrations/__fixtures__/renderWithConnectionMessages.testing';
 
 let preview: DisconnectPreview;
 let result: DisconnectResult;
