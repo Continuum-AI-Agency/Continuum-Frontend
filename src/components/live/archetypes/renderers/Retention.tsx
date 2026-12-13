@@ -15,6 +15,7 @@ import {
 import { Film } from 'lucide-react';
 import { SelectableMark } from '@/components/live/ask';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy } from '../copy';
 import { ArchetypeRoot, Caption, FigureValue } from '../primitives';
 import type { ArchetypeViewProps } from '../types';
@@ -195,9 +196,7 @@ export function RetentionView({ module, data, size }: ArchetypeViewProps<'retent
           ))}
         </ol>
       ) : (
-        <p className="text-muted-foreground text-xs leading-snug" data-not-measured="">
-          {data.note ?? copy.noQuartiles}
-        </p>
+        <LiveEmpty data-not-measured="" inline message={data.note ?? copy.noQuartiles} />
       )}
       {data.points.length > 0 && data.note ? <Caption>{data.note}</Caption> : null}
     </ArchetypeRoot>

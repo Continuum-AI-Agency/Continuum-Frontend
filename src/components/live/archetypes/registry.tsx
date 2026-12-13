@@ -22,6 +22,7 @@ import {
 } from '@continuum/contracts';
 import { type ComponentType, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { LiveShimmer } from '../states';
 import { ComposedViewModule } from '../views/ComposedViewModule';
 import { AlertView } from './renderers/Alert';
 import { BreakdownView } from './renderers/Breakdown';
@@ -57,11 +58,9 @@ const PLACEHOLDER_HEIGHT: Record<ArchetypeSize, string> = {
 
 function ArchetypePlaceholder({ size }: { size: ArchetypeSize }) {
   return (
-    <div
-      aria-hidden="true"
-      className={cn('h-full w-full rounded-lg bg-muted/70', PLACEHOLDER_HEIGHT[size])}
-      data-testid="live-archetype-loading"
-    />
+    <div aria-hidden="true" data-testid="live-archetype-loading">
+      <LiveShimmer className={cn('h-full w-full', PLACEHOLDER_HEIGHT[size])} />
+    </div>
   );
 }
 

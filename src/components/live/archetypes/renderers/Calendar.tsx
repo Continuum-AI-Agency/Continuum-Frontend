@@ -6,6 +6,7 @@
 
 import type { CalendarData, LiveCalendarEvent } from '@continuum/contracts';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { dayToDate, formatLiveDate } from '../format';
 import { ActionButton, ArchetypeRoot, MoreLine, platformLabel, TONE_FILL } from '../primitives';
@@ -94,8 +95,7 @@ function Agenda({
   const hiddenEvents = withEvents
     .slice(limit)
     .reduce((sum, day) => sum + (byDay.get(day)?.length ?? 0), 0);
-  if (withEvents.length === 0)
-    return <p className="text-muted-foreground text-xs">{copy.noEvents}</p>;
+  if (withEvents.length === 0) return <LiveEmpty inline message={copy.noEvents} />;
   return (
     <div className="flex flex-col gap-2.5">
       <ol className="flex flex-col gap-2.5">

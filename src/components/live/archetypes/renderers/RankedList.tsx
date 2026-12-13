@@ -4,6 +4,7 @@
 // a bar against the first measured one, so the gaps between ranks are visible at a glance.
 
 import { rankedItemElement, SelectableRow } from '@/components/live/ask';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy } from '../copy';
 import { barPercent, maxMeasured } from '../format';
 import {
@@ -34,7 +35,7 @@ export function RankedListView({ module, data, size }: ArchetypeViewProps<'ranke
     <ArchetypeRoot archetype="ranked_list" size={size}>
       <ReadContext>{data.rankedBy}</ReadContext>
       {shown.length === 0 ? (
-        <p className="text-muted-foreground text-xs">{copy.noItems}</p>
+        <LiveEmpty inline message={copy.noItems} />
       ) : (
         <ol className="flex flex-col divide-y">
           {shown.map((item, index) => (

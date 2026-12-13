@@ -18,6 +18,7 @@ import { useFormPointing } from '../../forms/pointing';
 import { metricOf, type SeriesShape } from '../../forms/shape';
 import { FittedSlot } from '../../forms/slot';
 import { TrendPlot } from '../../forms/trend';
+import { LiveEmpty } from '../../states';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { fitClass } from '../fit';
 import { formatInUnit, formatTick } from '../format';
@@ -165,9 +166,7 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
           </FittedSlot>
         </div>
       ) : (
-        <p className="text-muted-foreground text-xs" data-not-measured="">
-          {copy.noPoints}
-        </p>
+        <LiveEmpty data-not-measured="" inline message={copy.noPoints} />
       )}
       {multi || data.reference ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="live-timeseries-legend">

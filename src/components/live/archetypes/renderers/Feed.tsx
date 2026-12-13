@@ -5,6 +5,7 @@
 
 import type { LiveFeedItem } from '@continuum/contracts';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
 import {
@@ -40,7 +41,7 @@ export function FeedView({ module, data, size }: ArchetypeViewProps<'feed'>) {
   return (
     <ArchetypeRoot archetype="feed" size={size}>
       {shown.length === 0 ? (
-        <p className="text-muted-foreground text-xs">{copy.noItems}</p>
+        <LiveEmpty inline message={copy.noItems} />
       ) : (
         <ol className="relative flex flex-col">
           {shown.map((item, index) => (

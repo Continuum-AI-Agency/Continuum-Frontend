@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { FlowChart } from '../../forms/families/flow';
 import { drawableFlows, flowsShape } from '../../forms/shape';
 import { FittedSlot } from '../../forms/slot';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { fitClass } from '../fit';
 import { ArchetypeRoot, Caption, FigureValue, MoreLine } from '../primitives';
@@ -90,11 +91,7 @@ export function SankeyView({ module, data, size }: ArchetypeViewProps<'sankey'>)
           </div>
         </FittedSlot>
       ) : null}
-      {shape === null ? (
-        <p className="text-muted-foreground text-xs" data-not-measured="">
-          {copy.noFlows}
-        </p>
-      ) : null}
+      {shape === null ? <LiveEmpty data-not-measured="" inline message={copy.noFlows} /> : null}
       <ul className="flex flex-col gap-1.5" data-testid="live-sankey-flows">
         {shown.map((flow) => (
           <SelectableRow

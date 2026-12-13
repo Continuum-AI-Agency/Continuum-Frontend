@@ -9,6 +9,7 @@ import { ImageOff, Images, Play } from 'lucide-react';
 import { useState } from 'react';
 import { mediaItemElement, SelectableRow } from '@/components/live/ask';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy } from '../copy';
 import {
   ActionButton,
@@ -80,7 +81,7 @@ export function MediaGridView({ module, data, size }: ArchetypeViewProps<'media_
     <ArchetypeRoot archetype="media_grid" size={size}>
       {data.orderedBy ? <ReadContext>{data.orderedBy}</ReadContext> : null}
       {shown.length === 0 ? (
-        <p className="text-muted-foreground text-xs">{copy.noItems}</p>
+        <LiveEmpty inline message={copy.noItems} />
       ) : (
         <ul
           className={cn(

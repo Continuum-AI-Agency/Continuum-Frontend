@@ -8,12 +8,13 @@
 //   missing      — the read ran and the brand lacks something; the fix says how to get it
 //   unavailable  — the read could not run; the reason says why
 //   invalid      — a ready payload this view cannot draw (a seam bug, never hidden)
-// None of them ever shows a figure.
+// None of them ever shows a figure. They draw with Live's one set of states (../states): this file
+// only decides which one an envelope is and what it says.
 
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
-import { CircleDashed, CloudOff, Plug, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CloudOff, Plug } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states';
 import { fixToAction } from './actions';
 import { useArchetypeCopy } from './copy';
 import { ActionButton } from './primitives';
@@ -40,20 +41,6 @@ const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-20', M: 'h-32', L: '
 /** A grid tile's height: square tiles on a wide card ran past the card and scrolled it. */
 const TILE_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-16', M: 'h-16', L: 'h-20', XL: 'h-24' };
 const ROWS_SHOWN: Record<ArchetypeSize, number> = { S: 2, M: 3, L: 5, XL: 6 };
-
-/** One shimmer bar of the demo's skeleton: a soft gradient sweeping across. */
-function Shimmer({ className }: { className?: string }) {
-  return (
-    <i
-      aria-hidden="true"
-      className={cn(
-        'block rounded-md bg-[linear-gradient(90deg,var(--color-muted),color-mix(in_oklab,var(--color-primary)_18%,transparent),var(--color-muted))] bg-[length:200%_100%] animate-[skeleton-glint-inline_1.2s_linear_infinite] motion-reduce:animate-none',
-        className,
-      )}
-      data-slot="skeleton"
-    />
-  );
-}
 
 function PendingShape({ archetype, size }: { archetype: LiveArchetype; size: ArchetypeSize }) {
   if (FIGURE_SHAPED.has(archetype)) {
@@ -116,63 +103,22 @@ export function PendingState({
 }) {
   const copy = useArchetypeCopy();
   return (
-    <div
-      aria-busy="true"
-      aria-label={copy.readingAria}
-      className="flex flex-col gap-3"
+    <LiveLoading
       data-envelope-state="pending"
-      role="status"
+      label={copy.readingAria}
+      line={<span data-pending-line="">{readingLine(envelope.reason, copy.reading)}</span>}
     >
       <PendingShape archetype={archetype} size={size} />
-      <p className="truncate text-muted-foreground text-xs" data-pending-line="">
-        {readingLine(envelope.reason, copy.reading)}
-      </p>
-    </div>
+    </LiveLoading>
   );
 }
 
-function StateBlock({
-  state,
-  icon,
-  title,
-  reason,
-  detail,
-  children,
-  tone = 'muted',
-}: {
-  state: 'missing' | 'unavailable' | 'invalid';
-  icon: ReactNode;
-  title: string;
-  reason: string;
-  /** The raw reason, when the sentence shown replaced a machine code. */
-  detail?: string;
-  children?: ReactNode;
-  tone?: 'muted' | 'warning';
-}) {
+/** The sentence that says why; a raw machine code behind it stays in its tooltip. */
+function EnvelopeReason({ detail, children }: { detail?: string; children: string }) {
   return (
-    <div
-      className={cn(
-        'flex min-h-24 flex-col items-start justify-center gap-2 rounded-lg border border-dashed px-3 py-3',
-        tone === 'warning' ? 'border-warning/40' : 'border-border',
-      )}
-      data-envelope-state={state}
-      role="status"
-    >
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <span aria-hidden="true" className="[&_svg]:size-4">
-          {icon}
-        </span>
-        <p className="font-medium text-foreground text-sm">{title}</p>
-      </div>
-      <p
-        className="text-muted-foreground text-xs leading-snug"
-        data-envelope-reason=""
-        title={detail}
-      >
-        {reason}
-      </p>
+    <span data-envelope-reason="" title={detail}>
       {children}
-    </div>
+    </span>
   );
 }
 
@@ -199,16 +145,19 @@ export function MissingState({ module, envelope }: { module: LiveModule; envelop
     envelope.reasonCode === 'no_organic_account' ||
     envelope.reasonCode === 'needs_integration';
   return (
-    <StateBlock
-      icon={needsConnection ? <Plug /> : <CircleDashed />}
-      reason={reasonOf(envelope, copy.reasons.no_data, copy.reasons)}
-      state="missing"
+    <LiveEmpty
+      action={
+        envelope.fix ? (
+          <ActionButton action={fixToAction(envelope.fix)} module={module} variant="default" />
+        ) : undefined
+      }
+      data-envelope-state="missing"
+      message={
+        <EnvelopeReason>{reasonOf(envelope, copy.reasons.no_data, copy.reasons)}</EnvelopeReason>
+      }
       title={copy.missingTitle}
-    >
-      {envelope.fix ? (
-        <ActionButton action={fixToAction(envelope.fix)} module={module} variant="default" />
-      ) : null}
-    </StateBlock>
+      {...(needsConnection ? { icon: <Plug /> } : {})}
+    />
   );
 }
 
@@ -232,41 +181,44 @@ export function UnavailableState({
 }) {
   const copy = useArchetypeCopy();
   return (
-    <StateBlock
+    <LiveError
+      action={
+        envelope.fix ? (
+          <ActionButton action={fixToAction(envelope.fix)} module={module} />
+        ) : retryable(envelope) && !module.locked ? (
+          <ActionButton
+            action={{ label: copy.retry, kind: 'op', value: 'refresh' }}
+            module={module}
+          />
+        ) : undefined
+      }
+      data-envelope-state="unavailable"
       icon={<CloudOff />}
-      reason={reasonOf(envelope, copy.reasons.read_failed, copy.reasons)}
-      detail={envelope.reason}
-      state="unavailable"
+      reason={
+        <EnvelopeReason detail={envelope.reason}>
+          {reasonOf(envelope, copy.reasons.read_failed, copy.reasons)}
+        </EnvelopeReason>
+      }
       title={copy.unavailableTitle}
-    >
-      {envelope.fix ? (
-        <ActionButton action={fixToAction(envelope.fix)} module={module} />
-      ) : retryable(envelope) && !module.locked ? (
-        <ActionButton
-          action={{ label: copy.retry, kind: 'op', value: 'refresh' }}
-          module={module}
-        />
-      ) : null}
-    </StateBlock>
+    />
   );
 }
 
 export function InvalidState({ detail }: { detail?: string }) {
   const copy = useArchetypeCopy();
   return (
-    <StateBlock
-      icon={<TriangleAlert />}
-      reason={copy.invalidBody}
-      state="invalid"
+    <LiveError
+      data-envelope-state="invalid"
+      reason={<EnvelopeReason>{copy.invalidBody}</EnvelopeReason>}
       title={copy.invalidTitle}
       tone="warning"
     >
       {detail ? (
-        <details className="w-full text-muted-foreground text-xs">
+        <details className="w-full text-[var(--live-ink-muted)] text-xs">
           <summary className="cursor-pointer">{copy.details}</summary>
           <code className="mt-1 block whitespace-pre-wrap break-all">{detail}</code>
         </details>
       ) : null}
-    </StateBlock>
+    </LiveError>
   );
 }
