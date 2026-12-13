@@ -1349,7 +1349,6 @@
   "live_voice_timer": "{elapsed} of {max}",
   "live_voice_mic_denied": "Allow the microphone to use voice.",
   "live_voice_unsupported": "This browser cannot record audio.",
-  "live_voice_not_connected": "Connect ElevenLabs to use voice",
   "live_voice_rate_limited": "Too many voice requests. Try again in a minute.",
   "live_voice_too_long": "That recording is too long. Keep it under a minute.",
   "live_voice_failed": "Voice failed. Try again.",
@@ -1441,5 +1440,17 @@
   "live_mobile_peek_placeholder": "Ask Jaina about your ads or organic",
   "live_mobile_peek_send": "Send",
   "live_mobile_sheet_label": "Conversation with Jaina",
-  "live_mobile_sheet_close": "Close the conversation"
+  "live_mobile_sheet_close": "Close the conversation",
+  "live_backdrop_title": "Background",
+  "live_backdrop_plain": "Plain",
+  "live_backdrop_dots": "Fine dots",
+  "live_backdrop_grain": "Fine grain",
+  "live_backdrop_stars": "Stars",
+  "live_board_privacy_label": "Who sees it",
+  "live_board_privacy_private": "Private",
+  "live_board_privacy_account": "Whole account",
+  "live_board_privacy_private_hint": "Only you see this board.",
+  "live_board_privacy_account_hint": "Everyone on the account sees this board.",
+  "live_board_privacy_failed": "Could not change who sees this board. Try again.",
+  "live_now_layer_personal": "Your questions"
 }

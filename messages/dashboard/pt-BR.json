@@ -1349,7 +1349,6 @@
   "live_voice_timer": "{elapsed} de {max}",
   "live_voice_mic_denied": "Permita o microfone para usar a voz.",
   "live_voice_unsupported": "Este navegador não pode gravar áudio.",
-  "live_voice_not_connected": "Conecte o ElevenLabs para usar a voz",
   "live_voice_rate_limited": "Muitas solicitações de voz. Tente em um minuto.",
   "live_voice_too_long": "Essa gravação é longa demais. Mantenha abaixo de um minuto.",
   "live_voice_failed": "A voz falhou. Tente de novo.",
@@ -1441,5 +1440,17 @@
   "live_mobile_peek_placeholder": "Pergunte à Jaina sobre mídia paga ou orgânico",
   "live_mobile_peek_send": "Enviar",
   "live_mobile_sheet_label": "Conversa com a Jaina",
-  "live_mobile_sheet_close": "Fechar a conversa"
+  "live_mobile_sheet_close": "Fechar a conversa",
+  "live_backdrop_title": "Fundo",
+  "live_backdrop_plain": "Liso",
+  "live_backdrop_dots": "Pontos finos",
+  "live_backdrop_grain": "Grão fino",
+  "live_backdrop_stars": "Estrelas",
+  "live_board_privacy_label": "Quem vê",
+  "live_board_privacy_private": "Privado",
+  "live_board_privacy_account": "Toda a conta",
+  "live_board_privacy_private_hint": "Só você vê este painel.",
+  "live_board_privacy_account_hint": "Toda a conta vê este painel.",
+  "live_board_privacy_failed": "Não foi possível mudar quem vê este painel. Tente de novo.",
+  "live_now_layer_personal": "Suas perguntas"
 }

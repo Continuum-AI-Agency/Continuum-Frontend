@@ -1,7 +1,6 @@
 'use client';
 
-// Lane S's reads and writes over the Backend: compare (F10), visibility (F40), snapshots and the
-// email report (F39). Every call goes through `src/lib/api/http.ts` (bearer attached there) and
+// Lane S's reads and writes over the Backend: compare (F10), snapshots and the email report (F39). Every call goes through `src/lib/api/http.ts` (bearer attached there) and
 // parses the answer against its contracts schema. Modules and canvases that come back are folded
 // into the Live canvas cache the way a broadcast would be, so the page changes in place.
 
@@ -9,28 +8,23 @@ import {
   LIVE_CLIENT_LINK_HTTP_PATHS,
   type LiveCanvasPulseRequest,
   type LiveCanvasPulseResponse,
-  type LiveCanvasResponse,
   type LiveClientLinksResponse,
   type LiveCompareIngredient,
   type LiveCompareResponse,
-  type LiveExplainLevel,
-  type LiveModuleResponse,
+  type LiveSnapshotCreateRequest,
   type LiveSnapshotResponse,
   type LiveSnapshotsResponse,
-  type LiveVisibility,
   liveCanvasPulseResponseSchema,
-  liveCanvasResponseSchema,
   liveClientLinksResponseSchema,
   liveCompareResponseSchema,
   liveHttpPath,
-  liveModuleResponseSchema,
   liveShareHttpPath,
   liveSnapshotResponseSchema,
   liveSnapshotsResponseSchema,
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '@/lib/api/http';
-import { foldCanvasIntoCache, foldModulesIntoCache } from '@/lib/live/api';
+import { foldModulesIntoCache } from '@/lib/live/api';
 
 export const shareQueryKeys = {
   snapshots: (brandId: string) => ['live', brandId, 'snapshots'] as const,
@@ -54,36 +48,22 @@ export const shareApi = {
       body: { brandId, ingredient, value },
       schema: liveCompareResponseSchema,
     }),
-  moduleVisibility: (brandId: string, moduleId: string, visibility: LiveVisibility) =>
-    request<LiveModuleResponse>({
-      path: liveHttpPath('moduleVisibility', moduleId),
-      method: 'PATCH',
-      body: { brandId, visibility },
-      schema: liveModuleResponseSchema,
-    }),
-  canvasVisibility: (brandId: string, canvasId: string, visibility: LiveVisibility) =>
-    request<LiveCanvasResponse>({
-      path: liveHttpPath('canvasVisibility', canvasId),
-      method: 'PATCH',
-      body: { brandId, visibility },
-      schema: liveCanvasResponseSchema,
-    }),
   snapshots: (brandId: string) =>
     request<LiveSnapshotsResponse>({
       path: `${liveHttpPath('snapshots')}${query({ brandId })}`,
       schema: liveSnapshotsResponseSchema,
     }),
-  createSnapshot: (input: {
-    brandId: string;
-    canvasId: string;
-    visibility: LiveVisibility;
-    explain: LiveExplainLevel;
-    expiresInDays?: number;
-  }) =>
+  createSnapshot: (input: Omit<LiveSnapshotCreateRequest, 'visibility' | 'explain'>) =>
     request<LiveSnapshotResponse>({
       path: liveHttpPath('snapshots'),
       method: 'POST',
-      body: input,
+      // The contract still requires both fields; one way of writing for everyone means every link
+      // carries every module (`agency`) drawn as written (`expert`).
+      body: {
+        ...input,
+        visibility: 'agency',
+        explain: 'expert',
+      } satisfies LiveSnapshotCreateRequest,
       schema: liveSnapshotResponseSchema,
     }),
   revokeSnapshot: (brandId: string, snapshotId: string) =>
@@ -140,24 +120,6 @@ export function useCompareModule(brandId: string) {
   });
 }
 
-export function useModuleVisibility(brandId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { moduleId: string; visibility: LiveVisibility }) =>
-      shareApi.moduleVisibility(brandId, input.moduleId, input.visibility),
-    onSuccess: (response) => foldModulesIntoCache(queryClient, brandId, [response.module]),
-  });
-}
-
-export function useCanvasVisibility(brandId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { canvasId: string; visibility: LiveVisibility }) =>
-      shareApi.canvasVisibility(brandId, input.canvasId, input.visibility),
-    onSuccess: (response) => foldCanvasIntoCache(queryClient, brandId, response.canvas),
-  });
-}
-
 export function useSnapshots(brandId: string, enabled = true) {
   return useQuery({
     queryKey: shareQueryKeys.snapshots(brandId),
@@ -171,12 +133,8 @@ export function useSnapshots(brandId: string, enabled = true) {
 export function useCreateSnapshot(brandId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
-      canvasId: string;
-      visibility: LiveVisibility;
-      explain: LiveExplainLevel;
-      expiresInDays?: number;
-    }) => shareApi.createSnapshot({ brandId, ...input }),
+    mutationFn: (input: { canvasId: string; expiresInDays?: number }) =>
+      shareApi.createSnapshot({ brandId, ...input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: shareQueryKeys.snapshots(brandId) }),
   });
 }

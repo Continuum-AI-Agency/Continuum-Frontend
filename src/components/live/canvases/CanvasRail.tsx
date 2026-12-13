@@ -8,15 +8,17 @@
 // may read it as context ("the board we agreed on"). "Use as template" (F06) copies one into
 // another brand the person can open in Live.
 //
-// V2 (F39 / F40): a saved canvas row shares its read-only link from its menu, and an eye marks the
-// canvases the client can see.
+// V2 (F39): a saved canvas row shares its read-only link from its menu.
+//
+// Who sees a board (2026-12-13): the rail lists the reader's own private boards and the account's
+// boards together, a private one marked by a small violet lock; its row menu switches it between
+// "Privado" and "Toda la cuenta" for its maker or an admin / the owner (BoardPrivacy.tsx).
 //
 // Reading the list, a failed read and no saved canvas yet are the shared Live states (states/).
 
-import type { LiveCanvas } from '@continuum/contracts';
+import { type LiveCanvas, liveBoardVisibilityOf } from '@continuum/contracts';
 import {
   Copy,
-  Eye,
   LayoutGrid,
   Lock,
   MoreHorizontal,
@@ -42,6 +44,7 @@ import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/li
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { BoardPrivacyMenuItems, PrivateBoardGlyph, useCanSetBoardPrivacy } from './BoardPrivacy';
 import { CanvasNameDialog } from './CanvasNameDialog';
 
 const ROW =
@@ -67,6 +70,7 @@ function SavedCanvasRow({
   const { brandId } = useLiveContext();
   const toast = useToastContext();
   const lock = useSetLiveCanvasLock(brandId);
+  const canSetPrivacy = useCanSetBoardPrivacy(brandId, canvas);
   return (
     <li
       className="flex items-center gap-1"
@@ -86,13 +90,7 @@ function SavedCanvasRow({
       >
         <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{canvas.name}</span>
-        {canvas.visibility === 'client' ? (
-          <Eye
-            className="size-3 shrink-0"
-            aria-label={shareCopy.canvasVisibleToClient}
-            data-testid="live-canvas-client-visible"
-          />
-        ) : null}
+        {liveBoardVisibilityOf(canvas) === 'private' ? <PrivateBoardGlyph /> : null}
         {canvas.locked ? (
           <Lock className="size-3 shrink-0" aria-label={t('live_canvases_locked')} />
         ) : null}
@@ -129,6 +127,12 @@ function SavedCanvasRow({
             {canvas.locked ? <Unlock /> : <Lock />}
             {canvas.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
           </DropdownMenuItem>
+          {canSetPrivacy ? (
+            <>
+              <DropdownMenuSeparator />
+              <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} />
+            </>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => onShare(canvas)} data-testid="live-canvas-share">
             <Share2 />
@@ -309,6 +313,7 @@ export function CanvasChips({
           className={chip(canvasId === canvas.id)}
           onClick={() => onOpenCanvas(canvas.id)}
         >
+          {liveBoardVisibilityOf(canvas) === 'private' ? <PrivateBoardGlyph /> : null}
           {canvas.locked ? <Lock className="size-3" aria-hidden="true" /> : null}
           {canvas.name}
         </button>

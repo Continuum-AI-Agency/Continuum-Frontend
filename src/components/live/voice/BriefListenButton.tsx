@@ -1,6 +1,6 @@
 'use client';
 
-// "Escuchar resumen" (stage 6 §4): the home brief read aloud in the brand's own ElevenLabs voice.
+// "Escuchar resumen" (stage 6 §4): the home brief read aloud in Jaina's voice.
 // Nothing is read until the person presses it. While the audio plays, the figure being spoken is
 // published (spokenFigure.ts) from the brief's cues, so BriefHeadline lights it up; pausing,
 // ending or leaving the page clears it.
@@ -21,7 +21,6 @@ export type BriefListenButtonProps = {
 };
 
 const FAILURE_KEY = {
-  not_connected: 'live_voice_not_connected',
   rate_limited: 'live_voice_rate_limited',
   no_brief: 'live_voice_no_brief',
   too_long: 'live_voice_failed',

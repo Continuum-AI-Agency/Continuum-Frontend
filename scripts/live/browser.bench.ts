@@ -1055,7 +1055,12 @@ async function benchVariant(
       const sidebarToggle = page.getByTestId('live-sidebar-toggle');
       const sidebar = page.getByTestId('live-sidebar');
       const canvasWidth = async () =>
-        (await page.getByTestId('live-canvas').boundingBox().catch(() => null))?.width ?? 0;
+        (
+          await page
+            .getByTestId('live-canvas')
+            .boundingBox()
+            .catch(() => null)
+        )?.width ?? 0;
       const before = await canvasWidth();
       await sidebarToggle.click().catch(() => undefined);
       await sleep(700);
@@ -1461,7 +1466,7 @@ async function benchV2Surfaces(
     }
 
     // S — the canvas toolbar (V3.1: in the header's "…" menu), a module's share controls (V3.1:
-    // in its own "…" menu), compare, explain level, client view.
+    // in its own "…" menu) and compare.
     await attempt(`${tag}: the canvas share toolbar is in the header menu`, async () => {
       await openHeaderMenu(page);
       const bar = page.getByTestId('live-share-actions');
@@ -1484,47 +1489,6 @@ async function benchV2Surfaces(
       await v2Shot(page, `${tag}-compare-menu.png`);
       check(`${tag}: a module's compare menu opens`, menu);
       await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the explain toggle redraws a module at the client level`, async () => {
-      await page.keyboard.press('Escape');
-      await sleep(300);
-      const { frame, content } = await openModuleMenu(page);
-      // The toggle's items are buttons (expert, client), whatever role the primitive gives them.
-      await content
-        .getByTestId('live-explain-toggle')
-        .locator('button')
-        .nth(1)
-        .click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      const level = await frame
-        .locator('[data-testid="live-explained-module"][data-explain-level="client"]')
-        .waitFor({ state: 'attached', timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      await sleep(400);
-      await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-explain-client.png`) });
-      check(`${tag}: the explain toggle redraws a module at the client level`, level);
-      const back = await openModuleMenu(page);
-      await back.content.getByTestId('live-explain-toggle').locator('button').first().click();
-      await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the client view keeps only client-visible modules`, async () => {
-      const before = (await readModules(page)).length;
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      await sleep(1_000);
-      const after = (await readModules(page)).length;
-      await v2Shot(page, `${tag}-client-view.png`);
-      check(
-        `${tag}: the client view keeps only client-visible modules`,
-        after <= before,
-        `${before} → ${after} modules`,
-      );
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click();
-      await page.keyboard.press('Escape');
-      await sleep(600);
     });
     await attempt(`${tag}: presentation mode opens`, async () => {
       await v2Overlay(

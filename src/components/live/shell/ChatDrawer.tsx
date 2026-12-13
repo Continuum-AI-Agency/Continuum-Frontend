@@ -31,7 +31,6 @@ import {
   useVerticalDrag,
 } from '@/components/live/mobile/ChatSheet';
 import { dragCloses } from '@/components/live/mobile/sheetBehavior';
-import { useExplainLevels } from '@/components/live/share';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
@@ -85,23 +84,21 @@ export function ChatDrawer({
   /** A question typed in the phone's peek bar, handed to the chat like any other. */
   onAsk?: (text: string) => void;
 }) {
-  const { clientView } = useExplainLevels();
   const copy = useChatCopy();
   const t = useTranslations('dashboard');
   const phone = useIsMobile();
-  const shown = open && !clientView;
   const sheetId = useId();
   const sheet = useRef<HTMLDivElement>(null);
   const peekOpen = useRef<HTMLButtonElement>(null);
   const setOpen = useCallback((next: boolean) => onOpenChange?.(next), [onOpenChange]);
   const close = useCallback(() => setOpen(false), [setOpen]);
-  const keyboard = useKeyboardInset(phone && !clientView);
+  const keyboard = useKeyboardInset(phone);
   const sheetDrag = useVerticalDrag((dy, ms) => {
     if (dragCloses(dy, ms)) close();
   });
   const onSheetKeyDown = useSheetModal({
     sheet,
-    shown,
+    shown: open,
     enabled: phone,
     fallbackFocus: peekOpen,
     onClose: close,
@@ -164,7 +161,7 @@ export function ChatDrawer({
   };
   return (
     <>
-      {phone && shown ? (
+      {phone && open ? (
         <div
           aria-hidden="true"
           className="fixed inset-0 z-40 touch-none bg-foreground/30"
@@ -176,14 +173,14 @@ export function ChatDrawer({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: on a phone it is a dialog whose keys trap focus and close it; the desktop drawer has no handler */}
       <div
         aria-label={phone ? t('live_mobile_sheet_label') : undefined}
-        aria-modal={phone && shown ? true : undefined}
+        aria-modal={phone && open ? true : undefined}
         className={
           phone
             ? cn(
                 'fixed inset-x-0 z-50 flex h-[min(92dvh,calc(100dvh-var(--live-kb,0px)-env(safe-area-inset-top)-0.5rem))] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-xl',
                 !sheetDrag.dragging &&
                   'transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
-                shown ? 'translate-y-0' : 'translate-y-full',
+                open ? 'translate-y-0' : 'translate-y-full',
                 PHONE_CHAT_TOUCH,
               )
             : cn(
@@ -192,18 +189,18 @@ export function ChatDrawer({
                   'transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
                 // A phone draws it over the canvas instead of beside it.
                 'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
-                shown
+                open
                   ? 'w-[var(--live-chat-w)] border-r border-border max-md:w-[min(20rem,100vw)]'
                   : 'w-0',
               )
         }
         data-layout={phone ? 'sheet' : undefined}
-        data-open={shown ? 'true' : 'false'}
+        data-open={open ? 'true' : 'false'}
         data-resizing={resizing ? 'true' : undefined}
         data-testid="live-chat-drawer"
         data-width={width}
         id={phone ? sheetId : undefined}
-        inert={!shown}
+        inert={!open}
         onKeyDown={phone ? onSheetKeyDown : undefined}
         ref={sheet}
         role={phone ? 'dialog' : undefined}
@@ -217,7 +214,7 @@ export function ChatDrawer({
         >
           {children}
         </div>
-        {shown && !phone ? (
+        {open && !phone ? (
           // biome-ignore lint/a11y/useSemanticElements: a draggable splitter is a focusable separator; <hr> cannot take focus or a pointer drag
           <div
             aria-label={copy.resizeChat}
@@ -238,7 +235,7 @@ export function ChatDrawer({
           />
         ) : null}
       </div>
-      {phone && !clientView && !open ? (
+      {phone && !open ? (
         <PeekBar
           keyboard={keyboard}
           onAsk={onAsk}

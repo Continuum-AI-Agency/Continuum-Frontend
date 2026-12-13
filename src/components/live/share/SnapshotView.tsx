@@ -41,9 +41,6 @@ export function SnapshotView({ snapshot }: { snapshot: LiveSnapshotPublicRespons
             <Lock className="size-3" aria-hidden="true" />
             {copy.readOnly}
           </Badge>
-          {snapshot.snapshot.visibility === 'client' ? (
-            <Badge variant="outline">{copy.clientView}</Badge>
-          ) : null}
           <Button
             variant="ghost"
             size="sm"
@@ -64,7 +61,6 @@ export function SnapshotView({ snapshot }: { snapshot: LiveSnapshotPublicRespons
         title={snapshot.snapshot.title}
         modules={payload.modules}
         order={payload.canvas.moduleIds}
-        levelLocked
         frozenAt={snapshot.snapshot.frozenAt}
       />
     </div>

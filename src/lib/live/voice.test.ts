@@ -39,14 +39,14 @@ describe('voiceFailureOf', () => {
   const api = (status: number, error: string) => new ApiError(error, status, undefined, { error });
 
   it('names the refusals the UI words differently', () => {
-    expect(voiceFailureOf(api(409, 'voice_not_connected'))).toBe('not_connected');
     expect(voiceFailureOf(api(429, 'rate_limited'))).toBe('rate_limited');
+    expect(voiceFailureOf(api(429, 'voice_rate_limited'))).toBe('rate_limited');
     expect(voiceFailureOf(api(404, 'no_brief'))).toBe('no_brief');
     expect(voiceFailureOf(api(413, 'too_large'))).toBe('too_long');
   });
 
   it('anything else is a plain failure', () => {
-    expect(voiceFailureOf(api(409, 'elevenlabs_unauthorized'))).toBe('failed');
+    expect(voiceFailureOf(api(503, 'voice_unavailable'))).toBe('failed');
     expect(voiceFailureOf(api(500, 'live_failed'))).toBe('failed');
     expect(voiceFailureOf(new Error('x'))).toBe('failed');
   });
@@ -127,8 +127,8 @@ describe('transcribeRecording', () => {
 
   it('throws the Backend refusal as an ApiError', async () => {
     answer = () =>
-      new Response(JSON.stringify({ error: 'voice_not_connected', message: 'No key' }), {
-        status: 409,
+      new Response(JSON.stringify({ error: 'voice_rate_limited', message: 'Voice is busy' }), {
+        status: 429,
         headers: { 'Content-Type': 'application/json' },
       });
     const failure = await transcribeRecording({
@@ -138,6 +138,6 @@ describe('transcribeRecording', () => {
       durationSec: 1,
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ApiError);
-    expect(voiceFailureOf(failure)).toBe('not_connected');
+    expect(voiceFailureOf(failure)).toBe('rate_limited');
   });
 });

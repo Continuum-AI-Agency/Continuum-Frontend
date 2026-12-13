@@ -4,20 +4,15 @@
 // Canvases fijados se convierten en una narrativa para la reunión."
 //
 // Full screen, one module per screen in the canvas's order, each with its title and its reading
-// sentence (contracts `livePresentationSlides`), at the expert or the client level. Arrow keys,
-// Page Up / Page Down and Space move; Escape leaves. On a frozen snapshot the level is the one it
-// was frozen at (`levelLocked`).
+// sentence (contracts `livePresentationSlides`), drawn as written: one way of writing for everyone
+// (owner decision), so there is no expert / client level to switch. Arrow keys, Page Up / Page Down
+// and Space move; Escape leaves.
 
-import {
-  type LiveExplainLevel,
-  type LiveModule,
-  livePresentationSlides,
-} from '@continuum/contracts';
+import { type LiveModule, livePresentationSlides } from '@continuum/contracts';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchetypeBody } from '@/components/live/archetypes';
 import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { formatWhen, useShareCopy, useShareLocale } from './copy';
 
@@ -28,9 +23,6 @@ export type PresentationModeProps = {
   modules: readonly LiveModule[];
   /** The canvas's module order. */
   order?: readonly string[];
-  initialLevel?: LiveExplainLevel;
-  /** A snapshot is presented as it was frozen: no level switch. */
-  levelLocked?: boolean;
   /** When the data was frozen (snapshots). */
   frozenAt?: string;
 };
@@ -41,18 +33,15 @@ export function PresentationMode({
   title,
   modules,
   order,
-  initialLevel = 'expert',
-  levelLocked = false,
   frozenAt,
 }: PresentationModeProps) {
   const copy = useShareCopy();
   const locale = useShareLocale();
-  const [level, setLevel] = useState<LiveExplainLevel>(initialLevel);
   const [index, setIndex] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const slides = useMemo(
-    () => livePresentationSlides(modules, { level, locale, ...(order ? { order } : {}) }),
-    [modules, level, locale, order],
+    () => livePresentationSlides(modules, { level: 'expert', locale, ...(order ? { order } : {}) }),
+    [modules, locale, order],
   );
   const total = slides.length;
   const current = slides[Math.min(index, Math.max(0, total - 1))];
@@ -92,7 +81,6 @@ export function PresentationMode({
       onKeyDown={onKeyDown}
       className="fixed inset-0 z-50 flex flex-col bg-background text-foreground outline-none"
       data-testid="live-presentation"
-      data-level={level}
       data-slide={total > 0 ? index + 1 : 0}
       data-slides={total}
     >
@@ -105,27 +93,6 @@ export function PresentationMode({
             </p>
           ) : null}
         </div>
-        {levelLocked ? null : (
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label={copy.explainLabel}
-            value={level}
-            onValueChange={(value) => {
-              const next: string = value;
-              if (next === 'expert' || next === 'client') setLevel(next);
-            }}
-          >
-            <ToggleGroupItem value="expert" className="h-7 px-2 text-xs">
-              {copy.expert}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="client" className="h-7 px-2 text-xs">
-              {copy.client}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
         <Button
           variant="ghost"
           size="icon-sm"

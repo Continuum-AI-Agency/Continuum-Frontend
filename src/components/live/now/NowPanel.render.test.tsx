@@ -68,15 +68,12 @@ mock.module('next/navigation', () => ({
 
 let NowPanel: typeof NowPanelModule.NowPanel;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
-let ExplainLevelProvider: typeof import('@/components/live/share').ExplainLevelProvider;
-let ClientViewSwitch: typeof import('@/components/live/share').ClientViewSwitch;
 beforeAll(async () => {
   const panel = await import('./NowPanel');
   NowPanel = panel.NowPanel;
   // The canvas waits for its renderers' chunks (a suspension). Under testing-library's synchronous
   // render that suspension holds React's act queue, so load them first, as a page open a moment has.
   await panel.preloadCanvasRenderers(recordedNow.modules);
-  ({ ExplainLevelProvider, ClientViewSwitch } = await import('@/components/live/share'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
@@ -146,10 +143,10 @@ describe('NowPanel', () => {
     expect(nowReads).toBe(0);
   });
 
-  // V3.1: the canvas toolbar (present, share, client view) moved to the header's "…" menu (the
-  // render bench drives it on the real page); each module's share controls moved from its footer
-  // into its own "…" menu.
-  it('carries the V2 share tools: every full module its body, and its menu the share controls', async () => {
+  // V3.1: the canvas toolbar (present, share) moved to the header's "…" menu (the render bench
+  // drives it on the real page); each module's share controls moved from its footer into its own
+  // "…" menu. One way of writing for everyone: no expert / client level, no visibility switch.
+  it('carries the V2 share tools: every full module its body, and its menu compare only', async () => {
     render(
       <Providers>
         <NowPanel initialNow={recordedNow} />
@@ -158,8 +155,7 @@ describe('NowPanel', () => {
     await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
     const bodies = screen.getAllByTestId('live-module-body');
     expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies)
-      expect(body.querySelector('[data-testid="live-explained-module"]')).toBeTruthy();
+    for (const body of bodies) expect(body.childElementCount).toBeGreaterThan(0);
     // No footer: the controls are not on the frame until its menu opens.
     expect(screen.queryAllByTestId('live-module-share-controls')).toHaveLength(0);
     const menus = screen.getAllByTestId('live-module-menu');
@@ -167,31 +163,29 @@ describe('NowPanel', () => {
     fireEvent.click(menus[0] as HTMLElement);
     const content = await screen.findByTestId('live-module-menu-content');
     expect(content.querySelector('[data-testid="live-module-share-controls"]')).toBeTruthy();
-    expect(content.querySelector('[data-testid="live-explain-toggle"]')).toBeTruthy();
+    expect(content.querySelector('[data-testid="live-compare-trigger"]')).toBeTruthy();
+    expect(content.querySelector('[data-testid="live-explain-toggle"]')).toBeNull();
+    expect(content.querySelector('[data-testid="live-module-visibility"]')).toBeNull();
     expect(content.textContent).toContain(MESSAGES.en.dashboard?.live_module_remove ?? '');
   });
 
-  it('the client view keeps only client-visible modules and says why when none is', async () => {
-    const agencyOnly = {
+  it('draws every module as written, whatever visibility an older row carries', async () => {
+    const marked = {
       ...recordedNow,
-      modules: recordedNow.modules.map((module) => ({ ...module, visibility: 'agency' as const })),
+      modules: recordedNow.modules.map((module, index) => ({
+        ...module,
+        visibility: index % 2 === 0 ? ('agency' as const) : ('client' as const),
+      })),
     };
     render(
       <Providers locale="es">
-        <ExplainLevelProvider>
-          <ClientViewSwitch />
-          <NowPanel initialNow={agencyOnly} />
-        </ExplainLevelProvider>
+        <NowPanel initialNow={marked} />
       </Providers>,
     );
     await waitFor(() => expect(screen.getAllByTestId('live-module').length).toBe(visible.length));
-    const clientView = screen.getByTestId('live-client-view').querySelector('[role="switch"]');
-    if (!clientView) throw new Error('no client view switch');
-    fireEvent.click(clientView);
-    await waitFor(() => expect(screen.queryAllByTestId('live-module').length).toBe(0));
-    expect(screen.getByTestId('live-empty').textContent).toContain(
-      'El cliente todavía no ve ningún módulo',
-    );
+    const titles = screen.getAllByTestId('live-module-title').map((node) => node.textContent);
+    for (const module of visible) expect(titles).toContain(module.title);
+    expect(screen.queryByTestId('live-client-view')).toBeNull();
   });
 
   it('says the read failed and reads again on Retry', async () => {

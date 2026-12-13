@@ -193,11 +193,9 @@ describe('Compartir con cliente', () => {
 });
 
 describe('Descargar PDF', () => {
-  it('links to the print view of this canvas, in the client view when asked', () => {
+  it('links to the print view of Now or of this canvas', () => {
     expect(Share.livePrintHref(null)).toBe('/dashboard/print');
-    expect(Share.livePrintHref(CANVAS, true)).toBe(
-      `/dashboard/print?canvasId=${CANVAS}&view=client`,
-    );
+    expect(Share.livePrintHref(CANVAS)).toBe(`/dashboard/print?canvasId=${CANVAS}`);
   });
 
   it('draws the cover, one page per section with its sources, then prints once ready', async () => {

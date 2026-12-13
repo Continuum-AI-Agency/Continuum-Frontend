@@ -29,7 +29,6 @@ type Notice = PushToTalkError | LiveVoiceFailure | 'nothing_heard';
 const NOTICE_KEY = {
   mic_denied: 'live_voice_mic_denied',
   unsupported: 'live_voice_unsupported',
-  not_connected: 'live_voice_not_connected',
   rate_limited: 'live_voice_rate_limited',
   too_long: 'live_voice_too_long',
   no_brief: 'live_voice_failed',

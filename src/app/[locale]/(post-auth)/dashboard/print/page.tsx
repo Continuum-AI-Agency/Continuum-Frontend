@@ -6,13 +6,13 @@ import { LiveMessages } from '../LiveMessages';
 
 // /dashboard/print — "PDF del tablero" (stage 7): the brand's Now canvas, or the saved one named by
 // `?canvasId=`, laid out for paper (cover with Jaina's brief, one page per section, sources at the
-// foot of each page). It prints itself once every chart is drawn (`?print=0` only shows it);
-// `?view=client` keeps only the client's modules. Speaks the reader's Live language.
+// foot of each page). It prints itself once every chart is drawn (`?print=0` only shows it).
+// Speaks the reader's Live language.
 
 type SearchValue = string | string[] | undefined;
 
 type LivePrintPageProps = {
-  searchParams?: Promise<{ canvasId?: SearchValue; view?: SearchValue; print?: SearchValue }>;
+  searchParams?: Promise<{ canvasId?: SearchValue; print?: SearchValue }>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +36,6 @@ export default async function LivePrintPage({ searchParams }: LivePrintPageProps
         brandId={activeBrandId}
         brandName={brandName}
         canvasId={canvasParam && UUID.test(canvasParam) ? canvasParam : null}
-        view={single(params?.view) === 'client' ? 'client' : 'agency'}
         autoPrint={single(params?.print) !== '0'}
       />
     </LiveMessages>

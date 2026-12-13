@@ -4,23 +4,25 @@
 // turn, newest first) and every module renders in its frame. Used for Now and an opened saved
 // canvas (the grid scrolls inside the stage), and for the modules one session produced (the page
 // scrolls).
+//
+// Now has two layers (owner decision 2026-12-13): the shared BASE, the same for everyone on the
+// brand, and below it the reader's PERSONAL layer, the answers to their own questions, which only
+// they see. `layered` draws them as two streams in one scroller: the base first, then "Tus
+// preguntas" with the personal modules, each in its own canvas order. The section is drawn only
+// when the reader has personal modules, and a personal module landing never moves the base: the
+// base is solved from its own modules alone.
 
-import type { LiveModule } from '@continuum/contracts';
+import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
-import {
-  ComparePair,
-  useClientViewModules,
-  useComparePairing,
-  useExplainLevels,
-  useShareCopy,
-} from '@/components/live/share';
+import { type ReactNode, useMemo } from 'react';
+import { ComparePair, useComparePairing } from '@/components/live/share';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
+import { LIVE_TYPE } from '../layout/typeScale';
 import { LiveEmpty } from '../states';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -35,7 +37,34 @@ type LiveCanvasViewProps = {
   scroll?: boolean;
   /** A whole canvas (Now, an opened one): its filter line and Jaina's suggestions under the brief. */
   lede?: boolean;
+  /** Draw the shared base, then the reader's personal layer under its own label (Now). */
+  layered?: boolean;
 };
+
+type Layers = {
+  base: LiveModule[];
+  baseOrder: string[] | undefined;
+  personal: LiveModule[];
+  personalOrder: string[] | undefined;
+};
+
+/** Splits a canvas into its base and personal layers, each keeping the canvas order. */
+export function splitLayers(modules: readonly LiveModule[], order?: readonly string[]): Layers {
+  const base: LiveModule[] = [];
+  const personal: LiveModule[] = [];
+  for (const module of modules) {
+    (liveModuleLayerOf(module) === 'personal' ? personal : base).push(module);
+  }
+  const idsOf = (list: readonly LiveModule[]) => new Set(list.map((module) => module.id));
+  const baseIds = idsOf(base);
+  const personalIds = idsOf(personal);
+  return {
+    base,
+    baseOrder: order?.filter((id) => baseIds.has(id)),
+    personal,
+    personalOrder: order?.filter((id) => personalIds.has(id)),
+  };
+}
 
 export function LiveCanvasView({
   modules,
@@ -44,16 +73,57 @@ export function LiveCanvasView({
   emptyBody,
   scroll = false,
   lede = false,
+  layered = false,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
-  // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
-  // is drawn with its original as one pair.
-  const visible = useClientViewModules(modules);
-  const { clientView } = useExplainLevels();
-  const shareCopy = useShareCopy();
-  // The client view hid every module: say why, not that the canvas is empty.
-  const hiddenByClientView = clientView && visible.length === 0 && modules.length > 0;
-  const pairing = useComparePairing(visible);
+  const layers = useMemo(
+    () => (layered ? splitLayers(modules, order) : null),
+    [layered, modules, order],
+  );
+  const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
+  const personal =
+    layers && live(layers.personal) ? (
+      <section
+        aria-label={t('live_now_layer_personal')}
+        className="flex min-w-0 flex-col gap-6"
+        data-testid="live-now-personal-layer"
+      >
+        <h2
+          className={cn(LIVE_TYPE.note, 'px-3.5 uppercase tracking-wide')}
+          data-testid="live-now-personal-label"
+        >
+          {t('live_now_layer_personal')}
+        </h2>
+        <CanvasLayer modules={layers.personal} order={layers.personalOrder} />
+      </section>
+    ) : undefined;
+
+  return (
+    <CanvasLayer
+      modules={layers ? layers.base : modules}
+      order={layers ? layers.baseOrder : order}
+      emptyTitle={emptyTitle}
+      emptyBody={emptyBody}
+      scroll={scroll}
+      lede={lede}
+      after={personal}
+    />
+  );
+}
+
+/** One stream of modules drawn on the open canvas; `after` follows it in the same scroller. */
+function CanvasLayer({
+  modules,
+  order,
+  emptyTitle,
+  emptyBody,
+  scroll = false,
+  lede = false,
+  after,
+}: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
+  const t = useTranslations('dashboard');
+  // A compared copy (F10) is drawn with its original as one pair.
+  const pairing = useComparePairing(modules);
   // A pair draws two sides in its original's slot, so that slot is at least L wide.
   const laidOut = useMemo(
     () =>
@@ -79,22 +149,14 @@ export function LiveCanvasView({
   }, [laidOut, stream]);
 
   const placed = streamCount(stream);
-  if (placed === 0) {
+  if (placed === 0 && !after) {
     return (
       <LiveEmpty
         className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
         data-testid="live-empty"
         icon={<LayoutGrid />}
-        message={
-          hiddenByClientView
-            ? shareCopy.clientViewEmptyBody
-            : (emptyBody ?? t('live_now_empty_body'))
-        }
-        title={
-          hiddenByClientView
-            ? shareCopy.clientViewEmptyTitle
-            : (emptyTitle ?? t('live_now_empty_title'))
-        }
+        message={emptyBody ?? t('live_now_empty_body')}
+        title={emptyTitle ?? t('live_now_empty_title')}
       />
     );
   }
@@ -107,6 +169,7 @@ export function LiveCanvasView({
         modules={laidOut}
         scroll={scroll}
         lede={lede ? <CanvasLede /> : undefined}
+        after={after}
         renderModule={(module, { headline }) => {
           const pair = pairing.pairOf(module.id);
           return pair ? (

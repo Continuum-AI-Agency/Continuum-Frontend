@@ -76,13 +76,13 @@ afterEach(() => {
   sent.length = 0;
 });
 
-function Page({ readOnly = false }: { readOnly?: boolean }) {
+function Page() {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
-        <LiveFilterBar brandId={BRAND_ID} canvasId={CANVAS_ID} readOnly={readOnly} />
+        <LiveFilterBar brandId={BRAND_ID} canvasId={CANVAS_ID} />
         <FilterSkipMarker brandId={BRAND_ID} canvasId={CANVAS_ID} moduleId={SKIPPED_MODULE} />
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -240,18 +240,5 @@ describe('LiveFilterBar', () => {
     expect((await screen.findByTestId('live-filter-error')).textContent).toBe(
       'Only operators can change this canvas.',
     );
-  });
-
-  it('read-only shows the applied chips with no input and no remove', async () => {
-    routes[LIVE_FILTER_HTTP_PATHS.active] = () => ({
-      filter: META_LAST_MONTH,
-      undoToken: 'undo-0',
-      appliedAt: '2026-12-01T00:00:00Z',
-    });
-    render(<Page readOnly />);
-    await screen.findByTestId('live-filter-applied-chips');
-    expect(screen.queryByTestId('live-filter-input')).toBeNull();
-    expect(screen.queryByTestId('live-filter-chip-remove')).toBeNull();
-    expect(screen.queryByTestId('live-filter-undo')).toBeNull();
   });
 });

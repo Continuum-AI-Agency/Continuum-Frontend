@@ -4,8 +4,7 @@
 // the board filter (LiveFilterBar) — one bare line with a hairline, its applied chips in violet —
 // then, only when Jaina has something open, her suggestions on one line with "+N more". No box: it
 // reads as part of the page. On a phone the filter folds into its icon (a violet dot when a filter
-// is applied) that opens the line; the suggestion keeps the rest of that row. In the client view
-// (F40) the filter shows only what is applied, read-only, and the suggestions are the team's.
+// is applied) that opens the line; the suggestion keeps the rest of that row.
 //
 // It takes no props and is memoized: a realtime fold re-renders the canvas view, never this. With
 // no Backend behind the page (`offline`: the gallery) nothing here fetches; it draws only what the
@@ -16,7 +15,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { memo, useId, useState } from 'react';
 import { LiveFilterBar } from '@/components/live/filters';
-import { useExplainLevels } from '@/components/live/share';
 import { SuggestionsStrip } from '@/components/live/suggestions';
 import { useHeldLiveFilter } from '@/lib/live/filters';
 import { cn } from '@/lib/utils';
@@ -27,14 +25,12 @@ export const CanvasLede = memo(function CanvasLede() {
   const t = useTranslations('dashboard');
   const reduce = useReducedMotion();
   const { brandId, shownCanvasId, offline } = useLiveContext();
-  const { clientView } = useExplainLevels();
   const canvasId = shownCanvasId ?? null;
   const held = useHeldLiveFilter(brandId, canvasId);
   const [open, setOpen] = useState(false);
   const barId = useId();
   // Offline, the filter draws only a seeded one: its own read would reach for the Backend.
   const filterShown = Boolean(canvasId) && (!offline || held.filter !== null);
-  const toggle = filterShown && !clientView;
   return (
     <motion.div
       animate={{ opacity: 1, y: 0 }}
@@ -43,7 +39,7 @@ export const CanvasLede = memo(function CanvasLede() {
       initial={reduce ? false : { opacity: 0, y: LIVE_ENTER_RISE }}
       transition={{ duration: LIVE_DURATION.enter, ease: LIVE_EASE.enter, delay: enterDelay(1) }}
     >
-      {toggle ? (
+      {filterShown ? (
         <button
           type="button"
           aria-controls={barId}
@@ -67,24 +63,18 @@ export const CanvasLede = memo(function CanvasLede() {
       ) : null}
       {filterShown ? (
         <div
-          className={cn(
-            'order-last w-full min-w-0 sm:order-first sm:block',
-            // The client view's chips are small enough for a phone; the team's line folds.
-            toggle && !open && 'hidden',
-          )}
+          className={cn('order-last w-full min-w-0 sm:order-first sm:block', !open && 'hidden')}
           id={barId}
         >
-          <LiveFilterBar brandId={brandId} canvasId={canvasId} readOnly={clientView} />
+          <LiveFilterBar brandId={brandId} canvasId={canvasId} />
         </div>
       ) : null}
-      {clientView ? null : (
-        <SuggestionsStrip
-          brandId={brandId}
-          className="min-w-0 flex-1 sm:basis-full"
-          enabled={!offline}
-          line
-        />
-      )}
+      <SuggestionsStrip
+        brandId={brandId}
+        className="min-w-0 flex-1 sm:basis-full"
+        enabled={!offline}
+        line
+      />
     </motion.div>
   );
 });

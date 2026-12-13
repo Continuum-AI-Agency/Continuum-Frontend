@@ -14,9 +14,7 @@
  *   - Sessions: the list, the module counts, an opened session's own modules;
  *   - realtime: a broadcast row transforms its module in place (same DOM node), a truncated row
  *     refetches, a saved canvas opens;
- *   - V2: the agency tools sheet opens its four views from the header, and the client view (F40)
- *     takes every agency surface off the page (header tools, rail, brief, Sessions, chat, and each
- *     frame's menu, Recipe, suggestion and share controls) and puts it back when switched off.
+ *   - V2: the agency tools sheet opens its views from the header.
  * Two boundaries are stood in for, and only these: the HTTP client answers the recorded /api/live
  * responses (any other route answers 404, "not deployed"), and the realtime transport is captured
  * so the bench can deliver rows the way the trigger would.
@@ -31,7 +29,6 @@ import {
   type LiveModule,
   type LiveSession,
   liveCanvasesResponseSchema,
-  liveClientView,
   liveModuleToRow,
   liveNowResponseSchema,
   liveSessionsResponseSchema,
@@ -489,7 +486,7 @@ describe('the Live tools are mounted on the page', () => {
   });
 });
 
-describe('V2: the agency tools and the client view on the real page', () => {
+describe('V2: the agency tools on the real page', () => {
   test('the header opens the agency sheet with its Brands, Handoff, Rule, Call, Live call and Network views', async () => {
     renderShell('es');
     fireEvent.click(
@@ -512,122 +509,6 @@ describe('V2: the agency tools and the client view on the real page', () => {
     expect(await within(sheet).findByText('Sesión desde una llamada')).toBeTruthy();
     expect(within(sheet).getByTestId('call-file-pick').textContent).toContain('Subir archivo');
   });
-
-  // Agency surfaces by test id: none may be on the page in the client view.
-  const AGENCY_TEST_IDS = [
-    'inbox-counter',
-    'watchman-button',
-    'connection-lights',
-    'context-meter-button',
-    'brand-dates-button',
-    'agency-tools-button',
-    // V3: the trend radar, live listening and the remake drop zone are the team's.
-    'trends-button',
-    'listening-button',
-    'remake-dropzone',
-    // V3.1: the header's remake entry, the chat toggle and the sidebar are the team's too.
-    'live-menu-remake',
-    'live-chat-toggle',
-    'live-sidebar',
-    'live-menu-sessions',
-    'live-menu-save',
-    'live-all-modules-link',
-    'live-canvas-rail',
-    'live-canvas-chips',
-    'live-now-brief',
-    'since-last-visit',
-    'suggested-questions',
-    'recipe-bar',
-    'recipe-bar-loading',
-    'module-suggestion',
-    'module-connection-notice',
-    'funnel-sales-offer',
-    'live-module-share-controls',
-    'live-module-visibility',
-    'live-explain-toggle',
-    'live-share',
-    'live-pulse',
-    'live-canvas-visibility',
-  ] as const;
-
-  for (const locale of ['en', 'es'] as const) {
-    test(`the client view hides every agency surface and the switch brings them back (${locale})`, async () => {
-      // Mark every module client-visible: the client view then draws exactly the client-safe ones.
-      const marked = {
-        ...now,
-        modules: now.modules.map((module) => ({ ...module, visibility: 'client' as const })),
-      };
-      const clientSafe = liveClientView(visible(marked.modules), locale);
-      expect(clientSafe.length).toBeGreaterThan(0);
-      const { view } = renderShell(locale, client(), marked);
-      await waitFor(() =>
-        expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
-      );
-      // The agency view carries its tools.
-      expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
-      expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
-      expect(screen.getByTestId('trends-button')).toBeTruthy();
-      expect(screen.getByTestId('listening-button')).toBeTruthy();
-      // V3.1: the remake gesture is a header-menu entry (and a drop on the canvas); a module's
-      // share controls live in its "…" menu.
-      expect(screen.getByTestId('live-menu-remake')).toBeTruthy();
-      expect(screen.getByTestId('live-chat-toggle')).toBeTruthy();
-      const menus = screen.getAllByLabelText(dash(locale, 'live_module_menu'));
-      expect(menus.length).toBeGreaterThan(0);
-      act(() => {
-        fireEvent.click(menus[0] as HTMLElement);
-      });
-      expect((await screen.findAllByTestId('live-module-share-controls')).length).toBeGreaterThan(
-        0,
-      );
-      act(() => {
-        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-      });
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
-
-      const toggle = screen.getByTestId('live-client-view').querySelector('[role="switch"]');
-      if (!toggle) throw new Error('no client view switch');
-      act(() => {
-        fireEvent.click(toggle);
-      });
-      await waitFor(() => expect(moduleEls(view.container).length).toBe(clientSafe.length));
-
-      for (const id of AGENCY_TEST_IDS) expect(screen.queryAllByTestId(id)).toHaveLength(0);
-      expect(screen.queryAllByLabelText(dash(locale, 'live_module_menu'))).toHaveLength(0);
-      // The chat keeps its conversation but is off the page.
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeTruthy();
-      // What a client may see stays: the title, the competition wall, Present, the way back.
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-        dash(locale, 'live_title'),
-      );
-      expect(screen.getByTestId('competition-button')).toBeTruthy();
-      expect(screen.getByTestId('live-present')).toBeTruthy();
-      expect(screen.getByTestId('live-client-view')).toBeTruthy();
-      for (const el of moduleEls(view.container)) {
-        expect(el.getAttribute('data-client-view')).toBe('true');
-        const explained = el.querySelector('[data-testid="live-explained-module"]');
-        if (el.querySelector('[data-testid="live-module-body"]'))
-          expect(explained?.getAttribute('data-explain-level')).toBe('client');
-        // Nothing in a client frame offers to act: no row action, no envelope fix. An unavailable
-        // read keeps its Retry (an `op: refresh`, a re-read that writes nothing).
-        expect(el.querySelectorAll('[data-action-kind]:not([data-action-kind="op"])')).toHaveLength(
-          0,
-        );
-      }
-
-      act(() => {
-        fireEvent.click(toggle);
-      });
-      await waitFor(() =>
-        expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
-      );
-      expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
-      expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
-    });
-  }
 });
 
 describe('realtime keeps the page live', () => {

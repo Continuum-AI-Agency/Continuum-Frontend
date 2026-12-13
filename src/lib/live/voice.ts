@@ -1,8 +1,8 @@
 'use client';
 
 // Live — voice (stage 6 §4): push-to-talk transcription for the chat box and the spoken brief.
-// Both routes run on the brand's own ElevenLabs key; a brand without one answers 409
-// `voice_not_connected`. The brief read goes through `src/lib/api/http.ts`; the transcription
+// Both routes run on Continuum's own speech services, so every Live brand has voice with nothing to
+// connect. The brief read goes through `src/lib/api/http.ts`; the transcription
 // sends the recording as a raw body, so it builds its own request with the same bearer, Live
 // language header, timeout and error shape (ApiError) the HTTP client uses.
 
@@ -26,17 +26,11 @@ import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { liveLocaleHeaders } from './requestLocale';
 
 /** Why a voice call failed, as the UI words it. */
-export type LiveVoiceFailure =
-  | 'not_connected'
-  | 'rate_limited'
-  | 'no_brief'
-  | 'too_long'
-  | 'failed';
+export type LiveVoiceFailure = 'rate_limited' | 'no_brief' | 'too_long' | 'failed';
 
 export function voiceFailureOf(error: unknown): LiveVoiceFailure {
   if (!(error instanceof ApiError)) return 'failed';
   const said = typeof error.payload?.error === 'string' ? error.payload.error : error.code;
-  if (error.status === 409 && said === 'voice_not_connected') return 'not_connected';
   if (error.status === 429) return 'rate_limited';
   if (error.status === 404 && said === 'no_brief') return 'no_brief';
   if (error.status === 413) return 'too_long';

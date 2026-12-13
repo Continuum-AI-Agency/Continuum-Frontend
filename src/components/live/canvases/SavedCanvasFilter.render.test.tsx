@@ -119,7 +119,9 @@ describe('a filter saved with the canvas', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.dashboard.live_canvases_save }));
 
     await waitFor(() => expect(screen.getByTestId('shown').textContent).toBe(SAVED_ID));
-    expect(savedBodies).toEqual([{ brandId: BRAND_ID, name: 'Meta, last month', locked: false }]);
+    expect(savedBodies).toEqual([
+      { brandId: BRAND_ID, name: 'Meta, last month', locked: false, boardVisibility: 'private' },
+    ]);
     expect(await appliedChips()).toEqual(['window', 'platform:meta']);
     expect(screen.getByText('Last month')).toBeTruthy();
   });

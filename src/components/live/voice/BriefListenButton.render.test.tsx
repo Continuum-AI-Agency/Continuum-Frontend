@@ -1,6 +1,6 @@
 // "Escuchar resumen": nothing is read until pressed; the press reads the spoken brief and plays it;
-// while it plays, useSpokenFigure follows the cues; pausing clears it; a brand without ElevenLabs
-// is told to connect it. Stand-ins: the HTTP client (answers the brief route) and the media
+// while it plays, useSpokenFigure follows the cues; pausing clears it; a busy voice service says to
+// wait. Stand-ins: the HTTP client (answers the brief route) and the media
 // element's play/pause (the test moves currentTime itself).
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
@@ -27,7 +27,7 @@ const BRIEF: LiveVoiceBriefResponse = {
   brandId: BRAND,
   locale: 'es',
   asOf: '2026-12-12T00:00:00Z',
-  voiceId: 'voice123',
+  voiceId: 'es-US-Neural2-A',
   modelId: 'model-1',
   audio: { kind: 'base64', base64: 'AAAA', mimeType: 'audio/mpeg' },
   durationMs: 5000,
@@ -125,14 +125,14 @@ describe('BriefListenButton', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('a brand without ElevenLabs is told to connect it', async () => {
+  it('a busy voice service says to wait', async () => {
     briefAnswer = async () => {
-      throw new ApiError('no key', 409, undefined, { error: 'voice_not_connected' });
+      throw new ApiError('busy', 429, undefined, { error: 'voice_rate_limited' });
     };
     render(<Page />);
     fireEvent.click(button());
     const error = await screen.findByTestId('live-voice-brief-error');
-    expect(error.textContent).toBe('Connect ElevenLabs to use voice');
+    expect(error.textContent).toBe('Too many voice requests. Try again in a minute.');
   });
 
   it('no brief yet says so', async () => {

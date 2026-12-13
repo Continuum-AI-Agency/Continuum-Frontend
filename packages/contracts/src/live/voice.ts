@@ -1,11 +1,11 @@
-// Continuum Live — voice (stage 6 §4): talking to Jaina and the spoken brief. Both run on the
-// brand's own ElevenLabs key (BYOK): there is no Continuum-wide key. Byte-identical in both
-// contracts copies.
+// Continuum Live — voice (stage 6 §4): talking to Jaina and the spoken brief. Both run on
+// Continuum's own Google speech services, so every Live brand has voice with nothing to connect.
+// Byte-identical in both contracts copies.
 //
 //   POST /api/live/voice/transcribe?brandId=&language=es|en[&durationSec=]
 //        body: the raw recording (Content-Type audio/webm, audio/ogg or audio/wav), at most
 //        LIVE_VOICE_LIMITS.maxAudioBytes and maxAudioSeconds         → LiveVoiceTranscription
-//   GET  /api/live/voice/brief?brandId=&locale=es|en[&voiceId=]       → LiveVoiceBriefResponse
+//   GET  /api/live/voice/brief?brandId=&locale=es|en                  → LiveVoiceBriefResponse
 //
 // The transcription is shown in the chat box before it is sent: this route only turns speech into
 // text, it never sends anything to Jaina. The brief's `cues` say when each figure of the home-brief
@@ -38,7 +38,7 @@ export const LIVE_VOICE_AUDIO_TYPES = [
 export const liveVoiceTranscriptionSchema = z.object({
   /** What was said, as text to put in the chat box (empty when nothing was heard). */
   text: z.string(),
-  /** The language heard: `es` or `en` when it is one of those, else the provider's code. */
+  /** The language heard: `es`, `en` or `pt-BR` when it is one of those, else the provider's code. */
   language: z.string().min(2),
   /** How long the recording was, in seconds. */
   durationSec: z.number().nonnegative(),
@@ -82,7 +82,7 @@ export const liveVoiceBriefResponseSchema = z.object({
   /** The words spoken: the brief's sentences, markers removed and figures said in full. */
   script: z.string().min(1),
   cues: z.array(liveVoiceCueSchema),
-  /** True when this brief was already synthesized (no ElevenLabs spend this time). */
+  /** True when this brief was already synthesized (no speech spend this time). */
   cached: z.boolean(),
 });
 export type LiveVoiceBriefResponse = z.infer<typeof liveVoiceBriefResponseSchema>;

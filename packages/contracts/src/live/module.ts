@@ -36,6 +36,15 @@ export const liveSessionRefSchema = z.object({
 });
 export type LiveSessionRef = z.infer<typeof liveSessionRefSchema>;
 
+/**
+ * Which layer of its canvas a module is on. `base`: everyone on the brand sees it (Now's shared
+ * first screen, every module of a saved board). `personal`: a module on Now that one person's own
+ * question brought (a chat answer, point-and-ask, a suggestion they took); only they see it, below
+ * the base. Saved boards are always `base`.
+ */
+export const liveModuleLayerSchema = z.enum(['base', 'personal']);
+export type LiveModuleLayer = z.infer<typeof liveModuleLayerSchema>;
+
 export const liveZoneSchema = z.enum(['focus', 'rail', 'shelf']);
 export type LiveZone = z.infer<typeof liveZoneSchema>;
 
@@ -93,10 +102,24 @@ export const liveModuleSchema = z.object({
   updatedAt: z.string(),
   /** Monotonic per database; the Frontend drops a broadcast older than what it holds. */
   seq: z.number().int(),
-  /** V2 (F40): who the module is for. Absent on V1 rows, which read as `agency`. */
+  /**
+   * @deprecated 2026-12-13: no longer decides what a client sees (a client sees Now's base and the
+   * account's boards, cleaned). Accepted and carried so the Frontend deployed before it keeps
+   * parsing; nothing reads it.
+   */
   visibility: liveVisibilitySchema.optional(),
+  /** `base` (everyone on the brand) or `personal` (only its owner). The Backend always sends it;
+   *  absent (an older payload) reads as base (liveModuleLayerOf). */
+  layer: liveModuleLayerSchema.optional(),
+  /** The person a `personal` module belongs to; null for the base. The Backend's to set: a
+   *  reader only ever receives the base and their own personal modules. */
+  ownerUserId: z.string().uuid().nullable().optional(),
 });
 export type LiveModule = z.infer<typeof liveModuleSchema>;
+
+/** Which layer a module is on, absent read as the base. */
+export const liveModuleLayerOf = (module: Pick<LiveModule, 'layer'>): LiveModuleLayer =>
+  module.layer ?? 'base';
 
 /**
  * Origins whose writes are an agent turn: each burst of theirs advances `LiveCanvas.turn` and

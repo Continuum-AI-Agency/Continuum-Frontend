@@ -3,7 +3,8 @@
 // The Now tab: the brand's Now canvas (or an opened saved canvas), read through React Query and
 // kept current by the realtime tail the shell mounts. The canvas fills the stage the shell gives
 // it and scrolls down inside it as answers add sections; its share tools (present, share, client
-// view) and the locked note live in the header (LiveCanvasMenu, the source chip).
+// view) and the locked note live in the header (LiveCanvasMenu, the source chip). Now draws its
+// shared base first and the reader's personal layer below it (LiveCanvasView `layered`).
 //
 // A change to the canvas (a realtime fold, an op's answer, every module re-read at once) is drawn
 // as a deferred value: React draws it in slices between frames, so a refresh of a 50-module canvas
@@ -132,7 +133,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
     <LiveContextProvider value={value}>
       <Suspense fallback={<NowSkeleton />}>
         <RenderersReady modules={modules}>
-          <LiveCanvasView lede scroll={scroll} modules={modules} order={canvas.moduleIds} />
+          <LiveCanvasView lede layered scroll={scroll} modules={modules} order={canvas.moduleIds} />
         </RenderersReady>
       </Suspense>
     </LiveContextProvider>

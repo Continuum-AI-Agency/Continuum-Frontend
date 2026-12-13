@@ -18,6 +18,9 @@
 // Under the headline, before the key-figure band, the canvas's lede (`lede`: the filter line and
 // Jaina's open suggestions) reads as the brief's last lines, not as a section of its own.
 //
+// After the last band, `after` draws inside the same scroller: Now's personal layer (the reader's
+// own questions, below the shared base). It is its own stream, so it never moves the base.
+//
 // Motion (../motion): on first paint modules enter staggered in reading order (up to the stagger
 // cap and only on screen: the rest are drawn at rest); a module that changes place glides; one that
 // arrives later as the latest answer enters with a brief violet glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
@@ -111,6 +114,8 @@ type LiveGridProps = {
   renderModule: RenderLiveModule;
   /** Quiet lines under the headline, before the key-figure band (the filter, the suggestions). */
   lede?: ReactNode;
+  /** Drawn after the last band, in the same scroller (Now's personal layer). */
+  after?: ReactNode;
 };
 
 type Motion = ReturnType<typeof useCanvasMotion>;
@@ -262,7 +267,14 @@ function Section({
   );
 }
 
-export function LiveGrid({ stream, modules, scroll = false, renderModule, lede }: LiveGridProps) {
+export function LiveGrid({
+  stream,
+  modules,
+  scroll = false,
+  renderModule,
+  lede,
+  after,
+}: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
   const byId = useMemo(() => new Map(modules.map((module) => [module.id, module])), [modules]);
@@ -338,6 +350,7 @@ export function LiveGrid({ stream, modules, scroll = false, renderModule, lede }
           ))}
         </div>
       ))}
+      {after}
     </div>
   );
 }

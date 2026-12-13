@@ -8,27 +8,21 @@
 // (F34) and at most one suggestion (F04). The whole frame glows when its statement changes (F07)
 // or when a knowledge edit recomputed it (F32).
 //
-// V2: the title, reading sentence and body are drawn at the module's explanation level (F11,
-// expert / client). The body is LiveModuleBody (lane O's calendar, lane C's creatives, lane M's
-// scenario and threshold), and a funnel missing its sales offers the CSV (F37).
+// V2: the body is LiveModuleBody (lane O's calendar, lane C's creatives, lane M's scenario and
+// threshold), and a funnel missing its sales offers the CSV (F37). One way of writing for everyone
+// (owner decision): every module draws as written, with no expert / client level and no client view.
 //
 // V3.1 (the demo's piece): a card is its title, its chart or figures, and one short "why" chip —
 // no other prose. The header row holds the title, at most one state badge (the envelope's status,
 // else "Transformado" on the turn a later question transformed it in place, else "Anterior"), and
 // the source tag with its "N consultas" note. The "…" menu (shown on hover or focus) carries the
 // Recipe — its question, still editable, then its chips (range, comparison, metric: "Ajustar") —
-// pin / lock / refresh / size / remove and the share controls that were the footer: the level,
-// the client visibility (F40), compare (F10) and the time of the read. The question and what the
+// pin / lock / refresh / size / remove, compare (F10) and the time of the read. The question and what the
 // read is over (its window, ranking or basis) are the title's tooltip. A pending read is Live's one
 // loading state (states/, drawn by the archetype body: shimmer and one friendly line, never a tool
 // id) with a small busy mark by the title. A suggestion (F04) or a
 // source that stopped answering (F34) is one short line with its action. The shelf draws a module
 // as a chip that brings it back.
-//
-// In the client view (F40) the frame keeps only the module explained for the client (origin, title,
-// reading sentence, the read-only archetype body, its age): the menu, the Recipe, the suggestion,
-// the connection notice, the funnel's CSV offer, the share controls, the lanes' interactive bodies
-// and point-and-ask are the team's and step out.
 //
 // The frame is a container (`@container`), so a module drawn in the rail, the focus or the
 // headline adapts to the width it was given rather than to the viewport.
@@ -79,7 +73,6 @@ import {
   useState,
 } from 'react';
 import { readContextOf } from '@/components/live/archetypes';
-import { LiveSelectionContext } from '@/components/live/ask/context';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { FilterSkipMarker } from '@/components/live/filters';
 import { FunnelSalesOffer } from '@/components/live/funnel';
@@ -91,12 +84,7 @@ import {
   useRecipe,
   useRecipeQuestion,
 } from '@/components/live/recipe';
-import {
-  ExplainedModule,
-  ModuleShareControls,
-  useExplainLevels,
-  useModuleExplain,
-} from '@/components/live/share';
+import { ModuleShareControls } from '@/components/live/share';
 import { ModuleConnectionNotice, ModuleSuggestion } from '@/components/live/suggest';
 import { ModuleSuggestionMarker } from '@/components/live/suggestions';
 import { Badge } from '@/components/ui/badge';
@@ -131,7 +119,7 @@ const REVEAL =
   'opacity-0 transition-opacity duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)] group-hover/live-module:opacity-100 group-focus-within/live-module:opacity-100 group-has-[[data-popup-open]]/live-module:opacity-100 [@media(hover:none)]:opacity-100';
 
 /**
- * The body's drawing fills the height the cell leaves it: the explained module, the archetype body
+ * The body's drawing fills the height the cell leaves it: the drawing's wrapper, the archetype body
  * under it and that body's own wrapper all take the column's height. A form (VisualCard) is a
  * column whose chart slot takes what its figure, its line and "Ver datos" leave, so the link is
  * always on screen; a renderer taller than the cell still scrolls in the body.
@@ -289,8 +277,7 @@ const MENU_ITEM =
 
 /**
  * The module's "…" menu, shown on hover or focus: pin, lock, refresh, size,
- * remove, and (V3.1, moved from the always-visible footer) the explanation level, the client
- * visibility, compare and the time the read is from.
+ * remove, and (V3.1, moved from the always-visible footer) compare and the time the read is from.
  */
 function ModuleMenu({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
@@ -524,16 +511,13 @@ function ModuleFrame({
     useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
-  const shown = useModuleExplain(module).explained.module;
   const recomputed = useKnowledgeHighlight(module.id);
-  const { clientView } = useExplainLevels();
-  const agency = !clientView;
   const pending = module.envelope.status === 'pending';
   // What the latest question placed or changed wears Continuum's purple, so the eye finds what
-  // moved; the next agent turn hands the border on. Not in the client view (no turns there).
-  const touched = agency && canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
+  // moved; the next agent turn hands the border on.
+  const touched = canvasTurn !== undefined && liveTouchedByLatestTurn(module, canvasTurn);
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
-  const hasRecipe = agency && module.archetype !== 'executable_form';
+  const hasRecipe = module.archetype !== 'executable_form';
   // The Recipe is read when the person reaches for the card (hover, focus, or "Cambiar esto"
   // opening), never on mount: a 50-module canvas opens without 50 Recipe requests. The same query
   // the menu's Recipe reads (one request, shared by the cache).
@@ -543,10 +527,10 @@ function ModuleFrame({
   const body = useRef<HTMLDivElement>(null);
   const bodyScrolls = useOverflows(body);
   const tooltip = titleTooltip([
-    shown.title,
+    module.title,
     hasRecipe ? recipe.data?.question[locale] : null,
-    readContextOf(shown),
-    headline ? shown.reason : null,
+    readContextOf(module),
+    headline ? module.reason : null,
   ]);
 
   return (
@@ -571,9 +555,8 @@ function ModuleFrame({
         data-variant={headline ? 'headline' : 'full'}
         data-knowledge-recomputed={recomputed ? 'true' : undefined}
         data-touched={touched ? 'true' : undefined}
-        data-client-view={clientView ? 'true' : undefined}
         aria-busy={pending || undefined}
-        aria-label={shown.title}
+        aria-label={module.title}
         onPointerEnter={hasRecipe ? reach : undefined}
         onFocus={hasRecipe ? reach : undefined}
       >
@@ -603,7 +586,7 @@ function ModuleFrame({
             title={tooltip}
             data-testid="live-module-title"
           >
-            {shown.title}
+            {module.title}
           </h3>
           <StateBadge module={module} />
           {touched ? <span className="sr-only">{t('live_module_touched')}</span> : null}
@@ -634,14 +617,14 @@ function ModuleFrame({
             )}
             data-testid="live-module-actions"
           >
-            {agency && !headline ? (
+            {!headline ? (
               <WindowChips
                 className={cn('hidden @[24rem]:inline-flex', REVEAL)}
                 disabled={canvasLocked || module.locked}
                 module={module}
               />
             ) : null}
-            {sessionRef && onOpenSession && agency ? (
+            {sessionRef && onOpenSession ? (
               <button
                 type="button"
                 className={cn(
@@ -665,13 +648,11 @@ function ModuleFrame({
                 onReach={reach}
               />
             ) : null}
-            {agency ? <ModuleMenu module={module} /> : null}
+            <ModuleMenu module={module} />
           </span>
         </header>
         <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
-          {agency ? (
-            <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
-          ) : null}
+          <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <FilterSkipMarker
             brandId={brandId}
             canvasId={shownCanvasId ?? null}
@@ -679,7 +660,7 @@ function ModuleFrame({
           />
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
-        {agency && !headline && switchesWindow(module) ? (
+        {!headline && switchesWindow(module) ? (
           <div className={cn('flex px-3.5 pt-1.5 @[24rem]:hidden', REVEAL)}>
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
@@ -689,7 +670,7 @@ function ModuleFrame({
             // A column, so what the module draws takes the cell's height (FILL): a form's chart
             // sizes to what is left after its figure, its line and "Ver datos", never past it.
             'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
-            shown.reason && !headline ? 'pb-1' : 'pb-3',
+            module.reason && !headline ? 'pb-1' : 'pb-3',
           )}
           data-testid="live-module-body"
           ref={body}
@@ -698,43 +679,25 @@ function ModuleFrame({
             ? {
                 tabIndex: 0,
                 role: 'region',
-                'aria-label': t('live_module_body_region', { title: shown.title }),
+                'aria-label': t('live_module_body_region', { title: module.title }),
               }
             : {})}
         >
-          {agency ? (
-            <>
-              <ExplainedModule
-                className={FILL}
-                module={module}
-                showHeader={false}
-                renderBody={(atLevel) =>
-                  renderBody ? (
-                    renderBody(atLevel)
-                  ) : (
-                    <LiveModuleBody module={atLevel} brandId={brandId} />
-                  )
-                }
-              />
-              {/* The offer is one line (its title and its button) under the drawing: as the
-                  funnel's own panel it would take the chart's height. */}
-              <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
-                <FunnelSalesOffer brandId={brandId} module={module} />
-              </div>
-              <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
-                <ModuleConnectionNotice brandId={brandId} module={module} />
-                <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
-              </div>
-            </>
-          ) : (
-            // The read-only archetype body, with nothing to point at: the chat is the team's.
-            <LiveSelectionContext.Provider value={null}>
-              <ExplainedModule className={FILL} module={module} showHeader={false} />
-            </LiveSelectionContext.Provider>
-          )}
+          <div className={cn('flex min-w-0 flex-col gap-2', FILL)}>
+            {renderBody ? renderBody(module) : <LiveModuleBody module={module} brandId={brandId} />}
+          </div>
+          {/* The offer is one line (its title and its button) under the drawing: as the
+              funnel's own panel it would take the chart's height. */}
+          <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
+            <FunnelSalesOffer brandId={brandId} module={module} />
+          </div>
+          <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
+            <ModuleConnectionNotice brandId={brandId} module={module} />
+            <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
+          </div>
         </div>
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
-        {shown.reason && !headline ? (
+        {module.reason && !headline ? (
           <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
             <p
               className={cn(
@@ -743,13 +706,13 @@ function ModuleFrame({
                   ? 'bg-[color-mix(in_oklab,var(--live-primary)_12%,transparent)] text-[var(--live-primary)]'
                   : 'text-[var(--live-ink-muted)]',
               )}
-              title={shown.reason}
+              title={module.reason}
               data-testid="live-module-reason"
             >
               <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{whyChip(shown.reason)}</span>
+              <span className="truncate">{whyChip(module.reason)}</span>
             </p>
-            {agency ? <AddedByAgent module={module} /> : null}
+            <AddedByAgent module={module} />
           </div>
         ) : null}
       </article>

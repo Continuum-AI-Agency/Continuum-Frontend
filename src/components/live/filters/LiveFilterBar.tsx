@@ -36,8 +36,6 @@ export type LiveFilterBarProps = {
   brandId: string;
   /** The canvas shown (the Now canvas's id too); without one there is nothing to filter. */
   canvasId: string | null;
-  /** Shows the applied chips without letting the person change them (client view, members). */
-  readOnly?: boolean;
   className?: string;
 };
 
@@ -58,12 +56,7 @@ export function LiveFilterBar(props: LiveFilterBarProps) {
   return <FilterBar {...props} canvasId={props.canvasId} />;
 }
 
-function FilterBar({
-  brandId,
-  canvasId,
-  readOnly = false,
-  className,
-}: LiveFilterBarProps & { canvasId: string }) {
+function FilterBar({ brandId, canvasId, className }: LiveFilterBarProps & { canvasId: string }) {
   const t = useTranslations('dashboard');
   const locale = filterLocaleOf(useLocale());
   const reduced = useReducedMotion();
@@ -128,7 +121,7 @@ function FilterBar({
   const chipList = (
     chips: readonly LiveFilterChip[],
     kind: 'applied' | 'draft',
-    onRemove: ((chipId: string) => void) | null,
+    onRemove: (chipId: string) => void,
   ) => (
     <ul
       className="flex min-w-0 flex-wrap items-center gap-1.5"
@@ -153,33 +146,22 @@ function FilterBar({
               data-chip={chip.id}
             >
               <span className="truncate">{label}</span>
-              {onRemove ? (
-                <button
-                  type="button"
-                  className="inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none"
-                  aria-label={t('live_filter_remove_chip', { label })}
-                  disabled={busy}
-                  onClick={() => onRemove(chip.id)}
-                  data-testid="live-filter-chip-remove"
-                >
-                  <X className="size-3" aria-hidden="true" />
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none"
+                aria-label={t('live_filter_remove_chip', { label })}
+                disabled={busy}
+                onClick={() => onRemove(chip.id)}
+                data-testid="live-filter-chip-remove"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
             </motion.li>
           );
         })}
       </AnimatePresence>
     </ul>
   );
-
-  if (readOnly) {
-    return applied ? (
-      <div className={cn('flex min-w-0 items-center gap-2', className)} data-testid="live-filter">
-        <ListFilter className="size-3.5 shrink-0 text-[var(--live-ink-faint)]" aria-hidden="true" />
-        {chipList(applied.chips, 'applied', null)}
-      </div>
-    ) : null;
-  }
 
   const draftEmpty = !draft || liveFilterIsEmpty(draft.filter);
 

@@ -10,7 +10,7 @@
 // still lands there). Then the tools that used to be a row of chips: the connection lights (F34),
 // Watchman (lane H), the competition wall (F27; its badge is one fresh-count read), the trend radar
 // (F35), live listening (F36), the brand's dates (F33), the agency tools (F41/F44/F43/F38/F42),
-// the canvas's share tools (F39/F40: the client view switch, present, share, the email report)
+// the canvas's share tools (F39: present, share, the client link, the PDF, the email report)
 // and "Rehacer con un gesto" (F28).
 // Nothing was removed, only moved: the menu panel stays mounted while closed, so a tool's own
 // sheet or overlay keeps working after the menu closes.
@@ -20,10 +20,6 @@
 // size-stable placeholders; the tools in the "…" menu read nothing until the person reaches for
 // the menu (hover, focus or open), since their badges only show inside it. A tool that polls does
 // so through React Query's refetchInterval, which pauses while the tab is hidden.
-//
-// In the client view (F40) the header keeps the title and what a client may open (the competition
-// wall, present, the switch back); the bell, the meter, the chat, the team's tools, saving, the
-// gallery and Sessions step out.
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import {
@@ -52,7 +48,7 @@ import { ContextMeterButton } from '@/components/live/context';
 import { BrandDatesButton } from '@/components/live/events';
 import { InboxCounter } from '@/components/live/inbox';
 import { ListeningButton } from '@/components/live/listening';
-import { CanvasShareActions, useExplainLevels } from '@/components/live/share';
+import { CanvasShareActions } from '@/components/live/share';
 import { ConnectionLights } from '@/components/live/suggest';
 import { TrendsButton } from '@/components/live/trends';
 import { WatchmanButton } from '@/components/live/watchman';
@@ -61,6 +57,7 @@ import { Link } from '@/i18n/navigation';
 import { useLiveCanvas } from '@/lib/live/api';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
+import { LiveBackdropPicker } from '../backdrop/LiveBackdropPicker';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
 import { COARSE_TAP } from '../now/touchTarget';
 import { useLiveContext } from '../shell/LiveContext';
@@ -272,7 +269,6 @@ export function LiveHeader({
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
   const { onOpenSession, canvasId } = useLiveContext();
-  const { clientView } = useExplainLevels();
   const canvasRead = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
   const canvas = canvasRead.data?.canvas ?? null;
   const modules = canvasRead.data?.modules ?? [];
@@ -281,7 +277,7 @@ export function LiveHeader({
   const [toolsReached, setToolsReached] = useState(false);
   const reachTools = useCallback(() => setToolsReached(true), []);
   const inSessions = tab === 'sessions';
-  const places = !clientView && (onOpenCanvas || onShowSessions);
+  const places = onOpenCanvas || onShowSessions;
 
   return (
     <header
@@ -290,7 +286,7 @@ export function LiveHeader({
     >
       {/* The page's name for assistive tech; the line itself reads like the demo's. */}
       <h1 className="sr-only">{t('live_title')}</h1>
-      {onSidebarOpenChange && !clientView ? (
+      {onSidebarOpenChange ? (
         <Button
           variant="ghost"
           size="icon-sm"
@@ -331,46 +327,42 @@ export function LiveHeader({
         aria-label={t('live_header_tools')}
         data-testid="live-header-tools"
       >
-        {clientView ? null : (
-          <>
-            {idle ? (
-              <ContextMeterButton brandId={brandId} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="inline-flex h-7 w-[6.75rem] shrink-0 rounded-md border border-border/70 bg-muted/40"
-                data-testid="context-meter-placeholder"
-              />
-            )}
-            {onChatOpenChange ? (
-              <Button
-                variant={chatOpen ? 'default' : 'outline'}
-                size="sm"
-                className={cn('h-8 gap-1.5 px-2.5 text-xs', COARSE_TAP)}
-                aria-pressed={chatOpen}
-                onClick={() => onChatOpenChange(!chatOpen)}
-                data-testid="live-chat-toggle"
-              >
-                <MessageSquare className="size-3.5" aria-hidden="true" />
-                {t('live_chat_toggle')}
-              </Button>
-            ) : null}
-            {idle || inboxOpen ? (
-              <InboxCounter
-                brandId={brandId}
-                {...(userId ? { currentUserId: userId } : {})}
-                {...(onOpenSession ? { onOpenSession } : {})}
-                {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-                {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="inline-flex size-7 shrink-0 rounded-md border border-border/70 bg-muted/40"
-                data-testid="inbox-counter-placeholder"
-              />
-            )}
-          </>
+        {idle ? (
+          <ContextMeterButton brandId={brandId} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-7 w-[6.75rem] shrink-0 rounded-md border border-border/70 bg-muted/40"
+            data-testid="context-meter-placeholder"
+          />
+        )}
+        {onChatOpenChange ? (
+          <Button
+            variant={chatOpen ? 'default' : 'outline'}
+            size="sm"
+            className={cn('h-8 gap-1.5 px-2.5 text-xs', COARSE_TAP)}
+            aria-pressed={chatOpen}
+            onClick={() => onChatOpenChange(!chatOpen)}
+            data-testid="live-chat-toggle"
+          >
+            <MessageSquare className="size-3.5" aria-hidden="true" />
+            {t('live_chat_toggle')}
+          </Button>
+        ) : null}
+        {idle || inboxOpen ? (
+          <InboxCounter
+            brandId={brandId}
+            {...(userId ? { currentUserId: userId } : {})}
+            {...(onOpenSession ? { onOpenSession } : {})}
+            {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
+            {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex size-7 shrink-0 rounded-md border border-border/70 bg-muted/40"
+            data-testid="inbox-counter-placeholder"
+          />
         )}
         <LiveLanguageToggle />
         <HeaderMenu label={t('live_header_menu')} onReach={reachTools}>
@@ -401,17 +393,15 @@ export function LiveHeader({
             </nav>
           ) : null}
           <MenuSection title={t('live_header_menu_tools')}>
-            {!toolsReached ? null : clientView ? null : (
+            {toolsReached ? (
               <>
                 <ConnectionLights brandId={brandId} />
                 <WatchmanButton brandId={brandId} />
               </>
-            )}
+            ) : null}
             {toolsReached ? <CompetitionBadge brandId={brandId} /> : null}
-            {!toolsReached || clientView ? null : (
+            {toolsReached ? (
               <>
-                {/* V3: the radar's "make a creative" shows credits and files inbox Actions, and
-                    the listening feed proposes replies — the agency's tools, never the client's. */}
                 <TrendsButton brandId={brandId} />
                 <ListeningButton brandId={brandId} />
                 <BrandDatesButton brandId={brandId} />
@@ -419,9 +409,9 @@ export function LiveHeader({
                   <AgencyToolsButton brandId={brandId} onOpenCanvas={onOpenCanvas} />
                 ) : null}
               </>
-            )}
+            ) : null}
           </MenuSection>
-          {canvas || (!clientView && onRemake) ? (
+          {canvas || onRemake ? (
             <MenuSection title={t('live_header_menu_canvas')}>
               {canvas ? (
                 <CanvasShareActions
@@ -432,7 +422,7 @@ export function LiveHeader({
                   className="w-full"
                 />
               ) : null}
-              {!clientView && onRemake ? (
+              {onRemake ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -446,9 +436,12 @@ export function LiveHeader({
               ) : null}
             </MenuSection>
           ) : null}
+          <MenuSection title={t('live_backdrop_title')}>
+            <LiveBackdropPicker />
+          </MenuSection>
         </HeaderMenu>
       </div>
-      {onOpenCanvas && !clientView ? (
+      {onOpenCanvas ? (
         <SaveCanvasDialog
           brandId={brandId}
           open={saving}

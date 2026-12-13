@@ -20,7 +20,7 @@ import {
 } from '@continuum/contracts';
 import { ChevronDown, ChevronUp, Columns2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatFigureValue } from '@/components/live/archetypes';
+import { ArchetypeBody, formatFigureValue } from '@/components/live/archetypes';
 import { seriesColor } from '@/components/live/archetypes/primitives';
 import { useRecipe } from '@/components/live/recipe';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +40,6 @@ import { FittedSlot } from '../forms/slot';
 import { TrendPlot } from '../forms/trend';
 import { useCompareModule } from './api';
 import { say, useShareCopy, useShareLocale } from './copy';
-import { ExplainedModule } from './ExplainLevel';
 
 // --- the menu ------------------------------------------------------------------------------------
 
@@ -430,7 +429,7 @@ export function ComparePair({ original, copy: copyModule, link, className }: Com
               <p className="text-xs font-medium" style={{ color: seriesColor(side.tone) }}>
                 {side.label}
               </p>
-              <ExplainedModule module={side.module} size="M" showHeader={false} />
+              <ArchetypeBody module={side.module} size="M" />
             </div>
           ))}
         </div>

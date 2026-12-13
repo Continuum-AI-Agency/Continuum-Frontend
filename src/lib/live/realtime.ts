@@ -15,21 +15,29 @@
 // Only a row that cannot be read (truncated, drifted) refetches, and then only the canvas it sits
 // on. Any canvas read in flight when a row lands (a catch-up, a focus refetch, the first read)
 // may answer with a snapshot older than the row, so the row is applied again once it settles.
+//
+// The topic carries every row of the brand, while a reader may see only part of it (owner
+// decision 2026-12-13): a module on another person's PERSONAL layer of Now, and another person's
+// PRIVATE saved board, are dropped here before they reach the cache. Until the reader is known
+// (the session is read once, locally) every personal row is dropped; the reader's own answers
+// still land through the op that placed them.
 
-import type { LiveNowResponse } from '@continuum/contracts';
+import type { LiveCanvasesResponse, LiveNowResponse } from '@continuum/contracts';
 import {
   LIVE_REALTIME_TABLE_KEY,
   LIVE_REALTIME_TABLES,
   LIVE_REALTIME_TRUNCATED_KEY,
   liveCanvasFromRow,
   liveModuleFromRow,
+  liveModuleRowVisibleTo,
   liveTopicOf,
 } from '@continuum/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callsQueryKeys } from '@/components/live/calls/api';
 import { eventsQueryKeys } from '@/components/live/events/api';
 import { WATCHMAN_REALTIME_TABLES, watchmanQueryKeys } from '@/components/live/watchman/api';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { type PostgresChangeMeta, subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { foldCanvasIntoCache, foldModulesIntoCache } from './api';
 import { isCanvasQueryKey, liveQueryKeys, missingModuleIds, removeModule } from './cache';
@@ -64,12 +72,29 @@ function dropModule(queryClient: QueryClient, brandId: string, moduleId: string)
   }
 }
 
-/** Applies one broadcast row to the cache. Exported for the render bench and tests. */
+/** Another person's private saved board: never the reader's to see. */
+const isSomeoneElsesPrivateBoard = (row: Record<string, unknown>, readerId: string | null) =>
+  row.board_visibility === 'private' && (readerId === null || row.created_by !== readerId);
+
+/** Takes a board the reader can no longer see (it went private) off the saved-canvas list. */
+function dropSavedCanvas(queryClient: QueryClient, brandId: string, canvasId: unknown): void {
+  queryClient.setQueryData<LiveCanvasesResponse>(liveQueryKeys.canvases(brandId), (held) =>
+    held?.canvases.some((canvas) => canvas.id === canvasId)
+      ? { canvases: held.canvases.filter((canvas) => canvas.id !== canvasId) }
+      : held,
+  );
+}
+
+/**
+ * Applies one broadcast row to the cache. `readerId` is the signed-in person (null while unknown):
+ * rows they may not see are dropped. Exported for the render bench and tests.
+ */
 export function applyLiveRow(
   queryClient: QueryClient,
   brandId: string,
   row: Record<string, unknown>,
   meta: PostgresChangeMeta,
+  readerId: string | null = null,
 ): LiveRowOutcome {
   const table = row[LIVE_REALTIME_TABLE_KEY];
   if (row.brand_id !== undefined && row.brand_id !== brandId) return 'ignored';
@@ -80,6 +105,7 @@ export function applyLiveRow(
       dropModule(queryClient, brandId, row.id);
       return 'folded';
     }
+    if (!liveModuleRowVisibleTo(row, readerId ?? '')) return 'ignored';
     if (row[LIVE_REALTIME_TRUNCATED_KEY]) {
       void refetchCanvases(queryClient, brandId, canvasIdOf(row));
       return 'refetch';
@@ -101,7 +127,11 @@ export function applyLiveRow(
       void refetchCanvases(queryClient, brandId);
       return 'refetch';
     }
-    const parsed = liveCanvasFromRow(row);
+    if (isSomeoneElsesPrivateBoard(row, readerId)) {
+      dropSavedCanvas(queryClient, brandId, row.id);
+      return 'ignored';
+    }
+    const parsed = liveCanvasFromRow(row, readerId ?? undefined);
     if (!parsed.ok) {
       void refetchCanvases(queryClient, brandId);
       return 'refetch';
@@ -158,7 +188,12 @@ type HeldRow = { row: Record<string, unknown>; meta: PostgresChangeMeta };
  * pass its older snapshot would overwrite a module Jaina just placed. The second pass is safe to
  * repeat: a fold never steps a module back (seq wins).
  */
-export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string) {
+export function createLiveRealtimeTail(
+  queryClient: QueryClient,
+  brandId: string,
+  /** The signed-in person, read at each row: it becomes known after the tail starts. */
+  readerOf: () => string | null = () => null,
+) {
   let joinedOnce = false;
   let dropped = false;
   let refetching: Promise<void> | null = null;
@@ -175,7 +210,7 @@ export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string
     if (held.length === 0 || canvasReadInFlight()) return;
     const rows = held;
     held = [];
-    for (const { row, meta } of rows) applyLiveRow(queryClient, brandId, row, meta);
+    for (const { row, meta } of rows) applyLiveRow(queryClient, brandId, row, meta, readerOf());
   };
 
   const stopWatchingReads = queryClient.getQueryCache().subscribe((event) => {
@@ -196,7 +231,7 @@ export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string
   return {
     onRow(row: Record<string, unknown>, meta: PostgresChangeMeta): void {
       if (isCanvasRow(row) && canvasReadInFlight()) held.push({ row, meta });
-      applyLiveRow(queryClient, brandId, row, meta);
+      applyLiveRow(queryClient, brandId, row, meta, readerOf());
     },
     onStatus(status: string): void {
       if (joinedOnce && DROPPED_STATUSES.has(status)) dropped = true;
@@ -219,12 +254,36 @@ export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string
   };
 }
 
+/** The signed-in person's id, read once from the local session; null until it is known. */
+function useReaderId(): string | null {
+  const [readerId, setReaderId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void createSupabaseBrowserClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (!cancelled) setReaderId(data.session?.user.id ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return readerId;
+}
+
 /** Tails `live:<brandId>` while mounted and keeps the Live queries in step with it. */
 export function useLiveRealtime(brandId: string, enabled = true): void {
   const queryClient = useQueryClient();
+  // Read through a ref: learning who reads must not tear down and rejoin the subscription.
+  const readerId = useReaderId();
+  const reader = useRef<string | null>(readerId);
+  useEffect(() => {
+    reader.current = readerId;
+  }, [readerId]);
   useEffect(() => {
     if (!enabled || !brandId) return;
-    const tail = createLiveRealtimeTail(queryClient, brandId);
+    const tail = createLiveRealtimeTail(queryClient, brandId, () => reader.current);
     const unsubscribe = subscribeToRowBroadcasts({
       topic: liveTopicOf(brandId),
       bindings: [{ event: '*', onRow: tail.onRow }],

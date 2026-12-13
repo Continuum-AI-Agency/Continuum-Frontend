@@ -1,5 +1,5 @@
 // Push-to-talk: hold records (with the time showing), release transcribes and hands the words to
-// the chat box; a denied microphone, a brand with no ElevenLabs key and a rate limit each say so.
+// the chat box; a denied microphone, an unanswered voice service and a rate limit each say so.
 // Stand-ins: the browser's microphone and MediaRecorder (a recorder that yields one chunk on stop),
 // the bearer lookup and fetch (the Backend's transcription answer).
 
@@ -156,13 +156,15 @@ describe('PushToTalkButton', () => {
     expect(notice.textContent).toBe('Allow the microphone to use voice.');
   });
 
-  it('a brand without ElevenLabs is told to connect it', async () => {
-    transcribeAnswer = () => json(409, { error: 'voice_not_connected', message: 'No key' });
+  it('a voice service that did not answer says to try again', async () => {
+    transcribeAnswer = () =>
+      json(503, { error: 'voice_unavailable', message: 'Voice did not answer.' });
     render(<Page onTranscript={() => {}} />);
     await holdFor(2);
     fireEvent.pointerUp(button(), { pointerId: 1 });
     const notice = await screen.findByTestId('live-voice-notice');
-    expect(notice.textContent).toBe('Connect ElevenLabs to use voice');
+    expect(notice.dataset.notice).toBe('failed');
+    expect(notice.textContent).toBe('Voice failed. Try again.');
   });
 
   it('a rate limit says to wait', async () => {
