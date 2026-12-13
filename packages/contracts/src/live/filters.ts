@@ -214,6 +214,21 @@ export function liveFilterIsEmpty(filter: LiveCanvasFilter): boolean {
   );
 }
 
+// --- kept with a canvas --------------------------------------------------------------------------
+
+/**
+ * What a canvas keeps beside its modules (live_canvases.view): the filter it reads through, the
+ * reader's day its windows were resolved on (so a saved board opened in a later month re-reads
+ * "last month"), and when it was applied. Brand-internal: a filter can name the brand's campaigns
+ * by id and name, so a share or a template never carries it as it is.
+ */
+export const liveCanvasViewSchema = z.object({
+  filter: liveCanvasFilterSchema.nullable(),
+  resolvedOn: isoDateSchema.nullable(),
+  appliedAt: z.string().nullable(),
+});
+export type LiveCanvasView = z.infer<typeof liveCanvasViewSchema>;
+
 // --- windows -----------------------------------------------------------------------------------
 
 const DAY_MS = 86_400_000;
