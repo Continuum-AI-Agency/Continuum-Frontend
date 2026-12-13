@@ -235,9 +235,7 @@ describe('ActionInbox — pending', () => {
       target: { value: 'Esperemos al cierre de mes' },
     });
     fireEvent.click(screen.getByTestId('inbox-bulk-reject-confirm'));
-    await waitFor(() =>
-      expect(calls.some((c) => c.path === '/api/live/actions/bulk')).toBe(true),
-    );
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/live/actions/bulk')).toBe(true));
     const bulk = calls.find((c) => c.path === '/api/live/actions/bulk');
     expect(bulk?.body?.decision).toBe('reject');
     expect(bulk?.body?.note).toBe('Esperemos al cierre de mes');

@@ -1,5 +1,6 @@
 // Continuum Live — the shared contract (FE ↔ BE ↔ MCP). Byte-identical in both contracts copies.
 
+export * from './actionFlow';
 export * from './actions';
 export * from './agency';
 export * from './agentCanvas';

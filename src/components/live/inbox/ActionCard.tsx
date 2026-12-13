@@ -6,9 +6,15 @@
 // runs the pre-launch review (F16) first: its reds block Approve until fixed or excepted, and the
 // exception note travels with the approval. A write sent from the executable form arrives with the
 // review it ran and the note it left; that note stays on the card and covers only its own reds.
+// The preview is the one action flow's (ActionPreview.tsx): the same parts the executable form draws.
 
-import type { LiveActionsAccess, LiveInboxAction, PrelaunchTarget } from '@continuum/contracts';
-import { ArrowRightIcon, CheckIcon, ShieldAlertIcon, XIcon } from 'lucide-react';
+import {
+  type LiveActionsAccess,
+  type LiveInboxAction,
+  liveActionPreviewOf,
+  type PrelaunchTarget,
+} from '@continuum/contracts';
+import { CheckIcon, ShieldAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { PrelaunchChecklist, type PrelaunchChecklistState } from '@/components/live/prelaunch';
 import { Badge } from '@/components/ui/badge';
@@ -16,31 +22,17 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
+import {
+  ActionApprovalNote,
+  ActionAudit,
+  ActionChanges,
+  ActionImpact,
+  ActionRevert,
+  ActionSpend,
+} from './ActionPreview';
 import { prelaunchOfAction } from './carry';
 import { useInboxCopy, useInboxLocale } from './copy';
-import { canDecide, type DiffLine, diffLines, formatFigure } from './format';
-
-export function DiffTable({ lines, testId }: { lines: DiffLine[]; testId?: string }) {
-  if (lines.length === 0) return null;
-  return (
-    <table className="w-full text-xs" data-testid={testId}>
-      <tbody>
-        {lines.map((line) => (
-          <tr key={line.label} className="align-top" data-testid="inbox-diff-row">
-            <td className="w-1/4 py-0.5 pr-2 text-muted-foreground">{line.label}</td>
-            <td className="w-[35%] py-0.5 pr-1 tabular-nums text-muted-foreground line-through decoration-muted-foreground/40">
-              {line.before ?? '—'}
-            </td>
-            <td className="w-4 py-0.5 text-muted-foreground">
-              <ArrowRightIcon className="size-3" aria-hidden="true" />
-            </td>
-            <td className="py-0.5 tabular-nums font-medium text-foreground">{line.after ?? '—'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+import { canDecide, formatFigure } from './format';
 
 /**
  * The write this Action would make, as the pre-launch review reads it: the target a form sent along
@@ -83,7 +75,7 @@ export function ActionCard({
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
   const decidable = canDecide(action, access);
-  const lines = diffLines(action.before, action.after);
+  const preview = liveActionPreviewOf(action);
   const reviewTarget = prelaunchTargetOfAction(action);
   const [review, setReview] = useState<PrelaunchChecklistState | null>(null);
   const reviewBlocked = reviewTarget !== null && (review?.blocked ?? true);
@@ -133,26 +125,22 @@ export function ActionCard({
         </div>
       </div>
 
-      <DiffTable lines={lines} testId="inbox-action-diff" />
+      <ActionChanges
+        changes={preview.changes}
+        testId="inbox-action-diff"
+        rowTestId="inbox-diff-row"
+      />
 
-      <div
-        className="rounded-md bg-muted/40 px-2.5 py-1.5 text-xs"
-        data-testid="inbox-action-impact"
-      >
-        <span className="font-medium text-foreground/80">{copy.impact}: </span>
-        {action.projectedImpact ? (
-          <>
-            {action.projectedImpact.figures.map((figure) => (
-              <span key={figure.label} className="mr-2 tabular-nums font-medium text-foreground">
-                {formatFigure(figure, locale, copy)}
-              </span>
-            ))}
-            <span className="text-muted-foreground">{action.projectedImpact.text}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">{copy.noImpact}</span>
-        )}
-      </div>
+      <ActionImpact
+        impact={preview.impact}
+        noImpact={copy.noImpact}
+        formatFigure={(figure) => formatFigure(figure, locale, copy)}
+        testId="inbox-action-impact"
+      />
+      <ActionSpend spend={preview.spend} />
+      <ActionRevert revert={preview.revert} />
+      {preview.writesPlatform ? <ActionApprovalNote /> : null}
+      <ActionAudit entries={action.audit} />
 
       {decidable && reviewTarget ? (
         <PrelaunchChecklist
