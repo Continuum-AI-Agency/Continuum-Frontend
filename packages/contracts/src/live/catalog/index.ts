@@ -11,6 +11,7 @@ import { LIVE_AGENCY_CATALOG } from './agency';
 import { LIVE_BOARD_CATALOG } from './board';
 import { LIVE_CALLLIVE_CATALOG } from './calllive';
 import { LIVE_COMPETITION_CATALOG } from './competition';
+import { LIVE_COMPOSED_CATALOG } from './composed';
 import { LIVE_CREATIVE_CATALOG } from './creative';
 import { LIVE_CREATIVES_V2_CATALOG } from './creatives-v2';
 import { LIVE_KNOWLEDGE_CATALOG } from './knowledge';
@@ -20,9 +21,12 @@ import { LIVE_MONEY_CATALOG } from './money';
 import { LIVE_NETWORK_CATALOG } from './network';
 import { LIVE_ORGANIC_CATALOG } from './organic';
 import { LIVE_ORGANIC_V2_CATALOG } from './organic-v2';
+import { LIVE_PAID_CHANNELS_CATALOG } from './paid-channels';
 import { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 import { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
+import { LIVE_PRODUCTION_CATALOG } from './production';
 import { LIVE_REMAKE_CATALOG } from './remake';
+import { LIVE_TRACKING_CATALOG } from './tracking';
 import { LIVE_TRENDS_CATALOG } from './trends';
 
 export { LIVE_ACCOUNT_CATALOG } from './account';
@@ -46,10 +50,13 @@ export {
 export { LIVE_NETWORK_CATALOG } from './network';
 export { LIVE_ORGANIC_CATALOG } from './organic';
 export * from './organic-v2';
+export { LIVE_PAID_CHANNELS_CATALOG } from './paid-channels';
 export { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 export { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
 export * from './present';
+export { LIVE_PRODUCTION_CATALOG } from './production';
 export { LIVE_REMAKE_CATALOG } from './remake';
+export { LIVE_TRACKING_CATALOG } from './tracking';
 export { LIVE_TRENDS_CATALOG } from './trends';
 
 /** Every catalog file by owner key, for benches that check one lane. */
@@ -72,6 +79,10 @@ export const LIVE_CATALOG_PARTS = {
   trends: LIVE_TRENDS_CATALOG,
   remake: LIVE_REMAKE_CATALOG,
   board: LIVE_BOARD_CATALOG,
+  'paid-channels': LIVE_PAID_CHANNELS_CATALOG,
+  production: LIVE_PRODUCTION_CATALOG,
+  tracking: LIVE_TRACKING_CATALOG,
+  composed: LIVE_COMPOSED_CATALOG,
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
 
@@ -123,6 +134,10 @@ export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_BOARD_CATALOG,
   ...LIVE_TRENDS_CATALOG,
   ...LIVE_LISTENING_CATALOG,
+  ...LIVE_PAID_CHANNELS_CATALOG,
+  ...LIVE_PRODUCTION_CATALOG,
+  ...LIVE_TRACKING_CATALOG,
+  ...LIVE_COMPOSED_CATALOG,
 ];
 
 const BY_TYPE: ReadonlyMap<string, LiveCatalogEntry> = new Map(
