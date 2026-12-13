@@ -273,7 +273,7 @@ export function ConnectProviderPopover({
         }
       } catch (error) {
         show({
-          title: tUi('m_202caaa870'),
+          title: tUi('m_35a4791a79', { v0: String(labelFor(provider)) }),
           description: error instanceof Error ? uiErrorMessage(error) : tUi('m_83a6fd7b78'),
           variant: 'error',
         });

@@ -79,7 +79,7 @@ export function OpenAiAdsConnectDialog({
       } catch (error) {
         const message = error instanceof Error ? uiErrorMessage(error) : tUi('m_83a6fd7b78');
         show({
-          title: tUi('m_9ed243a97c'),
+          title: tUi('m_35a4791a79', { v0: 'OpenAI Ads' }),
           description: message.includes('partner') ? tUi('m_f2b725de62') : message,
           variant: 'error',
         });

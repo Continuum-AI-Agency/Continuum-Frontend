@@ -17,7 +17,8 @@ export type UiErrorKey =
   | 'invalidCredentials'
   | 'emailNotConfirmed'
   | 'accountAlreadyExists'
-  | 'codeExpired';
+  | 'codeExpired'
+  | 'accountAssignDenied';
 
 const errorKeys: Record<string, UiErrorKey> = {
   invalid_credentials: 'invalidCredentials',
@@ -31,7 +32,17 @@ const errorKeys: Record<string, UiErrorKey> = {
   rate_limited: 'rateLimited',
   network_error: 'networkError',
   draft_not_found: 'resourceNotFound',
+  account_assign_denied: 'accountAssignDenied',
 };
+
+/**
+ * Row-level security refused a brand_profile_integration_accounts row (Postgres 42501): the
+ * caller neither connected the account nor holds an active grant of it to the brand as an owner
+ * or admin. Postgres's own sentence names a policy, not a person, so the toast says who can.
+ */
+export function accountAssignDeniedError(): Error {
+  return Object.assign(new Error('account_assign_denied'), { code: 'account_assign_denied' });
+}
 
 /** An application message translated at its origin, never an external provider's diagnostic. */
 export class LocalizedUiError extends Error {}

@@ -1450,5 +1450,6 @@
   "inspectorNextPage": "Página siguiente",
   "inspectorCategory": "{category, select, party {Parte} identifiers {Identificadores} table {Tabla} amount {Importe} annotation {Anotación} heading {Título} text {Texto} figure {Figura} other {Otro}}",
   "linkedin_personal_profile": "{name} — perfil personal",
-  "personal_profile": "Perfil personal"
+  "personal_profile": "Perfil personal",
+  "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla."
 }

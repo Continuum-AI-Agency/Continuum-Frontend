@@ -7,6 +7,7 @@ import {
   jainaSheetsExportResponseSchema,
 } from '@continuum/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { accountAssignDeniedError } from '@/i18n/errorMessages';
 import { http } from '@/lib/api/http';
 import { deriveMetaAccountRole } from '@/lib/integrations/metaRole';
 import {
@@ -548,6 +549,7 @@ export async function assignBrandIntegrationAccount(
     .select('id')
     .single();
 
+  if (error?.code === '42501') throw accountAssignDeniedError();
   if (error) throw new Error(error.message);
   return (data as { id: string }).id;
 }

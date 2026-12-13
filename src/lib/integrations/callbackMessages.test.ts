@@ -53,6 +53,24 @@ describe('errorMessage', () => {
     expect(errorMessage('missing_code')).toBe('The provider did not return an authorization code.');
   });
 
+  it('names the Backend\'s own failure codes instead of a bare "Connection failed."', () => {
+    expect(errorMessage('internal_error')).toContain('on our side');
+    expect(errorMessage('connection_failed')).toContain('on our side');
+    expect(errorMessage('invalid_state')).toContain('expired or was already used');
+    expect(errorMessage('state_not_found')).toContain('expired or was already used');
+    expect(errorMessage('user_unresolved')).toContain('Sign in again');
+    expect(errorMessage('temporarily_unavailable')).toContain('did not respond');
+  });
+
+  it('names an unmapped code in the presented copy, but never free text from the URL', () => {
+    const present = (source: string, values?: { v0: string }) =>
+      values ? source.replace('{v0}', values.v0) : source;
+    expect(errorMessage('some_new_provider_error', present)).toBe(
+      'Connection failed. Reason: some_new_provider_error',
+    );
+    expect(errorMessage('Call us at +1 555 0100', present)).toBe('Connection failed.');
+  });
+
   it("passes an unrecognized reason through so support sees the provider's own wording", () => {
     expect(errorMessage('some_new_provider_error')).toBe('some_new_provider_error');
   });

@@ -5,7 +5,7 @@
 // provider's own OAuth error code, which is developer-facing wording that has to
 // be translated before a user sees it.
 
-type PresentCallbackMessage = (source: string) => string;
+type PresentCallbackMessage = (source: string, values?: { v0: string }) => string;
 const presentMessage = (source: string, present?: PresentCallbackMessage) =>
   present ? present(source) : source;
 
@@ -53,7 +53,9 @@ export function successMessage(reason?: string | null, present?: PresentCallback
   return presentMessage('Integration connected.', present);
 }
 
-// Legacy non-UI callers retain diagnostics. Presented UI messages use a safe fallback for unknown codes.
+const OAUTH_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+
+// Legacy non-UI callers retain diagnostics. Presented UI messages name an unknown code as the reason.
 export function errorMessage(reason?: string | null, present?: PresentCallbackMessage): string {
   switch (reason) {
     case 'access_denied':
@@ -67,7 +69,36 @@ export function errorMessage(reason?: string | null, present?: PresentCallbackMe
       );
     case 'missing_code':
       return presentMessage('The provider did not return an authorization code.', present);
+    // The Backend's own codes (integrations-ts callbacks), not the provider's.
+    case 'internal_error':
+    case 'connection_failed':
+      return presentMessage(
+        'Something went wrong on our side while saving the connection. Try again, and contact support if it keeps failing.',
+        present,
+      );
+    case 'invalid_state':
+    case 'state_not_found':
+    case 'missing_state':
+      return presentMessage(
+        'This connection attempt expired or was already used. Start the connection again.',
+        present,
+      );
+    case 'missing_user':
+    case 'user_unresolved':
+      return presentMessage(
+        "We couldn't confirm which Continuum account is connecting. Sign in again, then reconnect.",
+        present,
+      );
+    case 'server_error':
+    case 'temporarily_unavailable':
+    case 'provider_unavailable':
+      return presentMessage('The platform did not respond. Try again in a few minutes.', present);
     default:
-      return present ? present('Connection failed.') : reason || 'Connection failed.';
+      if (!present) return reason || 'Connection failed.';
+      // An unmapped code still names itself: "Connection failed." alone told nobody anything. Only
+      // a code's shape, though: `reason` is a URL parameter anyone can write into a link.
+      return reason && OAUTH_CODE.test(reason)
+        ? present('Connection failed. Reason: {v0}', { v0: reason })
+        : present('Connection failed.');
   }
 }
