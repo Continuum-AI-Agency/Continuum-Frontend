@@ -274,6 +274,8 @@ export const LIVE_ACTIONS_HTTP_PATHS = {
   count: '/api/live/actions/count',
   /** POST LiveActionFromExecuteRequest → LiveActionResponse (an executable preview → a proposal). */
   fromExecute: '/api/live/actions/from-execute',
+  /** POST {brandId, proposal} → LiveActionResponse (an audience change → a proposal; never runs). */
+  audience: '/api/live/actions/audience',
   /** POST LiveActionDecideRequest → LiveActionDecisionResponse. `:id` is the action id. */
   approve: '/api/live/actions/:id/approve',
   /** POST LiveActionDecideRequest (note optional) → LiveActionDecisionResponse. */
