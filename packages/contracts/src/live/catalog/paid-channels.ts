@@ -165,8 +165,8 @@ const TIKTOK_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-tiktok-account-kpis',
     archetype: 'kpi_strip',
     title: t(
-      'TikTok Ads: inversión, resultados, CTR, CPC y costo por resultado, últimos 7 días',
-      'TikTok Ads: spend, results, CTR, CPC and cost per result, last 7 days',
+      'TikTok Ads: inversión, resultados, CTR, CPC y costo por resultado',
+      'TikTok Ads: spend, results, CTR, CPC and cost per result',
     ),
     question: t(
       '¿Cuánto gastó la cuenta de TikTok Ads, qué consiguió y cómo cambió frente al periodo anterior?',
@@ -199,8 +199,8 @@ const TIKTOK_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-tiktok-spend-trend',
     archetype: 'timeseries',
     title: t(
-      'TikTok Ads: inversión por día, últimos 14 días',
-      'TikTok Ads: spend by day, last 14 days',
+      'TikTok Ads: inversión por día',
+      'TikTok Ads: spend by day',
     ),
     question: t('¿Cuánto gastó TikTok Ads cada día?', 'How much did TikTok Ads spend each day?'),
     size: 'L',
@@ -213,8 +213,8 @@ const TIKTOK_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-tiktok-cpa-trend',
     archetype: 'timeseries',
     title: t(
-      'TikTok Ads: costo por resultado por día, últimos 14 días',
-      'TikTok Ads: cost per result by day, last 14 days',
+      'TikTok Ads: costo por resultado por día',
+      'TikTok Ads: cost per result by day',
     ),
     question: t(
       '¿Cómo se movió el costo por resultado de TikTok Ads día a día?',
@@ -231,8 +231,8 @@ const TIKTOK_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-tiktok-top-campaigns',
     archetype: 'ranked_list',
     title: t(
-      'TikTok Ads: campañas por inversión, últimos 7 días',
-      'TikTok Ads: campaigns by spend, last 7 days',
+      'TikTok Ads: campañas por inversión',
+      'TikTok Ads: campaigns by spend',
     ),
     question: t(
       '¿Qué campañas de TikTok Ads lideran en este KPI?',

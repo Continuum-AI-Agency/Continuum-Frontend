@@ -2022,24 +2022,24 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'LinkedIn Ads: creatives by spend',
   },
   'paid-tiktok-account-kpis': {
-    es: 'TikTok Ads: inversión, resultados, CTR, CPC y costo por resultado, últimos 7 días',
-    en: 'TikTok Ads: spend, results, CTR, CPC and cost per result, last 7 days',
+    es: 'TikTok Ads: inversión, resultados, CTR, CPC y costo por resultado',
+    en: 'TikTok Ads: spend, results, CTR, CPC and cost per result',
   },
   'paid-tiktok-period-compare': {
     es: 'TikTok Ads: inversión, resultados y costo por resultado, últimos 7 días vs los 7 anteriores',
     en: 'TikTok Ads: spend, results and cost per result, last 7 days vs the 7 before',
   },
   'paid-tiktok-spend-trend': {
-    es: 'TikTok Ads: inversión por día, últimos 14 días',
-    en: 'TikTok Ads: spend by day, last 14 days',
+    es: 'TikTok Ads: inversión por día',
+    en: 'TikTok Ads: spend by day',
   },
   'paid-tiktok-cpa-trend': {
-    es: 'TikTok Ads: costo por resultado por día, últimos 14 días',
-    en: 'TikTok Ads: cost per result by day, last 14 days',
+    es: 'TikTok Ads: costo por resultado por día',
+    en: 'TikTok Ads: cost per result by day',
   },
   'paid-tiktok-top-campaigns': {
-    es: 'TikTok Ads: campañas por inversión, últimos 7 días',
-    en: 'TikTok Ads: campaigns by spend, last 7 days',
+    es: 'TikTok Ads: campañas por inversión',
+    en: 'TikTok Ads: campaigns by spend',
   },
   'paid-tiktok-campaign-status': {
     es: 'TikTok Ads: campañas por estado de entrega, hoy',
