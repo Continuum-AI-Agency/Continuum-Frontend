@@ -51,6 +51,7 @@ import { Link } from '@/i18n/navigation';
 import { jainaSessionHref } from '@/lib/jaina/deepLink';
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { PushToTalkButton } from '../voice';
 import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
@@ -973,6 +974,14 @@ export function LiveChat({
           aria-label={copy.placeholder}
           className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[13px] shadow-none focus-visible:ring-0"
           data-testid="live-chat-input"
+        />
+        <PushToTalkButton
+          brandId={brandId}
+          language={locale === 'es' ? 'es' : 'en'}
+          onTranscript={(spoken) =>
+            setText((held) => (held.trim() ? `${held.trimEnd()} ${spoken}` : spoken))
+          }
+          disabled={busy}
         />
         <Button type="submit" size="icon-sm" disabled={busy || !text.trim()} aria-label={copy.send}>
           <Send className="size-4" />

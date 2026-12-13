@@ -1,7 +1,7 @@
 // The header never competes with the canvas's first paint. On mount it reads only the canvas the
 // page already holds; the meter and the bell read once the browser goes idle (behind placeholders
-// of their size); the tools in the "…" menu (connection lights, competition, listening) read
-// nothing until the person reaches for the menu. Stand-ins: the HTTP client (records every call
+// of their size); the tools in the "…" menu (connection lights, competition's fresh count,
+// listening) read nothing until the person reaches for the menu. Stand-ins: the HTTP client (records every call
 // and holds it open), realtime, and the brand switcher.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -77,7 +77,8 @@ function Page() {
 const CANVAS = liveHttpPath('now');
 const METER = liveHttpPath('contextMeter');
 const INBOX = liveActionsHttpPath('count');
-const COMPETITION = LIVE_COMPETITION_HTTP_PATHS.wall;
+const COMPETITION = '/api/live/competition/fresh-count';
+const WALL = LIVE_COMPETITION_HTTP_PATHS.wall;
 const LISTENING = LIVE_LISTENING_HTTP_PATHS.feed;
 
 describe('LiveHeader — what it reads, and when', () => {
@@ -98,6 +99,8 @@ describe('LiveHeader — what it reads, and when', () => {
     await screen.findByTestId('competition-button');
     await waitFor(() => expect(sent).toContain(COMPETITION));
     expect(sent).toContain(LISTENING);
+    // The badge reads one count; the wall loads only when its sheet opens.
+    expect(sent).not.toContain(WALL);
   });
 
   it('opening the menu without a hover (keyboard, touch) still mounts its tools', async () => {

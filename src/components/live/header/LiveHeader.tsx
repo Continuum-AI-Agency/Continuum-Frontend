@@ -8,9 +8,10 @@
 // The "…" menu holds everything else. First the page's own places: "Guardar este lienzo", "Todos
 // los módulos" (the gallery) and "Sesiones" (the conversations that fed the canvas; `?tab=sessions`
 // still lands there). Then the tools that used to be a row of chips: the connection lights (F34),
-// Watchman (lane H), the competition wall (F27), the trend radar (F35), live listening (F36), the
-// brand's dates (F33), the agency tools (F41/F44/F43/F38/F42), the canvas's share tools (F39/F40:
-// the client view switch, present, share, the email report) and "Rehacer con un gesto" (F28).
+// Watchman (lane H), the competition wall (F27; its badge is one fresh-count read), the trend radar
+// (F35), live listening (F36), the brand's dates (F33), the agency tools (F41/F44/F43/F38/F42),
+// the canvas's share tools (F39/F40: the client view switch, present, share, the email report)
+// and "Rehacer con un gesto" (F28).
 // Nothing was removed, only moved: the menu panel stays mounted while closed, so a tool's own
 // sheet or overlay keeps working after the menu closes.
 //
@@ -47,7 +48,6 @@ import {
   useState,
 } from 'react';
 import { AgencyToolsButton } from '@/components/live/agency';
-import { CompetitionButton } from '@/components/live/competition';
 import { ContextMeterButton } from '@/components/live/context';
 import { BrandDatesButton } from '@/components/live/events';
 import { InboxCounter } from '@/components/live/inbox';
@@ -63,6 +63,7 @@ import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
 import { useLiveContext } from '../shell/LiveContext';
+import { CompetitionBadge } from './CompetitionBadge';
 import { LiveLanguageToggle } from './LiveLanguageToggle';
 
 export type LiveTab = 'now' | 'sessions';
@@ -405,7 +406,7 @@ export function LiveHeader({
                 <WatchmanButton brandId={brandId} />
               </>
             )}
-            {toolsReached ? <CompetitionButton brandId={brandId} /> : null}
+            {toolsReached ? <CompetitionBadge brandId={brandId} /> : null}
             {!toolsReached || clientView ? null : (
               <>
                 {/* V3: the radar's "make a creative" shows credits and files inbox Actions, and

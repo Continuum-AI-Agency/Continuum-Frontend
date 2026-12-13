@@ -5,6 +5,12 @@ import {
   applyFilterToParams,
   liveCanvasFilter,
   liveCanvasFilterSchema,
+  liveFilterActiveResponseSchema,
+  liveFilterApplyRequestSchema,
+  liveFilterApplyResponseSchema,
+  liveFilterParseRequestSchema,
+  liveFilterParseResponseSchema,
+  liveFilterUndoRequestSchema,
   liveFilterWindowDates,
   liveFilterWithoutChip,
 } from './filters';
@@ -181,5 +187,48 @@ describe('applyFilterToParams', () => {
     expect(out.params).toMatchObject({ level: 'campaign', objectId: '120' });
     // last_month is not a range chip and the breakdown has no since/until.
     expect(out.skipped.map((skip) => skip.dimension)).toEqual(['window']);
+  });
+});
+
+describe('filter HTTP schemas', () => {
+  const brandId = '11111111-1111-4111-8111-111111111111';
+  const canvasId = '22222222-2222-4222-8222-222222222222';
+  const filter = liveCanvasFilter({ window: 'last_month', platforms: ['meta'] });
+
+  it('parse takes a sentence with the reader day, and refuses a bad day or empty text', () => {
+    const ok = { brandId, canvasId, text: 'solo Meta', locale: 'es', today: TODAY };
+    expect(liveFilterParseRequestSchema.safeParse(ok).success).toBe(true);
+    expect(liveFilterParseRequestSchema.safeParse({ ...ok, today: '13/12/2026' }).success).toBe(
+      false,
+    );
+    expect(liveFilterParseRequestSchema.safeParse({ ...ok, text: '' }).success).toBe(false);
+    expect(
+      liveFilterParseResponseSchema.safeParse({ filter, question: '¿Cuál?', parsedBy: 'model' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('apply carries the filter and answers with what it skipped and an undo token', () => {
+    expect(liveFilterApplyRequestSchema.safeParse({ brandId, canvasId, filter }).success).toBe(
+      true,
+    );
+    const answer = liveFilterApplyResponseSchema.parse({
+      filter,
+      applied: [],
+      skipped: [{ moduleId: 'm1', type: 'organic-reach', reason: 'No.', partial: true }],
+      undoToken: null,
+      modules: [],
+    });
+    expect(answer.skipped[0]?.partial).toBe(true);
+  });
+
+  it('undo needs a token; active may hold nothing', () => {
+    expect(
+      liveFilterUndoRequestSchema.safeParse({ brandId, canvasId, undoToken: '' }).success,
+    ).toBe(false);
+    expect(
+      liveFilterActiveResponseSchema.safeParse({ filter: null, undoToken: null, appliedAt: null })
+        .success,
+    ).toBe(true);
   });
 });

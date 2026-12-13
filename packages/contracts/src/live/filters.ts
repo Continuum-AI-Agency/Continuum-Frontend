@@ -16,9 +16,10 @@ import {
   type LiveLocalized,
   type LiveSwitchableRange,
   liveEntryWindows,
+  liveLocaleSchema,
   liveLocalizedSchema,
 } from './catalog';
-import type { LiveParams } from './module';
+import { type LiveParams, liveModuleSchema } from './module';
 import { liveMonthDates } from './ops';
 
 /** The relative windows a filter can name. `last_Nd` = N complete days ending yesterday. */
@@ -515,3 +516,94 @@ export function applyFilterToParams(
     skipped,
   };
 }
+
+// --- HTTP ---------------------------------------------------------------------------------------
+//
+//   POST /api/live/filters/parse  {brandId, canvasId, text, locale?, today?, timeZone?}
+//                                  → {filter, question?, parsedBy}                   (member)
+//   POST /api/live/filters/apply  {brandId, canvasId, filter, locale?, today?, timeZone?}
+//                                  → {filter, applied[], skipped[], undoToken|null, modules[]}
+//                                                                                    (operator)
+//   POST /api/live/filters/undo   {brandId, canvasId, undoToken} → {undone[], modules[]} (operator)
+//   GET  /api/live/filters/active?brandId=&canvasId=
+//                                  → {filter|null, undoToken|null, appliedAt|null}   (member)
+//
+// `today` is the reader's calendar day; without it their `timeZone`'s, else UTC. Questions and
+// skipped reasons come in the reader's language.
+
+export const LIVE_FILTER_HTTP_PATHS = {
+  parse: '/api/live/filters/parse',
+  apply: '/api/live/filters/apply',
+  undo: '/api/live/filters/undo',
+  active: '/api/live/filters/active',
+} as const;
+
+const liveFilterDayFields = {
+  locale: liveLocaleSchema.optional(),
+  today: isoDateSchema.optional(),
+  timeZone: z.string().min(1).max(64).optional(),
+};
+
+export const liveFilterParseRequestSchema = z.object({
+  brandId: z.string().uuid(),
+  canvasId: z.string().uuid(),
+  text: z.string().min(1).max(500),
+  ...liveFilterDayFields,
+});
+export type LiveFilterParseRequest = z.infer<typeof liveFilterParseRequestSchema>;
+
+export const liveFilterParseResponseSchema = z.object({
+  filter: liveCanvasFilterSchema,
+  /** Asked when the text named something the parser could not place. */
+  question: z.string().optional(),
+  parsedBy: z.enum(['rules', 'model', 'none']),
+});
+export type LiveFilterParseResponse = z.infer<typeof liveFilterParseResponseSchema>;
+
+export const liveFilterApplyRequestSchema = z.object({
+  brandId: z.string().uuid(),
+  canvasId: z.string().uuid(),
+  filter: liveCanvasFilterSchema,
+  ...liveFilterDayFields,
+});
+export type LiveFilterApplyRequest = z.infer<typeof liveFilterApplyRequestSchema>;
+
+/** A module the filter did not (fully) reach, with why, in the reader's language. */
+export const liveFilterSkippedModuleSchema = z.object({
+  moduleId: z.string(),
+  type: z.string(),
+  reason: z.string(),
+  /** True when some parts applied and only the rest were skipped. */
+  partial: z.boolean(),
+});
+export type LiveFilterSkippedModule = z.infer<typeof liveFilterSkippedModuleSchema>;
+
+export const liveFilterApplyResponseSchema = z.object({
+  filter: liveCanvasFilterSchema,
+  applied: z.array(z.string()),
+  skipped: z.array(liveFilterSkippedModuleSchema),
+  undoToken: z.string().nullable(),
+  modules: z.array(liveModuleSchema),
+});
+export type LiveFilterApplyResponse = z.infer<typeof liveFilterApplyResponseSchema>;
+
+export const liveFilterUndoRequestSchema = z.object({
+  brandId: z.string().uuid(),
+  canvasId: z.string().uuid(),
+  undoToken: z.string().min(1).max(100),
+  locale: liveLocaleSchema.optional(),
+});
+export type LiveFilterUndoRequest = z.infer<typeof liveFilterUndoRequestSchema>;
+
+export const liveFilterUndoResponseSchema = z.object({
+  undone: z.array(z.string()),
+  modules: z.array(liveModuleSchema),
+});
+export type LiveFilterUndoResponse = z.infer<typeof liveFilterUndoResponseSchema>;
+
+export const liveFilterActiveResponseSchema = z.object({
+  filter: liveCanvasFilterSchema.nullable(),
+  undoToken: z.string().nullable(),
+  appliedAt: z.string().nullable(),
+});
+export type LiveFilterActiveResponse = z.infer<typeof liveFilterActiveResponseSchema>;

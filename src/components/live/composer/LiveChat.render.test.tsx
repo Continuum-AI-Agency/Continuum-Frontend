@@ -15,6 +15,7 @@ import {
   type LiveSelection,
   liveRouteResponseSchema,
 } from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
@@ -22,6 +23,9 @@ import { ApiError } from '@/lib/api/errors';
 import { moduleOf, RECORDED, type RecordedEntry } from '../archetypes/__fixtures__';
 import recordedJson from './__fixtures__/route.recorded.json';
 import type * as ComposerModule from './index';
+
+// The composer's push-to-talk button reads through React Query, as the app's shell provides.
+const queryClient = new QueryClient();
 
 /** The first import compiles the module graph, which is slow when many files run at once. */
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
@@ -154,15 +158,17 @@ afterEach(() => {
 
 function renderChat(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 'es') {
   return render(
-    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
-      <Composer.LiveChat
-        brandId={BRAND}
-        brandName="Brand A"
-        userId="user-1"
-        adAccountId="act_100000000000001"
-        {...props}
-      />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+        <Composer.LiveChat
+          brandId={BRAND}
+          brandName="Brand A"
+          userId="user-1"
+          adAccountId="act_100000000000001"
+          {...props}
+        />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -424,15 +430,17 @@ describe('LiveChat', () => {
     };
     held = canvas([placed, elsewhere]);
     view.rerender(
-      <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
-        <Composer.LiveChat
-          brandId={BRAND}
-          brandName="Brand A"
-          userId="user-1"
-          adAccountId="act_100000000000001"
-          canvasAt={() => held}
-        />
-      </NextIntlClientProvider>,
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+            canvasAt={() => held}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
     );
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
     expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
@@ -486,15 +494,17 @@ describe('LiveChat', () => {
     };
     held = { canvas: { ...before.canvas, moduleIds: [placed.id] }, modules: [placed] };
     view.rerender(
-      <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
-        <Composer.LiveChat
-          brandId={BRAND}
-          brandName="Brand A"
-          userId="user-1"
-          adAccountId="act_100000000000001"
-          {...props}
-        />
-      </NextIntlClientProvider>,
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+            {...props}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
     );
     await act(async () => {
       fireEvent.click(screen.getByTestId('live-chat-turn-undo'));
