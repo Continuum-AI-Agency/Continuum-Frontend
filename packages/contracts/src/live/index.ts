@@ -12,6 +12,7 @@ export * from './calls';
 export * from './canvas';
 export * from './catalog';
 export * from './catalog/index';
+export * from './clients';
 export * from './envelope';
 export * from './events';
 export * from './facts';

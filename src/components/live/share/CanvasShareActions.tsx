@@ -11,13 +11,17 @@
 // Stage 7: "Compartir con cliente" (ClientLinksDialog: an expiring, revocable read-only link that
 // shows only the client's modules) and "Descargar PDF" (opens the print view, which prints itself
 // once every chart is drawn). The PDF follows the view: from the client view it prints the client's.
+// "Clientes" (../clients ClientsDialog): invite the brand's client to Live with the client role,
+// list and revoke them, and pick the weekly summary's Slack room. The agency's, so the client view
+// steps it out.
 
 import { type LiveCanvas, type LiveModule, liveCanvasIsFixed } from '@continuum/contracts';
-import { FileDown, Mail, Presentation, Share2, UserRoundCheck } from 'lucide-react';
+import { FileDown, Mail, Presentation, Share2, UserRoundCheck, UsersRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { ClientsDialog } from '../clients/ClientsDialog';
 import { ClientLinksDialog } from './ClientLinksDialog';
 import { CompareMenu } from './Compare';
 import { useShareCopy } from './copy';
@@ -51,6 +55,7 @@ export function CanvasShareActions({
   const [sharing, setSharing] = useState(false);
   const [pulsing, setPulsing] = useState(false);
   const [clientLinks, setClientLinks] = useState(false);
+  const [clients, setClients] = useState(false);
   return (
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
@@ -95,6 +100,18 @@ export function CanvasShareActions({
           >
             <UserRoundCheck />
             {t('live_client_links_open')}
+          </Button>
+        )}
+        {clientView ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => setClients(true)}
+            data-testid="live-clients"
+          >
+            <UsersRound />
+            {t('live_clients_open')}
           </Button>
         )}
         <Button
@@ -149,6 +166,9 @@ export function CanvasShareActions({
           open={clientLinks}
           onOpenChange={setClientLinks}
         />
+      )}
+      {clientView ? null : (
+        <ClientsDialog brandId={brandId} open={clients} onOpenChange={setClients} />
       )}
       {userId && canvas.kind === 'saved' ? (
         <PulseScheduleDialog
