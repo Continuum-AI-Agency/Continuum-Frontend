@@ -544,5 +544,35 @@
     "kind": "dynamic text",
     "text": "Aa Bb Cc Gg Rr 0123 &?!",
     "reason": "Type specimen: the same Latin glyph sample in every locale, so faces compare letter for letter."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "dynamic aria-label",
+    "text": "Live gallery ({value})",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "dynamic text",
+    "text": "Español",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "dynamic text",
+    "text": "English",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "No fixture fits:",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "Live gallery",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
   }
 ]
