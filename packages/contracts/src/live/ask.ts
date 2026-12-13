@@ -24,6 +24,8 @@ export const liveSelectionElementSchema = z.object({
   key: z.string().optional(),
   /** The series the element belongs to, when the module draws several. */
   series: z.string().optional(),
+  /** The metric the figure measures ("Spend", "CPC"), so the agent never guesses it from the label. */
+  metric: z.string().optional(),
   /** The figure shown on the element, as drawn. */
   value: z.number().optional(),
   unit: z.string().optional(),
@@ -51,6 +53,8 @@ export type LiveSelection = z.infer<typeof liveSelectionSchema>;
 /** The one-line context the agent receives, in the brand's language. */
 export function describeLiveSelection(selection: LiveSelection, locale: 'es' | 'en'): string {
   const parts = selection.elements.map((element) => {
+    const measured =
+      element.metric && !element.label.includes(element.metric) ? ` · ${element.metric}` : '';
     const figure =
       element.value === undefined
         ? ''
@@ -58,7 +62,7 @@ export function describeLiveSelection(selection: LiveSelection, locale: 'es' | '
     const span = element.from
       ? ` (${element.from}${element.to && element.to !== element.from ? ` → ${element.to}` : ''})`
       : '';
-    return `${element.label}${figure}${span}`;
+    return `${element.label}${measured}${figure}${span}`;
   });
   const lead = locale === 'es' ? 'Sobre' : 'About';
   return `${lead} "${selection.title}": ${parts.join('; ')}`;

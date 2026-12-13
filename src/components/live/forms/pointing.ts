@@ -38,9 +38,11 @@ const KIND_BY_ARCHETYPE: Partial<Record<LiveArchetype, LiveSelectionElement['kin
   kpi_strip: 'cell',
 };
 
-function drawn(figure: LiveFigure | undefined): Pick<LiveSelectionElement, 'value' | 'unit'> {
+function drawn(
+  figure: LiveFigure | undefined,
+): Pick<LiveSelectionElement, 'metric' | 'value' | 'unit'> {
   if (!figure || figure.value === null) return {};
-  return { value: figure.value, unit: figure.currency ?? figure.unit };
+  return { metric: figure.label, value: figure.value, unit: figure.currency ?? figure.unit };
 }
 
 function cellOf(subject: { key: string; label: string }, figure: LiveFigure): LiveSelectionElement {
