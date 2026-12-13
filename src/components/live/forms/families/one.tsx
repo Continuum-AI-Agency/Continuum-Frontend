@@ -63,38 +63,40 @@ function FigureLineChart({ shape, locale }: FormChartProps<'figure'>) {
   const last = points[points.length - 1];
   return (
     <Chart width={W} height={height} label={shape.figure.label}>
-      {first && last ? (
-        <polygon
-          fill={INK.accent}
-          fillOpacity={0.14}
-          points={`${n1(x(first.index))},${height} ${line} ${n1(x(last.index))},${height}`}
-        />
-      ) : null}
-      {target != null ? (
-        <g>
-          <line
-            stroke={INK.good}
-            strokeDasharray="4 3"
-            x1={0}
-            x2={W}
-            y1={n1(y(target))}
-            y2={n1(y(target))}
+      <g data-form-item={shape.figure.label}>
+        {first && last ? (
+          <polygon
+            fill={INK.accent}
+            fillOpacity={0.14}
+            points={`${n1(x(first.index))},${height} ${line} ${n1(x(last.index))},${height}`}
           />
-          <Label x={2} y={y(target) - 4}>
-            {`${say(locale, 'meta', 'target')} ${fmt(shape.figure, target, locale)}`}
-          </Label>
-        </g>
-      ) : null}
-      <polyline
-        fill="none"
-        points={line}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={2}
-      />
-      {last ? (
-        <circle cx={n1(x(last.index))} cy={n1(y(last.value))} fill={INK.accent} r={4} />
-      ) : null}
+        ) : null}
+        {target != null ? (
+          <g>
+            <line
+              stroke={INK.good}
+              strokeDasharray="4 3"
+              x1={0}
+              x2={W}
+              y1={n1(y(target))}
+              y2={n1(y(target))}
+            />
+            <Label x={2} y={y(target) - 4}>
+              {`${say(locale, 'meta', 'target')} ${fmt(shape.figure, target, locale)}`}
+            </Label>
+          </g>
+        ) : null}
+        <polyline
+          fill="none"
+          points={line}
+          stroke={INK.accent}
+          strokeLinejoin="round"
+          strokeWidth={2}
+        />
+        {last ? (
+          <circle cx={n1(x(last.index))} cy={n1(y(last.value))} fill={INK.accent} r={4} />
+        ) : null}
+      </g>
     </Chart>
   );
 }
@@ -156,35 +158,37 @@ function GaugeChart({ shape, locale }: FormChartProps<'figure'>) {
   const targetAngle = angle(target);
   return (
     <Chart height={136} label={shape.figure.label}>
-      <path d={arcPath(cx, cy, r0, r1, angle(lo), targetAngle)} fill={below} fillOpacity={0.3} />
-      <path d={arcPath(cx, cy, r0, r1, targetAngle, angle(hi))} fill={above} fillOpacity={0.25} />
-      <line
-        stroke={INK.text}
-        strokeWidth={2}
-        x1={n1(cx + (r0 - 4) * Math.cos(targetAngle))}
-        x2={n1(cx + (r1 + 4) * Math.cos(targetAngle))}
-        y1={n1(cy + (r0 - 4) * Math.sin(targetAngle))}
-        y2={n1(cy + (r1 + 4) * Math.sin(targetAngle))}
-      />
-      <line
-        stroke={INK.text}
-        strokeLinecap="round"
-        strokeWidth={3}
-        x1={cx}
-        x2={n1(cx + 92 * Math.cos(needle))}
-        y1={cy}
-        y2={n1(cy + 92 * Math.sin(needle))}
-      />
-      <circle cx={cx} cy={cy} fill={INK.text} r={6} />
-      <Label anchor="middle" x={cx - r1} y={cy + 18}>
-        {fmt(shape.figure, lo, locale)}
-      </Label>
-      <Label anchor="middle" x={cx + r1} y={cy + 18}>
-        {fmt(shape.figure, hi, locale)}
-      </Label>
-      <Label anchor="middle" x={cx} y={cy + 22}>
-        {`${say(locale, 'meta', 'target')} ${fmt(shape.figure, target, locale)}`}
-      </Label>
+      <g data-form-item={shape.figure.label}>
+        <path d={arcPath(cx, cy, r0, r1, angle(lo), targetAngle)} fill={below} fillOpacity={0.3} />
+        <path d={arcPath(cx, cy, r0, r1, targetAngle, angle(hi))} fill={above} fillOpacity={0.25} />
+        <line
+          stroke={INK.text}
+          strokeWidth={2}
+          x1={n1(cx + (r0 - 4) * Math.cos(targetAngle))}
+          x2={n1(cx + (r1 + 4) * Math.cos(targetAngle))}
+          y1={n1(cy + (r0 - 4) * Math.sin(targetAngle))}
+          y2={n1(cy + (r1 + 4) * Math.sin(targetAngle))}
+        />
+        <line
+          stroke={INK.text}
+          strokeLinecap="round"
+          strokeWidth={3}
+          x1={cx}
+          x2={n1(cx + 92 * Math.cos(needle))}
+          y1={cy}
+          y2={n1(cy + 92 * Math.sin(needle))}
+        />
+        <circle cx={cx} cy={cy} fill={INK.text} r={6} />
+        <Label anchor="middle" x={cx - r1} y={cy + 18}>
+          {fmt(shape.figure, lo, locale)}
+        </Label>
+        <Label anchor="middle" x={cx + r1} y={cy + 18}>
+          {fmt(shape.figure, hi, locale)}
+        </Label>
+        <Label anchor="middle" x={cx} y={cy + 22}>
+          {`${say(locale, 'meta', 'target')} ${fmt(shape.figure, target, locale)}`}
+        </Label>
+      </g>
     </Chart>
   );
 }
@@ -254,23 +258,25 @@ function RingChart({ shape, locale }: FormChartProps<'figure'>) {
     : fmt(shape.figure, valueOf(shape.figure) ?? 0, locale);
   return (
     <Chart height={128} label={shape.figure.label}>
-      <circle cx={cx} cy={cy} fill="none" r={r} stroke={INK.track} strokeWidth={16} />
-      <Sweep cx={cx} cy={cy} r={r + 10}>
-        <circle
-          cx={cx}
-          cy={cy}
-          fill="none"
-          r={r}
-          stroke={ring && ring.ofTarget && ring.share >= 1 ? INK.good : INK.accent}
-          strokeDasharray={`${n1(circumference * share)} ${n1(circumference)}`}
-          strokeLinecap="round"
-          strokeWidth={16}
-          transform={`rotate(-90 ${cx} ${cy})`}
-        />
-      </Sweep>
-      <Label anchor="middle" size={22} tone="value" x={cx} y={cy + 8}>
-        {center}
-      </Label>
+      <g data-form-item={shape.figure.label}>
+        <circle cx={cx} cy={cy} fill="none" r={r} stroke={INK.track} strokeWidth={16} />
+        <Sweep cx={cx} cy={cy} r={r + 10}>
+          <circle
+            cx={cx}
+            cy={cy}
+            fill="none"
+            r={r}
+            stroke={ring && ring.ofTarget && ring.share >= 1 ? INK.good : INK.accent}
+            strokeDasharray={`${n1(circumference * share)} ${n1(circumference)}`}
+            strokeLinecap="round"
+            strokeWidth={16}
+            transform={`rotate(-90 ${cx} ${cy})`}
+          />
+        </Sweep>
+        <Label anchor="middle" size={22} tone="value" x={cx} y={cy + 8}>
+          {center}
+        </Label>
+      </g>
     </Chart>
   );
 }
@@ -325,40 +331,42 @@ function BeforeAfterChart({ shape, locale }: FormChartProps<'figure'>) {
     pair.delta.good === true ? INK.good : pair.delta.good === false ? INK.bad : INK.accent;
   return (
     <Chart height={70} label={shape.figure.label}>
-      <Label anchor="middle" max={22} x={70} y={16}>
-        {pair.delta.versus ?? say(locale, 'antes', 'before')}
-      </Label>
-      <Label anchor="middle" x={250} y={16}>
-        {say(locale, 'ahora', 'now')}
-      </Label>
-      <text
-        fill={INK.muted}
-        fontFamily="var(--font-mono, ui-monospace, monospace)"
-        fontSize={24}
-        fontWeight={600}
-        textAnchor="middle"
-        x={70}
-        y={50}
-      >
-        {fmt(shape.figure, pair.before, locale)}
-      </text>
-      <text fill={INK.accent} fontSize={22} textAnchor="middle" x={160} y={48}>
-        →
-      </text>
-      <text
-        fill={ink}
-        fontFamily="var(--font-mono, ui-monospace, monospace)"
-        fontSize={26}
-        fontWeight={600}
-        textAnchor="middle"
-        x={250}
-        y={50}
-      >
-        {fmt(shape.figure, pair.after, locale)}
-      </text>
-      <Label anchor="middle" tone="value" x={160} y={66}>
-        {formatDelta(pair.delta, shape.figure, locale)}
-      </Label>
+      <g data-form-item={shape.figure.label}>
+        <Label anchor="middle" max={22} x={70} y={16}>
+          {pair.delta.versus ?? say(locale, 'antes', 'before')}
+        </Label>
+        <Label anchor="middle" x={250} y={16}>
+          {say(locale, 'ahora', 'now')}
+        </Label>
+        <text
+          fill={INK.muted}
+          fontFamily="var(--font-mono, ui-monospace, monospace)"
+          fontSize={24}
+          fontWeight={600}
+          textAnchor="middle"
+          x={70}
+          y={50}
+        >
+          {fmt(shape.figure, pair.before, locale)}
+        </text>
+        <text fill={INK.accent} fontSize={22} textAnchor="middle" x={160} y={48}>
+          →
+        </text>
+        <text
+          fill={ink}
+          fontFamily="var(--font-mono, ui-monospace, monospace)"
+          fontSize={26}
+          fontWeight={600}
+          textAnchor="middle"
+          x={250}
+          y={50}
+        >
+          {fmt(shape.figure, pair.after, locale)}
+        </text>
+        <Label anchor="middle" tone="value" x={160} y={66}>
+          {formatDelta(pair.delta, shape.figure, locale)}
+        </Label>
+      </g>
     </Chart>
   );
 }
@@ -397,20 +405,22 @@ function PictogramChart({ shape }: FormChartProps<'figure'>) {
   const offset = (VIEW_W - (Math.min(count, PER_ROW) - 1) * stepX) / 2;
   return (
     <Chart height={rows * 34 + 4} label={shape.figure.label}>
-      {Array.from({ length: count }, (_, index) => {
-        const x = offset + (index % PER_ROW) * stepX;
-        const y = 4 + Math.floor(index / PER_ROW) * 34;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: icons are identical and never reorder
-          <g key={index}>
-            <circle cx={n1(x)} cy={y + 5} fill={INK.accent} r={5} />
-            <path
-              d={`M${n1(x - 8)},${y + 26} Q${n1(x - 8)},${y + 12} ${n1(x)},${y + 12} Q${n1(x + 8)},${y + 12} ${n1(x + 8)},${y + 26} Z`}
-              fill={INK.accent}
-            />
-          </g>
-        );
-      })}
+      <g data-form-item={shape.figure.label}>
+        {Array.from({ length: count }, (_, index) => {
+          const x = offset + (index % PER_ROW) * stepX;
+          const y = 4 + Math.floor(index / PER_ROW) * 34;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: icons are identical and never reorder
+            <g key={index}>
+              <circle cx={n1(x)} cy={y + 5} fill={INK.accent} r={5} />
+              <path
+                d={`M${n1(x - 8)},${y + 26} Q${n1(x - 8)},${y + 12} ${n1(x)},${y + 12} Q${n1(x + 8)},${y + 12} ${n1(x + 8)},${y + 26} Z`}
+                fill={INK.accent}
+              />
+            </g>
+          );
+        })}
+      </g>
     </Chart>
   );
 }

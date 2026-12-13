@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import { useArchetypeLocale } from '../archetypes/copy';
 import { livePaletteClass } from '../archetypes/palette';
 import type { ArchetypeSize } from '../archetypes/types';
-import { ChartMotionKey } from './motion';
+import { ChartMotionKey, POINT_DIM_CLASS } from './motion';
+import { PointReadout } from './PointReadout';
 import { useFormPointing } from './pointing';
 import { RollingFigure } from './rolling';
 import type { VisualShape } from './shape';
@@ -49,7 +50,7 @@ export function VisualCard({
   const reading = form.read(shape, locale);
   const Chart = form.Chart;
   const chartRef = useRef<HTMLDivElement>(null);
-  useFormPointing(chartRef, module, shape, !showData);
+  const pointed = useFormPointing(chartRef, module, shape, !showData, locale);
   const box = useSlotBox(chartRef, !showData);
   return (
     <div
@@ -87,7 +88,8 @@ export function VisualCard({
           ) : null}
           <div
             className={cn(
-              'flex min-h-0 flex-1 flex-col gap-1.5',
+              'relative flex min-h-0 flex-1 flex-col gap-1.5',
+              POINT_DIM_CLASS,
               // With no hero figure the drawing holds the figures (a before → after): it starts
               // where a hero would, so cards side by side share one baseline.
               reading.hero ? 'justify-center' : 'justify-start',
@@ -99,6 +101,7 @@ export function VisualCard({
                 <Chart locale={locale} shape={shape} size={size} />
               </ChartBoxProvider>
             </ChartMotionKey>
+            {pointed ? <PointReadout reading={pointed} /> : null}
           </div>
         </>
       )}

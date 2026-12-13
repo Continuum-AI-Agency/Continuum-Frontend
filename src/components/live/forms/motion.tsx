@@ -254,6 +254,18 @@ export const HOVER_DIM_CLASS = [
   'motion-reduce:[&_[data-form-item]]:transition-none',
 ].join(' ');
 
+/**
+ * The same highlight for a mark being read (hovered, touched or focused, `data-form-reading`,
+ * set by useFormPointing): it stays lit, the chart's other marks dim. On the chart slot, so the
+ * forms drawn in HTML (figure tiles, the gallery) dim like the drawn ones.
+ */
+export const POINT_DIM_CLASS = [
+  '[&_[data-form-item]]:transition-opacity',
+  '[&_[data-form-item]]:duration-150',
+  '[&:has([data-form-reading])_[data-form-item]:not([data-form-slot]):not([data-form-reading])]:opacity-40',
+  'motion-reduce:[&_[data-form-item]]:transition-none',
+].join(' ');
+
 // --- the lit series ------------------------------------------------------------------------------
 
 type HotSeries = { hot: string | null; setHot: (key: string | null) => void };

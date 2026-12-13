@@ -308,9 +308,12 @@ function WaffleChart({ shape, locale }: FormChartProps<'items'>) {
   const size = 20;
   const gap = 4;
   const ox = (VIEW_W - (10 * size + 9 * gap)) / 2;
-  const squares: { key: string; color: string; x: number; y: number }[] = [];
+  // Each part's squares are one mark: pointing at any square points at the part.
+  const groups: { key: string; squares: { key: string; color: string; x: number; y: number }[] }[] =
+    [];
   let k = 0;
   parts.forEach((part, index) => {
+    const squares = [];
     for (let j = 0; j < (cells[index] ?? 0); j += 1, k += 1) {
       squares.push({
         key: `${part.key}-${j}`,
@@ -319,20 +322,25 @@ function WaffleChart({ shape, locale }: FormChartProps<'items'>) {
         y: Math.floor(k / 10) * (size + gap),
       });
     }
+    groups.push({ key: part.key, squares });
   });
   return (
     <>
       <Chart height={10 * (size + gap) - gap} label={shape.metric.label}>
-        {squares.map((square) => (
-          <rect
-            fill={square.color}
-            height={size}
-            key={square.key}
-            rx={4}
-            width={size}
-            x={n1(square.x)}
-            y={n1(square.y)}
-          />
+        {groups.map((group) => (
+          <g data-form-item={group.key} key={group.key}>
+            {group.squares.map((square) => (
+              <rect
+                fill={square.color}
+                height={size}
+                key={square.key}
+                rx={4}
+                width={size}
+                x={n1(square.x)}
+                y={n1(square.y)}
+              />
+            ))}
+          </g>
         ))}
       </Chart>
       {partsLegend(parts, total)}
