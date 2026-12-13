@@ -1,0 +1,117 @@
+// What the Live gallery draws, as a flat list of items with stable ids (the Playwright baselines
+// are named after them):
+//   archetype items — every archetype the catalog draws with, in each gallery state, through the
+//                     real <ArchetypeBody/> (which picks the module's visual form when one fits);
+//   form items      — every visual form in LIVE_FORMS, drawn by <VisualCard/> with the first
+//                     fixture whose shape it fits, so a form the chooser rarely picks still has a
+//                     baseline. A form no fixture fits is listed in `uncoveredForms` (the page
+//                     says so) instead of being silently skipped.
+//
+// Gallery states map onto the envelope the Backend sends:
+//   ready → ready · loading → pending · empty → missing · error → unavailable
+//   stale → ready, with an `asOf` weeks old (Live has no stale envelope of its own yet).
+
+import {
+  LIVE_ARCHETYPES_LIST,
+  type LiveArchetype,
+  type LiveModule,
+  liveMissing,
+  livePending,
+  liveUnavailable,
+} from '@continuum/contracts';
+import { candidatesFor, LIVE_FORMS, shapeOfModule } from '../forms';
+import {
+  GALLERY_NOW,
+  GALLERY_STALE_AS_OF,
+  type GalleryFixture,
+  type GalleryLocale,
+  galleryFixtures,
+  galleryModule,
+} from './fixtures';
+
+export const GALLERY_STATES = ['ready', 'loading', 'empty', 'error', 'stale'] as const;
+export type GalleryState = (typeof GALLERY_STATES)[number];
+
+export type GalleryItem = {
+  /** `<locale>.archetype.<fixture>.<state>` or `<locale>.form.<form id>`. */
+  id: string;
+  locale: GalleryLocale;
+  kind: 'archetype' | 'form';
+  archetype: LiveArchetype;
+  state: GalleryState;
+  /** Set on a form item: the form drawn. */
+  formId?: string;
+  module: LiveModule;
+};
+
+const SOURCE = { surface: 'http', endpoint: '/gallery' } as const;
+
+function envelopeFor(state: GalleryState, data: unknown): LiveModule['envelope'] {
+  switch (state) {
+    case 'ready':
+      return { status: 'ready', data, asOf: GALLERY_NOW, source: SOURCE };
+    case 'stale':
+      return { status: 'ready', data, asOf: GALLERY_STALE_AS_OF, source: SOURCE };
+    case 'loading':
+      // An empty reason: the state view says the reason code's own words in the reader's language.
+      return livePending(SOURCE, '');
+    case 'empty':
+      return liveMissing(SOURCE, 'no_data', '');
+    case 'error':
+      return liveUnavailable(SOURCE, 'platform_error', '');
+  }
+}
+
+/** The primary fixture of each archetype (its key is the archetype itself). */
+function primaryFixtures(fixtures: readonly GalleryFixture[]): GalleryFixture[] {
+  return LIVE_ARCHETYPES_LIST.map((archetype) => {
+    const fixture = fixtures.find((candidate) => candidate.key === archetype);
+    if (!fixture) throw new Error(`live gallery: no fixture for archetype ${archetype}`);
+    return fixture;
+  });
+}
+
+export function galleryItems(locale: GalleryLocale): {
+  items: GalleryItem[];
+  uncoveredForms: string[];
+} {
+  const fixtures = galleryFixtures(locale);
+  const items: GalleryItem[] = [];
+  for (const fixture of primaryFixtures(fixtures)) {
+    for (const state of GALLERY_STATES) {
+      items.push({
+        id: `${locale}.archetype.${fixture.key}.${state}`,
+        locale,
+        kind: 'archetype',
+        archetype: fixture.archetype,
+        state,
+        module: galleryModule(fixture, envelopeFor(state, fixture.data), state),
+      });
+    }
+  }
+
+  const ready = fixtures.map((fixture) =>
+    galleryModule(fixture, envelopeFor('ready', fixture.data), 'ready'),
+  );
+  const uncoveredForms: string[] = [];
+  for (const form of LIVE_FORMS) {
+    const module = ready.find((candidate) => {
+      const shape = shapeOfModule(candidate);
+      return shape ? candidatesFor(shape).some((fit) => fit.id === form.id) : false;
+    });
+    if (!module) {
+      uncoveredForms.push(form.id);
+      continue;
+    }
+    items.push({
+      id: `${locale}.form.${form.id}`,
+      locale,
+      kind: 'form',
+      archetype: module.archetype,
+      state: 'ready',
+      formId: form.id,
+      module,
+    });
+  }
+  return { items, uncoveredForms };
+}
