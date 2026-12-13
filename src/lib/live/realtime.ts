@@ -9,6 +9,12 @@
 // truncated (`_truncated`, over the realtime payload cap) or does not parse is never guessed at:
 // the canvas is refetched instead. A rejoin after a drop refetches once, since broadcasts sent while
 // the socket was away are not replayed, and never lets that refetch erase a row that came during it.
+//
+// Module rows never refetch a canvas: an insert, update or removal is written straight into each
+// canvas query's data (setQueryData), so one module changes and the others keep their identity.
+// Only a row that cannot be read (truncated, drifted) refetches, and then only the canvas it sits
+// on. Any canvas read in flight when a row lands (a catch-up, a focus refetch, the first read)
+// may answer with a snapshot older than the row, so the row is applied again once it settles.
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import {
@@ -30,11 +36,23 @@ import { isCanvasQueryKey, liveQueryKeys, missingModuleIds, removeModule } from 
 
 export type LiveRowOutcome = 'folded' | 'refetch' | 'ignored';
 
-const refetchCanvases = (queryClient: QueryClient, brandId: string) =>
+/** Refetches the brand's canvas queries: all of them, or only those showing `canvasId`. */
+const refetchCanvases = (queryClient: QueryClient, brandId: string, canvasId?: string) =>
   queryClient.invalidateQueries({
     queryKey: liveQueryKeys.all(brandId),
-    predicate: (query) => isCanvasQueryKey(query.queryKey) || query.queryKey[2] === 'canvases',
+    predicate: (query) => {
+      if (canvasId === undefined) {
+        return isCanvasQueryKey(query.queryKey) || query.queryKey[2] === 'canvases';
+      }
+      if (!isCanvasQueryKey(query.queryKey)) return false;
+      const held = query.state.data as LiveNowResponse | undefined;
+      // A canvas query not read yet cannot be told apart: it refetches too.
+      return !held || held.canvas.id === canvasId;
+    },
   });
+
+const canvasIdOf = (row: Record<string, unknown>): string | undefined =>
+  typeof row.canvas_id === 'string' ? row.canvas_id : undefined;
 
 function dropModule(queryClient: QueryClient, brandId: string, moduleId: string): void {
   for (const [key, data] of queryClient.getQueriesData<LiveNowResponse>({
@@ -63,12 +81,12 @@ export function applyLiveRow(
       return 'folded';
     }
     if (row[LIVE_REALTIME_TRUNCATED_KEY]) {
-      void refetchCanvases(queryClient, brandId);
+      void refetchCanvases(queryClient, brandId, canvasIdOf(row));
       return 'refetch';
     }
     const parsed = liveModuleFromRow(row);
     if (!parsed.ok) {
-      void refetchCanvases(queryClient, brandId);
+      void refetchCanvases(queryClient, brandId, canvasIdOf(row));
       return 'refetch';
     }
     foldModulesIntoCache(queryClient, brandId, [parsed.value]);
@@ -123,37 +141,61 @@ export function applyLiveRow(
 
 const DROPPED_STATUSES = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED']);
 
+/** Rows a canvas read in flight can overwrite: the ones folded into the canvas queries. */
+const isCanvasRow = (row: Record<string, unknown>): boolean =>
+  row[LIVE_REALTIME_TABLE_KEY] === LIVE_REALTIME_TABLES.modules ||
+  row[LIVE_REALTIME_TABLE_KEY] === LIVE_REALTIME_TABLES.canvases;
+
+type HeldRow = { row: Record<string, unknown>; meta: PostgresChangeMeta };
+
 /**
  * One brand's tail, without React: what a row, a status and a join do to the cache.
  *
  * A rejoin after a drop refetches the canvases ONCE (several statuses and joins can arrive for
- * one drop; a refetch already running absorbs the next). Rows that land while that refetch is in
- * flight are applied at once AND again after it settles: the refetch's read may predate them, and
- * without the second pass its older snapshot would overwrite a module Jaina just placed.
+ * one drop; a refetch already running absorbs the next). A module or canvas row that lands while
+ * any canvas read is in flight (that catch-up, a focus refetch, the page's first read) is applied
+ * at once AND again after the reads settle: the read may predate the row, and without the second
+ * pass its older snapshot would overwrite a module Jaina just placed. The second pass is safe to
+ * repeat: a fold never steps a module back (seq wins).
  */
 export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string) {
   let joinedOnce = false;
   let dropped = false;
   let refetching: Promise<void> | null = null;
-  let heldDuringRefetch: { row: Record<string, unknown>; meta: PostgresChangeMeta }[] = [];
+  let held: HeldRow[] = [];
+
+  const canvasReadInFlight = (): boolean =>
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey: liveQueryKeys.all(brandId) })
+      .some((query) => isCanvasQueryKey(query.queryKey) && query.state.fetchStatus === 'fetching');
+
+  /** Applies the held rows again once no canvas read can overwrite them any more. */
+  const settle = (): void => {
+    if (held.length === 0 || canvasReadInFlight()) return;
+    const rows = held;
+    held = [];
+    for (const { row, meta } of rows) applyLiveRow(queryClient, brandId, row, meta);
+  };
+
+  const stopWatchingReads = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === 'updated' && isCanvasQueryKey(event.query.queryKey)) settle();
+  });
 
   const catchUp = (): Promise<void> => {
     if (refetching) return refetching;
-    heldDuringRefetch = [];
     refetching = refetchCanvases(queryClient, brandId)
       .catch(() => undefined)
       .then(() => {
-        const held = heldDuringRefetch;
-        heldDuringRefetch = [];
         refetching = null;
-        for (const { row, meta } of held) applyLiveRow(queryClient, brandId, row, meta);
+        settle();
       });
     return refetching;
   };
 
   return {
     onRow(row: Record<string, unknown>, meta: PostgresChangeMeta): void {
-      if (refetching) heldDuringRefetch.push({ row, meta });
+      if (isCanvasRow(row) && canvasReadInFlight()) held.push({ row, meta });
       applyLiveRow(queryClient, brandId, row, meta);
     },
     onStatus(status: string): void {
@@ -169,6 +211,11 @@ export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string
       dropped = false;
       return catchUp();
     },
+    /** Stops watching the canvas reads; the subscription itself is the caller's. */
+    dispose(): void {
+      stopWatchingReads();
+      held = [];
+    },
   };
 }
 
@@ -178,11 +225,15 @@ export function useLiveRealtime(brandId: string, enabled = true): void {
   useEffect(() => {
     if (!enabled || !brandId) return;
     const tail = createLiveRealtimeTail(queryClient, brandId);
-    return subscribeToRowBroadcasts({
+    const unsubscribe = subscribeToRowBroadcasts({
       topic: liveTopicOf(brandId),
       bindings: [{ event: '*', onRow: tail.onRow }],
       onStatus: tail.onStatus,
       onSubscribed: tail.onSubscribed,
     });
+    return () => {
+      unsubscribe();
+      tail.dispose();
+    };
   }, [brandId, enabled, queryClient]);
 }

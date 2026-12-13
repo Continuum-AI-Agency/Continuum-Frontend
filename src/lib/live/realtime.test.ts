@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   LIVE_REALTIME_TABLE_KEY,
   LIVE_REALTIME_TABLES,
+  LIVE_REALTIME_TRUNCATED_KEY,
   type LiveCanvas,
   type LiveModule,
   type LiveNowResponse,
@@ -155,6 +156,93 @@ describe('Live realtime reconnect', () => {
     await caughtUp;
 
     expect(page.held()?.modules.find((held) => held.id === B)?.seq).toBe(5);
+    page.unsubscribe();
+  });
+});
+
+describe('Live realtime module rows', () => {
+  test('an update and a removal are written into the canvas cache without a refetch', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    page.reads.shift()?.(snapshot(module(A, 1), module(B, 1)));
+    await tick();
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND);
+
+    const updated = { ...module(A, 2), title: 'Updated' };
+    tail.onRow(broadcastRow(updated), { eventType: 'UPDATE', old: {} });
+    tail.onRow(
+      { id: B, brand_id: BRAND, [LIVE_REALTIME_TABLE_KEY]: LIVE_REALTIME_TABLES.modules },
+      { eventType: 'DELETE', old: {} },
+    );
+    await tick();
+
+    expect(page.reads).toHaveLength(0);
+    expect(page.held()?.modules.map((held) => held.title)).toEqual(['Updated']);
+    expect(page.held()?.canvas.moduleIds).toEqual([A]);
+    tail.dispose();
+    page.unsubscribe();
+  });
+
+  test('a row landing during the page’s own refetch (focus, stale) survives that refetch', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    page.reads.shift()?.(snapshot(module(A, 1)));
+    await tick();
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND);
+
+    void page.queryClient.refetchQueries({ queryKey: liveQueryKeys.now(BRAND) });
+    await tick();
+    expect(page.reads).toHaveLength(1);
+    tail.onRow(broadcastRow(module(B, 2)), { eventType: 'INSERT', old: {} });
+
+    page.reads.shift()?.(snapshot(module(A, 1)));
+    await tick();
+    await tick();
+
+    expect(page.held()?.modules.map((held) => held.id)).toEqual([A, B]);
+    tail.dispose();
+    page.unsubscribe();
+  });
+
+  test('a truncated row refetches only the canvas it sits on', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    page.reads.shift()?.(snapshot(module(A, 1)));
+    await tick();
+    const otherReads: (() => void)[] = [];
+    const OTHER = '00000000-0000-4000-8000-3000000000bb';
+    const other = new QueryObserver(page.queryClient, {
+      queryKey: liveQueryKeys.canvas(BRAND, OTHER),
+      queryFn: () =>
+        new Promise<LiveNowResponse>((resolve) =>
+          otherReads.push(() =>
+            resolve({ canvas: { ...canvas([]), id: OTHER, kind: 'saved' }, modules: [] }),
+          ),
+        ),
+      staleTime: Number.POSITIVE_INFINITY,
+    });
+    const stopOther = other.subscribe(() => undefined);
+    await tick();
+    otherReads.shift()?.();
+    await tick();
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND);
+
+    tail.onRow(
+      {
+        id: A,
+        brand_id: BRAND,
+        canvas_id: CANVAS,
+        [LIVE_REALTIME_TABLE_KEY]: LIVE_REALTIME_TABLES.modules,
+        [LIVE_REALTIME_TRUNCATED_KEY]: true,
+      },
+      { eventType: 'UPDATE', old: {} },
+    );
+    await tick();
+
+    expect(page.reads).toHaveLength(1);
+    expect(otherReads).toHaveLength(0);
+    tail.dispose();
+    stopOther();
     page.unsubscribe();
   });
 });
