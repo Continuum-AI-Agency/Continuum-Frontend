@@ -130,7 +130,7 @@ function StageColumn({
       aria-label={column.label}
       className={cn(
         'flex min-w-0 flex-col gap-2 rounded-lg bg-muted/40 p-2',
-        column.tone === 'warning' && 'ring-1 ring-amber-500/30',
+        column.tone === 'warning' && 'ring-1 ring-warning/30',
       )}
       data-stage={column.key}
     >

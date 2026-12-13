@@ -18,7 +18,7 @@ export const TONE_BORDER: Record<LiveTone, string> = {
   bad: 'border-destructive',
   warning: 'border-warning',
   neutral: 'border-border',
-  info: 'border-sky-500',
+  info: 'border-primary',
 };
 
 export type CreativeTileProps = {

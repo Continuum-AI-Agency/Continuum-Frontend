@@ -270,7 +270,7 @@ export function ExecutableFormBody(props: BodyProps) {
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 px-2.5 py-1.5 text-red-700 text-xs dark:text-red-300"
+          className="rounded-md border border-destructive/30 px-2.5 py-1.5 text-destructive-ink text-xs"
         >
           {errorMessage(error, copy)}
         </p>
@@ -348,10 +348,7 @@ function Warnings({ items }: { items: string[] }) {
   return (
     <ul className="flex flex-col gap-1" data-testid="executable-warnings">
       {unique.map((warning) => (
-        <li
-          key={warning}
-          className="flex items-start gap-1.5 text-amber-800 text-xs dark:text-amber-300"
-        >
+        <li key={warning} className="flex items-start gap-1.5 text-warning text-xs">
           <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
           <span>{warning}</span>
         </li>
@@ -443,7 +440,7 @@ function PreviewPanel({
         </tbody>
       </table>
       {preview.requiresAdmin ? (
-        <p className="flex items-start gap-1.5 text-red-700 text-xs dark:text-red-300">
+        <p className="flex items-start gap-1.5 text-destructive-ink text-xs">
           <ShieldAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
           {copy.adminNeeded}
         </p>
@@ -479,7 +476,7 @@ function Receipt({
       data-testid="executable-receipt"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-1.5 font-medium text-emerald-700 text-xs dark:text-emerald-300">
+        <h4 className="flex items-center gap-1.5 font-medium text-success-ink text-xs">
           <Check className="size-3.5" aria-hidden />
           {copy.receiptTitle}
         </h4>
@@ -560,7 +557,7 @@ function FieldControl({
         invalid={problem !== null}
       />
       {problem && !(problem === copy.required && value === null) ? (
-        <span className="text-[11px] text-red-700 dark:text-red-300">{problem}</span>
+        <span className="text-[11px] text-destructive-ink">{problem}</span>
       ) : field.help ? (
         <span className="text-[11px] text-muted-foreground leading-snug">{field.help}</span>
       ) : null}

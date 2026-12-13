@@ -18,9 +18,9 @@ import { useSuggestCopy, useSuggestLocale } from './copy';
 export const INTEGRATIONS_HREF = '/settings?section=integrations';
 
 const DOT: Record<LiveConnectionColor, string> = {
-  green: 'bg-emerald-500',
-  yellow: 'bg-amber-500',
-  red: 'bg-red-500',
+  green: 'bg-success',
+  yellow: 'bg-warning',
+  red: 'bg-destructive',
 };
 
 export function LightDot({ color, className }: { color: LiveConnectionColor; className?: string }) {

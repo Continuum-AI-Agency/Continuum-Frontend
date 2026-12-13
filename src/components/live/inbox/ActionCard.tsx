@@ -195,7 +195,7 @@ export function ActionCard({
           </div>
         ) : null}
         {!decidable && action.requiresAdmin && access.canApprove ? (
-          <span className="text-amber-700 dark:text-amber-400">{copy.needsAdminHint}</span>
+          <span className="text-warning">{copy.needsAdminHint}</span>
         ) : null}
       </div>
 

@@ -33,11 +33,11 @@ const KIND_ICON: Record<LiveSummaryLineKind, ComponentType<{ className?: string 
 };
 
 const KIND_TONE: Record<LiveSummaryLineKind, string> = {
-  connection: 'text-amber-700 dark:text-amber-300',
-  alert: 'text-red-700 dark:text-red-300',
+  connection: 'text-warning',
+  alert: 'text-destructive-ink',
   pending: 'text-primary',
-  executed: 'text-emerald-700 dark:text-emerald-300',
-  moved: 'text-sky-700 dark:text-sky-300',
+  executed: 'text-success-ink',
+  moved: 'text-primary',
   no_change: 'text-muted-foreground',
 };
 

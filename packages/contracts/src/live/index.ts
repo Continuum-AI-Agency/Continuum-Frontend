@@ -37,6 +37,7 @@ export * from './sessions';
 export * from './share';
 export * from './suggest';
 export * from './suggestions';
+export * from './tokens';
 export * from './trends';
 export * from './view/index';
 export * from './visibility';

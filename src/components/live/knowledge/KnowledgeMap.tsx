@@ -161,11 +161,7 @@ function KnowledgeItemRow({ brandId, item }: { brandId: string; item: LiveKnowle
         <ExpiringFactPrompt brandId={brandId} item={item} onChange={startEdit} />
       ) : null}
       {saved ? (
-        <p
-          className="text-xs text-emerald-700 dark:text-emerald-300"
-          role="status"
-          data-testid="knowledge-saved"
-        >
+        <p className="text-xs text-success-ink" role="status" data-testid="knowledge-saved">
           {saved}
         </p>
       ) : null}
@@ -281,12 +277,14 @@ export function KnowledgeMap({
         <h2 className="text-base font-semibold text-foreground">{copy.title}</h2>
         <p className="text-xs text-muted-foreground">{copy.description}</p>
         {unread.length > 0 ? (
-          <p className="text-xs text-amber-800 dark:text-amber-300">
-            {copy.unread(unread.join(', '))}
-          </p>
+          <p className="text-xs text-warning">{copy.unread(unread.join(', '))}</p>
         ) : null}
         {reading.length > 0 ? (
-          <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="knowledge-reading">
+          <p
+            className="text-xs text-muted-foreground"
+            aria-live="polite"
+            data-testid="knowledge-reading"
+          >
             {copy.reading(reading.join(', '))}
           </p>
         ) : null}

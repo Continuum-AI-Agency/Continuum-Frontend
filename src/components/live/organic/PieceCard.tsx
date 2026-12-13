@@ -149,7 +149,7 @@ export function PieceCard({
           <p
             className={cn(
               'line-clamp-3 text-muted-foreground text-xs leading-snug',
-              readiness === 'blocked' && 'text-amber-800 dark:text-amber-300',
+              readiness === 'blocked' && 'text-warning',
             )}
           >
             {card.body}

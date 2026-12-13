@@ -222,7 +222,7 @@ function TrendRow({
               <span
                 className={cn(
                   'inline-flex items-center gap-1 font-semibold text-sm tabular-nums',
-                  growing && 'text-emerald-600 dark:text-emerald-400',
+                  growing && 'text-success-ink',
                 )}
               >
                 {growing ? <ArrowUpRight className="size-3.5" /> : null}

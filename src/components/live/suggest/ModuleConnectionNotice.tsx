@@ -39,7 +39,7 @@ export function ModuleConnectionNotice({
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/5 py-0.5 pr-0.5 pl-2 text-xs',
+        'flex min-w-0 items-center gap-1.5 rounded-md border border-warning/30 bg-warning/5 py-0.5 pr-0.5 pl-2 text-xs',
         className,
       )}
       role="status"
@@ -48,7 +48,7 @@ export function ModuleConnectionNotice({
       data-status={affected.status}
       title={expired ? copy.noticeExpired(platform) : copy.noticeDisconnected(platform)}
     >
-      <Plug className="size-3.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <Plug className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-foreground/90">
         {expired ? copy.noticeExpiredShort(platform) : copy.noticeDisconnectedShort(platform)}
       </span>

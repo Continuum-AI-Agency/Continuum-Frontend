@@ -86,7 +86,7 @@ export function BandBar({
       role="img"
     >
       <div
-        className="absolute inset-y-0 rounded-full bg-sky-500/40"
+        className="absolute inset-y-0 rounded-full bg-primary/30"
         data-testid="network-band-range"
         style={{ left, width }}
       />

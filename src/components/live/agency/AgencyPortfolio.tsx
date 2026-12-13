@@ -17,10 +17,10 @@ import { usePortfolio } from './api';
 import { type AgencyCopy, useAgencyCopy, useAgencyLocale } from './copy';
 
 const LIGHT: Record<LiveTone, string> = {
-  bad: 'bg-red-500',
-  warning: 'bg-amber-400',
-  info: 'bg-sky-500',
-  good: 'bg-emerald-500',
+  bad: 'bg-destructive',
+  warning: 'bg-warning',
+  info: 'bg-primary',
+  good: 'bg-success',
   neutral: 'bg-muted-foreground/40',
 };
 
