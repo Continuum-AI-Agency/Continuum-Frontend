@@ -154,6 +154,22 @@ export function DrawIn({ children }: { children: ReactNode }) {
   );
 }
 
+/** What follows a drawn line (a projection): fades in once the line has drawn, on load only. */
+export function FadeInAfterDraw({ children }: { children: ReactNode }) {
+  const enter = useEntrance();
+  if (!enter) return <g>{children}</g>;
+  return (
+    <motion.g
+      animate={{ opacity: 1 }}
+      data-form-motion="fade-after-draw"
+      initial={{ opacity: 0 }}
+      transition={{ duration: duration.change, ease: easing.out, delay: duration.draw }}
+    >
+      {children}
+    </motion.g>
+  );
+}
+
 /** A bar that grows from its base on load: `from` is the edge it grows out of. */
 export function Grow({
   from,

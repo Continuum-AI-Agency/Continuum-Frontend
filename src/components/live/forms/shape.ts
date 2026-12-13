@@ -16,6 +16,7 @@ import {
   type LiveBubbleAxis,
   type LiveEventMark,
   type LiveFigure,
+  type LiveProjection,
   type LiveSankeyFlow,
   type LiveSankeyNode,
   type LiveTone,
@@ -66,6 +67,8 @@ export type SeriesShape = {
   events: LiveEventMark[];
   /** Out-of-normal points the read marked (stage 6); empty when the read was not annotated. */
   anomalies: LiveAnomaly[];
+  /** The week ahead of a single daily series (stage 6.7), or why there is none. */
+  projection?: LiveProjection;
 };
 export type ItemsShape = {
   kind: 'items';
@@ -246,6 +249,7 @@ export function shapeOf(archetype: LiveArchetype, data: unknown): VisualShape | 
         ...(parsed.data.reference ? { reference: parsed.data.reference } : {}),
         events: parsed.data.eventMarks?.events ?? [],
         anomalies: parsed.data.anomalies ?? [],
+        ...(parsed.data.projection ? { projection: parsed.data.projection } : {}),
       };
     }
     case 'ranked_list': {

@@ -1,12 +1,23 @@
 // In time: how something moved, point by point or across the month. Every form here draws a
 // series shape; single-series forms draw the first series. Dates arrive as ISO days
 // ('YYYY-MM-DD') and are read at noon UTC so a timezone never moves a point to another day.
+// The single-series trends (area-peak, band) carry the series' projection after its last day,
+// drawn by the same layer as the data view's TrendPlot (../projection.tsx).
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { AnomalyMarks, DayReader } from '../DayReader';
 import { joinedRuns, LineLayer } from '../lines';
 import { DrawIn, Grow, Sweep } from '../motion';
 import { prefer, seriesPrefers } from '../prefers';
+import {
+  ProjectionLayer,
+  type ProjectionPlan,
+  ProjectionWhy,
+  planProjection,
+  projectionExtent,
+  projectionLabel,
+  projectionStart,
+} from '../projection';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
 import {
   arcPath,
@@ -139,6 +150,72 @@ function perUnit(shape: SeriesShape, locale: ArchetypeLocale): string {
   }
 }
 
+/** The projection a single-series trend form draws after its first series' days: none when it
+ *  names another series or was skipped (a skipped one only says why, with ProjectionWhy). */
+function formProjection(shape: SeriesShape): {
+  plan: ProjectionPlan;
+  actualCount: number;
+  start: { index: number; value: number } | null;
+} {
+  const series = shape.series[0];
+  const actual = series?.points ?? [];
+  const named = shape.projection?.series;
+  const projection = named === undefined || named === series?.key ? shape.projection : null;
+  return {
+    plan: planProjection(
+      projection,
+      actual.map((point) => point.t),
+    ),
+    actualCount: actual.length,
+    start: projectionStart(
+      actual.map((point) => point.value),
+      actual.length,
+    ),
+  };
+}
+
+/** The projection drawn over a single-series trend form, with its words unless the form is small. */
+function FormProjection({
+  shape,
+  locale,
+  size,
+  projected,
+  x,
+  y,
+  top,
+  bottom,
+}: Pick<FormChartProps<'series'>, 'shape' | 'locale' | 'size'> & {
+  projected: ReturnType<typeof formProjection>;
+  x: (index: number) => number;
+  y: (value: number) => number;
+  top: number;
+  bottom: number;
+}) {
+  const { plan, actualCount, start } = projected;
+  return (
+    <>
+      <ProjectionWhy locale={locale} projection={shape.projection} />
+      {plan.ahead ? (
+        <ProjectionLayer
+          actualCount={actualCount}
+          bottom={bottom}
+          color={INK.accent}
+          future={plan.future}
+          label={
+            size === 'S'
+              ? null
+              : projectionLabel(plan.ahead, shape.metric.unit, shape.metric.currency, locale)
+          }
+          start={start}
+          top={top}
+          x={x}
+          y={y}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function linePath(points: readonly { x: number; y: number }[]): string {
   return points.map((point) => `${n1(point.x)},${n1(point.y)}`).join(' ');
 }
@@ -245,15 +322,18 @@ const multiLine = defineForm({
 
 // --- area-peak -------------------------------------------------------------------------------
 
-function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
+function AreaPeakChart({ shape, locale, size }: FormChartProps<'series'>) {
   const box = useChartBox();
   const W = box.w;
   const height = fitHeight(box, 120, 100, 280);
   const series = shape.series[0];
   const points = firstPoints(shape);
-  const total = Math.max((series?.points.length ?? 2) - 1, 1);
-  const max = Math.max(...points.map((point) => point.value));
-  const min = Math.min(0, ...points.map((point) => point.value));
+  const projected = formProjection(shape);
+  const { plotted } = projected.plan;
+  const total = Math.max(plotted.length - 1, 1);
+  const values = [...points.map((point) => point.value), ...projectionExtent(projected.plan)];
+  const max = Math.max(...values);
+  const min = Math.min(0, ...values);
   const span = max - min || 1;
   const base = height - 18;
   const x = (index: number) => (index / total) * W;
@@ -285,6 +365,16 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
           width={W}
         />
       ) : null}
+      <FormProjection
+        bottom={base}
+        locale={locale}
+        projected={projected}
+        shape={shape}
+        size={size}
+        top={8}
+        x={x}
+        y={y}
+      />
       <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
       <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
       <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
@@ -295,9 +385,9 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
           {pointLabel(series.points[0].t, shape.granularity, locale)}
         </Label>
       ) : null}
-      {series?.points[total] ? (
+      {plotted.length > 1 ? (
         <Label anchor="end" x={W} y={height - 4}>
-          {pointLabel(series.points[total].t, shape.granularity, locale)}
+          {pointLabel(plotted[total] as string, shape.granularity, locale)}
         </Label>
       ) : null}
       <DayReader
@@ -464,14 +554,15 @@ function bandOf(shape: SeriesShape) {
   return { points, mean, sd, lo, hi, outside };
 }
 
-function BandChart({ shape, locale }: FormChartProps<'series'>) {
+function BandChart({ shape, locale, size }: FormChartProps<'series'>) {
   const box = useChartBox();
   const W = box.w;
   const height = fitHeight(box, 130, 110, 280);
   const base = height - 16;
   const { points, lo, hi } = bandOf(shape);
-  const length = Math.max((shape.series[0]?.points.length ?? 2) - 1, 1);
-  const values = points.map((point) => point.value);
+  const projected = formProjection(shape);
+  const length = Math.max(projected.plan.plotted.length - 1, 1);
+  const values = [...points.map((point) => point.value), ...projectionExtent(projected.plan)];
   const max = Math.max(...values, hi);
   const min = Math.min(...values, lo, 0);
   const span = max - min || 1;
@@ -483,13 +574,15 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
     const high = value > hi;
     return high === shape.metric.lowIsGood ? INK.bad : INK.good;
   };
+  // The normal range describes the measured days: it stops where the projection starts.
+  const normalEnd = projected.plan.future.length ? x(projected.actualCount - 0.5) : W;
   return (
     <Chart interactive width={W} height={height} label={shape.metric.label}>
       <rect
         fill={INK.accent}
         fillOpacity={0.1}
         height={n1(Math.max(y(lo) - y(hi), 1))}
-        width={W}
+        width={n1(normalEnd)}
         x={0}
         y={n1(y(hi))}
       />
@@ -505,6 +598,16 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
         ]}
         width={W}
       />
+      <FormProjection
+        bottom={base}
+        locale={locale}
+        projected={projected}
+        shape={shape}
+        size={size}
+        top={10}
+        x={x}
+        y={y}
+      />
       <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
       {points
         .filter((point) => point.value > hi || point.value < lo)
@@ -518,7 +621,7 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
             r={4}
           />
         ))}
-      <Label anchor="end" x={W - 4} y={y(hi) + 13}>
+      <Label anchor="end" x={normalEnd - 4} y={y(hi) + 13}>
         {say(locale, 'lo normal', 'normal range')}
       </Label>
       {worst ? (

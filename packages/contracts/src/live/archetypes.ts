@@ -18,6 +18,7 @@
 // sends) live in ops.ts and stay flat; nothing here is handed to Gemini as a tool schema.
 
 import { z } from 'zod';
+import { liveProjectionSchema } from './projection';
 
 export const liveArchetypeSchema = z.enum([
   'metric_hero',
@@ -243,6 +244,8 @@ export const timeseriesDataSchema = z.object({
   eventMarks: liveEventMarksSchema.optional(),
   /** Stage 6: out-of-normal points the chart marks. Optional; absent on reads not annotated. */
   anomalies: z.array(liveAnomalySchema).max(50).optional(),
+  /** Stage 6.7: the week ahead on a single-series daily trend (projection.ts), or why there is none. */
+  projection: liveProjectionSchema.optional(),
 });
 export type TimeseriesData = z.infer<typeof timeseriesDataSchema>;
 

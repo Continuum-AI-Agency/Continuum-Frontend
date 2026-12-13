@@ -18,16 +18,24 @@ import type {
   LiveAnomaly,
   LiveEventMark,
   LiveProjection,
-  LiveProjectionReady,
   LiveThresholdMark,
   LiveUnit,
 } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../archetypes/copy';
-import { formatAxisValue, formatInUnit, formatTick } from '../archetypes/format';
+import { formatAxisValue, formatTick } from '../archetypes/format';
 import { TONE_STROKE } from '../archetypes/primitives';
 import type { ArchetypeSize } from '../archetypes/types';
 import { AnomalyMarks, DayReader } from './DayReader';
 import { type DrawnLine, LineLayer, runsOf } from './lines';
+import {
+  ProjectionLayer,
+  ProjectionWhy,
+  planProjection,
+  projectedNote,
+  projectionExtent,
+  projectionLabel,
+  projectionStart,
+} from './projection';
 import { metricOf, type SeriesShape, type VisualPoint } from './shape';
 import { Chart, fitHeight, INK, Label, n1, partColor, textWidth, useChartBox } from './svg';
 
@@ -121,37 +129,6 @@ function bandRuns(band: TrendBand): number[][] {
 
 const DEFAULT_EVENT_STROKE = () => 'var(--foreground)';
 
-/** "Proyección ±12%": the projection's name and its margin at the horizon. */
-export function projectionLabel(
-  projection: LiveProjectionReady,
-  unit: LiveUnit,
-  currency: string | undefined,
-  locale: ArchetypeLocale,
-): string {
-  const name = locale === 'es' ? 'Proyección' : 'Projection';
-  const { percent, absolute } = projection.margin;
-  const margin =
-    percent !== null
-      ? `${Math.round(percent * 100)}%`
-      : formatInUnit(absolute, unit, currency, locale);
-  return `${name} ±${margin}`;
-}
-
-/** The readout line of a projected day: its value and its band. */
-function projectedNote(
-  point: LiveProjectionReady['points'][number],
-  projection: LiveProjectionReady,
-  unit: LiveUnit,
-  currency: string | undefined,
-  locale: ArchetypeLocale,
-): string {
-  const say = (value: number) => formatInUnit(value, unit, currency, locale);
-  const level = Math.round(projection.level * 100);
-  return locale === 'es'
-    ? `Proyección ${say(point.value)} (${level}%: ${say(point.low)}–${say(point.high)})`
-    : `Projection ${say(point.value)} (${level}%: ${say(point.low)}–${say(point.high)})`;
-}
-
 export function TrendPlot({
   label,
   unit,
@@ -173,11 +150,10 @@ export function TrendPlot({
   decorative = false,
   projection,
 }: TrendPlotProps) {
-  const ahead = projection?.status === 'ready' ? projection : null;
+  const plan = planProjection(projection, instants);
+  const { ahead, future, plotted } = plan;
   const actualCount = instants.length;
   const known = new Set(instants);
-  const future = ahead ? ahead.points.filter((point) => !known.has(point.t)) : [];
-  const plotted = future.length ? [...instants, ...future.map((point) => point.t)] : instants;
   const projectedAt = new Map(ahead?.points.map((point) => [point.t, point]) ?? []);
   const box = useChartBox();
   const W = box.w;
@@ -186,7 +162,7 @@ export function TrendPlot({
   const measured = [
     ...lines.flatMap((line) => line.values),
     ...(band ? [...band.low, ...band.high] : []),
-    ...future.flatMap((point) => [point.low, point.high]),
+    ...projectionExtent(plan),
   ].filter((value): value is number => value != null && Number.isFinite(value));
   const scale = domain
     ? { ...domain, ticks: niceDomain([domain.min, domain.max]).ticks }
@@ -226,6 +202,14 @@ export function TrendPlot({
     events: [],
     anomalies: [...anomalies],
   };
+  // The line the projection continues: the one it names, or the first.
+  const projectedIndex = Math.max(
+    0,
+    lines.findIndex((line) => line.key === ahead?.series),
+  );
+  const projectedLine: Pick<TrendLine, 'values' | 'color'> = lines[projectedIndex] ?? {
+    values: [],
+  };
   const firstT = plotted[0];
   const lastT = plotted[count - 1];
   const midT = count > 4 ? plotted[Math.floor((count - 1) / 2)] : undefined;
@@ -242,9 +226,7 @@ export function TrendPlot({
         data-projection-skipped={projection?.status === 'skipped' ? projection.reason : undefined}
         data-testid="live-trend-plot"
       >
-        {projection?.status === 'skipped' ? (
-          <desc>{locale === 'es' ? projection.detail.es : projection.detail.en}</desc>
-        ) : null}
+        <ProjectionWhy locale={locale} projection={projection} />
         {axes ? (
           <g data-trend-axis="y">
             {scale.ticks.map((tick, index) => (
@@ -336,27 +318,14 @@ export function TrendPlot({
           );
         })}
         <LineLayer height={height} lines={drawn} width={W} />
-        {ahead && future.length > 0 ? (
+        {ahead ? (
           <ProjectionLayer
             actualCount={actualCount}
             bottom={bottom}
-            color={
-              lines[
-                Math.max(
-                  0,
-                  lines.findIndex((line) => line.key === ahead.series),
-                )
-              ]?.color ??
-              partColor(
-                Math.max(
-                  0,
-                  lines.findIndex((line) => line.key === ahead.series),
-                ),
-              )
-            }
+            color={projectedLine.color ?? partColor(projectedIndex)}
             future={future}
             label={axes ? projectionLabel(ahead, unit, currency, locale) : null}
-            start={startOf(lines, ahead.series, actualCount)}
+            start={projectionStart(projectedLine.values, actualCount)}
             top={top}
             x={x}
             y={clampY}
@@ -388,12 +357,9 @@ export function TrendPlot({
           locale={locale}
           notes={(t) => {
             const said = (events?.get(t) ?? []).map((event) => `${event.label} · ${event.source}`);
-            const projected = ahead ? projectedAt.get(t) : undefined;
-            return projected && !known.has(t)
-              ? [
-                  ...said,
-                  projectedNote(projected, ahead as LiveProjectionReady, unit, currency, locale),
-                ]
+            const projected = projectedAt.get(t);
+            return ahead && projected && !known.has(t)
+              ? [...said, projectedNote(projected, ahead, unit, currency, locale)]
               : said;
           }}
           shape={shape}
@@ -403,97 +369,5 @@ export function TrendPlot({
         />
       </g>
     </Chart>
-  );
-}
-
-/** Where the projection leaves the actuals: the projected line's last measured point. */
-function startOf(
-  lines: readonly TrendLine[],
-  key: string | undefined,
-  actualCount: number,
-): { index: number; value: number } | null {
-  const line = lines.find((candidate) => candidate.key === key) ?? lines[0];
-  if (!line) return null;
-  for (let index = Math.min(actualCount, line.values.length) - 1; index >= 0; index -= 1) {
-    const value = line.values[index];
-    if (value != null && Number.isFinite(value)) return { index, value };
-  }
-  return null;
-}
-
-/** The projection: a faint divider after the last actual day, a soft band and a dashed line. */
-function ProjectionLayer({
-  actualCount,
-  future,
-  start,
-  color,
-  label,
-  x,
-  y,
-  top,
-  bottom,
-}: {
-  actualCount: number;
-  future: LiveProjectionReady['points'];
-  start: { index: number; value: number } | null;
-  color: string;
-  label: string | null;
-  x: (index: number) => number;
-  y: (value: number) => number;
-  top: number;
-  bottom: number;
-}) {
-  const at = (offset: number) => x(actualCount + offset);
-  const anchor = start ? [{ px: x(start.index), value: start.value }] : [];
-  const line = [...anchor, ...future.map((point, i) => ({ px: at(i), value: point.value }))];
-  const highs = [
-    ...anchor.map((point) => `${n1(point.px)},${n1(y(point.value))}`),
-    ...future.map((point, i) => `${n1(at(i))},${n1(y(point.high))}`),
-  ];
-  const lows = [
-    ...future.map((point, i) => `${n1(at(i))},${n1(y(point.low))}`).reverse(),
-    ...anchor.map((point) => `${n1(point.px)},${n1(y(point.value))}`),
-  ];
-  const last = future[future.length - 1];
-  const edge = x(actualCount - 1 + 0.5);
-  return (
-    <g data-trend-projection="" pointerEvents="none">
-      <line
-        stroke={INK.line}
-        strokeDasharray="1 3"
-        x1={n1(edge)}
-        x2={n1(edge)}
-        y1={n1(top)}
-        y2={n1(bottom)}
-      />
-      <polygon
-        data-projection-band=""
-        fill={color}
-        fillOpacity={0.12}
-        points={[...highs, ...lows].join(' ')}
-      />
-      <polyline
-        data-projection-line=""
-        fill="none"
-        points={line.map((point) => `${n1(point.px)},${n1(y(point.value))}`).join(' ')}
-        stroke={color}
-        strokeDasharray="5 4"
-        strokeLinecap="round"
-        strokeOpacity={0.85}
-        strokeWidth={1.75}
-      />
-      {label && last ? (
-        <Label
-          anchor="end"
-          halo
-          size={10}
-          x={at(future.length - 1)}
-          y={Math.max(top + 9, y(last.high) - 5)}
-        >
-          {label}
-        </Label>
-      ) : null}
-      {label ? <title>{label}</title> : null}
-    </g>
   );
 }

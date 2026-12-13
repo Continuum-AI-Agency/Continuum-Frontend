@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import type { LiveProjection } from '@continuum/contracts';
 import { cleanup, render } from '@testing-library/react';
 import { resetChartMotion } from './motion';
-import { projectionLabel, TrendPlot } from './trend';
+import { projectionLabel } from './projection';
+import { TrendPlot } from './trend';
 
 afterEach(() => {
   cleanup();

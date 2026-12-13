@@ -7,7 +7,8 @@
 // V2: the optional event_marks overlay draws dated events as thin vertical marks (the readout of
 // an instant names them) and thresholds as dashed lines, and lists both under the chart. Stage 6:
 // out-of-normal points (`anomalies`) wear a ring, their reason in the readout. The chart is the
-// forms' own TrendPlot (forms/trend.tsx): SVG, or canvas past 2,000 points.
+// forms' own TrendPlot (forms/trend.tsx): SVG, or canvas past 2,000 points. Stage 6.7: a single
+// daily series may carry the week ahead (`projection`), drawn after the last actual day.
 
 import type { LiveFigure, TimeseriesData } from '@continuum/contracts';
 import { useMemo, useRef } from 'react';
@@ -154,6 +155,7 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
                   color: seriesColor(index),
                 }))}
                 locale={locale}
+                projection={data.projection ?? null}
                 {...(data.reference?.value != null
                   ? { reference: { value: data.reference.value, label: data.reference.label } }
                   : {})}

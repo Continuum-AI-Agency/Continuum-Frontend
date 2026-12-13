@@ -2,7 +2,10 @@
 // actually draws. Synthetic series only: generic labels, made-up values.
 
 import { afterEach, describe, expect, it } from 'bun:test';
+import type { LiveProjection } from '@continuum/contracts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { hasReducedMotionListener, prefersReducedMotion } from 'motion-dom';
+import { ChartMotionKey, resetChartMotion } from '../motion';
 import type { SeriesShape, VisualMetric } from '../shape';
 import type { AnyFormSpec } from '../types';
 import { TIME_FORMS } from './time';
@@ -230,5 +233,116 @@ describe('time forms: anomalies and long series', () => {
     expect(form('week-heat').fits(series(60))).toBe(true);
     expect(form('week-heat').fits(series(800))).toBe(false);
     expect(form('weekday-rose').fits(series(800))).toBe(true);
+  });
+});
+
+describe('time forms: projection (stage 6.7)', () => {
+  // 21 days from 2026-01-05; the projection covers the 7 days after 2026-01-25.
+  const ready: LiveProjection = {
+    status: 'ready',
+    method: 'damped_trend',
+    horizon: 7,
+    level: 0.8,
+    basis: 21,
+    weekly: false,
+    points: days(7, '2026-01-26').map((point, i) => ({
+      t: point.t,
+      value: 130,
+      low: 110 - i,
+      high: 150 + i,
+    })),
+    margin: { absolute: 26, percent: 0.2 },
+  };
+  const skipped: LiveProjection = {
+    status: 'skipped',
+    reason: 'too_noisy',
+    detail: { es: 'La banda sería demasiado ancha.', en: 'The band would be too wide.' },
+  };
+  const projected = (projection: LiveProjection): SeriesShape => ({
+    ...series(21),
+    projection,
+  });
+  const xsOf = (element: Element | null | undefined) =>
+    (element?.getAttribute('points') ?? '').split(' ').map((p) => Number(p.split(',')[0]));
+
+  afterEach(resetChartMotion);
+
+  for (const id of ['area-peak', 'band']) {
+    it(`${id} draws the band, the dashed line and its margin after the last actual day`, () => {
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="es" shape={projected(ready)} size="L" />);
+      const layer = container.querySelector('[data-trend-projection]');
+      expect(layer?.querySelector('[data-projection-band]')).not.toBeNull();
+      const line = layer?.querySelector('[data-projection-line]');
+      expect(line?.getAttribute('stroke-dasharray')).toBe('5 4');
+      // Anchored on the last measured day, then the 7 projected days.
+      const xs = xsOf(line);
+      expect(xs).toHaveLength(8);
+      const actualXs = [...container.querySelectorAll('[data-form-series] polyline')].flatMap(
+        (polyline) => xsOf(polyline),
+      );
+      const lastActual = Math.max(...actualXs);
+      expect(xs[0]).toBe(lastActual);
+      for (const x of xs.slice(1)) expect(x).toBeGreaterThan(lastActual);
+      expect(layer?.textContent).toContain('Proyección ±20%');
+      expect(layer?.getAttribute('pointer-events')).toBe('none');
+    });
+
+    it(`${id}: a skipped projection draws nothing and says why`, () => {
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="en" shape={projected(skipped)} size="L" />);
+      expect(container.querySelector('[data-trend-projection]')).toBeNull();
+      const desc = container.querySelector('desc[data-projection-skipped]');
+      expect(desc?.getAttribute('data-projection-skipped')).toBe('too_noisy');
+      expect(desc?.textContent).toBe('The band would be too wide.');
+    });
+  }
+
+  it('keeps the band and drops the words at the small size', () => {
+    const Chart = form('area-peak').Chart;
+    const { container } = render(<Chart locale="es" shape={projected(ready)} size="S" />);
+    expect(container.querySelector('[data-projection-band]')).not.toBeNull();
+    expect(container.querySelector('[data-trend-projection]')?.textContent).toBe('');
+  });
+
+  it('draws nothing for a projection of another series', () => {
+    const Chart = form('area-peak').Chart;
+    const other = { ...ready, series: 'elsewhere' };
+    const { container } = render(<Chart locale="es" shape={projected(other)} size="L" />);
+    expect(container.querySelector('[data-trend-projection]')).toBeNull();
+  });
+
+  it('fades in after the line draws on load; a refresh and reduced motion show it at once', () => {
+    const Chart = form('area-peak').Chart;
+    const drawOnce = () =>
+      render(
+        <ChartMotionKey value="module-p:area-peak">
+          <Chart locale="es" shape={projected(ready)} size="L" />
+        </ChartMotionKey>,
+      );
+    const first = drawOnce();
+    const fade = first.container.querySelector('[data-form-motion="fade-after-draw"]');
+    expect(fade?.querySelector('[data-trend-projection]')).not.toBeNull();
+    // It waits for the line: the line draws first, the band follows.
+    expect(fade?.getAttribute('opacity')).toBe('0');
+    first.unmount();
+    const refresh = drawOnce();
+    expect(refresh.container.querySelector('[data-form-motion="fade-after-draw"]')).toBeNull();
+    expect(refresh.container.querySelector('[data-trend-projection]')).not.toBeNull();
+    refresh.unmount();
+    resetChartMotion();
+
+    const saved = prefersReducedMotion.current;
+    const listening = hasReducedMotionListener.current;
+    hasReducedMotionListener.current = true;
+    prefersReducedMotion.current = true;
+    try {
+      const reduced = drawOnce();
+      expect(reduced.container.querySelector('[data-form-motion]')).toBeNull();
+      expect(reduced.container.querySelector('[data-trend-projection]')).not.toBeNull();
+    } finally {
+      prefersReducedMotion.current = saved;
+      hasReducedMotionListener.current = listening;
+    }
   });
 });

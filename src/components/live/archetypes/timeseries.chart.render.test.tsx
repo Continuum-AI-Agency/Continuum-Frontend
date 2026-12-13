@@ -239,3 +239,69 @@ describe('timeseries chart: out-of-normal points', () => {
     );
   });
 });
+
+describe('timeseries chart: projection (stage 6.7)', () => {
+  const points = Array.from({ length: 21 }, (_, i) => ({
+    t: `2026-03-${String(i + 1).padStart(2, '0')}`,
+    value: 40 + (i % 5),
+  }));
+  const ahead = Array.from({ length: 7 }, (_, i) => ({
+    t: `2026-03-${String(i + 22).padStart(2, '0')}`,
+    value: 43,
+    low: 38 - i * 0.3,
+    high: 48 + i * 0.3,
+  }));
+
+  function drawWith(projection: unknown, locale = 'es') {
+    const data = ArchetypeDataSchemas.timeseries.parse({
+      unit: 'count',
+      granularity: 'day',
+      series: [{ key: 'results', label: 'Results', points }],
+      projection,
+    });
+    const entry = READY[0];
+    if (!entry) throw new Error('no recorded trend');
+    return render(
+      <Provider locale={locale}>
+        <TimeseriesView data={data} module={moduleOf(entry)} size="L" />
+      </Provider>,
+    ).container;
+  }
+
+  it('draws the week ahead after the last actual day, labelled with its margin', () => {
+    const container = drawWith({
+      status: 'ready',
+      method: 'damped_trend',
+      horizon: 7,
+      level: 0.8,
+      basis: 21,
+      weekly: false,
+      points: ahead,
+      margin: { absolute: 5.1, percent: 0.12 },
+    });
+    const layer = container.querySelector('[data-trend-projection]');
+    expect(layer?.querySelector('[data-projection-band]')).not.toBeNull();
+    expect(layer?.querySelector('[data-projection-line]')?.getAttribute('stroke-dasharray')).toBe(
+      '5 4',
+    );
+    expect(layer?.textContent).toContain('Proyección ±12%');
+    // The x axis now ends on the last projected day.
+    const ticks = [...container.querySelectorAll(X_TICKS)].map((tick) => tick.textContent);
+    expect(ticks[ticks.length - 1]).toMatch(/28/);
+  });
+
+  it('a skipped projection draws nothing and says why in the chart description', () => {
+    const container = drawWith(
+      {
+        status: 'skipped',
+        reason: 'short_history',
+        detail: { es: 'Solo 12 días medidos.', en: 'Only 12 measured days.' },
+      },
+      'en',
+    );
+    expect(container.querySelector('[data-trend-projection]')).toBeNull();
+    expect(container.querySelector('[data-testid="live-trend-plot"] desc')?.textContent).toBe(
+      'Only 12 measured days.',
+    );
+  });
+});
