@@ -13,9 +13,16 @@
 // that size, so nothing shifts when it arrives; once loaded, every draw is synchronous.
 // preloadArchetypes() loads them all (tests, a gallery).
 
-import { type ArchetypeData, type LiveArchetype, parseArchetypeData } from '@continuum/contracts';
+import {
+  type ArchetypeData,
+  LIVE_COMPOSED_VIEW_TYPE,
+  type LiveArchetype,
+  type LiveModule,
+  parseArchetypeData,
+} from '@continuum/contracts';
 import { type ComponentType, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { ComposedViewModule } from '../views/ComposedViewModule';
 import { AlertView } from './renderers/Alert';
 import { BreakdownView } from './renderers/Breakdown';
 import { ComparisonView } from './renderers/Comparison';
@@ -154,6 +161,21 @@ const ENTRIES: Record<LiveArchetype, LazyEntry> = {
 export const LIVE_ARCHETYPES: Record<LiveArchetype, ArchetypeRenderer> = Object.fromEntries(
   Object.entries(ENTRIES).map(([archetype, entry]) => [archetype, entry.renderer]),
 ) as Record<LiveArchetype, ArchetypeRenderer>;
+
+// A catalog type that draws with its own body instead of its archetype's: a composed view's
+// envelope is a narrative rendering of the view it carries, drawn only when the view is unreadable.
+const BY_TYPE: Readonly<Record<string, ArchetypeRenderer>> = {
+  [LIVE_COMPOSED_VIEW_TYPE]: function ComposedViewEntry(props: ArchetypeRendererProps) {
+    return <ComposedViewModule {...props} fallback={LIVE_ARCHETYPES[props.module.archetype]} />;
+  },
+};
+
+/** The renderer a module draws with: its catalog type's own body, else its archetype's. */
+export function rendererForModule(
+  module: Pick<LiveModule, 'type' | 'archetype'>,
+): ArchetypeRenderer {
+  return BY_TYPE[module.type] ?? LIVE_ARCHETYPES[module.archetype];
+}
 
 /** Starts loading one archetype's renderer (it draws at once when its body asks for it). */
 export function preloadArchetype(archetype: LiveArchetype): Promise<void> {

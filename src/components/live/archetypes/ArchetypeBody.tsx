@@ -14,7 +14,7 @@ import { useFormFor } from '../forms/FormsProvider';
 import { shapeOf } from '../forms/shape';
 import { VisualCard } from '../forms/VisualCard';
 import { BodyBoundary } from './BodyBoundary';
-import { LIVE_ARCHETYPES, preloadArchetype } from './registry';
+import { preloadArchetype, rendererForModule } from './registry';
 import { InvalidState, MissingState, PendingState, UnavailableState } from './states';
 import type { ArchetypeSize } from './types';
 
@@ -48,7 +48,7 @@ function Body({
     default: {
       if (envelope.data === undefined) return <InvalidState />;
       if (view === 'data') {
-        const Renderer = LIVE_ARCHETYPES[module.archetype];
+        const Renderer = rendererForModule(module);
         return <Renderer data={envelope.data} module={module} size={size} />;
       }
       return <ReadyBody data={envelope.data} module={module} size={size} />;
@@ -73,7 +73,7 @@ function ReadyBody({
   useEffect(() => {
     preloadArchetype(module.archetype).catch(() => undefined);
   }, [module.archetype]);
-  const Renderer = LIVE_ARCHETYPES[module.archetype];
+  const Renderer = rendererForModule(module);
   const dataView = <Renderer data={data} module={module} size={size} />;
   if (!form || !shape) return dataView;
   return <VisualCard dataView={dataView} form={form} module={module} shape={shape} size={size} />;
