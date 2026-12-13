@@ -42,10 +42,7 @@ const withLocale = (params: string[]): string[] => [...params, 'locale'];
  * (Jaina, 2026-12-09: a module on "last 7 days" beside prose about Monday to Sunday read as a
  * contradiction). A `range` chip still wins when a person switches the window on the canvas.
  */
-const withCalendarWindow = (
-  params: string[],
-  source: LiveCatalogEntry['source'],
-): string[] =>
+const withCalendarWindow = (params: string[], source: LiveCatalogEntry['source']): string[] =>
   source.tool === 'analytics_query' && params.includes('range') && !params.includes('since')
     ? params.flatMap((param) => (param === 'range' ? ['range', 'since', 'until'] : [param]))
     : params;
@@ -568,7 +565,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-audience-device-platform',
-    t('Móvil vs escritorio', 'Mobile vs desktop'),
+    t('Gasto: móvil vs escritorio', 'Spend: mobile vs desktop'),
     t(
       '¿Cuánto se gasta en móvil y cuánto en escritorio?',
       'How much is spent on mobile vs desktop?',
@@ -576,7 +573,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-placement-mix',
-    t('Ubicaciones', 'Placement mix'),
+    t('Gasto por ubicación', 'Spend by placement'),
     t(
       '¿Feed, Reels o Stories: dónde se va el gasto?',
       'Feed, Reels or Stories: where does spend go?',
@@ -584,7 +581,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-publisher-mix',
-    t('Facebook vs Instagram', 'Facebook vs Instagram'),
+    t('Gasto: Facebook vs Instagram', 'Spend: Facebook vs Instagram'),
     t('¿Cuánto se gasta en cada plataforma de Meta?', 'How much goes to each Meta platform?'),
   ),
   entry({
