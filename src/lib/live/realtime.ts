@@ -7,8 +7,8 @@
 // `liveModuleFromRow` and folded into every canvas query that holds its canvas, under its id, so
 // a Jaina turn that refreshes a module transforms it in place on screen. A row that went out
 // truncated (`_truncated`, over the realtime payload cap) or does not parse is never guessed at:
-// the canvas is refetched instead. Every (re)join refetches too, since broadcasts sent while the
-// socket was away are not replayed.
+// the canvas is refetched instead. A rejoin after a drop refetches once, since broadcasts sent while
+// the socket was away are not replayed, and never lets that refetch erase a row that came during it.
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import {
@@ -121,27 +121,68 @@ export function applyLiveRow(
   return 'ignored';
 }
 
+const DROPPED_STATUSES = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED']);
+
+/**
+ * One brand's tail, without React: what a row, a status and a join do to the cache.
+ *
+ * A rejoin after a drop refetches the canvases ONCE (several statuses and joins can arrive for
+ * one drop; a refetch already running absorbs the next). Rows that land while that refetch is in
+ * flight are applied at once AND again after it settles: the refetch's read may predate them, and
+ * without the second pass its older snapshot would overwrite a module Jaina just placed.
+ */
+export function createLiveRealtimeTail(queryClient: QueryClient, brandId: string) {
+  let joinedOnce = false;
+  let dropped = false;
+  let refetching: Promise<void> | null = null;
+  let heldDuringRefetch: { row: Record<string, unknown>; meta: PostgresChangeMeta }[] = [];
+
+  const catchUp = (): Promise<void> => {
+    if (refetching) return refetching;
+    heldDuringRefetch = [];
+    refetching = refetchCanvases(queryClient, brandId)
+      .catch(() => undefined)
+      .then(() => {
+        const held = heldDuringRefetch;
+        heldDuringRefetch = [];
+        refetching = null;
+        for (const { row, meta } of held) applyLiveRow(queryClient, brandId, row, meta);
+      });
+    return refetching;
+  };
+
+  return {
+    onRow(row: Record<string, unknown>, meta: PostgresChangeMeta): void {
+      if (refetching) heldDuringRefetch.push({ row, meta });
+      applyLiveRow(queryClient, brandId, row, meta);
+    },
+    onStatus(status: string): void {
+      if (joinedOnce && DROPPED_STATUSES.has(status)) dropped = true;
+    },
+    /** The first join follows the page's own read; only a rejoin after a drop can have missed rows. */
+    onSubscribed(): Promise<void> | undefined {
+      if (!joinedOnce) {
+        joinedOnce = true;
+        return undefined;
+      }
+      if (!dropped) return undefined;
+      dropped = false;
+      return catchUp();
+    },
+  };
+}
+
 /** Tails `live:<brandId>` while mounted and keeps the Live queries in step with it. */
 export function useLiveRealtime(brandId: string, enabled = true): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!enabled || !brandId) return;
-    let joinedOnce = false;
+    const tail = createLiveRealtimeTail(queryClient, brandId);
     return subscribeToRowBroadcasts({
       topic: liveTopicOf(brandId),
-      bindings: [
-        {
-          event: '*',
-          onRow: (row, meta) => {
-            applyLiveRow(queryClient, brandId, row, meta);
-          },
-        },
-      ],
-      onSubscribed: () => {
-        // The first join follows the page's own read; only a rejoin can have missed changes.
-        if (joinedOnce) void refetchCanvases(queryClient, brandId);
-        joinedOnce = true;
-      },
+      bindings: [{ event: '*', onRow: tail.onRow }],
+      onStatus: tail.onStatus,
+      onSubscribed: tail.onSubscribed,
     });
   }, [brandId, enabled, queryClient]);
 }

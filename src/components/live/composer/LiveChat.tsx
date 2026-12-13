@@ -70,6 +70,7 @@ import {
   type TurnAnswer,
   turnModuleIds,
 } from './transcript';
+import { useTurnResume, useTurnResumeController } from './turnResume';
 
 export type LiveChatProps = {
   brandId: string;
@@ -435,7 +436,15 @@ export function LiveChat({
   openRef.current = onOpenChange;
   const setOpen = useCallback((next: boolean) => openRef.current?.(next), []);
 
-  const jaina = useJainaChat({ sessionId });
+  // A dropped answer picks up where it broke off; when the turn finished out of this page's
+  // sight, the history read shows its final answer instead.
+  const turnResume = useTurnResumeController(() => {
+    void fetchChatHistory({ brandId, adAccountId, sessionId }).then((history) => {
+      if (history.jaina.length > 0) setJainaMessagesRef.current(history.jaina);
+    });
+  });
+  const jaina = useJainaChat({ sessionId, onNotice: turnResume.controller.onNotice });
+  useTurnResume(turnResume, jaina, sessionId);
   const [organicState, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
   const organic = useOrganicAgentStream(dispatch);
 
