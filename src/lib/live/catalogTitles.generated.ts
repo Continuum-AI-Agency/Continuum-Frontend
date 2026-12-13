@@ -2026,8 +2026,8 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'TikTok Ads: spend, results, CTR, CPC and cost per result',
   },
   'paid-tiktok-period-compare': {
-    es: 'TikTok Ads: inversión, resultados y costo por resultado, últimos 7 días vs los 7 anteriores',
-    en: 'TikTok Ads: spend, results and cost per result, last 7 days vs the 7 before',
+    es: 'TikTok Ads: inversión, resultados y costo por resultado, vs el periodo anterior',
+    en: 'TikTok Ads: spend, results and cost per result, vs the previous period',
   },
   'paid-tiktok-spend-trend': {
     es: 'TikTok Ads: inversión por día',

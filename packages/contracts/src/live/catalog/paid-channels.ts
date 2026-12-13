@@ -182,8 +182,8 @@ const TIKTOK_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-tiktok-period-compare',
     archetype: 'comparison',
     title: t(
-      'TikTok Ads: inversión, resultados y costo por resultado, últimos 7 días vs los 7 anteriores',
-      'TikTok Ads: spend, results and cost per result, last 7 days vs the 7 before',
+      'TikTok Ads: inversión, resultados y costo por resultado, vs el periodo anterior',
+      'TikTok Ads: spend, results and cost per result, vs the previous period',
     ),
     question: t(
       '¿Mejoró TikTok Ads frente al periodo anterior?',
