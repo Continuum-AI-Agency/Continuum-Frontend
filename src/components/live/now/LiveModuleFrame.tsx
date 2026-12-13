@@ -31,6 +31,13 @@
 //
 // The frame is a container (`@container`), so a module drawn in the rail, the focus or the
 // headline adapts to the width it was given rather than to the viewport.
+//
+// Stage 4 (owner decision, "open canvas"): no border and no card at rest — a module is its title
+// and its content, separated from the next by space. A very soft surface (--live-surface) comes up
+// only on hover, focus or while one of its popovers is open (selection), together with its actions
+// (window chips, origin, "Cambiar esto", the menu); on touch screens the actions stay. Continuum's
+// violet marks only the module the latest turn placed (a dot before its title and its why chip).
+// The body scrolls inside the cell; when it overflows it is a focusable, named region.
 
 import {
   type LiveModule,
@@ -56,7 +63,15 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ComponentType, memo, useState } from 'react';
+import {
+  type ComponentType,
+  memo,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { readContextOf } from '@/components/live/archetypes';
 import { LiveSelectionContext } from '@/components/live/ask/context';
 import { askAboutModule } from '@/components/live/ask/selection';
@@ -83,6 +98,7 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import type { LiveEffectiveState } from '../layout/solver';
+import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
 import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
@@ -100,6 +116,26 @@ const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
 };
 
 const SIZES: readonly LiveSize[] = ['S', 'M', 'L', 'XL'];
+
+/** A module's actions: shown with its surface (hover, focus, an open popover); always on touch. */
+const REVEAL =
+  'opacity-0 transition-opacity duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)] group-hover/live-module:opacity-100 group-focus-within/live-module:opacity-100 group-has-[[data-popup-open]]/live-module:opacity-100 [@media(hover:none)]:opacity-100';
+
+/** Whether an element's content is taller than the element (it scrolls). */
+function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const child of Array.from(element.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [ref]);
+  return overflows;
+}
 
 export function LiveOriginChip({
   origin,
@@ -416,6 +452,8 @@ type LiveModuleFrameProps = {
   state: LiveEffectiveState;
   /** `headline` is the compact piece on top. */
   variant?: 'full' | 'headline';
+  /** Draws the body instead of the canvas's own (the dev gallery's forms); the frame stays real. */
+  renderBody?: (module: LiveModule) => ReactNode;
 };
 
 /**
@@ -433,12 +471,20 @@ function sameModule(a: LiveModule, b: LiveModule): boolean {
 }
 
 export const LiveModuleFrame = memo(
-  function LiveModuleFrame({ module, state, variant = 'full' }: LiveModuleFrameProps) {
-    return <ModuleFrame module={module} state={state} headline={variant === 'headline'} />;
+  function LiveModuleFrame({ module, state, variant = 'full', renderBody }: LiveModuleFrameProps) {
+    return (
+      <ModuleFrame
+        module={module}
+        state={state}
+        headline={variant === 'headline'}
+        renderBody={renderBody}
+      />
+    );
   },
   (prev, next) =>
     prev.state === next.state &&
     prev.variant === next.variant &&
+    prev.renderBody === next.renderBody &&
     sameModule(prev.module, next.module),
 );
 
@@ -446,10 +492,12 @@ function ModuleFrame({
   module,
   state,
   headline,
+  renderBody,
 }: {
   module: LiveModule;
   state: LiveEffectiveState;
   headline: boolean;
+  renderBody?: (module: LiveModule) => ReactNode;
 }) {
   const t = useTranslations('dashboard');
   const { brandId, onOpenSession, canvasTurn, canvasLocked } = useLiveContext();
@@ -471,6 +519,8 @@ function ModuleFrame({
   const [reached, setReached] = useState(false);
   const reach = reached ? undefined : () => setReached(true);
   const recipe = useRecipe(brandId, module.id, locale, hasRecipe && reached);
+  const body = useRef<HTMLDivElement>(null);
+  const bodyScrolls = useOverflows(body);
   const tooltip = titleTooltip([
     shown.title,
     hasRecipe ? recipe.data?.question[locale] : null,
@@ -479,18 +529,17 @@ function ModuleFrame({
   ]);
 
   return (
-    <RecipeHighlight module={module} className="rounded-[14px]">
+    <RecipeHighlight module={module} className="rounded-[var(--live-radius-lg)]">
       <article
         className={cn(
           // The frame is a container, so a body adapts to the piece it was given. Its height is
           // the cell's: only the body scrolls, never the canvas.
-          '@container group/live-module relative flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border bg-card text-card-foreground transition-[opacity,box-shadow,border-color] duration-300',
+          '@container group/live-module relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--live-radius-lg)] text-[var(--live-ink)]',
+          'transition-[background-color,box-shadow] duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)]',
           pending
-            ? 'border-dashed border-border bg-card/70'
-            : touched
-              ? 'border-primary shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_16%,transparent)]'
-              : 'border-border/70 shadow-[0_1px_2px_rgba(22,22,42,.05)] hover:border-border hover:shadow-sm',
-          recomputed && 'ring-2 ring-primary/60',
+            ? 'bg-[color-mix(in_oklab,var(--live-sunken)_45%,transparent)]'
+            : 'bg-transparent hover:bg-[var(--live-surface)] focus-within:bg-[var(--live-surface)] has-[[data-popup-open]]:bg-[var(--live-surface)]',
+          recomputed && 'ring-2 ring-[var(--live-primary)]/60',
         )}
         data-testid="live-module"
         data-module-id={module.id}
@@ -514,10 +563,19 @@ function ModuleFrame({
               aria-hidden="true"
             />
           ) : null}
+          {touched && !pending ? (
+            <span
+              aria-hidden="true"
+              className="size-1.5 shrink-0 rounded-full bg-[var(--live-primary)]"
+              data-testid="live-module-latest-dot"
+            />
+          ) : null}
           <h3
             className={cn(
-              'min-w-0 truncate font-semibold tracking-tight text-foreground',
-              headline ? 'text-[15px]' : 'text-[13.5px]',
+              'min-w-0 truncate',
+              headline
+                ? cn(LIVE_TYPE.note, 'font-medium uppercase tracking-wide')
+                : LIVE_TYPE.module,
             )}
             title={tooltip}
             data-testid="live-module-title"
@@ -541,7 +599,7 @@ function ModuleFrame({
           <span className="ml-auto flex shrink-0 items-center gap-1">
             {agency && !headline ? (
               <WindowChips
-                className="hidden @[24rem]:inline-flex"
+                className={cn('hidden @[24rem]:inline-flex', REVEAL)}
                 disabled={canvasLocked || module.locked}
                 module={module}
               />
@@ -550,14 +608,19 @@ function ModuleFrame({
             {sessionRef && onOpenSession && agency ? (
               <button
                 type="button"
-                className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className={cn(
+                  'rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  REVEAL,
+                )}
                 onClick={() => onOpenSession(sessionRef)}
                 title={t('live_module_open_session')}
               >
                 <LiveOriginChip origin={module.origin} />
               </button>
             ) : (
-              <LiveOriginChip origin={module.origin} />
+              <span className={REVEAL}>
+                <LiveOriginChip origin={module.origin} />
+              </span>
             )}
             {hasRecipe ? (
               <ChangeThis
@@ -571,23 +634,38 @@ function ModuleFrame({
         </header>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {agency && !headline && switchesWindow(module) ? (
-          <div className="flex px-3.5 pt-1.5 @[24rem]:hidden">
+          <div className={cn('flex px-3.5 pt-1.5 @[24rem]:hidden', REVEAL)}>
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}
         <div
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2',
+            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
             shown.reason && !headline ? 'pb-1' : 'pb-3',
           )}
           data-testid="live-module-body"
+          ref={body}
+          // A body taller than its cell scrolls: it is a named region a keyboard can reach.
+          {...(bodyScrolls
+            ? {
+                tabIndex: 0,
+                role: 'region',
+                'aria-label': t('live_module_body_region', { title: shown.title }),
+              }
+            : {})}
         >
           {agency ? (
             <>
               <ExplainedModule
                 module={module}
                 showHeader={false}
-                renderBody={(atLevel) => <LiveModuleBody module={atLevel} brandId={brandId} />}
+                renderBody={(atLevel) =>
+                  renderBody ? (
+                    renderBody(atLevel)
+                  ) : (
+                    <LiveModuleBody module={atLevel} brandId={brandId} />
+                  )
+                }
               />
               <FunnelSalesOffer brandId={brandId} module={module} />
               <div className="flex flex-col gap-1.5 pt-2 empty:hidden">
@@ -606,7 +684,12 @@ function ModuleFrame({
         {shown.reason && !headline ? (
           <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
             <p
-              className="inline-flex min-w-0 max-w-full items-center gap-1.5 self-start rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
+              className={cn(
+                'inline-flex min-w-0 max-w-full items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-[11px]',
+                touched
+                  ? 'bg-[color-mix(in_oklab,var(--live-primary)_12%,transparent)] text-[var(--live-primary)]'
+                  : 'text-[var(--live-ink-muted)]',
+              )}
               title={shown.reason}
               data-testid="live-module-reason"
             >

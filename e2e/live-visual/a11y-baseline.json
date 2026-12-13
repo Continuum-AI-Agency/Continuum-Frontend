@@ -1,18 +1,6 @@
 {
-  "light.en": [
-    "en.archetype.sankey.ready|scrollable-region-focusable",
-    "en.archetype.sankey.stale|scrollable-region-focusable"
-  ],
-  "light.es": [
-    "es.archetype.sankey.ready|scrollable-region-focusable",
-    "es.archetype.sankey.stale|scrollable-region-focusable"
-  ],
-  "dark.en": [
-    "en.archetype.sankey.ready|scrollable-region-focusable",
-    "en.archetype.sankey.stale|scrollable-region-focusable"
-  ],
-  "dark.es": [
-    "es.archetype.sankey.ready|scrollable-region-focusable",
-    "es.archetype.sankey.stale|scrollable-region-focusable"
-  ]
+  "light.en": [],
+  "light.es": [],
+  "dark.en": [],
+  "dark.es": []
 }

@@ -14,9 +14,8 @@ import { solveLiveStream } from './solver';
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 let LiveGrid: typeof LiveGridModule.LiveGrid;
-let sectionLabel: typeof LiveGridModule.sectionLabel;
 beforeAll(async () => {
-  ({ LiveGrid, sectionLabel } = await import('./LiveGrid'));
+  ({ LiveGrid } = await import('./LiveGrid'));
 }, COLD_IMPORT_TIMEOUT_MS);
 
 afterEach(cleanup);
@@ -84,15 +83,16 @@ function Grid({
 }
 
 const head = moduleOf('XL', 0);
-const seeded = moduleOf('M', 0);
-const first = moduleOf('L', 2);
-const firstSmall = moduleOf('S', 2, { state: 'shelved', zone: 'shelf' });
-const latest = moduleOf('M', 5);
-const modules = [head, seeded, first, firstSmall, latest];
-const order = [head.id, latest.id, first.id, firstSmall.id, seeded.id];
+const goal = moduleOf('M', 0, { archetype: 'metric_hero' });
+const seeded = moduleOf('M', 0, { type: 'creative-dna' });
+const first = moduleOf('L', 2, { type: 'paid-account-read' });
+const firstSmall = moduleOf('S', 2, { state: 'shelved', zone: 'shelf', type: 'competitor-ads' });
+const latest = moduleOf('M', 5, { type: 'paid-account-read' });
+const modules = [head, goal, seeded, first, firstSmall, latest];
+const order = [head.id, goal.id, latest.id, first.id, firstSmall.id, seeded.id];
 
-describe('LiveGrid — the canvas stream', () => {
-  it('draws the headline first, then sections newest first, "on open" last', () => {
+describe('LiveGrid — the open canvas', () => {
+  it('draws the headline, the key figures, the protagonists, then named sections', () => {
     render(<Grid modules={modules} order={order} />);
     const grid = screen.getByTestId('live-grid');
     expect(grid.getAttribute('data-scroll')).toBe('true');
@@ -101,15 +101,52 @@ describe('LiveGrid — the canvas stream', () => {
     const headline = screen.getByTestId('live-zone-headline');
     expect(headline.textContent).toBe(head.title);
     const sections = screen.getAllByTestId('live-canvas-section');
-    expect(sections.map((s) => s.getAttribute('data-section-turn'))).toEqual(['5', '2', 'open']);
+    expect(sections.map((s) => s.getAttribute('data-section'))).toEqual([
+      'kpis',
+      'lead',
+      'family:content',
+      'family:competition',
+    ]);
+    // Named sections carry a visible title; the key figures and the protagonists a hidden one.
+    const labels = screen.getAllByTestId('live-canvas-section-label');
+    expect(labels.map((label) => label.textContent)).toEqual([
+      'Key figures',
+      'Highlights',
+      'Content',
+      'Competition',
+    ]);
+    expect(labels[0]?.className).toContain('sr-only');
+    expect(labels[2]?.className).not.toContain('sr-only');
     // Nothing ages off: the shelved module is drawn like the others.
     expect(screen.getAllByTestId('piece').map((p) => p.textContent)).toEqual([
       head.title,
+      goal.title,
       latest.title,
       first.title,
-      firstSmall.title,
       seeded.title,
+      firstSmall.title,
     ]);
+  });
+
+  it('two short sections share one band of the canvas', () => {
+    render(<Grid modules={modules} order={order} />);
+    const bands = screen.getAllByTestId('live-canvas-band');
+    expect(
+      bands.map((band) =>
+        Array.from(band.querySelectorAll('[data-testid="live-canvas-section"]')).map((s) =>
+          s.getAttribute('data-section'),
+        ),
+      ),
+    ).toEqual([['kpis'], ['lead'], ['family:content', 'family:competition']]);
+  });
+
+  it('marks the latest answer', () => {
+    render(<Grid modules={modules} order={order} />);
+    const marked = screen
+      .getAllByTestId('live-cell')
+      .filter((cell) => cell.getAttribute('data-latest') === 'true')
+      .map((cell) => cell.getAttribute('data-module-id'));
+    expect(marked).toEqual([latest.id]);
   });
 
   it('every section cell is a fixed-height piece with its grid placement', () => {
@@ -117,15 +154,18 @@ describe('LiveGrid — the canvas stream', () => {
     const cells = screen
       .getAllByTestId('live-cell')
       .filter((cell) => cell.getAttribute('data-section') !== 'headline');
-    expect(cells).toHaveLength(4);
+    expect(cells).toHaveLength(5);
     for (const cell of cells) {
       expect(cell.className).toContain('[container-type:size]');
-      expect(cell.className).toMatch(/h-\[(18|22)rem\]/);
+      // The key-figure band is compact (14rem); other rows are short (18rem) or tall (22rem).
+      expect(cell.className).toMatch(/h-\[(14|18|22)rem\]/);
       expect(cell.getAttribute('data-module-id')).toBeTruthy();
       expect(Number(cell.getAttribute('data-span'))).toBeGreaterThan(0);
     }
     const tall = cells.find((cell) => cell.getAttribute('data-module-id') === first.id);
     expect(tall?.className).toContain('h-[22rem]');
+    const figure = cells.find((cell) => cell.getAttribute('data-module-id') === goal.id);
+    expect(figure?.className).toContain('h-[14rem]');
   });
 
   it('a session flow lets the page scroll instead', () => {
@@ -135,7 +175,7 @@ describe('LiveGrid — the canvas stream', () => {
     expect(grid.className).not.toContain('md:overflow-y-auto');
   });
 
-  it('returns to the top when a newer section arrives', () => {
+  it('returns to the top when a newer answer arrives', () => {
     const view = render(<Grid modules={modules} order={order} />);
     const grid = screen.getByTestId('live-grid');
     grid.scrollTop = 400;
@@ -143,36 +183,10 @@ describe('LiveGrid — the canvas stream', () => {
     view.rerender(
       <Grid modules={[...modules, newer]} order={[head.id, newer.id, ...order.slice(1)]} />,
     );
-    expect(screen.getAllByTestId('live-canvas-section')[0]?.getAttribute('data-section-turn')).toBe(
-      '8',
-    );
+    const lead = screen
+      .getAllByTestId('live-canvas-section')
+      .find((section) => section.getAttribute('data-section') === 'lead');
+    expect(lead?.querySelector(`[data-module-id="${newer.id}"]`)).not.toBeNull();
     expect(grid.scrollTop).toBe(0);
-  });
-});
-
-describe('sectionLabel', () => {
-  const now = Date.parse('2026-12-08T12:00:00.000Z');
-  it('names where a section came from and when', () => {
-    expect(
-      sectionLabel(
-        { turn: 4, updatedAt: '2026-12-08T11:55:00.000Z' },
-        { reason: 'Por tu conversación con Jaina' },
-        'es',
-        now,
-      ),
-    ).toBe('Por tu conversación con Jaina · hace 5 min');
-    expect(
-      sectionLabel(
-        { turn: 4, updatedAt: '2026-12-08T09:00:00.000Z' },
-        { reason: 'From your conversation with Claude' },
-        'en',
-        now,
-      ),
-    ).toBe('From your conversation with Claude · 3 hr. ago');
-  });
-  it('calls the seeded section "on open"', () => {
-    expect(
-      sectionLabel({ turn: null, updatedAt: '2026-12-08T11:59:50.000Z' }, undefined, 'es', now),
-    ).toBe('Al abrir · ahora');
   });
 });

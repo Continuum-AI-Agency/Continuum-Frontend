@@ -264,7 +264,7 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
   });
 });
 
-describe('LiveModuleFrame — the latest question wears the purple border', () => {
+describe('LiveModuleFrame — the latest question wears the violet mark', () => {
   it('marks a module an agent turn wrote on the canvas turn, and nothing else', () => {
     const agentWrote = { ...MODULE, origin: 'jaina' as const, turn: 7 };
     const { rerender } = render(
@@ -274,7 +274,9 @@ describe('LiveModuleFrame — the latest question wears the purple border', () =
     );
     const card = () => screen.getByTestId('live-module');
     expect(card().getAttribute('data-touched')).toBe('true');
-    expect(card().className).toContain('border-primary');
+    // The open canvas has no border: a violet dot before the title marks the latest answer.
+    expect(screen.getByTestId('live-module-latest-dot')).toBeTruthy();
+    expect(screen.getByTestId('live-module-reason').className).toContain('var(--live-primary)');
     expect(card().textContent).toContain('Cambió con la última consulta');
 
     // An older turn's module, a seed and the person's own module stay plain.
@@ -289,6 +291,72 @@ describe('LiveModuleFrame — the latest question wears the purple border', () =
         </Providers>,
       );
       expect(card().getAttribute('data-touched')).toBeNull();
+      expect(screen.queryByTestId('live-module-latest-dot')).toBeNull();
     }
+  });
+});
+
+describe('LiveModuleFrame — the body that overflows its cell', () => {
+  it('is a focusable, named region only while its content is taller than the cell', () => {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    try {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+        configurable: true,
+        get: () => 900,
+      });
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+        configurable: true,
+        get: () => 200,
+      });
+      render(
+        <Providers>
+          <LiveModuleFrame module={MODULE} state="active" />
+        </Providers>,
+      );
+      const body = screen.getByTestId('live-module-body');
+      expect(body.getAttribute('tabindex')).toBe('0');
+      expect(body.getAttribute('role')).toBe('region');
+      expect(body.getAttribute('aria-label')).toContain(MODULE.title);
+    } finally {
+      // The real getters live further up the prototype chain: restore or drop the stand-ins.
+      if (height) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientHeight', client);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+    }
+  });
+
+  it('stays out of the tab order when it fits', () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    const body = screen.getByTestId('live-module-body');
+    expect(body.getAttribute('tabindex')).toBeNull();
+    expect(body.getAttribute('role')).toBeNull();
+  });
+});
+
+describe('LiveModuleFrame — drawn without the Live page (LiveFrameHarness)', () => {
+  it('draws the real frame read-only and reads nothing on its own', async () => {
+    const { LiveFrameHarness } = await import('../shell/LiveFrameHarness');
+    render(
+      <NextIntlClientProvider locale="es" timeZone="UTC" messages={messages}>
+        <LiveFrameHarness>
+          <LiveModuleFrame module={MODULE} state="active" />
+        </LiveFrameHarness>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId('live-module-title').textContent).toBe(MODULE.title);
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByTestId('live-module-menu'));
+    const menu = await screen.findByTestId('live-module-menu-content');
+    // The harness canvas is locked: pin and remove are not offered as writes.
+    const remove = within(menu)
+      .getByText(/Quitar|Eliminar|Remove/i)
+      .closest('button');
+    expect(remove?.hasAttribute('disabled')).toBe(true);
   });
 });

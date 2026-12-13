@@ -6,6 +6,9 @@
 // title line and the goal's change are written by the Backend (homeTiles.ts briefHeadline); the
 // key figures are the first figure each sentence cites, so each one answers its sentence.
 //
+// Stage 4 (open canvas): the title is the page's title step; the key figures stand open, without
+// boxes, separated by a hairline — the lead figure in violet (the main figure), the others in ink.
+//
 // Only a ready brief draws here; a pending, missing or failed one keeps the archetype body, which
 // already says why.
 
@@ -15,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { useArchetypeCopy } from '../archetypes/copy';
 import { DeltaChip, FigureValue } from '../archetypes/primitives';
 import { citesFigures, renderInline } from '../archetypes/renderers/Narrative';
+import { LIVE_TYPE } from '../layout/typeScale';
 
 export const LIVE_BRIEF_TYPE = 'home-brief';
 
@@ -73,21 +77,18 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
   const plainTitle = cited ? withoutMarkers(title) : title;
   return (
     <div
-      className="flex min-w-0 flex-col gap-4 px-3.5 pt-1 pb-4"
+      className="flex min-w-0 flex-col gap-5 pt-1 pb-2"
       data-archetype="narrative"
       data-testid="live-brief-headline"
     >
-      <p
-        className="max-w-4xl text-balance font-semibold text-[22px] text-foreground leading-tight tracking-tight @3xl:text-[28px]"
-        data-testid="live-brief-title"
-      >
+      <p className={cn('max-w-4xl', LIVE_TYPE.page)} data-testid="live-brief-title">
         <TitleLine text={plainTitle} />
       </p>
       {keys.length > 0 ? (
         <ul
           aria-label={copy.citedFigures}
           className={cn(
-            'grid min-w-0 gap-2.5',
+            'grid min-w-0 gap-x-8 gap-y-4',
             keys.length === 1 ? 'grid-cols-1 @md:max-w-sm' : 'grid-cols-1 @md:grid-cols-3',
           )}
         >
@@ -96,16 +97,18 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
             return (
               <li
                 className={cn(
-                  'flex min-w-0 flex-col gap-1 rounded-xl px-3.5 py-3',
-                  'border border-l-4 border-primary/20 border-l-primary',
-                  lead ? 'bg-primary/10' : 'bg-primary/[0.04]',
+                  'flex min-w-0 flex-col gap-1.5',
+                  index > 0 && '@md:border-l @md:border-[var(--live-line)] @md:pl-8',
                 )}
                 data-testid="live-brief-key"
                 key={`${figure.label}-${index}`}
               >
-                <span className="line-clamp-2 text-muted-foreground text-xs">{figure.label}</span>
+                <span className={cn('line-clamp-2', LIVE_TYPE.note)}>{figure.label}</span>
                 <FigureValue
-                  className={cn('text-[28px] leading-none @3xl:text-[32px]', 'text-primary')}
+                  className={cn(
+                    LIVE_TYPE.figure,
+                    lead ? 'text-[var(--live-primary)]' : 'text-[var(--live-ink)]',
+                  )}
                   figure={figure}
                 />
                 {figure.delta ? (
@@ -116,7 +119,7 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
           })}
         </ul>
       ) : null}
-      <div className="flex min-w-0 max-w-4xl flex-col gap-1 text-muted-foreground text-sm leading-relaxed">
+      <div className="flex min-w-0 max-w-3xl flex-col gap-1 text-[var(--live-ink-muted)] text-sm leading-relaxed">
         {detailOf(data, plainTitle).map((paragraph, index) => (
           <p key={`${index}:${paragraph.slice(0, 24)}`}>{renderInline(paragraph, cited)}</p>
         ))}

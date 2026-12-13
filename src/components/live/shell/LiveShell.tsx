@@ -77,6 +77,7 @@ import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
 import { useTurnUndo } from './useTurnUndo';
+import '../tokens.generated.css';
 
 export type LiveShellProps = {
   brandId: string;

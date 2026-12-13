@@ -574,5 +574,11 @@
     "kind": "text",
     "text": "Live gallery",
     "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "dynamic text",
+    "text": "{value}.canvas · {value}",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
   }
 ]
