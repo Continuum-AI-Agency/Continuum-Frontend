@@ -36,5 +36,6 @@ export * from './sessions';
 export * from './share';
 export * from './suggest';
 export * from './trends';
+export * from './view/index';
 export * from './visibility';
 export * from './watchman-paid';
