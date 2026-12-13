@@ -1998,28 +1998,28 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'Live listening',
   },
   'paid-linkedin-account-kpis': {
-    es: 'LinkedIn Ads: inversión, clics, CTR, CPC y CPA, últimos 30 días',
-    en: 'LinkedIn Ads: spend, clicks, CTR, CPC and CPA, last 30 days',
+    es: 'LinkedIn Ads: inversión, clics, CTR, CPC y CPA',
+    en: 'LinkedIn Ads: spend, clicks, CTR, CPC and CPA',
   },
   'paid-linkedin-period-compare': {
     es: 'LinkedIn Ads: inversión, clics y conversiones, este periodo vs el anterior',
     en: 'LinkedIn Ads: spend, clicks and conversions, this period vs the previous one',
   },
   'paid-linkedin-spend-trend': {
-    es: 'LinkedIn Ads: inversión por día, últimos 30 días',
-    en: 'LinkedIn Ads: spend by day, last 30 days',
+    es: 'LinkedIn Ads: inversión por día',
+    en: 'LinkedIn Ads: spend by day',
   },
   'paid-linkedin-cpa-trend': {
-    es: 'LinkedIn Ads: costo por conversión por día, últimos 30 días',
-    en: 'LinkedIn Ads: cost per conversion by day, last 30 days',
+    es: 'LinkedIn Ads: costo por conversión por día',
+    en: 'LinkedIn Ads: cost per conversion by day',
   },
   'paid-linkedin-top-campaigns': {
-    es: 'LinkedIn Ads: campañas por inversión, últimos 30 días',
-    en: 'LinkedIn Ads: campaigns by spend, last 30 days',
+    es: 'LinkedIn Ads: campañas por inversión',
+    en: 'LinkedIn Ads: campaigns by spend',
   },
   'paid-linkedin-top-creatives': {
-    es: 'LinkedIn Ads: creatividades por inversión, últimos 30 días',
-    en: 'LinkedIn Ads: creatives by spend, last 30 days',
+    es: 'LinkedIn Ads: creatividades por inversión',
+    en: 'LinkedIn Ads: creatives by spend',
   },
   'paid-tiktok-account-kpis': {
     es: 'TikTok Ads: inversión, resultados, CTR, CPC y costo por resultado, últimos 7 días',
@@ -2058,16 +2058,16 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'OpenAI Ads: campaigns with status, goal and lifetime budget, today',
   },
   'paid-openai-delivery-kpis': {
-    es: 'OpenAI Ads: impresiones, clics y CTR de la cuenta, últimos 30 días',
-    en: 'OpenAI Ads: account impressions, clicks and CTR, last 30 days',
+    es: 'OpenAI Ads: impresiones, clics y CTR de la cuenta',
+    en: 'OpenAI Ads: account impressions, clicks and CTR',
   },
   'paid-openai-clicks-trend': {
-    es: 'OpenAI Ads: clics por día de la cuenta, últimos 30 días',
-    en: 'OpenAI Ads: account clicks by day, last 30 days',
+    es: 'OpenAI Ads: clics por día de la cuenta',
+    en: 'OpenAI Ads: account clicks by day',
   },
   'paid-spend-share-all-platforms': {
-    es: 'Inversión por plataforma (Meta, Google, LinkedIn, TikTok), últimos 30 días',
-    en: 'Spend by platform (Meta, Google, LinkedIn, TikTok), last 30 days',
+    es: 'Inversión por plataforma',
+    en: 'Spend by platform',
   },
   'forge-renders-by-status': {
     es: 'Forge: renders por estado, últimos 50 renders',

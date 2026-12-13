@@ -62,8 +62,8 @@ const LINKEDIN_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-linkedin-account-kpis',
     archetype: 'kpi_strip',
     title: t(
-      'LinkedIn Ads: inversión, clics, CTR, CPC y CPA, últimos 30 días',
-      'LinkedIn Ads: spend, clicks, CTR, CPC and CPA, last 30 days',
+      'LinkedIn Ads: inversión, clics, CTR, CPC y CPA',
+      'LinkedIn Ads: spend, clicks, CTR, CPC and CPA',
     ),
     question: t(
       '¿Cuánto gastó la cuenta de LinkedIn Ads, qué consiguió y cómo cambió frente al periodo anterior?',
@@ -95,8 +95,8 @@ const LINKEDIN_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-linkedin-spend-trend',
     archetype: 'timeseries',
     title: t(
-      'LinkedIn Ads: inversión por día, últimos 30 días',
-      'LinkedIn Ads: spend by day, last 30 days',
+      'LinkedIn Ads: inversión por día',
+      'LinkedIn Ads: spend by day',
     ),
     question: t(
       '¿Cuánto gastó LinkedIn Ads cada día?',
@@ -111,8 +111,8 @@ const LINKEDIN_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-linkedin-cpa-trend',
     archetype: 'timeseries',
     title: t(
-      'LinkedIn Ads: costo por conversión por día, últimos 30 días',
-      'LinkedIn Ads: cost per conversion by day, last 30 days',
+      'LinkedIn Ads: costo por conversión por día',
+      'LinkedIn Ads: cost per conversion by day',
     ),
     question: t(
       '¿Cómo se movió el costo por conversión de LinkedIn Ads día a día?',
@@ -128,8 +128,8 @@ const LINKEDIN_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-linkedin-top-campaigns',
     archetype: 'ranked_list',
     title: t(
-      'LinkedIn Ads: campañas por inversión, últimos 30 días',
-      'LinkedIn Ads: campaigns by spend, last 30 days',
+      'LinkedIn Ads: campañas por inversión',
+      'LinkedIn Ads: campaigns by spend',
     ),
     question: t(
       '¿Qué campañas de LinkedIn Ads lideran en este KPI?',
@@ -144,8 +144,8 @@ const LINKEDIN_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-linkedin-top-creatives',
     archetype: 'ranked_list',
     title: t(
-      'LinkedIn Ads: creatividades por inversión, últimos 30 días',
-      'LinkedIn Ads: creatives by spend, last 30 days',
+      'LinkedIn Ads: creatividades por inversión',
+      'LinkedIn Ads: creatives by spend',
     ),
     question: t(
       '¿Qué anuncios de LinkedIn Ads lideran en este KPI?',
@@ -316,8 +316,8 @@ const OPENAI_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-openai-delivery-kpis',
     archetype: 'kpi_strip',
     title: t(
-      'OpenAI Ads: impresiones, clics y CTR de la cuenta, últimos 30 días',
-      'OpenAI Ads: account impressions, clicks and CTR, last 30 days',
+      'OpenAI Ads: impresiones, clics y CTR de la cuenta',
+      'OpenAI Ads: account impressions, clicks and CTR',
     ),
     question: t(
       '¿Cuánto entregó la cuenta de OpenAI Ads y cuántos clics trajo?',
@@ -332,8 +332,8 @@ const OPENAI_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-openai-clicks-trend',
     archetype: 'timeseries',
     title: t(
-      'OpenAI Ads: clics por día de la cuenta, últimos 30 días',
-      'OpenAI Ads: account clicks by day, last 30 days',
+      'OpenAI Ads: clics por día de la cuenta',
+      'OpenAI Ads: account clicks by day',
     ),
     question: t(
       '¿Cuántos clics trajo OpenAI Ads cada día?',
@@ -353,8 +353,8 @@ const SHARE_ENTRIES: LiveCatalogEntry[] = [
     type: 'paid-spend-share-all-platforms',
     archetype: 'breakdown',
     title: t(
-      'Inversión por plataforma (Meta, Google, LinkedIn, TikTok), últimos 30 días',
-      'Spend by platform (Meta, Google, LinkedIn, TikTok), last 30 days',
+      'Inversión por plataforma',
+      'Spend by platform',
     ),
     question: t(
       '¿Cómo se reparte la inversión entre todas las plataformas pagadas conectadas?',
