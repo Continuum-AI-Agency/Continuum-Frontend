@@ -128,6 +128,20 @@ describe('LiveGrid — the open canvas', () => {
     ]);
   });
 
+  it('a named section off screen is skipped until it nears the view, sized by its rows', () => {
+    render(<Grid modules={modules} order={order} />);
+    const sections = screen.getAllByTestId('live-canvas-section');
+    const skipped = (section: HTMLElement | undefined) =>
+      section?.className.includes('[content-visibility:auto]') ?? false;
+    // The key figures and the protagonists are the top of the canvas: always drawn.
+    expect(sections.slice(0, 2).map(skipped)).toEqual([false, false]);
+    expect(sections.slice(2).map(skipped)).toEqual([true, true]);
+    const content = sections[2];
+    expect(content?.className).toContain('[overflow-clip-margin:1rem]');
+    // One short row (18rem) and the title above it (2.5rem).
+    expect(content?.style.getPropertyValue('--section-h')).toBe('20.5rem');
+  });
+
   it('two short sections share one band of the canvas', () => {
     render(<Grid modules={modules} order={order} />);
     const bands = screen.getAllByTestId('live-canvas-band');

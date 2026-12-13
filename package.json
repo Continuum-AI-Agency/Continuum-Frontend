@@ -187,6 +187,8 @@
     "live:gallery:shots": "playwright test --config e2e/live-visual/playwright.config.ts e2e/live-visual/gallery.visual.spec.ts",
     "live:a11y": "playwright test --config e2e/live-visual/playwright.config.ts e2e/live-visual/gallery.a11y.spec.ts",
     "live:i18n:check": "bun scripts/live-i18n-check.ts",
+    "live:perf": "bun scripts/live-perf.ts",
+    "live:gate": "bun scripts/live-gate.ts",
     "i18n:sync": "node scripts/i18n/scopes.mjs --write"
   },
   "dependencies": {

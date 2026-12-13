@@ -71,7 +71,11 @@ let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvid
 let ExplainLevelProvider: typeof import('@/components/live/share').ExplainLevelProvider;
 let ClientViewSwitch: typeof import('@/components/live/share').ClientViewSwitch;
 beforeAll(async () => {
-  ({ NowPanel } = await import('./NowPanel'));
+  const panel = await import('./NowPanel');
+  NowPanel = panel.NowPanel;
+  // The canvas waits for its renderers' chunks (a suspension). Under testing-library's synchronous
+  // render that suspension holds React's act queue, so load them first, as a page open a moment has.
+  await panel.preloadCanvasRenderers(recordedNow.modules);
   ({ ExplainLevelProvider, ClientViewSwitch } = await import('@/components/live/share'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 }, COLD_IMPORT_TIMEOUT_MS);
@@ -120,6 +124,16 @@ describe('NowPanel', () => {
     expect(screen.getByTestId('live-now-skeleton')).toBeTruthy();
     await waitFor(() => expect(nowReads).toBe(1));
     expect(screen.queryByTestId('live-now-error')).toBeNull();
+  });
+
+  it('draws at once when the renderers its modules use have loaded', () => {
+    render(
+      <Providers>
+        <NowPanel initialNow={recordedNow} />
+      </Providers>,
+    );
+    expect(screen.queryByTestId('live-now-skeleton')).toBeNull();
+    expect(screen.getAllByTestId('live-module').length).toBe(visible.length);
   });
 
   it('draws the recorded canvas the server handed it, without a second read', async () => {

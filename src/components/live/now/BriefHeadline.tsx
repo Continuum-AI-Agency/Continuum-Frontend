@@ -24,10 +24,14 @@
 import type { LiveFigure, LiveModule, NarrativeData } from '@continuum/contracts';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../archetypes/copy';
-import { formatFigureValue } from '../archetypes/format';
+import { useArchetypeCopy, useArchetypeLocale } from '../archetypes/copy';
 import { DeltaChip, FigureValue } from '../archetypes/primitives';
-import { citesFigures, renderInline } from '../archetypes/renderers/Narrative';
+import {
+  citesFigures,
+  renderInline,
+  withCitedValues,
+  withoutCitationMarkers,
+} from '../archetypes/renderers/Narrative';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { BriefListenButton, useSpokenFigure } from '../voice';
 
@@ -61,26 +65,9 @@ export function keyFiguresOf(data: NarrativeData): LiveFigure[] {
     .filter((figure): figure is LiveFigure => Boolean(figure));
 }
 
-/** A marker with no value written before it: at the start, or after a space or punctuation. */
-const BARE_MARKER = /(?<![\p{L}\p{N}%×)\]])\[(\d{1,2})\](?!\()/gu;
-
-/** Each bare marker given its figure's value before it, so the reference follows a number. */
-export function withCitedValues(
-  text: string,
-  figures: readonly LiveFigure[],
-  locale: ArchetypeLocale,
-): string {
-  return text.replace(BARE_MARKER, (marker, n: string) => {
-    const figure = figures[Number(n) - 1];
-    return figure ? `${formatFigureValue(figure, locale)}${marker}` : marker;
-  });
-}
-
-const withoutMarkers = (text: string) => text.replace(/\[\d{1,2}\]/g, '').trim();
-
 /** The sentences under the title, minus one that only repeats it. */
 export function detailOf(data: NarrativeData, title: string): string[] {
-  return data.paragraphs.filter((paragraph) => withoutMarkers(paragraph) !== title);
+  return data.paragraphs.filter((paragraph) => withoutCitationMarkers(paragraph) !== title);
 }
 
 function TitleLine({ text }: { text: string }): ReactNode {
@@ -117,7 +104,7 @@ export function BriefHeadline({ data, brandId }: { data: NarrativeData; brandId?
   const valued = (text: string) => (cited ? withCitedValues(text, figures, locale) : text);
   const paragraphs = data.paragraphs.map(valued);
   const title = valued(data.headline ?? data.paragraphs[0] ?? '');
-  const plainTitle = cited ? withoutMarkers(title) : title;
+  const plainTitle = cited ? withoutCitationMarkers(title) : title;
   return (
     <div
       className="flex min-w-0 flex-col gap-5 pt-1 pb-2"

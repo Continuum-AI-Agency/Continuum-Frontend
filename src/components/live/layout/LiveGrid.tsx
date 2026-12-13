@@ -18,18 +18,31 @@
 // Under the headline, before the key-figure band, the canvas's lede (`lede`: the filter line and
 // Jaina's open suggestions) reads as the brief's last lines, not as a section of its own.
 //
-// Motion (../motion): on first paint modules enter staggered in reading order; a module that
-// changes place glides; one that arrives later as the latest answer enters with a brief violet
-// glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
+// Motion (../motion): on first paint modules enter staggered in reading order (up to the stagger
+// cap and only on screen: the rest are drawn at rest); a module that changes place glides; one that
+// arrives later as the latest answer enters with a brief violet glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
 // does not move. Under prefers-reduced-motion nothing moves. (No AnimatePresence: it clones its
 // children on every render, which would redraw every module body on each realtime fold.)
 
 import type { LiveModule } from '@continuum/contracts';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { cn } from '@/lib/utils';
-import { LIVE_EASE, LIVE_GLOW, useCanvasMotion } from '../motion';
+import {
+  LIVE_EASE,
+  LIVE_GLOW,
+  type LiveEntrance,
+  useCanvasMotion,
+  useCellEntrance,
+} from '../motion';
 import '../tokens.generated.css';
 import {
   isSeeded,
@@ -65,6 +78,26 @@ const PIECE = '[container-type:size] [container-name:piece]';
 const FLOW_PIECE =
   '[container-type:inline-size] [container-name:piece] flex flex-col [&>*:not(span)]:min-h-0 [&>*:not(span)]:shrink';
 
+/** A row's height in rem, for a section's size while the browser skips drawing it. */
+const ROW_REM: Record<LiveRowHeight, number> = { fit: 18, short: 18, tall: 22 };
+/** gap-y-7 between rows; the section title and its gap-3 above the grid. */
+const ROW_GAP_REM = 1.75;
+const TITLE_REM = 2.5;
+
+/**
+ * A named section off screen is not laid out or painted until it nears the viewport
+ * (content-visibility: auto): a 50-module canvas lays out only what is in view on its first frame.
+ * Its height while skipped is estimated from its rows (`auto` then remembers the drawn one), and the
+ * clip margin keeps a cell's glow and focus ring, which reach past the section, from being cut.
+ */
+const SKIPPED_OFF_SCREEN =
+  '[content-visibility:auto] [overflow-clip-margin:1rem] [contain-intrinsic-size:auto_var(--section-h)]';
+
+function estimatedHeight(rows: readonly LiveRowHeight[]): string {
+  const rem = rows.reduce((sum, row) => sum + ROW_REM[row], 0);
+  return `${rem + Math.max(0, rows.length - 1) * ROW_GAP_REM + TITLE_REM}rem`;
+}
+
 /** The space between modules: the open canvas separates them by air, not by borders. */
 const GAP = 'gap-x-8 gap-y-7';
 
@@ -98,6 +131,16 @@ function ArrivalGlow() {
       }}
     />
   );
+}
+
+/** A module's cell: it plays its entrance once when it mounts (../motion useCellEntrance). */
+function Cell({
+  entrance,
+  ...props
+}: ComponentProps<typeof motion.div> & { entrance: LiveEntrance }) {
+  const cell = useRef<HTMLDivElement>(null);
+  useCellEntrance(cell, entrance);
+  return <motion.div ref={cell} {...props} />;
 }
 
 function Section({
@@ -139,11 +182,18 @@ function Section({
       className={cn(
         'flex min-w-0 flex-col gap-3',
         '@4xl/live-canvas:[grid-column:var(--sc)/span_var(--ss)]',
+        named && SKIPPED_OFF_SCREEN,
       )}
       data-section={section.key}
       data-section-kind={section.kind}
       data-testid="live-canvas-section"
-      style={{ '--sc': section.col, '--ss': section.columns } as CSSProperties}
+      style={
+        {
+          '--sc': section.col,
+          '--ss': section.columns,
+          '--section-h': estimatedHeight(section.rows),
+        } as CSSProperties
+      }
     >
       <h2
         // In line with the modules' own titles (their frame's inner padding).
@@ -177,8 +227,7 @@ function Section({
               latest(module),
             );
             return (
-              <motion.div
-                animate={{ opacity: 1, y: 0 }}
+              <Cell
                 className={cn(
                   'relative min-w-0',
                   placement.flow
@@ -195,20 +244,17 @@ function Section({
                 data-section={section.key}
                 data-span={placement.colSpan}
                 data-testid="live-cell"
-                initial={entrance.initial}
+                entrance={entrance}
                 key={placement.id}
                 // A module that changes place (the person or Jaina moved it) glides there; a read
                 // landing changes no place, so it never moves anything.
                 layout={motionOf.reduce ? false : 'position'}
                 style={style}
-                transition={{
-                  ...motionOf.enterTransition(entrance.delay),
-                  layout: motionOf.glideTransition,
-                }}
+                transition={{ layout: motionOf.glideTransition }}
               >
                 {entrance.glow ? <ArrivalGlow /> : null}
                 {renderModule(module, { headline: false })}
-              </motion.div>
+              </Cell>
             );
           })}
       </div>
@@ -259,17 +305,15 @@ export function LiveGrid({ stream, modules, scroll = false, renderModule, lede }
     >
       {headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
-          <motion.div
-            animate={{ opacity: 1, y: 0 }}
+          <Cell
             className="min-w-0 [container-type:inline-size] [container-name:piece]"
             data-module-id={headline.id}
             data-section="headline"
             data-testid="live-cell"
-            initial={motionOf.entranceOf(headline.id, 0, false).initial}
-            transition={motionOf.enterTransition(0)}
+            entrance={motionOf.entranceOf(headline.id, 0, false)}
           >
             {renderModule(headline, { headline: true })}
-          </motion.div>
+          </Cell>
           {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
         </section>
       ) : lede ? (

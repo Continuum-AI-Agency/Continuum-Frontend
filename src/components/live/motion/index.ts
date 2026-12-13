@@ -1,4 +1,10 @@
-export { type LiveEntrance, useCanvasMotion } from './canvasMotion';
+export {
+  entersOnFirstPaint,
+  entranceFor,
+  type LiveEntrance,
+  useCanvasMotion,
+  useCellEntrance,
+} from './canvasMotion';
 export {
   enterDelay,
   LIVE_DURATION,

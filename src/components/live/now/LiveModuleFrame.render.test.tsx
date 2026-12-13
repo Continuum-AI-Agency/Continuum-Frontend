@@ -297,10 +297,20 @@ describe('LiveModuleFrame — the latest question wears the violet mark', () => 
 });
 
 describe('LiveModuleFrame — the body that overflows its cell', () => {
-  it('is a focusable, named region only while its content is taller than the cell', () => {
+  it('is a focusable, named region only while its content is taller than the cell', async () => {
     const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
     const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    const Observer = globalThis.ResizeObserver;
     try {
+      // As a browser does, the observer reports each element once it is laid out.
+      globalThis.ResizeObserver = class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe() {
+          queueMicrotask(() => this.report([], this as unknown as ResizeObserver));
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
       Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
         configurable: true,
         get: () => 900,
@@ -315,10 +325,11 @@ describe('LiveModuleFrame — the body that overflows its cell', () => {
         </Providers>,
       );
       const body = screen.getByTestId('live-module-body');
-      expect(body.getAttribute('tabindex')).toBe('0');
+      await waitFor(() => expect(body.getAttribute('tabindex')).toBe('0'));
       expect(body.getAttribute('role')).toBe('region');
       expect(body.getAttribute('aria-label')).toContain(MODULE.title);
     } finally {
+      globalThis.ResizeObserver = Observer;
       // The real getters live further up the prototype chain: restore or drop the stand-ins.
       if (height) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');

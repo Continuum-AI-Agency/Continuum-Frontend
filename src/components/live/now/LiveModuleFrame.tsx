@@ -146,7 +146,8 @@ function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
     const element = ref.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
-    measure();
+    // No measure here: the observer reports every element once it is laid out, so reading the
+    // box now would only force a layout of the whole canvas between commit and paint.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     for (const child of Array.from(element.children)) observer.observe(child);
