@@ -35,6 +35,7 @@ import { useBrandInsightsRefresh } from '@/lib/brand-insights/useBrandInsightsRe
 import { brandStorageKeyAiStudioLastDraft } from '@/lib/organic/ai-studio-bridge';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
+import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
 import { mapOneShotPostResponseToCalendarDraft } from '@/lib/organic/mapPlacementToDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
@@ -75,6 +76,7 @@ import { BulkActionToolbar } from './BulkActionToolbar';
 import { CalendarDndContext } from './CalendarDndContext';
 import { CalendarDraftCard } from './CalendarDraftCard';
 import { CalendarToolbar } from './CalendarToolbar';
+import { DraftsTrashControls } from './DraftsTrashControls';
 import {
   buildDayRange,
   buildWeekDays,
@@ -569,8 +571,34 @@ function OrganicCalendarWorkspaceInner({
     Object.keys(selectedAccountIds).length > 0 ? selectedAccountIds : platformAccountIds;
 
   const { show } = useToast();
+  // Every delete lands in Trash: say so and offer the way back. Undo restores the rows exactly
+  // and refetches, which puts their cards back where they were.
+  const refetchAfterRestoreRef = React.useRef<() => Promise<void>>(async () => undefined);
+  const announceTrashed = React.useCallback(
+    (backendIds: string[]) => {
+      if (!brandProfileId || backendIds.length === 0) return;
+      show({
+        title: uiText('draftsTrash.movedToTrash', { count: backendIds.length }),
+        description: uiText('draftsTrash.movedToTrashDescription', { days: 30 }),
+        variant: 'info',
+        durationMs: 10_000,
+        action: {
+          label: uiText('draftsTrash.undo'),
+          onClick: () => {
+            void restoreDrafts(brandProfileId, backendIds)
+              .then(() => refetchAfterRestoreRef.current())
+              .catch(() =>
+                show({ title: uiText('draftsTrash.restoreError'), variant: 'error' }),
+              );
+          },
+        },
+      });
+    },
+    [brandProfileId, show, uiText],
+  );
   const { refetch: refetchCalendarDrafts, isHydrated: isCalendarHydrated } =
     useCalendarDraftPersistence({
+      onDraftsTrashed: announceTrashed,
       brandProfileId,
       calendarDays,
       setCalendarDays,
@@ -593,6 +621,8 @@ function OrganicCalendarWorkspaceInner({
           variant: 'warning',
         }),
     });
+
+  refetchAfterRestoreRef.current = refetchCalendarDrafts;
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
   // brand so out-of-band agent drafts (chat tools, Stage-2 blueprint worker) hit
@@ -1799,6 +1829,19 @@ function OrganicCalendarWorkspaceInner({
                     postedContentCount={postedContent.length}
                     isFetchingPostedContent={isFetchingPostedContent}
                     onFetchPostedContent={fetchExternalPosts}
+                    trashControls={
+                      brandProfileId ? (
+                        <DraftsTrashControls
+                          brandId={brandProfileId}
+                          disabled={isGenerating || !isCalendarHydrated}
+                          onCleared={(result) => {
+                            void refetchCalendarDrafts();
+                            announceTrashed(result.trashed);
+                          }}
+                          onRestored={() => void refetchCalendarDrafts()}
+                        />
+                      ) : null
+                    }
                   />
                   {brandProfileId ? (
                     <CalendarPlanCard

@@ -2,6 +2,7 @@
 
 import {
   captionLimits,
+  findCaptionViolations,
   type HashtagTiers,
   platformCaptionLength,
   toPublishPlatform,
@@ -97,6 +98,31 @@ export function CaptionCharCount({
       >
         {len.toLocaleString(uiLocale)} / {limit.toLocaleString(uiLocale)}
       </span>
+    </div>
+  );
+}
+
+const quoted = (labels: readonly string[]) => labels.map((label) => `"${label}:"`).join(', ');
+
+/**
+ * Says, while the person edits, what the server's caption guard will say on save: a line that
+ * starts with a field heading ("TÍTULO:", "CAPTION:") or a production note ("Lámina 2:") would
+ * post as written. Same parser as the server, so the two never disagree. The caption is saved as
+ * typed either way; this only points at the lines.
+ */
+export function CaptionGuardNotice({ caption }: { caption: string }) {
+  const uiText = useTranslations('organic.captionGuard');
+  const violations = React.useMemo(() => findCaptionViolations(caption), [caption]);
+  if (violations.length === 0) return null;
+  const labelsOf = (kind: (typeof violations)[number]['kind']) => [
+    ...new Set(violations.filter((v) => v.kind === kind).map((v) => v.label)),
+  ];
+  const framing = labelsOf('framing_label');
+  const brief = labelsOf('production_brief');
+  return (
+    <div role="status" className="mt-1 space-y-0.5 text-2xs text-amber-600">
+      {framing.length > 0 && <p>{uiText('framing', { labels: quoted(framing) })}</p>}
+      {brief.length > 0 && <p>{uiText('brief', { labels: quoted(brief) })}</p>}
     </div>
   );
 }
@@ -197,7 +223,7 @@ export function EditableCaption({
 
   if (!editing) {
     const hasText = readoutValue.trim().length > 0;
-    return (
+    const readout = (
       <button
         ref={readoutRef}
         type="button"
@@ -223,6 +249,13 @@ export function EditableCaption({
         </span>
       </button>
     );
+    // The warning sits beside the readout, never inside the button: it is not part of its name.
+    return (
+      <>
+        {readout}
+        <CaptionGuardNotice caption={value} />
+      </>
+    );
   }
 
   return (
@@ -246,6 +279,7 @@ export function EditableCaption({
           editClassName,
         )}
       />
+      <CaptionGuardNotice caption={value} />
       <CaptionCharCount caption={value} platform={platform} hashtags={hashtags} />
     </div>
   );

@@ -34,6 +34,8 @@ export default async function PlannerHandoffPage({ searchParams }: PlannerHandof
       .from('organic_calendar_drafts')
       .select('brand_id')
       .eq('id', draftId)
+      // A link to a draft in Trash opens nothing: the planner does not show it.
+      .is('deleted_at', null)
       .maybeSingle();
     if (error) notFound();
     draftBrandId = data?.brand_id ?? null;

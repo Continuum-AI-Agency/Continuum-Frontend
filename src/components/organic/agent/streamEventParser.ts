@@ -4,6 +4,8 @@ import {
   type BulkContentPlan,
   bulkContentPlanSchema,
   chatMediaStripDataSchema,
+  draftMediaProgressSchema,
+  draftMediaQuoteSchema,
   headlessBatchQuoteSchema,
   type MediaSearchResultsFrame,
   mediaCostPlanSchema,
@@ -512,6 +514,9 @@ const lenientBatchQuoteSchema = z.object(headlessBatchQuoteSchema.shape);
 // Decoration beside the card, never its gate: an unreadable plan just drops.
 const lenientCostPlanSchema = z.object(mediaCostPlanSchema.shape);
 
+// generate_draft_media's card IS its gate: an unreadable quote leaves the card fail-closed.
+const lenientDraftMediaQuoteSchema = z.object(draftMediaQuoteSchema.shape);
+
 function parseToolApproval(event: Record<string, unknown>): ToolApproval | null {
   const payload = getEventPayload(event);
   const approvalId = readNonEmptyString(payload.approvalId);
@@ -520,6 +525,7 @@ function parseToolApproval(event: Record<string, unknown>): ToolApproval | null 
   if (!approvalId || !toolCallId || !toolName) return null;
   const batchPreview = lenientBatchQuoteSchema.safeParse(payload.batchPreview);
   const costPlan = lenientCostPlanSchema.safeParse(payload.costPlan);
+  const draftMediaQuote = lenientDraftMediaQuoteSchema.safeParse(payload.draftMediaQuote);
   return {
     approvalId,
     toolCallId,
@@ -527,6 +533,7 @@ function parseToolApproval(event: Record<string, unknown>): ToolApproval | null 
     input: payload.input,
     ...(batchPreview.success ? { batchPreview: batchPreview.data } : {}),
     ...(costPlan.success ? { costPlan: costPlan.data } : {}),
+    ...(draftMediaQuote.success ? { draftMediaQuote: draftMediaQuote.data } : {}),
   };
 }
 
@@ -652,6 +659,12 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
       const batch = headlessBatchStatusReader.safeParse(getEventPayload(frame));
       return batch.success
         ? { kind: 'uiCard', card: { type: 'headless_batch', data: batch.data } }
+        : { kind: 'invalid', type };
+    }
+    case 'ui.draft_media': {
+      const progress = draftMediaProgressSchema.safeParse(getEventPayload(frame));
+      return progress.success
+        ? { kind: 'uiCard', card: { type: 'draft_media', data: progress.data } }
         : { kind: 'invalid', type };
     }
     case 'ui.skill_proposal': {

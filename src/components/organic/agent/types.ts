@@ -5,6 +5,8 @@ import type {
   AgentDocumentAttachment,
   BulkContentPlan,
   ChatMediaStripData,
+  DraftMediaProgress,
+  DraftMediaQuote,
   HeadlessBatchQuote,
   MediaCostPlan,
   MediaSearchResultsFrame,
@@ -88,7 +90,8 @@ export type UiCard =
   | { type: 'skill_proposal'; data: SkillProposalCardData }
   | { type: 'aeo_snapshot'; data: UiAeoSnapshotCard }
   | { type: 'agent_delegated'; data: AgentDelegatedFrameData }
-  | { type: 'headless_batch'; data: ReadHeadlessBatchStatus };
+  | { type: 'headless_batch'; data: ReadHeadlessBatchStatus }
+  | { type: 'draft_media'; data: DraftMediaProgress };
 
 export type BulkRunStatus = 'running' | 'completed' | 'failed';
 
@@ -219,6 +222,8 @@ export type ToolApproval = {
   batchPreview?: HeadlessBatchQuote;
   /** A headless media tool's priced pre-plan: every generation the approval pays for. */
   costPlan?: MediaCostPlan;
+  /** generate_draft_media only: each draft it pays for and the set's price. */
+  draftMediaQuote?: DraftMediaQuote;
 };
 
 export type ConversationMessage = {
