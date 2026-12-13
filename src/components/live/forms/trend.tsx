@@ -1,0 +1,314 @@
+'use client';
+
+// A trend with its axes: the chart every data view of a series draws (the timeseries renderer, a
+// Watchman threshold over it, a scenario's what-if, a compare pair on one scale). Lines share one
+// axis (never two scales); an unmeasured point is a gap, never a zero. It carries what a series can
+// carry: a reference line, Watchman thresholds, dated event marks, a projection band and the
+// out-of-normal points, and it is read instant by instant with the DayReader (mouse, touch, arrows).
+//
+// The value axis starts at zero when every value is zero or more, so a row and a value are
+// proportional: ThresholdTimeseries reads a dragged threshold back from that (`data-plot-*`).
+
+import type { LiveAnomaly, LiveEventMark, LiveThresholdMark, LiveUnit } from '@continuum/contracts';
+import type { ArchetypeLocale } from '../archetypes/copy';
+import { formatAxisValue, formatTick } from '../archetypes/format';
+import { TONE_STROKE } from '../archetypes/primitives';
+import type { ArchetypeSize } from '../archetypes/types';
+import { AnomalyMarks, DayReader } from './DayReader';
+import { type DrawnLine, LineLayer, runsOf } from './lines';
+import { metricOf, type SeriesShape, type VisualPoint } from './shape';
+import { Chart, fitHeight, INK, Label, n1, partColor, textWidth, useChartBox } from './svg';
+
+export type TrendLine = {
+  key: string;
+  label: string;
+  /** One value per instant of the plot, null where the line has no measure. */
+  values: readonly (number | null)[];
+  color?: string;
+  dash?: readonly number[];
+};
+
+export type TrendBand = {
+  low: readonly (number | null)[];
+  high: readonly (number | null)[];
+  color: string;
+};
+
+export type TrendPlotProps = {
+  label: string;
+  unit: LiveUnit;
+  currency?: string;
+  granularity: SeriesShape['granularity'];
+  locale: ArchetypeLocale;
+  size: ArchetypeSize;
+  /** The instants across the plot, in order. */
+  instants: readonly string[];
+  lines: readonly TrendLine[];
+  band?: TrendBand;
+  reference?: { value: number; label: string };
+  thresholds?: readonly LiveThresholdMark[];
+  /** Events placed on an instant (snapEventsToInstants). */
+  events?: ReadonlyMap<string, readonly LiveEventMark[]>;
+  anomalies?: readonly LiveAnomaly[];
+  /** A fixed value range (a shared scale); otherwise the plot's own. */
+  domain?: { min: number; max: number };
+  /** Words for an instant on the axis and in the readout; formatTick by default. */
+  when?: (t: string) => string;
+  /** Draw the value axis and the dates (the S size draws the lines alone). */
+  axes?: boolean;
+  /** The colour a dated event wears. */
+  eventStroke?: (event: LiveEventMark) => string;
+  /** A drawing whose data is read elsewhere (a table): the pointer reads it, the keyboard skips it. */
+  decorative?: boolean;
+};
+
+/** The drawn height of a plot when the slot gives none: what each module size had before. */
+const FALLBACK_HEIGHT: Record<ArchetypeSize, number> = { S: 70, M: 125, L: 195, XL: 223 };
+
+function niceStep(raw: number): number {
+  if (!(raw > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / power;
+  const nice =
+    fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  return nice * power;
+}
+
+/** A value range on round numbers, with about `count` ticks; from zero when nothing is negative. */
+export function niceDomain(
+  values: readonly number[],
+  count = 4,
+): { min: number; max: number; ticks: number[] } {
+  const finite = values.filter((value) => Number.isFinite(value));
+  const low = Math.min(0, ...finite);
+  let high = Math.max(...finite, 0);
+  if (high === low) high = low + 1;
+  const step = niceStep((high - low) / (count - 1));
+  const min = Math.floor(low / step) * step;
+  const max = Math.ceil(high / step) * step;
+  const ticks: number[] = [];
+  for (let tick = min; tick <= max + step / 2; tick += step) ticks.push(Number(tick.toFixed(10)));
+  return { min, max, ticks };
+}
+
+/** The instants where a band has both edges, as runs of consecutive indices. */
+function bandRuns(band: TrendBand): number[][] {
+  const runs: number[][] = [];
+  let run: number[] = [];
+  band.low.forEach((low, index) => {
+    if (low == null || band.high[index] == null) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push(index);
+  });
+  if (run.length) runs.push(run);
+  return runs;
+}
+
+const DEFAULT_EVENT_STROKE = () => 'var(--foreground)';
+
+export function TrendPlot({
+  label,
+  unit,
+  currency,
+  granularity,
+  locale,
+  size,
+  instants,
+  lines,
+  band,
+  reference,
+  thresholds = [],
+  events,
+  anomalies = [],
+  domain,
+  when,
+  axes = true,
+  eventStroke = DEFAULT_EVENT_STROKE,
+  decorative = false,
+}: TrendPlotProps) {
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, FALLBACK_HEIGHT[size], 64, 320);
+  const say = when ?? ((t: string) => formatTick(t, granularity, locale));
+  const measured = [
+    ...lines.flatMap((line) => line.values),
+    ...(band ? [...band.low, ...band.high] : []),
+  ].filter((value): value is number => value != null && Number.isFinite(value));
+  const scale = domain
+    ? { ...domain, ticks: niceDomain([domain.min, domain.max]).ticks }
+    : niceDomain([
+        ...measured,
+        ...(reference ? [reference.value] : []),
+        ...thresholds.map((threshold) => threshold.value),
+      ]);
+  const tickText = scale.ticks.map((tick) => formatAxisValue(tick, unit, currency, locale));
+  const left = axes ? Math.max(...tickText.map((text) => textWidth(text, 10))) + 8 : 2;
+  const top = 8;
+  const bottom = height - (axes ? 18 : 4);
+  const right = W - 6;
+  const span = scale.max - scale.min || 1;
+  const count = instants.length;
+  const x = (index: number) =>
+    count <= 1 ? (left + right) / 2 : left + (index / (count - 1)) * (right - left);
+  const y = (value: number) => bottom - ((value - scale.min) / span) * (bottom - top);
+  const clampY = (value: number) => Math.min(bottom, Math.max(top, y(value)));
+
+  const drawn: DrawnLine[] = lines.map((line, index) => ({
+    key: line.key,
+    color: line.color ?? partColor(index),
+    runs: runsOf(line.values, (value) => value, x, y),
+    ...(line.dash ? { dash: line.dash } : {}),
+  }));
+  const shape: SeriesShape = {
+    kind: 'series',
+    metric: metricOf({ label, unit, ...(currency ? { currency } : {}) }),
+    granularity,
+    series: lines.map((line) => ({
+      key: line.key,
+      label: line.label,
+      points: instants.map((t, index): VisualPoint => ({ t, value: line.values[index] ?? null })),
+    })),
+    events: [],
+    anomalies: [...anomalies],
+  };
+  const firstT = instants[0];
+  const lastT = instants[count - 1];
+  const midT = count > 4 ? instants[Math.floor((count - 1) / 2)] : undefined;
+  const placed = [...(events?.entries() ?? [])]
+    .map(([t, list]) => ({ t, list, index: instants.indexOf(t) }))
+    .filter((entry) => entry.index >= 0 && entry.list.length > 0);
+
+  return (
+    <Chart height={height} interactive={!decorative} label={label} width={W}>
+      <g
+        data-plot-bottom={n1(bottom)}
+        data-plot-left={n1(left)}
+        data-plot-top={n1(top)}
+        data-testid="live-trend-plot"
+      >
+        {axes ? (
+          <g data-trend-axis="y">
+            {scale.ticks.map((tick, index) => (
+              <g key={tick}>
+                <line
+                  stroke={INK.line}
+                  strokeDasharray={tick === scale.min ? undefined : '2 4'}
+                  x1={n1(left)}
+                  x2={n1(right)}
+                  y1={n1(y(tick))}
+                  y2={n1(y(tick))}
+                />
+                <Label anchor="end" size={10} x={left - 6} y={y(tick) + 3.5}>
+                  {tickText[index] as string}
+                </Label>
+              </g>
+            ))}
+          </g>
+        ) : null}
+        {band ? (
+          <g data-trend-band="">
+            {bandRuns(band).map((run) => (
+              <polygon
+                fill={band.color}
+                fillOpacity={0.14}
+                key={`band:${run[0]}`}
+                points={[
+                  ...run.map((index) => `${n1(x(index))},${n1(y(band.high[index] as number))}`),
+                  ...[...run]
+                    .reverse()
+                    .map((index) => `${n1(x(index))},${n1(y(band.low[index] as number))}`),
+                ].join(' ')}
+              />
+            ))}
+          </g>
+        ) : null}
+        {reference ? (
+          <line
+            data-reference={reference.value}
+            stroke={INK.muted}
+            strokeDasharray="4 4"
+            x1={n1(left)}
+            x2={n1(right)}
+            y1={n1(clampY(reference.value))}
+            y2={n1(clampY(reference.value))}
+          >
+            <title>{reference.label}</title>
+          </line>
+        ) : null}
+        {thresholds.map((threshold) => (
+          <line
+            data-threshold-label={threshold.label}
+            data-threshold-value={threshold.value}
+            key={`threshold:${threshold.label}:${threshold.value}`}
+            stroke={TONE_STROKE[threshold.tone ?? 'warning']}
+            strokeDasharray="6 3"
+            x1={n1(left)}
+            x2={n1(right)}
+            y1={n1(clampY(threshold.value))}
+            y2={n1(clampY(threshold.value))}
+          >
+            <title>{threshold.label}</title>
+          </line>
+        ))}
+        {placed.map(({ t, list, index }) => {
+          const first = list[0] as LiveEventMark;
+          const stroke = eventStroke(first);
+          return (
+            <g data-event-mark={first.type} key={`event:${t}`} pointerEvents="none">
+              <line
+                stroke={stroke}
+                strokeDasharray="2 3"
+                strokeOpacity={0.6}
+                x1={n1(x(index))}
+                x2={n1(x(index))}
+                y1={n1(top)}
+                y2={n1(bottom)}
+              />
+              <circle
+                cx={n1(x(index))}
+                cy={n1(top + 3)}
+                fill={INK.card}
+                r={3.5}
+                stroke={stroke}
+                strokeWidth={1.5}
+              />
+              <title>{list.map((event) => `${event.label} · ${event.source}`).join('\n')}</title>
+            </g>
+          );
+        })}
+        <LineLayer height={height} lines={drawn} width={W} />
+        <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
+        {axes ? (
+          <g data-trend-axis="x">
+            {axes && firstT ? (
+              <Label size={10} x={left} y={height - 4}>
+                {say(firstT)}
+              </Label>
+            ) : null}
+            {axes && midT ? (
+              <Label anchor="middle" size={10} x={(left + right) / 2} y={height - 4}>
+                {say(midT)}
+              </Label>
+            ) : null}
+            {axes && lastT && count > 1 ? (
+              <Label anchor="end" size={10} x={right} y={height - 4}>
+                {say(lastT)}
+              </Label>
+            ) : null}
+          </g>
+        ) : null}
+        <DayReader
+          base={bottom}
+          focusable={!decorative}
+          locale={locale}
+          notes={(t) => (events?.get(t) ?? []).map((event) => `${event.label} · ${event.source}`)}
+          shape={shape}
+          when={say}
+          x={x}
+          y={y}
+        />
+      </g>
+    </Chart>
+  );
+}

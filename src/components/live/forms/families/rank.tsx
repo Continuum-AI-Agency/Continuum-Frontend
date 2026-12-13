@@ -28,6 +28,7 @@ function nameColumn(labels: readonly string[], base: number, width: number): num
   return Math.round(Math.min(width * 0.38, Math.max(base, longest + 10)));
 }
 
+import { Grow, Slide } from '../motion';
 import { listPrefers, prefer } from '../prefers';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
@@ -78,25 +79,30 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
         {`${say(locale, 'promedio', 'average')} ${fmt(shape.metric, avg, locale)}`}
       </Label>
       {items.map((item, index) => {
-        const y = index * rowH;
-        const mid = y + rowH / 2;
+        // Each row is drawn at its own origin and slid to its place: when the ranking changes
+        // because of the person, rows glide to their new order.
+        const mid = rowH / 2;
         return (
-          <g data-form-item={item.key} key={item.key}>
-            <Label short={names[index]} tone="text" x={0} y={mid + 4}>
-              {item.label}
-            </Label>
-            <rect
-              fill={index === 0 ? INK.accent : INK.dim}
-              height={barH}
-              rx={4}
-              width={n1(Math.max(scale(item.value), 1))}
-              x={labelW}
-              y={n1(mid - barH / 2)}
-            />
-            <Label halo tone="value" x={labelW + scale(item.value) + 6} y={mid + 4}>
-              {fmt(shape.metric, item.value, locale)}
-            </Label>
-          </g>
+          <Slide key={item.key} y={index * rowH}>
+            <g data-form-item={item.key}>
+              <Label short={names[index]} tone="text" x={0} y={mid + 4}>
+                {item.label}
+              </Label>
+              <Grow from="left" index={index}>
+                <rect
+                  fill={index === 0 ? INK.accent : INK.dim}
+                  height={barH}
+                  rx={4}
+                  width={n1(Math.max(scale(item.value), 1))}
+                  x={labelW}
+                  y={n1(mid - barH / 2)}
+                />
+              </Grow>
+              <Label halo tone="value" x={labelW + scale(item.value) + 6} y={mid + 4}>
+                {fmt(shape.metric, item.value, locale)}
+              </Label>
+            </g>
+          </Slide>
         );
       })}
     </Chart>
@@ -166,20 +172,24 @@ function LollipopChart({ shape, locale }: FormChartProps<'items'>) {
   return (
     <Chart height={height} label={shape.metric.label} width={width}>
       {items.map((item, index) => {
-        const y = index * rowH + rowH / 2;
+        const y = rowH / 2;
         const end = labelW + scale(item.value);
         const color = index === 0 ? INK.accent : INK.dim;
         return (
-          <g data-form-item={item.key} key={item.key}>
-            <Label short={names[index]} tone="text" x={0} y={y + 4}>
-              {item.label}
-            </Label>
-            <line stroke={color} strokeWidth={2} x1={labelW} x2={n1(end)} y1={y} y2={y} />
-            <circle cx={n1(end)} cy={y} fill={color} r={5.5} />
-            <Label tone="value" x={end + 10} y={y + 4}>
-              {fmt(shape.metric, item.value, locale)}
-            </Label>
-          </g>
+          <Slide key={item.key} y={index * rowH}>
+            <g data-form-item={item.key}>
+              <Label short={names[index]} tone="text" x={0} y={y + 4}>
+                {item.label}
+              </Label>
+              <Grow from="left" index={index}>
+                <line stroke={color} strokeWidth={2} x1={labelW} x2={n1(end)} y1={y} y2={y} />
+                <circle cx={n1(end)} cy={y} fill={color} r={5.5} />
+              </Grow>
+              <Label tone="value" x={end + 10} y={y + 4}>
+                {fmt(shape.metric, item.value, locale)}
+              </Label>
+            </g>
+          </Slide>
         );
       })}
     </Chart>

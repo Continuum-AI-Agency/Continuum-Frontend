@@ -102,7 +102,10 @@ function Agenda({
         {shownDays.map((day) => (
           // A narrow card puts the day over its events, and keeps each event to its time and
           // title: the channel, status and action come back when there is room for them.
-          <li className="flex min-w-0 flex-col gap-1 @xs/archetype:flex-row @xs/archetype:gap-3" key={day}>
+          <li
+            className="flex min-w-0 flex-col gap-1 @xs/archetype:flex-row @xs/archetype:gap-3"
+            key={day}
+          >
             <time
               className="shrink-0 text-muted-foreground text-xs @xs/archetype:w-20"
               dateTime={day}

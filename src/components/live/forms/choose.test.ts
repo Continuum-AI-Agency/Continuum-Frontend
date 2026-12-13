@@ -75,6 +75,8 @@ describe('chooseForm', () => {
     if (!module) throw new Error('no drawable module');
     const misfit = LIVE_FORMS.find((form) => form.kind !== shapeOfModule(module)?.kind);
     if (!misfit) throw new Error('one form kind only');
-    expect(assignForms([module], new Map([[module.id, misfit.id]])).get(module.id)).not.toBe(misfit.id);
+    expect(assignForms([module], new Map([[module.id, misfit.id]])).get(module.id)).not.toBe(
+      misfit.id,
+    );
   });
 });

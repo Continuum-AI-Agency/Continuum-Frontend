@@ -162,7 +162,8 @@ export function PulseScheduleDialog({
               value={cadence}
               onValueChange={(value) => {
                 const next: string = value;
-                if (next === 'weekly' || next === 'biweekly' || next === 'monthly') setCadence(next);
+                if (next === 'weekly' || next === 'biweekly' || next === 'monthly')
+                  setCadence(next);
               }}
             >
               <ToggleGroupItem value="weekly">{copy.pulseWeekly}</ToggleGroupItem>

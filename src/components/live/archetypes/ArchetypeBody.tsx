@@ -14,7 +14,7 @@ import { useFormFor } from '../forms/FormsProvider';
 import { shapeOf } from '../forms/shape';
 import { VisualCard } from '../forms/VisualCard';
 import { BodyBoundary } from './BodyBoundary';
-import { LIVE_ARCHETYPES } from './registry';
+import { LIVE_ARCHETYPES, preloadArchetype } from './registry';
 import { InvalidState, MissingState, PendingState, UnavailableState } from './states';
 import type { ArchetypeSize } from './types';
 
@@ -69,6 +69,10 @@ function ReadyBody({
 }) {
   const shape = useMemo(() => shapeOf(module.archetype, data), [module.archetype, data]);
   const form = useFormFor(module.id, shape);
+  // The form draws now; its data view ("Ver datos") loads behind it so the flip is instant.
+  useEffect(() => {
+    preloadArchetype(module.archetype).catch(() => undefined);
+  }, [module.archetype]);
   const Renderer = LIVE_ARCHETYPES[module.archetype];
   const dataView = <Renderer data={data} module={module} size={size} />;
   if (!form || !shape) return dataView;

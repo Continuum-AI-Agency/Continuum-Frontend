@@ -5,14 +5,17 @@
 // figure), and back.
 
 import type { LiveModule } from '@continuum/contracts';
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useArchetypeLocale } from '../archetypes/copy';
 import { livePaletteClass } from '../archetypes/palette';
 import type { ArchetypeSize } from '../archetypes/types';
+import { ChartMotionKey } from './motion';
 import { useFormPointing } from './pointing';
+import { RollingFigure } from './rolling';
 import type { VisualShape } from './shape';
-import { type ChartBox, ChartBoxProvider, chartBoxOf, VIEW_W } from './svg';
+import { useSlotBox } from './slot';
+import { ChartBoxProvider } from './svg';
 import { type AnyFormSpec, say } from './types';
 
 /** A money hero is drawn without its ISO code (like the chart's own labels); the code follows it
@@ -68,7 +71,7 @@ export function VisualCard({
                   size === 'S' || size === 'M' ? 'text-2xl' : 'text-3xl',
                 )}
               >
-                {reading.hero.value}
+                <RollingFigure locale={locale} value={reading.hero.value} />
               </span>
               {heroCurrency(reading.hero.value, shape) ? (
                 <span className="font-mono text-muted-foreground text-xs">
@@ -83,9 +86,11 @@ export function VisualCard({
             </p>
           ) : null}
           <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5" ref={chartRef}>
-            <ChartBoxProvider value={box}>
-              <Chart locale={locale} shape={shape} size={size} />
-            </ChartBoxProvider>
+            <ChartMotionKey value={`${module.id}:${form.id}`}>
+              <ChartBoxProvider value={box}>
+                <Chart locale={locale} shape={shape} size={size} />
+              </ChartBoxProvider>
+            </ChartMotionKey>
           </div>
           <p className="line-clamp-2 text-[13px] leading-snug" data-testid="live-form-take">
             {reading.take}
@@ -113,44 +118,4 @@ export function VisualCard({
       </div>
     </div>
   );
-}
-
-type Measure = () => void;
-
-/**
- * One ResizeObserver for every card on the canvas: 50 cards are 50 targets of one observer, not
- * 50 observers each waking the main thread on a resize.
- */
-const sharedSlots = (() => {
-  let observer: ResizeObserver | null = null;
-  const measures = new Map<Element, Measure>();
-  return {
-    observe(slot: Element, measure: Measure): () => void {
-      observer ??= new ResizeObserver((entries) => {
-        for (const entry of entries) measures.get(entry.target)?.();
-      });
-      measures.set(slot, measure);
-      observer.observe(slot);
-      return () => {
-        measures.delete(slot);
-        observer?.unobserve(slot);
-      };
-    },
-  };
-})();
-
-/** The chart slot's box, measured while the chart shows and re-measured when the card resizes. */
-function useSlotBox(ref: RefObject<HTMLDivElement | null>, active: boolean): ChartBox {
-  const [box, setBox] = useState<ChartBox>({ w: VIEW_W, h: 0 });
-  useEffect(() => {
-    const slot = ref.current;
-    if (!active || !slot || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const next = chartBoxOf({ width: slot.clientWidth, height: slot.clientHeight });
-      setBox((held) => (held.w === next.w && Math.abs(held.h - next.h) < 4 ? held : next));
-    };
-    measure();
-    return sharedSlots.observe(slot, measure);
-  }, [ref, active]);
-  return box;
 }

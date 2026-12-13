@@ -16,7 +16,9 @@ export type FormFamily =
   | 'parts'
   | 'relations'
   | 'creative'
-  | 'status';
+  | 'status'
+  | 'flow'
+  | 'map';
 
 export type FormReading = {
   /** The figure that answers the question, formatted, with a short caption beside it. */

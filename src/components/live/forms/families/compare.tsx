@@ -5,6 +5,7 @@
 import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
+import { Grow } from '../motion';
 import { listPrefers, prefer } from '../prefers';
 import { metricOf, type SubjectsShape } from '../shape';
 import { Chart, clip, fmt, INK, Label, Legend, n1, partColor, useChartBox, VIEW_W } from '../svg';
@@ -222,14 +223,16 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
                 const x = groupX + si * (colW + gap);
                 return (
                   <g data-form-item={`${subject.key}:${label}`} key={subject.key}>
-                    <rect
-                      fill={partColor(si, subject.label)}
-                      height={n1(Math.max(base - y(value), 1))}
-                      rx={3}
-                      width={n1(colW)}
-                      x={n1(x)}
-                      y={n1(y(value))}
-                    />
+                    <Grow from="bottom" index={li * subjects.length + si}>
+                      <rect
+                        fill={partColor(si, subject.label)}
+                        height={n1(Math.max(base - y(value), 1))}
+                        rx={3}
+                        width={n1(colW)}
+                        x={n1(x)}
+                        y={n1(y(value))}
+                      />
+                    </Grow>
                     {eachFits && values[si] ? (
                       <Label
                         anchor="middle"

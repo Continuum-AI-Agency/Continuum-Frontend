@@ -3,6 +3,7 @@
 // past the fifth fold into one "Others" part made of their real values, never an invented rest.
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { Grow, Sweep } from '../motion';
 import { prefer } from '../prefers';
 import { type ItemsShape, measuredItems } from '../shape';
 import {
@@ -124,22 +125,24 @@ function DonutChart({ shape, locale }: FormChartProps<'items'>) {
   let angle = -Math.PI / 2;
   const ring = (
     <Chart height={height} label={shape.metric.label} width={width}>
-      {parts.map((part, index) => {
-        const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
-        const a0 = angle;
-        angle += sweep;
-        if (sweep <= 0) return null;
-        // A part that is the whole circle is drawn a hair short, so the arc has two distinct ends.
-        const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
-        return (
-          <path
-            d={arcPath(cx, cy, inner, outer, a0 + 0.012, Math.max(a0 + 0.012, end))}
-            data-form-item={part.key}
-            fill={partColor(index)}
-            key={part.key}
-          />
-        );
-      })}
+      <Sweep cx={cx} cy={cy} r={outer}>
+        {parts.map((part, index) => {
+          const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
+          const a0 = angle;
+          angle += sweep;
+          if (sweep <= 0) return null;
+          // A part that is the whole circle is drawn a hair short, so the arc has two distinct ends.
+          const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
+          return (
+            <path
+              d={arcPath(cx, cy, inner, outer, a0 + 0.012, Math.max(a0 + 0.012, end))}
+              data-form-item={part.key}
+              fill={partColor(index)}
+              key={part.key}
+            />
+          );
+        })}
+      </Sweep>
       <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
         {fmt(shape.metric, total, locale)}
       </Label>
@@ -382,14 +385,16 @@ function StackedChart({ shape, locale }: FormChartProps<'items'>) {
           x += w;
           return (
             <g data-form-item={part.key} key={part.key}>
-              <rect
-                fill={partColor(index)}
-                height={40}
-                rx={5}
-                width={n1(Math.max(w - 2, 1))}
-                x={n1(x0)}
-                y={0}
-              />
+              <Grow from="left" index={index}>
+                <rect
+                  fill={partColor(index)}
+                  height={40}
+                  rx={5}
+                  width={n1(Math.max(w - 2, 1))}
+                  x={n1(x0)}
+                  y={0}
+                />
+              </Grow>
               {w > 40 ? (
                 <Label tone="inverse" x={x0 + 8} y={25}>
                   {`${pctOf(part.value, total)}%`}

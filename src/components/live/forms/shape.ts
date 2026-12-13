@@ -9,11 +9,18 @@
 
 import {
   ArchetypeDataSchemas,
+  type BubbleMapData,
+  type LiveAnomaly,
   type LiveArchetype,
+  type LiveBubble,
+  type LiveBubbleAxis,
   type LiveEventMark,
   type LiveFigure,
+  type LiveSankeyFlow,
+  type LiveSankeyNode,
   type LiveTone,
   type LiveUnit,
+  type SankeyData,
   type TableData,
 } from '@continuum/contracts';
 
@@ -57,6 +64,8 @@ export type SeriesShape = {
   series: { key: string; label: string; points: VisualPoint[] }[];
   reference?: LiveFigure;
   events: LiveEventMark[];
+  /** Out-of-normal points the read marked (stage 6); empty when the read was not annotated. */
+  anomalies: LiveAnomaly[];
 };
 export type ItemsShape = {
   kind: 'items';
@@ -76,13 +85,39 @@ export type StagesShape = {
   stages: { key: string; label: string; figure: LiveFigure; fromPrevious: number | null }[];
 };
 
+/** A measured flow that can be drawn: both ends known, an amount above zero, no loop. */
+export type DrawableFlow = { key: string; from: string; to: string; value: number };
+export type FlowsShape = {
+  kind: 'flows';
+  metric: VisualMetric;
+  nodes: { key: string; label: string; kind: LiveSankeyNode['kind'] }[];
+  /** Every flow of the payload, drawn or not (its reason and amount, for the readout). */
+  flows: LiveSankeyFlow[];
+  links: DrawableFlow[];
+  total?: LiveFigure;
+  highlightKey?: string;
+};
+/** A bubble with both coordinates measured; its size falls back to 0 (the smallest mark). */
+export type PlacedBubble = { x: number; y: number; z: number; bubble: LiveBubble };
+export type BubblesShape = {
+  kind: 'bubbles';
+  x: LiveBubbleAxis;
+  y: LiveBubbleAxis;
+  sizeLabel: string;
+  placed: PlacedBubble[];
+  unplaced: LiveBubble[];
+  quadrants?: BubbleMapData['quadrants'];
+};
+
 export type VisualShape =
   | FigureShape
   | FiguresShape
   | SeriesShape
   | ItemsShape
   | SubjectsShape
-  | StagesShape;
+  | StagesShape
+  | FlowsShape
+  | BubblesShape;
 export type ShapeKind = VisualShape['kind'];
 export type ShapeOf<K extends ShapeKind> = Extract<VisualShape, { kind: K }>;
 
@@ -210,6 +245,7 @@ export function shapeOf(archetype: LiveArchetype, data: unknown): VisualShape | 
         series,
         ...(parsed.data.reference ? { reference: parsed.data.reference } : {}),
         events: parsed.data.eventMarks?.events ?? [],
+        anomalies: parsed.data.anomalies ?? [],
       };
     }
     case 'ranked_list': {
@@ -309,9 +345,107 @@ export function shapeOf(archetype: LiveArchetype, data: unknown): VisualShape | 
       if (!parsed.success) return null;
       return { kind: 'stages', stages: parsed.data.stages };
     }
+    case 'sankey': {
+      const parsed = ArchetypeDataSchemas.sankey.safeParse(data);
+      return parsed.success ? flowsShape(parsed.data) : null;
+    }
+    case 'bubble_map': {
+      const parsed = ArchetypeDataSchemas.bubble_map.safeParse(data);
+      if (!parsed.success) return null;
+      const shape = bubblesShape(parsed.data);
+      // One placed bubble is a dot, not a map: the list says it better.
+      return shape.placed.length >= 2 ? shape : null;
+    }
     default:
       return null;
   }
+}
+
+/**
+ * The flows a sankey can draw: both ends are nodes, the amount is measured and above zero, and
+ * the flow does not close a loop (a band has to stand for a real amount moving one way).
+ */
+export function drawableFlows(data: SankeyData): DrawableFlow[] {
+  const nodes = new Set(data.nodes.map((node) => node.key));
+  const adjacency = new Map<string, Set<string>>();
+  const reaches = (from: string, to: string): boolean => {
+    const stack = [from];
+    const seen = new Set<string>();
+    while (stack.length) {
+      const current = stack.pop() as string;
+      if (current === to) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      for (const next of adjacency.get(current) ?? []) stack.push(next);
+    }
+    return false;
+  };
+  const out: DrawableFlow[] = [];
+  for (const flow of data.flows) {
+    const value = flow.amount.value;
+    if (!nodes.has(flow.from) || !nodes.has(flow.to) || flow.from === flow.to) continue;
+    if (value == null || !Number.isFinite(value) || value <= 0) continue;
+    if (reaches(flow.to, flow.from)) continue;
+    adjacency.set(flow.from, new Set([...(adjacency.get(flow.from) ?? []), flow.to]));
+    out.push({ key: flow.key, from: flow.from, to: flow.to, value });
+  }
+  return out;
+}
+
+/** A sankey as a shape; null when no flow can be drawn. */
+export function flowsShape(data: SankeyData): FlowsShape | null {
+  const links = drawableFlows(data);
+  const first = data.flows.find((flow) => links.some((link) => link.key === flow.key));
+  if (!first) return null;
+  return {
+    kind: 'flows',
+    metric: metricOf(first.amount),
+    nodes: data.nodes.map((node) => ({ key: node.key, label: node.label, kind: node.kind })),
+    flows: data.flows,
+    links,
+    ...(data.total ? { total: data.total } : {}),
+    ...(data.highlightKey ? { highlightKey: data.highlightKey } : {}),
+  };
+}
+
+/** Bubbles split into placed (x and y measured) and unplaced, never drawn at zero. */
+export function placeBubbles(data: BubbleMapData): {
+  own: PlacedBubble[];
+  competitor: PlacedBubble[];
+  unplaced: LiveBubble[];
+} {
+  const own: PlacedBubble[] = [];
+  const competitor: PlacedBubble[] = [];
+  const unplaced: LiveBubble[] = [];
+  for (const bubble of data.bubbles) {
+    if (bubble.x.value == null || bubble.y.value == null) {
+      unplaced.push(bubble);
+      continue;
+    }
+    const placed = {
+      x: bubble.x.value,
+      y: bubble.y.value,
+      z: Math.max(0, bubble.size.value ?? 0),
+      bubble,
+    };
+    (bubble.owner === 'own' ? own : competitor).push(placed);
+  }
+  return { own, competitor, unplaced };
+}
+
+/** A bubble map as a shape, however many bubbles it can place (the data view draws even one). */
+export function bubblesShape(data: BubbleMapData): BubblesShape {
+  const { own, competitor, unplaced } = placeBubbles(data);
+  return {
+    kind: 'bubbles',
+    x: data.x,
+    y: data.y,
+    sizeLabel: data.sizeLabel,
+    // Competitors first, so the brand's own bubbles are drawn on top.
+    placed: [...competitor, ...own],
+    unplaced,
+    ...(data.quadrants ? { quadrants: data.quadrants } : {}),
+  };
 }
 
 /** Items with a measured value, in the payload's order. */

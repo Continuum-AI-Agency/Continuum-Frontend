@@ -1,12 +1,12 @@
 // The V2 archetypes (sankey, scenario, retention, bubble_map, board) and the event_marks overlay,
-// drawn the way a person sees them: charts laid out in a measured container (happy-dom has no
-// layout, see __fixtures__/measuredChart.ts), marks counted, sliders moved. Payloads are the
+// drawn the way a person sees them: charts drawn (the forms' own SVG, which needs no layout
+// engine), marks counted, sliders moved. Payloads are the
 // SYNTHETIC shape fixtures in __fixtures__/v2.ts (generic names, no brand, no real figure); each
 // is parsed by its contract schema first, as the registry does. The archetype matrix
 // (archetypes.render.test.tsx) covers every size, locale and envelope state; this file covers
 // what each renderer must draw and must refuse to draw.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import {
   type ArchetypeData,
   ArchetypeDataSchemas,
@@ -17,7 +17,6 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType, ReactNode } from 'react';
 import { moduleOf } from './__fixtures__';
-import { measureChartContainers } from './__fixtures__/measuredChart';
 import {
   BOARD,
   BUBBLE_MAP,
@@ -39,11 +38,6 @@ import { ScenarioView, scenarioRatios } from './renderers/Scenario';
 import { TimeseriesView } from './renderers/Timeseries';
 import type { ArchetypeSize, ArchetypeViewProps } from './types';
 
-let restoreMeasure: (() => void) | null = null;
-beforeAll(() => {
-  restoreMeasure = measureChartContainers();
-});
-afterAll(() => restoreMeasure?.());
 afterEach(cleanup);
 
 function Provider({ locale, children }: { locale: string; children: ReactNode }) {
@@ -137,8 +131,14 @@ describe('scenario', () => {
   it('draws observed, projected and band, with the method sentence and no computed figure', () => {
     const { container, errors } = draw('scenario', ScenarioView, SCENARIO);
     expect(errors).toEqual([]);
-    expect(container.querySelectorAll('path.recharts-line-curve').length).toBe(2);
-    expect(container.querySelector('.recharts-area-area')).not.toBeNull();
+    const chart = container.querySelector('[data-testid="live-scenario-chart"]');
+    expect(chart?.querySelectorAll('[data-form-series]').length).toBe(2);
+    expect(
+      chart
+        ?.querySelector('[data-form-series="projected"] polyline')
+        ?.getAttribute('stroke-dasharray'),
+    ).toBe('5 4');
+    expect(chart?.querySelector('[data-trend-band] polygon')).not.toBeNull();
     expect(container.textContent).toContain('Proyección lineal sobre 28 días');
     expect(container.querySelector('[data-testid="live-scenario-projection"]')).toBeNull();
   });
@@ -203,7 +203,12 @@ describe('bubble_map', () => {
     expect(placed.unplaced.map((bubble) => bubble.key)).toEqual(['b-comunidad']);
     const { container, errors } = draw('bubble_map', BubbleMapView, BUBBLE_MAP);
     expect(errors).toEqual([]);
-    expect(container.querySelectorAll('.recharts-scatter-symbol').length).toBe(4);
+    expect(container.querySelectorAll('[data-bubble]').length).toBe(4);
+    expect(container.querySelector('[data-bubble="b-comunidad"]')).toBeNull();
+    // Area for the size: the 20-ad angle is drawn larger than the 5-ad one.
+    const radius = (key: string) =>
+      Number(container.querySelector(`[data-bubble="${key}"]`)?.getAttribute('r'));
+    expect(radius('a-garantia')).toBeGreaterThan(radius('own-precio'));
     expect(container.querySelector('[data-quadrant="topRight"]')?.textContent).toBe(
       'Espacio libre',
     );
@@ -272,7 +277,7 @@ describe('event_marks overlay', () => {
     const { container, errors } = draw('timeseries', TimeseriesView, TIMESERIES_WITH_MARKS);
     expect(errors).toEqual([]);
     // 3 events in the window + 1 threshold line.
-    expect(container.querySelectorAll('.recharts-reference-line').length).toBe(4);
+    expect(container.querySelectorAll('[data-threshold-value]').length).toBe(1);
     expect(container.querySelectorAll('[data-event-mark]').length).toBe(3);
     const list = container.querySelector('[data-testid="live-event-marks"]');
     expect(list?.querySelectorAll('[data-event-type]').length).toBe(4);
@@ -298,6 +303,6 @@ describe('event_marks overlay', () => {
     const { eventMarks: _drop, ...plain } = TIMESERIES_WITH_MARKS;
     const { container } = draw('timeseries', TimeseriesView, plain);
     expect(container.querySelector('[data-testid="live-event-marks"]')).toBeNull();
-    expect(container.querySelectorAll('.recharts-reference-line').length).toBe(0);
+    expect(container.querySelectorAll('[data-threshold-value], [data-event-mark]').length).toBe(0);
   });
 });

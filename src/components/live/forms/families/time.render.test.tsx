@@ -2,7 +2,7 @@
 // actually draws. Synthetic series only: generic labels, made-up values.
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { SeriesShape, VisualMetric } from '../shape';
 import type { AnyFormSpec } from '../types';
 import { TIME_FORMS } from './time';
@@ -29,7 +29,7 @@ function days(count: number, start = '2026-01-05'): { t: string; value: number }
 
 function series(
   count: number,
-  options: Partial<Pick<SeriesShape, 'metric' | 'granularity' | 'events'>> & {
+  options: Partial<Pick<SeriesShape, 'metric' | 'granularity' | 'events' | 'anomalies'>> & {
     lines?: number;
     start?: string;
   } = {},
@@ -48,6 +48,7 @@ function series(
       })),
     })),
     events: options.events ?? [],
+    anomalies: options.anomalies ?? [],
   };
 }
 
@@ -178,5 +179,56 @@ describe('time forms: draw', () => {
     const Chart = form('month-pace').Chart;
     const { container } = render(<Chart locale="en" shape={series(27)} size="L" />);
     expect(container.querySelector('[data-form-projection]')).not.toBeNull();
+  });
+});
+
+describe('time forms: anomalies and long series', () => {
+  const anomaly = {
+    t: '',
+    value: 0,
+    direction: 'up' as const,
+    severity: 'high' as const,
+    reason: { es: 'Muy por encima de lo usual', en: 'Far above the usual' },
+    good: false,
+  };
+
+  it('rings an out-of-normal point in its verdict colour and names the reason in the readout', () => {
+    for (const id of ['area-peak', 'band', 'multi-line']) {
+      const shape = series(12, { lines: id === 'multi-line' ? 2 : 1 });
+      const point = shape.series[0]?.points[9];
+      if (!point || point.value == null) throw new Error('no point');
+      const drawn = { ...shape, anomalies: [{ ...anomaly, t: point.t, value: point.value }] };
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="en" shape={drawn} size="L" />);
+      const ring = container.querySelector(`[data-form-anomaly="${point.t}"]`);
+      expect(ring?.getAttribute('data-anomaly-good')).toBe('false');
+      expect(ring?.getAttribute('stroke')).toContain('--live-bad');
+      fireEvent.focus(container.querySelector('[data-form-slot="9"]') as Element);
+      expect(container.querySelector('[data-form-read="anomaly"]')?.textContent).toBe(
+        'Far above the usual',
+      );
+      cleanup();
+    }
+  });
+
+  it('reads a very long series through one slot the arrows walk, and draws it on a canvas', () => {
+    const Chart = form('area-peak').Chart;
+    const { container } = render(<Chart locale="en" shape={series(2500)} size="L" />);
+    expect(container.querySelector('[data-form-canvas] canvas')).not.toBeNull();
+    const slots = container.querySelectorAll('[data-form-slot]');
+    expect(slots.length).toBe(1);
+    const slot = slots[0] as Element;
+    fireEvent.focus(slot);
+    const first = slot.getAttribute('data-form-item');
+    fireEvent.keyDown(slot, { key: 'ArrowRight' });
+    expect(slot.getAttribute('data-form-item')).not.toBe(first);
+    fireEvent.keyDown(slot, { key: 'End' });
+    expect(slot.getAttribute('data-form-item')).toBe(series(2500).series[0]?.points[2499]?.t ?? '');
+  });
+
+  it('keeps the week calendar to about a year of days', () => {
+    expect(form('week-heat').fits(series(60))).toBe(true);
+    expect(form('week-heat').fits(series(800))).toBe(false);
+    expect(form('weekday-rose').fits(series(800))).toBe(true);
   });
 });

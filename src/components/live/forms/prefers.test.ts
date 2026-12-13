@@ -46,6 +46,7 @@ function series(points: number, lines = 1): SeriesShape {
       })),
     })),
     events: [],
+    anomalies: [],
   };
 }
 

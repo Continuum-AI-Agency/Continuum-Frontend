@@ -24,6 +24,8 @@ const KIND_BY_ARCHETYPE: Partial<Record<LiveArchetype, LiveSelectionElement['kin
   media_grid: 'card',
   comparison: 'bar',
   funnel: 'stage',
+  sankey: 'segment',
+  bubble_map: 'point',
 };
 
 function drawn(figure: LiveFigure | undefined): Pick<LiveSelectionElement, 'value' | 'unit'> {
@@ -55,6 +57,25 @@ export function pointableElements(
   } else if (shape.kind === 'stages') {
     for (const stage of shape.stages)
       out.set(stage.key, { kind, label: stage.label, key: stage.key, ...drawn(stage.figure) });
+  } else if (shape.kind === 'flows') {
+    const names = new Map(shape.nodes.map((node) => [node.key, node.label]));
+    for (const link of shape.links) {
+      const flow = shape.flows.find((candidate) => candidate.key === link.key);
+      out.set(link.key, {
+        kind,
+        label: `${names.get(link.from) ?? link.from} → ${names.get(link.to) ?? link.to}`,
+        key: link.key,
+        ...drawn(flow?.amount),
+      });
+    }
+  } else if (shape.kind === 'bubbles') {
+    for (const { bubble } of shape.placed)
+      out.set(bubble.key, {
+        kind,
+        label: bubble.label,
+        key: bubble.key,
+        ...drawn(bubble.size),
+      });
   }
   return out;
 }

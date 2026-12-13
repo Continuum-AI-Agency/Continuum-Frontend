@@ -3,7 +3,9 @@
 // ('YYYY-MM-DD') and are read at noon UTC so a timezone never moves a point to another day.
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
-import { DayReader } from '../DayReader';
+import { AnomalyMarks, DayReader } from '../DayReader';
+import { joinedRuns, LineLayer } from '../lines';
+import { DrawIn, Grow, Sweep } from '../motion';
 import { prefer, seriesPrefers } from '../prefers';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
 import {
@@ -166,24 +168,17 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
     <>
       <Chart interactive width={W} height={height} label={shape.metric.label}>
         <line stroke={INK.line} x1={0} x2={W} y1={height - 20} y2={height - 20} />
-        {lines.map((points, i) => {
-          const color = partColor(i);
-          const end = points[points.length - 1];
-          return (
-            <g data-form-series={shape.series[i]?.key} key={shape.series[i]?.key ?? i}>
-              <polyline
-                fill="none"
-                points={linePath(points.map((point) => ({ x: x(point.index), y: y(point.value) })))}
-                stroke={color}
-                strokeLinejoin="round"
-                strokeWidth={2}
-              />
-              {end ? (
-                <circle cx={n1(x(end.index))} cy={n1(y(end.value))} fill={color} r={3.5} />
-              ) : null}
-            </g>
-          );
-        })}
+        <LineLayer
+          height={height}
+          lines={lines.map((points, i) => ({
+            key: shape.series[i]?.key ?? String(i),
+            color: partColor(i),
+            runs: joinedRuns([points.map((point) => ({ x: x(point.index), y: y(point.value) }))]),
+            end: true,
+          }))}
+          width={W}
+        />
+        <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
         {first ? (
           <Label x={0} y={height - 4}>
             {pointLabel(first, shape.granularity, locale)}
@@ -276,19 +271,21 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
     <Chart interactive width={W} height={height} label={shape.metric.label}>
       <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
       {first && lastCoord ? (
-        <polygon
-          fill={INK.accent}
-          fillOpacity={0.14}
-          points={`${n1(first.x)},${base} ${linePath(coords)} ${n1(lastCoord.x)},${base}`}
+        <LineLayer
+          height={height}
+          lines={[
+            {
+              key: series?.key ?? 'series',
+              color: INK.accent,
+              runs: [coords],
+              fillTo: base,
+              fillOpacity: 0.14,
+            },
+          ]}
+          width={W}
         />
       ) : null}
-      <polyline
-        fill="none"
-        points={linePath(coords)}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={2}
-      />
+      <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
       <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
       <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
         {`${fmt(shape.metric, peak.value, locale)} · ${pointLabel(peak.t, shape.granularity, locale)}`}
@@ -363,17 +360,18 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
   const y = (value: number) => base - (Math.max(value, 0) / max) * (base - 14);
   return (
     <Chart interactive width={W} height={height} label={shape.metric.label}>
-      {points.map((point) => (
-        <rect
-          data-form-best={point === best ? '' : undefined}
-          fill={point === best ? INK.accent : INK.dim}
-          height={n1(base - y(point.value))}
-          key={point.index}
-          rx={2}
-          width={n1(Math.max(bw - 3, 1))}
-          x={n1(point.index * bw + 1.5)}
-          y={n1(y(point.value))}
-        />
+      {points.map((point, order) => (
+        <Grow from="bottom" index={order} key={point.index}>
+          <rect
+            data-form-best={point === best ? '' : undefined}
+            fill={point === best ? INK.accent : INK.dim}
+            height={n1(base - y(point.value))}
+            rx={2}
+            width={n1(Math.max(bw - 3, 1))}
+            x={n1(point.index * bw + 1.5)}
+            y={n1(y(point.value))}
+          />
+        </Grow>
       ))}
       <line
         stroke={INK.text}
@@ -495,13 +493,19 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
         x={0}
         y={n1(y(hi))}
       />
-      <polyline
-        fill="none"
-        points={linePath(points.map((point) => ({ x: x(point.index), y: y(point.value) })))}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={1.8}
+      <LineLayer
+        height={height}
+        lines={[
+          {
+            key: shape.series[0]?.key ?? 'series',
+            color: INK.accent,
+            runs: [points.map((point) => ({ x: x(point.index), y: y(point.value) }))],
+            width: 1.8,
+          },
+        ]}
+        width={W}
       />
+      <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
       {points
         .filter((point) => point.value > hi || point.value < lo)
         .map((point) => (
@@ -590,8 +594,14 @@ function weekdayMeans(shape: SeriesShape): { day: number; value: number }[] {
   });
 }
 
+/** A calendar reads up to about a year of days; past that a line says more. */
+const MAX_CALENDAR_DAYS = 400;
+
 const dailyFits = (shape: SeriesShape) =>
   shape.granularity === 'day' && datedPoints(shape).length >= 14;
+
+const calendarFits = (shape: SeriesShape) =>
+  dailyFits(shape) && datedPoints(shape).length <= MAX_CALENDAR_DAYS;
 
 function WeekHeatChart({ shape, locale }: FormChartProps<'series'>) {
   const points = datedPoints(shape);
@@ -661,7 +671,7 @@ const weekHeat = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 70,
-  fits: dailyFits,
+  fits: calendarFits,
   Chart: WeekHeatChart,
   read: (shape, locale) => {
     const best = bestOf(shape, weekdayMeans(shape));
@@ -691,34 +701,36 @@ function WeekdayRoseChart({ shape, locale }: FormChartProps<'series'>) {
   return (
     <Chart height={190} label={shape.metric.label}>
       <circle cx={cx} cy={cy} fill="none" r={rMax} stroke={INK.line} />
-      {MONDAY_FIRST.map((day, k) => {
-        const mean = means.find((entry) => entry.day === day);
-        const a0 = -Math.PI / 2 + k * step + 0.05;
-        const a1 = a0 + step - 0.1;
-        const am = (a0 + a1) / 2;
-        const r1 = mean ? r0 + (Math.max(mean.value, 0) / max) * (rMax - r0) : r0;
-        return (
-          <g key={day}>
-            {mean ? (
-              <path
-                d={arcPath(cx, cy, r0, Math.max(r1, r0 + 1), a0, a1)}
-                data-form-best={mean === best ? '' : undefined}
-                fill={mean === best ? INK.accent : INK.dim}
+      <Sweep cx={cx} cy={cy} r={rMax + 24}>
+        {MONDAY_FIRST.map((day, k) => {
+          const mean = means.find((entry) => entry.day === day);
+          const a0 = -Math.PI / 2 + k * step + 0.05;
+          const a1 = a0 + step - 0.1;
+          const am = (a0 + a1) / 2;
+          const r1 = mean ? r0 + (Math.max(mean.value, 0) / max) * (rMax - r0) : r0;
+          return (
+            <g key={day}>
+              {mean ? (
+                <path
+                  d={arcPath(cx, cy, r0, Math.max(r1, r0 + 1), a0, a1)}
+                  data-form-best={mean === best ? '' : undefined}
+                  fill={mean === best ? INK.accent : INK.dim}
+                >
+                  <title>{`${weekdayName(day, locale, 'long')} · ${fmt(shape.metric, mean.value, locale)}`}</title>
+                </path>
+              ) : null}
+              <Label
+                anchor="middle"
+                tone="text"
+                x={cx + (rMax + 12) * Math.cos(am)}
+                y={cy + (rMax + 12) * Math.sin(am) + 4}
               >
-                <title>{`${weekdayName(day, locale, 'long')} · ${fmt(shape.metric, mean.value, locale)}`}</title>
-              </path>
-            ) : null}
-            <Label
-              anchor="middle"
-              tone="text"
-              x={cx + (rMax + 12) * Math.cos(am)}
-              y={cy + (rMax + 12) * Math.sin(am) + 4}
-            >
-              {weekdayName(day, locale, 'short').slice(0, 3)}
-            </Label>
-          </g>
-        );
-      })}
+                {weekdayName(day, locale, 'short').slice(0, 3)}
+              </Label>
+            </g>
+          );
+        })}
+      </Sweep>
     </Chart>
   );
 }
@@ -795,14 +807,16 @@ function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
     <Chart width={W} height={height} label={shape.metric.label}>
       {buckets.map((bucket, i) => (
         <g key={bucket.from}>
-          <rect
-            fill={i === mode ? INK.accent : INK.dim}
-            height={n1(base - y(bucket.count))}
-            rx={3}
-            width={n1(Math.max(bw - 4, 1))}
-            x={n1(i * bw + 2)}
-            y={n1(y(bucket.count))}
-          />
+          <Grow from="bottom" index={i}>
+            <rect
+              fill={i === mode ? INK.accent : INK.dim}
+              height={n1(base - y(bucket.count))}
+              rx={3}
+              width={n1(Math.max(bw - 4, 1))}
+              x={n1(i * bw + 2)}
+              y={n1(y(bucket.count))}
+            />
+          </Grow>
           {bucket.count > 0 ? (
             <Label anchor="middle" tone="value" x={i * bw + bw / 2} y={y(bucket.count) - 4}>
               {String(bucket.count)}
@@ -1058,13 +1072,15 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
   return (
     <Chart width={W} height={height} label={shape.metric.label}>
       <line stroke={INK.line} x1={8} x2={W - 8} y1={base} y2={base} />
-      <polyline
-        fill="none"
-        points={`${n1(x(firstDay))},${n1(y(0))} ${linePath(coords)}`}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={2.4}
-      />
+      <DrawIn>
+        <polyline
+          fill="none"
+          points={`${n1(x(firstDay))},${n1(y(0))} ${linePath(coords)}`}
+          stroke={INK.accent}
+          strokeLinejoin="round"
+          strokeWidth={2.4}
+        />
+      </DrawIn>
       {end ? (
         <>
           <line

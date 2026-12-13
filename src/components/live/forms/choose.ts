@@ -6,6 +6,8 @@
 import type { LiveModule } from '@continuum/contracts';
 import { COMPARE_FORMS } from './families/compare';
 import { CREATIVE_FORMS } from './families/creative';
+import { FLOW_FORMS } from './families/flow';
+import { MAP_FORMS } from './families/map';
 import { ONE_FORMS } from './families/one';
 import { PARTS_FORMS } from './families/parts';
 import { RANK_FORMS } from './families/rank';
@@ -24,6 +26,8 @@ export const LIVE_FORMS: readonly AnyFormSpec[] = [
   ...RELATIONS_FORMS,
   ...CREATIVE_FORMS,
   ...STATUS_FORMS,
+  ...FLOW_FORMS,
+  ...MAP_FORMS,
 ];
 
 const BY_ID = new Map(LIVE_FORMS.map((form) => [form.id, form]));
@@ -59,7 +63,8 @@ export function chooseForm(
   return candidates.find((form) => !used.has(form.id)) ?? candidates[0] ?? null;
 }
 
-type Drawable = Pick<LiveModule, 'id' | 'archetype' | 'envelope'> & Partial<Pick<LiveModule, 'createdAt'>>;
+type Drawable = Pick<LiveModule, 'id' | 'archetype' | 'envelope'> &
+  Partial<Pick<LiveModule, 'createdAt'>>;
 
 export function shapeOfModule(module: Drawable): VisualShape | null {
   return module.envelope.status === 'ready'

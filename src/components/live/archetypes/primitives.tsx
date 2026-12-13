@@ -28,10 +28,10 @@ import type { ArchetypeSize } from './types';
 
 export const TONE_TEXT: Record<LiveTone, string> = {
   neutral: 'text-muted-foreground',
-  good: 'text-emerald-700 dark:text-emerald-300',
-  warning: 'text-amber-800 dark:text-amber-300',
-  bad: 'text-red-700 dark:text-red-300',
-  info: 'text-sky-700 dark:text-sky-300',
+  good: 'text-success-ink',
+  warning: 'text-[var(--live-warn-ink)]',
+  bad: 'text-destructive-ink',
+  info: 'text-[var(--live-info-ink)]',
 };
 
 export const TONE_FILL: Record<LiveTone, string> = {
@@ -39,7 +39,7 @@ export const TONE_FILL: Record<LiveTone, string> = {
   good: 'bg-success',
   warning: 'bg-warning',
   bad: 'bg-destructive',
-  info: 'bg-sky-500',
+  info: 'bg-[var(--live-info)]',
 };
 
 export const TONE_STROKE: Record<LiveTone, string> = {

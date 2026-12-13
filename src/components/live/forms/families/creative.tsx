@@ -80,7 +80,7 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
             <span
               className={cn(
                 'absolute bottom-1.5 left-1.5 rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',
-                good ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300',
+                good ? 'text-success-ink' : 'text-destructive-ink',
               )}
               data-form-tone={good ? 'good' : 'bad'}
             >

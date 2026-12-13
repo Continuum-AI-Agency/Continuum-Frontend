@@ -42,7 +42,7 @@ export function FunnelView({ module, data, size }: ArchetypeViewProps<'funnel'>)
                 <p
                   className={cn(
                     'flex items-center gap-1 pl-2 text-xs tabular-nums',
-                    leak ? 'font-medium text-red-700 dark:text-red-300' : 'text-muted-foreground',
+                    leak ? 'font-medium text-destructive-ink' : 'text-muted-foreground',
                   )}
                 >
                   {leak ? (

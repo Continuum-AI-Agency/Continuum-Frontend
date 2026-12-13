@@ -22,15 +22,6 @@ const GENERATED_REGION =
   /\/\* @generated live-series:start \*\/[\s\S]*?\/\* @generated live-series:end \*\//g;
 
 const KNOWN_OFFENDERS: Readonly<Record<string, number>> = {
-  'archetypes/primitives.tsx': 9,
-  'archetypes/renderers/Alert.tsx': 8,
-  'archetypes/renderers/Comparison.tsx': 4,
-  'archetypes/renderers/EventMarks.tsx': 2,
-  'archetypes/renderers/Funnel.tsx': 2,
-  'archetypes/renderers/Questionnaire.tsx': 4,
-  'forms/families/creative.tsx': 4,
-  'forms/motion.tsx': 1,
-  'forms/svg.tsx': 1,
 };
 
 function sourceFiles(dir: string): string[] {

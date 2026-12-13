@@ -110,7 +110,11 @@ export function MediaGridView({ module, data, size }: ArchetypeViewProps<'media_
                 <Thumbnail item={item} />
               )}
               {item.caption ? (
-                <p className="truncate text-xs leading-snug" data-media-caption="" title={item.caption}>
+                <p
+                  className="truncate text-xs leading-snug"
+                  data-media-caption=""
+                  title={item.caption}
+                >
                   {item.caption}
                 </p>
               ) : null}

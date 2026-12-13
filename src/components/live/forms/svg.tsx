@@ -11,6 +11,7 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import { formatAxisValue, formatFigureValue } from '../archetypes/format';
+import { HOVER_DIM_CLASS, HotSeriesProvider } from './motion';
 import type { VisualMetric } from './shape';
 
 export const VIEW_W = 320;
@@ -51,13 +52,13 @@ export function fitHeight(box: ChartBox, fallback: number, min: number, max: num
 
 export const INK = {
   accent: 'var(--live-series-1)',
-  good: 'var(--success)',
-  bad: 'var(--destructive)',
+  good: 'var(--live-good, var(--success))',
+  bad: 'var(--live-bad, var(--destructive))',
   /** The verdicts as TEXT: the base tokens are fills and fall under 4.5:1 on the light card at
    *  caption sizes; the ink steps (globals.css) are the same hues, darkened in light only. */
-  goodText: 'var(--success-ink)',
-  badText: 'var(--destructive-ink)',
-  warn: 'var(--warning)',
+  goodText: 'var(--live-good-ink, var(--success-ink))',
+  badText: 'var(--live-bad-ink, var(--destructive-ink))',
+  warn: 'var(--live-warn, var(--warning))',
   dim: 'color-mix(in srgb, var(--muted-foreground) 28%, transparent)',
   track: 'var(--muted)',
   line: 'var(--border)',
@@ -114,11 +115,11 @@ export function Chart({
   return (
     <svg
       aria-label={label}
-      className={
+      className={`${
         fitted
           ? 'block h-auto max-h-full w-full overflow-visible [&_text]:pointer-events-none'
           : 'mx-auto block h-auto max-h-full w-full max-w-[34rem] overflow-visible [&_text]:pointer-events-none'
-      }
+      } ${HOVER_DIM_CLASS}`}
       // A fixed form takes at most about half the piece's height, so the hero, the line and
       // "Ver datos" always fit under it. A fitted form was drawn to the slot's own height.
       style={fitted ? undefined : { maxHeight: 'min(48cqh, 26rem)' }}
@@ -128,7 +129,7 @@ export function Chart({
       role={interactive ? 'group' : 'img'}
       viewBox={`0 0 ${fitted ? width : VIEW_W} ${height}`}
     >
-      {children}
+      <HotSeriesProvider>{children}</HotSeriesProvider>
     </svg>
   );
 }
@@ -212,7 +213,8 @@ export function Label({
 }: TextProps) {
   const clipped = max ? clip(children, max) : children;
   const shown = short ?? (fit ? clipToWidth(clipped, fit, size ?? 11) : clipped);
-  const fill = tone === 'inverse' ? '#fff' : tone === 'muted' ? INK.muted : INK.text;
+  const fill =
+    tone === 'inverse' ? 'var(--live-on-primary)' : tone === 'muted' ? INK.muted : INK.text;
   return (
     <text
       fill={fill}

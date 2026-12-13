@@ -183,9 +183,9 @@ describe('trio and figure-grid', () => {
     const inks = [...container.querySelectorAll<HTMLElement>('span[style]')]
       .map((span) => span.style.color)
       .filter(Boolean);
-    expect(inks).toContain('var(--success-ink)');
-    expect(inks).toContain('var(--destructive-ink)');
-    expect(inks).not.toContain('var(--success)');
-    expect(inks).not.toContain('var(--destructive)');
+    expect(inks).toContain('var(--live-good-ink, var(--success-ink))');
+    expect(inks).toContain('var(--live-bad-ink, var(--destructive-ink))');
+    expect(inks).not.toContain('var(--live-good, var(--success))');
+    expect(inks).not.toContain('var(--live-bad, var(--destructive))');
   });
 });

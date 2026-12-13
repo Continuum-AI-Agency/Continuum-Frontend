@@ -5,6 +5,7 @@
 import type { LiveDelta, LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatDelta, formatFigureValue } from '../../archetypes/format';
+import { Sweep } from '../motion';
 import { figuresPrefers, prefer } from '../prefers';
 import { type FigureShape, type FiguresShape, measuredPoints, metricOf } from '../shape';
 import { arcPath, Chart, fmt, INK, Label, n1, pctDiff, useChartBox, VIEW_W } from '../svg';
@@ -254,17 +255,19 @@ function RingChart({ shape, locale }: FormChartProps<'figure'>) {
   return (
     <Chart height={128} label={shape.figure.label}>
       <circle cx={cx} cy={cy} fill="none" r={r} stroke={INK.track} strokeWidth={16} />
-      <circle
-        cx={cx}
-        cy={cy}
-        fill="none"
-        r={r}
-        stroke={ring && ring.ofTarget && ring.share >= 1 ? INK.good : INK.accent}
-        strokeDasharray={`${n1(circumference * share)} ${n1(circumference)}`}
-        strokeLinecap="round"
-        strokeWidth={16}
-        transform={`rotate(-90 ${cx} ${cy})`}
-      />
+      <Sweep cx={cx} cy={cy} r={r + 10}>
+        <circle
+          cx={cx}
+          cy={cy}
+          fill="none"
+          r={r}
+          stroke={ring && ring.ofTarget && ring.share >= 1 ? INK.good : INK.accent}
+          strokeDasharray={`${n1(circumference * share)} ${n1(circumference)}`}
+          strokeLinecap="round"
+          strokeWidth={16}
+          transform={`rotate(-90 ${cx} ${cy})`}
+        />
+      </Sweep>
       <Label anchor="middle" size={22} tone="value" x={cx} y={cy + 8}>
         {center}
       </Label>

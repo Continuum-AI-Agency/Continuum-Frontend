@@ -213,7 +213,7 @@ export function EventMarksList({
                     className={cn(
                       'size-3 shrink-0 translate-y-0.5',
                       event.type === 'alert_fired'
-                        ? 'text-amber-700 dark:text-amber-300'
+                        ? 'text-[var(--live-warn-ink)]'
                         : 'text-muted-foreground',
                     )}
                   />
