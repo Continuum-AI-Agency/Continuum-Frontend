@@ -397,6 +397,31 @@ describe('LiveModuleBody mounts the creative canvas', () => {
     wall.mockRestore();
   });
 
+  it('the creative-life module reads, and finds nothing, with the shared Live states', async () => {
+    let answer: (value: ReturnType<typeof creativeWallResponseSchema.parse>) => void = () => {};
+    const wall = spyOn(creativesApi, 'wall').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = render(
+      <Providers>
+        <LiveModuleBody module={moduleFor('creative-life')} brandId={SYNTHETIC_BRAND} />
+      </Providers>,
+    );
+    await waitFor(() =>
+      expect(view.getByTestId('creative-life-loading').getAttribute('data-live-state')).toBe(
+        'loading',
+      ),
+    );
+    expect(view.container.querySelector('[data-slot="skeleton"]:not(i)')).toBeNull();
+    answer(creativeWallResponseSchema.parse(wallPage([], 0, 0)));
+    await waitFor(() =>
+      expect(view.getByTestId('creative-life-empty').getAttribute('data-live-state')).toBe('empty'),
+    );
+    wall.mockRestore();
+  });
+
   it('draws the upsell for a module missing for want of a plan', async () => {
     const upsell = spyOn(creativesApi, 'upsell').mockResolvedValue(
       creativeUpsellResponseSchema.parse(upsellCard()),

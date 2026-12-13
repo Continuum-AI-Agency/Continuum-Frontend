@@ -90,6 +90,41 @@ describe('formatLiveDelta', () => {
     );
     expect(formatLiveDelta({ value: 0, kind: 'absolute' }, 'count', undefined, 'es')).toBe('0');
   });
+
+  it('signs by the direction the arrow is drawn from, in every unit', () => {
+    const units = [
+      ['count', undefined, '−7%', '−7'],
+      ['currency', 'USD', '−7%', '−$7.00 USD'],
+      ['percent', undefined, '−7%', '−7%'],
+      ['ratio', undefined, '−7%', '−700%'],
+      ['multiplier', undefined, '−7%', '−7.00×'],
+      ['seconds', undefined, '−7%', '−7s'],
+      ['score', undefined, '−7%', '−7'],
+    ] as const;
+    for (const [unit, currency, relative, absolute] of units) {
+      // A fall written as a bare magnitude still reads as a fall.
+      expect(
+        formatLiveDelta({ value: 7, kind: 'percent', direction: 'down' }, unit, currency, 'en'),
+      ).toBe(relative);
+      expect(
+        formatLiveDelta({ value: 7, kind: 'absolute', direction: 'down' }, unit, currency, 'en'),
+      ).toBe(absolute);
+      // A rise written negative reads as a rise: the sign never contradicts the arrow.
+      expect(
+        formatLiveDelta({ value: -7, kind: 'percent', direction: 'up' }, unit, currency, 'en'),
+      ).toBe(`+${relative.slice(1)}`);
+    }
+    expect(
+      formatLiveDelta({ value: -7, kind: 'percent', direction: 'down' }, 'count', null, 'en'),
+    ).toBe('−7%');
+    // Flat (or no direction) signs by the value; nothing signs a zero.
+    expect(
+      formatLiveDelta({ value: -0.4, kind: 'percent', direction: 'flat' }, 'count', null, 'en'),
+    ).toBe('−0.4%');
+    expect(
+      formatLiveDelta({ value: 0, kind: 'percent', direction: 'down' }, 'count', null, 'en'),
+    ).toBe('0%');
+  });
 });
 
 describe('axis values and dates', () => {

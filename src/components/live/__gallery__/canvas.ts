@@ -79,14 +79,17 @@ function briefOf(locale: GalleryLocale): LiveModule {
     headline: s('Leads +12% while cost per lead fell 7%', 'Leads +12% y el costo por lead bajó 7%'),
     paragraphs: [
       s(
-        'Leads reached [1] this month, ahead of the pace the goal needs.',
-        'Los leads llegaron a [1] este mes, por delante del ritmo que pide la meta.',
+        'Leads reached 1,240[1] this month, ahead of the pace the goal needs.',
+        'Los leads llegaron a 1240[1] este mes, por delante del ritmo que pide la meta.',
       ),
       s(
-        'Each lead cost [2], with Campaign A carrying most of the growth.',
-        'Cada lead costó [2], con Campaña A llevando la mayor parte del crecimiento.',
+        'Each lead cost $20.50 USD[2], with Campaign A carrying most of the growth.',
+        'Cada lead costó $20,50 USD[2], con Campaña A llevando la mayor parte del crecimiento.',
       ),
-      s('Spend held at [3] across the accounts.', 'La inversión se mantuvo en [3] en las cuentas.'),
+      s(
+        'Spend held at $25,400 USD[3] across the accounts.',
+        'La inversión se mantuvo en $25.400 USD[3] en las cuentas.',
+      ),
     ],
     figures: [
       {
@@ -100,7 +103,7 @@ function briefOf(locale: GalleryLocale): LiveModule {
         value: 20.5,
         unit: 'currency',
         currency: 'USD',
-        delta: { value: 7, kind: 'percent', direction: 'down', good: true, versus },
+        delta: { value: -7, kind: 'percent', direction: 'down', good: true, versus },
       },
       {
         label: s('Spend', 'Inversión'),

@@ -62,6 +62,7 @@ import { useLiveCanvas } from '@/lib/live/api';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
+import { COARSE_TAP } from '../now/touchTarget';
 import { useLiveContext } from '../shell/LiveContext';
 import { CompetitionBadge } from './CompetitionBadge';
 import { LiveLanguageToggle } from './LiveLanguageToggle';
@@ -145,7 +146,7 @@ function HeaderMenu({
           onReach?.();
           setOpen((value) => !value);
         }}
-        className={cn(open && 'border-primary text-primary')}
+        className={cn(COARSE_TAP, open && 'border-primary text-primary')}
         data-testid="live-header-menu"
       >
         <MoreHorizontal className="size-4" />
@@ -293,7 +294,7 @@ export function LiveHeader({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="-ml-1.5 shrink-0 text-muted-foreground hover:text-foreground"
+          className={cn('-ml-1.5 shrink-0 text-muted-foreground hover:text-foreground', COARSE_TAP)}
           aria-label={sidebarOpen ? t('live_sidebar_hide') : t('live_sidebar_show')}
           title={sidebarOpen ? t('live_sidebar_hide') : t('live_sidebar_show')}
           aria-expanded={sidebarOpen}
@@ -345,7 +346,7 @@ export function LiveHeader({
               <Button
                 variant={chatOpen ? 'default' : 'outline'}
                 size="sm"
-                className="h-8 gap-1.5 px-2.5 text-xs"
+                className={cn('h-8 gap-1.5 px-2.5 text-xs', COARSE_TAP)}
                 aria-pressed={chatOpen}
                 onClick={() => onChatOpenChange(!chatOpen)}
                 data-testid="live-chat-toggle"
@@ -435,7 +436,7 @@ export function LiveHeader({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className={cn('h-7 px-2 text-xs', COARSE_TAP)}
                   onClick={onRemake}
                   data-testid="live-menu-remake"
                 >

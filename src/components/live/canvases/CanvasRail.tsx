@@ -10,6 +10,8 @@
 //
 // V2 (F39 / F40): a saved canvas row shares its read-only link from its menu, and an eye marks the
 // canvases the client can see.
+//
+// Reading the list, a failed read and no saved canvas yet are the shared Live states (states/).
 
 import type { LiveCanvas } from '@continuum/contracts';
 import {
@@ -35,11 +37,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { CanvasNameDialog } from './CanvasNameDialog';
 
 const ROW =
@@ -193,12 +195,23 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
           {t('live_canvases_heading')}
         </h2>
         {canvases.isPending ? (
-          <div className="flex flex-col gap-1 px-2">
-            <Skeleton className="h-6 rounded bg-muted/70" />
-            <Skeleton className="h-6 rounded bg-muted/70" />
-          </div>
+          <LiveLoading className="gap-1 px-2" data-testid="live-canvases-loading">
+            <LiveShimmer className="h-6" />
+            <LiveShimmer className="h-6" />
+          </LiveLoading>
+        ) : canvases.isError ? (
+          <LiveError
+            className="min-h-0 px-2 py-1"
+            data-testid="live-canvases-error"
+            onRetry={() => void canvases.refetch()}
+          />
         ) : saved.length === 0 ? (
-          <p className="px-2 text-xs text-muted-foreground">{t('live_canvases_empty')}</p>
+          <LiveEmpty
+            className="px-2"
+            data-testid="live-canvases-empty"
+            inline
+            message={t('live_canvases_empty')}
+          />
         ) : (
           <ul className="flex flex-col gap-0.5">
             {saved.map((canvas) => (

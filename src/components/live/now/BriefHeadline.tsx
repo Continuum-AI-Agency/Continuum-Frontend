@@ -14,13 +14,18 @@
 // to violet and a short violet rule drawing in under its label, so the eye follows the voice; when
 // it stops, the violet returns to the lead.
 //
+// A cited figure reads as its value with the reference after it ("1,240¹"): the Backend writes each
+// figure as `display[n]`. A marker standing alone where the value belongs ("reached [1] this
+// month") is given the figure's value, so a sentence never reads as a bare footnote number.
+//
 // Only a ready brief draws here; a pending, missing or failed one keeps the archetype body, which
 // already says why.
 
 import type { LiveFigure, LiveModule, NarrativeData } from '@continuum/contracts';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { useArchetypeCopy, useArchetypeLocale } from '../archetypes/copy';
+import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../archetypes/copy';
+import { formatFigureValue } from '../archetypes/format';
 import { DeltaChip, FigureValue } from '../archetypes/primitives';
 import { citesFigures, renderInline } from '../archetypes/renderers/Narrative';
 import { LIVE_TYPE } from '../layout/typeScale';
@@ -54,6 +59,21 @@ export function keyFiguresOf(data: NarrativeData): LiveFigure[] {
     .slice(0, MAX_KEY_FIGURES)
     .map((index) => figures[index])
     .filter((figure): figure is LiveFigure => Boolean(figure));
+}
+
+/** A marker with no value written before it: at the start, or after a space or punctuation. */
+const BARE_MARKER = /(?<![\p{L}\p{N}%×)\]])\[(\d{1,2})\](?!\()/gu;
+
+/** Each bare marker given its figure's value before it, so the reference follows a number. */
+export function withCitedValues(
+  text: string,
+  figures: readonly LiveFigure[],
+  locale: ArchetypeLocale,
+): string {
+  return text.replace(BARE_MARKER, (marker, n: string) => {
+    const figure = figures[Number(n) - 1];
+    return figure ? `${formatFigureValue(figure, locale)}${marker}` : marker;
+  });
 }
 
 const withoutMarkers = (text: string) => text.replace(/\[\d{1,2}\]/g, '').trim();
@@ -92,8 +112,11 @@ export function BriefHeadline({ data, brandId }: { data: NarrativeData; brandId?
   const spoken = useSpokenFigure();
   const keys = keyFiguresOf(data);
   const violet = emphasizedKey(data, keys, spoken);
-  const cited = citesFigures(data.paragraphs, data.figures?.length ?? 0);
-  const title = data.headline ?? data.paragraphs[0] ?? '';
+  const figures = data.figures ?? [];
+  const cited = citesFigures(data.paragraphs, figures.length);
+  const valued = (text: string) => (cited ? withCitedValues(text, figures, locale) : text);
+  const paragraphs = data.paragraphs.map(valued);
+  const title = valued(data.headline ?? data.paragraphs[0] ?? '');
   const plainTitle = cited ? withoutMarkers(title) : title;
   return (
     <div
@@ -158,7 +181,7 @@ export function BriefHeadline({ data, brandId }: { data: NarrativeData; brandId?
         </ul>
       ) : null}
       <div className="flex min-w-0 max-w-3xl flex-col gap-1 text-[var(--live-ink-muted)] text-sm leading-relaxed">
-        {detailOf(data, plainTitle).map((paragraph, index) => (
+        {detailOf({ ...data, paragraphs }, plainTitle).map((paragraph, index) => (
           <p key={`${index}:${paragraph.slice(0, 24)}`}>{renderInline(paragraph, cited)}</p>
         ))}
       </div>

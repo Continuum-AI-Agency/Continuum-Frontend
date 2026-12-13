@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
+import { COARSE_TAP } from './touchTarget';
 
 export function ChangeThis({
   module,
@@ -84,12 +85,13 @@ export function ChangeThis({
               placeholder={t('live_module_change_placeholder')}
               aria-label={t('live_module_change')}
               disabled={closed}
-              className="h-8 text-[13px]"
+              className={cn('h-8 text-[13px]', COARSE_TAP)}
               data-testid="live-module-change-input"
             />
             <Button
               type="submit"
               size="icon-sm"
+              className={COARSE_TAP}
               disabled={closed || !text.trim()}
               aria-label={t('live_module_change_send')}
             >

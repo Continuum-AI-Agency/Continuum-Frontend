@@ -103,6 +103,38 @@ describe('LiveHeader — what it reads, and when', () => {
     expect(sent).not.toContain(WALL);
   });
 
+  it('gives every header control a 44px target on a touch screen', async () => {
+    const { COARSE_TAP } = await import('../now/touchTarget');
+    const coarse = (node: Element) =>
+      COARSE_TAP.split(' ').every((c) => node.classList.contains(c));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
+          <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
+            <LiveHeader
+              brandId={BRAND_ID}
+              brandName="Brand A"
+              onOpenCanvas={() => {}}
+              onChatOpenChange={() => {}}
+              onRemake={() => {}}
+              onShowSessions={() => {}}
+              onSidebarOpenChange={() => {}}
+            />
+          </LiveContextProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId('live-header-menu'));
+    const controls = [
+      screen.getByTestId('live-sidebar-toggle'),
+      screen.getByTestId('live-chat-toggle'),
+      screen.getByTestId('live-header-menu'),
+      await screen.findByTestId('inbox-counter'),
+      await screen.findByTestId('live-menu-remake'),
+    ];
+    for (const control of controls) expect(coarse(control)).toBe(true);
+  });
+
   it('opening the menu without a hover (keyboard, touch) still mounts its tools', async () => {
     render(<Page />);
     fireEvent.click(screen.getByTestId('live-header-menu'));

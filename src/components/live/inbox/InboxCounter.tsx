@@ -9,6 +9,8 @@ import type { LiveSessionRef } from '@continuum/contracts';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { COARSE_TAP } from '../now/touchTarget';
 import { ActionInbox } from './ActionInbox';
 import { useInboxCount, useInboxRealtime } from './api';
 import { useInboxCopy } from './copy';
@@ -45,7 +47,7 @@ export function InboxCounter({
       <Button
         size="icon-sm"
         variant="outline"
-        className="relative"
+        className={cn('relative', COARSE_TAP)}
         onClick={() => setOpen(true)}
         aria-label={copy.buttonAria(pending ?? 0)}
         title={copy.button}

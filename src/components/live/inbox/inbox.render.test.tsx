@@ -20,6 +20,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import recordedReviews from '../prelaunch/__fixtures__/recorded.json';
 import recorded from './__fixtures__/recorded.json';
 import type * as InboxModule from './index';
@@ -37,6 +39,8 @@ const failedReceipt = history.actions.find((a) => a.status === 'failed' && a.err
 type Call = { path: string; method: string; body: Record<string, unknown> | undefined };
 const calls: Call[] = [];
 let readOnly = false;
+/** How the actions list answers: the recorded list, a failed read, or an empty one. */
+let listMode: 'recorded' | 'fail' | 'empty' = 'recorded';
 /** What the pre-launch review answers for the target a card sends. */
 let reviewAnswer: PrelaunchResult = prelaunchResultSchema.parse(recordedReviews.paidBlockedByName);
 
@@ -63,6 +67,8 @@ mock.module('@/lib/api/http', () => ({
     if (route === '/api/live/actions/count')
       return { pending: (brand === OWNER_BRAND ? optimizerList : targetList).pending };
     if (route === '/api/live/actions') {
+      if (listMode === 'fail') throw new Error('the inbox could not be read');
+      if (listMode === 'empty') return { ...withAccess(targetList), actions: [], pending: 0 };
       if (params.get('view') === 'history') return withAccess(history);
       return withAccess(brand === OWNER_BRAND ? optimizerList : targetList);
     }
@@ -110,6 +116,7 @@ afterEach(() => {
   cleanup();
   calls.length = 0;
   readOnly = false;
+  listMode = 'recorded';
 });
 
 function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: string }) {
@@ -118,7 +125,11 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
     <QueryClientProvider client={client}>
       <NextIntlClientProvider
         locale={locale}
-        messages={{ common: locale === 'es' ? commonEs : commonEn }}
+        messages={
+          locale === 'es'
+            ? { common: commonEs, dashboard: dashboardEs }
+            : { common: commonEn, dashboard: dashboardEn }
+        }
         timeZone="UTC"
       >
         {children}
@@ -254,6 +265,40 @@ describe('ActionInbox — pending', () => {
     expect(screen.queryByTestId('inbox-action-approve')).toBeNull();
     expect(screen.queryByTestId('inbox-bulk-bar')).toBeNull();
     expect(items.every((el) => el.getAttribute('data-decidable') === 'false')).toBe(true);
+  });
+});
+
+describe('ActionInbox — the shared Live states', () => {
+  const stateOf = (testId: string) => screen.getByTestId(testId).getAttribute('data-live-state');
+
+  it('reads with the shared loading state, then says an empty inbox is empty', async () => {
+    listMode = 'empty';
+    render(
+      <Providers>
+        <Inbox.ActionInbox brandId={TARGET_BRAND} open onOpenChange={() => undefined} />
+      </Providers>,
+    );
+    expect(stateOf('inbox-loading')).toBe('loading');
+    await waitFor(() => expect(stateOf('inbox-empty')).toBe('empty'));
+    expect(screen.getByTestId('inbox-empty').textContent).toContain(
+      'No hay cambios esperando aprobación.',
+    );
+  });
+
+  it('says a failed read failed, with a retry that reads again', async () => {
+    listMode = 'fail';
+    render(
+      <Providers>
+        <Inbox.ActionInbox brandId={TARGET_BRAND} open onOpenChange={() => undefined} />
+      </Providers>,
+    );
+    await waitFor(() => expect(stateOf('inbox-error')).toBe('error'), { timeout: 5000 });
+    expect(screen.getByTestId('inbox-error').textContent).toContain('No se pudo leer la bandeja.');
+    const before = calls.filter((c) => c.path.startsWith('/api/live/actions?')).length;
+    listMode = 'empty';
+    fireEvent.click(within(screen.getByTestId('inbox-error')).getByText('Reintentar'));
+    await waitFor(() => expect(stateOf('inbox-empty')).toBe('empty'));
+    expect(calls.filter((c) => c.path.startsWith('/api/live/actions?')).length).toBe(before + 1);
   });
 });
 

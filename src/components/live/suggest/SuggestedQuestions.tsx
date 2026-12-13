@@ -3,6 +3,9 @@
 // F09 — up to three questions under the summary, each standing on a figure that changed or waits.
 // Asking one hands the question (and the module it arms) to the shell, which opens a session with
 // it. Fewer than three appear when the data has fewer real things to ask; none when it has none.
+//
+// Open canvas (owner decision): no border and no box. Each question is a line — its icon, the
+// question, one line of why — that gains the soft surface only under the pointer or the focus.
 
 import type { LiveSuggestedQuestion } from '@continuum/contracts';
 import { MessageCircleQuestion } from 'lucide-react';
@@ -32,9 +35,9 @@ export function SuggestedQuestions({ brandId, onAsk, className }: SuggestedQuest
         aria-busy="true"
       >
         <LiveLoading className="grid gap-2 sm:grid-cols-3" label={copy.questionsLoading}>
-          <LiveShimmer className="h-16" />
-          <LiveShimmer className="hidden h-16 sm:block" />
-          <LiveShimmer className="hidden h-16 sm:block" />
+          <LiveShimmer className="h-11" />
+          <LiveShimmer className="hidden h-11 sm:block" />
+          <LiveShimmer className="hidden h-11 sm:block" />
         </LiveLoading>
       </section>
     );
@@ -49,13 +52,13 @@ export function SuggestedQuestions({ brandId, onAsk, className }: SuggestedQuest
       data-state="ready"
       aria-label={copy.questionsTitle}
     >
-      <h2 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-[var(--live-ink-muted)]">
         {copy.questionsTitle}
       </h2>
       <ul
         className={cn(
-          'grid gap-2',
-          // As many columns as questions (up to three), so one question is not a narrow card
+          'grid gap-x-4 gap-y-0.5',
+          // As many columns as questions (up to three), so one question is not a narrow line
           // beside two empty columns.
           questions.data.questions.length === 1 && 'sm:max-w-xl',
           questions.data.questions.length === 2 && 'sm:grid-cols-2',
@@ -67,22 +70,22 @@ export function SuggestedQuestions({ brandId, onAsk, className }: SuggestedQuest
             <button
               type="button"
               className={cn(
-                'flex h-full w-full flex-col gap-1 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-left transition-colors',
-                'hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                '-mx-2 flex h-full w-[calc(100%+1rem)] flex-col pointer-coarse:min-h-[44px] gap-0.5 rounded-[var(--live-radius-md)] bg-transparent px-2 py-1.5 text-left transition-colors duration-[var(--live-motion-enter)]',
+                'hover:bg-[var(--live-surface)] focus-visible:bg-[var(--live-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               )}
               onClick={() => onAsk(question)}
               data-testid="suggested-question"
               data-source={question.source.kind}
               data-module={question.module?.type}
             >
-              <span className="flex items-start gap-2 text-sm font-medium leading-snug text-foreground">
+              <span className="flex items-start gap-2 text-sm font-medium leading-snug text-[var(--live-ink)]">
                 <MessageCircleQuestion
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-[var(--live-primary)]"
                   aria-hidden="true"
                 />
                 <span className="min-w-0">{question.question[locale]}</span>
               </span>
-              <span className="line-clamp-2 pl-6 text-xs leading-snug text-muted-foreground">
+              <span className="truncate pl-6 text-xs leading-snug text-[var(--live-ink-muted)]">
                 {question.because[locale]}
               </span>
             </button>

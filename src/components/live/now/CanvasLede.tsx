@@ -50,7 +50,7 @@ export const CanvasLede = memo(function CanvasLede() {
           aria-expanded={open}
           aria-label={t('live_filter_label')}
           className={cn(
-            'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--live-ink-muted)] transition-colors hover:text-[var(--live-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:hidden',
+            'relative inline-flex size-8 pointer-coarse:size-[44px] shrink-0 items-center justify-center rounded-full text-[var(--live-ink-muted)] transition-colors hover:text-[var(--live-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:hidden',
             open && 'text-[var(--live-primary)]',
           )}
           data-testid="live-filter-toggle"

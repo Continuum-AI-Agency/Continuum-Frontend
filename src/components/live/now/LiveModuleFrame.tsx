@@ -111,6 +111,7 @@ import { useLiveContext } from '../shell/LiveContext';
 import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
 import { AddedByAgent, ModuleHistory } from './ModuleHistory';
+import { COARSE_TAP } from './touchTarget';
 import { switchesWindow, WindowChips } from './WindowChips';
 
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
@@ -365,7 +366,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
           <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
           {t('live_module_refresh')}
         </button>
-        <fieldset className="m-0 flex items-center gap-1 border-0 px-2 py-1.5">
+        <fieldset className="m-0 flex flex-wrap items-center gap-1 border-0 px-2 py-1.5">
           <legend className="sr-only">{t('live_module_size')}</legend>
           <span aria-hidden="true" className="mr-auto text-xs text-muted-foreground">
             {t('live_module_size')}
@@ -381,6 +382,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
               }
               className={cn(
                 'h-6 min-w-7 rounded-md border px-1.5 text-xs font-medium disabled:opacity-50',
+                COARSE_TAP,
                 module.size === size
                   ? 'border-primary bg-primary/10 text-primary'
                   : 'border-border text-muted-foreground hover:border-primary/60',

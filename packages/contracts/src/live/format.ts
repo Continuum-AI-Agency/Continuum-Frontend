@@ -206,15 +206,29 @@ export function formatFigureValue(
   }
 }
 
-/** A change, signed with + / − (U+2212): "+12.5%" when relative, "−$1,200 MXN" in the unit. */
+/**
+ * A change, signed with + / − (U+2212): "+12.5%" when relative, "−$1,200 MXN" in the unit. When
+ * the delta names its direction, the direction signs it — the arrow beside it is drawn from the
+ * direction, so a fall written as a bare magnitude (`value: 7, direction: 'down'`) reads "−7%",
+ * never a "+" under a down arrow. Flat, or no direction, signs by the value.
+ */
 export function formatLiveDelta(
-  delta: { value: number; kind: 'percent' | 'absolute' | string },
+  delta: { value: number; kind: 'percent' | 'absolute' | string; direction?: string },
   unit: LiveUnit | string | null | undefined,
   currency: string | null | undefined,
   locale: string,
 ): string {
-  const sign = delta.value > 0 ? '+' : delta.value < 0 ? '−' : '';
   const magnitude = Math.abs(delta.value);
+  const sign =
+    magnitude === 0
+      ? ''
+      : delta.direction === 'up'
+        ? '+'
+        : delta.direction === 'down'
+          ? '−'
+          : delta.value > 0
+            ? '+'
+            : '−';
   const body =
     delta.kind === 'percent'
       ? formatLivePercent(magnitude / 100, locale)

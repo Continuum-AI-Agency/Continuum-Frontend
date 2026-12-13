@@ -360,3 +360,44 @@ describe('LiveModuleFrame — drawn without the Live page (LiveFrameHarness)', (
     expect(remove?.hasAttribute('disabled')).toBe(true);
   });
 });
+
+describe('LiveModuleFrame — a finger-sized target on a touch screen', () => {
+  it('the window chips and the size buttons carry the 44px coarse-pointer target', async () => {
+    const { COARSE_TAP, COARSE_TAP_IN_ROW } = await import('./touchTarget');
+    const { WindowChips } = await import('./WindowChips');
+    const has = (node: Element, classes: string) =>
+      classes.split(' ').every((c) => node.classList.contains(c));
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+        <WindowChips module={{ ...MODULE, type: 'paid-top-ads', params: {} }} />
+      </Providers>,
+    );
+    const chips = screen.getAllByTestId('live-window-chip');
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) expect(has(chip, COARSE_TAP_IN_ROW)).toBe(true);
+
+    fireEvent.click(screen.getByTestId('live-module-menu'));
+    const menu = await screen.findByTestId('live-module-menu-content');
+    const sizes = [...menu.querySelectorAll('fieldset button')];
+    expect(sizes.map((button) => button.textContent)).toEqual(['S', 'M', 'L', 'XL']);
+    for (const size of sizes) expect(has(size, COARSE_TAP)).toBe(true);
+  });
+
+  it('"send" on a module with no Recipe carries the 44px coarse-pointer target', async () => {
+    const { COARSE_TAP } = await import('./touchTarget');
+    const { ChangeThis } = await import('./ChangeThis');
+    render(
+      <Providers>
+        <ChangeThis module={MODULE} recipe="none" />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const change = await screen.findByTestId('live-module-change-content');
+    const send = change.querySelector('button[type="submit"]');
+    expect(send).not.toBeNull();
+    for (const node of [send as Element, screen.getByTestId('live-module-change-input')]) {
+      expect(COARSE_TAP.split(' ').every((c) => node.classList.contains(c))).toBe(true);
+    }
+  });
+});

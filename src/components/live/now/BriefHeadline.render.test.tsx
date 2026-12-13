@@ -98,6 +98,65 @@ describe('BriefHeadline', () => {
   });
 });
 
+describe('BriefHeadline cited figures', () => {
+  const BARE: NarrativeData = {
+    headline: 'Leads +12% while cost per lead fell 7%',
+    paragraphs: [
+      'Leads reached [1] this month, ahead of the pace the goal needs.',
+      'Each lead cost [2], with one campaign carrying most of the growth.',
+      'Spend held at $25,400 USD[3] across the accounts.',
+    ],
+    figures: [
+      { label: 'Leads', value: 1240, unit: 'count' },
+      {
+        label: 'Cost per lead',
+        value: 20.5,
+        unit: 'currency',
+        currency: 'USD',
+        // A fall written as a bare magnitude, as a model may write it.
+        delta: { value: 7, kind: 'percent', direction: 'down', good: true, versus: 'vs before' },
+      },
+      { label: 'Spend', value: 25_400, unit: 'currency', currency: 'USD' },
+    ],
+  };
+
+  it('draws each cited figure as its value with the reference after it', () => {
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
+        <BriefHeadline data={BARE} />
+      </NextIntlClientProvider>,
+    );
+    const lines = [...view.getByTestId('live-brief-headline').querySelectorAll('p')]
+      .map((node) => node.textContent ?? '')
+      .filter(
+        (text) =>
+          text.includes('this month') || text.includes('lead cost') || text.includes('Spend held'),
+      );
+    expect(lines).toEqual([
+      'Leads reached 1,2401 this month, ahead of the pace the goal needs.',
+      'Each lead cost $20.50 USD2, with one campaign carrying most of the growth.',
+      // A value the Backend already wrote is not doubled.
+      'Spend held at $25,400 USD3 across the accounts.',
+    ]);
+    const firstRef = view.getByText('1', { selector: 'sup' });
+    expect(firstRef.previousSibling?.textContent?.endsWith('1,240')).toBe(true);
+  });
+
+  it('signs a fall "−" under its down arrow, in the good tone the brand wants', () => {
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
+        <BriefHeadline data={BARE} />
+      </NextIntlClientProvider>,
+    );
+    const chip = view
+      .getAllByTestId('live-brief-key')[1]
+      ?.querySelector('[data-testid="live-delta"]');
+    expect(chip?.textContent).toStartWith('−7%');
+    expect(chip?.textContent).not.toContain('+');
+    expect(chip?.getAttribute('data-delta-tone')).toBe('good');
+  });
+});
+
 describe('BriefHeadline while the brief is read aloud', () => {
   const VIOLET = 'text-[var(--live-primary)]';
   const violetIn = (key: HTMLElement | undefined) =>

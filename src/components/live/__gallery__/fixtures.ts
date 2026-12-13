@@ -111,7 +111,7 @@ export function galleryFixtures(locale: GalleryLocale): GalleryFixture[] {
           delta: { value: 12, kind: 'percent', direction: 'up', good: true, versus },
         }),
         money(s('Cost per lead', 'Costo por lead'), 20.5, {
-          delta: { value: 7, kind: 'percent', direction: 'down', good: true, versus },
+          delta: { value: -7, kind: 'percent', direction: 'down', good: true, versus },
         }),
         percent('CTR', 1.8),
       ],
