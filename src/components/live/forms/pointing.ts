@@ -60,7 +60,10 @@ export function pointableElements(
 }
 
 /** Everything a trend shows at an instant (one element per line), by the instant. */
-function instantElements(module: LiveModule, shape: VisualShape): Map<string, LiveSelectionElement[]> {
+function instantElements(
+  module: LiveModule,
+  shape: VisualShape,
+): Map<string, LiveSelectionElement[]> {
   const out = new Map<string, LiveSelectionElement[]>();
   if (shape.kind !== 'series' || module.archetype !== 'timeseries') return out;
   const data = module.envelope.data as TimeseriesData;
@@ -90,7 +93,8 @@ export function useFormPointing(
   const context = useLiveSelectionContext();
   const elements = useMemo(() => {
     const out = instantElements(module, shape);
-    for (const [key, element] of pointableElements(module.archetype, shape)) out.set(key, [element]);
+    for (const [key, element] of pointableElements(module.archetype, shape))
+      out.set(key, [element]);
     return out;
   }, [module, shape]);
 
@@ -104,6 +108,9 @@ export function useFormPointing(
       const selected = context.isSelected(module.id, element);
       mark.setAttribute('data-live-select', element.kind);
       mark.setAttribute('role', 'button');
+      // An `img` presents its children as one picture and may not hold a control: the drawing
+      // that now holds one becomes a labelled group (its aria-label stays its name).
+      mark.parentElement?.closest('[role="img"]')?.setAttribute('role', 'group');
       // A trend's slots are one control: Tab reaches the first, the arrows walk the rest.
       const slot = mark.getAttribute('data-form-slot');
       mark.setAttribute('tabindex', slot === null || slot === '0' ? '0' : '-1');

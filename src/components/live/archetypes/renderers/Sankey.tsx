@@ -209,6 +209,7 @@ export function SankeyView({ module, data, size }: ArchetypeViewProps<'sankey'>)
           data-testid="live-sankey-chart"
         >
           <Sankey
+            accessibilityLayer={false}
             data={graph}
             iterations={32}
             link={renderLink}

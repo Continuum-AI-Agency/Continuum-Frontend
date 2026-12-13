@@ -214,6 +214,25 @@ describe('bubble_map', () => {
   });
 });
 
+describe('decorative charts', () => {
+  it('hide their drawing from assistive tech with nothing in it the keyboard can reach', () => {
+    for (const [testId, drawn] of [
+      ['live-sankey-chart', () => draw('sankey', SankeyView, SANKEY)],
+      ['live-scenario-chart', () => draw('scenario', ScenarioView, SCENARIO)],
+      ['live-bubble-chart', () => draw('bubble_map', BubbleMapView, BUBBLE_MAP)],
+    ] as const) {
+      const hidden = drawn().container.querySelector(`[data-testid="${testId}"]`);
+      expect(hidden?.getAttribute('aria-hidden')).toBe('true');
+      expect(hidden?.querySelector('svg')).not.toBeNull();
+      const reachable = [...(hidden?.querySelectorAll('[tabindex]') ?? [])]
+        .filter((node) => Number(node.getAttribute('tabindex')) >= 0)
+        .map((node) => `${testId} ${node.tagName}`);
+      expect(reachable).toEqual([]);
+      cleanup();
+    }
+  });
+});
+
 describe('board', () => {
   it('lays columns side by side at L and counts the cards beyond the ones shown', () => {
     const { container, errors } = draw('board', BoardView, BOARD);

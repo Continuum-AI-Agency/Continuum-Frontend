@@ -53,6 +53,10 @@ export const INK = {
   accent: 'var(--live-series-1)',
   good: 'var(--success)',
   bad: 'var(--destructive)',
+  /** The verdicts as TEXT: the base tokens are fills and fall under 4.5:1 on the light card at
+   *  caption sizes; the ink steps (globals.css) are the same hues, darkened in light only. */
+  goodText: 'var(--success-ink)',
+  badText: 'var(--destructive-ink)',
   warn: 'var(--warning)',
   dim: 'color-mix(in srgb, var(--muted-foreground) 28%, transparent)',
   track: 'var(--muted)',
@@ -93,12 +97,17 @@ export function Chart({
   height,
   width,
   label,
+  interactive = false,
   children,
 }: {
   height: number;
   /** A fitted form's width (useChartBox().w); absent for a fixed 320-unit form. */
   width?: number;
   label: string;
+  /** The drawing holds its own controls (a DayReader's slots). An `img` is one opaque picture
+   *  whose children are presentational, so it may not contain a button: such a chart is a
+   *  labelled `group` instead. useFormPointing makes the same switch when it marks pointables. */
+  interactive?: boolean;
   children: ReactNode;
 }) {
   const fitted = width !== undefined;
@@ -116,7 +125,7 @@ export function Chart({
       data-testid="live-form-chart"
       data-fitted={fitted ? 'true' : undefined}
       preserveAspectRatio="xMidYMid meet"
-      role="img"
+      role={interactive ? 'group' : 'img'}
       viewBox={`0 0 ${fitted ? width : VIEW_W} ${height}`}
     >
       {children}

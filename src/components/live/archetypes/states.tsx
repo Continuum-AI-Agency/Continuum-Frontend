@@ -37,6 +37,8 @@ const FIGURE_SHAPED: ReadonlySet<LiveArchetype> = new Set([
 ]);
 
 const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-20', M: 'h-32', L: 'h-48', XL: 'h-56' };
+/** A grid tile's height: square tiles on a wide card ran past the card and scrolled it. */
+const TILE_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-16', M: 'h-16', L: 'h-20', XL: 'h-24' };
 const ROWS_SHOWN: Record<ArchetypeSize, number> = { S: 2, M: 3, L: 5, XL: 6 };
 
 /** One shimmer bar of the demo's skeleton: a soft gradient sweeping across. */
@@ -75,7 +77,7 @@ function PendingShape({ archetype, size }: { archetype: LiveArchetype; size: Arc
     return (
       <div className="grid @md/archetype:grid-cols-3 grid-cols-2 gap-2">
         {Array.from({ length: size === 'S' ? 2 : size === 'M' ? 4 : 6 }, (_, index) => (
-          <Shimmer className="aspect-square w-full" key={index} />
+          <Shimmer className={cn('w-full', TILE_HEIGHT[size])} key={index} />
         ))}
       </div>
     );

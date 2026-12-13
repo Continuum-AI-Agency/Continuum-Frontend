@@ -12,10 +12,10 @@ import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, sa
 
 // --- shared -------------------------------------------------------------------------------------
 
-function deltaInk(delta: LiveDelta | undefined): string {
+function deltaInk(delta: LiveDelta | undefined, as: 'fill' | 'text' = 'fill'): string {
   if (!delta) return INK.muted;
-  if (delta.good === true) return INK.good;
-  if (delta.good === false) return INK.bad;
+  if (delta.good === true) return as === 'text' ? INK.goodText : INK.good;
+  if (delta.good === false) return as === 'text' ? INK.badText : INK.bad;
   return INK.muted;
 }
 
@@ -512,7 +512,10 @@ function FigureTiles({ shape, locale, tiles }: FormChartProps<'figures'> & { til
                 title={formatDelta(figure.delta, figure, locale)}
               />
             ) : (
-              <span className="font-semibold text-xs" style={{ color: deltaInk(figure.delta) }}>
+              <span
+                className="font-semibold text-xs"
+                style={{ color: deltaInk(figure.delta, 'text') }}
+              >
                 {formatDelta(figure.delta, figure, locale)}
               </span>
             )

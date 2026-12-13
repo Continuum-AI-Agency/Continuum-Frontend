@@ -68,12 +68,16 @@ export function RetentionView({ module, data, size }: ArchetypeViewProps<'retent
       <div
         className={cn(
           'flex min-w-0 gap-3',
-          showVideo ? '@md/archetype:flex-row flex-col' : 'flex-col',
+          // A short, narrow piece (an M cell) has no height for the poster above the figures:
+          // they sit beside it, so the quartiles still show without scrolling the card.
+          showVideo
+            ? '@md/archetype:flex-row [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:flex-row flex-col'
+            : 'flex-col',
         )}
       >
         {showVideo ? (
           <figure
-            className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-muted @md/archetype:w-3/5"
+            className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-muted @md/archetype:w-3/5 [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:w-1/2 [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:self-start"
             data-testid="live-retention-video"
           >
             {data.video.posterUrl ? (

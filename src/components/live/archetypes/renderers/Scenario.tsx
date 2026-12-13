@@ -199,7 +199,11 @@ export function ScenarioView({ data, size }: ArchetypeViewProps<'scenario'>) {
           config={config}
           data-testid="live-scenario-chart"
         >
-          <ComposedChart data={rows} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
+          <ComposedChart
+            accessibilityLayer={false}
+            data={rows}
+            margin={{ left: 0, right: 8, top: 6, bottom: 0 }}
+          >
             <CartesianGrid strokeDasharray="2 4" vertical={false} />
             <XAxis
               axisLine={false}

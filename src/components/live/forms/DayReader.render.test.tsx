@@ -79,6 +79,16 @@ describe('DayReader', () => {
     }
   });
 
+  it('draws its days in a labelled group, never an img (an img may not hold a control)', () => {
+    for (const id of ['area-peak', 'daily-columns', 'band', 'multi-line'] as const) {
+      const chart = draw(id).getByTestId('live-form-chart');
+      expect(chart.getAttribute('role')).toBe('group');
+      expect(chart.getAttribute('aria-label')).toBeTruthy();
+      expect(chart.querySelector('[role="button"]')).not.toBeNull();
+      cleanup();
+    }
+  });
+
   it('says a day has no figure instead of drawing one', () => {
     const view = draw('area-peak');
     fireEvent.pointerEnter(slot(view.container, 4));

@@ -230,6 +230,8 @@ for (const archetype of LIVE_ARCHETYPES_LIST) {
         const state = container.querySelector('[data-envelope-state="pending"]');
         expect(state?.getAttribute('aria-busy')).toBe('true');
         expect(container.querySelectorAll('[data-live-figure]').length).toBe(0);
+        // A square tile grows with the card's width and ran a wide card into a scroll.
+        expect(state?.querySelector('.aspect-square')).toBeNull();
         unmount();
       }
     });

@@ -156,7 +156,10 @@ export function BubbleMapView({ module, data, size }: ArchetypeViewProps<'bubble
               config={config}
               data-testid="live-bubble-chart"
             >
-              <ScatterChart margin={{ left: 0, right: 8, top: 8, bottom: 4 }}>
+              <ScatterChart
+                accessibilityLayer={false}
+                margin={{ left: 0, right: 8, top: 8, bottom: 4 }}
+              >
                 <CartesianGrid strokeDasharray="2 4" />
                 <XAxis
                   axisLine={false}

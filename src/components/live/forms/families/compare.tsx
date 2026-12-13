@@ -108,7 +108,7 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
                 <span className="truncate text-muted-foreground text-xs">{lead.label}</span>
                 <span
                   className="truncate font-mono font-semibold text-xl tabular-nums leading-none"
-                  style={wins ? { color: INK.good } : undefined}
+                  style={wins ? { color: INK.goodText } : undefined}
                 >
                   {lead.value != null ? fmt(metricOf(lead), lead.value, locale) : fv(lead, locale)}
                 </span>

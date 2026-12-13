@@ -164,7 +164,7 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
   const last = shape.series[0]?.points[shape.series[0].points.length - 1]?.t;
   return (
     <>
-      <Chart width={W} height={height} label={shape.metric.label}>
+      <Chart interactive width={W} height={height} label={shape.metric.label}>
         <line stroke={INK.line} x1={0} x2={W} y1={height - 20} y2={height - 20} />
         {lines.map((points, i) => {
           const color = partColor(i);
@@ -273,7 +273,7 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
   const px = x(peak.index);
   const peakAnchor = px > W - 90 ? 'end' : px < 90 ? 'start' : 'middle';
   return (
-    <Chart width={W} height={height} label={shape.metric.label}>
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
       <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
       {first && lastCoord ? (
         <polygon
@@ -362,7 +362,7 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
   const bw = W / length;
   const y = (value: number) => base - (Math.max(value, 0) / max) * (base - 14);
   return (
-    <Chart width={W} height={height} label={shape.metric.label}>
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
       {points.map((point) => (
         <rect
           data-form-best={point === best ? '' : undefined}
@@ -486,7 +486,7 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
     return high === shape.metric.lowIsGood ? INK.bad : INK.good;
   };
   return (
-    <Chart width={W} height={height} label={shape.metric.label}>
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
       <rect
         fill={INK.accent}
         fillOpacity={0.1}
