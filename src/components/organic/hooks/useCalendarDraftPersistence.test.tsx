@@ -36,7 +36,9 @@ const updateChain = {
       }),
     };
   },
-  delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
+  delete: () => {
+    throw new Error('the planner never hard-deletes a draft row');
+  },
 };
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
@@ -67,6 +69,7 @@ function manualRow(id: string, title: string) {
 }
 
 const onScheduleFloored = mock((_title: string, _scheduledIso: string) => {});
+const onDraftsTrashed = mock((_backendIds: string[]) => {});
 
 function useHarness() {
   const [calendarDays, setCalendarDays] = React.useState<OrganicCalendarDay[]>([]);
@@ -92,6 +95,7 @@ function useHarness() {
     setCalendarDays,
     updateDraftById,
     onScheduleFloored,
+    onDraftsTrashed,
   });
   return { ...persistence, calendarDays, updateDraftById, appendDraft };
 }
@@ -105,6 +109,8 @@ beforeEach(() => {
   useCalendarStore.getState().setSaveFailedDraftIds([]);
   requestMock.mockReset();
   onScheduleFloored.mockClear();
+  onDraftsTrashed.mockClear();
+  useCalendarStore.setState({ pendingServerDeletes: [] });
 });
 
 afterEach(() => {
@@ -362,5 +368,57 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(fieldPatches[0].body).toMatchObject({
       caption: 'La resiliencia operativa no se aprende en un aula',
     });
+  });
+});
+
+describe('useCalendarDraftPersistence deletes', () => {
+  type RequestArgs = { path: string; method?: string; body?: unknown };
+  const trashCalls: RequestArgs[] = [];
+
+  function routeRequests(trashAnswer: { trashed: string[]; refused: unknown[] }) {
+    trashCalls.length = 0;
+    requestMock.mockImplementation((async (args: RequestArgs) => {
+      if (args.path === '/api/organic/agent/drafts/trash') {
+        trashCalls.push(args);
+        return { ...trashAnswer, retentionDays: 30 };
+      }
+      return { drafts: [manualRow('be-1', 'Hello')] };
+    }) as unknown as typeof requestMock);
+  }
+
+  it('a confirmed delete moves the rows to Trash through the Backend and offers Undo', async () => {
+    routeRequests({ trashed: ['be-1'], refused: [] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+
+    act(() => {
+      useCalendarStore.setState({ pendingServerDeletes: ['be-1'] });
+    });
+
+    await waitFor(() => expect(trashCalls).toHaveLength(1));
+    expect(trashCalls[0]).toMatchObject({
+      method: 'POST',
+      body: { brandId: BRAND, draftIds: ['be-1'] },
+    });
+    await waitFor(() => expect(onDraftsTrashed).toHaveBeenCalledWith(['be-1']));
+    await waitFor(() => expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]));
+  });
+
+  it('a row the server refused (published since) comes back through a refetch', async () => {
+    routeRequests({ trashed: [], refused: [{ id: 'be-1', reason: 'published' }] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const fetchesBefore = requestMock.mock.calls.length;
+
+    act(() => {
+      useCalendarStore.setState({ pendingServerDeletes: ['be-1'] });
+    });
+
+    await waitFor(() => expect(trashCalls).toHaveLength(1));
+    await waitFor(() =>
+      expect(requestMock.mock.calls.length).toBeGreaterThanOrEqual(fetchesBefore + 2),
+    );
+    expect(onDraftsTrashed).not.toHaveBeenCalled();
+    await waitFor(() => expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]));
   });
 });

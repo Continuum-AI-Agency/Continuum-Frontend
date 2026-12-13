@@ -406,6 +406,7 @@ export const publishErrorCodeSchema = z.enum([
   'credits_exhausted',
   // A newer agent plan in the same chat replaced this unapproved draft (superseded_at); terminal.
   'superseded',
+  'trashed',
   'unknown',
 ]);
 export type PublishErrorCode = z.infer<typeof publishErrorCodeSchema>;
