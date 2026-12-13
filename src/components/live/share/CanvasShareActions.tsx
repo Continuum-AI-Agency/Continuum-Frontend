@@ -7,15 +7,22 @@
 //
 // In the client view the toolbar keeps the switch back and Present; the canvas's visibility, the
 // share link and the email report are the agency's and step out.
+//
+// Stage 7: "Compartir con cliente" (ClientLinksDialog: an expiring, revocable read-only link that
+// shows only the client's modules) and "Descargar PDF" (opens the print view, which prints itself
+// once every chart is drawn). The PDF follows the view: from the client view it prints the client's.
 
 import { type LiveCanvas, type LiveModule, liveCanvasIsFixed } from '@continuum/contracts';
-import { Mail, Presentation, Share2 } from 'lucide-react';
+import { FileDown, Mail, Presentation, Share2, UserRoundCheck } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { ClientLinksDialog } from './ClientLinksDialog';
 import { CompareMenu } from './Compare';
 import { useShareCopy } from './copy';
 import { ExplainToggle, useExplainLevels } from './ExplainLevel';
+import { livePrintHref } from './LivePrintCanvas';
 import { PresentationMode } from './PresentationMode';
 import { PulseScheduleDialog } from './PulseScheduleDialog';
 import { ShareDialog } from './ShareDialog';
@@ -37,11 +44,13 @@ export function CanvasShareActions({
   className,
 }: CanvasShareActionsProps) {
   const copy = useShareCopy();
+  const t = useTranslations('dashboard');
   const { clientView } = useExplainLevels();
   const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
   const [presenting, setPresenting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [pulsing, setPulsing] = useState(false);
+  const [clientLinks, setClientLinks] = useState(false);
   return (
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
@@ -76,6 +85,33 @@ export function CanvasShareActions({
             {copy.share}
           </Button>
         )}
+        {clientView ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => setClientLinks(true)}
+            data-testid="live-client-links"
+          >
+            <UserRoundCheck />
+            {t('live_client_links_open')}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() =>
+            window.open(
+              livePrintHref(canvas.kind === 'now' ? null : canvas.id, clientView),
+              '_blank',
+            )
+          }
+          data-testid="live-download-pdf"
+        >
+          <FileDown />
+          {t('live_print_download')}
+        </Button>
         {canvas.kind === 'saved' && userId && !clientView ? (
           <Button
             variant="ghost"
@@ -105,6 +141,15 @@ export function CanvasShareActions({
         open={sharing}
         onOpenChange={setSharing}
       />
+      {clientView ? null : (
+        <ClientLinksDialog
+          brandId={brandId}
+          canvasId={canvas.id}
+          canvasName={canvasName}
+          open={clientLinks}
+          onOpenChange={setClientLinks}
+        />
+      )}
       {userId && canvas.kind === 'saved' ? (
         <PulseScheduleDialog
           brandId={brandId}

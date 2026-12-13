@@ -28,6 +28,7 @@ import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
+import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
 
 type LiveCanvasViewProps = {
@@ -38,6 +39,8 @@ type LiveCanvasViewProps = {
   emptyBody?: string;
   /** The canvas fills a stage and scrolls inside it (Now); otherwise the page scrolls. */
   scroll?: boolean;
+  /** A whole canvas (Now, an opened one): its filter line and Jaina's suggestions under the brief. */
+  lede?: boolean;
 };
 
 export function LiveCanvasView({
@@ -46,6 +49,7 @@ export function LiveCanvasView({
   emptyTitle,
   emptyBody,
   scroll = false,
+  lede = false,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
@@ -116,6 +120,7 @@ export function LiveCanvasView({
         stream={stream}
         modules={laidOut}
         scroll={scroll}
+        lede={lede ? <CanvasLede /> : undefined}
         renderModule={(module, { headline }) => {
           const pair = pairing.pairOf(module.id);
           return pair ? (

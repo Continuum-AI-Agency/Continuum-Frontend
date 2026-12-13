@@ -3,7 +3,13 @@
 // catalog types (so each module lands in the section its type belongs to). Nothing here is real:
 // the figures are the fixtures' round numbers, the ids are derived from seeds.
 
-import type { LiveModule, LiveOrigin, LiveSize } from '@continuum/contracts';
+import type {
+  LiveCanvasSuggestionsResponse,
+  LiveModule,
+  LiveOrigin,
+  LiveSize,
+} from '@continuum/contracts';
+import type { LiveFilterState } from '@/lib/live/filters';
 import { GALLERY_NOW, type GalleryLocale, galleryFixtures, galleryModule } from './fixtures';
 
 /** The canvas's latest turn: what it placed is the latest answer. */
@@ -149,4 +155,91 @@ export function galleryCanvas(locale: GalleryLocale): {
   });
   const modules = [brief, ...placed];
   return { modules, order: modules.map((module) => module.id) };
+}
+
+/** The id the gallery's canvas is drawn under (its board filter is seeded against it). */
+export const galleryCanvasId = (locale: GalleryLocale): string =>
+  locale === 'es' ? '00000000-0000-4000-8000-0000000000e2' : '00000000-0000-4000-8000-0000000000e1';
+
+/** The canvas's lede, invented: a filter applied (with one module it could not reach) and two of
+ *  Jaina's suggestions, one on a module of the canvas. */
+export function galleryLede(
+  locale: GalleryLocale,
+  modules: readonly LiveModule[],
+): { filter: LiveFilterState; suggestions: LiveCanvasSuggestionsResponse } {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const idOf = (type: string) => modules.find((module) => module.type === type)?.id ?? type;
+  const canvasId = galleryCanvasId(locale);
+  const filter: LiveFilterState = {
+    filter: {
+      platforms: ['meta'],
+      chips: [
+        { id: 'platforms', label: { en: 'Meta', es: 'Meta' } },
+        { id: 'window', label: { en: 'Last 30 days', es: 'Últimos 30 días' } },
+      ],
+    },
+    undoToken: 'gallery-undo',
+    appliedAt: GALLERY_NOW,
+    skipped: [
+      {
+        moduleId: idOf('competitor-moves'),
+        type: 'competitor-moves',
+        reason: s(
+          'Competitor moves cannot be filtered by platform.',
+          'Los movimientos de la competencia no se pueden filtrar por plataforma.',
+        ),
+        partial: false,
+      },
+    ],
+  };
+  const suggestion = (
+    n: number,
+    type: string,
+    reason: string,
+    figure: string,
+    value: number,
+    against: number,
+  ) => ({
+    id: `00000000-0000-4000-8000-0000000000f${n}`,
+    canvasId,
+    kind: 'change_window' as const,
+    status: 'suggested' as const,
+    signal: 'anomaly' as const,
+    moduleId: idOf(type),
+    type,
+    reason,
+    range: 'last_14d' as const,
+    evidence: [{ moduleId: idOf(type), type, figure, value, against }],
+    createdAt: at(30 + n),
+    decidedAt: null,
+  });
+  return {
+    filter,
+    suggestions: {
+      suggestions: [
+        suggestion(
+          1,
+          'funnel-to-sale',
+          s(
+            'Leads to sale dropped 18% since Tuesday on Campaign A',
+            'Leads a venta bajó 18% desde el martes en Campaña A',
+          ),
+          s('Close rate', 'Tasa de cierre'),
+          8.2,
+          10,
+        ),
+        suggestion(
+          2,
+          'opt-meta-headroom',
+          s(
+            'Meta headroom widened: Portfolio B can take more budget',
+            'El margen en Meta creció: Portafolio B admite más presupuesto',
+          ),
+          s('Headroom', 'Margen'),
+          2795,
+          1900,
+        ),
+      ],
+    },
+  };
 }

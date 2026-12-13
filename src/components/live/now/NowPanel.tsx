@@ -41,10 +41,16 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const refused = useRefreshOnLiveRefusal(query.error);
   const canvasLocked = query.data?.canvas.locked ?? context.canvasLocked;
   const canvasTurn = query.data?.canvas.turn;
-  // One value per lock/turn: a fold that changes a module leaves every frame's context alone.
+  const shownCanvasId = query.data?.canvas.id;
+  // One value per lock/turn/canvas: a fold that changes a module leaves every frame's context alone.
   const value = useMemo(
-    () => ({ ...context, canvasLocked, ...(canvasTurn === undefined ? {} : { canvasTurn }) }),
-    [context, canvasLocked, canvasTurn],
+    () => ({
+      ...context,
+      canvasLocked,
+      ...(canvasTurn === undefined ? {} : { canvasTurn }),
+      ...(shownCanvasId === undefined ? {} : { shownCanvasId }),
+    }),
+    [context, canvasLocked, canvasTurn, shownCanvasId],
   );
 
   // Speed in the field: the time until every module on screen at first paint has its answer.
@@ -73,7 +79,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const { canvas, modules } = query.data;
   return (
     <LiveContextProvider value={value}>
-      <LiveCanvasView scroll={scroll} modules={modules} order={canvas.moduleIds} />
+      <LiveCanvasView lede scroll={scroll} modules={modules} order={canvas.moduleIds} />
     </LiveContextProvider>
   );
 }

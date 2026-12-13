@@ -8,6 +8,11 @@
 // <SuggestionMarker suggestion/> is the one line a module frame shows when a suggestion targets
 // it ("Sugerido: …"); <ModuleSuggestionMarker brandId moduleId/> finds that suggestion itself
 // from the same cached read.
+//
+// `line` is the strip as the open canvas mounts it under the filter line: one suggestion on one
+// line (signal, reason, Accept / Dismiss; its figures in the line's tooltip), the rest behind a
+// "+N more" disclosure that unfolds them, each one line too. `enabled={false}` reads only what the
+// cache holds (the gallery, which has no Backend).
 
 import {
   formatLiveDate,
@@ -19,6 +24,7 @@ import {
 import { Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import {
@@ -167,19 +173,108 @@ function SuggestionRow({
   );
 }
 
+/** One suggestion on one line: its signal, its reason (figures in the tooltip), the decision. */
+function SuggestionLine({
+  suggestion,
+  index,
+  locale,
+  onDecide,
+  pending,
+  trailing,
+}: {
+  suggestion: LiveCanvasSuggestion;
+  index: number;
+  locale: ArchetypeLocale;
+  onDecide: (decision: LiveSuggestionDecision) => void;
+  pending: boolean;
+  trailing?: ReactNode;
+}) {
+  const t = useTranslations('dashboard');
+  const reduce = useReducedMotion();
+  const evidence = suggestion.evidence
+    .map((item) => `${item.figure} ${evidenceValue(item.value, locale)}`)
+    .join(' · ');
+  return (
+    <motion.li
+      animate={{ opacity: 1, y: 0 }}
+      className="flex min-w-0 items-center gap-2 py-0.5 text-[13px]"
+      data-suggestion-id={suggestion.id}
+      data-suggestion-kind={suggestion.kind}
+      data-testid="live-suggestion"
+      exit={reduce ? undefined : { opacity: 0, y: -LIVE_ENTER_RISE / 2 }}
+      initial={reduce ? false : { opacity: 0, y: LIVE_ENTER_RISE / 2 }}
+      layout={!reduce}
+      transition={{
+        duration: LIVE_DURATION.enter,
+        ease: LIVE_EASE.enter,
+        delay: enterDelay(index),
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="size-1.5 shrink-0 rounded-full bg-[var(--live-primary)]"
+      />
+      <span className="hidden shrink-0 text-[var(--live-ink-faint)] text-xs sm:inline">
+        {t(SIGNAL_KEY[suggestion.signal])}
+      </span>
+      <span
+        className="min-w-0 flex-1 truncate text-[var(--live-ink)]"
+        data-testid="live-suggestion-reason"
+        title={evidence ? `${suggestion.reason} — ${evidence}` : suggestion.reason}
+      >
+        {suggestion.reason}
+      </span>
+      <span className="flex shrink-0 items-center">
+        <Button
+          className="h-6 px-1.5 text-[var(--live-primary)]"
+          data-testid="live-suggestion-accept"
+          disabled={pending}
+          onClick={() => onDecide('accept')}
+          size="xs"
+          variant="ghost"
+        >
+          {t('live_suggestions_accept')}
+        </Button>
+        <Button
+          className="h-6 px-1.5 text-[var(--live-ink-muted)]"
+          data-testid="live-suggestion-dismiss"
+          disabled={pending}
+          onClick={() => onDecide('dismiss')}
+          size="xs"
+          variant="ghost"
+        >
+          {t('live_suggestions_dismiss')}
+        </Button>
+        {trailing}
+      </span>
+    </motion.li>
+  );
+}
+
 export type SuggestionsStripProps = {
   brandId: string;
   /** Called once the Backend recorded a decision (an accept's modules are already in the cache). */
   onDecided?: (suggestion: LiveCanvasSuggestion, decision: LiveSuggestionDecision) => void;
   className?: string;
+  /** One line: the first suggestion, the rest behind "+N more". */
+  line?: boolean;
+  /** False: draw only what the cache holds, never read (a page with no Backend). */
+  enabled?: boolean;
 };
 
-export function SuggestionsStrip({ brandId, onDecided, className }: SuggestionsStripProps) {
+export function SuggestionsStrip({
+  brandId,
+  onDecided,
+  className,
+  line = false,
+  enabled = true,
+}: SuggestionsStripProps) {
   const t = useTranslations('dashboard');
   const locale = useArchetypeLocale();
   const toast = useToastContext();
-  const suggestions = useLiveSuggestions(brandId, locale);
+  const suggestions = useLiveSuggestions(brandId, locale, enabled);
   const decide = useDecideLiveSuggestion(brandId);
+  const [expanded, setExpanded] = useState(false);
   const open = suggestions.data ?? [];
   if (open.length === 0) return null;
 
@@ -199,6 +294,49 @@ export function SuggestionsStrip({ brandId, onDecided, className }: SuggestionsS
           }),
       },
     );
+
+  if (line) {
+    const rest = open.length - 1;
+    const shown = expanded ? open : open.slice(0, 1);
+    const more =
+      rest > 0 ? (
+        <Button
+          aria-expanded={expanded}
+          className="h-6 px-1.5 text-[var(--live-ink-muted)] tabular-nums"
+          data-testid="live-suggestions-more"
+          onClick={() => setExpanded((was) => !was)}
+          size="xs"
+          variant="ghost"
+        >
+          {expanded ? t('live_suggestions_fewer') : t('live_suggestions_more', { count: rest })}
+        </Button>
+      ) : null;
+    return (
+      <section
+        aria-label={t('live_suggestions_title')}
+        className={cn('min-w-0', className)}
+        data-testid="live-suggestions"
+        data-variant="line"
+      >
+        <h2 className="sr-only">{t('live_suggestions_title')}</h2>
+        <ul className="flex min-w-0 flex-col">
+          <AnimatePresence initial={false}>
+            {shown.map((suggestion, index) => (
+              <SuggestionLine
+                index={index}
+                key={suggestion.id}
+                locale={locale}
+                onDecide={(decision) => onDecide(suggestion, decision)}
+                pending={decide.isPending && decide.variables?.id === suggestion.id}
+                suggestion={suggestion}
+                trailing={index === 0 ? more : undefined}
+              />
+            ))}
+          </AnimatePresence>
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -258,6 +396,8 @@ export type ModuleSuggestionMarkerProps = {
   brandId: string;
   moduleId: string;
   className?: string;
+  /** False: only what the cache holds (a page with no Backend). */
+  enabled?: boolean;
 };
 
 /** The marker for one module, from the brand's suggestions read; nothing when none targets it. */
@@ -265,9 +405,10 @@ export function ModuleSuggestionMarker({
   brandId,
   moduleId,
   className,
+  enabled = true,
 }: ModuleSuggestionMarkerProps) {
   const locale = useArchetypeLocale();
-  const suggestions = useLiveSuggestions(brandId, locale);
+  const suggestions = useLiveSuggestions(brandId, locale, enabled);
   const suggestion = suggestionForModule(suggestions.data ?? [], moduleId);
   if (!suggestion) return null;
   return <SuggestionMarker className={className} suggestion={suggestion} />;

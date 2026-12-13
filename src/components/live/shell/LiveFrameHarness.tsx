@@ -4,7 +4,8 @@
 // gallery, a preview or a test. It gives what the frame reads from the page — a React Query client
 // and the Live context — as a read-only canvas: the canvas is locked, so no write is offered, and
 // queries do not fetch on their own (a hook that asks explicitly, such as the Recipe on hover,
-// still may). Inside a page that already has a QueryClientProvider, pass `client` to share it.
+// still may). Pieces that read on their own (suggestions, the board filter) see `offline` and only
+// draw what a caller seeded into the cache. Inside a page that already has a QueryClientProvider, pass `client` to share it.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -27,12 +28,15 @@ export function LiveFrameHarness({
   children,
   brandId = LIVE_HARNESS_BRAND_ID,
   canvasTurn,
+  shownCanvasId,
   client,
 }: {
   children: ReactNode;
   brandId?: string;
   /** The canvas's latest turn, so what it placed draws as the latest answer. */
   canvasTurn?: number;
+  /** The drawn canvas's id, so a seeded board filter (and its skipped modules) applies to it. */
+  shownCanvasId?: string;
   client?: QueryClient;
 }) {
   const [own] = useState(() => client ?? createHarnessQueryClient());
@@ -41,9 +45,11 @@ export function LiveFrameHarness({
       brandId,
       canvasId: null,
       canvasLocked: true,
+      offline: true,
       ...(canvasTurn === undefined ? {} : { canvasTurn }),
+      ...(shownCanvasId === undefined ? {} : { shownCanvasId }),
     }),
-    [brandId, canvasTurn],
+    [brandId, canvasTurn, shownCanvasId],
   );
   return (
     <QueryClientProvider client={client ?? own}>

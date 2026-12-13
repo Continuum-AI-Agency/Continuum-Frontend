@@ -15,6 +15,9 @@
 // as tall as its tallest, so no fixed row leaves a band of empty canvas under them. Narrower than the canvas breakpoint everything stacks in one column, in
 // reading order: the brief and the key figures first, charts full width.
 //
+// Under the headline, before the key-figure band, the canvas's lede (`lede`: the filter line and
+// Jaina's open suggestions) reads as the brief's last lines, not as a section of its own.
+//
 // Motion (../motion): on first paint modules enter staggered in reading order; a module that
 // changes place glides; one that arrives later as the latest answer enters with a brief violet
 // glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
@@ -73,6 +76,8 @@ type LiveGridProps = {
   /** The grid fills a stage and scrolls inside it (Now, an opened canvas). */
   scroll?: boolean;
   renderModule: RenderLiveModule;
+  /** Quiet lines under the headline, before the key-figure band (the filter, the suggestions). */
+  lede?: ReactNode;
 };
 
 type Motion = ReturnType<typeof useCanvasMotion>;
@@ -211,7 +216,7 @@ function Section({
   );
 }
 
-export function LiveGrid({ stream, modules, scroll = false, renderModule }: LiveGridProps) {
+export function LiveGrid({ stream, modules, scroll = false, renderModule, lede }: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
   const byId = useMemo(() => new Map(modules.map((module) => [module.id, module])), [modules]);
@@ -265,7 +270,10 @@ export function LiveGrid({ stream, modules, scroll = false, renderModule }: Live
           >
             {renderModule(headline, { headline: true })}
           </motion.div>
+          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
         </section>
+      ) : lede ? (
+        <div className="min-w-0">{lede}</div>
       ) : null}
       {bands.map((band) => (
         <div

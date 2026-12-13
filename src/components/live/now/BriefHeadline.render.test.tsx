@@ -4,19 +4,24 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import type { LiveModule, NarrativeData } from '@continuum/contracts';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType } from 'react';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
-let BriefHeadline: ComponentType<{ data: NarrativeData }>;
+let BriefHeadline: ComponentType<{ data: NarrativeData; brandId?: string }>;
 let keyFiguresOf: (data: NarrativeData) => NarrativeData['figures'];
 let briefDataOf: (module: LiveModule) => NarrativeData | null;
+let setSpokenFigure: (index: number | null) => void;
 beforeAll(async () => {
   ({ BriefHeadline, keyFiguresOf, briefDataOf } = await import('./BriefHeadline'));
+  ({ setSpokenFigure } = await import('../voice/spokenFigure'));
 }, COLD_IMPORT_TIMEOUT_MS);
-afterEach(cleanup);
+afterEach(() => {
+  setSpokenFigure(null);
+  cleanup();
+});
 
 const DATA: NarrativeData = {
   headline: 'Purchases +22% vs. the same days last period',
@@ -90,5 +95,57 @@ describe('BriefHeadline', () => {
     expect(keys[1]?.textContent).toContain('2,795');
     expect(view.container.textContent).toContain('The biggest opportunity');
     expect(view.container.textContent).not.toContain('[1]');
+  });
+});
+
+describe('BriefHeadline while the brief is read aloud', () => {
+  const VIOLET = 'text-[var(--live-primary)]';
+  const violetIn = (key: HTMLElement | undefined) =>
+    [...(key?.querySelectorAll('[class]') ?? [])].find((node) =>
+      node.className.toString().includes(VIOLET),
+    );
+
+  it('offers "Listen to summary" beside the title only when it knows the brand', async () => {
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const messages = (await import('../../../../messages/dashboard/en.json')).default;
+    const draw = (brandId?: string) =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <NextIntlClientProvider locale="en" messages={{ dashboard: messages }} timeZone="UTC">
+            <BriefHeadline brandId={brandId} data={DATA} />
+          </NextIntlClientProvider>
+        </QueryClientProvider>,
+      );
+    expect(draw().queryByTestId('live-voice-brief')).toBeNull();
+    cleanup();
+    const view = draw('00000000-0000-4000-8000-0000000000b1');
+    expect(view.getByTestId('live-voice-brief').textContent).toBe('Listen to summary');
+  });
+
+  it('moves the violet from the lead to the key figure being spoken, and back', () => {
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={{}} timeZone="UTC">
+        <BriefHeadline data={DATA} />
+      </NextIntlClientProvider>,
+    );
+    const keys = () => view.getAllByTestId('live-brief-key');
+    expect(violetIn(keys()[0])).toBeDefined();
+    expect(violetIn(keys()[1])).toBeUndefined();
+
+    // Figure 3 of the brief (index 2) is the second key figure.
+    act(() => setSpokenFigure(2));
+    expect(keys()[1]?.getAttribute('data-spoken')).toBe('true');
+    expect(keys()[1]?.getAttribute('aria-current')).toBe('true');
+    expect(violetIn(keys()[1])).toBeDefined();
+    expect(violetIn(keys()[0])).toBeUndefined();
+
+    // A figure that is not a key figure leaves the lead lit.
+    act(() => setSpokenFigure(1));
+    expect(violetIn(keys()[0])).toBeDefined();
+    expect(keys().some((key) => key.hasAttribute('data-spoken'))).toBe(false);
+
+    act(() => setSpokenFigure(null));
+    expect(violetIn(keys()[0])).toBeDefined();
+    expect(violetIn(keys()[1])).toBeUndefined();
   });
 });

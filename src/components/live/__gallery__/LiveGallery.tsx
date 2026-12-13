@@ -12,13 +12,19 @@ import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { liveFilterQueryKeys } from '@/lib/live/filters';
+import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
 import { formById, shapeOfModule, VisualCard } from '../forms';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
-import { createHarnessQueryClient, LiveFrameHarness } from '../shell/LiveFrameHarness';
-import { GALLERY_CANVAS_TURN, galleryCanvas } from './canvas';
+import {
+  createHarnessQueryClient,
+  LIVE_HARNESS_BRAND_ID,
+  LiveFrameHarness,
+} from '../shell/LiveFrameHarness';
+import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import type { GalleryLocale } from './fixtures';
 import { type GalleryItem, galleryItems } from './items';
 import '../tokens.generated.css';
@@ -92,10 +98,26 @@ function GallerySlot({ item }: { item: GalleryItem }) {
   );
 }
 
-/** A whole canvas, drawn by the real canvas view and frames in a read-only harness. */
+/** A whole canvas, drawn by the real canvas view and frames in a read-only harness, with its lede
+ *  (filter line, suggestions) seeded into the cache: the harness is offline, nothing is read. */
 function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
   const { modules, order } = useMemo(() => galleryCanvas(locale), [locale]);
   const client = useQueryClient();
+  const canvasId = galleryCanvasId(locale);
+  useState(() => {
+    const lede = galleryLede(locale, modules);
+    // Held as never stale: the filter's own read must not reach for a Backend the gallery lacks.
+    const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
+    client.setQueryData(liveFilterQueryKeys.state(LIVE_HARNESS_BRAND_ID, canvasId), lede.filter, {
+      updatedAt,
+    });
+    client.setQueryData(
+      liveSuggestionsQueryKeys.list(LIVE_HARNESS_BRAND_ID, locale),
+      lede.suggestions,
+      { updatedAt },
+    );
+    return true;
+  });
   const caption = `${locale}.canvas · ${modules.length}`;
   return (
     <figure
@@ -103,8 +125,8 @@ function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
       data-gallery-item={`${locale}.canvas`}
     >
       <figcaption className="font-mono text-[11px] text-muted-foreground">{caption}</figcaption>
-      <LiveFrameHarness canvasTurn={GALLERY_CANVAS_TURN} client={client}>
-        <LiveCanvasView modules={modules} order={order} />
+      <LiveFrameHarness canvasTurn={GALLERY_CANVAS_TURN} client={client} shownCanvasId={canvasId}>
+        <LiveCanvasView lede modules={modules} order={order} />
       </LiveFrameHarness>
     </figure>
   );

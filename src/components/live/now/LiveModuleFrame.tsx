@@ -38,6 +38,11 @@
 // (window chips, origin, "Cambiar esto", the menu); on touch screens the actions stay. Continuum's
 // violet marks only the module the latest turn placed (a dot before its title and its why chip).
 // The body scrolls inside the cell; when it overflows it is a focusable, named region.
+//
+// Stage 6: under the title, one quiet line each when they apply — Jaina's open suggestion on this
+// module (a violet dot and "Suggested: …", the team's only) and why the canvas filter did not reach
+// it. Both read the cache (the suggestions read is shared by every frame; the filter's skips are
+// what the last apply said), so a fold re-renders neither in the other frames.
 
 import {
   type LiveModule,
@@ -75,6 +80,7 @@ import {
 import { readContextOf } from '@/components/live/archetypes';
 import { LiveSelectionContext } from '@/components/live/ask/context';
 import { askAboutModule } from '@/components/live/ask/selection';
+import { FilterSkipMarker } from '@/components/live/filters';
 import { FunnelSalesOffer } from '@/components/live/funnel';
 import { useKnowledgeHighlight } from '@/components/live/knowledge';
 import {
@@ -91,6 +97,7 @@ import {
   useModuleExplain,
 } from '@/components/live/share';
 import { ModuleConnectionNotice, ModuleSuggestion } from '@/components/live/suggest';
+import { ModuleSuggestionMarker } from '@/components/live/suggestions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -509,7 +516,8 @@ function ModuleFrame({
   renderBody?: (module: LiveModule) => ReactNode;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, onOpenSession, canvasTurn, canvasLocked } = useLiveContext();
+  const { brandId, onOpenSession, canvasTurn, canvasLocked, shownCanvasId, offline } =
+    useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const shown = useModuleExplain(module).explained.module;
@@ -656,6 +664,16 @@ function ModuleFrame({
             {agency ? <ModuleMenu module={module} /> : null}
           </span>
         </header>
+        <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
+          {agency ? (
+            <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
+          ) : null}
+          <FilterSkipMarker
+            brandId={brandId}
+            canvasId={shownCanvasId ?? null}
+            moduleId={module.id}
+          />
+        </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {agency && !headline && switchesWindow(module) ? (
           <div className={cn('flex px-3.5 pt-1.5 @[24rem]:hidden', REVEAL)}>

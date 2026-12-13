@@ -344,7 +344,11 @@ describe('F39 presentation and the shared link', () => {
       },
     });
     render(wrap(<Share.SnapshotView snapshot={snapshot} />));
-    expect(screen.getAllByTestId('live-snapshot-module')).toHaveLength(1);
+    // The open-canvas document: one section, its one module, and no module actions.
+    expect(screen.getAllByTestId('live-doc-module')).toHaveLength(1);
+    expect(screen.getAllByTestId('live-doc-section')).toHaveLength(1);
+    expect(screen.queryByTestId('live-module-menu')).toBeNull();
+    expect(screen.queryByTestId('live-doc-source')).toBeNull();
     expect(screen.getByTestId('live-snapshot-frozen-at').textContent).toContain('2026');
     expect(screen.getByText('Compartido por Marca de prueba')).toBeTruthy();
   });

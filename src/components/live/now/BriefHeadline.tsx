@@ -9,16 +9,22 @@
 // Stage 4 (open canvas): the title is the page's title step; the key figures stand open, without
 // boxes, separated by a hairline — the lead figure in violet (the main figure), the others in ink.
 //
+// Stage 6: "Listen to summary" sits beside the title (BriefListenButton, the brand's own voice).
+// While it plays, the key figure being spoken takes the violet from the lead, its value warming
+// to violet and a short violet rule drawing in under its label, so the eye follows the voice; when
+// it stops, the violet returns to the lead.
+//
 // Only a ready brief draws here; a pending, missing or failed one keeps the archetype body, which
 // already says why.
 
 import type { LiveFigure, LiveModule, NarrativeData } from '@continuum/contracts';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { useArchetypeCopy } from '../archetypes/copy';
+import { useArchetypeCopy, useArchetypeLocale } from '../archetypes/copy';
 import { DeltaChip, FigureValue } from '../archetypes/primitives';
 import { citesFigures, renderInline } from '../archetypes/renderers/Narrative';
 import { LIVE_TYPE } from '../layout/typeScale';
+import { BriefListenButton, useSpokenFigure } from '../voice';
 
 export const LIVE_BRIEF_TYPE = 'home-brief';
 
@@ -69,9 +75,23 @@ function TitleLine({ text }: { text: string }): ReactNode {
   );
 }
 
-export function BriefHeadline({ data }: { data: NarrativeData }) {
+/** Which key figure wears the violet: the one being spoken, else the lead. */
+export function emphasizedKey(
+  data: NarrativeData,
+  keys: readonly LiveFigure[],
+  spoken: number | null,
+): number {
+  if (spoken === null) return 0;
+  const index = keys.findIndex((figure) => data.figures?.indexOf(figure) === spoken);
+  return index === -1 ? 0 : index;
+}
+
+export function BriefHeadline({ data, brandId }: { data: NarrativeData; brandId?: string }) {
   const copy = useArchetypeCopy();
+  const locale = useArchetypeLocale();
+  const spoken = useSpokenFigure();
   const keys = keyFiguresOf(data);
+  const violet = emphasizedKey(data, keys, spoken);
   const cited = citesFigures(data.paragraphs, data.figures?.length ?? 0);
   const title = data.headline ?? data.paragraphs[0] ?? '';
   const plainTitle = cited ? withoutMarkers(title) : title;
@@ -81,9 +101,14 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
       data-archetype="narrative"
       data-testid="live-brief-headline"
     >
-      <p className={cn('max-w-4xl', LIVE_TYPE.page)} data-testid="live-brief-title">
-        <TitleLine text={plainTitle} />
-      </p>
+      <div className="flex min-w-0 flex-col items-start gap-2 @md:flex-row @md:justify-between @md:gap-6">
+        <p className={cn('max-w-4xl', LIVE_TYPE.page)} data-testid="live-brief-title">
+          <TitleLine text={plainTitle} />
+        </p>
+        {brandId ? (
+          <BriefListenButton brandId={brandId} className="shrink-0 @md:mt-1" locale={locale} />
+        ) : null}
+      </div>
       {keys.length > 0 ? (
         <ul
           aria-label={copy.citedFigures}
@@ -93,7 +118,8 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
           )}
         >
           {keys.map((figure, index) => {
-            const lead = index === 0;
+            const lit = index === violet;
+            const voiced = spoken !== null && lit && data.figures?.indexOf(figure) === spoken;
             return (
               <li
                 className={cn(
@@ -101,13 +127,25 @@ export function BriefHeadline({ data }: { data: NarrativeData }) {
                   index > 0 && '@md:border-l @md:border-[var(--live-line)] @md:pl-8',
                 )}
                 data-testid="live-brief-key"
+                data-spoken={voiced ? 'true' : undefined}
+                aria-current={voiced ? 'true' : undefined}
                 key={`${figure.label}-${index}`}
               >
-                <span className={cn('line-clamp-2', LIVE_TYPE.note)}>{figure.label}</span>
+                <span className="relative min-w-0">
+                  <span className={cn('line-clamp-2', LIVE_TYPE.note)}>{figure.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute -bottom-1 left-0 h-0.5 w-8 origin-left rounded-full bg-[var(--live-primary)] transition-transform duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)] motion-reduce:transition-none',
+                      voiced ? 'scale-x-100' : 'scale-x-0',
+                    )}
+                  />
+                </span>
                 <FigureValue
                   className={cn(
                     LIVE_TYPE.figure,
-                    lead ? 'text-[var(--live-primary)]' : 'text-[var(--live-ink)]',
+                    'transition-colors duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)]',
+                    lit ? 'text-[var(--live-primary)]' : 'text-[var(--live-ink)]',
                   )}
                   figure={figure}
                 />

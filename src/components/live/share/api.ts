@@ -6,9 +6,11 @@
 // into the Live canvas cache the way a broadcast would be, so the page changes in place.
 
 import {
+  LIVE_CLIENT_LINK_HTTP_PATHS,
   type LiveCanvasPulseRequest,
   type LiveCanvasPulseResponse,
   type LiveCanvasResponse,
+  type LiveClientLinksResponse,
   type LiveCompareIngredient,
   type LiveCompareResponse,
   type LiveExplainLevel,
@@ -18,6 +20,7 @@ import {
   type LiveVisibility,
   liveCanvasPulseResponseSchema,
   liveCanvasResponseSchema,
+  liveClientLinksResponseSchema,
   liveCompareResponseSchema,
   liveHttpPath,
   liveModuleResponseSchema,
@@ -32,7 +35,14 @@ import { foldCanvasIntoCache, foldModulesIntoCache } from '@/lib/live/api';
 export const shareQueryKeys = {
   snapshots: (brandId: string) => ['live', brandId, 'snapshots'] as const,
   pulse: (brandId: string, canvasId: string) => ['live', brandId, 'pulse', canvasId] as const,
+  clientLinks: (brandId: string, canvasId: string) =>
+    ['live', brandId, 'client-links', canvasId] as const,
 };
+
+/** The revoke path of one client link (`/api/live/client-links/:id`). */
+export function clientLinkPath(id: string): string {
+  return LIVE_CLIENT_LINK_HTTP_PATHS.link.replace(':id', encodeURIComponent(id));
+}
 
 const query = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
 
@@ -79,6 +89,24 @@ export const shareApi = {
   revokeSnapshot: (brandId: string, snapshotId: string) =>
     request<LiveSnapshotResponse>({
       path: `${liveHttpPath('snapshot', snapshotId)}${query({ brandId })}`,
+      method: 'DELETE',
+      schema: liveSnapshotResponseSchema,
+    }),
+  clientLinks: (brandId: string, canvasId: string) =>
+    request<LiveClientLinksResponse>({
+      path: `${LIVE_CLIENT_LINK_HTTP_PATHS.links}${query({ brandId, canvasId })}`,
+      schema: liveClientLinksResponseSchema,
+    }),
+  createClientLink: (input: { brandId: string; canvasId: string; expiresInDays: number }) =>
+    request<LiveSnapshotResponse>({
+      path: LIVE_CLIENT_LINK_HTTP_PATHS.links,
+      method: 'POST',
+      body: input,
+      schema: liveSnapshotResponseSchema,
+    }),
+  revokeClientLink: (brandId: string, id: string) =>
+    request<LiveSnapshotResponse>({
+      path: `${clientLinkPath(id)}${query({ brandId })}`,
       method: 'DELETE',
       schema: liveSnapshotResponseSchema,
     }),
@@ -187,5 +215,38 @@ export function useCancelCanvasPulse(brandId: string, canvasId: string) {
     mutationFn: () => shareApi.cancelPulse(brandId, canvasId),
     onSuccess: (response) =>
       queryClient.setQueryData(shareQueryKeys.pulse(brandId, canvasId), response),
+  });
+}
+
+// Client links (stage 7, "Enlace para el cliente"): operator or above; a viewer's list read is
+// refused with 403 `read_only`, which the dialog reads as "you can look, not share".
+
+export function useClientLinks(brandId: string, canvasId: string, enabled = true) {
+  return useQuery({
+    queryKey: shareQueryKeys.clientLinks(brandId, canvasId),
+    queryFn: () => shareApi.clientLinks(brandId, canvasId),
+    select: (response) => response.links,
+    enabled,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useCreateClientLink(brandId: string, canvasId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (expiresInDays: number) =>
+      shareApi.createClientLink({ brandId, canvasId, expiresInDays }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: shareQueryKeys.clientLinks(brandId, canvasId) }),
+  });
+}
+
+export function useRevokeClientLink(brandId: string, canvasId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => shareApi.revokeClientLink(brandId, id),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: shareQueryKeys.clientLinks(brandId, canvasId) }),
   });
 }

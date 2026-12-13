@@ -15,6 +15,12 @@ export type LiveContextValue = {
   canvasLocked: boolean;
   /** The canvas turn modules age against, when known. */
   canvasTurn?: number;
+  /** The id of the canvas drawn once it is read (the Now canvas's own id too): what the board
+   *  filter is applied to. */
+  shownCanvasId?: string;
+  /** No Backend behind the page (the gallery, a preview): pieces that would read on their own
+   *  (suggestions, the filter) draw only what the cache already holds and never fetch. */
+  offline?: boolean;
   onOpenSession?: (ref: LiveSessionRef) => void;
 };
 

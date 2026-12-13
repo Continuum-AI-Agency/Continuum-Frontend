@@ -21,7 +21,7 @@ import { BriefHeadline, briefDataOf } from './BriefHeadline';
 export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandId: string }) {
   if (module.type === LIVE_ORGANIC_WEEK_BOARD_TYPE) return <WeekCalendar module={module} />;
   const brief = briefDataOf(module);
-  if (brief) return <BriefHeadline data={brief} />;
+  if (brief) return <BriefHeadline brandId={brandId} data={brief} />;
   if (module.type === LIVE_BOARD_TYPE) return <CampaignBoard module={module} />;
   if (hasCreativesBody(module)) return <LiveCreativesBody module={module} brandId={brandId} />;
   return <MoneyModuleBody module={module} />;
