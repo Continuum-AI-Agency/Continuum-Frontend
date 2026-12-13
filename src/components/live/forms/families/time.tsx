@@ -639,6 +639,7 @@ function WeekHeatChart({ shape, locale }: FormChartProps<'series'>) {
       ))}
       {cells.map(({ point, week, col, strength }) => (
         <rect
+          data-form-item={point.t}
           fill={`color-mix(in srgb, ${color} ${strength}%, ${INK.card})`}
           height={rowH - 2}
           key={point.index}
@@ -731,6 +732,27 @@ function WeekdayRoseChart({ shape, locale }: FormChartProps<'series'>) {
           );
         })}
       </Sweep>
+      <g data-form-days="">
+        {datedPoints(shape).map((point) => {
+          const k = MONDAY_FIRST.indexOf(point.date.getUTCDay());
+          // Each day sits in its weekday's sector at its own value, spread across the sector by
+          // week so the days of one weekday do not stack on one spot.
+          const spread = ((Math.floor(point.index / 7) % 5) + 1) / 6;
+          const a = -Math.PI / 2 + k * step + 0.05 + spread * (step - 0.1);
+          const r = r0 + (Math.max(point.value, 0) / max) * (rMax - r0);
+          return (
+            <circle
+              cx={n1(cx + Math.min(r, rMax + 6) * Math.cos(a))}
+              cy={n1(cy + Math.min(r, rMax + 6) * Math.sin(a))}
+              data-form-item={point.t}
+              fill={INK.text}
+              fillOpacity={0.55}
+              key={point.t}
+              r={2}
+            />
+          );
+        })}
+      </g>
     </Chart>
   );
 }
@@ -803,6 +825,16 @@ function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
   const y = (count: number) => base - (count / max) * (base - 14);
   const first = buckets[0];
   const last = buckets[buckets.length - 1];
+  // Every day is one unit of its bar's height: pointing at a slice reads that day.
+  const unit = base - y(1) || 1;
+  const filled = new Map<number, number>();
+  const days = firstPoints(shape).flatMap((point) => {
+    const i = buckets.findIndex((bucket) => point.value >= bucket.from && point.value < bucket.to);
+    if (i < 0) return [];
+    const below = filled.get(i) ?? 0;
+    filled.set(i, below + 1);
+    return [{ point, i, below }];
+  });
   return (
     <Chart width={W} height={height} label={shape.metric.label}>
       {buckets.map((bucket, i) => (
@@ -824,6 +856,19 @@ function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
           ) : null}
         </g>
       ))}
+      <g data-form-days="">
+        {days.map(({ point, i, below }) => (
+          <rect
+            data-form-item={point.t}
+            fill="transparent"
+            height={n1(unit)}
+            key={point.t}
+            width={n1(Math.max(bw - 4, 1))}
+            x={n1(i * bw + 2)}
+            y={n1(base - (below + 1) * unit)}
+          />
+        ))}
+      </g>
       {first ? (
         <Label x={0} y={height - 4}>
           {fmt(shape.metric, first.from, locale)}
@@ -956,6 +1001,7 @@ function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
     return Math.max(index, 0) / total;
   };
   const color = { accent: INK.accent, good: INK.good, bad: INK.bad } as const;
+  const measured = new Set(firstPoints(shape).map((point) => point.t));
   return (
     <Chart width={W} height={height} label={shape.metric.label}>
       <line stroke={INK.line} strokeWidth={2} x1={10} x2={W - 10} y1={mid} y2={mid} />
@@ -965,7 +1011,11 @@ function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
         const anchor = anchorFor(W, x);
         const ty = up ? mid - 44 : mid + 32;
         return (
-          <g data-form-event="" key={`${event.t}-${event.title}`}>
+          <g
+            data-form-event=""
+            data-form-item={measured.has(event.t) ? event.t : undefined}
+            key={`${event.t}-${event.title}`}
+          >
             <line
               stroke={color[event.tone]}
               x1={n1(x)}
@@ -1062,7 +1112,7 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
   let running = 0;
   const coords = month.inMonth.map((point) => {
     running += point.value;
-    return { x: x(point.date.getUTCDate()), y: y(running) };
+    return { t: point.t, x: x(point.date.getUTCDate()), y: y(running) };
   });
   const firstDay = month.inMonth[0]?.date.getUTCDate() ?? 1;
   const end = coords[coords.length - 1];
@@ -1081,6 +1131,18 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
           strokeWidth={2.4}
         />
       </DrawIn>
+      <g data-form-days="">
+        {coords.map((coord) => (
+          <circle
+            cx={n1(coord.x)}
+            cy={n1(coord.y)}
+            data-form-item={coord.t}
+            fill={INK.accent}
+            key={coord.t}
+            r={2.2}
+          />
+        ))}
+      </g>
       {end ? (
         <>
           <line

@@ -136,6 +136,21 @@ const PAYLOADS: ReadonlyArray<readonly [LiveArchetype, unknown]> = [
     },
   ],
   [
+    // Three weeks of one line: the calendar, the weekday rose and the histogram need 14+ days.
+    'timeseries',
+    {
+      unit: 'count',
+      granularity: 'day',
+      series: [
+        {
+          key: 'leads',
+          label: 'Leads',
+          points: days(21).map((t, index) => ({ t, value: 10 + ((index * 5) % 11) })),
+        },
+      ],
+    },
+  ],
+  [
     'sankey',
     {
       nodes: [
@@ -289,12 +304,6 @@ function expectAttached(
   if (shape.kind === 'series') expect(first?.from).toBe(tag);
 }
 
-/** The trend forms that read their days (DayReader). The time family lives in families/time.tsx,
- *  outside this fence: its other forms (week-heat, weekday-rose, histogram, events-line,
- *  month-pace) draw no pointable mark yet. */
-const TIME_POINTED = new Set(['multi-line', 'area-peak', 'daily-columns', 'band']);
-const pointed = (form: AnyFormSpec) => form.family !== 'time' || TIME_POINTED.has(form.id);
-
 const FAMILIES: readonly FormFamily[] = [
   'one',
   'time',
@@ -310,16 +319,12 @@ const FAMILIES: readonly FormFamily[] = [
 
 describe('every chart can be pointed at', () => {
   it('has a fixture for every form', () => {
-    expect(
-      LIVE_FORMS.filter((form) => pointed(form) && !caseFor(form)).map((form) => form.id),
-    ).toEqual([]);
+    expect(LIVE_FORMS.filter((form) => !caseFor(form)).map((form) => form.id)).toEqual([]);
   });
 
   for (const family of FAMILIES) {
     describe(`the ${family} family`, () => {
-      for (const form of LIVE_FORMS.filter(
-        (candidate) => candidate.family === family && pointed(candidate),
-      )) {
+      for (const form of LIVE_FORMS.filter((candidate) => candidate.family === family)) {
         const drawn = caseFor(form);
         if (!drawn) continue;
 
