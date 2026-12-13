@@ -2,11 +2,13 @@
 // projected figure in its own unit. Every value comes from the Action (its source); nothing here
 // computes a figure.
 
-import type {
-  LiveActionField,
-  LiveActionFigure,
-  LiveActionOrigin,
-  LiveInboxAction,
+import {
+  formatFigureValue,
+  type LiveActionField,
+  type LiveActionFigure,
+  type LiveActionOrigin,
+  type LiveInboxAction,
+  liveUnitSchema,
 } from '@continuum/contracts';
 import type { InboxCopy, InboxLocale } from './copy';
 
@@ -44,17 +46,16 @@ export function diffLines(
   }));
 }
 
+/** A projected figure in the shared Live spelling (contracts live/format): money when it carries a
+ *  currency, its own Live unit when it names one, else a count; `per_day` adds the copy's suffix. */
 export function formatFigure(
   figure: LiveActionFigure,
   locale: InboxLocale,
   copy: InboxCopy,
 ): string {
-  const tag = locale === 'es' ? 'es-MX' : 'en-US';
-  const number = figure.currency
-    ? new Intl.NumberFormat(tag, { style: 'currency', currency: figure.currency }).format(
-        figure.value,
-      )
-    : new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(figure.value);
+  const liveUnit = liveUnitSchema.safeParse(figure.unit);
+  const unit = figure.currency ? 'currency' : liveUnit.success ? liveUnit.data : 'count';
+  const number = formatFigureValue(figure.value, unit, figure.currency, locale);
   return figure.unit === 'per_day' ? `${number}${copy.perDay}` : number;
 }
 

@@ -15,6 +15,7 @@ export * from './catalog/index';
 export * from './envelope';
 export * from './events';
 export * from './facts';
+export * from './format';
 export * from './http';
 export * from './jaina';
 export * from './listening';
