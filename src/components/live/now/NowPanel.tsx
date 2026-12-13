@@ -19,7 +19,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react';
 import { useLiveCanvas } from '@/lib/live/api';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
-import { preloadArchetypes } from '../archetypes/registry';
+import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
 import { LiveError, LiveLoading, LiveShimmer } from '../states';
@@ -82,7 +82,9 @@ function RenderersReady({
   modules: readonly LiveModule[];
   children: ReactNode;
 }) {
-  if (!renderersLoaded.has(rendererSet(modules).key)) use(preloadCanvasRenderers(modules));
+  const { key, archetypes } = rendererSet(modules);
+  if (!renderersLoaded.has(key) && !archetypesLoaded(archetypes))
+    use(preloadCanvasRenderers(modules));
   return children;
 }
 

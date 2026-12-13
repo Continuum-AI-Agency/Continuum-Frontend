@@ -46,7 +46,11 @@ import type {
 type ViewOf<A extends LiveArchetype> = ComponentType<ArchetypeViewProps<A>>;
 type Loader<A extends LiveArchetype> = () => Promise<ViewOf<A>>;
 
-type LazyEntry = { renderer: ArchetypeRenderer; preload: () => Promise<void> };
+type LazyEntry = {
+  renderer: ArchetypeRenderer;
+  preload: () => Promise<void>;
+  loaded: () => boolean;
+};
 
 /** The height a renderer takes at each size while its chunk loads (no shift when it lands). */
 const PLACEHOLDER_HEIGHT: Record<ArchetypeSize, string> = {
@@ -98,7 +102,7 @@ function defineLazyRenderer<A extends LiveArchetype>(archetype: A, load: Loader<
     );
   }
   LazyArchetypeRendererEntry.displayName = `LiveArchetype(${archetype})`;
-  return { renderer: LazyArchetypeRendererEntry, preload };
+  return { renderer: LazyArchetypeRendererEntry, preload, loaded: () => View !== null };
 }
 
 /** A small renderer (a figure, a list, a few rows) stays in the canvas bundle and draws at once. */
@@ -109,7 +113,7 @@ function defineEagerRenderer<A extends LiveArchetype>(archetype: A, View: ViewOf
     return <View data={parsed.data as ArchetypeData[A]} module={module} size={size} />;
   }
   ArchetypeRendererEntry.displayName = `LiveArchetype(${archetype})`;
-  return { renderer: ArchetypeRendererEntry, preload: () => Promise.resolve() };
+  return { renderer: ArchetypeRendererEntry, preload: () => Promise.resolve(), loaded: () => true };
 }
 
 const ENTRIES: Record<LiveArchetype, LazyEntry> = {
@@ -186,4 +190,9 @@ export async function preloadArchetypes(
   archetypes: readonly LiveArchetype[] = Object.keys(ENTRIES) as LiveArchetype[],
 ): Promise<void> {
   await Promise.all(archetypes.map((archetype) => ENTRIES[archetype].preload()));
+}
+
+/** True once every named renderer draws synchronously (loaded here or by any earlier preload). */
+export function archetypesLoaded(archetypes: readonly LiveArchetype[]): boolean {
+  return archetypes.every((archetype) => ENTRIES[archetype].loaded());
 }
