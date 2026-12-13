@@ -51,7 +51,9 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
   return (
     <div
       aria-label={shape.metric.label}
-      className="grid grid-cols-3 gap-2"
+      // One row of tiles that takes the slot's height (a card's chart slot has one), so the tiles
+      // never push the take and "Ver datos" out of the cell, at any width.
+      className="grid h-full min-h-20 auto-cols-[minmax(0,1fr)] grid-flow-col gap-2"
       data-testid="live-form-chart"
       role="img"
     >
@@ -59,7 +61,7 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
         const good = beatsMean(shape, item.value, mean);
         return (
           <div
-            className="relative grid aspect-[4/5] max-w-full place-items-center overflow-hidden rounded-lg bg-muted"
+            className="relative grid min-h-0 max-w-full place-items-center overflow-hidden rounded-lg bg-muted"
             data-form-item={item.key}
             key={item.key}
             title={item.label}

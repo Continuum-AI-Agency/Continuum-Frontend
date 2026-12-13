@@ -10,7 +10,9 @@
 //
 // Every module cell is the demo's `.piece`: a size container named `piece` with a fixed height
 // (a short row, or a tall one when the module needs it — solver.ts), so what a module draws fits the
-// cell it was given. Narrower than the canvas breakpoint everything stacks in one column, in
+// cell it was given. A module whose drawing has a height of its own (figures, a feed, an alert, a
+// week: solver `flow`) is as tall as it draws instead, up to a short row; a row of only those is
+// as tall as its tallest, so no fixed row leaves a band of empty canvas under them. Narrower than the canvas breakpoint everything stacks in one column, in
 // reading order: the brief and the key figures first, charts full width.
 //
 // Motion (../motion): on first paint modules enter staggered in reading order; a module that
@@ -38,9 +40,15 @@ import { LIVE_TYPE } from './typeScale';
 
 type CellStyle = CSSProperties & Record<'--c' | '--s' | '--r', number>;
 
-const ROW_HEIGHT: Record<LiveRowHeight, string> = { short: '18rem', tall: '22rem' };
+/** A row's track: a fixed height a chart fills, or (`fit`) its tallest content up to a short row. */
+const ROW_HEIGHT: Record<LiveRowHeight, string> = {
+  fit: 'fit-content(18rem)',
+  short: '18rem',
+  tall: '22rem',
+};
 /** The key-figure band reads as a band: its rows are compact, whatever the figure. */
 const KPI_ROW = '14rem';
+const KPI_FIT_ROW = 'fit-content(14rem)';
 
 /** Grid placement applies only once the canvas is wide; narrower, cells stack. */
 const PLACED_CELL =
@@ -48,6 +56,11 @@ const PLACED_CELL =
 
 /** The demo's piece: a size container, so a module's content can use the cell's height. */
 const PIECE = '[container-type:size] [container-name:piece]';
+/** A module drawn in flow (solver `flow`) is as tall as what it draws: an inline-size piece (a
+ *  size container would have no height of its own) and a column whose frame shrinks to the cap,
+ *  where its body scrolls. Placed in a row, the grid stretches it to the row. */
+const FLOW_PIECE =
+  '[container-type:inline-size] [container-name:piece] flex flex-col [&>*:not(span)]:min-h-0 [&>*:not(span)]:shrink';
 
 /** The space between modules: the open canvas separates them by air, not by borders. */
 const GAP = 'gap-x-8 gap-y-7';
@@ -112,7 +125,9 @@ function Section({
     return size === 'L' || size === 'XL';
   };
   const kpis = section.kind === 'kpis';
-  const rows = section.rows.map((row) => (kpis ? KPI_ROW : ROW_HEIGHT[row])).join(' ');
+  const rows = section.rows
+    .map((row) => (kpis ? (row === 'fit' ? KPI_FIT_ROW : KPI_ROW) : ROW_HEIGHT[row]))
+    .join(' ');
   return (
     <section
       aria-label={title}
@@ -161,10 +176,13 @@ function Section({
                 animate={{ opacity: 1, y: 0 }}
                 className={cn(
                   'relative min-w-0',
-                  PIECE,
-                  kpis ? 'h-[14rem]' : tall ? 'h-[22rem]' : 'h-[18rem]',
+                  placement.flow
+                    ? cn(FLOW_PIECE, kpis ? 'max-h-[14rem]' : 'max-h-[18rem]')
+                    : cn(PIECE, kpis ? 'h-[14rem]' : tall ? 'h-[22rem]' : 'h-[18rem]'),
                   PLACED_CELL,
+                  placement.flow && '@4xl/live-canvas:max-h-none',
                 )}
+                data-flow={placement.flow ? 'true' : undefined}
                 data-col={placement.col}
                 data-latest={latest(module) ? 'true' : undefined}
                 data-module-id={placement.id}

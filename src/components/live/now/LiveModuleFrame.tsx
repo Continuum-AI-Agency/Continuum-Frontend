@@ -121,6 +121,15 @@ const SIZES: readonly LiveSize[] = ['S', 'M', 'L', 'XL'];
 const REVEAL =
   'opacity-0 transition-opacity duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)] group-hover/live-module:opacity-100 group-focus-within/live-module:opacity-100 group-has-[[data-popup-open]]/live-module:opacity-100 [@media(hover:none)]:opacity-100';
 
+/**
+ * The body's drawing fills the height the cell leaves it: the explained module, the archetype body
+ * under it and that body's own wrapper all take the column's height. A form (VisualCard) is a
+ * column whose chart slot takes what its figure, its line and "Ver datos" leave, so the link is
+ * always on screen; a renderer taller than the cell still scrolls in the body.
+ */
+const FILL =
+  'min-h-0 flex-1 [&>[data-body-archetype]]:min-h-0 [&>[data-body-archetype]]:flex-1 [&>[data-body-archetype]>div]:h-full';
+
 /** Whether an element's content is taller than the element (it scrolls). */
 function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
   const [overflows, setOverflows] = useState(false);
@@ -572,7 +581,9 @@ function ModuleFrame({
           ) : null}
           <h3
             className={cn(
-              'min-w-0 truncate',
+              // One line where a pointer can hover (its tooltip names it whole); on a touch
+              // screen, whose actions always show, it may take two.
+              'min-w-0 truncate [@media(hover:none)]:line-clamp-2 [@media(hover:none)]:whitespace-normal',
               headline
                 ? cn(LIVE_TYPE.note, 'font-medium uppercase tracking-wide')
                 : LIVE_TYPE.module,
@@ -596,7 +607,21 @@ function ModuleFrame({
               aria-label={t('live_module_locked')}
             />
           ) : null}
-          <span className="ml-auto flex shrink-0 items-center gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-1 empty:hidden">
+            <MergedNote module={module} />
+          </span>
+          {/* The actions show with the surface (hover, focus, an open popover): where a pointer
+              can hover they float over the header's end, so at rest they take no room from the
+              title; on a touch screen they always show and sit in line. */}
+          <span
+            className={cn(
+              'flex shrink-0 items-center gap-1 [@media(hover:none)]:ml-auto',
+              '[@media(hover:hover)]:absolute [@media(hover:hover)]:top-2.5 [@media(hover:hover)]:right-2.5 [@media(hover:hover)]:z-10 [@media(hover:hover)]:rounded-full [@media(hover:hover)]:bg-[var(--live-surface)] [@media(hover:hover)]:pl-2',
+              '[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/live-module:pointer-events-auto [@media(hover:hover)]:group-focus-within/live-module:pointer-events-auto [@media(hover:hover)]:group-has-[[data-popup-open]]/live-module:pointer-events-auto',
+              REVEAL,
+            )}
+            data-testid="live-module-actions"
+          >
             {agency && !headline ? (
               <WindowChips
                 className={cn('hidden @[24rem]:inline-flex', REVEAL)}
@@ -604,7 +629,6 @@ function ModuleFrame({
                 module={module}
               />
             ) : null}
-            <MergedNote module={module} />
             {sessionRef && onOpenSession && agency ? (
               <button
                 type="button"
@@ -640,7 +664,9 @@ function ModuleFrame({
         ) : null}
         <div
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
+            // A column, so what the module draws takes the cell's height (FILL): a form's chart
+            // sizes to what is left after its figure, its line and "Ver datos", never past it.
+            'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
             shown.reason && !headline ? 'pb-1' : 'pb-3',
           )}
           data-testid="live-module-body"
@@ -657,6 +683,7 @@ function ModuleFrame({
           {agency ? (
             <>
               <ExplainedModule
+                className={FILL}
                 module={module}
                 showHeader={false}
                 renderBody={(atLevel) =>
@@ -667,8 +694,12 @@ function ModuleFrame({
                   )
                 }
               />
-              <FunnelSalesOffer brandId={brandId} module={module} />
-              <div className="flex flex-col gap-1.5 pt-2 empty:hidden">
+              {/* The offer is one line (its title and its button) under the drawing: as the
+                  funnel's own panel it would take the chart's height. */}
+              <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
+                <FunnelSalesOffer brandId={brandId} module={module} />
+              </div>
+              <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
                 <ModuleConnectionNotice brandId={brandId} module={module} />
                 <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
               </div>
@@ -676,7 +707,7 @@ function ModuleFrame({
           ) : (
             // The read-only archetype body, with nothing to point at: the chat is the team's.
             <LiveSelectionContext.Provider value={null}>
-              <ExplainedModule module={module} showHeader={false} />
+              <ExplainedModule className={FILL} module={module} showHeader={false} />
             </LiveSelectionContext.Provider>
           )}
         </div>

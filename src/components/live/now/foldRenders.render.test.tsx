@@ -52,7 +52,14 @@ let NowPanel: typeof import('./NowPanel').NowPanel;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
 let foldModulesIntoCache: typeof import('@/lib/live/api').foldModulesIntoCache;
 beforeAll(async () => {
-  ({ ArchetypeBody } = await import('@/components/live/archetypes'));
+  const archetypes = await import('@/components/live/archetypes');
+  ({ ArchetypeBody } = archetypes);
+  // The heavy renderers are their own chunks (archetypes/registry). In the app a body drawn before
+  // its chunk lands suspends inside its own boundary; under testing-library's synchronous render
+  // that suspension holds React's act queue, so no passive effect runs (React Query never
+  // subscribes and a fold never reaches the canvas). Load them first, as a page that has been open
+  // a moment has: every draw is then synchronous.
+  await archetypes.preloadArchetypes();
   ({ NowPanel } = await import('./NowPanel'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
   ({ foldModulesIntoCache } = await import('@/lib/live/api'));

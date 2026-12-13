@@ -168,6 +168,38 @@ describe('LiveGrid — the open canvas', () => {
     expect(figure?.className).toContain('h-[14rem]');
   });
 
+  it('a module that draws in flow is as tall as it draws, up to its row; its own row fits it', () => {
+    const ready = { status: 'ready', data: {}, source: { surface: 'http' } } as const;
+    const alert = moduleOf('M', 0, {
+      archetype: 'alert',
+      type: 'watchman-paid-alert',
+      envelope: ready,
+    });
+    const week = moduleOf('L', 0, {
+      archetype: 'calendar',
+      type: 'home-checklist',
+      envelope: ready,
+    });
+    const flowing = [alert, week];
+    render(<Grid modules={flowing} order={flowing.map((m) => m.id)} />);
+    const cells = screen
+      .getAllByTestId('live-cell')
+      .filter((cell) => cell.getAttribute('data-section') !== 'headline');
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) {
+      expect(cell.getAttribute('data-flow')).toBe('true');
+      expect(cell.className).toContain('[container-type:inline-size]');
+      expect(cell.className).toContain('max-h-[18rem]');
+      expect(cell.className).not.toMatch(/(^|\s)h-\[(14|18|22)rem\]/);
+    }
+    const tracks = [
+      ...document.querySelectorAll<HTMLElement>('[data-testid=live-canvas-section] > div'),
+    ]
+      .map((grid) => grid.style.getPropertyValue('--rows'))
+      .filter(Boolean);
+    expect(tracks.some((rows) => rows.includes('fit-content(18rem)'))).toBe(true);
+  });
+
   it('a session flow lets the page scroll instead', () => {
     render(<Grid modules={modules} order={order} scroll={false} />);
     const grid = screen.getByTestId('live-grid');

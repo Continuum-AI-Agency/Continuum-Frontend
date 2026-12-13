@@ -49,7 +49,9 @@ const PLACED: readonly Placed[] = [
   { fixture: 'table', type: 'opt-portfolios', size: 'L' },
   { fixture: 'breakdown', type: 'opt-meta-headroom', size: 'M' },
   { fixture: 'funnel', type: 'paid-account-guard', size: 'M' },
-  { fixture: 'media_grid', type: 'creative-life', size: 'L' },
+  // Not `creative-life`/`creative-wall`: those draw the creatives lane's own body, which reads the
+  // ad wall from the network the gallery never answers (it would stay a skeleton).
+  { fixture: 'media_grid', type: 'organic-top-posts', size: 'L' },
   { fixture: 'ranked_list-creatives', type: 'creative-dna', size: 'L', origin: 'jaina', turn: 2 },
   { fixture: 'retention', type: 'asset-ad-analysis', size: 'M' },
   { fixture: 'bubble_map', type: 'competitor-moves', size: 'L' },

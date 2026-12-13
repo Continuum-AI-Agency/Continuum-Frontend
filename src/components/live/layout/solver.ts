@@ -45,14 +45,31 @@ export type LivePlacement = {
   rowSpan: number;
   /** The module itself needs a tall cell (what a stacked, narrow canvas draws it at). */
   tall?: boolean;
+  /** What the module draws has a height of its own (figures, a list, a week): its cell is as
+   *  tall as that, up to its row's height, instead of a fixed height a chart would fill. */
+  flow?: boolean;
 };
 
 /** What a module's content needs from the grid; null when not known (forms/size.ts). */
 export type LiveContentOf = (module: LiveModule) => FormPrefers | null;
 
-/** A row's height class: `tall` when a module in it needs the height (its content, or for a module
- *  sized by hand or not read yet, an L or XL drawing), `short` everything else. */
-export type LiveRowHeight = 'short' | 'tall';
+/** A row's height class: `fit` when every module in it draws in flow (its row is as tall as its
+ *  tallest content, never past a short row), `tall` when a module in it needs the height (its
+ *  content, or for a module sized by hand or not read yet, an L or XL drawing), `short` the rest. */
+export type LiveRowHeight = 'fit' | 'short' | 'tall';
+
+/**
+ * Archetypes whose drawing has a height of its own — figures in a row, a list of events, an alert,
+ * a week — rather than a chart that grows into the height it is given. Sized by a fixed row they
+ * leave the bottom of their cell empty; in a row of their own they are as tall as they are.
+ */
+const FLOW_ARCHETYPES: ReadonlySet<string> = new Set(['kpi_strip', 'alert', 'feed', 'calendar']);
+
+/** The module draws in flow (FLOW_ARCHETYPES) and has its answer: a pending read draws a
+ *  placeholder the size of a cell. */
+export function drawsInFlow(module: Pick<LiveModule, 'archetype' | 'envelope'>): boolean {
+  return module.envelope.status === 'ready' && FLOW_ARCHETYPES.has(module.archetype);
+}
 
 /** Figures in a row (a KPI strip, one hero number) read in a short row even when wide. */
 const COMPACT_ARCHETYPES = new Set(['kpi_strip', 'metric_hero']);
@@ -322,13 +339,20 @@ function sectionOf(
     const need = contentOfId(id);
     return need ? need.tall : labelNeedsTall(module);
   };
+  const flows = (id: string) => {
+    const module = byId.get(id);
+    return module ? drawsInFlow(module) : false;
+  };
   const placements = fillRowEnds(packed.placements, columns, stretches).map((placement) => ({
     ...placement,
     tall: needsTall(placement.id),
+    ...(flows(placement.id) ? { flow: true } : {}),
   }));
-  const rows: LiveRowHeight[] = Array.from({ length: packed.rows }, (_, index) =>
-    placements.some((p) => p.row === index + 1 && p.tall) ? 'tall' : 'short',
-  );
+  const rows: LiveRowHeight[] = Array.from({ length: packed.rows }, (_, index) => {
+    const inRow = placements.filter((p) => p.row === index + 1);
+    if (inRow.length > 0 && inRow.every((p) => p.flow)) return 'fit';
+    return inRow.some((p) => p.tall) ? 'tall' : 'short';
+  });
   const lead = modules
     .slice()
     .sort((a, b) => (a.updatedAt !== b.updatedAt ? (a.updatedAt < b.updatedAt ? 1 : -1) : 0))[0];

@@ -255,6 +255,32 @@ describe('packSection', () => {
     expect(packSection([strip, chart], () => null).rows).toEqual(['short', 'tall']);
   });
 
+  test('a row of modules that draw in flow is as tall as they draw (fit); a chart beside them keeps its row', () => {
+    const ready = { status: 'ready', data: {}, source: { surface: 'http' } } as const;
+    const strip = moduleOf({ size: 'XL', archetype: 'kpi_strip', envelope: ready, turn: 4 });
+    const alert = moduleOf({ size: 'M', archetype: 'alert', envelope: ready, turn: 4 });
+    const week = moduleOf({ size: 'L', archetype: 'calendar', envelope: ready, turn: 4 });
+    const chart = moduleOf({ size: 'M', archetype: 'timeseries', envelope: ready, turn: 4 });
+    const feed = moduleOf({ size: 'L', archetype: 'feed', envelope: ready, turn: 4 });
+    const section = packSection([strip, alert, week, chart, feed], () => null);
+    expect(section.rows).toEqual(['fit', 'fit', 'tall']);
+    const flowOf = new Map(section.placements.map((p) => [p.id, p.flow ?? false]));
+    expect([strip, alert, week, chart, feed].map((m) => flowOf.get(m.id))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  test('a flow archetype still waiting for its read keeps a fixed row (its placeholder fills it)', () => {
+    const strip = moduleOf({ size: 'XL', archetype: 'kpi_strip', turn: 4 });
+    const section = packSection([strip], () => null);
+    expect(section.rows).toEqual(['short']);
+    expect(section.placements[0]?.flow).toBeUndefined();
+  });
+
   test('two L modules with nothing small to pair share a row at 6 columns each', () => {
     const a = moduleOf({ size: 'L', turn: 2 });
     const b = moduleOf({ size: 'L', turn: 2 });

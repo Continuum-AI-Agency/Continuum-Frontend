@@ -85,36 +85,50 @@ export function VisualCard({
               ) : null}
             </p>
           ) : null}
-          <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5" ref={chartRef}>
+          <div
+            className={cn(
+              'flex min-h-0 flex-1 flex-col gap-1.5',
+              // With no hero figure the drawing holds the figures (a before → after): it starts
+              // where a hero would, so cards side by side share one baseline.
+              reading.hero ? 'justify-center' : 'justify-start',
+            )}
+            ref={chartRef}
+          >
             <ChartMotionKey value={`${module.id}:${form.id}`}>
               <ChartBoxProvider value={box}>
                 <Chart locale={locale} shape={shape} size={size} />
               </ChartBoxProvider>
             </ChartMotionKey>
           </div>
-          <p className="line-clamp-2 text-[13px] leading-snug" data-testid="live-form-take">
-            {reading.take}
-          </p>
         </>
       )}
-      <div className="flex items-center justify-between gap-2 border-t pt-1.5 text-muted-foreground text-xs">
-        <span>
+      {/* The take and the flip share the card's last line (a row of its own would take the
+          chart's height): the take reads first, "Ver datos" sits at its end, always on screen. */}
+      <div className="flex shrink-0 items-end justify-between gap-3">
+        {showData ? (
+          <span className="min-w-0" />
+        ) : (
+          <p className="line-clamp-2 min-w-0 text-[13px] leading-snug" data-testid="live-form-take">
+            {reading.take}
+          </p>
+        )}
+        <span className="flex shrink-0 items-center gap-2 text-xs">
           {form.estimate ? (
             <span className="rounded-full border border-warning px-2 py-px text-warning">
               {say(locale, 'Estimado', 'Estimate')}
             </span>
           ) : null}
+          <button
+            className="whitespace-nowrap font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+            data-testid="live-form-flip"
+            onClick={() => setShowData((value) => !value)}
+            type="button"
+          >
+            {showData
+              ? say(locale, 'Ver gráfico', 'View chart')
+              : say(locale, 'Ver datos', 'View data')}
+          </button>
         </span>
-        <button
-          className="font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-          data-testid="live-form-flip"
-          onClick={() => setShowData((value) => !value)}
-          type="button"
-        >
-          {showData
-            ? say(locale, 'Ver gráfico', 'View chart')
-            : say(locale, 'Ver datos', 'View data')}
-        </button>
       </div>
     </div>
   );
