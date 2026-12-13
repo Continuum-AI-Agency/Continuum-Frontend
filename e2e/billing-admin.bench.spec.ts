@@ -253,11 +253,13 @@ test.describe('billing:admin:e2e:bench UI', () => {
       await shoot(page, page.getByTestId('full-access-results'), 'full-access-all');
     });
 
-    await step('a double-clicked Add credits grants once ($7.50 → 750 credits)', async () => {
+    await step('a confirmed, double-clicked grant adds 750 credits ($7.50) once', async () => {
       const editor = editorFor(page, accountBrands[0] as string);
-      await editor.getByRole('spinbutton', { name: 'Credits to add (USD)' }).fill('7.50');
+      await editor.getByRole('textbox', { name: 'Credits to add' }).fill('750');
       await editor.getByRole('textbox', { name: 'Reason for the credits' }).fill('bench ui grant');
-      await editor.getByRole('button', { name: 'Add credits' }).dblclick();
+      await editor.getByRole('button', { name: 'Add credits' }).click();
+      // The confirmation renders in a portal, outside the editor.
+      await page.getByRole('button', { name: 'Add 750 credits' }).dblclick();
       await expect.poll(() => grantCount(accountBrands[0] as string), { timeout: 30_000 }).toBe(1);
       await expect(editor.getByTestId('brand-canvas-credits')).toHaveText('750 credits', {
         timeout: 30_000,

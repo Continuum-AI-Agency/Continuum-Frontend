@@ -673,16 +673,19 @@ describe('AdminUserList brand access', () => {
     await settleRenderedEffects();
 
     expect(screen.getByTestId('brand-canvas-credits').textContent).toBe('2,000 credits');
-    const amount = screen.getByRole('textbox', { name: 'Credits to add (USD)' });
+    const amount = screen.getByRole('textbox', { name: 'Credits to add' });
     const reason = screen.getByRole('textbox', { name: 'Reason for the credits' });
     const add = screen.getByRole('button', { name: 'Add credits' });
-    fireEvent.change(amount, { target: { value: '25' } });
+    fireEvent.change(amount, { target: { value: '2,500' } });
     expect(add).toHaveProperty('disabled', true);
     fireEvent.change(reason, { target: { value: 'launch promo' } });
     expect(add).toHaveProperty('disabled', false);
 
     fireEvent.click(add);
-    fireEvent.click(add);
+    const confirm = await screen.findByRole('button', { name: 'Add 2,500 credits' });
+    expect(accessCalls()).toHaveLength(0);
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
     await waitFor(() => expect(accessCalls()).toHaveLength(1));
     expect(add).toHaveProperty('disabled', true);
     await act(async () => release());
@@ -700,12 +703,12 @@ describe('AdminUserList brand access', () => {
     expect((reason as HTMLInputElement).value).toBe('');
   });
 
-  it('refuses an amount over the 1000 USD cap in the form', async () => {
+  it('refuses an amount over the 100,000-credit ($1,000) cap in the form', async () => {
     renderList(membership({ brand_access: noPlan }), true);
     await settleRenderedEffects();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Credits to add (USD)' }), {
-      target: { value: '1000.01' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Credits to add' }), {
+      target: { value: '100,001' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Reason for the credits' }), {
       target: { value: 'x' },
