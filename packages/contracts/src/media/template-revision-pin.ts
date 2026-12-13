@@ -18,6 +18,8 @@ export const templateRevisionPinSchema = templateRevisionRefSchema
     bindingId: z.string().uuid(),
     contractHash: z.string().min(1),
     capturedFromLegacy: z.boolean().default(false),
+    /** Immutable production selection, retained through queued jobs. */
+    releaseId: z.string().uuid().optional(),
   })
   .strict();
 export type TemplateRevisionPin = z.infer<typeof templateRevisionPinSchema>;

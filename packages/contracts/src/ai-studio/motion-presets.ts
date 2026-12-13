@@ -467,7 +467,8 @@ const layer = (
 export const TEXT_TEMPLATES = {
   hook_title: {
     label: 'Hook title',
-    description: 'A big opening line in the top third that pops in over the first seconds.',
+    description:
+      'A big opening line in the top third that pops in over the first seconds, with an optional smaller line beneath.',
     defaultDurationSec: 2.5,
     layers: [
       layer('primary', {
@@ -477,6 +478,14 @@ export const TEXT_TEMPLATES = {
         uppercase: true,
         color: '#ffffff',
         animationIn: 'pop',
+      }),
+      layer('secondary', {
+        y: 0.37,
+        sizeFrac: 0.034,
+        fontWeight: 700,
+        color: '#ffffff',
+        animationIn: 'fade',
+        delaySec: 0.25,
       }),
     ],
   },

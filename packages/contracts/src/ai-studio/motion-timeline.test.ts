@@ -15,6 +15,7 @@ import {
   getMotionInputSchema,
   hyperframesMotionCommitRequestSchema,
   isValidMotionTarget,
+  joinSplitCopyForTemplate,
   keyframeClipInputSchema,
   type MotionDoc,
   type MotionOpInput,
@@ -1154,5 +1155,60 @@ describe('wave 2 seams', () => {
         'k2',
       ),
     ).toThrow(/only effect.parameter/);
+  });
+});
+
+describe('joinSplitCopyForTemplate', () => {
+  const page = (inner: string) =>
+    `<main data-composition-id="c"><h1 data-hf-id="title" data-hf-copy="title">${inner}</h1><p data-hf-id="sub">Keep me</p></main>`;
+  const context = { width: 1920, height: 1080, fps: 30, durationSec: 4 };
+  const fade = {
+    type: 'add_animation',
+    id: 'words',
+    label: 'Title words fade in',
+    targets: ['title-w1', 'title-w2', 'title-w3'],
+    startSec: 0.2,
+    stagger: { eachSec: 0.1, from: 'start' },
+    tracks: [
+      {
+        property: 'transform.opacity',
+        keys: [
+          { t: 0, v: 0 },
+          { t: 0.4, v: 1 },
+        ],
+      },
+    ],
+  } as const;
+
+  test('a split copy element is one text again and its word motion moves onto it', () => {
+    const { html } = applyMotionOpsToHtml(
+      page('Motion as data'),
+      [{ type: 'split_text', hfId: 'title' }, fade],
+      context,
+    );
+    const template = joinSplitCopyForTemplate(html);
+    expect(template.joined).toEqual(['title']);
+    expect(stripMotionBlocks(template.html)).toBe(page('Motion as data'));
+    const [words] = readMotionFromHtml(template.html).animations;
+    expect(words?.targets).toEqual(['title']);
+    expect(words?.stagger).toBeUndefined();
+    expect(words?.startSec).toBe(0.2);
+  });
+
+  test('kinetic type built by hand joins too; spans holding markup are left alone', () => {
+    const kinetic = page(
+      '<span class="w" style="font-size:104px">Motion</span> <span class="w">as</span> <span>data</span>',
+    );
+    expect(joinSplitCopyForTemplate(kinetic)).toEqual({
+      html: page('Motion as data'),
+      joined: ['title'],
+    });
+    const nested = page('<span>Motion <b>as</b></span> data');
+    expect(joinSplitCopyForTemplate(nested)).toEqual({ html: nested, joined: [] });
+  });
+
+  test('a page with nothing split is returned as it was', () => {
+    const html = page('Motion as data');
+    expect(joinSplitCopyForTemplate(html)).toEqual({ html, joined: [] });
   });
 });

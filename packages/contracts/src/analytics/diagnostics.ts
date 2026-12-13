@@ -116,6 +116,11 @@ export const campaignPaceRowSchema = z.object({
   frequency: z.number().nullable(),
   anomalies: z.array(z.string()),
   health_score: z.number(),
+  // Present only when Meta's insights read failed for this campaign: spend and
+  // frequency are unknown (0 / null), anomalies carries "insights_unavailable",
+  // and health_score is 0 so a worst-first read surfaces it. The job still
+  // succeeds for every other campaign.
+  insights_error: z.string().optional(),
 });
 export type CampaignPaceRow = z.infer<typeof campaignPaceRowSchema>;
 

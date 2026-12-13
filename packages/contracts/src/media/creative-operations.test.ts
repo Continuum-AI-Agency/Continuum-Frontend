@@ -68,6 +68,37 @@ describe('registerGeneratedAssetOperationSchema', () => {
       registerGeneratedAssetOperationSchema.safeParse({ ...parsed, mimeType: 'image/png' }).success,
     ).toBe(false);
   });
+
+  it('accepts uploaded documents and generic files without widening generated media', () => {
+    const upload = {
+      action: 'register_generated_asset',
+      brandId: BRAND_ID,
+      kind: 'file',
+      bucket: 'media-library',
+      storagePath: `mcp-uploads/${BRAND_ID}/brief.pdf`,
+      fileName: 'brief.pdf',
+      source: 'upload',
+      operation: 'mcp_signed_upload',
+      idempotencyKey: 'mcp:brief',
+    };
+    for (const mimeType of ['application/pdf', 'text/plain', 'application/octet-stream']) {
+      expect(registerGeneratedAssetOperationSchema.safeParse({ ...upload, mimeType }).success).toBe(
+        true,
+      );
+      expect(
+        registerGeneratedAssetOperationSchema.safeParse({
+          ...upload,
+          mimeType,
+          source: 'ai_generated',
+        }).success,
+      ).toBe(false);
+    }
+    for (const mimeType of ['not a MIME type', 'image/png', 'video/mp4']) {
+      expect(registerGeneratedAssetOperationSchema.safeParse({ ...upload, mimeType }).success).toBe(
+        false,
+      );
+    }
+  });
 });
 
 describe('registerGeneratedAssetResponseSchema', () => {

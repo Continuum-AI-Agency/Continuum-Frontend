@@ -10,6 +10,7 @@ import {
   type GraphNodeLike,
   getAllowedSourceHandles,
   getAllowedTargetHandles,
+  getTargetHandleConnectionLimit,
   isTimelineMediaHandle,
   isValidConnection,
   routerLockedType,
@@ -148,6 +149,23 @@ export function resolveConnection(
       nodes,
     );
     if (valid) return { ok: true, sourceHandle, targetHandle };
+  }
+
+  // A full handle is a limit, not a wrong pair: name the cap so the caller drops an input.
+  const full = candidates.find((handle) => {
+    const limit = getTargetHandleConnectionLimit(targetNode, handle, edges);
+    return (
+      limit !== undefined &&
+      edges.filter((edge) => edge.target === targetNode.id && edge.targetHandle === handle)
+        .length >= limit
+    );
+  });
+  if (full) {
+    const limit = getTargetHandleConnectionLimit(targetNode, full, edges);
+    return {
+      ok: false,
+      reason: `${targetNode.type ?? '?'} "${targetNode.id}" takes at most ${limit} on ${full}; drop an input`,
+    };
   }
 
   return {
@@ -314,7 +332,7 @@ function makeNode(
 // prompt landed silently on the canvas. These predicates are the check.
 
 /** Generator types and the own-data field carrying their prompt. */
-const PROMPT_FIELD_BY_GENERATOR: Record<string, string> = {
+export const PROMPT_FIELD_BY_GENERATOR: Record<string, string> = {
   nanoGen: 'positivePrompt',
   videoGen: 'prompt',
   veoDirector: 'prompt',

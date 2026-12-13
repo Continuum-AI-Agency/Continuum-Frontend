@@ -10,24 +10,38 @@ const pins = {
 
 describe('template authoring native render request', () => {
   it('accepts only bounded comp/frame/format selectors', () => {
-    expect(templateAuthoringNativeRenderRequestSchema.safeParse({
-      ...pins,
-      frames: [{ compId: 12, frameIndices: [0, 14], formatId: 'Portrait' }],
-    }).success).toBe(true);
+    expect(
+      templateAuthoringNativeRenderRequestSchema.safeParse({
+        ...pins,
+        frames: [{ compId: 12, frameIndices: [0, 14], formatId: 'Portrait' }],
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects duplicate selections, excessive frames, URLs and caller supplied native identities', () => {
     const duplicate = templateAuthoringNativeRenderRequestSchema.safeParse({
-      ...pins, frames: [{ compId: 12, frameIndices: [0, 0], formatId: 'Portrait' }],
+      ...pins,
+      frames: [{ compId: 12, frameIndices: [0, 0], formatId: 'Portrait' }],
     });
     const excessive = templateAuthoringNativeRenderRequestSchema.safeParse({
-      ...pins, frames: [{ compId: 12, frameIndices: Array.from({ length: 17 }, (_, index) => index), formatId: 'Portrait' }],
+      ...pins,
+      frames: [
+        {
+          compId: 12,
+          frameIndices: Array.from({ length: 17 }, (_, index) => index),
+          formatId: 'Portrait',
+        },
+      ],
     });
     const url = templateAuthoringNativeRenderRequestSchema.safeParse({
-      ...pins, frames: [{ compId: 12, frameIndices: [0], formatId: 'Portrait' }], sourceUrl: 'https://example.invalid/source.aep',
+      ...pins,
+      frames: [{ compId: 12, frameIndices: [0], formatId: 'Portrait' }],
+      sourceUrl: 'https://example.invalid/source.aep',
     });
     const nativeId = templateAuthoringNativeRenderRequestSchema.safeParse({
-      ...pins, frames: [{ compId: 12, frameIndices: [0], formatId: 'Portrait' }], nativeRunId: 'run-1',
+      ...pins,
+      frames: [{ compId: 12, frameIndices: [0], formatId: 'Portrait' }],
+      nativeRunId: 'run-1',
     });
     expect(duplicate.success).toBe(false);
     expect(excessive.success).toBe(false);

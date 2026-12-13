@@ -27,6 +27,7 @@ export * from './jaina-question-plan';
 export * from './jaina-report';
 export * from './jaina-scaffold';
 export * from './jaina-templates';
+export * from './jaina-text-charts';
 export * from './jaina-ui';
 export * from './media';
 export * from './ndjson';

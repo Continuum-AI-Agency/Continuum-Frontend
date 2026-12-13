@@ -47,6 +47,9 @@ export const jainaRunOutcomeV1Schema = z
         input_tokens: z.number().int().nonnegative(),
         output_tokens: z.number().int().nonnegative(),
         total_tokens: z.number().int().nonnegative(),
+        // Input tokens Gemini served from its implicit cache (usageMetadata.cachedContentTokenCount,
+        // summed over the run). Defaults to 0 so rows written before this field still parse.
+        cached_input_tokens: z.number().int().nonnegative().default(0),
       })
       .strict(),
     step_count: z.number().int().nonnegative(),

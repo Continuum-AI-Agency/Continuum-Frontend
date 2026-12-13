@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import { headlessGrammarSchema } from '../headless-content/grammar';
+import { MCP_STATUS_HOLD_MAX_SECONDS } from '../mcp/workflow';
 import {
   type EditorExportSettings,
   type EditorProjectV2,
@@ -201,6 +202,16 @@ const committed = <T extends z.ZodRawShape>(extra: T) =>
 
 const jobStateSchema = z.enum(['queued', 'running', 'completed', 'failed']);
 
+/** A generation's price before it runs, as the meter will bill it. */
+const generationCostSchema = z
+  .object({
+    expected_usd: z.number().nonnegative(),
+    expected_credits: z.number().int().nonnegative(),
+    /** What could not be priced; a maxUsd cap refuses while any remain. */
+    unpriced: z.array(z.string()),
+  })
+  .strict();
+
 export const videoEditorCompactClipSchema = z
   .object({
     id: z.string(),
@@ -238,6 +249,30 @@ export const videoEditorPoolAssetSchema = z
     height: z.number().int().positive().optional(),
     thumbnailUrl: z.string().optional(),
     origin: z.enum(['graph', 'project', 'generated']),
+  })
+  .strict();
+
+const generationStatusSchema = z
+  .object({
+    jobId: z.string(),
+    state: jobStateSchema,
+    asset: videoEditorPoolAssetSchema.optional(),
+    /** sha256 of the generated file, when the Library recorded one. */
+    sha256: z.string().optional(),
+    clipId: z.string().optional(),
+    commit: videoEditorCommitSchema.optional(),
+    error: z.string().optional(),
+    /** A failed generation a retry may fix (a timeout, an outage), not one that fails the same way. */
+    retryable: z.boolean().optional(),
+    /** What the generation was billed; a failed generation is never billed. */
+    charged: z
+      .object({
+        credits: z.number().int().nonnegative(),
+        billed_usd: z.number().nonnegative(),
+        generations: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type VideoEditorPoolAsset = z.infer<typeof videoEditorPoolAssetSchema>;
@@ -349,6 +384,43 @@ export const VIDEO_EDITOR_OPS = {
             })
             .strict(),
         ),
+      })
+      .strict(),
+  },
+  create_project: {
+    group: 'sources',
+    commits: true,
+    scope: 'brand',
+    access: 'operate',
+    description:
+      "A new project from Library videos (e.g. media_upload_and_clip's source_asset_id), laid on the main track in the order given; preset formats it. Returns the projectId — then draft_cut, then export.",
+    input: z
+      .object({
+        assetIds: z.array(z.string().uuid()).min(1).max(20),
+        /** The first video's title when absent. */
+        title: z.string().trim().min(1).max(500).optional(),
+        preset: platformExportPresetIdSchema.optional(),
+      })
+      .strict(),
+    output: z
+      .object({
+        projectId: projectIdSchema,
+        title: z.string(),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        editorPath: z.string(),
+        sources: z.array(
+          z
+            .object({
+              assetId: z.string(),
+              versionId: z.string(),
+              clipId: z.string(),
+              title: z.string(),
+              durationSec: secSchema,
+            })
+            .strict(),
+        ),
+        commit: videoEditorCommitSchema,
       })
       .strict(),
   },
@@ -518,7 +590,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Make rhythmic cuts: jump_cuts skips footage from one forward primary clip and shortens the timeline while preserving authored motion and gain curves. It protects speech/captions and keeps music-bed audio continuous; speech protection can prevent cuts. The range must stay inside that clip without overlapping transitions; reversed or speed-ramped clips in the affected range are refused. switch_shots alternates at least two distinct source spans with original audio continuous. everyNBeats 0.5 or 0.25 makes half/quarter-beat cuts. cut_on_beat only splits for edit preparation. audioClipId redetects the beat source; it does not label narration as music.',
+      'Rhythmic cuts. jump_cuts drops footage inside one forward primary clip (no transitions, reversed or speed-ramped spans in range), shortening the timeline; it keeps motion, gain, speech, captions and the music bed, so speech can block a cut. switch_shots alternates two or more source spans over continuous original audio. cut_on_beat only splits. everyNBeats 0.5/0.25 cuts on half/quarter beats. audioClipId picks the beat source (narration is not music).',
     input: z
       .object({
         ...projectRef,
@@ -604,7 +676,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Change a video, audio or composition clip to a constant playback rate, keeping its source span and scaling its own automation. Main-video changes repack the sequence and carry its captions and overlays; composition changes retain other instances and the child sequence. Reverse and speed ramps are not supported. One undo restores the edit.',
+      'A constant playback rate for a video, audio or composition clip, same source span, its automation scaled. On the main track the sequence repacks and captions and overlays follow; a composition changes only this instance. No reverse or ramps. One undo.',
     input: z
       .object({
         ...projectRef,
@@ -687,7 +759,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Add animated text: a template (hook_title, lower_third, kinetic_words, cta_end_card, listicle_number, quote, stat_callout, subtitle_bar — two-layer templates take secondaryText) or a plain title, lower third, kinetic line or call to action. animationIn/animationOut override the entrance and exit.',
+      'Add animated text: a template (hook_title, lower_third, kinetic_words, cta_end_card, listicle_number, quote, stat_callout, subtitle_bar; all but kinetic_words and subtitle_bar take a second line in secondaryText) or a plain title, lower third, kinetic line or call to action. animationIn/animationOut override the entrance and exit.',
     input: z
       .object({
         ...projectRef,
@@ -985,7 +1057,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Render the timeline to an MP4 on the render service and save it to the Library. Poll export_status with the returned jobId.',
+      'Render the timeline to an MP4 on the render service and save it to the Library. Read export_status with the returned jobId and waitSeconds.',
     input: z
       .object({
         ...projectRef,
@@ -1002,8 +1074,16 @@ export const VIDEO_EDITOR_OPS = {
     commits: false,
     scope: 'project',
     access: 'read',
-    description: 'Progress of an export; when completed, the Library asset and a download URL.',
-    input: z.object({ ...projectRef, jobId: z.string() }).strict(),
+    description:
+      'Progress of an export, held until it settles with waitSeconds; when completed, the Library asset, sha256 and a 1 h download URL.',
+    input: z
+      .object({
+        ...projectRef,
+        jobId: z.string(),
+        /** Hold the read until the export settles, up to this long. */
+        waitSeconds: z.number().int().min(0).max(MCP_STATUS_HOLD_MAX_SECONDS).optional(),
+      })
+      .strict(),
     output: z
       .object({
         jobId: z.string(),
@@ -1011,7 +1091,9 @@ export const VIDEO_EDITOR_OPS = {
         progress: z.number().min(0).max(1).optional(),
         assetId: z.string().optional(),
         downloadUrl: z.string().optional(),
+        sha256: z.string().optional(),
         error: z.string().optional(),
+        retryable: z.boolean().optional(),
       })
       .strict(),
   },
@@ -1031,7 +1113,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Generate media from a quick start and optionally place it on the timeline; poll generate_status. Pictures and clips: create/restyle/edit image, storyboard or keyframes to video, 360 rotation (reference assets in refs). music_bed: an instrumental bed from prompt (mood, genre, tempo) on an audio track, as long as the timeline unless durationSec, ducked under speech unless duck=false. voiceover: prompt is the exact script to speak, voice the delivery (e.g. "warm, confident, Mexican Spanish"), placed on an audio track at place.atSec. headless_concept: a finished reel of the brand\'s approved cast made from concept (street-interview, pov, unpopular-opinion, problem-solution…) with prompt as the angle, placed as video.',
+      'Generate media from a quick start, optionally placed on the timeline; poll generate_status. Images and clips: create/restyle/edit image, storyboard or keyframes to video, 360 rotation (refs are reference assets; a clip takes durationSec 4, 6 or 8 and resolution). music_bed: an instrumental bed from prompt (mood, genre, tempo), the timeline\'s length unless durationSec, ducked under speech unless duck=false. voiceover: prompt is the exact script, voice its delivery ("warm, confident, Mexican Spanish"), placed at place.atSec. headless_concept: a finished reel of the brand\'s approved cast from concept (street-interview, pov, unpopular-opinion, problem-solution…), prompt as the angle. dryRun prices it free; maxUsd (required by agents: the most the brand may be billed, USD = credits ÷ 100) refuses before any spend; failures are never billed.',
     input: z
       .object({
         ...projectRef,
@@ -1054,15 +1136,32 @@ export const VIDEO_EDITOR_OPS = {
         place: z.object({ atSec: secSchema, trackId: z.string().optional() }).strict().optional(),
         /** voiceover: how it is spoken — voice, accent, pace, mood. */
         voice: z.string().max(300).optional(),
-        /** music_bed: length in seconds; the timeline's length when absent. */
+        /** music_bed: length in seconds (the timeline's when absent). Video quick starts: 4, 6 or 8 s clip. */
         durationSec: z.number().min(1).max(600).optional(),
+        /** Video quick starts: the clip's resolution. */
+        resolution: z.enum(['720p', '1080p']).optional(),
         /** headless_concept: which concept makes the reel. */
         concept: headlessGrammarSchema.optional(),
         /** music_bed: dip under speech on the timeline. */
         duck: z.boolean().default(true),
+        /** Price the generation and return its cost; nothing is generated or spent. */
+        dryRun: z.boolean().default(false),
+        /** Refuse before any spend when the generation could cost more than this, in USD. */
+        maxUsd: z.number().positive().max(150).optional(),
+        /** Your key for this ask: a retry with it returns the job it started (24 h) instead of paying again. */
+        idempotencyKey: z.string().min(8).max(128).optional(),
       })
       .strict(),
-    output: z.object({ jobId: z.string(), state: jobStateSchema }).strict(),
+    output: z
+      .object({
+        /** Absent on a dry run: nothing was started. */
+        jobId: z.string().optional(),
+        state: z.union([jobStateSchema, z.literal('priced')]),
+        /** The job this idempotencyKey already started, returned instead of a new one. */
+        replayed: z.boolean().optional(),
+        cost: generationCostSchema.optional(),
+      })
+      .strict(),
   },
   generate_status: {
     group: 'sources',
@@ -1071,17 +1170,22 @@ export const VIDEO_EDITOR_OPS = {
     access: 'read',
     description:
       'Progress of a generation; when completed, the new asset and the clip it was placed as.',
-    input: z.object({ ...projectRef, jobId: z.string() }).strict(),
-    output: z
+    input: z
       .object({
-        jobId: z.string(),
-        state: jobStateSchema,
-        asset: videoEditorPoolAssetSchema.optional(),
-        clipId: z.string().optional(),
-        commit: videoEditorCommitSchema.optional(),
-        error: z.string().optional(),
+        ...projectRef,
+        jobId: z.string().optional(),
+        /** Up to 10 generations held together, instead of jobId. */
+        jobIds: z.array(z.string()).min(1).max(10).optional(),
+        /** Hold the read until the generation settles, up to this long. */
+        waitSeconds: z.number().int().min(0).max(MCP_STATUS_HOLD_MAX_SECONDS).optional(),
       })
       .strict(),
+    output: z.union([
+      generationStatusSchema,
+      z
+        .object({ generations: z.array(generationStatusSchema), missing: z.array(z.string()) })
+        .strict(),
+    ]),
   },
 } as const satisfies Record<string, OpSpec>;
 

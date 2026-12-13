@@ -39,7 +39,33 @@ export const MAX_COLLAGE_TILES = 64;
 /** A collage tile's arrival colour when the composition names no accent: the recap-reel amber. */
 export const DEFAULT_COLLAGE_ACCENT = '#FFB84D';
 
-/** What a composition asks for. The planner decides the cuts. */
+/**
+ * The most shots a reference reel is storyboarded into, one per reference cut: Render's
+ * presentation takes at most 24 scenes (referenceReel.ts merges the shortest shots to fit).
+ */
+export const MAX_REFERENCE_SHOTS = 24;
+
+/**
+ * A reference reel's rhythm, as its cut detector read it: each shot's start in seconds (the first
+ * at 0), then the reel's end, and the tempo it was cut to. The montage lays these cuts on its own
+ * bed's measured grid, snapped to the nearest half beat (fastcutMontage.ts referenceSlots); the
+ * last span, the end hold, is the closing shot.
+ */
+export const cutReferenceSchema = z
+  .object({
+    cutsSec: z
+      .array(z.number().nonnegative())
+      .min(2)
+      .max(MAX_REFERENCE_SHOTS + 1)
+      .refine((cuts) => cuts.every((at, index) => index === 0 || at > cuts[index - 1]!), {
+        message: 'the cut times rise',
+      }),
+    bpm: z.number().min(40).max(240),
+  })
+  .strict();
+export type CutReference = z.infer<typeof cutReferenceSchema>;
+
+/** What a composition asks for. The planner decides the cuts, unless a reference sets them. */
 export const headlessEditSchema = z
   .object({
     pacing: cutPacingSchema,
@@ -50,7 +76,7 @@ export const headlessEditSchema = z
         "steady's one cut length, or stutter's base, in seconds: 1, 0.8, 0.6, 0.4, 0.2, 0.1 or 0.05. Absent, the pacing's own.",
       ),
     /** The silent shots whose footage the montage cuts from. */
-    montageShotIds: z.array(z.string().min(1)).min(1).max(8),
+    montageShotIds: z.array(z.string().min(1)).min(1).max(MAX_REFERENCE_SHOTS),
     /** The spoken shot the montage follows; null opens the reel on the montage. */
     afterShotId: z.string().min(1).nullable(),
     bars: z.number().int().min(2).max(16).default(4),
@@ -70,6 +96,11 @@ export const headlessEditSchema = z
       .optional()
       .describe(
         'cut (the default): each cut fills the frame. collage: each cut snaps in as a tile in its own section of one black canvas and stays, arriving in the brand accent and settling to black and white until the wall is full, then the whole wall flashes the accent: the photo-wall open of an event recap. Best with build or steady and 3 or more varied silent shots; it has no transients and no burst words.',
+      ),
+    reference: cutReferenceSchema
+      .optional()
+      .describe(
+        "A reference reel's cut times (each shot's start in seconds from 0, then its end) and its tempo: the montage cuts its shots in order on the bed's half beats at those times, and the closing shot holds for the reference's end hold. Absent, the pacing plans the cuts.",
       ),
     /** A generated bed at this tempo; null uses the composition's `audioBed`. */
     music: z

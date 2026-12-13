@@ -89,7 +89,8 @@ const NONE = 'none';
 const NO_MEDIA = 'The generation finished without returning media.';
 const PROJECT_FORMAT = 'project';
 
-type Status = VideoEditorOpOutput<'generate_status'>;
+/** One job's status; a batch read (`jobIds`) answers `{ generations }` instead, never asked here. */
+type Status = Extract<VideoEditorOpOutput<'generate_status'>, { state: unknown }>;
 type Job = {
   jobId: string;
   card: QuickStartCard;
@@ -142,7 +143,9 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
         }
         void runOp
           .current('generate_status', { jobId: job.jobId })
-          .then((status) =>
+          .then((answer) => {
+            if (!('state' in answer)) return;
+            const status: Status = answer;
             settle(
               status.state === 'completed' && !status.asset && !status.clipId
                 ? { state: 'failed', error: NO_MEDIA }
@@ -152,8 +155,8 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
                     ...(status.clipId ? { clipId: status.clipId } : {}),
                     ...(status.error ? { error: status.error } : {}),
                   },
-            ),
-          )
+            );
+          })
           // A dropped poll is retried on the next tick; a refusal will not get better.
           .catch((error: unknown) => {
             if (isPermanentError(error))
@@ -271,13 +274,14 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
           onClose={() => setActive(null)}
           onStart={async (input) => {
             const started = await runOp.current('generate', input);
+            // A priced dry run starts no job: there is nothing to poll.
+            const { jobId, state } = started;
+            if (!jobId || state === 'priced') {
+              setActive(null);
+              return;
+            }
             setJobs((current) => [
-              {
-                jobId: started.jobId,
-                card: active,
-                startedAt: Date.now(),
-                state: started.state,
-              },
+              { jobId, card: active, startedAt: Date.now(), state },
               ...current,
             ]);
             setActive(null);

@@ -1,0 +1,441 @@
+{
+  "parser": "unity-library@0.2.0",
+  "sourceFamily": "unity",
+  "appVersion": "2022.3.40f1",
+  "comps": [],
+  "ratios": [
+    {
+      "ratio": "1:1",
+      "width": 1080,
+      "height": 1080,
+      "comps": [
+        "Arena/Main Camera"
+      ]
+    }
+  ],
+  "slots": [],
+  "fonts": [],
+  "fields": [
+    {
+      "key": "hero.tint",
+      "name": "Hero tint",
+      "kind": "color",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body",
+        "component": "UnityEngine.MeshRenderer",
+        "propertyPath": null,
+        "materialProperty": "_BaseColor",
+        "materialIndex": 0,
+        "fileId": "1102",
+        "prefabInstance": "500"
+      },
+      "default": "#CC3333",
+      "exposed": true,
+      "origin": "marked"
+    },
+    {
+      "key": "sun.intensity",
+      "name": "sun.intensity",
+      "kind": "number",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Sun",
+        "component": "UnityEngine.Light",
+        "propertyPath": "m_Intensity",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "302",
+        "prefabInstance": null
+      },
+      "default": 1.5,
+      "exposed": true,
+      "origin": "marked"
+    },
+    {
+      "key": "badge.label",
+      "name": "Badge: label",
+      "kind": "text",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body/Badge",
+        "component": "TMPro.TMP_Text",
+        "propertyPath": "m_text",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "867",
+        "prefabInstance": "500"
+      },
+      "default": "MVP\nof the week",
+      "exposed": true,
+      "origin": "marked"
+    },
+    {
+      "key": "arena.hero_one.body.badge.text",
+      "name": "Hero One/Body/Badge · text",
+      "kind": "text",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body/Badge",
+        "component": "TMPro.TMP_Text",
+        "propertyPath": "m_text",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "867",
+        "prefabInstance": "500"
+      },
+      "default": "MVP\nof the week",
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.sun.color",
+      "name": "Sun · light colour",
+      "kind": "color",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Sun",
+        "component": "UnityEngine.Light",
+        "propertyPath": "m_Color",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "302",
+        "prefabInstance": null
+      },
+      "default": "#FFF4D6",
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.sun.intensity",
+      "name": "Sun · light intensity",
+      "kind": "number",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Sun",
+        "component": "UnityEngine.Light",
+        "propertyPath": "m_Intensity",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "302",
+        "prefabInstance": null
+      },
+      "default": 1.5,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.body.material0.basemap",
+      "name": "Hero One/Body · Skin _BaseMap",
+      "kind": "image",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body",
+        "component": "UnityEngine.MeshRenderer",
+        "propertyPath": null,
+        "materialProperty": "_BaseMap",
+        "materialIndex": 0,
+        "fileId": "1102",
+        "prefabInstance": "500"
+      },
+      "default": "Assets/Art/Textures/skin.png",
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.body.badge.sprite",
+      "name": "Hero One/Body/Badge · sprite",
+      "kind": "image",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body/Badge",
+        "component": "UnityEngine.SpriteRenderer",
+        "propertyPath": "m_Sprite",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "866",
+        "prefabInstance": "500"
+      },
+      "default": "Assets/Art/Sprites/star.png",
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.body.material0.basecolor",
+      "name": "Hero One/Body · Skin _BaseColor",
+      "kind": "color",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body",
+        "component": "UnityEngine.MeshRenderer",
+        "propertyPath": null,
+        "materialProperty": "_BaseColor",
+        "materialIndex": 0,
+        "fileId": "1102",
+        "prefabInstance": "500"
+      },
+      "default": "#CC3333",
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.main_camera.active",
+      "name": "Main Camera · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Main Camera",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "100",
+        "prefabInstance": null
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.second_camera.active",
+      "name": "Second Camera · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Second Camera",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "200",
+        "prefabInstance": null
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.sun.active",
+      "name": "Sun · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Sun",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "300",
+        "prefabInstance": null
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.aule.active",
+      "name": "Aule · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Aule",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "400",
+        "prefabInstance": null
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.active",
+      "name": "Hero One · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "1000",
+        "prefabInstance": "500"
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.body.active",
+      "name": "Hero One/Body · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "1100",
+        "prefabInstance": "500"
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.body.badge.active",
+      "name": "Hero One/Body/Badge · shown",
+      "kind": "boolean",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One/Body/Badge",
+        "component": "UnityEngine.GameObject",
+        "propertyPath": "m_IsActive",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "864",
+        "prefabInstance": "500"
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.main_camera.position",
+      "name": "Main Camera · position",
+      "kind": "vector3",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Main Camera",
+        "component": "UnityEngine.Transform",
+        "propertyPath": "m_LocalPosition",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "101",
+        "prefabInstance": null
+      },
+      "default": [
+        0.0,
+        1.0,
+        -10.0
+      ],
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.second_camera.position",
+      "name": "Second Camera · position",
+      "kind": "vector3",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Second Camera",
+        "component": "UnityEngine.Transform",
+        "propertyPath": "m_LocalPosition",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "201",
+        "prefabInstance": null
+      },
+      "default": [
+        5.0,
+        1.0,
+        -10.0
+      ],
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.sun.position",
+      "name": "Sun · position",
+      "kind": "vector3",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Sun",
+        "component": "UnityEngine.Transform",
+        "propertyPath": "m_LocalPosition",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "301",
+        "prefabInstance": null
+      },
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.aule.position",
+      "name": "Aule · position",
+      "kind": "vector3",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Aule",
+        "component": "UnityEngine.Transform",
+        "propertyPath": "m_LocalPosition",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "401",
+        "prefabInstance": null
+      },
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "exposed": false,
+      "origin": "discovered"
+    },
+    {
+      "key": "arena.hero_one.position",
+      "name": "Hero One · position",
+      "kind": "vector3",
+      "target": {
+        "scene": "Assets/Scenes/Arena.unity",
+        "object": "Hero One",
+        "component": "UnityEngine.Transform",
+        "propertyPath": "m_LocalPosition",
+        "materialProperty": null,
+        "materialIndex": null,
+        "fileId": "1001",
+        "prefabInstance": "500"
+      },
+      "default": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "exposed": false,
+      "origin": "discovered"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "Arena/Main Camera",
+      "label": "Square",
+      "scene": "Arena",
+      "scenePath": "Assets/Scenes/Arena.unity",
+      "camera": "Main Camera",
+      "cameraPath": "Main Camera",
+      "width": 1080,
+      "height": 1080,
+      "ratio": "1:1",
+      "mediaType": "video",
+      "frameStart": 0,
+      "frameEnd": 47,
+      "fps": 24.0,
+      "engine": "urp",
+      "samples": null
+    }
+  ],
+  "externals": [],
+  "filename": "Mini.zip",
+  "sizeBytes": 9811,
+  "checksum": "62ec97beeb7fc29128c5d874ad50f5eeef6b03281beac2e3e9aa4d2279afaf68"
+}
