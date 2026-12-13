@@ -6,8 +6,8 @@
 
 import type { LiveSuggestedQuestion } from '@continuum/contracts';
 import { MessageCircleQuestion } from 'lucide-react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { LiveLoading, LiveShimmer } from '../states';
 import { useSuggestedQuestions } from './api';
 import { useSuggestCopy, useSuggestLocale } from './copy';
 
@@ -31,12 +31,11 @@ export function SuggestedQuestions({ brandId, onAsk, className }: SuggestedQuest
         data-state="loading"
         aria-busy="true"
       >
-        <p className="sr-only">{copy.questionsLoading}</p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="hidden h-16 rounded-lg sm:block" />
-          <Skeleton className="hidden h-16 rounded-lg sm:block" />
-        </div>
+        <LiveLoading className="grid gap-2 sm:grid-cols-3" label={copy.questionsLoading}>
+          <LiveShimmer className="h-16" />
+          <LiveShimmer className="hidden h-16 sm:block" />
+          <LiveShimmer className="hidden h-16 sm:block" />
+        </LiveLoading>
       </section>
     );
   }

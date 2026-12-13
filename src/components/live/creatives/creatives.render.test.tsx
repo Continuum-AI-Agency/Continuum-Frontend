@@ -16,6 +16,8 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { LiveSelectionProvider } from '@/components/live/ask';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import { LiveModuleBody } from '../now/LiveModuleBody';
 import {
   lifeOf,
@@ -61,7 +63,12 @@ afterAll(() => {
 function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 'es' | 'en' }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC" onError={() => {}}>
+    <NextIntlClientProvider
+      locale={locale}
+      messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+      timeZone="UTC"
+      onError={() => {}}
+    >
       <QueryClientProvider client={client}>
         <LiveSelectionProvider locale="es">{children}</LiveSelectionProvider>
       </QueryClientProvider>

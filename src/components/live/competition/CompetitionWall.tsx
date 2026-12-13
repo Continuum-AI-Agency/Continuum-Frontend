@@ -16,10 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { type CompetitionFilters, useCompetitionWall } from './api';
 import type { CompetitionWallAd, CompetitionWallOwnAd, CompetitionWallResponse } from './contract';
 import { useCompetitionCopy, useCompetitionLocale } from './copy';
@@ -232,23 +232,23 @@ function FilterSelect({
 function EmptyState({ title, body, track }: { title: string; body: string; track: boolean }) {
   const copy = useCompetitionCopy();
   return (
-    <div
-      className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border/80 px-4 py-10 text-center"
+    <LiveEmpty
+      action={
+        track ? (
+          <Link
+            className={buttonVariants()}
+            data-testid="competition-track"
+            href={TRACK_COMPETITOR_HREF}
+          >
+            {copy.track}
+          </Link>
+        ) : undefined
+      }
       data-testid="competition-empty"
-    >
-      <Megaphone aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="font-medium text-sm">{title}</p>
-      <p className="max-w-sm text-muted-foreground text-sm">{body}</p>
-      {track ? (
-        <Link
-          className={buttonVariants()}
-          data-testid="competition-track"
-          href={TRACK_COMPETITOR_HREF}
-        >
-          {copy.track}
-        </Link>
-      ) : null}
-    </div>
+      icon={<Megaphone />}
+      message={body}
+      title={title}
+    />
   );
 }
 
@@ -398,37 +398,24 @@ export function CompetitionWall({
   if (wall.isError) {
     const notEnabled = wall.error instanceof ApiError && wall.error.status === 403;
     return (
-      <div
-        className="flex flex-col items-center gap-3 py-8 text-center"
+      <LiveError
         data-testid="competition-error"
-      >
-        <p className="text-muted-foreground text-sm">
-          {notEnabled ? copy.notEnabled : copy.failed}
-        </p>
-        {notEnabled ? null : (
-          <Button onClick={() => wall.refetch()} size="sm" variant="outline">
-            {copy.retry}
-          </Button>
-        )}
-      </div>
+        onRetry={notEnabled ? undefined : () => void wall.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   if (!wall.data) {
     return (
-      <div
-        aria-busy="true"
-        aria-label={copy.loading}
-        role="status"
-        className="flex flex-col gap-3"
-        data-testid="competition-loading"
-      >
-        <Skeleton className="h-9 w-full" />
+      <LiveLoading data-testid="competition-loading" label={copy.loading}>
+        <LiveShimmer className="h-9 w-full" />
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
           {[0, 1, 2].map((slot) => (
-            <Skeleton className="aspect-[4/5] w-full" key={slot} />
+            <LiveShimmer className="aspect-[4/5] w-full" key={slot} />
           ))}
         </div>
-      </div>
+      </LiveLoading>
     );
   }
   return <CompetitionWallView filters={filters} onFilters={setFilters} wall={wall.data} />;

@@ -9,8 +9,8 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { type FactScope, useArchiveFact, useEditFact, useLearnedFacts } from './api';
 import { useContextCopy, useContextLocale } from './copy';
 
@@ -143,35 +143,28 @@ export function FactList({
 
   if (facts.isPending) {
     return (
-      <div className="flex flex-col gap-3 py-2" aria-busy="true">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-      </div>
+      <LiveLoading className="py-2">
+        <LiveShimmer className="h-12 w-full" />
+        <LiveShimmer className="h-12 w-full" />
+      </LiveLoading>
     );
   }
   if (facts.isError) {
     return (
-      <div className="flex flex-col items-start gap-2 py-6 text-sm">
-        <p className="text-muted-foreground">{copy.failed}</p>
-        <Button size="sm" variant="outline" onClick={() => void facts.refetch()}>
-          {copy.retry}
-        </Button>
-      </div>
+      <LiveError
+        onRetry={() => void facts.refetch()}
+        reason={copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   if (facts.data.facts.length === 0) {
     return (
-      <div
-        className="flex flex-col gap-1 py-8 text-center"
+      <LiveEmpty
         data-testid={`context-facts-empty-${scope}`}
-      >
-        <p className="text-sm font-medium text-foreground">
-          {scope === 'today' ? copy.emptyToday : copy.emptyAll}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {scope === 'today' ? copy.emptyTodayBody : copy.emptyAllBody}
-        </p>
-      </div>
+        message={scope === 'today' ? copy.emptyTodayBody : copy.emptyAllBody}
+        title={scope === 'today' ? copy.emptyToday : copy.emptyAll}
+      />
     );
   }
   return (

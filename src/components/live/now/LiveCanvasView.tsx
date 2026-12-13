@@ -16,18 +16,12 @@ import {
   useExplainLevels,
   useShareCopy,
 } from '@/components/live/share';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
+import { LiveEmpty } from '../states';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
 
@@ -87,29 +81,21 @@ export function LiveCanvasView({
   const placed = streamCount(stream);
   if (placed === 0) {
     return (
-      <Empty
-        className={cn(
-          'rounded-xl border border-dashed border-border/80 py-16',
-          scroll && 'm-4 md:absolute md:inset-0 md:m-6 md:border-transparent',
-        )}
+      <LiveEmpty
+        className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
         data-testid="live-empty"
-      >
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <LayoutGrid className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle>
-            {hiddenByClientView
-              ? shareCopy.clientViewEmptyTitle
-              : (emptyTitle ?? t('live_now_empty_title'))}
-          </EmptyTitle>
-          <EmptyDescription>
-            {hiddenByClientView
-              ? shareCopy.clientViewEmptyBody
-              : (emptyBody ?? t('live_now_empty_body'))}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+        icon={<LayoutGrid />}
+        message={
+          hiddenByClientView
+            ? shareCopy.clientViewEmptyBody
+            : (emptyBody ?? t('live_now_empty_body'))
+        }
+        title={
+          hiddenByClientView
+            ? shareCopy.clientViewEmptyTitle
+            : (emptyTitle ?? t('live_now_empty_title'))
+        }
+      />
     );
   }
 

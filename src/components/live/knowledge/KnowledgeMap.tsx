@@ -18,10 +18,10 @@ import { OfflineSalesUpload, useFunnelCopy } from '@/components/live/funnel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { useEditKnowledge, useKnowledgeMap } from './api';
 import { useKnowledgeCopy, useKnowledgeLocale } from './copy';
 import { ExpiringFactPrompt } from './ExpiringFactPrompt';
@@ -210,7 +210,7 @@ function KnowledgeCardView({ brandId, card }: { brandId: string; card: LiveKnowl
       </CardHeader>
       <CardContent>
         {card.items.length === 0 ? (
-          <p className="py-2 text-xs text-muted-foreground">{copy.emptyCard}</p>
+          <LiveEmpty className="py-2" inline message={copy.emptyCard} />
         ) : (
           <ul className="flex flex-col">
             {card.items.map((item) => (
@@ -240,29 +240,23 @@ export function KnowledgeMap({
 
   if (map.isPending) {
     return (
-      <div
-        className={cn('flex flex-col gap-3', className)}
-        aria-busy="true"
-        role="status"
-        aria-label={copy.loading}
-      >
+      <LiveLoading className={className} label={copy.loading}>
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-40 w-full" />
+          // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
+          <LiveShimmer key={index} className="h-40 w-full" />
         ))}
-      </div>
+      </LiveLoading>
     );
   }
   if (map.isError) {
     const notEnabled = map.error instanceof ApiError && map.error.code === 'live_not_enabled';
     return (
-      <div className="flex flex-col items-start gap-2 py-6 text-sm" data-testid="knowledge-error">
-        <p className="text-muted-foreground">{notEnabled ? copy.notEnabled : copy.failed}</p>
-        {!notEnabled ? (
-          <Button size="sm" variant="outline" onClick={() => void map.refetch()}>
-            {copy.retry}
-          </Button>
-        ) : null}
-      </div>
+      <LiveError
+        data-testid="knowledge-error"
+        onRetry={notEnabled ? undefined : () => void map.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   const { cards, unread } = map.data.map;

@@ -205,7 +205,7 @@ describe('NowPanel', () => {
       </Providers>,
     );
     const error = await screen.findByTestId('live-now-error');
-    expect(error.textContent).toBe(MESSAGES.en.dashboard?.live_now_not_enabled);
+    expect(error.textContent).toContain(MESSAGES.en.dashboard?.live_now_not_enabled ?? '');
     expect(error.querySelector('button')).toBeNull();
     await waitFor(() => expect(refreshes).toBe(1));
     // A refusal never retries, and the page asks the server only once.

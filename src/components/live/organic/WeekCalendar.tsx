@@ -27,6 +27,7 @@ import { ArchetypeBody } from '@/components/live/archetypes';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../states';
 import { openInbox, refusalCodeOf, usePlanWeek, useProposeMove } from './api';
 import { useOrganicCopy } from './copy';
 import { type DisplayDay, layoutWeek, localToday, type PendingMoves, refusalOfDrop } from './model';
@@ -68,7 +69,7 @@ function DayColumn({ module, day, allDays, onMove, busy }: DayColumnProps) {
           {day.pieces.length + day.proposals.length}
         </span>
       </header>
-      {empty ? <p className="px-0.5 text-muted-foreground text-xs">{copy.dayEmpty}</p> : null}
+      {empty ? <LiveEmpty className="px-0.5" inline message={copy.dayEmpty} /> : null}
       {day.pieces.map((piece) => (
         <PieceCard
           dayLabel={day.label}

@@ -21,6 +21,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import recordedJson from './__fixtures__/suggest.recorded.json';
 import type * as SuggestModule from './index';
 
@@ -107,7 +109,11 @@ function Providers({ locale = 'es', children }: { locale?: string; children: Rea
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+        timeZone="UTC"
+      >
         {children}
       </NextIntlClientProvider>
     </QueryClientProvider>

@@ -13,20 +13,13 @@ import type { ComponentType } from 'react';
 import { SessionReplay } from '@/components/live/events';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import { useLiveCanvas, useLiveSessions } from '@/lib/live/api';
 import { relativeTime } from '@/lib/live/format';
 import { cn } from '@/lib/utils';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { useLiveContext } from '../shell/LiveContext';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 
 const AGENT_ICON: Record<LiveAgent, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
@@ -161,18 +154,13 @@ export function SessionsList({
   const t = useTranslations('dashboard');
   if (sessions.length === 0) {
     return (
-      <Empty
-        className="rounded-xl border border-dashed border-border/80 py-16"
+      <LiveEmpty
+        className="py-16"
         data-testid="live-sessions-empty"
-      >
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <MessagesSquare className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle>{t('live_sessions_empty_title')}</EmptyTitle>
-          <EmptyDescription>{t('live_sessions_empty_body')}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+        icon={<MessagesSquare />}
+        message={t('live_sessions_empty_body')}
+        title={t('live_sessions_empty_title')}
+      />
     );
   }
   const ordered = unifySessions(sessions).sort((a, b) =>
@@ -298,7 +286,9 @@ export function SessionDetail({
         />
       ) : null}
       {now.isPending ? (
-        <Skeleton className="h-48 rounded-xl bg-muted/70" />
+        <LiveLoading>
+          <LiveShimmer className="h-48" />
+        </LiveLoading>
       ) : (
         <LiveCanvasView
           modules={modules}
@@ -325,21 +315,20 @@ export function SessionsPanel({ openSessionId, onOpenSession, onContinue }: Sess
 
   if (sessions.isPending) {
     return (
-      <div className="flex flex-col gap-2" data-testid="live-sessions-skeleton">
+      <LiveLoading className="gap-2" data-testid="live-sessions-skeleton">
         {[0, 1, 2, 3].map((row) => (
-          <Skeleton key={row} className="h-14 rounded-lg bg-muted/70" />
+          <LiveShimmer key={row} className="h-14" />
         ))}
-      </div>
+      </LiveLoading>
     );
   }
   if (sessions.isError) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-border/80 p-4" role="alert">
-        <p className="text-sm text-foreground">{t('live_sessions_error')}</p>
-        <Button variant="outline" size="sm" onClick={() => void sessions.refetch()}>
-          {t('live_now_retry')}
-        </Button>
-      </div>
+      <LiveError
+        onRetry={() => void sessions.refetch()}
+        reason={t('live_sessions_error')}
+        retryLabel={t('live_now_retry')}
+      />
     );
   }
   const open = openSessionId

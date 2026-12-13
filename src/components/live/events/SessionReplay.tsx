@@ -23,12 +23,12 @@ import {
   Undo2,
   Wand2,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { useSessionReplay } from './api';
 import { useEventsCopy, useEventsLocale } from './copy';
 
@@ -101,29 +101,28 @@ export function SessionReplay({
 
   if (replay.isPending)
     return (
-      <div
-        className={cn('flex flex-col gap-2', className)}
-        role="status"
-        aria-label={copy.replayLoading}
-      >
-        <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
+      <LiveLoading className={cn('gap-2', className)} label={copy.replayLoading}>
+        <LiveShimmer className="h-6 w-full" />
+        <LiveShimmer className="h-16 w-full" />
+      </LiveLoading>
     );
   if (replay.isError)
     return (
-      <div className={cn('flex flex-col items-start gap-2', className)} role="alert">
-        <p className="text-sm text-muted-foreground">{copy.replayFailed}</p>
-        <Button size="sm" variant="outline" onClick={() => void replay.refetch()}>
-          {copy.retry}
-        </Button>
-      </div>
+      <LiveError
+        className={className}
+        onRetry={() => void replay.refetch()}
+        reason={copy.replayFailed}
+        retryLabel={copy.retry}
+      />
     );
   if (steps.length === 0)
     return (
-      <p className={cn('text-sm text-muted-foreground', className)} data-testid="replay-empty">
-        {copy.replayEmpty}
-      </p>
+      <LiveEmpty
+        className={cn('text-sm', className)}
+        data-testid="replay-empty"
+        inline
+        message={copy.replayEmpty}
+      />
     );
 
   const current = steps[index] as LiveReplayStep;
@@ -201,7 +200,7 @@ export function SessionReplay({
       <div className="flex flex-col gap-1.5">
         <h4 className="text-xs text-muted-foreground">{copy.replayCanvas}</h4>
         {canvas.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{copy.replayCanvasEmpty}</p>
+          <LiveEmpty inline message={copy.replayCanvasEmpty} />
         ) : (
           <ul className="flex flex-wrap gap-1.5" data-testid="replay-canvas">
             {canvas.map((module) => (

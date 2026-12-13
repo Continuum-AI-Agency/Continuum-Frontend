@@ -8,23 +8,25 @@
 import type { LiveNowResponse } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useLiveCanvas } from '@/lib/live/api';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
+import { LiveError, LiveLoading, LiveShimmer } from '../states';
 import { LiveCanvasView } from './LiveCanvasView';
 
 export function NowSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12" data-testid="live-now-skeleton">
-      <Skeleton className="h-36 rounded-xl bg-muted/70 lg:col-span-12" />
-      <Skeleton className="h-64 rounded-xl bg-muted/70 lg:col-span-8" />
-      <Skeleton className="h-64 rounded-xl bg-muted/70 lg:col-span-4" />
-      <Skeleton className="h-48 rounded-xl bg-muted/70 lg:col-span-4" />
-      <Skeleton className="h-48 rounded-xl bg-muted/70 lg:col-span-4" />
-    </div>
+    <LiveLoading
+      className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12"
+      data-testid="live-now-skeleton"
+    >
+      <LiveShimmer className="h-36 lg:col-span-12" />
+      <LiveShimmer className="h-64 lg:col-span-8" />
+      <LiveShimmer className="h-64 lg:col-span-4" />
+      <LiveShimmer className="h-48 lg:col-span-4" />
+      <LiveShimmer className="h-48 lg:col-span-4" />
+    </LiveLoading>
   );
 }
 
@@ -58,21 +60,15 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
 
   if (query.isPending) return <NowSkeleton />;
   if (query.isError) {
+    // A refusal (Live is off for the brand) never retries: the page re-renders once instead.
     return (
-      <div
-        className="m-4 flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-card p-6"
-        role="alert"
+      <LiveError
+        className="m-4"
         data-testid="live-now-error"
-      >
-        <p className="text-sm text-foreground">
-          {refused ? t('live_now_not_enabled') : t('live_now_error')}
-        </p>
-        {refused ? null : (
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-            {t('live_now_retry')}
-          </Button>
-        )}
-      </div>
+        onRetry={refused ? undefined : () => void query.refetch()}
+        reason={refused ? t('live_now_not_enabled') : t('live_now_error')}
+        retryLabel={t('live_now_retry')}
+      />
     );
   }
 

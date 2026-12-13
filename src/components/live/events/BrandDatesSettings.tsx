@@ -21,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import {
   useAddBrandDate,
   useBrandCountry,
@@ -88,11 +88,11 @@ export function BrandDatesSettings({
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`brand-country-${brandId}`}>{copy.countryLabel}</Label>
         {country.isPending ? (
-          <Skeleton className="h-8 w-48" role="status" aria-label={copy.countryLoading} />
+          <LiveLoading label={copy.countryLoading}>
+            <LiveShimmer className="h-8 w-48" />
+          </LiveLoading>
         ) : country.isError ? (
-          <p className="text-xs text-destructive" role="alert">
-            {copy.countryFailed}
-          </p>
+          <LiveError className="min-h-0 py-0" reason={copy.countryFailed} />
         ) : (
           <>
             <Select<LiveCountry>
@@ -145,11 +145,13 @@ export function BrandDatesSettings({
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{copy.ownDatesTitle}</h3>
         <p className="text-xs text-muted-foreground">{copy.ownDatesWindow}</p>
-        {events.isPending && country.isSuccess ? <Skeleton className="h-8 w-full" /> : null}
+        {events.isPending && country.isSuccess ? (
+          <LiveLoading>
+            <LiveShimmer className="h-8 w-full" />
+          </LiveLoading>
+        ) : null}
         {events.isSuccess && mine.length === 0 ? (
-          <p className="text-xs text-muted-foreground" data-testid="own-dates-empty">
-            {copy.ownDatesEmpty}
-          </p>
+          <LiveEmpty data-testid="own-dates-empty" inline message={copy.ownDatesEmpty} />
         ) : null}
         {mine.length > 0 ? (
           <ul className="flex flex-col gap-1" data-testid="own-dates">
@@ -233,7 +235,7 @@ export function BrandDatesSettings({
         <div className="flex flex-col gap-1.5">
           <h3 className="text-sm font-medium">{copy.upcomingTitle(copy.countryNames[chosen])}</h3>
           {events.isSuccess && upcoming.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{copy.upcomingEmpty}</p>
+            <LiveEmpty inline message={copy.upcomingEmpty} />
           ) : null}
           <ul className="flex flex-col gap-1" data-testid="country-dates">
             {upcoming.map((date) => (

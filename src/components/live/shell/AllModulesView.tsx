@@ -23,6 +23,7 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { Link } from '@/i18n/navigation';
 import { useLiveOp } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../states';
 
 const PRODUCT_ORDER: readonly LiveProduct[] = [
   'live',
@@ -170,7 +171,7 @@ export function AllModulesView({ brandId }: { brandId: string }) {
         </p>
       </div>
       {groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('live_all_empty')}</p>
+        <LiveEmpty className="text-sm" inline message={t('live_all_empty')} />
       ) : null}
       {groups.map((group) => (
         <section

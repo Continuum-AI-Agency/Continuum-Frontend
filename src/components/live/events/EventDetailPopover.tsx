@@ -14,9 +14,9 @@ import { useState } from 'react';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { LiveError, LiveLoading, LiveShimmer } from '../states';
 import { useEventDetail } from './api';
 import { useEventsCopy, useEventsLocale } from './copy';
 
@@ -90,25 +90,29 @@ export function EventDetailPopover({
         </header>
 
         {detail.isPending && readable && open ? (
-          <div className="flex flex-col gap-1.5" role="status" aria-label={copy.detailLoading}>
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-4/5" />
-            <Skeleton className="h-3 w-3/5" />
-          </div>
+          <LiveLoading className="gap-1.5" label={copy.detailLoading}>
+            <LiveShimmer className="h-3 w-full" />
+            <LiveShimmer className="h-3 w-4/5" />
+            <LiveShimmer className="h-3 w-3/5" />
+          </LiveLoading>
         ) : null}
 
         {detail.isError ? (
-          <div className="flex flex-col items-start gap-2" role="alert">
-            <p className="text-xs text-muted-foreground">
-              {gone ? copy.detailGone : copy.detailFailed}
-            </p>
-            {gone ? null : (
-              <Button size="xs" variant="outline" onClick={() => void detail.refetch()}>
-                {detail.isFetching ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-                {copy.retry}
-              </Button>
-            )}
-          </div>
+          // A mark the source no longer has is gone for good: no retry.
+          <LiveError
+            action={
+              gone ? undefined : (
+                <Button size="xs" variant="ghost" onClick={() => void detail.refetch()}>
+                  {detail.isFetching ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {copy.retry}
+                </Button>
+              )
+            }
+            className="min-h-0 py-0"
+            reason={gone ? copy.detailGone : copy.detailFailed}
+          />
         ) : null}
 
         {detail.data ? (

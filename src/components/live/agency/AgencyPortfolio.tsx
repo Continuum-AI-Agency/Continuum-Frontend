@@ -9,10 +9,10 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { formatFigureValue } from '../archetypes/format';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
 import { usePortfolio } from './api';
 import { type AgencyCopy, useAgencyCopy, useAgencyLocale } from './copy';
 
@@ -117,29 +117,22 @@ export function AgencyPortfolio({ onOpenBrand, onOpenClassic, className }: Agenc
   let body: ReactNode;
   if (portfolio.isPending) {
     body = (
-      <div
-        className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3"
-        role="status"
-        aria-label={copy.loading}
-      >
+      <LiveLoading className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3" label={copy.loading}>
         {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className="h-44 w-full" />
+          <LiveShimmer key={n} className="h-44 w-full" />
         ))}
-      </div>
+      </LiveLoading>
     );
   } else if (portfolio.isError) {
     body = (
-      <div className="flex flex-col items-start gap-2 text-sm">
-        <p>{isLiveNotEnabled(portfolio.error) ? copy.notEnabled : copy.failed}</p>
-        {!isLiveNotEnabled(portfolio.error) ? (
-          <Button size="sm" variant="outline" onClick={() => void portfolio.refetch()}>
-            {copy.retry}
-          </Button>
-        ) : null}
-      </div>
+      <LiveError
+        onRetry={isLiveNotEnabled(portfolio.error) ? undefined : () => void portfolio.refetch()}
+        reason={isLiveNotEnabled(portfolio.error) ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   } else if (portfolio.data.cards.length === 0) {
-    body = <p className="text-sm text-muted-foreground">{copy.empty}</p>;
+    body = <LiveEmpty className="text-sm" inline message={copy.empty} />;
   } else {
     body = (
       <ul className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">

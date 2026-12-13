@@ -19,8 +19,9 @@
 // Recipe — its question, still editable, then its chips (range, comparison, metric: "Ajustar") —
 // pin / lock / refresh / size / remove and the share controls that were the footer: the level,
 // the client visibility (F40), compare (F10) and the time of the read. The question and what the
-// read is over (its window, ranking or basis) are the title's tooltip. A pending read is the demo's
-// skeleton (dashed card, spinner, one friendly line, never a tool id). A suggestion (F04) or a
+// read is over (its window, ranking or basis) are the title's tooltip. A pending read is Live's one
+// loading state (states/, drawn by the archetype body: shimmer and one friendly line, never a tool
+// id) with a small busy mark by the title. A suggestion (F04) or a
 // source that stopped answering (F34) is one short line with its action. The shelf draws a module
 // as a chip that brings it back.
 //
