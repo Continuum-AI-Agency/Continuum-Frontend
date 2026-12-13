@@ -1282,5 +1282,13 @@
   "live_header_menu_canvas": "This canvas",
   "live_header_menu_places": "Go to",
   "live_remake_menu": "Remake with one gesture",
-  "live_canvas_label": "Canvas"
+  "live_canvas_label": "Canvas",
+  "refresh_now_1486770": "Refresh now",
+  "reconnect_bf8a9ea": "Reconnect",
+  "just_synced_numbers_refresh_at_most_every_5_a675b2c": "Just synced — numbers refresh at most every 5 minutes",
+  "m_938dc677e0": "Last synced {time}",
+  "m_341555e709": "{platform}: reconnect needed",
+  "m_5409f764f2": "{platform}: rate limited, retrying",
+  "m_e292107172": "{platform}: last sync failed",
+  "m_596fc74f1c": "Failed {time}"
 }
