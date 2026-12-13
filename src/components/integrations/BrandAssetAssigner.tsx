@@ -57,6 +57,7 @@ import {
   unassignBrandIntegrationAccount,
   useUserIntegrationAssets,
 } from '@/lib/api/integrations';
+import { collapseUserIntegrationAssets } from '@/lib/integrations/externalAccountDedup';
 import { isHigherPrivilegeRole, isReadOnlyMetaRole } from '@/lib/integrations/metaRole';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
 import { openCenteredPopup, waitForOAuthCompletion } from '@/lib/popup';
@@ -482,9 +483,20 @@ export function BrandAssetAssigner({
   const [syncingTabIds, setSyncingTabIds] = useState<Set<string>>(new Set());
   const [clearing, startClearing] = useTransition();
 
-  const { tabs, data, childrenByParent } = useMemo(() => {
-    const assignedSet = new Set(assignedIds);
-    const { metaAssets, otherByPlatform } = classifyAssets(userAssets);
+  const { tabs, data, childrenByParent, memberIdsById } = useMemo(() => {
+    // One account reached through two logins is listed once (newest live login, or the one the
+    // brand already links); it reads linked when any of its rows is.
+    const linkedSet = new Set(assignedIds);
+    const collapsed = collapseUserIntegrationAssets(userAssets, linkedSet);
+    const memberIdsById = new Map(
+      collapsed.map((group) => [group.primary.id, group.members.map((member) => member.id)]),
+    );
+    const assignedSet = new Set(
+      collapsed
+        .filter((group) => group.members.some((member) => linkedSet.has(member.id)))
+        .map((group) => group.primary.id),
+    );
+    const { metaAssets, otherByPlatform } = classifyAssets(collapsed.map((group) => group.primary));
 
     const tabs: IntegrationSwitcherTab[] = [];
     const data: IntegrationSwitcherData = {};
@@ -516,7 +528,7 @@ export function BrandAssetAssigner({
       data[key] = items;
     }
 
-    return { tabs, data, childrenByParent };
+    return { tabs, data, childrenByParent, memberIdsById };
   }, [userAssets, assignedIds, uiText]);
 
   // #154 fingerprint: Meta is connected (pages/IG synced) but no ad account came
@@ -556,10 +568,15 @@ export function BrandAssetAssigner({
   const handleToggle = useCallback(
     async (tabId: string, assetId: string, next: boolean) => {
       const assignedSet = new Set(assignedIds);
+      const membersOf = (id: string) => memberIdsById.get(id) ?? [id];
+      const isLinked = (id: string) => membersOf(id).some((memberId) => assignedSet.has(memberId));
       const cascadeChildren = next
-        ? (childrenByParent.get(assetId) ?? []).filter((childId) => !assignedSet.has(childId))
+        ? (childrenByParent.get(assetId) ?? []).filter((childId) => !isLinked(childId))
         : [];
       const allIds = [assetId, ...cascadeChildren];
+      // Unlinking a collapsed account unlinks it through every login that links it.
+      const linkedMembers = membersOf(assetId).filter((memberId) => assignedSet.has(memberId));
+      const unlinkIds = linkedMembers.length > 0 ? linkedMembers : [assetId];
 
       markPending(allIds, true);
       try {
@@ -567,7 +584,7 @@ export function BrandAssetAssigner({
           await Promise.all(allIds.map((id) => assignBrandIntegrationAccount(brandId, id)));
           onTrack?.('asset_assigned', { provider: tabId, cascaded: cascadeChildren.length });
         } else {
-          await unassignBrandIntegrationAccount(brandId, assetId);
+          await Promise.all(unlinkIds.map((id) => unassignBrandIntegrationAccount(brandId, id)));
           onTrack?.('asset_unassigned', { provider: tabId });
         }
         await refreshAssigned();
@@ -585,6 +602,7 @@ export function BrandAssetAssigner({
       brandId,
       assignedIds,
       childrenByParent,
+      memberIdsById,
       refreshAssigned,
       show,
       markPending,

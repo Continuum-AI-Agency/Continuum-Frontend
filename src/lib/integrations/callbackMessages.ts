@@ -42,11 +42,18 @@ export function successMessage(reason?: string | null, present?: PresentCallback
       present,
     );
   }
-  // LinkedIn lists only the Pages a member holds a role on. A personal profile named after
-  // the business, or a content admin, connects fine and leaves nothing to publish to.
+  // LinkedIn publishes as a Page only for its Super admins and Content admins. A personal
+  // profile named after the business holds no Page role at all; an Analyst or Curator holds
+  // one that cannot post. Both connect fine and leave nothing to publish to, so name the role.
   if (reason === 'linkedin_no_admin_pages') {
     return presentMessage(
-      "Connected, but this LinkedIn profile isn't an admin of any Company Page. Ask a Page admin to make it a Super admin, then reconnect.",
+      "Connected, but this LinkedIn profile isn't a Super admin or Content admin of any Company Page. Ask a Page Super admin to give it one of those roles, then reconnect.",
+      present,
+    );
+  }
+  if (reason === 'linkedin_no_posting_role') {
+    return presentMessage(
+      "Connected, but this LinkedIn profile's role on the Page can't post. Ask a Page Super admin to make it a Super admin or Content admin, then reconnect.",
       present,
     );
   }

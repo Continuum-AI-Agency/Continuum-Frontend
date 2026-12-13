@@ -17,8 +17,15 @@ describe('successMessage', () => {
     );
     expect(successMessage('meta_partial_sync')).toContain('some Meta accounts may be missing');
     expect(successMessage('linkedin_no_admin_pages')).toContain(
-      "isn't an admin of any Company Page",
+      "isn't a Super admin or Content admin of any Company Page",
     );
+  });
+
+  // A Content admin can post as the Page, so the fix named must include it, not Super admin only.
+  it('names the LinkedIn Page roles that can post when the member holds a weaker one', () => {
+    const message = successMessage('linkedin_no_posting_role');
+    expect(message).toContain("role on the Page can't post");
+    expect(message).toContain('Super admin or Content admin');
   });
 
   // A connection that cannot publish: an Instagram Login connection (Instagram publishes through

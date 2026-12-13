@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { createTranslator } from 'next-intl';
 import { englishMessages, render } from '@/i18n/__tests__/render';
@@ -18,8 +18,17 @@ mock.module('next-intl/server', () => ({
   getTranslations: async (namespace?: string) =>
     createTranslator({ locale: 'en', messages: englishMessages, namespace }),
 }));
+type OwnedConnectionFixture = {
+  id: string;
+  provider: string;
+  status: string | null;
+  createdAt: string | null;
+  identity: string | null;
+};
+let extraConnections: OwnedConnectionFixture[] = [];
 mock.module('@/lib/integrations/ownedConnections', () => ({
   fetchOwnedConnections: async () => [
+    ...extraConnections,
     {
       id: META,
       provider: 'meta',
@@ -53,11 +62,18 @@ mock.module('@/components/integrations/ShareConnectionButton', () => ({
   ),
 }));
 mock.module('@/components/integrations/RemoveConnectionButton', () => ({
-  RemoveConnectionButton: () => <button type="button">Remove</button>,
+  RemoveConnectionButton: ({ integrationLabel }: { integrationLabel: string }) => (
+    <button type="button" data-label={integrationLabel}>
+      Remove
+    </button>
+  ),
 }));
 
 import { MyConnectionsSharingSection } from './MyConnectionsSharingSection';
 
+beforeEach(() => {
+  extraConnections = [];
+});
 afterEach(cleanup);
 
 const renderSection = async () =>
@@ -97,5 +113,34 @@ describe('MyConnectionsSharingSection', () => {
     const shared = await within(meta).findAllByText(/^since /);
     expect(shared).toHaveLength(3);
     expect(meta.textContent).toContain('UP');
+  });
+
+  it('lists both of a duplicate Meta login, each with its own remove action and a telling label', async () => {
+    extraConnections = [
+      {
+        id: '00000000-0000-4000-8000-000000001234',
+        provider: 'meta',
+        status: 'active',
+        createdAt: '2026-12-01T12:00:00.000Z',
+        identity: 'ads@acme.test',
+      },
+    ];
+    await renderSection();
+
+    const first = row(META);
+    const second = row('00000000-0000-4000-8000-000000001234');
+    const firstLabel = within(first).getByText('Remove').getAttribute('data-label');
+    const secondLabel = within(second).getByText('Remove').getAttribute('data-label');
+    expect(firstLabel).toBe('Meta (Facebook & Instagram) — ads@acme.test · …0001');
+    expect(secondLabel).toBe('Meta (Facebook & Instagram) — ads@acme.test · …1234');
+    expect(first.textContent).toContain('ads@acme.test · …0001');
+    expect(second.textContent).toContain('Dec 1, 2026');
+  });
+
+  it('leaves a single login of a provider unlabelled by id', async () => {
+    await renderSection();
+    expect(within(row(META)).getByText('Remove').getAttribute('data-label')).toBe(
+      'Meta (Facebook & Instagram) — ads@acme.test',
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
   SettingsRowList,
 } from '@/components/settings/shell/SettingsRowList';
 import { SettingsSection } from '@/components/settings/shell/SettingsSection';
+import { withDistinctAccountLabels } from '@/lib/integrations/distinctAccountLabels';
 import { fetchMyConnectionGrants } from '@/lib/integrations/grants';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
@@ -95,6 +96,18 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
     fetchMyConnectionGrants(),
   ]);
 
+  // Two logins of one provider under one identity (a duplicate Meta login) would read the same;
+  // each then carries the end of its connection id, so the one being removed is unmistakable.
+  const baseLabelOf = (connection: (typeof connections)[number]) => {
+    const providerLabel = formatProvider(connection.provider);
+    return connection.identity ? `${providerLabel} — ${connection.identity}` : providerLabel;
+  };
+  const distinctLabelById = new Map(
+    withDistinctAccountLabels(
+      connections.map((connection) => ({ id: connection.id, label: baseLabelOf(connection) })),
+    ).map((entry) => [entry.id, entry.label]),
+  );
+
   const grantsByIntegration = new Map<string, Grant[]>();
   for (const grant of grants) {
     const list = grantsByIntegration.get(grant.integrationId) ?? [];
@@ -126,16 +139,17 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
         >
           {connections.map((connection) => {
             const providerLabel = formatProvider(connection.provider);
-            const label = connection.identity
-              ? `${providerLabel} — ${connection.identity}`
-              : providerLabel;
+            const baseLabel = baseLabelOf(connection);
+            const label = distinctLabelById.get(connection.id) ?? baseLabel;
+            const idTail = label.slice(baseLabel.length).replace(/^ · /, '');
+            const subtitle = [connection.identity, idTail].filter(Boolean).join(' · ') || null;
             const grantedTo = grantsByIntegration.get(connection.id) ?? [];
             return (
               <SettingsRow
                 key={connection.id}
                 data-connection-id={connection.id}
                 title={providerLabel}
-                subtitle={connection.identity}
+                subtitle={subtitle}
                 cells={[
                   <ConnectionStatus key="status" status={connection.status} />,
                   <SharedWithSummary key="shared" grants={grantedTo} />,

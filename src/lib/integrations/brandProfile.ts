@@ -9,6 +9,12 @@ import { PLATFORM_KEYS, type PlatformKey } from '@/components/onboarding/platfor
 import { getClaimsIdentity } from '@/lib/auth/claims';
 import { appCacheKeys } from '@/lib/cache/keys';
 import { cachedRead } from '@/lib/cache/redis.server';
+import {
+  type BrandMetaConnectionIssue,
+  brandMetaConnectionIssue,
+  type MetaConnectionRow,
+} from '@/lib/integrations/metaConnectionIssue';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type BrandIntegrationAccountSummary = {
@@ -119,3 +125,43 @@ export const fetchBrandIntegrationSummary = cache(
     }
   },
 );
+
+/**
+ * Whether the Meta logins behind the brand's linked Facebook Pages and Instagram accounts work:
+ * a token Meta rejected (`status = needs_reauth`, Meta's words in `metadata.reauth`) or a login
+ * that cannot publish to Instagram. Those logins can belong to teammates, whose
+ * `user_integrations` rows RLS hides from the viewer, so this reads only the ids the RLS-scoped
+ * summary already returned, with the service role, and hands back no more than the issue. A
+ * failed read never clears an Instagram publish check: it reads unverified.
+ */
+export async function fetchBrandMetaConnectionIssue(
+  summary: BrandIntegrationSummary,
+  viewerId: string | null,
+): Promise<BrandMetaConnectionIssue | null> {
+  const links = {
+    facebook: summary.facebook?.accounts ?? [],
+    instagram: summary.instagram?.accounts ?? [],
+  };
+  const ids = [
+    ...new Set([...links.facebook, ...links.instagram].map((link) => link.providerIntegrationId)),
+  ];
+  if (ids.length === 0) return null;
+  try {
+    const { data, error } = await createSupabaseAdminClient()
+      .schema('brand_profiles')
+      .from('user_integrations')
+      .select('id, user_id, status, metadata')
+      .in('id', ids);
+    if (error) throw error;
+    const rowsById = new Map<string, MetaConnectionRow>(
+      (data ?? []).map((row) => [
+        row.id,
+        { id: row.id, userId: row.user_id, status: row.status, metadata: row.metadata },
+      ]),
+    );
+    return brandMetaConnectionIssue(links, rowsById, viewerId);
+  } catch (error) {
+    console.error('[fetchBrandMetaConnectionIssue] failed', error);
+    return links.instagram.length > 0 ? { reauth: null, publish: { unverified: true } } : null;
+  }
+}
