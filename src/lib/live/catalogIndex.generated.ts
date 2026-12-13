@@ -1695,6 +1695,15 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   'tracking-capi-sources': {
     size: 'L',
   },
+  'goal-progress': {
+    size: 'M',
+  },
+  'goal-period-history': {
+    size: 'L',
+  },
+  'goals-at-risk': {
+    size: 'M',
+  },
   'composed-view': {
     size: 'L',
   },

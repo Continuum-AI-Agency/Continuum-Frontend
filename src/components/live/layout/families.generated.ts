@@ -5,6 +5,9 @@ export const LIVE_FAMILY_TYPES: Readonly<
 > = {
   performance: [
     'funnel-to-sale',
+    'goal-period-history',
+    'goal-progress',
+    'goals-at-risk',
     'network-benchmark',
     'opt-decisions',
     'opt-google-auction',

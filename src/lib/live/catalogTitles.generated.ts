@@ -2109,6 +2109,18 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     es: 'Webhooks de conversión: evento, estado y última llegada, hoy',
     en: 'Conversion webhooks: event, status and last arrival, today',
   },
+  'goal-progress': {
+    es: 'Meta del periodo: resultado, ritmo contra lo esperado y cierre proyectado',
+    en: 'Goal this period: result, pace against expected and projected close',
+  },
+  'goal-period-history': {
+    es: 'Meta por periodo: resultado contra la meta, cumplida o no',
+    en: 'Goal by period: result against target, hit or missed',
+  },
+  'goals-at-risk': {
+    es: 'Metas en riesgo: ritmo de cada meta contra lo esperado a hoy',
+    en: 'Goals at risk: each goal’s pace against what today expects',
+  },
   'composed-view': {
     es: 'Vista compuesta',
     en: 'Composed view',

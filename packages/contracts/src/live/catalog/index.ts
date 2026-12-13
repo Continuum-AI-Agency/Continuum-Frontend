@@ -14,6 +14,7 @@ import { LIVE_COMPETITION_CATALOG } from './competition';
 import { LIVE_COMPOSED_CATALOG } from './composed';
 import { LIVE_CREATIVE_CATALOG } from './creative';
 import { LIVE_CREATIVES_V2_CATALOG } from './creatives-v2';
+import { LIVE_GOALS_CATALOG } from './goals';
 import { LIVE_KNOWLEDGE_CATALOG } from './knowledge';
 import { LIVE_LISTENING_CATALOG } from './listening';
 import { LIVE_HOME_CATALOG } from './live';
@@ -38,6 +39,7 @@ export * from './compare';
 export * from './competition';
 export { LIVE_CREATIVE_CATALOG } from './creative';
 export * from './creatives-v2';
+export { LIVE_GOALS_CATALOG } from './goals';
 export * from './knowledge';
 export { LIVE_LISTENING_CATALOG } from './listening';
 export { LIVE_DEFAULT_NOW_TYPES, LIVE_HOME_CATALOG, LIVE_HOME_TILE_TYPES } from './live';
@@ -82,6 +84,7 @@ export const LIVE_CATALOG_PARTS = {
   'paid-channels': LIVE_PAID_CHANNELS_CATALOG,
   production: LIVE_PRODUCTION_CATALOG,
   tracking: LIVE_TRACKING_CATALOG,
+  goals: LIVE_GOALS_CATALOG,
   composed: LIVE_COMPOSED_CATALOG,
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
@@ -137,6 +140,7 @@ export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_PAID_CHANNELS_CATALOG,
   ...LIVE_PRODUCTION_CATALOG,
   ...LIVE_TRACKING_CATALOG,
+  ...LIVE_GOALS_CATALOG,
   ...LIVE_COMPOSED_CATALOG,
 ];
 
