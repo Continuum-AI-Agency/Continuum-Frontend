@@ -26,6 +26,10 @@
 // The client view (F40, switched from the header menu) is the page a client may watch: the
 // sidebar, the brief, Sessions and the chat are the team's and step out (AgencyOnly), and the
 // header and every module frame drop their own agency tools the same way.
+//
+// Live 1.0 mobile — below md the page is one column: Jaina's brief on top, then the canvas (its
+// headline KPI band first, every chart full width), and the conversation in a bottom sheet with a
+// peek bar to ask from (ChatDrawer's phone mode, ../mobile). Desktop is untouched.
 
 import type {
   LiveNowResponse,
@@ -42,6 +46,7 @@ import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
 import { LiveChat, type LiveChatProps } from '@/components/live/composer';
 import { flashModuleWhenThere } from '@/components/live/composer/JainaReceipt';
+import { PHONE_PEEK_CLEARANCE, PhoneBrief } from '@/components/live/mobile/PhoneBrief';
 import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
 import {
   linkFromDrop,
@@ -61,6 +66,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToastContext } from '@/components/ui/ToastProvider';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { liveQueryKeys } from '@/lib/live/cache';
 import { useLiveRealtime } from '@/lib/live/realtime';
@@ -253,6 +259,8 @@ export function LiveShell({
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   const toast = useToastContext();
   const [tab, setTab] = useState<LiveTab>(initialTab);
+  // Below md the page is one column and the chat is a bottom sheet (../mobile).
+  const phone = useIsMobile();
   const [canvasId, setCanvasId] = useState<string | null>(initialCanvasId);
   const [sessionId, setSessionId] = useState<string | null>(initialSessionId);
   // The unified Live session the chat continues (from Sessions), and a question handed to it.
@@ -368,6 +376,22 @@ export function LiveShell({
     setDropped({ url: link });
   };
 
+  // The chat stays mounted (hidden) in the client view; the brief leaves.
+  const brief = (
+    <AgencyOnly>
+      <div className="flex flex-col gap-3 text-left" data-testid="live-now-brief">
+        <SinceLastVisit
+          brandId={brandId}
+          onOpen={(target) => {
+            if (target.kind === 'action') setInboxOpen(true);
+            else if (target.type) place(target.type, target.params);
+          }}
+        />
+        <SuggestedQuestions brandId={brandId} onAsk={askSuggested} />
+      </div>
+    </AgencyOnly>
+  );
+
   const openCanvasRow = canvasId
     ? (canvases.data?.find((canvas) => canvas.id === canvasId) ?? null)
     : null;
@@ -424,7 +448,7 @@ export function LiveShell({
                       </div>
                     </aside>
                   </AgencyOnly>
-                  <ChatDrawer open={chatOpen}>
+                  <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
                     <AgencyOnly keepMounted>
                       <ShellChat
                         initialNow={initialNow ?? null}
@@ -439,24 +463,8 @@ export function LiveShell({
                         onSessionChange={setLiveChatSessionId}
                         open={chatOpen}
                         onOpenChange={setChatOpen}
-                        emptyState={
-                          // The chat stays mounted (hidden) in the client view; the brief leaves.
-                          <AgencyOnly>
-                            <div
-                              className="flex flex-col gap-3 text-left"
-                              data-testid="live-now-brief"
-                            >
-                              <SinceLastVisit
-                                brandId={brandId}
-                                onOpen={(target) => {
-                                  if (target.kind === 'action') setInboxOpen(true);
-                                  else if (target.type) place(target.type, target.params);
-                                }}
-                              />
-                              <SuggestedQuestions brandId={brandId} onAsk={askSuggested} />
-                            </div>
-                          </AgencyOnly>
-                        }
+                        // A phone shows the brief on the page, above the canvas, not in the sheet.
+                        emptyState={phone ? null : brief}
                       />
                     </AgencyOnly>
                   </ChatDrawer>
@@ -466,6 +474,7 @@ export function LiveShell({
                       'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
                       LIVE_CANVAS_DOTS,
                       dragOver && 'ring-2 ring-primary ring-inset',
+                      phone && PHONE_PEEK_CLEARANCE,
                     )}
                     aria-label={t('live_canvas_label')}
                     data-testid="live-canvas"
@@ -478,6 +487,7 @@ export function LiveShell({
                         <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
                       ) : null}
                     </AgencyOnly>
+                    {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
                         <NowPanel initialNow={canvasId ? null : initialNow} />
@@ -492,7 +502,7 @@ export function LiveShell({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 gap-1 px-2 text-xs"
+                              className="h-7 gap-1 px-2 text-xs max-md:h-11"
                               onClick={showNow}
                               data-testid="live-sessions-back"
                             >

@@ -1435,5 +1435,11 @@
   "live_digest_slack_unnamed": "Canal sem nome",
   "live_digest_slack_no_rooms": "Conecte um espaço do Slack e adicione uma sala em Configurações para enviar o resumo lá.",
   "live_digest_slack_hint": "Toda segunda: o resumo, os números-chave e o link do cliente.",
-  "live_digest_slack_failed": "Não foi possível salvar a sala do Slack."
+  "live_digest_slack_failed": "Não foi possível salvar a sala do Slack.",
+  "live_mobile_brief_label": "O resumo da Jaina",
+  "live_mobile_peek_open": "Abrir a conversa com a Jaina",
+  "live_mobile_peek_placeholder": "Pergunte à Jaina sobre mídia paga ou orgânico",
+  "live_mobile_peek_send": "Enviar",
+  "live_mobile_sheet_label": "Conversa com a Jaina",
+  "live_mobile_sheet_close": "Fechar a conversa"
 }

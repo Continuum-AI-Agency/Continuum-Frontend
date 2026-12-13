@@ -1435,5 +1435,11 @@
   "live_digest_slack_unnamed": "Unnamed channel",
   "live_digest_slack_no_rooms": "Connect a Slack workspace and add a room in Settings to send the summary there.",
   "live_digest_slack_hint": "Every Monday: the summary, the key figures and the client link.",
-  "live_digest_slack_failed": "The Slack room could not be saved."
+  "live_digest_slack_failed": "The Slack room could not be saved.",
+  "live_mobile_brief_label": "Jaina’s brief",
+  "live_mobile_peek_open": "Open the conversation with Jaina",
+  "live_mobile_peek_placeholder": "Ask Jaina about your ads or organic",
+  "live_mobile_peek_send": "Send",
+  "live_mobile_sheet_label": "Conversation with Jaina",
+  "live_mobile_sheet_close": "Close the conversation"
 }
