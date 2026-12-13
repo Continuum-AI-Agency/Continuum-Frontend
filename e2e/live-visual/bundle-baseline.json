@@ -1,0 +1,17 @@
+{
+  "maxGrowthPercent": 5,
+  "budgets": [
+    {
+      "name": "Live (/dashboard)",
+      "route": "/dashboard",
+      "source": "routeFirstLoad",
+      "baselineBytes": 6061541
+    },
+    {
+      "name": "Live share (/live-share/[token])",
+      "route": "/live-share/[token]",
+      "source": "routeFirstLoad",
+      "baselineBytes": 2220751
+    }
+  ]
+}

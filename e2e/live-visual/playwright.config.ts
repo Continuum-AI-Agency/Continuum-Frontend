@@ -65,7 +65,7 @@ export default defineConfig({
     command: 'bun run dev',
     cwd: '../..',
     env: {
-      NEXT_DIST_DIR: '.next/live-visual',
+      NEXT_DIST_DIR: process.env.LIVE_VISUAL_DIST_DIR ?? '.next/live-visual',
       NEXT_TSCONFIG_PATH: process.env.NEXT_TSCONFIG_PATH ?? 'tsconfig.e2e.json',
       PORT,
     },
