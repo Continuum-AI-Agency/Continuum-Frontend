@@ -19,6 +19,7 @@ import { type AudioPlanItem, feedMixdown, mixdownTimelineAudio } from './audioMi
 import { type CaptionCue, type CaptionWord, groupWordsIntoCues } from './captionCues';
 import { appendOverlapTransition, type CrossDissolveClip } from './crossDissolve';
 import { drawEffectFrame } from './frameDraw';
+import { createOverlayReader } from './overlayFrames';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 import { resolveTimelineAudioEnvelope } from './timelineAudioEnvelope';
 
@@ -121,6 +122,7 @@ export type ComposeTimelineOptions = {
 type OverlayFrame = { image: CanvasImageSource; width: number; height: number };
 type PreparedOverlay = {
   kind: 'video' | 'image';
+  reader?: ReturnType<typeof createOverlayReader>;
   frameAt: (sourceSec: number) => Promise<OverlayFrame | null>;
   startSec: number;
   outputDurationSec: number;
@@ -200,6 +202,8 @@ function disposeInput(input: MbInput): void {
 async function prepareOverlays(
   mb: MediabunnyModule,
   overlays: TimelineOverlayRenderItem[],
+  snapshot: boolean,
+  signal?: AbortSignal,
 ): Promise<PreparedOverlay[]> {
   const prepared: PreparedOverlay[] = [];
   for (const overlay of overlays) {
@@ -255,11 +259,19 @@ async function prepareOverlays(
     // transparent cutout composited this way would paint a black rectangle. Harmless
     // for an opaque overlay, whose every pixel is already alpha 255.
     // Pinned by `matte:alpha:bench`, which decodes the same clip both ways.
-    const sink = new mb.CanvasSink(track, { alpha: true });
+    const reader = snapshot
+      ? undefined
+      : createOverlayReader(
+          (start) => new mb.CanvasSink(track, { alpha: true, poolSize: 2 }).canvases(start),
+          signal,
+        );
     prepared.push({
       kind: 'video',
+      reader,
       frameAt: async (sourceSec) => {
-        const wrapped = await sink.getCanvas(sourceSec);
+        const wrapped = reader
+          ? await reader.frameAt(sourceSec)
+          : await new mb.CanvasSink(track, { alpha: true }).getCanvas(sourceSec);
         return wrapped ? { image: wrapped.canvas, width, height } : null;
       },
       startSec: overlay.startSec,
@@ -406,7 +418,14 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     // Overlay layers: opened once, then drawn over each base frame at the right
     // source time via a per-frame callback threaded into the append helpers.
     if (options.overlays && options.overlays.length > 0) {
-      preparedOverlays.push(...(await prepareOverlays(mb, options.overlays)));
+      preparedOverlays.push(
+        ...(await prepareOverlays(
+          mb,
+          options.overlays,
+          options.frameTimeSec !== undefined,
+          signal,
+        )),
+      );
     }
     for (const bed of options.frameTimeSec === undefined ? (options.audioTracks ?? []) : []) {
       const input = new mb.Input({
@@ -443,7 +462,10 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
         : async (overlayCtx, outputTimestampSec) => {
             for (const overlay of preparedOverlays) {
               const local = outputTimestampSec - overlay.startSec;
-              if (local < 0 || local >= overlay.outputDurationSec) continue;
+              if (local < 0 || local >= overlay.outputDurationSec) {
+                if (overlay.reader?.active) await overlay.reader.close();
+                continue;
+              }
               const sourceSec =
                 overlay.kind === 'video' ? overlay.sourceStartSec + local * overlay.speed : 0;
               const frame = await overlay.frameAt(sourceSec);
@@ -604,6 +626,9 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       });
     }
 
+    for (const overlay of preparedOverlays) {
+      if (overlay.reader?.active) await overlay.reader.close();
+    }
     if (options.frameTimeSec !== undefined) {
       const blob = await offscreen.convertToBlob({ type: 'image/png' });
       return {
@@ -702,6 +727,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       }
     }
     for (const overlay of preparedOverlays) {
+      if (overlay.reader?.active) await overlay.reader.close().catch(() => undefined);
       overlay.dispose();
     }
     for (const audio of preparedAudio) {
