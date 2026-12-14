@@ -67812,20 +67812,12 @@
         "live_view_notes",
         "live_view_versus",
         "live_voice_failed",
-        "live_voice_hold",
         "live_voice_listen",
         "live_voice_loading",
-        "live_voice_mic_denied",
         "live_voice_no_brief",
-        "live_voice_nothing_heard",
         "live_voice_pause",
         "live_voice_press_play",
-        "live_voice_rate_limited",
-        "live_voice_recording",
-        "live_voice_timer",
-        "live_voice_too_long",
-        "live_voice_transcribing",
-        "live_voice_unsupported"
+        "live_voice_rate_limited"
       ],
       "organic": [
         "retention"
