@@ -6,9 +6,11 @@
 // `Content-Disposition: attachment`, click it — so it lives here and every surface
 // (grid card, detail header, file stage) calls it rather than re-deriving it.
 //
-// It NEVER re-renders anything: `/api/library/sign` reads `media.assets` and hands back
+// It NEVER re-renders anything: the Backend's Library sign route reads `media.assets` and hands back
 // a signed URL for bytes that already exist. Downloading is a read.
 
+import { ApiError } from '@/lib/api/errors';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import { withForcedDownload } from '@/lib/media/downloadUrl';
 
 export interface LibraryAssetDownload {
@@ -34,20 +36,15 @@ export async function downloadLibraryAsset({
   fileName,
   versionId,
 }: LibraryAssetDownload): Promise<void> {
-  const response = await fetch('/api/library/sign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      brandId,
-      assetId,
-      download: fileName,
-      ...(versionId ? { versionId } : {}),
-    }),
+  const { signedUrl } = await signLibraryAssetUrl({
+    brandId,
+    assetId,
+    download: fileName,
+    ...(versionId ? { versionId } : {}),
+  }).catch((error: unknown) => {
+    const status = error instanceof ApiError ? ` (${error.status})` : '';
+    throw new Error(`Could not mint a download link${status}`, { cause: error });
   });
-  if (!response.ok) throw new Error(`Could not mint a download link (${response.status})`);
-
-  const { signedUrl } = (await response.json()) as { signedUrl?: string };
-  if (!signedUrl) throw new Error('Could not mint a download link.');
 
   const anchor = document.createElement('a');
   anchor.href = withForcedDownload(signedUrl, fileName);

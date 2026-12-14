@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { CustomFieldFilter } from '@continuum/contracts';
 import {
   type FieldValueSpec,
-  isEmptyFieldValue,
-  MAX_FIELD_TEXT_LENGTH,
-  matchesFieldFilter,
-  parseFieldFiltersParam,
-  resolveViewerToken,
-  serializeFieldFilters,
+  MAX_CUSTOM_FIELD_TEXT_LENGTH,
   validateFieldValue,
-} from './customFields';
+} from '@continuum/contracts';
 
 const SINGLE: FieldValueSpec = {
   type: 'single_select',
@@ -99,7 +93,7 @@ describe('validateFieldValue — text', () => {
   });
 
   it('rejects text past the cap', () => {
-    expect(reason(TEXT, 'x'.repeat(MAX_FIELD_TEXT_LENGTH + 1))).toContain('longer than');
+    expect(reason(TEXT, 'x'.repeat(MAX_CUSTOM_FIELD_TEXT_LENGTH + 1))).toContain('longer than');
   });
 
   it('normalizes whitespace-only text to a cleared value', () => {
@@ -141,116 +135,6 @@ describe('validateFieldValue — clearing', () => {
   });
 });
 
-describe('isEmptyFieldValue', () => {
-  it('treats null, blank text, and the empty list as empty', () => {
-    expect(isEmptyFieldValue(null)).toBe(true);
-    expect(isEmptyFieldValue('  ')).toBe(true);
-    expect(isEmptyFieldValue([])).toBe(true);
-  });
-
-  it('treats any held value as filled', () => {
-    expect(isEmptyFieldValue('r1')).toBe(false);
-    expect(isEmptyFieldValue(['spring'])).toBe(false);
-  });
-});
-
-describe('matchesFieldFilter', () => {
-  const anyOf = (values: string[]): CustomFieldFilter => ({
-    fieldId: 'f1',
-    operator: 'any_of',
-    values,
-  });
-
-  it('any_of overlaps a single_select value', () => {
-    expect(matchesFieldFilter('r1', anyOf(['r1', 'r2']))).toBe(true);
-    expect(matchesFieldFilter('r3', anyOf(['r1', 'r2']))).toBe(false);
-  });
-
-  it('any_of overlaps a multi_select value', () => {
-    expect(matchesFieldFilter(['winter', 'summer'], anyOf(['summer']))).toBe(true);
-    expect(matchesFieldFilter(['winter'], anyOf(['summer']))).toBe(false);
-  });
-
-  it('any_of with no values matches nothing', () => {
-    expect(matchesFieldFilter('r1', anyOf([]))).toBe(false);
-  });
-
-  it('is compares the scalar exactly', () => {
-    const filter: CustomFieldFilter = { fieldId: 'f1', operator: 'is', values: ['2026-07-12'] };
-    expect(matchesFieldFilter('2026-07-12', filter)).toBe(true);
-    expect(matchesFieldFilter('2026-07-13', filter)).toBe(false);
-    expect(matchesFieldFilter(['2026-07-12'], filter)).toBe(false);
-  });
-
-  it('is_empty matches a row that holds nothing', () => {
-    const filter: CustomFieldFilter = { fieldId: 'f1', operator: 'is_empty', values: [] };
-    expect(matchesFieldFilter(null, filter)).toBe(true);
-    expect(matchesFieldFilter('r1', filter)).toBe(false);
-  });
-});
-
-describe('parseFieldFiltersParam', () => {
-  it('round-trips serialized filters', () => {
-    const filters: CustomFieldFilter[] = [{ fieldId: 'f1', operator: 'any_of', values: ['r1'] }];
-    const parsed = parseFieldFiltersParam(serializeFieldFilters(filters));
-    expect(parsed).toEqual({ ok: true, filters });
-  });
-
-  it('defaults a missing values list to empty', () => {
-    const parsed = parseFieldFiltersParam('[{"fieldId":"f1","operator":"is_empty"}]');
-    expect(parsed.ok && parsed.filters[0]?.values).toEqual([]);
-  });
-
-  it('treats an absent param as no filters', () => {
-    expect(parseFieldFiltersParam(null)).toEqual({ ok: true, filters: [] });
-  });
-
-  it('rejects malformed JSON rather than silently widening the result set', () => {
-    expect(parseFieldFiltersParam('{not json').ok).toBe(false);
-  });
-
-  it('rejects an unknown operator', () => {
-    expect(parseFieldFiltersParam('[{"fieldId":"f1","operator":"greater_than"}]').ok).toBe(false);
-  });
-});
-
-describe('matchesFieldFilter — the non-string types', () => {
-  it('matches numbers, booleans and ratings through their string form', () => {
-    expect(matchesFieldFilter(4, { fieldId: 'f', operator: 'any_of', values: ['4', '5'] })).toBe(
-      true,
-    );
-    expect(matchesFieldFilter(3, { fieldId: 'f', operator: 'any_of', values: ['4', '5'] })).toBe(
-      false,
-    );
-    expect(matchesFieldFilter(12.5, { fieldId: 'f', operator: 'is', values: ['12.5'] })).toBe(true);
-    expect(matchesFieldFilter(false, { fieldId: 'f', operator: 'is', values: ['false'] })).toBe(
-      true,
-    );
-    expect(matchesFieldFilter(true, { fieldId: 'f', operator: 'is', values: ['false'] })).toBe(
-      false,
-    );
-  });
-
-  it('does not treat an unchecked checkbox as empty', () => {
-    expect(matchesFieldFilter(false, { fieldId: 'f', operator: 'is_empty', values: [] })).toBe(
-      false,
-    );
-  });
-});
-
-describe('resolveViewerToken', () => {
-  it('replaces @me with the viewer and leaves other values alone', () => {
-    const filters: CustomFieldFilter[] = [
-      { fieldId: 'assignee', operator: 'any_of', values: ['@me', 'someone'] },
-      { fieldId: 'stage', operator: 'any_of', values: ['done'] },
-    ];
-    expect(resolveViewerToken(filters, 'viewer-1')).toEqual([
-      { fieldId: 'assignee', operator: 'any_of', values: ['viewer-1', 'someone'] },
-      { fieldId: 'stage', operator: 'any_of', values: ['done'] },
-    ]);
-  });
-});
-
 describe('validateFieldValue — user_multi and long_text', () => {
   const PEOPLE: FieldValueSpec = { type: 'user_multi', options: [] };
   const LONG: FieldValueSpec = { type: 'long_text', options: [] };
@@ -273,7 +157,7 @@ describe('validateFieldValue — user_multi and long_text', () => {
   });
 
   it('holds text past the plain-text limit, trimmed, up to 20 000 characters', () => {
-    const long = 'x'.repeat(MAX_FIELD_TEXT_LENGTH + 500);
+    const long = 'x'.repeat(MAX_CUSTOM_FIELD_TEXT_LENGTH + 500);
     expect(accepted(LONG, `  ${long}  `)).toBe(long);
     expect(accepted(LONG, '   ')).toBeNull();
     expect(reason(LONG, 'y'.repeat(20_001))).toContain('longer than 20000');

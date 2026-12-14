@@ -1,6 +1,14 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import type { AssetVersionRollup } from '@continuum/contracts';
+import { describe, expect, it, mock } from 'bun:test';
 import {
+  type AssetVersionRollup,
+  LIBRARY_API,
+  libraryAssetPerformanceResponseSchema,
+} from '@continuum/contracts';
+
+const requestMock = mock((_options: unknown) => Promise.resolve({}));
+mock.module('@/lib/api/http', () => ({ http: { request: requestMock } }));
+
+const {
   fetchAssetPerformance,
   formatCount,
   formatMoney,
@@ -8,7 +16,7 @@ import {
   formatRate,
   leadingRollup,
   NOT_MEASURED,
-} from './performance';
+} = await import('./performance');
 
 const rollup = (overrides: Partial<AssetVersionRollup>): AssetVersionRollup => ({
   versionNumber: 1,
@@ -94,46 +102,20 @@ describe('leadingRollup', () => {
 });
 
 describe('fetchAssetPerformance', () => {
-  const originalFetch = globalThis.fetch;
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
+  it('asks the Backend for the window and validates the answer against the contract', async () => {
+    await fetchAssetPerformance({ brandId: 'b1', assetId: 'a1', window: 'd7' });
 
-  it('requests the window and parses the response against the contract', async () => {
-    let requested = '';
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      requested = String(input);
-      return new Response(
-        JSON.stringify({
-          performance: {
-            assetId: 'a1',
-            window: 'd7',
-            deployments: [],
-            versionRollups: [],
-          },
-          usage: { derivedAssets: [] },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    }) as typeof fetch;
-
-    const result = await fetchAssetPerformance({
-      brandId: 'b1',
-      assetId: 'a1',
-      window: 'd7',
+    expect(requestMock).toHaveBeenCalledWith({
+      path: `${LIBRARY_API.performance}?brandId=b1&assetId=a1&window=d7`,
+      schema: libraryAssetPerformanceResponseSchema,
     });
-
-    expect(requested).toContain('/api/library/performance?');
-    expect(requested).toContain('window=d7');
-    expect(result.performance.window).toBe('d7');
-    expect(result.usage.derivedAssets).toEqual([]);
   });
 
   it('throws on a failed request rather than returning an empty panel', async () => {
-    globalThis.fetch = (async () => new Response('nope', { status: 500 })) as typeof fetch;
+    requestMock.mockImplementationOnce(() => Promise.reject(new Error('Performance query failed')));
 
     await expect(
       fetchAssetPerformance({ brandId: 'b1', assetId: 'a1', window: 'd30' }),
-    ).rejects.toThrow('Performance request failed (500)');
+    ).rejects.toThrow('Performance query failed');
   });
 });

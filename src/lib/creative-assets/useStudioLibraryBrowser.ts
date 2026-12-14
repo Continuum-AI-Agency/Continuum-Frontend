@@ -4,11 +4,10 @@ import type {
   LibraryBrowseDestination,
   MediaAsset,
   MediaSearchFilters,
-  MediaSearchResultItem,
 } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUiErrorMessage } from '@/i18n/errors';
-import { toApiError } from '@/lib/api/errors';
+import { browseLibrary, searchLibrary } from '@/lib/library/browse';
 import {
   buildLibraryBrowseParams,
   type KindFilterValue,
@@ -110,8 +109,8 @@ export type UseStudioLibraryBrowserResult = {
 };
 
 // Browses the unified media library from inside the ai-studio sheet. Lists via
-// GET /api/library/browse (the same RPC /library uses) and switches to POST
-// /api/library/search (text mode) when a query is present. Destinations match
+// the Library's browse route (the same RPC /library uses) and switches to its
+// search route (text mode) when a query is present. Destinations match
 // the Library sidebar so Studio Home is not a dump of source files.
 export function useStudioLibraryBrowser(
   brandId: string,
@@ -162,23 +161,16 @@ export function useStudioLibraryBrowser(
           setFailure(null);
           return;
         }
-        const resp = await fetch(`/api/library/browse?${sp.toString()}`);
-        if (!resp.ok) {
-          throw await toApiError(resp);
-        }
-        const data = (await resp.json()) as {
-          items?: MediaAsset[];
-          nextCursor?: string | null;
-        };
+        const data = await browseLibrary(sp);
         if (requestId !== requestIdRef.current) return;
         setFailure(null);
-        const incoming = data.items ?? [];
+        const incoming = data.items;
         setAssets((prev) => {
           if (!cursor) return incoming;
           const seen = new Set(prev.map((a) => a.id));
           return [...prev, ...incoming.filter((a) => !seen.has(a.id))];
         });
-        cursorRef.current = data.nextCursor ?? null;
+        cursorRef.current = data.nextCursor;
         setHasMore(Boolean(data.nextCursor));
       } catch (err) {
         if (requestId === requestIdRef.current) {
@@ -203,24 +195,16 @@ export function useStudioLibraryBrowser(
         const kind = toContractKind(filters.kind);
         if (source) searchFilters.source = source;
         if (kind) searchFilters.kind = kind;
-        const resp = await fetch('/api/library/search', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            brandId,
-            mode: 'text',
-            query: q,
-            limit: 48,
-            ...(Object.keys(searchFilters).length > 0 ? { filters: searchFilters } : {}),
-          }),
+        const data = await searchLibrary({
+          brandId,
+          mode: 'text',
+          query: q,
+          limit: 48,
+          ...(Object.keys(searchFilters).length > 0 ? { filters: searchFilters } : {}),
         });
-        if (!resp.ok) {
-          throw await toApiError(resp);
-        }
-        const data = (await resp.json()) as { items?: MediaSearchResultItem[] };
         if (requestId !== requestIdRef.current) return;
         setFailure(null);
-        setAssets((data.items ?? []).map((item) => item.asset));
+        setAssets(data.items.map((item) => item.asset));
         setHasMore(false);
       } catch (err) {
         if (requestId === requestIdRef.current) {

@@ -1,6 +1,11 @@
 import {
+  LIBRARY_API,
+  libraryApiPath,
   libraryAspectRatioBinSchema,
+  libraryAssetsPageSchema,
   libraryBrowseDestinationSchema,
+  libraryBrowseExtrasFromParams,
+  libraryBrowsePageSchema,
   libraryBrowseQuerySchema,
   libraryFieldRangeSchema,
   libraryFormatGroupSchema,
@@ -16,27 +21,25 @@ import {
   mediaReviewStatusSchema,
   mediaSourceSchema,
   parseCommentDeepLink,
+  parseTagsParam,
 } from '@continuum/contracts';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations as getUiTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import type { z } from 'zod';
 import { LibraryViewer } from '@/components/library/LibraryViewer';
 import { readLibraryViewPreferences } from '@/components/library/views/viewPreferences';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchBrandStyle } from '@/lib/ai-studio/brandStyle.server.ts';
+import { httpServer } from '@/lib/api/http.server';
 import { readBrandAccess } from '@/lib/billing/brandAccess.server.ts';
 import { isPaidBrand } from '@/lib/billing/productAccess';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { setActiveBrandPreference } from '@/lib/brands/preferences';
 import { buildCaptionStyle } from '@/lib/clips/clipCaptionStyle';
-import { fetchLibraryBrowsePage } from '@/lib/media/browse.server.ts';
-import { fetchMediaAssets, fetchMediaCollections } from '@/lib/media/fetchers.server.ts';
-import {
-  kindToMediaType,
-  libraryBrowseExtrasFromParams,
-  parseTagsParam,
-} from '@/lib/media/filters';
+import { fetchMediaCollections } from '@/lib/media/fetchers.server.ts';
+import { buildLibraryBrowseParams, kindToMediaType } from '@/lib/media/filters';
 import { fetchLibrarySavedViews } from '@/lib/media/saved-views.server.ts';
 import { parseLibrarySection } from '@/lib/media/sections';
 import { optionalUpstream, requiredUpstream } from '@/lib/observability/upstream';
@@ -110,6 +113,26 @@ function parseBrowseExtras(params: LibrarySearchParams) {
     thenBy: extras.thenBy,
     reviewStateIds: parseTagsParam(first(params.reviewStates)).filter(isUuid).slice(0, 50),
   };
+}
+
+type LibraryBrowseQuery = ReturnType<typeof parseBrowseQuery>;
+
+/** The grid's first page, read through the same browse route the grid pages with. */
+function fetchFirstPage(query: LibraryBrowseQuery) {
+  const params = buildLibraryBrowseParams(query, { includeBrandId: true, cursor: null });
+  if (query.reviewStateIds.length > 0) params.set('reviewStateIds', query.reviewStateIds.join(','));
+  return httpServer.request<z.infer<typeof libraryBrowsePageSchema>>({
+    path: `${LIBRARY_API.browse}?${params.toString()}`,
+    schema: libraryBrowsePageSchema,
+  });
+}
+
+async function fetchRequestedAsset(brandId: string, assetId: string) {
+  const page = await httpServer.request<z.infer<typeof libraryAssetsPageSchema>>({
+    path: libraryApiPath(LIBRARY_API.assets, { brandId, assetId, limit: '1' }),
+    schema: libraryAssetsPageSchema,
+  });
+  return page.items;
 }
 
 function parseBrowseQuery(brandId: string, params: LibrarySearchParams) {
@@ -232,7 +255,7 @@ async function LibraryContent({ searchParams }: { searchParams: LibrarySearchPar
   const upstream = { route: '/library', brandId: activeBrandId };
   const [page, collections, savedViews, brandStyle, requestedAssets, viewConfig] =
     await Promise.all([
-      requiredUpstream('library_browse', fetchLibraryBrowsePage(supabase, browseQuery), upstream),
+      requiredUpstream('library_browse', fetchFirstPage(browseQuery), upstream),
       optionalUpstream('media_collections', fetchMediaCollections(activeBrandId), [], upstream),
       optionalUpstream(
         'library_saved_views',
@@ -244,7 +267,7 @@ async function LibraryContent({ searchParams }: { searchParams: LibrarySearchPar
       isUuid(requestedAssetId)
         ? optionalUpstream(
             'media_asset',
-            fetchMediaAssets(activeBrandId, { assetId: requestedAssetId, limit: 1 }),
+            fetchRequestedAsset(activeBrandId, requestedAssetId),
             [],
             upstream,
           )

@@ -1,23 +1,39 @@
-import { describe, expect, it } from 'bun:test';
-
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
+  LIBRARY_API,
+  QUICK_LOOK_BASE_PROMPT,
+  RESIZE_PRESETS,
+  registerVersionResponseSchema,
+  versionSignUploadResponseSchema,
+} from '@continuum/contracts';
+import type { StudioImageResult } from './quickLook';
+
+type BackendCall = { path: string; method?: string; body?: unknown; schema?: unknown };
+const backendCalls: BackendCall[] = [];
+let backendAnswer: (call: BackendCall) => unknown = () => ({});
+const requestMock = mock(async (call: BackendCall) => {
+  backendCalls.push(call);
+  return backendAnswer(call);
+});
+mock.module('@/lib/api/http', () => ({ http: { request: requestMock } }));
+
+beforeEach(() => {
+  backendCalls.length = 0;
+});
+
+const {
   buildQuickLookRequest,
   buildResizeRequest,
   ensureExtensionForMime,
   GENERATE_IMAGE_PATH,
   generateStudioImage,
-  QUICK_LOOK_BASE_PROMPT,
   QUICK_LOOK_MODEL,
-  RESIZE_PRESETS,
-  type ResizePreset,
-  registerResizedAsset,
   runWithConcurrency,
-  type StudioImageResult,
   saveFileAsNewVersion,
   studioImageGenerateRequestSchema,
   studioResultToFile,
   suffixFileName,
-} from './quickLook';
+} = await import('./quickLook');
 
 const ASSET = {
   bucket: 'media-library',
@@ -250,23 +266,11 @@ describe('saveFileAsNewVersion', () => {
     token: 'signed-token',
     versionNumber: 2,
   };
-  const REGISTERED = {
-    assetId: 'asset-1',
-    versionNumber: 2,
-    versions: [],
-  };
+  const REGISTERED = { assetId: 'asset-1', versionNumber: 2, versions: [] };
 
-  function makeVersionFetch(bodies: unknown[], urls: string[]) {
-    return (async (input: URL | RequestInfo, init?: RequestInit) => {
-      const url = String(input);
-      urls.push(url);
-      bodies.push(JSON.parse(String(init?.body)));
-      if (url.endsWith('/api/library/versions/sign')) {
-        return new Response(JSON.stringify(TICKET), { status: 200 });
-      }
-      return new Response(JSON.stringify(REGISTERED), { status: 200 });
-    }) as typeof fetch;
-  }
+  beforeEach(() => {
+    backendAnswer = (call) => (call.path === LIBRARY_API.versionsSign ? TICKET : REGISTERED);
+  });
 
   function makeSupabaseStub(calls: string[]) {
     const client = {
@@ -285,42 +289,49 @@ describe('saveFileAsNewVersion', () => {
   }
 
   it('signs, uploads, and registers per the contracts shapes', async () => {
-    const bodies: unknown[] = [];
-    const urls: string[] = [];
     const uploads: string[] = [];
     const file = new File(['pixels'], 'photo-brand.png', { type: 'image/png' });
 
     const versionNumber = await saveFileAsNewVersion(
       { brandId: 'brand-1', assetId: 'asset-1', file, note: 'Brand quick look' },
-      { fetchImpl: makeVersionFetch(bodies, urls), createClient: () => makeSupabaseStub(uploads) },
+      { createClient: () => makeSupabaseStub(uploads) },
     );
 
     expect(versionNumber).toBe(2);
-    expect(urls).toEqual(['/api/library/versions/sign', '/api/library/versions']);
-    expect(bodies[0]).toEqual({
-      brandId: 'brand-1',
-      assetId: 'asset-1',
-      fileName: 'photo-brand.png',
-      mimeType: 'image/png',
-    });
+    expect(backendCalls).toEqual([
+      {
+        path: LIBRARY_API.versionsSign,
+        method: 'POST',
+        body: {
+          brandId: 'brand-1',
+          assetId: 'asset-1',
+          fileName: 'photo-brand.png',
+          mimeType: 'image/png',
+        },
+        schema: versionSignUploadResponseSchema,
+      },
+      {
+        path: LIBRARY_API.versions,
+        method: 'POST',
+        body: {
+          brandId: 'brand-1',
+          assetId: 'asset-1',
+          bucket: 'media-library',
+          storagePath: 'brand-1/asset-1/v2/photo-brand.png',
+          fileName: 'photo-brand.png',
+          mimeType: 'image/png',
+          sizeBytes: file.size,
+          note: 'Brand quick look',
+        },
+        schema: registerVersionResponseSchema,
+      },
+    ]);
     expect(uploads).toEqual([
       'upload:media-library:brand-1/asset-1/v2/photo-brand.png:signed-token',
     ]);
-    expect(bodies[1]).toEqual({
-      brandId: 'brand-1',
-      assetId: 'asset-1',
-      bucket: 'media-library',
-      storagePath: 'brand-1/asset-1/v2/photo-brand.png',
-      fileName: 'photo-brand.png',
-      mimeType: 'image/png',
-      sizeBytes: file.size,
-      note: 'Brand quick look',
-    });
   });
 
   it('propagates a storage upload failure without registering', async () => {
-    const bodies: unknown[] = [];
-    const urls: string[] = [];
     const failingClient = {
       storage: {
         from: () => ({
@@ -333,87 +344,10 @@ describe('saveFileAsNewVersion', () => {
     await expect(
       saveFileAsNewVersion(
         { brandId: 'brand-1', assetId: 'asset-1', file },
-        { fetchImpl: makeVersionFetch(bodies, urls), createClient: () => failingClient },
+        { createClient: () => failingClient },
       ),
     ).rejects.toThrow('upload to storage failed: denied');
-    expect(urls).toEqual(['/api/library/versions/sign']);
-  });
-});
-
-describe('registerResizedAsset', () => {
-  const SOURCE = { id: '11111111-1111-4111-8111-111111111111', fileName: 'photo.png' };
-  const PRESET = RESIZE_PRESETS.find((preset) => preset.id === 'ig-story-reel') as ResizePreset;
-  const STORED: StudioImageResult = {
-    mimeType: 'image/jpeg',
-    bucket: 'brand-profile-assets',
-    path: 'brand-1/canvas/out.png',
-    signedUrl: 'https://signed.example/out.png',
-  };
-
-  // The route answers with BOTH ids and the response schema is strict, so a stub that
-  // returns only `assetId` is not the route — it is a shape the caller never sees.
-  function makeRegisterFetch(
-    bodies: unknown[],
-    urls: string[],
-    assetId: string | null = 'new-1',
-    assetVersionId: string | null = 'version-1',
-  ) {
-    return (async (input: URL | RequestInfo, init?: RequestInit) => {
-      urls.push(String(input));
-      bodies.push(JSON.parse(String(init?.body)));
-      return new Response(JSON.stringify({ assetId, assetVersionId }), { status: 200 });
-    }) as typeof fetch;
-  }
-
-  it('registers the stored output in place, naming the asset it was reframed from', async () => {
-    const bodies: unknown[] = [];
-    const urls: string[] = [];
-
-    const assetId = await registerResizedAsset(
-      { brandId: 'brand-1', asset: SOURCE, preset: PRESET, result: STORED },
-      { fetchImpl: makeRegisterFetch(bodies, urls) },
-    );
-
-    expect(assetId).toBe('new-1');
-    expect(urls).toEqual(['/api/library/register-canvas']);
-    expect(bodies[0]).toEqual({
-      brandProfileId: 'brand-1',
-      kind: 'image',
-      bucket: 'brand-profile-assets',
-      storagePath: 'brand-1/canvas/out.png',
-      // extension realigned to the generated bytes, suffix names the placement
-      fileName: 'photo-9x16.jpg',
-      mimeType: 'image/jpeg',
-      originRef: {
-        kind: 'resize',
-        sourceAssetId: SOURCE.id,
-        preset: 'ig-story-reel',
-        aspectRatio: '9:16',
-        model: QUICK_LOOK_MODEL,
-      },
-    });
-  });
-
-  it('refuses a result the backend never stored — there is nothing to register in place', async () => {
-    await expect(
-      registerResizedAsset({
-        brandId: 'brand-1',
-        asset: SOURCE,
-        preset: PRESET,
-        result: { mimeType: 'image/png', base64: btoa('pixels') },
-      }),
-    ).rejects.toThrow('was not stored');
-  });
-
-  it('surfaces the route error body', async () => {
-    const fetchImpl = (async () =>
-      new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })) as typeof fetch;
-    await expect(
-      registerResizedAsset(
-        { brandId: 'brand-1', asset: SOURCE, preset: PRESET, result: STORED },
-        { fetchImpl },
-      ),
-    ).rejects.toThrow('Register request failed (403): Forbidden');
+    expect(backendCalls.map((call) => call.path)).toEqual([LIBRARY_API.versionsSign]);
   });
 });
 

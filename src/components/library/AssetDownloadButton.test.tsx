@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
+  LIBRARY_API,
   type LibraryPlayback,
   type MediaAsset,
   PSD_STATIC_EXPORT_ROUTE,
@@ -81,12 +82,12 @@ function stubRoutes(signedUrl: string, playback: object = PLAYBACK) {
   const signBodies: unknown[] = [];
   const playbackUrls: string[] = [];
   globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
-    if (String(url).startsWith('/api/library/playback')) {
+    if (String(url).includes(LIBRARY_API.playback)) {
       playbackUrls.push(String(url));
       return Response.json(playback);
     }
     signBodies.push(JSON.parse(init?.body ?? 'null'));
-    return { ok: true, status: 200, json: async () => ({ signedUrl }) };
+    return { ok: true, status: 200, json: async () => ({ signedUrl, thumbnailUrl: null }) };
   }) as unknown as typeof fetch;
   return { signBodies, playbackUrls };
 }
@@ -230,7 +231,7 @@ describe('AssetDownloadButton — labelled menu', () => {
     const requests: unknown[] = [];
     globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
       // The menu's playback lookup (masters) answers empty.
-      if (String(url).startsWith('/api/library/playback')) return Response.json(PLAYBACK);
+      if (String(url).includes(LIBRARY_API.playback)) return Response.json(PLAYBACK);
       expect(String(url).endsWith(PSD_STATIC_EXPORT_ROUTE)).toBe(true);
       const body = JSON.parse(init?.body ?? '{}');
       requests.push(body);

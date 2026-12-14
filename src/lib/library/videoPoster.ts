@@ -11,7 +11,13 @@
 // instead of throwing, because a missing poster degrades a card, while a thrown
 // error would lose the user's upload.
 
-import { type FrameRate, frameAtMs } from './commentExport';
+import {
+  type FrameRate,
+  frameAtMs,
+  LIBRARY_API,
+  libraryPosterResponseSchema,
+} from '@continuum/contracts';
+import { postBackendForm } from '@/lib/api/form';
 
 const POSTER_MAX_WIDTH = 640;
 const POSTER_WEBP_QUALITY = 0.82;
@@ -312,7 +318,8 @@ export const POSTER_FILE_NAME = 'thumb';
 // Uploads the poster through the brand-guarded thumbnail route, which derives the
 // storage path server-side and persists media.assets.thumbnail_path. Returns the
 // persisted path, or null when the poster could not be stored — never throws, for
-// the same reason as above.
+// the same reason as above. The file is named after its type: the Backend's parser
+// may type a file part by its name.
 export async function persistVideoPoster(params: {
   brandId: string;
   assetId: string;
@@ -331,13 +338,8 @@ export async function persistVideoPoster(params: {
     if (poster.sourceHeight !== null) form.append('sourceHeight', String(poster.sourceHeight));
     if (poster.durationMs !== null) form.append('durationMs', String(poster.durationMs));
 
-    const response = await fetch('/api/library/thumbnail', { method: 'POST', body: form });
-    if (!response.ok) {
-      console.warn('[library/videoPoster] poster upload rejected', response.status);
-      return null;
-    }
-    const body = (await response.json()) as { thumbnailPath?: unknown };
-    return typeof body.thumbnailPath === 'string' ? body.thumbnailPath : null;
+    const stored = await postBackendForm(LIBRARY_API.thumbnail, form, libraryPosterResponseSchema);
+    return stored.thumbnailPath;
   } catch (error) {
     console.warn('[library/videoPoster] poster upload failed', error);
     return null;

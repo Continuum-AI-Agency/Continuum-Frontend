@@ -1,7 +1,7 @@
 'use client';
 
+import type { FrameRate, SourceTimecode } from '@continuum/contracts';
 import { useEffect, useState } from 'react';
-import type { FrameRate, SourceTimecode } from '@/lib/library/commentExport';
 import { measureFrameRate } from '@/lib/library/frameRate';
 import { readStartTimecode } from '@/lib/library/startTimecode';
 

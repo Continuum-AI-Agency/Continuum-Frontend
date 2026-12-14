@@ -1,7 +1,16 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-import type { RegisterCanvasAssetRequest } from '@continuum/contracts';
-import { registerCanvasOutput } from './registerCanvasAsset';
+import { LIBRARY_API, type RegisterCanvasAssetRequest } from '@continuum/contracts';
+
+const requestMock = mock(
+  async (_options: unknown): Promise<unknown> => ({
+    assetId: 'asset-1',
+    assetVersionId: 'version-1',
+  }),
+);
+mock.module('@/lib/api/http', () => ({ http: { request: requestMock } }));
+
+const { registerCanvasOutput } = await import('./registerCanvasAsset');
 
 const videoRequest: RegisterCanvasAssetRequest = {
   brandProfileId: '11111111-1111-4111-8111-111111111111',
@@ -23,12 +32,9 @@ const videoRequest: RegisterCanvasAssetRequest = {
 describe('registerCanvasOutput video posters', () => {
   test('backfills a poster after registration when the browser has the generated video URL', async () => {
     const videoBytes = new Blob(['video-bytes'], { type: 'video/mp4' });
-    const fetchImpl = mock(async (input: string | URL | Request) => {
-      if (String(input) === '/api/library/register-canvas') {
-        return Response.json({ assetId: 'asset-1', assetVersionId: 'version-1' });
-      }
-      return new Response(videoBytes, { status: 200 });
-    });
+    const fetchImpl = mock(
+      async (_input: string | URL | Request) => new Response(videoBytes, { status: 200 }),
+    );
     const attachPoster = mock(async () => 'brand/asset-1/thumb.webp');
 
     await expect(
@@ -39,7 +45,14 @@ describe('registerCanvasOutput video posters', () => {
       }),
     ).resolves.toEqual({ assetId: 'asset-1', assetVersionId: 'version-1' });
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: LIBRARY_API.registerCanvas,
+        method: 'POST',
+        body: videoRequest,
+      }),
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(attachPoster).toHaveBeenCalledTimes(1);
     expect(attachPoster.mock.calls[0]?.[0]).toMatchObject({
       brandId: videoRequest.brandProfileId,
@@ -49,11 +62,7 @@ describe('registerCanvasOutput video posters', () => {
   });
 
   test('keeps the registered asset when poster download fails', async () => {
-    const fetchImpl = mock(async (input: string | URL | Request) =>
-      String(input) === '/api/library/register-canvas'
-        ? Response.json({ assetId: 'asset-1', assetVersionId: 'version-1' })
-        : new Response('expired signed URL', { status: 403 }),
-    );
+    const fetchImpl = mock(async () => new Response('expired signed URL', { status: 403 }));
     const attachPoster = mock(async () => 'must-not-run');
 
     await expect(
@@ -64,5 +73,10 @@ describe('registerCanvasOutput video posters', () => {
       }),
     ).resolves.toEqual({ assetId: 'asset-1', assetVersionId: 'version-1' });
     expect(attachPoster).not.toHaveBeenCalled();
+  });
+
+  test('answers null, never throws, when registration is refused', async () => {
+    requestMock.mockImplementationOnce(() => Promise.reject(new Error('Forbidden')));
+    await expect(registerCanvasOutput(videoRequest)).resolves.toBeNull();
   });
 });

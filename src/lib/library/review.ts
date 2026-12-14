@@ -2,8 +2,10 @@
 // against the contracts schemas at the boundary.
 
 import {
+  LIBRARY_API,
   type ListReviewEventsResponse,
   type ListReviewStateLabelsResponse,
+  libraryApiPath,
   listReviewEventsResponseSchema,
   listReviewStateLabelsResponseSchema,
   REVIEW_EDGE_FUNCTION,
@@ -21,18 +23,10 @@ import {
   setReviewStateLabelsResultSchema,
 } from '@continuum/contracts';
 import type { z } from 'zod';
+import { downloadBackendFile } from '@/lib/api/download';
+import { http } from '@/lib/api/http';
 import { transitionAssetReviewOperation } from '@/lib/library/creativeOperations';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-
-async function readErrorMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === 'string' && body.error.length > 0) return body.error;
-  } catch {
-    // Non-JSON error body — fall through to the generic message.
-  }
-  return `${fallback} (${response.status})`;
-}
 
 export async function transitionReviewStatus(
   request: ReviewTransitionRequest,
@@ -45,29 +39,23 @@ export async function transitionReviewStatus(
 }
 
 // The audit trail, newest first, and each version's own decided state.
-export async function listReviewEvents(params: {
+export function listReviewEvents(params: {
   brandId: string;
   assetId: string;
 }): Promise<ListReviewEventsResponse> {
-  const query = new URLSearchParams({ brandId: params.brandId, assetId: params.assetId });
-  const response = await fetch(`/api/library/review?${query.toString()}`);
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Loading review history failed'));
-  }
-  const parsed = listReviewEventsResponseSchema.safeParse(await response.json());
-  if (!parsed.success) throw new Error('Review history response was malformed');
-  return parsed.data;
+  return http.request({
+    path: libraryApiPath(LIBRARY_API.review, params),
+    schema: listReviewEventsResponseSchema,
+  });
 }
 
 export type BrandReviewStates = ListReviewStateLabelsResponse;
 
-export async function fetchReviewStateLabels(brandId: string): Promise<BrandReviewStates> {
-  const response = await fetch(
-    `/api/library/review/labels?${new URLSearchParams({ brandId, includeOrigins: '1' })}`,
-  );
-  if (!response.ok)
-    throw new Error(await readErrorMessage(response, 'Loading status labels failed'));
-  return listReviewStateLabelsResponseSchema.parse(await response.json());
+export function fetchReviewStateLabels(brandId: string): Promise<BrandReviewStates> {
+  return http.request({
+    path: libraryApiPath(LIBRARY_API.reviewLabels, { brandId, includeOrigins: '1' }),
+    schema: listReviewStateLabelsResponseSchema,
+  });
 }
 
 // Review writes run through the library-review edge function with the user's
@@ -131,13 +119,14 @@ export function requestCollectionReview(
   );
 }
 
-export function approvalReportHref(params: {
+// The approval audit as a CSV download: brand-wide, or narrowed to one collection or asset.
+export function downloadApprovalReport(params: {
   brandId: string;
   collectionId?: string;
   assetId?: string;
-}): string {
-  const query = new URLSearchParams({ brandId: params.brandId });
-  if (params.collectionId) query.set('collectionId', params.collectionId);
-  if (params.assetId) query.set('assetId', params.assetId);
-  return `/api/library/review/report?${query.toString()}`;
+}): Promise<void> {
+  const query: Record<string, string> = { brandId: params.brandId };
+  if (params.collectionId) query.collectionId = params.collectionId;
+  if (params.assetId) query.assetId = params.assetId;
+  return downloadBackendFile(libraryApiPath(LIBRARY_API.reviewReport, query));
 }

@@ -2,7 +2,7 @@
 
 // Asks the Backend what a viewer needs for the file on stage. The credential is the
 // original's signed URL, which both surfaces already hold (the detail view can re-mint one
-// through /api/library/sign when a long-open card's has gone stale; a share page cannot,
+// through the Library sign route when a long-open card's has gone stale; a share page cannot,
 // and on a protected link it has none — the viewer then shows the host's fallback).
 
 import {
@@ -14,6 +14,7 @@ import {
 } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { http } from '@/lib/api/http';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 
 export type ViewerManifestState =
   | { status: 'loading' }
@@ -23,18 +24,12 @@ export type ViewerManifestState =
 type AssetRef = { brandId: string; assetId: string };
 
 async function mintSourceUrl(asset: AssetRef, versionId: string | undefined): Promise<string> {
-  const response = await fetch('/api/library/sign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      brandId: asset.brandId,
-      assetId: asset.assetId,
-      ...(versionId ? { versionId } : {}),
-    }),
+  const { signedUrl } = await signLibraryAssetUrl({
+    brandId: asset.brandId,
+    assetId: asset.assetId,
+    ...(versionId ? { versionId } : {}),
   });
-  const body = (await response.json().catch(() => ({}))) as { signedUrl?: string };
-  if (!response.ok || !body.signedUrl) throw new Error(`sign failed (${response.status})`);
-  return body.signedUrl;
+  return signedUrl;
 }
 
 function fetchManifest(sourceUrl: string): Promise<LibraryViewerManifest> {

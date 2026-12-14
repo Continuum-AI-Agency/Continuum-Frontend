@@ -22,9 +22,9 @@ import {
   type CustomField,
   type CustomFieldFilter,
   type CustomFieldValue,
-  collectionViewConfigSchema,
   type MediaAsset,
   mediaReviewStatusSchema,
+  serializeFieldFilters,
 } from '@continuum/contracts';
 import {
   DndContext,
@@ -46,12 +46,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast-imperative';
+import { listLibraryAssets } from '@/lib/library/browse';
+import { fetchLibraryCollections } from '@/lib/library/collections';
 import { updateLibraryCollectionOperation } from '@/lib/library/creativeOperations';
-import {
-  listFieldValuesByAsset,
-  serializeFieldFilters,
-  setAssetFieldValue,
-} from '@/lib/library/customFields';
+import { listFieldValuesByAsset, setAssetFieldValue } from '@/lib/library/customFields';
 import { setAssetReviewState, transitionReviewStatus } from '@/lib/library/review';
 import { normalizeReviewStatus, REVIEW_STATUS_ORDER } from '@/lib/library/reviewStatus';
 import { useLibraryAccess } from '@/lib/library/useBrandRole';
@@ -106,7 +104,7 @@ function boardQuery(
   filters: LibraryBoardFilters,
   fieldFilters: readonly CustomFieldFilter[],
   offset: number,
-): string {
+): URLSearchParams {
   const query = new URLSearchParams({
     brandId,
     offset: String(offset),
@@ -117,7 +115,7 @@ function boardQuery(
   if (filters.tags.length > 0) query.set('tags', filters.tags.join(','));
   if (filters.collectionId) query.set('collectionId', filters.collectionId);
   if (fieldFilters.length > 0) query.set('fieldFilters', serializeFieldFilters(fieldFilters));
-  return query.toString();
+  return query;
 }
 
 // The listing route caps limit at 96, so the board pages until it has a workable
@@ -131,16 +129,9 @@ async function fetchBoardAssets(
   const collected: MediaAsset[] = [];
   let offset: number | null = 0;
   while (offset !== null && collected.length < MAX_BOARD_ASSETS) {
-    const response = await fetch(
-      `/api/library/assets?${boardQuery(brandId, filters, fieldFilters, offset)}`,
-    );
-    if (!response.ok) throw new Error(`Loading assets failed (${response.status})`);
-    const payload = (await response.json()) as {
-      items?: MediaAsset[];
-      nextOffset?: number | null;
-    };
-    collected.push(...(payload.items ?? []));
-    offset = payload.nextOffset ?? null;
+    const page = await listLibraryAssets(boardQuery(brandId, filters, fieldFilters, offset));
+    collected.push(...page.items);
+    offset = page.nextOffset;
   }
   return collected;
 }
@@ -155,14 +146,9 @@ async function fetchCollectionViewConfig(
   brandId: string,
   collectionId: string,
 ): Promise<CollectionViewConfig | null> {
-  const response = await fetch(`/api/library/collections?brandId=${encodeURIComponent(brandId)}`);
-  if (!response.ok) return null;
-  const payload = (await response.json()) as {
-    collections?: { id: string; viewConfig?: unknown }[];
-  };
-  const collection = payload.collections?.find((candidate) => candidate.id === collectionId);
-  const parsed = collectionViewConfigSchema.safeParse(collection?.viewConfig ?? {});
-  return parsed.success ? parsed.data : null;
+  const collections = await fetchLibraryCollections(brandId).catch(() => null);
+  if (!collections) return null;
+  return collections.find((candidate) => candidate.id === collectionId)?.viewConfig ?? {};
 }
 
 function BoardSkeleton() {

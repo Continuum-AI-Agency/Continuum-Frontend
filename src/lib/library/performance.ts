@@ -17,13 +17,15 @@ import {
   type AssetPerformance,
   type AssetUsage,
   type AssetVersionRollup,
-  assetPerformanceSchema,
-  assetUsageSchema,
   type DeploymentLinkMethod,
   type DeploymentTrustFlag,
+  LIBRARY_API,
+  type LibraryAssetPerformanceResponse,
+  libraryApiPath,
+  libraryAssetPerformanceResponseSchema,
   type PaidMetricWindow,
 } from '@continuum/contracts';
-import { z } from 'zod';
+import { http } from '@/lib/api/http';
 
 /** What an unmeasured metric looks like. Never "0", never "0.0×". */
 export const NOT_MEASURED = '—';
@@ -60,11 +62,7 @@ export const LINK_METHOD_LABEL: Record<DeploymentLinkMethod, string> = {
   visual_embedding: 'matched by similarity',
 };
 
-export const assetPerformanceResponseSchema = z.object({
-  performance: assetPerformanceSchema,
-  usage: assetUsageSchema,
-});
-export type AssetPerformanceResponse = z.infer<typeof assetPerformanceResponseSchema>;
+export type AssetPerformanceResponse = LibraryAssetPerformanceResponse;
 export type { AssetPerformance, AssetUsage };
 
 type Metric = number | null | undefined;
@@ -113,19 +111,13 @@ export function leadingRollup(rollups: readonly AssetVersionRollup[]): AssetVers
   return best.roas === runnerUp.roas ? null : best;
 }
 
-export async function fetchAssetPerformance(input: {
+export function fetchAssetPerformance(input: {
   brandId: string;
   assetId: string;
   window: PaidMetricWindow;
 }): Promise<AssetPerformanceResponse> {
-  const params = new URLSearchParams({
-    brandId: input.brandId,
-    assetId: input.assetId,
-    window: input.window,
+  return http.request({
+    path: libraryApiPath(LIBRARY_API.performance, input),
+    schema: libraryAssetPerformanceResponseSchema,
   });
-  const response = await fetch(`/api/library/performance?${params.toString()}`);
-  if (!response.ok) {
-    throw new Error(`Performance request failed (${response.status})`);
-  }
-  return assetPerformanceResponseSchema.parse(await response.json());
 }

@@ -8,7 +8,6 @@ import {
   DEFAULT_LIBRARY_SORT,
   formatLibraryThenBy,
   HDR_DYNAMIC_RANGES,
-  HIDDEN_LIBRARY_TAGS,
   LIBRARY_FORMAT_GROUP_LABELS,
   type LibraryBrowseQuery,
   type LibraryDateRange,
@@ -19,10 +18,8 @@ import {
   type LibrarySortKey,
   type LibraryTechnicalFilters,
   type MediaKind,
-  type MediaReviewStatus,
   type MediaSearchFilters,
   type MediaSource,
-  parseLibraryThenBy,
   VIDEO_CODEC_FAMILIES,
 } from '@continuum/contracts';
 
@@ -422,27 +419,6 @@ export function withoutStructuredFilter<T extends StructuredLibraryFilters>(
   return next;
 }
 
-export type LibrarySortOrder = {
-  column: 'created_at' | 'updated_at' | 'file_name' | 'size_bytes' | 'duration_ms';
-  ascending: boolean;
-};
-
-const SORT_ORDER_COLUMNS: Partial<Record<string, LibrarySortOrder['column']>> = {
-  created: 'created_at',
-  updated: 'updated_at',
-  name: 'file_name',
-  size: 'size_bytes',
-  duration: 'duration_ms',
-};
-
-/** A plain PostgREST order for the sorts a single column answers; the rest need the RPC. */
-export function getLibrarySortOrder(sort: LibrarySort): LibrarySortOrder {
-  const cut = sort.lastIndexOf('_');
-  const column = SORT_ORDER_COLUMNS[sort.slice(0, cut)];
-  if (!column) throw new Error(`${sort} is available only through the cursor browse read model`);
-  return { column, ascending: sort.slice(cut + 1) === 'asc' };
-}
-
 export type LibraryQueryInput = {
   brandId: string;
   collectionId?: string | null;
@@ -472,31 +448,6 @@ function setList(params: URLSearchParams, key: string, values: readonly string[]
 
 function setJson(params: URLSearchParams, key: string, value: object | undefined): void {
   if (value && Object.keys(value).length > 0) params.set(key, JSON.stringify(value));
-}
-
-function jsonParam(value: string | null): unknown {
-  if (!value) return undefined;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    // Handed on as-is so the schema refuses it by name instead of it silently widening a view.
-    return value;
-  }
-}
-
-/**
- * The structured browse fields as they come back off a URL, ready for
- * libraryBrowseQuerySchema — shared by the page, the browse route and the facets route so
- * the three can never read one filter three ways.
- */
-export function libraryBrowseExtrasFromParams(get: (key: string) => string | null) {
-  return {
-    families: parseTagsParam(get('families')),
-    ranges: jsonParam(get('ranges')),
-    technical: jsonParam(get('technical')),
-    fieldRanges: jsonParam(get('fieldRanges')) ?? [],
-    thenBy: parseLibraryThenBy(get('thenBy')),
-  };
 }
 
 /** Canonical URL/API representation shared by grid, board, and saved views. */
@@ -548,8 +499,8 @@ export function buildLibraryBrowseParams(
   return params;
 }
 
-// Build the query string for GET /api/library/assets. "all"/empty filters are
-// omitted so the endpoint treats them as unset (no .eq applied server-side).
+// The query string for the Library's assets route. "all"/empty filters are omitted
+// so the route treats them as unset (no .eq applied server-side).
 export function buildLibraryQuery(input: LibraryQueryInput): URLSearchParams {
   const params = new URLSearchParams({ brandId: input.brandId });
   if (input.collectionId) params.set('collectionId', input.collectionId);
@@ -562,20 +513,6 @@ export function buildLibraryQuery(input: LibraryQueryInput): URLSearchParams {
   return params;
 }
 
-// Inverse of the `tags` URL/query param (comma-separated). Trims, drops
-// empties, and dedupes so a hand-edited URL still yields a clean filter.
-export function parseTagsParam(value: string | null | undefined): string[] {
-  if (!value) return [];
-  return [
-    ...new Set(
-      value
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
 // Narrow a chip value to the contract source/kind (drops "all"). Used when
 // threading filters into the search request body.
 export function toContractSource(value?: SourceFilterValue | null): MediaSource | undefined {
@@ -586,118 +523,4 @@ export function toContractKind(value?: KindFilterValue | null): MediaKind | unde
   return value && value !== 'all' ? value : undefined;
 }
 
-// PostgREST `.or()` clause for a kind filter that also surfaces carousel cover
-// rows whose origin_ref.slides contain a slide of that kind — so a
-// video-inside-image-cover carousel shows up under "Videos". The JSON value is
-// double-quoted with escaped inner quotes per PostgREST logic-tree syntax
-// (verified against the local stack).
-export function kindMatchOrFilter(kind: MediaKind): string {
-  const slideMatch = JSON.stringify([{ kind }]).replaceAll('"', '\\"');
-  return `kind.eq.${kind},origin_ref->slides.cs."${slideMatch}"`;
-}
-
-// Named RPC filter args shared by the search route's text + similar paths.
-// Filters participate in ranking inside the RPC (never post-hoc on the top-K
-// id set). Carousel slide rows never rank: the cover row represents the group,
-// mirroring the grid's exclusion.
-export type MediaSearchRpcFilters = {
-  filter_source: MediaSource | null;
-  filter_kind: MediaKind | null;
-  filter_tags: string[] | null;
-  filter_exclude_tags: string[];
-  filter_collection_id: string | null;
-  filter_review_status: MediaReviewStatus | null;
-  // Custom-field filters, pre-resolved to asset ids by the caller (a field value
-  // lives in another table, so it cannot be a predicate on media.assets). Pushed
-  // INTO the ranking RPCs like every other filter — never applied to a truncated
-  // top-K, which is the bug the v2 post-mortem is about. `is_empty` arrives as
-  // the exclude list, because "has no row" is not a selectable jsonb predicate.
-  filter_asset_ids: string[] | null;
-  filter_exclude_asset_ids: string[] | null;
-};
-
-/**
- * The search's review filter. The filter-bar statuses, a status typed into the query and the
- * chosen custom states are ONE choice, OR'd — the grid's semantics (reviewFilterOptions): a
- * base status matches its custom states too, a state only itself. A single status stays a
- * ranking-RPC argument; anything wider is a PostgREST `or` the route resolves to asset ids
- * (a new RPC argument would be an overload). Statuses are enum-checked and states are uuids,
- * so nothing user-typed reaches the filter string.
- */
-export function searchReviewFilter(filters: MediaSearchFilters | undefined): {
-  rpcStatus: MediaReviewStatus | null;
-  orFilter: string | null;
-} {
-  const statuses = [
-    ...new Set([
-      ...(filters?.reviewStatuses ?? []),
-      ...(filters?.reviewStatus ? [filters.reviewStatus] : []),
-    ]),
-  ];
-  const states = filters?.reviewStateIds ?? [];
-  if (states.length === 0 && statuses.length <= 1) {
-    return { rpcStatus: statuses[0] ?? null, orFilter: null };
-  }
-  const parts = [
-    ...(statuses.length > 0 ? [`review_status.in.(${statuses.join(',')})`] : []),
-    ...(states.length > 0 ? [`review_state_id.in.(${states.join(',')})`] : []),
-  ];
-  return { rpcStatus: null, orFilter: parts.join(',') };
-}
-
-export function toSearchRpcFilters(filters: MediaSearchFilters | undefined): MediaSearchRpcFilters {
-  return {
-    filter_source: filters?.source ?? null,
-    filter_kind: filters?.kind ?? null,
-    filter_tags: filters?.tags && filters.tags.length > 0 ? filters.tags : null,
-    filter_exclude_tags: [...HIDDEN_LIBRARY_TAGS],
-    filter_collection_id: filters?.collectionId ?? null,
-    filter_review_status: searchReviewFilter(filters).rpcStatus,
-    // The route resolves fieldFilters against the DB and folds the result in;
-    // absent them, both stay null and the RPCs behave exactly as before.
-    filter_asset_ids: null,
-    filter_exclude_asset_ids: null,
-  };
-}
-
 export type LibraryTagOption = { tag: string; count: number };
-
-// Distinct tag vocabulary with usage counts for the tag filter chips. Excludes the
-// system tags that are hidden from default browse, sorts by count (ties alphabetical),
-// caps the row so it stays a compact chip strip.
-export function aggregateTagCounts(
-  rows: readonly { tags: string[] | null }[],
-  cap = 40,
-): LibraryTagOption[] {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    for (const tag of row.tags ?? []) {
-      const trimmed = tag.trim();
-      if (!trimmed || HIDDEN_LIBRARY_TAGS.includes(trimmed)) continue;
-      counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-    .slice(0, cap);
-}
-
-// Manual-collection pagination: order hydrated (already filtered) asset rows by
-// their collection_items.position rank, then slice. Offsets index the filtered,
-// position-ordered list — identical math for the RSC seed (offset 0) and the
-// API's page N, so the loadMore seam never skips or repeats rows.
-export function paginateByMembership<T extends { id: string }>(
-  rows: readonly T[],
-  orderedIds: readonly string[],
-  offset: number,
-  limit: number,
-): { page: T[]; nextOffset: number | null } {
-  const rank = new Map(orderedIds.map((id, index) => [id, index] as const));
-  const ordered = rows
-    .filter((row) => rank.has(row.id))
-    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
-  const page = ordered.slice(offset, offset + limit);
-  const nextOffset = offset + limit < ordered.length ? offset + limit : null;
-  return { page, nextOffset };
-}

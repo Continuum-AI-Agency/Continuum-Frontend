@@ -19,11 +19,18 @@ mock.module('@/lib/brands/active-brand-context', () => ({
   }),
 }));
 mock.module('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({}) }));
-mock.module('@/lib/media/browse.server.ts', () => ({ fetchLibraryBrowsePage: () => browsePage() }));
-mock.module('@/lib/media/fetchers.server.ts', () => ({
-  fetchMediaAssets: async () => [],
-  fetchMediaCollections: async () => [],
+const requested: string[] = [];
+mock.module('@/lib/api/http.server', () => ({
+  httpServer: {
+    request: ({ path }: { path: string }) => {
+      requested.push(path);
+      return path.startsWith('/api/media/library/browse?')
+        ? browsePage()
+        : Promise.resolve({ items: [], nextOffset: null });
+    },
+  },
 }));
+mock.module('@/lib/media/fetchers.server.ts', () => ({ fetchMediaCollections: async () => [] }));
 mock.module('@/lib/media/saved-views.server.ts', () => ({
   fetchLibrarySavedViews: () => savedViews(),
 }));
@@ -42,8 +49,12 @@ mock.module('@/lib/observability/logger', () => ({
 const LibraryPage = (await import('./page')).default;
 
 /** The async LibraryContent element under the page's Suspense boundary, rendered one level. */
-async function renderContent(): Promise<ReactElement<Record<string, unknown>>> {
-  const page = (await LibraryPage({ searchParams: Promise.resolve({}) })) as ReactElement<{
+async function renderContent(
+  searchParams: Record<string, string> = {},
+): Promise<ReactElement<Record<string, unknown>>> {
+  const page = (await LibraryPage({
+    searchParams: Promise.resolve(searchParams),
+  })) as ReactElement<{
     children: ReactElement<{ children: ReactElement }>;
   }>;
   const content = page.props.children.props.children as ReactElement<object> & {
@@ -55,6 +66,7 @@ async function renderContent(): Promise<ReactElement<Record<string, unknown>>> {
 describe('/library', () => {
   beforeEach(() => {
     logged.length = 0;
+    requested.length = 0;
     savedViews = async () => [];
     browsePage = async () => ({ items: [], nextCursor: null });
   });
@@ -78,6 +90,19 @@ describe('/library', () => {
         },
       },
     ]);
+  });
+
+  it('reads the first page through the browse route, with the URL filters and custom states', async () => {
+    const LEGAL = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d';
+    const viewer = await renderContent({ tags: 'summer', reviewStates: LEGAL });
+
+    expect(viewer.props.initialNextCursor).toBeNull();
+    const browse = new URL(requested[0] ?? '', 'http://localhost');
+    expect(browse.pathname).toBe('/api/media/library/browse');
+    expect(browse.searchParams.get('brandId')).toBe(BRAND_ID);
+    expect(browse.searchParams.get('tags')).toBe('summer');
+    expect(browse.searchParams.get('reviewStateIds')).toBe(LEGAL);
+    expect(browse.searchParams.get('cursor')).toBeNull();
   });
 
   it('logs a failed browse read with its context, then lets the error boundary take it', async () => {

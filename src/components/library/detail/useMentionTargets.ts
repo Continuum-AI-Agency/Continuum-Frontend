@@ -1,12 +1,13 @@
 'use client';
 
 // Brand members addressable by @mention in Library comments. Backed by the
-// same GET /api/library/ping member list the review-request picker uses; the
+// same review-ping member list the request-review picker uses; the
 // module-level promise cache dedupes the fetch across the several composers a
 // detail modal renders (sidebar, annotation popovers, reply boxes).
 
 import { useEffect, useState } from 'react';
 import { displayNameFromEmail } from '@/lib/library/comments';
+import { fetchReviewPingTargets } from '@/lib/notifications/reviewPing';
 
 export type MentionTarget = {
   userId: string;
@@ -21,13 +22,9 @@ type CacheEntry = { at: number; targets: MentionTarget[] };
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<MentionTarget[]>>();
 
+// No mention picker is better than a failed composer: an unreadable list is an empty one.
 async function fetchMentionTargets(brandId: string): Promise<MentionTarget[]> {
-  const response = await fetch(`/api/library/ping?brandId=${encodeURIComponent(brandId)}`);
-  if (!response.ok) return [];
-  const body = (await response.json().catch(() => null)) as {
-    members?: Array<{ id: string; email: string | null }>;
-  } | null;
-  const members = body?.members ?? [];
+  const members = await fetchReviewPingTargets(brandId).catch(() => []);
   return members.map((member) => ({
     userId: member.id,
     email: member.email,

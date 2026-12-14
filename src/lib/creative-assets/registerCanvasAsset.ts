@@ -1,12 +1,15 @@
 import {
+  LIBRARY_API,
   type RegisterCanvasAssetRequest,
   type RegisterCanvasAssetResponse,
   registerCanvasAssetResponseSchema,
 } from '@continuum/contracts';
+import { http } from '@/lib/api/http';
 import { attachVideoPoster } from '@/lib/library/videoPoster';
 
 type RegisterCanvasOutputOptions = {
   videoSource?: string | Blob;
+  /** Downloads a video source given by URL, for its poster. */
   fetchImpl?: typeof fetch;
   attachPoster?: typeof attachVideoPoster;
 };
@@ -21,13 +24,12 @@ export async function registerCanvasOutput(
   const fetchImpl = options.fetchImpl ?? fetch;
   let registered: RegisterCanvasAssetResponse;
   try {
-    const resp = await fetchImpl('/api/library/register-canvas', {
+    registered = await http.request({
+      path: LIBRARY_API.registerCanvas,
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: input,
+      schema: registerCanvasAssetResponseSchema,
     });
-    if (!resp.ok) return null;
-    registered = registerCanvasAssetResponseSchema.parse(await resp.json());
   } catch (err) {
     console.warn('[registerCanvasOutput] failed', err);
     return null;

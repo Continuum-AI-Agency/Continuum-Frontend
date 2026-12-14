@@ -12,7 +12,7 @@
 //
 // Frame stepping uses the file's MEASURED frame rate and lands on each frame's
 // first millisecond, so the timecode a comment stores maps back to the frame the
-// reviewer saw (see lib/library/commentExport frameAtMs/msForFrame).
+// reviewer saw (see @continuum/contracts comment-export frameAtMs/msForFrame).
 //
 // Given the asset and version, it also reads the version's playback renditions: a
 // quality menu over the proxy ladder (Auto picks by stage size and HDR support), a
@@ -22,7 +22,11 @@
 import {
   type CommentAttachment,
   type DrawingShape,
+  type FrameRate,
+  frameAtMs,
+  framesPerSecond,
   type LibraryPlaybackRung,
+  msForFrame,
   SCRUB_SPRITE_GRID,
   scrubSpriteTile,
   type TimeAnnotation,
@@ -43,12 +47,6 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast-imperative';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
-import {
-  type FrameRate,
-  frameAtMs,
-  framesPerSecond,
-  msForFrame,
-} from '@/lib/library/commentExport';
 import { useLibraryPlayback } from '@/lib/library/libraryPlayback';
 import {
   activeStageVideo,

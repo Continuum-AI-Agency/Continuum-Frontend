@@ -1,3 +1,4 @@
+import { mergeSeedIntoGraph } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
 import { inlineRemoteImage } from '@/lib/ai-studio/inlineRemoteImage';
@@ -5,7 +6,6 @@ import type { PlannerAiStudioHandoff } from '@/lib/organic/ai-studio-bridge';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { inlineReferenceImageNodes } from '../utils/inlineReferenceImageNodes';
-import { mergeSeedIntoGraph } from '../utils/mergeSeedIntoGraph';
 import { buildStarterFlow, offsetSeedBelow } from '../utils/seedStarterFlow';
 
 // A Planner handoff APPENDS its starter flow to the room the user lands in.

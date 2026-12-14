@@ -4,8 +4,15 @@
 // proxy), fetched once per version and shared: a grid of cards hovers the same asset
 // many times, and the detail stage and its download menu read the same answer.
 
-import { type LibraryPlayback, libraryPlaybackSchema } from '@continuum/contracts';
+import {
+  LIBRARY_API,
+  type LibraryPlayback,
+  libraryApiPath,
+  libraryPlaybackSchema,
+} from '@continuum/contracts';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@/lib/api/errors';
+import { http } from '@/lib/api/http';
 
 type PlaybackKey = { brandId: string; assetId: string; versionId?: string | null };
 type VersionKey = Pick<PlaybackKey, 'assetId' | 'versionId'>;
@@ -36,15 +43,22 @@ export function fetchLibraryPlayback(key: PlaybackKey): Promise<LibraryPlayback 
   const cached = freshEntry(id);
   if (cached) return cached.promise;
 
-  const query = new URLSearchParams({ brandId: key.brandId, assetId: key.assetId });
-  if (key.versionId) query.set('versionId', key.versionId);
+  const query = {
+    brandId: key.brandId,
+    assetId: key.assetId,
+    ...(key.versionId ? { versionId: key.versionId } : {}),
+  };
   const entry: Entry = {
     at: Date.now(),
-    promise: fetch(`/api/library/playback?${query.toString()}`).then(async (response) => {
-      if (response.status === 404) return null;
-      if (!response.ok) throw new Error(`Playback lookup failed (${response.status})`);
-      return libraryPlaybackSchema.parse(await response.json());
-    }),
+    promise: http
+      .request<LibraryPlayback>({
+        path: libraryApiPath(LIBRARY_API.playback, query),
+        schema: libraryPlaybackSchema,
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }),
   };
   cache.set(id, entry);
   entry.promise.then(

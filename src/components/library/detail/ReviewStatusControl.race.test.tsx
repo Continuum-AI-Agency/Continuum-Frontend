@@ -1,12 +1,19 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import type { ListReviewEventsResponse, MediaAsset } from '@continuum/contracts';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API, type ListReviewEventsResponse, type MediaAsset } from '@continuum/contracts';
 import {
   act,
   cleanup,
   render,
   waitFor,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
-import { ReviewStatusControl } from './ReviewStatusControl';
+
+type BackendRead = (path: string) => Promise<unknown>;
+let readBackend: BackendRead = async () => ({});
+mock.module('@/lib/api/http', () => ({
+  http: { request: ({ path }: { path: string }) => readBackend(path) },
+}));
+
+const { ReviewStatusControl } = await import('./ReviewStatusControl');
 
 // Reads that land out of order: the read started when v1 came on stage is still in
 // flight when the asset refreshes (as it does after every change) and a second read
@@ -25,29 +32,24 @@ const history = (v1Status: 'approved' | null): ListReviewEventsResponse => ({
   ],
 });
 
-const realFetch = globalThis.fetch;
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = realFetch;
-});
+afterEach(cleanup);
 
 describe('ReviewStatusControl on an older version, reads out of order', () => {
   it('keeps the newer answer when an older read lands last', async () => {
-    let releaseFirst: (response: Response) => void = () => {};
+    let releaseFirst: (answer: ListReviewEventsResponse) => void = () => {};
     let reads = 0;
-    globalThis.fetch = ((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/library/review/labels')) {
-        return Promise.resolve(Response.json({ labels: [], customStates: [] }));
+    readBackend = (path) => {
+      if (path.startsWith(LIBRARY_API.reviewLabels)) {
+        return Promise.resolve({ labels: [], customStates: [] });
       }
       reads += 1;
       if (reads === 1) {
-        return new Promise<Response>((resolve) => {
+        return new Promise<ListReviewEventsResponse>((resolve) => {
           releaseFirst = resolve;
         });
       }
-      return Promise.resolve(Response.json(history('approved')));
-    }) as typeof fetch;
+      return Promise.resolve(history('approved'));
+    };
 
     const asset = { id: ASSET, brandId: BRAND, reviewStatus: 'draft' } as unknown as MediaAsset;
     const { container, rerender } = render(
@@ -64,7 +66,7 @@ describe('ReviewStatusControl on an older version, reads out of order', () => {
     );
     await waitFor(() => expect(pill().getAttribute('data-review-status')).toBe('approved'));
 
-    await act(async () => releaseFirst(Response.json(history(null))));
+    await act(async () => releaseFirst(history(null)));
     expect(pill().getAttribute('data-review-status')).toBe('approved');
     expect(pill().textContent).toContain('v1 · Approved');
   });

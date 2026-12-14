@@ -7,7 +7,6 @@ import {
   type LibraryMessageKey,
   libraryBrowseTitle,
   mediaTypeToKind,
-  parseTagsParam,
 } from './filters';
 
 const brandId = '11111111-1111-4111-8111-111111111111';
@@ -76,14 +75,6 @@ describe('Library browse URL', () => {
     expect(kindToMediaType('file')).toBe('project_file');
     expect(mediaTypeToKind('project_file')).toBe('file');
     expect(mediaTypeToKind('carousel')).toBeNull();
-  });
-
-  test('normalizes hand-edited comma lists', () => {
-    expect(parseTagsParam(' launch,Launch, ,winning,launch ')).toEqual([
-      'launch',
-      'Launch',
-      'winning',
-    ]);
   });
 });
 

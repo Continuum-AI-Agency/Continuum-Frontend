@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import {
+import { LIBRARY_API, libraryPosterResponseSchema } from '@continuum/contracts';
+import type { VideoPoster } from './videoPoster';
+
+const postFormMock = mock(
+  async (_path: string, _form: FormData, _schema: unknown): Promise<unknown> => ({
+    assetId: 'asset',
+    bucket: 'media-library',
+    thumbnailPath: 'brand/asset/thumb.webp',
+  }),
+);
+mock.module('@/lib/api/form', () => ({ postBackendForm: postFormMock }));
+
+const {
   attachVideoPoster,
   evidenceFrameTimestamps,
   isVideoMimeType,
@@ -8,8 +20,7 @@ import {
   resolvePosterTimestamp,
   resolveVideoFrameTimestamp,
   seekVideoPreviewFrame,
-  type VideoPoster,
-} from './videoPoster';
+} = await import('./videoPoster');
 
 const originalFetch = globalThis.fetch;
 
@@ -122,14 +133,6 @@ describe('isVideoMimeType', () => {
 
 describe('persistVideoPoster', () => {
   it('POSTs the poster as multipart and returns the persisted path', async () => {
-    let seen: { url: string; body: FormData } | null = null;
-    globalThis.fetch = mock(async (url: string, init: RequestInit) => {
-      seen = { url, body: init.body as FormData };
-      return new Response(JSON.stringify({ thumbnailPath: 'brand/asset/thumb.webp' }), {
-        status: 200,
-      });
-    }) as unknown as typeof fetch;
-
     const result = await persistVideoPoster({
       brandId: 'brand',
       assetId: 'asset',
@@ -137,23 +140,16 @@ describe('persistVideoPoster', () => {
     });
 
     expect(result).toBe('brand/asset/thumb.webp');
-    expect(seen?.url).toBe('/api/library/thumbnail');
-    expect(seen?.body.get('brandId')).toBe('brand');
-    expect(seen?.body.get('assetId')).toBe('asset');
-    expect(seen?.body.get('poster')).toBeInstanceOf(Blob);
+    const [path, form, schema] = postFormMock.mock.calls.at(-1) ?? [];
+    expect(path).toBe(LIBRARY_API.thumbnail);
+    expect(schema).toBe(libraryPosterResponseSchema);
+    expect(form?.get('brandId')).toBe('brand');
+    expect(form?.get('assetId')).toBe('asset');
+    expect((form?.get('poster') as File).name).toBe('thumb.webp');
   });
 
-  it('returns null (never throws) when the route rejects the poster', async () => {
-    globalThis.fetch = mock(async () => new Response('nope', { status: 403 })) as typeof fetch;
-    expect(
-      await persistVideoPoster({ brandId: 'brand', assetId: 'asset', poster: poster() }),
-    ).toBeNull();
-  });
-
-  it('returns null (never throws) when the network fails', async () => {
-    globalThis.fetch = mock(async () => {
-      throw new Error('offline');
-    }) as unknown as typeof fetch;
+  it('returns null (never throws) when the Backend refuses the poster or cannot be reached', async () => {
+    postFormMock.mockImplementationOnce(() => Promise.reject(new Error('403 Forbidden')));
     expect(
       await persistVideoPoster({ brandId: 'brand', assetId: 'asset', poster: poster() }),
     ).toBeNull();

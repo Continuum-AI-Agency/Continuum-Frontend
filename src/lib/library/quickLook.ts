@@ -9,15 +9,17 @@
 import {
   type BrandBookPieceKind,
   brandBookPieceKindSchema,
+  LIBRARY_API,
   type MediaAsset,
-  type RegisterCanvasAssetRequest,
-  registerCanvasAssetResponseSchema,
+  QUICK_LOOK_BASE_PROMPT,
+  type ResizePreset,
   registerVersionResponseSchema,
   versionSignUploadResponseSchema,
 } from '@continuum/contracts';
 import { z } from 'zod';
 
 import { getApiUrl } from '@/lib/api/config';
+import { http } from '@/lib/api/http';
 import { readServerSentEvents } from '@/lib/sse/readServerSentEvents';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
@@ -32,67 +34,6 @@ export const QUICK_LOOK_IMAGE_SIZE = '1K';
 
 export const BRAND_BOOK_PIECE_OPTIONS: readonly BrandBookPieceKind[] =
   brandBookPieceKindSchema.options;
-
-export const QUICK_LOOK_BASE_PROMPT =
-  'Edit the provided reference image so it aligns with our brand identity. ' +
-  'Keep the original subject, composition, and intent recognizable; change only what is needed to match the brand.';
-
-export type ResizePlatform = 'Instagram' | 'X (Twitter)';
-
-export type ResizePreset = {
-  id: string;
-  label: string;
-  platform: ResizePlatform;
-  /** Display ratio, e.g. "1.91:1". */
-  ratio: string;
-  /** Model-supported integer ratio sent on the wire, e.g. "16:9". */
-  apiAspectRatio: string;
-  /** File name suffix, e.g. "1x1" -> photo-1x1.png. */
-  fileSuffix: string;
-};
-
-export const RESIZE_PRESETS: readonly ResizePreset[] = [
-  {
-    id: 'ig-feed-square',
-    label: 'Feed square',
-    platform: 'Instagram',
-    ratio: '1:1',
-    apiAspectRatio: '1:1',
-    fileSuffix: '1x1',
-  },
-  {
-    id: 'ig-feed-portrait',
-    label: 'Feed portrait',
-    platform: 'Instagram',
-    ratio: '4:5',
-    apiAspectRatio: '4:5',
-    fileSuffix: '4x5',
-  },
-  {
-    id: 'ig-feed-landscape',
-    label: 'Feed landscape',
-    platform: 'Instagram',
-    ratio: '1.91:1',
-    apiAspectRatio: '16:9',
-    fileSuffix: '191x100',
-  },
-  {
-    id: 'ig-story-reel',
-    label: 'Story / Reel',
-    platform: 'Instagram',
-    ratio: '9:16',
-    apiAspectRatio: '9:16',
-    fileSuffix: '9x16',
-  },
-  {
-    id: 'x-in-stream',
-    label: 'In-stream',
-    platform: 'X (Twitter)',
-    ratio: '16:9',
-    apiAspectRatio: '16:9',
-    fileSuffix: '16x9',
-  },
-];
 
 // Request shape narrowed from Continuum-Backend/App/ai-studio/types.ts
 // imageRequestSchema — the subset this seam sends.
@@ -358,130 +299,48 @@ export async function studioResultToFile(
   throw new Error('generation result carries no image bytes');
 }
 
-// Save-as-new-version flow against the WS3 version routes, coded to the
+// Save-as-new-version flow against the Library version routes, coded to the
 // @continuum/contracts shapes: sign -> PUT bytes via uploadToSignedUrl ->
 // register (archives the head, promotes this file).
 export type SaveVersionDeps = {
   createClient?: () => SupabaseBrowserClient;
-  fetchImpl?: typeof fetch;
 };
-
-async function postJson(
-  fetchImpl: typeof fetch,
-  path: string,
-  body: unknown,
-  label: string,
-): Promise<unknown> {
-  const response = await fetchImpl(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    let detail = '';
-    try {
-      const parsed = (await response.json()) as { error?: string };
-      detail = parsed.error ? `: ${parsed.error}` : '';
-    } catch {
-      // non-JSON error body; status alone is the message
-    }
-    throw new Error(`${label} request failed (${response.status})${detail}`);
-  }
-  return response.json();
-}
 
 export async function saveFileAsNewVersion(
   params: { brandId: string; assetId: string; file: File; note?: string },
   deps: SaveVersionDeps = {},
 ): Promise<number> {
-  const fetchImpl = deps.fetchImpl ?? fetch;
   const supabase = (deps.createClient ?? createSupabaseBrowserClient)();
   const { brandId, assetId, file, note } = params;
 
-  const ticket = versionSignUploadResponseSchema.parse(
-    await postJson(
-      fetchImpl,
-      '/api/library/versions/sign',
-      {
-        brandId,
-        assetId,
-        fileName: file.name,
-        mimeType: file.type,
-      },
-      'Version',
-    ),
-  );
+  const ticket = await http.request<z.infer<typeof versionSignUploadResponseSchema>>({
+    path: LIBRARY_API.versionsSign,
+    method: 'POST',
+    body: { brandId, assetId, fileName: file.name, mimeType: file.type },
+    schema: versionSignUploadResponseSchema,
+  });
 
   const { error } = await supabase.storage
     .from(ticket.bucket)
     .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
   if (error) throw new Error(`upload to storage failed: ${error.message}`);
 
-  const registered = registerVersionResponseSchema.parse(
-    await postJson(
-      fetchImpl,
-      '/api/library/versions',
-      {
-        brandId,
-        assetId,
-        bucket: ticket.bucket,
-        storagePath: ticket.path,
-        fileName: file.name,
-        mimeType: file.type,
-        sizeBytes: file.size,
-        ...(note ? { note } : {}),
-      },
-      'Version',
-    ),
-  );
-  return registered.versionNumber;
-}
-
-// A Smart resize output is ALREADY in storage — the AI Studio backend uploads it
-// before it streams the result — so the Library registers it in place: no download,
-// no re-upload, and one row instead of two. The row carries the asset it was
-// reframed from, which is the whole point: media_get_asset_usage reads that lineage
-// back when someone asks where a creative has been used.
-export type ResizeSourceAsset = Pick<MediaAsset, 'id' | 'fileName'>;
-
-export async function registerResizedAsset(
-  params: {
-    brandId: string;
-    asset: ResizeSourceAsset;
-    preset: ResizePreset;
-    result: StudioImageResult;
-  },
-  deps: { fetchImpl?: typeof fetch } = {},
-): Promise<string | null> {
-  const { brandId, asset, preset, result } = params;
-  if (!result.bucket || !result.path) {
-    throw new Error('the generated image was not stored, so it cannot be registered');
-  }
-
-  const request: RegisterCanvasAssetRequest = {
-    brandProfileId: brandId,
-    kind: 'image',
-    bucket: result.bucket,
-    storagePath: result.path,
-    fileName: ensureExtensionForMime(
-      suffixFileName(asset.fileName, preset.fileSuffix),
-      result.mimeType,
-    ),
-    mimeType: result.mimeType,
-    sizeBytes: result.sizeBytes,
-    originRef: {
-      kind: 'resize',
-      sourceAssetId: asset.id,
-      preset: preset.id,
-      aspectRatio: preset.apiAspectRatio,
-      model: QUICK_LOOK_MODEL,
+  const registered = await http.request<z.infer<typeof registerVersionResponseSchema>>({
+    path: LIBRARY_API.versions,
+    method: 'POST',
+    body: {
+      brandId,
+      assetId,
+      bucket: ticket.bucket,
+      storagePath: ticket.path,
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      ...(note ? { note } : {}),
     },
-  };
-
-  const response = registerCanvasAssetResponseSchema.parse(
-    await postJson(deps.fetchImpl ?? fetch, '/api/library/register-canvas', request, 'Register'),
-  );
-  return response.assetId;
+    schema: registerVersionResponseSchema,
+  });
+  return registered.versionNumber;
 }
 
 // Bounded fan-out for Smart resize: runs tasks with at most `limit` in flight,

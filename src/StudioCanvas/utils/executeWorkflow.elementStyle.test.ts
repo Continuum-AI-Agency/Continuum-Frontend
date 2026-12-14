@@ -3,7 +3,7 @@ import studioMessages from '../../../messages/studio/en.json';
 // An Element's `/slug` style defaults ride into every generator it is wired into, ahead of
 // the generator's own prompt so a slug the user typed there still wins.
 
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { ElementRecord } from '@continuum/contracts';
 
 const ELEMENT: ElementRecord = {
@@ -26,6 +26,14 @@ const requestMock = mock(() => Promise.resolve({ element: ELEMENT } as unknown))
 
 mock.module('@/lib/api/http', () => ({
   http: { request: requestMock },
+}));
+
+// The wire record carries asset ids; each is signed through the Backend's Library sign route.
+mock.module('@/lib/api/librarySign.client', () => ({
+  signLibraryAssetUrl: async () => ({
+    signedUrl: 'https://storage/ref-1.png',
+    thumbnailUrl: null,
+  }),
 }));
 
 import type { Edge } from '@xyflow/react';
@@ -97,21 +105,9 @@ describe('elementStyleSlugsFor', () => {
 });
 
 describe('executeWorkflow — Element style tokens', () => {
-  const originalFetch = globalThis.fetch;
-
   beforeEach(() => {
     requestMock.mockClear();
-    globalThis.fetch = mock(() =>
-      Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ signedUrl: 'https://storage/ref-1.png' }),
-      }),
-    ) as never;
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1' });
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
   });
 
   const seed = (generator: StudioNode, targetHandle = 'ref-image') => {

@@ -1,7 +1,9 @@
-import { clipGenerationFrameSchema, mediaAssetSchema } from '@continuum/contracts';
+import { clipGenerationFrameSchema } from '@continuum/contracts';
 import { getApiBaseUrl } from '@/lib/api/config';
+import { ApiError } from '@/lib/api/errors';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { cutAndPersistSection, extractAndUploadAudio } from '@/lib/clips/clipClientCut';
+import { findLibraryAsset } from '@/lib/library/browse';
 import { parseNdjson } from '@/lib/streaming/parseNdjson';
 import type { ClientRenderExecutor } from '../executorRegistry';
 
@@ -12,15 +14,16 @@ export const executeMcpClipBatchClientRender: ClientRenderExecutor = async (cont
   }
 
   await context.update({ state: 'rendering', progress: 0, phase: 'Loading source video' });
-  const query = new URLSearchParams({
-    brandId: context.job.brandId,
-    assetId: spec.sourceAssetId,
-    limit: '1',
+  const asset = await findLibraryAsset(
+    context.job.brandId,
+    spec.sourceAssetId,
+    context.signal,
+  ).catch((error: unknown) => {
+    // A refused lookup reads as missing; an abort still ends the job as an abort.
+    if (error instanceof ApiError) return null;
+    throw error;
   });
-  const assetResponse = await fetch(`/api/library/assets?${query}`, { signal: context.signal });
-  if (!assetResponse.ok) throw new Error('Could not load the UGC source video.');
-  const assetPayload = (await assetResponse.json()) as { items?: unknown[] };
-  const asset = mediaAssetSchema.parse(assetPayload.items?.[0]);
+  if (!asset) throw new Error('Could not load the UGC source video.');
   if (asset.kind !== 'video' || !asset.signedUrl) {
     throw new Error('The UGC source video is not ready.');
   }

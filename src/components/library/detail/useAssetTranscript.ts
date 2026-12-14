@@ -1,23 +1,15 @@
 'use client';
 
-// The open asset's spoken track. Fetched on modal open (video assets only)
-// rather than shipped with every grid card — see the route's note on payload
-// weight. The '' vs null distinction survives the wire and is resolved into a
-// view state by transcriptView().
+// The open asset's spoken track, read when the modal opens (video assets only) rather than
+// shipped with every grid card: a long transcript is the heaviest column on the row. The '' vs
+// null distinction survives the wire and is resolved into a view state by transcriptView().
 
-import { transcriptSegmentSchema } from '@continuum/contracts';
-import { useEffect, useState } from 'react';
-import { z } from 'zod';
+import { LIBRARY_API, libraryApiPath, libraryTranscriptResponseSchema } from '@continuum/contracts';
+import { useQuery } from '@tanstack/react-query';
+import type { z } from 'zod';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { http } from '@/lib/api/http';
 import { type TranscriptView, transcriptView } from './transcriptSegments';
-
-const responseSchema = z.object({
-  assetId: z.string(),
-  transcript: z.string().nullable(),
-  transcriptSegments: z.array(transcriptSegmentSchema).nullable(),
-  transcriptSource: z.string().nullable(),
-  transcriptLanguage: z.string().nullable().optional(),
-});
 
 export type UseAssetTranscriptResult = {
   loading: boolean;
@@ -35,51 +27,24 @@ export function useAssetTranscript(
   enabled: boolean,
 ): UseAssetTranscriptResult {
   const uiErrorText = useUiErrorMessage();
+  const { data, error, isPending } = useQuery({
+    queryKey: ['library', 'transcript', brandId, assetId],
+    queryFn: ({ signal }) =>
+      http.request<z.infer<typeof libraryTranscriptResponseSchema>>({
+        path: libraryApiPath(LIBRARY_API.transcript, { brandId, assetId }),
+        schema: libraryTranscriptResponseSchema,
+        signal,
+      }),
+    enabled,
+  });
 
-  const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<TranscriptView>(UNTRANSCRIBED);
-  const [source, setSource] = useState<string | null>(null);
-  const [language, setLanguage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    const params = new URLSearchParams({ brandId, assetId });
-    fetch(`/api/library/transcript?${params.toString()}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Transcript request failed (${response.status})`);
-        return responseSchema.parse(await response.json());
-      })
-      .then((payload) => {
-        if (cancelled) return;
-        setView(
-          transcriptView({
-            transcript: payload.transcript,
-            transcriptSegments: payload.transcriptSegments,
-          }),
-        );
-        setSource(payload.transcriptSource);
-        setLanguage(payload.transcriptLanguage ?? null);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(uiErrorText(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [brandId, assetId, enabled, uiErrorText]);
-
-  return { loading, error, view, source, language };
+  return {
+    loading: enabled && isPending,
+    error: error ? uiErrorText(error) : null,
+    view: data
+      ? transcriptView({ transcript: data.transcript, transcriptSegments: data.transcriptSegments })
+      : UNTRANSCRIBED,
+    source: data?.transcriptSource ?? null,
+    language: data?.transcriptLanguage ?? null,
+  };
 }

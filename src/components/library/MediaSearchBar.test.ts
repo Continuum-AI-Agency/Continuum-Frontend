@@ -9,32 +9,8 @@ import {
   interpretParsedFilters,
   looksLikeNaturalLanguageQuery,
   mergeSearchFilters,
-  readSearchStrategy,
   withoutInterpretedFilter,
 } from './MediaSearchBar';
-
-// `strategy` rides alongside the strict mediaSearchResponseSchema, so the bar has
-// to read it without assuming it is there (older deploys, similar-mode responses).
-describe('readSearchStrategy', () => {
-  it('reads a semantic strategy', () => {
-    expect(readSearchStrategy({ mode: 'text', items: [], strategy: 'semantic' })).toBe('semantic');
-  });
-
-  it('reads a lexical strategy', () => {
-    expect(readSearchStrategy({ mode: 'text', items: [], strategy: 'lexical' })).toBe('lexical');
-  });
-
-  it('reads a filters-only strategy', () => {
-    expect(readSearchStrategy({ mode: 'text', items: [], strategy: 'filters' })).toBe('filters');
-  });
-
-  it('returns null when the field is absent, unknown, or the payload is not an object', () => {
-    expect(readSearchStrategy({ mode: 'text', items: [] })).toBeNull();
-    expect(readSearchStrategy({ strategy: 'vibes' })).toBeNull();
-    expect(readSearchStrategy(null)).toBeNull();
-    expect(readSearchStrategy('lexical')).toBeNull();
-  });
-});
 
 describe('looksLikeNaturalLanguageQuery', () => {
   it('sends sentences and filter words to the interpreter', () => {

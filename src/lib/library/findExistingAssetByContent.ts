@@ -3,6 +3,7 @@
 // the file, so its name proves nothing; identical bytes do. Matching on sha256 + size
 // lets the drop point at the stored asset instead of saving a second copy.
 
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { computeChecksum, type SupabaseBrowserClient } from './uploadMediaAsset';
@@ -17,7 +18,7 @@ export interface ExistingAsset {
 
 export interface FindExistingAssetDeps {
   createClient?: () => SupabaseBrowserClient;
-  fetchImpl?: typeof fetch;
+  sign?: typeof signLibraryAssetUrl;
 }
 
 type MatchingRow = {
@@ -52,14 +53,10 @@ export async function findExistingAssetByContent(
     if (error || !data) return null;
     const row = data as MatchingRow;
 
-    const response = await (deps.fetchImpl ?? fetch)('/api/library/sign', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brandId: params.brandId, assetId: row.id }),
+    const { signedUrl } = await (deps.sign ?? signLibraryAssetUrl)({
+      brandId: params.brandId,
+      assetId: row.id,
     });
-    if (!response.ok) return null;
-    const { signedUrl } = (await response.json()) as { signedUrl?: string };
-    if (!signedUrl) return null;
 
     return {
       assetId: row.id,

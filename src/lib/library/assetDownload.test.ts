@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { LIBRARY_API } from '@continuum/contracts';
 import { downloadLibraryAsset } from './assetDownload';
 
 // The unit under test is the SEQUENCE — sign the stored original, force
@@ -47,7 +48,10 @@ function captureAnchor() {
 
 describe('downloadLibraryAsset', () => {
   it('signs the asset head and saves it under its own file name', async () => {
-    const calls = stubFetch({ ok: true, json: { signedUrl: 'https://cdn.test/o/abc?token=t' } });
+    const calls = stubFetch({
+      ok: true,
+      json: { signedUrl: 'https://cdn.test/o/abc?token=t', thumbnailUrl: null },
+    });
     const clicked = captureAnchor();
 
     await downloadLibraryAsset({
@@ -57,9 +61,13 @@ describe('downloadLibraryAsset', () => {
     });
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe('/api/library/sign');
+    expect(calls[0]?.url.endsWith(LIBRARY_API.sign)).toBe(true);
     // The name travels to the signer: a GCS URL carries it inside its signature.
-    expect(calls[0]?.body).toEqual({ brandId: 'brand-1', assetId: 'asset-1', download: 'hero shot.jpg' });
+    expect(calls[0]?.body).toEqual({
+      brandId: 'brand-1',
+      assetId: 'asset-1',
+      download: 'hero shot.jpg',
+    });
     expect(clicked).toHaveLength(1);
     // The forced param is the whole reason a cross-origin signed URL saves at all.
     expect(clicked[0]?.href).toBe('https://cdn.test/o/abc?token=t&download=hero%20shot.jpg');
@@ -67,7 +75,10 @@ describe('downloadLibraryAsset', () => {
   });
 
   it('pins an exact version when the reviewer is looking at one', async () => {
-    const calls = stubFetch({ ok: true, json: { signedUrl: 'https://cdn.test/v2' } });
+    const calls = stubFetch({
+      ok: true,
+      json: { signedUrl: 'https://cdn.test/v2', thumbnailUrl: null },
+    });
     captureAnchor();
 
     await downloadLibraryAsset({
@@ -95,13 +106,13 @@ describe('downloadLibraryAsset', () => {
     expect(clicked).toHaveLength(0);
   });
 
-  it('throws when the route answers 200 with no url', async () => {
+  it('throws when the Backend answers 200 with no url', async () => {
     stubFetch({ ok: true, json: {} });
     const clicked = captureAnchor();
 
     await expect(
       downloadLibraryAsset({ brandId: 'b', assetId: 'a', fileName: 'x.jpg' }),
-    ).rejects.toThrow('Could not mint a download link.');
+    ).rejects.toThrow('Could not mint a download link');
     expect(clicked).toHaveLength(0);
   });
 });

@@ -7,7 +7,12 @@ type AssetDropUi = {
   errorText?: (error: unknown) => string;
 };
 
-import { canvasLibrarySource, classifyLibraryFileOrGeneric } from '@continuum/contracts';
+import {
+  canvasLibrarySource,
+  classifyLibraryFileOrGeneric,
+  type LibraryCanvasPick,
+  pickCanvasLibrarySource,
+} from '@continuum/contracts';
 import {
   AUDIO_REFERENCE_MAX_BYTES,
   DOCUMENT_REFERENCE_MAX_BYTES,
@@ -19,11 +24,7 @@ import {
   resolveReferenceMimeType,
   VIDEO_REFERENCE_MAX_BYTES,
 } from '@/lib/ai-studio/referenceDrop';
-import {
-  type LibraryCanvasPick,
-  pickCanvasLibrarySource,
-  readCanvasLibraryContext,
-} from '@/lib/creative-assets/canvasLibrarySource';
+import { readCanvasLibraryContext } from '@/lib/creative-assets/canvasLibrarySource';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { buildDataUrl } from './dataUrl';
 

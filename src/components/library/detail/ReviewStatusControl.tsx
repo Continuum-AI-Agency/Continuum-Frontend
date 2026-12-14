@@ -41,7 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast-imperative';
 import {
-  approvalReportHref,
+  downloadApprovalReport,
   listReviewEvents,
   setAssetReviewState,
   transitionReviewStatus,
@@ -169,6 +169,14 @@ export function ReviewStatusControl({
         );
       });
   }, [brandId, asset.id, translateUi]);
+
+  const saveApprovalReport = (scope: { brandId: string; assetId?: string }) => {
+    downloadApprovalReport(scope).catch((error: unknown) =>
+      toast.error(
+        translateUi('export_failed_value0_7abcae8b', { value0: String((error as Error).message) }),
+      ),
+    );
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: headTarget reads only `asset`, which is listed
   useEffect(() => {
@@ -362,24 +370,24 @@ export function ReviewStatusControl({
           </p>
           <HistoryList events={shownEvents} labels={labels} customStates={customStates} />
           <div className="mt-3 flex flex-col gap-1 border-t border-border pt-2">
-            <a
-              href={approvalReportHref({ brandId, assetId: asset.id })}
-              download
+            <button
+              type="button"
+              onClick={() => saveApprovalReport({ brandId, assetId: asset.id })}
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <Download className="size-3.5" /> {translateUi(
                 'approval_report_this_asset_6f70ebf8',
               )}{' '}
-            </a>
-            <a
-              href={approvalReportHref({ brandId })}
-              download
+            </button>
+            <button
+              type="button"
+              onClick={() => saveApprovalReport({ brandId })}
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <Download className="size-3.5" /> {translateUi(
                 'approval_report_all_assets_b908aee2',
               )}{' '}
-            </a>
+            </button>
           </div>
         </PopoverContent>
       </Popover>

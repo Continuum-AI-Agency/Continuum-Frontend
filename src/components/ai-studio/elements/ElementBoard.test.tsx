@@ -6,6 +6,14 @@ mock.module('@/lib/api/http', () => ({
   http: { request: requestMock },
 }));
 
+// The wire record carries asset ids; each is signed through the Backend's Library sign route.
+mock.module('@/lib/api/librarySign.client', () => ({
+  signLibraryAssetUrl: async ({ assetId }: { assetId: string }) => ({
+    signedUrl: `https://storage/${assetId}.png`,
+    thumbnailUrl: null,
+  }),
+}));
+
 // The real Select is a Base UI popup; a native select drives the same `onValueChange`
 // (the stand-in ElementCreateForm.test and ElementsPanel.test use).
 mock.module('@/components/ui/select', () => ({
@@ -101,14 +109,6 @@ const respond = (options: RequestOptions): unknown => {
   return { elements: BRAND_ELEMENTS };
 };
 
-const fetchMock = mock((_url: string, init?: { body?: string }) => {
-  const { assetId } = JSON.parse(init?.body ?? '{}') as { assetId: string };
-  return Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({ signedUrl: `https://storage/${assetId}.png` }),
-  });
-});
-
 const renderBoard = (element: ElementRecord = buildElement()) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -132,17 +132,12 @@ const patchCall = () =>
   requestMock.mock.calls.map(([options]) => options).find((options) => options.method === 'PATCH');
 
 describe('ElementBoard', () => {
-  let originalFetch: typeof globalThis.fetch;
-
   beforeEach(() => {
     requestMock.mockReset();
     requestMock.mockImplementation((options) => Promise.resolve(respond(options)));
-    originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchMock as never;
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     cleanup();
   });
 

@@ -6,6 +6,14 @@ mock.module('@/lib/api/http', () => ({
   http: { request: requestMock },
 }));
 
+// The wire record carries asset ids; each is signed through the Backend's Library sign route.
+mock.module('@/lib/api/librarySign.client', () => ({
+  signLibraryAssetUrl: async ({ assetId }: { assetId: string }) => ({
+    signedUrl: `https://storage/${assetId}.png`,
+    thumbnailUrl: null,
+  }),
+}));
+
 import type { ElementRecord } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
@@ -41,17 +49,7 @@ const buildElement = (overrides: Partial<ElementRecord> = {}): ElementRecord => 
   ...overrides,
 });
 
-// The wire record carries asset ids; the panel and the node sign them one at a time
-// through the library route the canvas already uses for thumbnails.
 const signedUrlFor = (assetId: string) => `https://storage/${assetId}.png`;
-
-const fetchMock = mock((_url: string, init?: { body?: string }) => {
-  const { assetId } = JSON.parse(init?.body ?? '{}') as { assetId: string };
-  return Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({ signedUrl: signedUrlFor(assetId) }),
-  });
-});
 
 const renderNode = (data: ElementNodeData) => {
   const queryClient = new QueryClient({
@@ -78,19 +76,13 @@ const renderNode = (data: ElementNodeData) => {
 };
 
 describe('ElementNode', () => {
-  let originalFetch: typeof globalThis.fetch;
-
   beforeEach(() => {
     requestMock.mockReset();
     requestMock.mockResolvedValue({ elements: [] } as never);
-    fetchMock.mockClear();
-    originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchMock as never;
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1' });
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     cleanup();
   });
 

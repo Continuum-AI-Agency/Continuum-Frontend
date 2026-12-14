@@ -1,7 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { type CanvasLibraryContext, canvasLibraryContextSchema } from '@continuum/contracts';
+import {
+  type CanvasLibraryContext,
+  canvasLibraryContextSchema,
+  pickCanvasLibrarySource,
+} from '@continuum/contracts';
 import type { ParsedReferenceDropPayload } from '@/lib/ai-studio/referenceDrop';
-import { pickCanvasLibrarySource } from '@/lib/creative-assets/canvasLibrarySource';
 import {
   NO_CANVAS_PREVIEW,
   NO_CANVAS_PREVIEW_YET,

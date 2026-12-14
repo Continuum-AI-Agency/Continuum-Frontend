@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { type CustomField, type CustomFieldType, customFieldSchema } from '@continuum/contracts';
+import {
+  type CustomField,
+  type CustomFieldType,
+  customFieldSchema,
+  MAX_CUSTOM_FIELD_TEXT_LENGTH,
+} from '@continuum/contracts';
 import { createTranslator } from 'next-intl';
 import es from '../../../messages/library/es.json';
-import { MAX_FIELD_TEXT_LENGTH } from './customFields';
 import {
   formatCustomFieldValue,
   isValueEmpty,
@@ -145,7 +149,9 @@ describe('validateCustomFieldValue', () => {
 
   it('trims a text value and rejects one past the length guard', () => {
     expect(validateCustomFieldValue(text, ' hello ')).toEqual({ ok: true, value: 'hello' });
-    expect(validateCustomFieldValue(text, 'x'.repeat(MAX_FIELD_TEXT_LENGTH + 1)).ok).toBe(false);
+    expect(validateCustomFieldValue(text, 'x'.repeat(MAX_CUSTOM_FIELD_TEXT_LENGTH + 1)).ok).toBe(
+      false,
+    );
   });
 
   it('names the field in the failure so a panel of several fields stays legible', () => {

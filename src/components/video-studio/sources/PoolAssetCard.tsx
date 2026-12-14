@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/context-menu';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import type { UiLocale } from '@/i18n/config';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import { formatDecimal } from '@/lib/format/decimal';
 import { VIDEO_STUDIO_ASSET_DRAG_TYPE, type VideoStudioContext } from '../types';
 
@@ -28,19 +29,15 @@ export const formatDuration = (sec: number, locale: UiLocale = 'en'): string =>
     : `${formatDecimal(sec, 1, locale)}s`;
 
 /** Playable bytes for the hover preview, signed only when someone actually hovers. */
-export async function signAsset(
+export function signAsset(
   brandId: string,
   assetId: string,
   versionId?: string,
 ): Promise<string | null> {
-  const response = await fetch('/api/library/sign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ brandId, assetId, ...(versionId ? { versionId } : {}) }),
-  });
-  if (!response.ok) return null;
-  const body = (await response.json()) as { signedUrl?: unknown };
-  return typeof body.signedUrl === 'string' ? body.signedUrl : null;
+  return signLibraryAssetUrl({ brandId, assetId, ...(versionId ? { versionId } : {}) }).then(
+    ({ signedUrl }) => signedUrl,
+    () => null,
+  );
 }
 
 export function PoolAssetCard({

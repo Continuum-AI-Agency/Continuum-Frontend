@@ -6,7 +6,6 @@
 // out client-side rather than shown as an un-addable tile.
 
 import type { MediaAsset } from '@continuum/contracts';
-import { mediaSearchResponseSchema } from '@continuum/contracts';
 import { ImageIcon, Loader2, Music2, Plus, Search, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { listLibraryAssets, searchLibrary } from '@/lib/library/browse';
 import { cn } from '@/lib/utils';
 import type { LibraryPoolSource } from './timelineDraftMapping';
 
@@ -80,11 +80,8 @@ function formatDuration(durationMs: number | null | undefined): string | null {
 }
 
 async function fetchRecent(brandId: string, signal: AbortSignal): Promise<MediaAsset[]> {
-  const query = new URLSearchParams({ brandId, limit: String(RECENT_LIMIT) });
-  const response = await fetch(`/api/library/assets?${query.toString()}`, { signal });
-  if (!response.ok) throw new Error(`Could not load the library (${response.status})`);
-  const body = (await response.json()) as { items?: MediaAsset[] };
-  return (body.items ?? []).filter(isPlaceable);
+  const page = await listLibraryAssets({ brandId, limit: String(RECENT_LIMIT) }, signal);
+  return page.items.filter(isPlaceable);
 }
 
 async function fetchSearch(
@@ -92,16 +89,8 @@ async function fetchSearch(
   query: string,
   signal: AbortSignal,
 ): Promise<MediaAsset[]> {
-  const response = await fetch('/api/library/search', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ brandId, mode: 'text', query, limit: 24 }),
-    signal,
-  });
-  if (!response.ok) throw new Error(`Search failed (${response.status})`);
-  const parsed = mediaSearchResponseSchema.safeParse(await response.json());
-  if (!parsed.success) throw new Error('Search returned an unexpected response');
-  return parsed.data.items.map((item) => item.asset).filter(isPlaceable);
+  const result = await searchLibrary({ brandId, mode: 'text', query, limit: 24 }, signal);
+  return result.items.map((item) => item.asset).filter(isPlaceable);
 }
 
 function MediaTile({

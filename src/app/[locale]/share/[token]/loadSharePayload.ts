@@ -9,6 +9,8 @@ import 'server-only';
 
 import {
   type CustomFieldValue,
+  type MasterRow,
+  masterFromRow,
   type PublicShareAsset,
   type PublicSharePayload,
   type ShareLinkRow,
@@ -16,7 +18,6 @@ import {
   shareLinkBrandingSchema,
   shareLinkWatermarkSchema,
 } from '@continuum/contracts';
-import { type MasterRow, masterFromRow } from '@/lib/library/masters';
 import { rowToShareLink } from '@/lib/library/shareValidation';
 import { buildCarousel } from '@/lib/media/carousel';
 import { rowToSignedMediaAsset } from '@/lib/media/mapper';

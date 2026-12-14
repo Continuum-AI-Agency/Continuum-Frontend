@@ -10,17 +10,14 @@ mock.module('@/lib/supabase/server', () => ({
   createSupabaseServerClient: () => hooks.__testCreateSupabaseServerClient?.(),
 }));
 
-import { displayDerivativeKey } from './mapper';
 import {
   assetSignablePaths,
   classifyStorageError,
-  mintSignedUrls,
+  displayDerivativeKey,
   normaliseStoragePath,
-  rememberSignedUrl,
-  reusableSignedUrl,
-  signStorageObject,
   stillSignable,
-} from './signed-urls';
+} from '@continuum/contracts';
+import { mintSignedUrls, rememberSignedUrl, reusableSignedUrl } from './signed-urls';
 
 const ORIGIN = 'https://proj.supabase.co/storage/v1';
 
@@ -44,8 +41,6 @@ function fakeStorage(
     userId?: string;
     /** Paths storage has no object for: per-item batch errors, and a StorageApiError single. */
     missingPaths?: string[];
-    /** The error a single sign of any path answers with. */
-    singleError?: unknown;
   } = {},
 ) {
   const single: SignCall[] = [];
@@ -74,7 +69,6 @@ function fakeStorage(
         createSignedUrl: async (path: string, _ttl: number, opts?: { transform?: unknown }) => {
           single.push({ bucket, path, transform: opts?.transform });
           if (options.failPaths?.includes(path)) return { data: null, error: { message: 'boom' } };
-          if (options.singleError) return { data: null, error: options.singleError };
           if (options.missingPaths?.includes(path)) return { data: null, error: OBJECT_NOT_FOUND };
           return {
             data: { signedUrl: `${ORIGIN}/render/image/sign/${bucket}/${path}` },
@@ -263,58 +257,6 @@ describe('classifyStorageError', () => {
     expect(classifyStorageError({ statusCode: '401', message: 'Invalid JWT' })).toBe('forbidden');
     expect(classifyStorageError({ status: 500, message: 'boom' })).toBe('other');
     expect(classifyStorageError(undefined)).toBe('other');
-  });
-});
-
-describe('signStorageObject', () => {
-  it('signs the normalised key', async () => {
-    const calls = fakeStorage();
-    const result = await signStorageObject('/media-library/brand/a.jpg', 'media-library');
-    expect(calls.single[0]?.path).toBe('brand/a.jpg');
-    expect(result).toEqual({ url: `${ORIGIN}/render/image/sign/media-library/brand/a.jpg` });
-  });
-
-  it.each([
-    [OBJECT_NOT_FOUND, 'not_found'],
-    [{ status: 403, statusCode: '403', message: 'Forbidden' }, 'forbidden'],
-    [{ status: 500, statusCode: '500', message: 'Internal' }, 'other'],
-  ] as const)('maps a storage error to its class (%#)', async (error, failure) => {
-    fakeStorage({ singleError: error });
-    const warn = spyOn(console, 'warn').mockImplementation(() => {});
-    const logError = spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      expect(await signStorageObject(`brand/${failure}.jpg`, 'media-library')).toEqual({ failure });
-    } finally {
-      warn.mockRestore();
-      logError.mockRestore();
-    }
-  });
-
-  it('warns about a missing object once an hour per person, never at error level', async () => {
-    const start = Date.now();
-    const clock = spyOn(Date, 'now').mockReturnValue(start);
-    const warn = spyOn(console, 'warn').mockImplementation(() => {});
-    const logError = spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      fakeStorage({ userId: 'warned', missingPaths: ['brand/gone.jpg'] });
-      await signStorageObject('brand/gone.jpg', 'media-library');
-      await signStorageObject('/brand/gone.jpg', 'media-library');
-      expect(warn).toHaveBeenCalledTimes(1);
-
-      fakeStorage({ userId: 'someone-else', missingPaths: ['brand/gone.jpg'] });
-      await signStorageObject('brand/gone.jpg', 'media-library');
-      expect(warn).toHaveBeenCalledTimes(2);
-
-      clock.mockReturnValue(start + 61 * 60 * 1000);
-      fakeStorage({ userId: 'warned', missingPaths: ['brand/gone.jpg'] });
-      await signStorageObject('brand/gone.jpg', 'media-library');
-      expect(warn).toHaveBeenCalledTimes(3);
-      expect(logError).not.toHaveBeenCalled();
-    } finally {
-      clock.mockRestore();
-      warn.mockRestore();
-      logError.mockRestore();
-    }
   });
 });
 

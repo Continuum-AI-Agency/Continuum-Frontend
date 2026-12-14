@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { MediaAsset } from '@continuum/contracts';
-import { templateSupportsAsset } from '@/lib/library/canvasTemplates';
+import { type MediaAsset, templateSupportsAsset } from '@continuum/contracts';
 import { canvasPlacement } from './OpenInCanvasButton';
 
 const VERSION = '22222222-2222-4222-8222-222222222222';

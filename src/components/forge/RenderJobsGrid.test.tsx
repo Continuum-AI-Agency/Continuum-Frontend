@@ -15,6 +15,7 @@ import {
   type ApiRenderJob,
   type ApiRenderTemplateSummary,
   type ForgeOutputLibraryState,
+  LIBRARY_API,
   WEB_COMPONENT_BINDING_ID,
 } from '@continuum/contracts';
 import type { RowBroadcastSubscription } from '@/lib/supabase/realtime';
@@ -308,7 +309,7 @@ const stillOf = (assetId: string) => `https://cdn.test/still-96/${assetId}.webp`
 
 beforeEach(() => {
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-    if (String(input) === '/api/library/stills') {
+    if (String(input).endsWith(LIBRARY_API.stills)) {
       const { assetIds } = JSON.parse(String(init?.body)) as { assetIds: string[] };
       return Response.json({ stills: Object.fromEntries(assetIds.map((id) => [id, stillOf(id)])) });
     }

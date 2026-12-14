@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import {
   buildCampaignCreativeRequest,
   scaffoldCreativeQuery,
@@ -51,17 +52,10 @@ export function CreativeCard({ creative, index, onRequestCreative, disabled }: C
       const assetId = item.id.includes(':') ? null : item.id;
       if (!assetId || !activeBrandId || recovered[item.id]) return;
       try {
-        const response = await fetch('/api/library/sign', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brandId: activeBrandId, assetId }),
+        const { signedUrl, thumbnailUrl } = await signLibraryAssetUrl({
+          brandId: activeBrandId,
+          assetId,
         });
-        if (!response.ok) return;
-        const { signedUrl, thumbnailUrl } = (await response.json()) as {
-          signedUrl?: string;
-          thumbnailUrl?: string | null;
-        };
-        if (!signedUrl) return;
         setRecovered((current) => ({
           ...current,
           [item.id]: {

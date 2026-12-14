@@ -74,6 +74,7 @@ import { toast } from '@/components/ui/toast-imperative';
 import { useRouter } from '@/i18n/navigation';
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
 import { intentProps } from '@/lib/intent';
+import { fetchLibraryFacets } from '@/lib/library/browse';
 import {
   createLibraryCollectionOperation,
   mutateCollectionMembershipOperation,
@@ -311,9 +312,8 @@ export function LibraryViewer({
     let cancelled = false;
     const countsByValue = (facets: LibraryBrowseFacets['families'] = []) =>
       Object.fromEntries(facets.map(({ value, count }) => [value, count]));
-    fetch(`/api/library/facets?${facetQueryKey}`)
-      .then((response) => (response.ok ? response.json() : { tags: [] }))
-      .then((data: Pick<LibraryBrowseFacets, 'tags'> & Partial<LibraryBrowseFacets>) => {
+    fetchLibraryFacets(new URLSearchParams(facetQueryKey))
+      .then((data) => {
         if (!cancelled) {
           setTagOptions(data.tags.map(({ value, count }) => ({ tag: value, count })));
           setFamilyCounts(countsByValue(data.families));
@@ -322,6 +322,12 @@ export function LibraryViewer({
       })
       .catch((err: unknown) => {
         console.error('[LibraryViewer] tag vocabulary fetch failed', err);
+        // Counts read under the previous filters would mislabel these ones.
+        if (!cancelled) {
+          setTagOptions([]);
+          setFamilyCounts({});
+          setReviewStateCounts({});
+        }
       });
     return () => {
       cancelled = true;
@@ -1418,7 +1424,7 @@ export function LibraryViewer({
                 />
               ) : optimisticLayout === 'board' ? (
                 <>
-                  {/* Board reads /api/library/assets, which has no project support at all —
+                  {/* Board reads the assets route, which has no project support at all —
                       it is a different endpoint from the grid's browse RPC. So a project
                       filter set here changes the URL, renders its chip, and narrows nothing.
                       Saying so is the honest half of the fix; making it work needs

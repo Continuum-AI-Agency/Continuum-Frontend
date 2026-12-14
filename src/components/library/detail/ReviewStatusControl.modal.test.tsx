@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
+import { LIBRARY_API, type MediaAsset, type MediaAssetVersion } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -39,8 +39,35 @@ mock.module('./useAssetVersions', () => ({
   }),
 }));
 
-import { ToastProvider } from '@/components/ui/ToastProvider';
-import { AssetDetailModal } from './AssetDetailModal';
+const backendReads: string[] = [];
+// The modal's other panels read the Backend too; each gets an empty answer.
+const EMPTY = { comments: [], versions: [], segments: [] };
+const HISTORY = {
+  events: [],
+  versions: [
+    { versionId: V2, versionNumber: 2, isHead: true, reviewStatus: 'draft', reviewStateId: null },
+    {
+      versionId: V1,
+      versionNumber: 1,
+      isHead: false,
+      reviewStatus: 'approved',
+      reviewStateId: null,
+    },
+  ],
+};
+mock.module('@/lib/api/http', () => ({
+  http: {
+    request: async ({ path }: { path: string }) => {
+      backendReads.push(path);
+      if (path.startsWith(`${LIBRARY_API.review}?`)) return HISTORY;
+      if (path.startsWith(LIBRARY_API.reviewLabels)) return { labels: [], customStates: [] };
+      return EMPTY;
+    },
+  },
+}));
+
+const { ToastProvider } = await import('@/components/ui/ToastProvider');
+const { AssetDetailModal } = await import('./AssetDetailModal');
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -50,36 +77,7 @@ afterEach(() => {
 
 describe('pill on an older version, through the asset modal', () => {
   it('reads v1’s own decided state after View v1', async () => {
-    const requests: string[] = [];
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      requests.push(url);
-      if (url.startsWith('/api/library/review?')) {
-        return Response.json({
-          events: [],
-          versions: [
-            {
-              versionId: V2,
-              versionNumber: 2,
-              isHead: true,
-              reviewStatus: 'draft',
-              reviewStateId: null,
-            },
-            {
-              versionId: V1,
-              versionNumber: 1,
-              isHead: false,
-              reviewStatus: 'approved',
-              reviewStateId: null,
-            },
-          ],
-        });
-      }
-      if (url.startsWith('/api/library/review/labels')) {
-        return Response.json({ labels: [], customStates: [] });
-      }
-      return Response.json({ comments: [], versions: [], segments: [] });
-    }) as typeof fetch;
+    globalThis.fetch = (async () => Response.json(EMPTY)) as unknown as typeof fetch;
     const asset = {
       id: ASSET,
       brandId: BRAND,
@@ -115,7 +113,7 @@ describe('pill on an older version, through the asset modal', () => {
     fireEvent.click(viewV1);
     await waitFor(() => expect(pill()?.getAttribute('data-review-version')).toBe(V1));
     await waitFor(() => expect(pill()?.getAttribute('data-review-status')).toBe('approved'));
-    expect(requests.some((url) => url.startsWith('/api/library/review?'))).toBe(true);
+    expect(backendReads.some((path) => path.startsWith(`${LIBRARY_API.review}?`))).toBe(true);
     expect(container).toBeDefined();
   });
 });

@@ -8,7 +8,15 @@
 // four marker exports are one click each, on a timeline starting at 01:00:00:00
 // or at the clip's own timecode.
 
-import type { MediaComment } from '@continuum/contracts';
+import {
+  COMMENT_EXPORT_FORMATS,
+  type CommentExportFormat,
+  frameAtMs,
+  type MediaComment,
+  sourceTimecodeAtMs,
+  TIMELINE_STARTS,
+  type TimelineStart,
+} from '@continuum/contracts';
 import { Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -17,18 +25,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/components/ui/toast-imperative';
 import { formatDecimal } from '@/lib/format/decimal';
 import {
-  COMMENT_EXPORT_FORMATS,
-  type CommentExportFormat,
-  frameAtMs,
-  sourceTimecodeAtMs,
-  TIMELINE_STARTS,
-  type TimelineStart,
-} from '@/lib/library/commentExport';
-import {
   buildCommentThreads,
-  commentExportHref,
   displayNameFromEmail,
-  downloadFromRoute,
+  downloadCommentExport,
 } from '@/lib/library/comments';
 import { cn } from '@/lib/utils';
 import { useAssetTiming } from './useAssetTiming';
@@ -95,15 +94,13 @@ export function EditorView({ brandId, assetId, versionId }: Props) {
   };
 
   const exportAs = (format: CommentExportFormat) =>
-    downloadFromRoute(
-      commentExportHref({
-        brandId,
-        assetId,
-        versionId: timing?.versionId ?? versionId,
-        format,
-        timeline,
-      }),
-    ).catch((err: unknown) =>
+    downloadCommentExport({
+      brandId,
+      assetId,
+      versionId: timing?.versionId ?? versionId,
+      format,
+      timeline,
+    }).catch((err: unknown) =>
       toast.error(
         translateUi('export_failed_value0_7abcae8b', { value0: String((err as Error).message) }),
       ),

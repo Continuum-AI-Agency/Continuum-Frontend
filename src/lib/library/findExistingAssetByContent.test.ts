@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { ApiError } from '@/lib/api/errors';
 import { findExistingAssetByContent } from './findExistingAssetByContent';
 import { computeChecksum, type SupabaseBrowserClient } from './uploadMediaAsset';
 
@@ -22,8 +23,7 @@ function fakeClient(row: Record<string, unknown> | null) {
   return { client, filters };
 }
 
-const signed = (signedUrl: string) =>
-  mock(async () => new Response(JSON.stringify({ signedUrl }), { status: 200 }));
+const signed = (signedUrl: string) => mock(async () => ({ signedUrl, thumbnailUrl: null }));
 
 describe('findExistingAssetByContent', () => {
   it('matches on the brand, the exact bytes and the size, then signs the stored asset', async () => {
@@ -33,11 +33,11 @@ describe('findExistingAssetByContent', () => {
       storage_path: `${BRAND}/canvas-creations/calm-green-otter.jpg`,
       head_version_id: 'version-1',
     });
-    const fetchImpl = signed('https://signed.example/asset-1');
+    const sign = signed('https://signed.example/asset-1');
 
     const found = await findExistingAssetByContent(
       { file: file(), brandId: BRAND },
-      { createClient: () => client, fetchImpl: fetchImpl as unknown as typeof fetch },
+      { createClient: () => client, sign },
     );
 
     expect(found).toEqual({
@@ -51,8 +51,7 @@ describe('findExistingAssetByContent', () => {
     expect(filters).toContainEqual(['eq', 'checksum', await computeChecksum(file())]);
     expect(filters).toContainEqual(['eq', 'size_bytes', 4]);
     expect(filters).toContainEqual(['is', 'deleted_at', null]);
-    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ brandId: BRAND, assetId: 'asset-1' });
+    expect(sign).toHaveBeenCalledWith({ brandId: BRAND, assetId: 'asset-1' });
   });
 
   it('returns null on a miss or when the stored asset cannot be signed', async () => {
@@ -60,7 +59,7 @@ describe('findExistingAssetByContent', () => {
       { file: file(), brandId: BRAND },
       {
         createClient: () => fakeClient(null).client,
-        fetchImpl: signed('x') as unknown as typeof fetch,
+        sign: signed('x'),
       },
     );
     expect(miss).toBeNull();
@@ -70,7 +69,9 @@ describe('findExistingAssetByContent', () => {
       {
         createClient: () =>
           fakeClient({ id: 'a', bucket: 'b', storage_path: 'p', head_version_id: 'v' }).client,
-        fetchImpl: (async () => new Response('no', { status: 500 })) as unknown as typeof fetch,
+        sign: async () => {
+          throw new ApiError('Sign failed', 500);
+        },
       },
     );
     expect(unsigned).toBeNull();

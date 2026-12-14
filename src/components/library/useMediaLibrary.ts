@@ -3,12 +3,14 @@
 import {
   CAROUSEL_SLIDE_TAG,
   type CustomFieldFilter,
-  type LibraryBrowsePage,
   type LibraryBrowseQuery,
   type MediaAsset,
+  parseFieldFiltersParam,
+  serializeFieldFilters,
 } from '@continuum/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { parseFieldFiltersParam, serializeFieldFilters } from '@/lib/library/customFields';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
+import { browseLibrary } from '@/lib/library/browse';
 import { buildLibraryBrowseParams, mediaTypeToKind } from '@/lib/media/filters';
 import type { MediaAssetRow } from '@/lib/media/schema';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
@@ -201,7 +203,7 @@ export function useMediaLibrary(params: {
         sp.set('fieldFilters', serializeFieldFilters(activeFieldFilters));
       }
       if (reviewStatesKey) sp.set('reviewStateIds', reviewStatesKey);
-      return sp.toString();
+      return sp;
     },
     [query, activeFieldFilters, reviewStatesKey],
   );
@@ -217,14 +219,10 @@ export function useMediaLibrary(params: {
     }
     let cancelled = false;
     setLoadingMore(true);
-    fetch(`/api/library/browse?${buildCursorQuery(null)}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`Library browse failed (${r.status})`);
-        return r.json() as Promise<LibraryBrowsePage>;
-      })
+    browseLibrary(buildCursorQuery(null))
       .then((data) => {
         if (cancelled) return;
-        setAssets(data.items ?? []);
+        setAssets(data.items);
         cursorRef.current = data.nextCursor;
         setHasMore(data.nextCursor !== null);
       })
@@ -247,13 +245,9 @@ export function useMediaLibrary(params: {
   const fetchNextPage = useCallback(() => {
     setLoadingMore(true);
     setBrowseError(null);
-    fetch(`/api/library/browse?${buildCursorQuery(cursorRef.current)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Library browse failed (${response.status})`);
-        return (await response.json()) as LibraryBrowsePage;
-      })
+    browseLibrary(buildCursorQuery(cursorRef.current))
       .then((data) => {
-        const incoming = data.items ?? [];
+        const incoming = data.items;
         setAssets((prev) => {
           const seen = new Set(prev.map((a) => a.id));
           return [...prev, ...incoming.filter((a) => !seen.has(a.id))];
@@ -283,14 +277,7 @@ export function useMediaLibrary(params: {
   const hydrateSignedUrl = useCallback(
     async (assetId: string) => {
       try {
-        const resp = await fetch('/api/library/sign', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brandId, assetId }),
-        });
-        if (!resp.ok) return;
-        const { signedUrl } = (await resp.json()) as { signedUrl?: string };
-        if (!signedUrl) return;
+        const { signedUrl } = await signLibraryAssetUrl({ brandId, assetId });
         setAssets((prev) => prev.map((a) => (a.id === assetId ? { ...a, signedUrl } : a)));
       } catch (err) {
         console.error('[useMediaLibrary] sign failed', err);

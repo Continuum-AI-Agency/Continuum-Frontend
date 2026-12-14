@@ -4,7 +4,6 @@ import { mediaSourceSchema } from '@continuum/contracts';
 import {
   buildLibraryQuery,
   CREATION_METHOD_GROUPS,
-  getLibrarySortOrder,
   KIND_FILTERS,
   MEDIA_SOURCES,
   SOURCE_FILTERS,
@@ -58,20 +57,6 @@ describe('browse taxonomy', () => {
     );
     expect(KIND_FILTERS.map((option) => option.value)).not.toContain('reel');
     expect(KIND_FILTERS.map((option) => option.value)).not.toContain('hyperframe');
-  });
-});
-
-describe('library sorting', () => {
-  it('maps every public sort to a database column and direction', () => {
-    expect(getLibrarySortOrder('created_desc')).toEqual({ column: 'created_at', ascending: false });
-    expect(getLibrarySortOrder('updated_desc')).toEqual({ column: 'updated_at', ascending: false });
-    expect(getLibrarySortOrder('name_asc')).toEqual({ column: 'file_name', ascending: true });
-    expect(getLibrarySortOrder('name_desc')).toEqual({ column: 'file_name', ascending: false });
-    expect(getLibrarySortOrder('size_desc')).toEqual({ column: 'size_bytes', ascending: false });
-    expect(getLibrarySortOrder('duration_desc')).toEqual({
-      column: 'duration_ms',
-      ascending: false,
-    });
   });
 });
 

@@ -7,6 +7,7 @@ import { ChatMediaCarousel } from '@/components/chat/media/ChatMedia';
 import type { ChatMedia } from '@/components/chat/media/media';
 import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { getClientRenderJob } from '@/lib/api/clientRenderJobs.client';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import type { CreativeArtifact } from '@/lib/jaina/schemas';
 import { fetchPaidScaffoldTreeRows } from '@/lib/paid-media/scaffold-tree-client';
 
@@ -63,21 +64,14 @@ export function PaidCreativeRenderStatus({
     setSignError(null);
     void Promise.all(
       job.resultAssetRefs.map(async (ref): Promise<ChatMedia | null> => {
-        const response = await fetch('/api/library/sign', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            brandId: render.brand_id,
-            assetId: ref.asset_id,
-            versionId: ref.version_id,
-          }),
+        const { signedUrl } = await signLibraryAssetUrl({
+          brandId: render.brand_id,
+          assetId: ref.asset_id,
+          versionId: ref.version_id,
+        }).catch(() => {
+          throw new LocalizedUiError(uiText('rendered_media_is_temporarily_unavailable_0d651e2'));
         });
-        const unavailable = () =>
-          new LocalizedUiError(uiText('rendered_media_is_temporarily_unavailable_0d651e2'));
-        if (!response.ok) throw unavailable();
-        const body = (await response.json()) as { signedUrl?: string };
-        if (!body.signedUrl) throw unavailable();
-        return { id: ref.asset_id, url: body.signedUrl, kind: 'video', name: 'Rendered reel' };
+        return { id: ref.asset_id, url: signedUrl, kind: 'video', name: 'Rendered reel' };
       }),
     )
       .then((items) => {

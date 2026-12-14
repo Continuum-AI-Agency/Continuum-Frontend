@@ -9,7 +9,6 @@ import {
   type CustomField,
   DEFAULT_SHARE_WATERMARK_TEMPLATE,
   isShareFeaturableFieldType,
-  listCustomFieldsResponseSchema,
   type ShareLinkBranding,
   type ShareLinkDetailResponse,
   type ShareLinkLayout,
@@ -35,6 +34,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { listCustomFields } from '@/lib/library/customFields';
 import { ShareLogoPicker } from './ShareLogoPicker';
 import { updateShareLinkSettings } from './shareLinkClient';
 
@@ -124,13 +124,9 @@ export function ShareLinkSettings({
 
   useEffect(() => {
     let live = true;
-    void fetch(`/api/library/custom-fields?brandId=${encodeURIComponent(link.brandId)}`)
-      .then((response) => response.json())
-      .then((body) => {
-        const parsed = listCustomFieldsResponseSchema.safeParse(body);
-        if (live && parsed.success) {
-          setFields(parsed.data.fields.filter((field) => isShareFeaturableFieldType(field.type)));
-        }
+    void listCustomFields({ brandId: link.brandId })
+      .then((brandFields) => {
+        if (live) setFields(brandFields.filter((field) => isShareFeaturableFieldType(field.type)));
       })
       .catch(() => undefined);
     return () => {

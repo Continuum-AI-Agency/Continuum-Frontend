@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast-imperative';
-import { approvalReportHref, requestCollectionReview } from '@/lib/library/review';
+import { downloadApprovalReport, requestCollectionReview } from '@/lib/library/review';
 import { fetchReviewPingTargets, type ReviewPingTarget } from '@/lib/notifications/reviewPing';
 
 type Props = {
@@ -161,14 +161,22 @@ export function RequestCollectionReviewDialog({
           className="min-h-16 text-xs"
         />
         <DialogFooter className="items-center sm:justify-between">
-          <a
-            href={approvalReportHref({ brandId, collectionId })}
-            download
+          <button
+            type="button"
+            onClick={() =>
+              downloadApprovalReport({ brandId, collectionId }).catch((error: unknown) =>
+                toast.error(
+                  translateUi('export_failed_value0_7abcae8b', {
+                    value0: String((error as Error).message),
+                  }),
+                ),
+              )
+            }
             className="text-xs text-muted-foreground underline-offset-2 hover:underline"
           >
             {' '}
             {translateUi('approval_report_bb125019')}
-          </a>
+          </button>
           <Button
             type="button"
             size="sm"

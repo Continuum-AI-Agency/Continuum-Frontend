@@ -1,8 +1,13 @@
 'use client';
 
+import {
+  LIBRARY_API,
+  libraryStillsResponseSchema,
+  type LibraryStillEdge as StillEdge,
+} from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
-
-export type StillEdge = 96 | 160 | 320 | 480;
+import type { z } from 'zod';
+import { http } from '@/lib/api/http';
 
 const BATCH = 100;
 
@@ -18,13 +23,12 @@ async function flush(queueKey: string) {
   for (let start = 0; start < ids.length; start += BATCH) {
     const assetIds = ids.slice(start, start + BATCH);
     try {
-      const response = await fetch('/api/library/stills', {
+      const { stills } = await http.request<z.infer<typeof libraryStillsResponseSchema>>({
+        path: LIBRARY_API.stills,
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ brandId: queue.brandId, assetIds, edge: queue.edge }),
+        body: { brandId: queue.brandId, assetIds, edge: queue.edge },
+        schema: libraryStillsResponseSchema,
       });
-      if (!response.ok) throw new Error(`stills ${response.status}`);
-      const { stills } = (await response.json()) as { stills: Record<string, string | null> };
       for (const id of assetIds) {
         for (const waiter of queue.waiters.get(id) ?? []) waiter.resolve(stills[id] ?? null);
       }

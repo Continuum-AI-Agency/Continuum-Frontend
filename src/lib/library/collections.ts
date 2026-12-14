@@ -7,13 +7,19 @@
 // while a caller that must distinguish "no collections" from "could not load"
 // (the automation picker, which degrades to a raw id field) can see the error.
 
-import type { MediaCollection } from '@continuum/contracts';
+import {
+  LIBRARY_API,
+  libraryApiPath,
+  libraryCollectionsResponseSchema,
+  type MediaCollection,
+} from '@continuum/contracts';
+import type { z } from 'zod';
+import { http } from '@/lib/api/http';
 
 export async function fetchLibraryCollections(brandId: string): Promise<MediaCollection[]> {
-  const response = await fetch(`/api/library/collections?brandId=${encodeURIComponent(brandId)}`);
-  if (!response.ok) {
-    throw new Error(`Unable to load Library collections (${response.status})`);
-  }
-  const payload = (await response.json()) as { collections?: MediaCollection[] };
-  return payload.collections ?? [];
+  const { collections } = await http.request<z.infer<typeof libraryCollectionsResponseSchema>>({
+    path: libraryApiPath(LIBRARY_API.collections, { brandId }),
+    schema: libraryCollectionsResponseSchema,
+  });
+  return collections;
 }

@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  LIBRARY_TRASH_RETENTION_DAYS,
-  type LibraryTrashItem,
-  libraryTrashPageSchema,
-} from '@continuum/contracts';
+import { LIBRARY_TRASH_RETENTION_DAYS, type LibraryTrashItem } from '@continuum/contracts';
 import { ArrowLeft, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -12,17 +8,10 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast-imperative';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { listLibraryTrash } from '@/lib/library/browse';
 import { restoreAssetsOperation } from '@/lib/library/creativeOperations';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { AssetThumb } from '../views/AssetThumb';
-
-async function fetchTrash(brandId: string): Promise<LibraryTrashItem[]> {
-  const response = await fetch(`/api/library/assets/trash?${new URLSearchParams({ brandId })}`);
-  if (!response.ok) throw new Error(`Loading the trash failed (${response.status})`);
-  const parsed = libraryTrashPageSchema.safeParse(await response.json());
-  if (!parsed.success) throw new Error('Trash response was malformed');
-  return parsed.data.items;
-}
 
 function deletedLabel(iso: string, locale: UiLocale = 'en'): string {
   return new Date(iso).toLocaleString(locale, {
@@ -55,9 +44,9 @@ export function TrashView({
 
   useEffect(() => {
     let cancelled = false;
-    fetchTrash(brandId)
-      .then((next) => {
-        if (!cancelled) setItems(next);
+    listLibraryTrash(brandId)
+      .then((page) => {
+        if (!cancelled) setItems(page.items);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(uiErrorText(err));

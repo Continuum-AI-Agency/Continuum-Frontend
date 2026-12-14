@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API } from '@continuum/contracts';
 
 const requestMock = mock((_args: { path: string; method?: string; body?: unknown }) =>
   Promise.resolve<unknown>({
@@ -97,32 +98,21 @@ describe('signOrganicMediaAsset', () => {
 });
 
 describe('signMediaAsset', () => {
-  const originalFetch = globalThis.fetch;
-  const fetchMock = mock((_input: unknown, _init?: unknown) =>
-    Promise.resolve(
-      new Response(JSON.stringify({ signedUrl: 'https://signed.example.com/asset.png' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    ),
-  );
-
   beforeEach(() => {
     resetSignedUrlCache();
-    fetchMock.mockClear();
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    requestMock.mockClear();
+    requestMock.mockImplementation(() =>
+      Promise.resolve({ signedUrl: 'https://signed.example.com/asset.png', thumbnailUrl: null }),
+    );
   });
 
-  afterAll(() => {
-    globalThis.fetch = originalFetch;
-  });
-
-  it('caches by asset id under its own key namespace', async () => {
+  it('signs through the Library route and caches by asset id under its own key namespace', async () => {
     const params = { brandId: 'brand-1', assetId: 'asset-1' };
 
     await expect(signMediaAsset(params)).resolves.toBe('https://signed.example.com/asset.png');
     await expect(signMediaAsset(params)).resolves.toBe('https://signed.example.com/asset.png');
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(requestMock.mock.calls[0]?.[0]).toMatchObject({ path: LIBRARY_API.sign, body: params });
   });
 });

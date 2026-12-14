@@ -1,6 +1,7 @@
 'use client';
 
 import { formatMiB, type ParsedReferenceDropPayload } from '@/lib/ai-studio/referenceDrop';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import { createSignedAssetUrl } from '@/lib/creative-assets/storageClient';
 
 export async function resolveDroppedBase64(
@@ -45,17 +46,11 @@ async function createFreshSignedUrl(
   parsed: Extract<ParsedReferenceDropPayload, { kind: 'remote' }>,
 ): Promise<string> {
   if (parsed.brandId && parsed.assetId) {
-    const resp = await fetch('/api/library/sign', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brandId: parsed.brandId, assetId: parsed.assetId }),
+    const { signedUrl } = await signLibraryAssetUrl({
+      brandId: parsed.brandId,
+      assetId: parsed.assetId,
     });
-    if (!resp.ok) {
-      throw new Error(`Failed to sign library asset: ${resp.status}`);
-    }
-    const data = (await resp.json()) as { signedUrl?: string };
-    if (data.signedUrl) return data.signedUrl;
-    throw new Error('Failed to sign library asset');
+    return signedUrl;
   }
 
   if (parsed.path) {

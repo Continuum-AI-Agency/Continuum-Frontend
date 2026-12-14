@@ -11,7 +11,9 @@
 import {
   type CanvasLibraryNodeType,
   canvasLibrarySource,
+  type LibraryCanvasTemplate,
   type MediaAsset,
+  templateSupportsAsset,
 } from '@continuum/contracts';
 import { ExternalLink, Loader2, Workflow } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -28,8 +30,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
-import type { LibraryCanvasTemplate } from '@/lib/library/canvasTemplates';
-import { templateSupportsAsset } from '@/lib/library/canvasTemplates';
 import {
   CANVAS_ROUTE,
   fetchDerivedCanvasAssets,

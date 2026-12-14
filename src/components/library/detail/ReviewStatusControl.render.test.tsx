@@ -1,7 +1,14 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import type { MediaAsset } from '@continuum/contracts';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API, type MediaAsset } from '@continuum/contracts';
 import { cleanup, render, waitFor } from '@/components/library/__tests__/renderWithCreativeI18n';
-import { ReviewStatusControl } from './ReviewStatusControl';
+
+type BackendRead = (path: string) => Promise<unknown>;
+let readBackend: BackendRead = async () => ({});
+mock.module('@/lib/api/http', () => ({
+  http: { request: ({ path }: { path: string }) => readBackend(path) },
+}));
+
+const { ReviewStatusControl } = await import('./ReviewStatusControl');
 
 afterEach(cleanup);
 
@@ -17,14 +24,13 @@ const asset = {
   reviewStateId: null,
 } as unknown as MediaAsset;
 
-function stubFetch(requests: string[]) {
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
-    requests.push(url);
-    if (url.startsWith('/api/library/review/labels')) {
-      return Response.json({ labels: [], customStates: [] });
+function stubBackend(requests: string[]) {
+  readBackend = async (path) => {
+    requests.push(path);
+    if (path.startsWith(LIBRARY_API.reviewLabels)) {
+      return { labels: [], customStates: [] };
     }
-    return Response.json({
+    return {
       events: [],
       versions: [
         {
@@ -42,14 +48,14 @@ function stubFetch(requests: string[]) {
           reviewStateId: null,
         },
       ],
-    });
-  }) as typeof fetch;
+    };
+  };
 }
 
 describe('ReviewStatusControl on an older version', () => {
   it("reads and shows that version's own decided state, not the head's", async () => {
     const requests: string[] = [];
-    stubFetch(requests);
+    stubBackend(requests);
     const { container } = render(
       <ReviewStatusControl brandId={BRAND} asset={asset} version={{ id: V1, versionNumber: 1 }} />,
     );
@@ -57,13 +63,13 @@ describe('ReviewStatusControl on an older version', () => {
     expect(pill().getAttribute('data-review-version')).toBe(V1);
     await waitFor(() => expect(pill().getAttribute('data-review-status')).toBe('approved'));
     expect(pill().textContent).toContain('v1 · Approved');
-    expect(requests.some((url) => url.startsWith(`/api/library/review?brandId=${BRAND}`))).toBe(
+    expect(requests.some((path) => path.startsWith(`${LIBRARY_API.review}?brandId=${BRAND}`))).toBe(
       true,
     );
   });
 
   it('keeps showing the version state after the asset refreshes (onChanged)', async () => {
-    stubFetch([]);
+    stubBackend([]);
     const { container, rerender } = render(
       <ReviewStatusControl brandId={BRAND} asset={asset} version={{ id: V1, versionNumber: 1 }} />,
     );
@@ -82,7 +88,7 @@ describe('ReviewStatusControl on an older version', () => {
   });
 
   it('shows the head status when no older version is on stage', () => {
-    stubFetch([]);
+    stubBackend([]);
     const { container } = render(<ReviewStatusControl brandId={BRAND} asset={asset} />);
     const pill = container.querySelector('[data-review-status]') as HTMLElement;
     expect(pill.getAttribute('data-review-version')).toBe('head');

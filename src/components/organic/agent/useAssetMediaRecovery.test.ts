@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API } from '@continuum/contracts';
 import { act, waitFor } from '@testing-library/react';
 import type { ChatMedia } from '@/components/chat/media/media';
 import { renderHook } from '@/i18n/__tests__/render';
@@ -9,7 +10,7 @@ const originalFetch = globalThis.fetch;
 const fetchMock = mock((_url: string, init?: RequestInit) => {
   const { assetId } = JSON.parse(String(init?.body)) as { assetId: string };
   return Promise.resolve(
-    new Response(JSON.stringify({ signedUrl: `https://fresh/${assetId}`, expiresAt: null })),
+    Response.json({ signedUrl: `https://fresh/${assetId}`, thumbnailUrl: null }),
   );
 });
 
@@ -36,7 +37,7 @@ describe('useAssetMediaRecovery', () => {
 
     act(() => result.current.recover(upload));
     await waitFor(() => expect(result.current.resolve(upload).url).toBe('https://fresh/asset-1'));
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/library/sign');
+    expect(fetchMock.mock.calls[0]?.[0].endsWith(LIBRARY_API.sign)).toBe(true);
   });
 
   it('does nothing for a tile with no asset id or no brand', () => {

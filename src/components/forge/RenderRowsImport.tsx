@@ -11,7 +11,6 @@ import {
   kitColumns,
   type MediaAsset,
   matchAssetByName,
-  mediaAssetSchema,
   parseDelimited,
   pickSheet,
   prepareImport,
@@ -44,6 +43,7 @@ import {
 import { toast } from '@/components/ui/toast-imperative';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
+import { findLibraryAsset, listLibraryAssets } from '@/lib/library/browse';
 import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
 import { cn } from '@/lib/utils';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
@@ -95,17 +95,9 @@ const emptyMapping = (): Mapping => ({
   kits: {},
 });
 
-/** GET /api/library/assets by id; null when the brand has no such asset, throws when the lookup fails. */
-export async function lookupLibraryAsset(
-  brandId: string,
-  assetId: string,
-): Promise<MediaAsset | null> {
-  const query = new URLSearchParams({ brandId, assetId, limit: '1' });
-  const response = await fetch(`/api/library/assets?${query}`);
-  if (!response.ok) throw new Error(`library_lookup_${response.status}`);
-  const payload = (await response.json()) as { items?: unknown[] };
-  const item = payload.items?.[0];
-  return item === undefined ? null : mediaAssetSchema.parse(item);
+/** One Library asset by id; null when the brand has no such asset, throws when the lookup fails. */
+export function lookupLibraryAsset(brandId: string, assetId: string): Promise<MediaAsset | null> {
+  return findLibraryAsset(brandId, assetId);
 }
 
 /** lookupLibraryAsset with a failed request read as missing. */
@@ -123,20 +115,15 @@ export async function fetchLibraryAsset(
 async function libraryImages(brandId: string): Promise<MediaAsset[]> {
   const images: MediaAsset[] = [];
   for (let page = 0; page < LIBRARY_PAGES; page += 1) {
-    const query = new URLSearchParams({
+    const result = await listLibraryAssets({
       brandId,
       kind: 'image',
       limit: '96',
       offset: String(page * 96),
-    });
-    const response = await fetch(`/api/library/assets?${query}`);
-    if (!response.ok) break;
-    const items = ((await response.json()) as { items?: unknown[] }).items ?? [];
-    for (const item of items) {
-      const parsed = mediaAssetSchema.safeParse(item);
-      if (parsed.success) images.push(parsed.data);
-    }
-    if (items.length < 96) break;
+    }).catch(() => null);
+    if (!result) break;
+    images.push(...result.items);
+    if (result.items.length < 96) break;
   }
   return images;
 }

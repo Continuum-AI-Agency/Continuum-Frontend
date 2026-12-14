@@ -1,4 +1,5 @@
 import { http } from '@/lib/api/http';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 
 type HyperframeSignResponse = { signedUrl: string; expiresAt: string };
 
@@ -97,7 +98,7 @@ export const signOrganicMediaAsset = signHyperframeAsset;
  * Mint a fresh signed URL for a media-library asset by its registry id. Generated
  * post/carousel/reel media is registered in media.assets (source 'ai_generated');
  * the FE previews lazily from a re-signable assetId rather than holding base64.
- * Reuses the same same-origin route the Media Library realtime hook uses.
+ * Reuses the Library sign route the Media Library realtime hook uses.
  */
 export async function signMediaAsset(params: {
   brandId: string;
@@ -109,15 +110,8 @@ export async function signMediaAsset(params: {
 
   return dedupe(key, async () => {
     try {
-      const res = await fetch('/api/library/sign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { signedUrl?: string; expiresAt?: string };
-      const signedUrl = data.signedUrl ?? null;
-      if (signedUrl) cacheSignedUrl(key, signedUrl, data.expiresAt);
+      const { signedUrl } = await signLibraryAssetUrl(params);
+      cacheSignedUrl(key, signedUrl);
       return signedUrl;
     } catch (err) {
       console.warn('[media-sign] failed', err);

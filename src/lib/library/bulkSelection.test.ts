@@ -1,10 +1,19 @@
-import { describe, expect, it } from 'bun:test';
-import {
-  chunkIds,
-  fetchAllMatchingAssetIds,
-  writeInChunks,
-  writeInChunksSkippingVanished,
-} from './bulkSelection';
+import { describe, expect, it, mock } from 'bun:test';
+
+const seen: string[] = [];
+mock.module('@/lib/api/http', () => ({
+  http: {
+    request: async ({ path }: { path: string }) => {
+      seen.push(path);
+      return new URL(path, 'http://x').searchParams.get('cursor')
+        ? { items: [{ id: 'b' }, { id: 'c' }], nextCursor: null }
+        : { items: [{ id: 'a' }, { id: 'b' }], nextCursor: 'next' };
+    },
+  },
+}));
+
+const { chunkIds, fetchAllMatchingAssetIds, writeInChunks, writeInChunksSkippingVanished } =
+  await import('./bulkSelection');
 
 const ids = (n: number) => Array.from({ length: n }, (_, index) => `a${index}`);
 
@@ -30,20 +39,10 @@ describe('writeInChunks', () => {
 
 describe('fetchAllMatchingAssetIds', () => {
   it('follows the cursor, keeps the page filters, and scopes to the collection', async () => {
-    const seen: string[] = [];
-    const fetchImpl = (async (url: string) => {
-      seen.push(url);
-      const cursor = new URL(url, 'http://x').searchParams.get('cursor');
-      const page = cursor
-        ? { items: [{ id: 'b' }, { id: 'c' }], nextCursor: null }
-        : { items: [{ id: 'a' }, { id: 'b' }], nextCursor: 'next' };
-      return new Response(JSON.stringify(page));
-    }) as unknown as typeof fetch;
     const result = await fetchAllMatchingAssetIds({
       brandId: 'brand',
       search: '?tags=hero&cursor=stale',
       collectionId: 'col',
-      fetchImpl,
     });
     expect(result).toEqual(['a', 'b', 'c']);
     const first = new URL(seen[0] ?? '', 'http://x').searchParams;

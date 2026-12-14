@@ -1,45 +1,33 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { fetchLibraryCollections } from './collections';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+
+const requestMock = mock((_options: unknown): Promise<unknown> => Promise.resolve({}));
+
+mock.module('@/lib/api/http', () => ({ http: { request: requestMock } }));
+
+const { ApiError } = await import('@/lib/api/errors');
+const { fetchLibraryCollections } = await import('./collections');
 
 const BRAND_ID = '11111111-1111-4111-8111-111111111111';
-const realFetch = globalThis.fetch;
 
-afterEach(() => {
-  globalThis.fetch = realFetch;
+beforeEach(() => {
+  requestMock.mockReset();
 });
 
-function stubFetch(response: { ok: boolean; status?: number; body?: unknown }) {
-  const calls: string[] = [];
-  globalThis.fetch = mock((input: RequestInfo | URL) => {
-    calls.push(String(input));
-    return Promise.resolve({
-      ok: response.ok,
-      status: response.status ?? (response.ok ? 200 : 500),
-      json: () => Promise.resolve(response.body ?? {}),
-    } as Response);
-  }) as unknown as typeof fetch;
-  return calls;
-}
-
 describe('fetchLibraryCollections', () => {
-  it('reads the brand collections from the Library endpoint', async () => {
-    const calls = stubFetch({ ok: true, body: { collections: [{ id: 'col-1', name: 'Brand' }] } });
+  it('reads the brand collections from the Backend Library route', async () => {
+    const collection = { id: 'col-1', name: 'Brand' };
+    requestMock.mockResolvedValueOnce({ collections: [collection] });
 
     const collections = await fetchLibraryCollections(BRAND_ID);
 
-    expect(calls[0]).toBe(`/api/library/collections?brandId=${BRAND_ID}`);
-    expect(collections).toEqual([{ id: 'col-1', name: 'Brand' }] as never);
-  });
-
-  it('treats a response without collections as an empty list', async () => {
-    stubFetch({ ok: true, body: {} });
-    expect(await fetchLibraryCollections(BRAND_ID)).toEqual([]);
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: `/api/media/library/collections?brandId=${BRAND_ID}` }),
+    );
+    expect(collections).toEqual([collection] as never);
   });
 
   it('throws on a failed read so a caller can tell an outage from an empty library', async () => {
-    stubFetch({ ok: false, status: 503 });
-    expect(fetchLibraryCollections(BRAND_ID)).rejects.toThrow(
-      'Unable to load Library collections (503)',
-    );
+    requestMock.mockRejectedValueOnce(new ApiError('Service Unavailable', 503));
+    expect(fetchLibraryCollections(BRAND_ID)).rejects.toMatchObject({ status: 503 });
   });
 });

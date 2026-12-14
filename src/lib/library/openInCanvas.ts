@@ -1,71 +1,54 @@
-// Wire schema + browser client for the Library → Canvas handoff. Both ends of this
-// call live in the Frontend (a Next route handler and the detail modal), so the
-// schema is local rather than in @continuum/contracts — nothing crosses the FE↔BE
-// boundary here. The Backend's own canvas seam is the MCP studio_workflow tool,
-// which writes the same canvas_sessions row through its own contract.
+// Browser client for the Library → Canvas handoff. The Backend seeds the asset into the
+// canvas room the user is about to land in (LIBRARY_API.openInCanvas); the graph it writes
+// and the wire shapes are the shared Open in Canvas contract in @continuum/contracts.
 
-import { type MediaAsset, mediaAssetSchema } from '@continuum/contracts';
-import { z } from 'zod';
+import {
+  LIBRARY_API,
+  libraryApiPath,
+  libraryDerivedResponseSchema,
+  type MediaAsset,
+  type OpenInCanvasRequest,
+  type OpenInCanvasResponse,
+  openInCanvasResponseSchema,
+} from '@continuum/contracts';
+import type { z } from 'zod';
+import { http } from '@/lib/api/http';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { recordCanvasLineage } from '@/StudioCanvas/library/libraryContextStore';
-import { LIBRARY_CANVAS_TEMPLATES } from './canvasTemplates';
 import {
   registerAssetVersion,
   signVersionUpload,
   transitionAssetReviewOperation,
 } from './creativeOperations';
 
-export const openInCanvasRequestSchema = z
-  .object({
-    brandId: z.string().uuid(),
-    assetId: z.string().uuid(),
-    template: z.enum(LIBRARY_CANVAS_TEMPLATES),
-  })
-  .strict();
-export type OpenInCanvasRequest = z.infer<typeof openInCanvasRequestSchema>;
-
-export const openInCanvasResponseSchema = z
-  .object({
-    roomId: z.string().uuid(),
-    seedId: z.string().min(1),
-    referenceNodeId: z.string().min(1),
-    genNodeIds: z.array(z.string().min(1)),
-  })
-  .strict();
-export type OpenInCanvasResponse = z.infer<typeof openInCanvasResponseSchema>;
-
 export const CANVAS_ROUTE = '/ai-studio';
 
-export async function seedCanvasFromLibrary(
-  request: OpenInCanvasRequest,
-  fetchImpl: typeof fetch = fetch,
-): Promise<OpenInCanvasResponse> {
-  const response = await fetchImpl('/api/library/open-in-canvas', {
+export function seedCanvasFromLibrary(request: OpenInCanvasRequest): Promise<OpenInCanvasResponse> {
+  return http.request<z.infer<typeof openInCanvasResponseSchema>>({
+    path: LIBRARY_API.openInCanvas,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    body: request,
+    schema: openInCanvasResponseSchema,
   });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(detail || `Could not open this asset in the canvas (${response.status})`);
-  }
-  return openInCanvasResponseSchema.parse(await response.json());
 }
 
-const derivedAssetsResponseSchema = z.object({ assets: z.array(mediaAssetSchema) });
-
 // Everything generated FROM this asset: canvas outputs from a room it seeded, canvas
-// outputs it was wired into as a reference, and its Smart resize variants. The route
+// outputs it was wired into as a reference, and its Smart resize variants. The Backend
 // resolves the lineage through media_get_asset_usage, so this list matches the usage
 // panel exactly.
-export async function fetchDerivedCanvasAssets(
-  params: { brandId: string; assetId: string },
-  fetchImpl: typeof fetch = fetch,
-): Promise<MediaAsset[]> {
-  const query = new URLSearchParams({ brandId: params.brandId, assetId: params.assetId });
-  const response = await fetchImpl(`/api/library/derived?${query.toString()}`);
-  if (!response.ok) throw new Error('Could not load the canvas outputs for this asset');
-  return derivedAssetsResponseSchema.parse(await response.json()).assets;
+export async function fetchDerivedCanvasAssets(params: {
+  brandId: string;
+  assetId: string;
+}): Promise<MediaAsset[]> {
+  const { assets } = await http
+    .request<z.infer<typeof libraryDerivedResponseSchema>>({
+      path: libraryApiPath(LIBRARY_API.derived, params),
+      schema: libraryDerivedResponseSchema,
+    })
+    .catch((error: unknown) => {
+      throw new Error('Could not load the canvas outputs for this asset', { cause: error });
+    });
+  return assets;
 }
 
 // Promotes a canvas output (listed on the Library asset it derived from) onto that asset

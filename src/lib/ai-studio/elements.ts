@@ -45,7 +45,9 @@ import {
 } from '@continuum/contracts';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
+import { ApiError } from '@/lib/api/errors';
 import { http } from '@/lib/api/http';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import type { ImageReferenceType } from '@/StudioCanvas/types';
 
 export type { ElementCategory, ElementFact, ElementRecord, ElementUseIntent };
@@ -311,26 +313,17 @@ export const signedAssetUrlQueryKey = (brandId: string | undefined, assetId: str
   assetId,
 ];
 
-export class AssetSignError extends Error {
-  constructor(readonly status: number) {
-    super(`Failed to sign asset: ${status}`);
-  }
-}
-
 export async function signLibraryAsset(
   brandId: string,
   assetId: string,
   versionId?: string,
 ): Promise<string> {
-  const response = await fetch('/api/library/sign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ brandId, assetId, ...(versionId ? { versionId } : {}) }),
+  const { signedUrl } = await signLibraryAssetUrl({
+    brandId,
+    assetId,
+    ...(versionId ? { versionId } : {}),
   });
-  if (!response.ok) throw new AssetSignError(response.status);
-  const data = (await response.json()) as { signedUrl?: string };
-  if (!data.signedUrl) throw new Error('Failed to sign asset');
-  return data.signedUrl;
+  return signedUrl;
 }
 
 /**
@@ -345,7 +338,7 @@ export async function signLibraryAssetPreview(
   try {
     return await signLibraryAsset(brandId, assetId);
   } catch (error) {
-    if (error instanceof AssetSignError && error.status === 404) return null;
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }

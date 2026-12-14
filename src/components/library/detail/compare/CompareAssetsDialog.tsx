@@ -11,6 +11,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { findLibraryAsset } from '@/lib/library/browse';
 import { listAssetVersions } from '@/lib/library/versions';
 import { resolveStageMedia } from '../stageMedia';
 import { CompareDialog, type CompareOption } from './CompareDialog';
@@ -27,11 +28,7 @@ type Props = {
 type Loaded = { options: CompareOption[]; initialAId: string; initialBId: string; title: string };
 
 async function loadAsset(brandId: string, assetId: string): Promise<MediaAsset> {
-  const query = new URLSearchParams({ brandId, assetId, limit: '1' });
-  const response = await fetch(`/api/library/assets?${query.toString()}`);
-  if (!response.ok) throw new Error(`Could not load an asset (${response.status})`);
-  const body = (await response.json()) as { items?: MediaAsset[] };
-  const asset = body.items?.find((item) => item.id === assetId);
+  const asset = await findLibraryAsset(brandId, assetId);
   if (!asset) throw new Error('One of the assets is no longer in the library');
   return asset;
 }

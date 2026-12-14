@@ -10,6 +10,7 @@ import {
   waitFor,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { registerToastSink } from '@/components/ui/toast-imperative';
+import { ApiError } from '@/lib/api/errors';
 import type { RequestRow } from './renderRequestRows';
 
 const importMedia = mock(async () => ({
@@ -35,6 +36,15 @@ const uploadMediaAsset = mock(async ({ file }: { file: File }) => ({
   signedUrl: `https://cdn.test/${file.name}`,
 }));
 
+// The Library's assets route, as each spec answers it: (query params) → the page's items.
+type LibraryAnswer = (params: URLSearchParams) => unknown[];
+let answerLibrary: LibraryAnswer = () => [];
+const libraryRequest = mock(async ({ path }: { path: string }) => ({
+  items: answerLibrary(new URL(path, 'http://localhost').searchParams),
+  nextOffset: null,
+}));
+
+mock.module('@/lib/api/http', () => ({ http: { request: libraryRequest } }));
 mock.module('@/lib/library/uploadMediaAsset', () => ({ uploadMediaAsset }));
 mock.module('@/StudioCanvas/nodes/api-render/apiRendersApi', () => ({
   apiRendersApi: { importMedia, getImportMapping, saveImportMapping, suggestRows },
@@ -46,10 +56,10 @@ const { RenderRowsImport, downloadTemplateCsv } = await import('./RenderRowsImpo
 // (a global shim in the shared setup drops other files' tests).
 installPickerDomGlobals();
 
-const realFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
-  globalThis.fetch = realFetch;
+  answerLibrary = () => [];
+  libraryRequest.mockClear();
   importMedia.mockClear();
   getImportMapping.mockClear();
   saveImportMapping.mockClear();
@@ -110,18 +120,15 @@ const heroImage = {
 
 /** The Library lookup route, answering only for KNOWN (an image) and VIDEO. */
 function stubLibrary() {
-  const fetchMock = mock(async (input: RequestInfo | URL) => {
-    const assetId = new URL(String(input), 'http://localhost').searchParams.get('assetId');
-    const items =
-      assetId === KNOWN
-        ? [heroImage]
-        : assetId === VIDEO
-          ? [{ ...heroImage, id: VIDEO, kind: 'video', mimeType: 'video/mp4' }]
-          : [];
-    return new Response(JSON.stringify({ items }), { status: 200 });
-  });
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
-  return fetchMock;
+  answerLibrary = (params) => {
+    const assetId = params.get('assetId');
+    return assetId === KNOWN
+      ? [heroImage]
+      : assetId === VIDEO
+        ? [{ ...heroImage, id: VIDEO, kind: 'video', mimeType: 'video/mp4' }]
+        : [];
+  };
+  return libraryRequest;
 }
 
 function renderImport(
@@ -276,7 +283,9 @@ describe('RenderRowsImport', () => {
 
   test('a failed Library lookup is named, never loops, and retries on the next load', async () => {
     const fetchMock = stubLibrary();
-    fetchMock.mockImplementationOnce(async () => new Response('', { status: 500 }));
+    fetchMock.mockImplementationOnce(async () => {
+      throw new ApiError('Query failed', 500);
+    });
     renderImport();
     const sheet = `Name,Hero\nA,${KNOWN}\n`;
     chooseFile(csv(sheet));
@@ -587,17 +596,13 @@ describe('RenderRowsImport: the Caliente workbook', () => {
       title,
       fileName: `${title}.png`,
     });
-    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), 'http://localhost');
-      const items =
-        url.searchParams.get('kind') === 'image'
-          ? [
-              jersey('a1111111-1111-4111-8111-111111111111', 'Alianza Atletico'),
-              jersey('a2222222-2222-4222-8222-222222222222', 'Comerciantes Unidos'),
-            ]
-          : [];
-      return new Response(JSON.stringify({ items }), { status: 200 });
-    }) as unknown as typeof fetch;
+    answerLibrary = (params) =>
+      params.get('kind') === 'image'
+        ? [
+            jersey('a1111111-1111-4111-8111-111111111111', 'Alianza Atletico'),
+            jersey('a2222222-2222-4222-8222-222222222222', 'Comerciantes Unidos'),
+          ]
+        : [];
     const contractA = {
       outputs: [],
       variables: [
@@ -623,9 +628,6 @@ describe('RenderRowsImport: the Caliente workbook', () => {
 
 describe('RenderRowsImport: a dropped folder of pictures', () => {
   test('only the files a team names are uploaded, and each lands on its rows', async () => {
-    globalThis.fetch = mock(
-      async () => new Response(JSON.stringify({ items: [] }), { status: 200 }),
-    ) as unknown as typeof fetch;
     const contractA = {
       outputs: [],
       variables: [

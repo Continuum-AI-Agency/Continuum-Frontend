@@ -6,6 +6,7 @@
 import type { MediaAsset } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { listLibraryAssets } from '@/lib/library/browse';
 
 const PICKER_LIMIT = 48;
 
@@ -24,13 +25,14 @@ export function ShareLogoPicker({
 
   useEffect(() => {
     let live = true;
-    const query = new URLSearchParams({ brandId, kind: 'image', limit: String(PICKER_LIMIT) });
-    void fetch(`/api/library/assets?${query}`)
-      .then((response) => (response.ok ? response.json() : { items: [] }))
-      .then((body: { items?: MediaAsset[] }) => {
-        if (live) setImages(body.items ?? []);
+    listLibraryAssets({ brandId, kind: 'image', limit: String(PICKER_LIMIT) })
+      .then((page) => {
+        if (live) setImages(page.items);
       })
-      .catch(() => undefined);
+      // No images to offer is the picker's quiet answer: the brand kit logo stays chosen.
+      .catch(() => {
+        if (live) setImages([]);
+      });
     return () => {
       live = false;
     };

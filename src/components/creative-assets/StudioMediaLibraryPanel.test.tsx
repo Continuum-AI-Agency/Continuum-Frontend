@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { MediaAsset, OnboardingInspirationsStreamFrame } from '@continuum/contracts';
+import {
+  LIBRARY_API,
+  type MediaAsset,
+  type OnboardingInspirationsStreamFrame,
+} from '@continuum/contracts';
 import {
   act,
   cleanup,
@@ -81,23 +85,20 @@ const postPulled = (id: string): OnboardingInspirationsStreamFrame =>
     data: { competitorName: 'Rival Co', post: { id, imageUrl: `https://example.test/${id}.jpg` } },
   }) as unknown as OnboardingInspirationsStreamFrame;
 
-// Sequenced list responses: each call to GET /api/library/browse pops the next
-// page from this queue, so a re-read after a pull can return different rows.
+// Sequenced list responses: each browse read pops the next page from this queue, so a
+// re-read after a pull can return different rows.
 let listPages: MediaAsset[][] = [];
 let listRequests: string[] = [];
 
-const installFetch = () => {
-  (globalThis as any).fetch = async (input: RequestInfo | URL) => {
-    const url = String(input);
-    listRequests.push(url);
-    const items = listPages.length > 1 ? (listPages.shift() ?? []) : (listPages[0] ?? []);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ items, nextCursor: null }),
-    } as unknown as Response;
-  };
-};
+mock.module('@/lib/api/http', () => ({
+  http: {
+    request: async ({ path }: { path: string }) => {
+      listRequests.push(path);
+      const items = listPages.length > 1 ? (listPages.shift() ?? []) : (listPages[0] ?? []);
+      return { items, nextCursor: null };
+    },
+  },
+}));
 
 const selectInspiration = async (getByTestId: (id: string) => HTMLElement) => {
   await act(async () => {
@@ -117,7 +118,6 @@ describe('StudioMediaLibraryPanel — Inspiration folder (#251)', () => {
     streamCalls = 0;
     listPages = [[]];
     listRequests = [];
-    installFetch();
   });
 
   afterEach(cleanup);
@@ -132,7 +132,7 @@ describe('StudioMediaLibraryPanel — Inspiration folder (#251)', () => {
     await settle();
 
     expect(listRequests.some((url) => url.includes('createdWith=inspiration'))).toBe(true);
-    expect(listRequests.some((url) => url.includes('/api/library/browse'))).toBe(true);
+    expect(listRequests.some((url) => url.includes(LIBRARY_API.browse))).toBe(true);
     expect(getAllByRole('img').length).toBe(4);
     expect(queryByTestId('studio-inspiration-empty')).toBeNull();
     // A populated folder still offers the tester's "regenerate" affordance.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { LibraryPlayback } from '@continuum/contracts';
+import { LIBRARY_API, type LibraryPlayback } from '@continuum/contracts';
 import {
   act,
   cleanup,
@@ -59,7 +59,7 @@ const playbackRequests: string[] = [];
 function stubFetch(playback: LibraryPlayback | null) {
   globalThis.fetch = (async (input: unknown) => {
     const url = String(input);
-    if (url.startsWith('/api/library/playback')) {
+    if (url.includes(LIBRARY_API.playback)) {
       playbackRequests.push(url);
       if (playback) return Response.json(playback);
     }
@@ -193,9 +193,9 @@ describe('VideoAnnotationPlayer — quality', () => {
   });
 
   it('keeps the current source when playback arrives after the reviewer has started', async () => {
-    let answer: (value: Response) => void = () => {};
+    let answer: ((value: Response) => void) | null = null;
     globalThis.fetch = (async (input: unknown) =>
-      String(input).startsWith('/api/library/playback')
+      String(input).includes(LIBRARY_API.playback)
         ? new Promise<Response>((resolve) => {
             answer = resolve;
           })
@@ -203,7 +203,9 @@ describe('VideoAnnotationPlayer — quality', () => {
     mount();
     video().currentTime = 3;
 
-    await act(async () => answer(Response.json(PLAYBACK)));
+    // The lookup goes out once the Backend client has read the session token.
+    await waitFor(() => expect(answer).not.toBeNull());
+    await act(async () => answer?.(Response.json(PLAYBACK)));
     await waitFor(() => expect(screen.queryByTestId('player-quality')).not.toBeNull());
     expect(root().dataset.playingRole).toBe('original');
     expect(video().getAttribute('src')).toBe(ORIGINAL);

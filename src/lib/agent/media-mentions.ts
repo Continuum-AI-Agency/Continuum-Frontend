@@ -4,17 +4,14 @@
 // subfolders — source folders (All / Uploads / AI creations / Canvas) plus the
 // brand's smart and manual collections — so a creative can be grabbed as agent
 // context the same way it is browsed in the Library. The pure mappers/builders
-// are unit-tested; the fetch helpers speak to the same /api/library endpoints
-// the Library page uses.
+// are unit-tested; the fetch helpers read the same Library routes the Library
+// page uses.
 
-import type {
-  AgentMentionReference,
-  MediaAsset,
-  MediaCollection,
-  MediaSearchResultItem,
-} from '@continuum/contracts';
+import type { AgentMentionReference, MediaAsset, MediaCollection } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import type { AgentMentionSuggestion } from '@/lib/agent-references';
+import { ApiError } from '@/lib/api/errors';
+import { listLibraryAssets, searchLibrary } from '@/lib/library/browse';
 import { fetchLibraryCollections } from '@/lib/library/collections';
 import {
   buildLibraryQuery,
@@ -186,10 +183,14 @@ export type FetchMediaMentionAssetsInput = {
   uiText?: MediaMentionText;
 };
 
+function nothingWhenRefused(error: unknown): null {
+  if (error instanceof ApiError) return null;
+  throw error;
+}
+
 // Lists library assets as mention suggestions. A query runs semantic search
-// (POST /api/library/search) honoring the source filter; an empty query — or
-// any collection browse, since the search endpoint has no collection filter —
-// lists via GET /api/library/assets and client-filters by the typed query.
+// honoring the source filter; an empty query, or any collection browse, lists the
+// Library's assets and client-filters by the typed query. A refused read suggests nothing.
 export async function fetchMediaMentionAssets(
   input: FetchMediaMentionAssetsInput,
 ): Promise<AgentMentionSuggestion[]> {
@@ -206,29 +207,21 @@ export async function fetchMediaMentionAssets(
 
   if (trimmed.length >= MIN_SEMANTIC_QUERY && !collectionId) {
     const contractSource = toContractSource(source);
-    const response = await fetch('/api/library/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        brandId,
-        mode: 'text',
-        query: trimmed,
-        limit,
-        ...(contractSource ? { filters: { source: contractSource } } : {}),
-      }),
-    });
-    if (!response.ok) return [];
-    const payload = (await response.json()) as { items?: MediaSearchResultItem[] };
-    return (payload.items ?? []).map((item) =>
+    const result = await searchLibrary({
+      brandId,
+      mode: 'text',
+      query: trimmed,
+      limit,
+      ...(contractSource ? { filters: { source: contractSource } } : {}),
+    }).catch(nothingWhenRefused);
+    return (result?.items ?? []).map((item) =>
       mediaAssetToMentionSuggestion(item.asset, referenceSource, uiText),
     );
   }
 
   const params = buildLibraryQuery({ brandId, source: source ?? 'all', collectionId, limit });
-  const response = await fetch(`/api/library/assets?${params.toString()}`);
-  if (!response.ok) return [];
-  const payload = (await response.json()) as { items?: MediaAsset[] };
-  const suggestions = (payload.items ?? []).map((asset) =>
+  const page = await listLibraryAssets(params).catch(nothingWhenRefused);
+  const suggestions = (page?.items ?? []).map((asset) =>
     mediaAssetToMentionSuggestion(asset, referenceSource, uiText),
   );
   return filterSuggestionsByQuery(suggestions, trimmed);

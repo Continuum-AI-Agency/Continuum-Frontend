@@ -1,11 +1,15 @@
 // A QuickTime/MP4 file's own start timecode (its `tmcd` track), for the player and marker
 // export. The reader is shared with the Backend media probe and lives in @continuum/contracts.
 
-import { findTimecodeTrack, httpRangeReader, readSourceTimecode } from '@continuum/contracts';
-import type { SourceTimecode } from './commentExport';
+import {
+  findTimecodeTrack,
+  httpRangeReader,
+  readSourceTimecode,
+  type SourceTimecode,
+} from '@continuum/contracts';
 
-export { findTimecodeTrack };
 export type { TimecodeTrack } from '@continuum/contracts';
+export { findTimecodeTrack };
 
 // The file's start timecode, or null when it carries none (or cannot be read).
 export async function readStartTimecode(

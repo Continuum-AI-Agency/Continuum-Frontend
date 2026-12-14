@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import type { LibraryPlayback, MediaAsset } from '@continuum/contracts';
+import { LIBRARY_API } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import {
   act,
@@ -441,7 +442,7 @@ describe('MediaCard video scrub', () => {
     answer = SPRITE_PLAYBACK;
     globalThis.fetch = (async (input: unknown) => {
       const url = String(input);
-      if (!url.startsWith('/api/library/playback')) return new Response(null, { status: 404 });
+      if (!url.includes(LIBRARY_API.playback)) return new Response(null, { status: 404 });
       requests.push(url);
       return Response.json(answer);
     }) as unknown as typeof fetch;
@@ -485,7 +486,8 @@ describe('MediaCard video scrub', () => {
     expect(requests).toEqual([]);
 
     fireEvent.pointerEnter(video, { clientX: 10 });
-    expect(requests).toHaveLength(1);
+    // The lookup goes out once the Backend client has read the session token.
+    await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toContain('assetId=asset-1');
     // The first hover plays while the lookup is in flight, and stops once a sprite is known.
     await waitFor(() => expect(calls.pauses).toBeGreaterThan(0));
@@ -506,8 +508,7 @@ describe('MediaCard video scrub', () => {
     const { video } = videoCard();
     await act(async () => {});
     fireEvent.pointerMove(video, { clientX: 10 });
-    expect(requests).toHaveLength(1);
-    await act(async () => {});
+    await waitFor(() => expect(requests).toHaveLength(1));
     await waitFor(() => {
       fireEvent.pointerMove(video, { clientX: 150 });
       expect(screen.getByTestId('card-scrub').dataset.tileIndex).toBe('75');

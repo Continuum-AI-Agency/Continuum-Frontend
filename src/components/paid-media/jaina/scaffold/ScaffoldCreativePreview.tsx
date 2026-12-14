@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from 'react';
 import { ChatMediaCarousel } from '@/components/chat/media/ChatMedia';
 import { Button } from '@/components/ui/button';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 
 export function ScaffoldCreativePreview({
   brandId,
@@ -37,24 +38,15 @@ export function ScaffoldCreativePreview({
     setError(null);
     if (!assetId || !brandId) return;
     const controller = new AbortController();
-    void fetch('/api/library/sign', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brandId, assetId }),
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Creative preview is temporarily unavailable.');
-        const data = (await response.json()) as {
-          signedUrl?: string;
-          thumbnailUrl?: string;
-          mimeType?: string;
-        };
-        if (!data.signedUrl) throw new Error('Creative preview is temporarily unavailable.');
+    void signLibraryAssetUrl({ brandId, assetId }, controller.signal)
+      .catch(() => {
+        throw new Error('Creative preview is temporarily unavailable.');
+      })
+      .then((data) => {
         if (!controller.signal.aborted) {
           const kind = data.mimeType?.startsWith('video/') ? 'video' : 'image';
           setFormat(kind);
-          setPreview({ url: data.signedUrl, thumbnailUrl: data.thumbnailUrl, kind });
+          setPreview({ url: data.signedUrl, thumbnailUrl: data.thumbnailUrl ?? undefined, kind });
         }
       })
       .catch((cause: unknown) => {

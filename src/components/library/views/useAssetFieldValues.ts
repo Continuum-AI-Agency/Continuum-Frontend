@@ -35,7 +35,7 @@ export function useAssetFieldValues(
     if (missing.length === 0) return;
     let cancelled = false;
     // ponytail: one GET per asset (the only values read the app has); a batched
-    // `assetIds=` read on /api/library/asset-fields if 48-row pages feel slow.
+    // `assetIds=` read on LIBRARY_API.assetFields if 48-row pages feel slow.
     Promise.all(
       missing.map((assetId) =>
         listAssetFieldValues({ brandId, assetId })

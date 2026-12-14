@@ -1,10 +1,11 @@
 // A canvas reloads with whatever URLs the saved row held, and every one of them has
 // expired. These cover the two ways a node says where its bytes live — storage
-// coordinates (backend route) and Library asset + exact version (same-origin route) —
+// coordinates (backend route) and Library asset + exact version (Library sign route) —
 // and what happens when only some of them can be re-signed.
 
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { CANVAS_MEDIA_SIGN_ROUTE } from '@continuum/contracts';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { CANVAS_MEDIA_SIGN_ROUTE, LIBRARY_API } from '@continuum/contracts';
+import { ApiError } from '@/lib/api/errors';
 import { clearSignedUrlCache } from './signedUrlCache';
 
 const BRAND_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -17,13 +18,30 @@ let backendCalls: Array<Record<string, unknown>> = [];
 let backendItems: Array<{ bucket: string; path: string; signedUrl: string }> = [];
 let backendThrows = false;
 
-mock.module('@/lib/api/http', () => ({
-  request: async (input: { path: string; body: Record<string, unknown> }) => {
+type SignBody = { brandId: string; assetId: string; versionId: string };
+let signCalls: SignBody[] = [];
+let refusedVersions: string[] = [];
+
+const versionUrl = (versionId: string) => `https://supabase.example/signed/${versionId}.png?fresh`;
+
+// Two Backend routes answer here: the Library sign route (asset + exact version) and the
+// canvas coordinate route.
+mock.module('@/lib/api/http', () => {
+  const request = async (input: { path: string; body: Record<string, unknown> }) => {
+    if (input.path === LIBRARY_API.sign) {
+      const body = input.body as SignBody;
+      signCalls.push(body);
+      if (refusedVersions.includes(body.versionId)) {
+        throw new ApiError('Asset version not found', 404);
+      }
+      return { signedUrl: versionUrl(body.versionId), thumbnailUrl: null };
+    }
     backendCalls.push(input.body);
     if (backendThrows) throw new Error('canvas media sign is down');
     return { items: backendItems };
-  },
-}));
+  };
+  return { request, http: { request } };
+});
 
 // Library renditions (bucket media-previews) are signed with the member's own browser
 // client; the Backend canvas route refuses that bucket by design.
@@ -46,13 +64,6 @@ mock.module('@/lib/supabase/client', () => ({
 
 const { resignCanvasNodes } = await import('./resignCanvasNodes');
 
-type SignBody = { brandId: string; assetId: string; versionId: string };
-let signCalls: SignBody[] = [];
-let refusedVersions: string[] = [];
-const originalFetch = globalThis.fetch;
-
-const versionUrl = (versionId: string) => `https://supabase.example/signed/${versionId}.png?fresh`;
-
 beforeEach(() => {
   // resignCanvasNodes now shares one signed-URL cache across callers, and that cache
   // is module-scoped. Without this reset a later case is served the previous case's
@@ -65,19 +76,6 @@ beforeEach(() => {
   previewSignCalls = [];
   signCalls = [];
   refusedVersions = [];
-  globalThis.fetch = (async (url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as SignBody;
-    signCalls.push(body);
-    if (url !== '/api/library/sign') throw new Error(`unexpected fetch to ${url}`);
-    if (refusedVersions.includes(body.versionId)) {
-      return new Response(JSON.stringify({ error: 'Asset version not found' }), { status: 404 });
-    }
-    return new Response(JSON.stringify({ signedUrl: versionUrl(body.versionId) }), { status: 200 });
-  }) as unknown as typeof fetch;
-});
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
 });
 
 const versionRef = (id: string, assetId: string, assetVersionId: string, type = 'image') =>

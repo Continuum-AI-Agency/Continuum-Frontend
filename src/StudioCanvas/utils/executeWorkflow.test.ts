@@ -2971,8 +2971,11 @@ describe('an edge that exists is never reported as missing', () => {
     const assetId = '22222222-2222-4222-8222-222222222222';
     globalThis.fetch = mock(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/api/library/sign')) {
-        return Response.json({ signedUrl: 'https://cdn.example.com/current-sheet.png' });
+      if (url.includes('/api/media/library/sign')) {
+        return Response.json({
+          signedUrl: 'https://cdn.example.com/current-sheet.png',
+          thumbnailUrl: null,
+        });
       }
       return Response.json({
         element: {

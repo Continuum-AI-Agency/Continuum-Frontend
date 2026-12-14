@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { libraryBrowseQuerySchema, type MediaAsset } from '@continuum/contracts';
 import { act, renderHook, waitFor } from '@/components/library/__tests__/renderWithCreativeI18n';
 
@@ -6,12 +6,21 @@ import { act, renderHook, waitFor } from '@/components/library/__tests__/renderW
 // or a silent end of pagination. The row topic is out of scope here.
 mock.module('@/lib/supabase/realtime', () => ({ subscribeToRowBroadcasts: () => () => {} }));
 
-const { useMediaLibrary } = await import('./useMediaLibrary');
+let answers: (() => unknown)[] = [];
+const paths: string[] = [];
+mock.module('@/lib/api/http', () => ({
+  http: {
+    request: async ({ path }: { path: string }) => {
+      paths.push(path);
+      const next = answers.shift();
+      if (!next) throw new Error(`unexpected request ${path}`);
+      return next();
+    },
+  },
+}));
 
-const realFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+const { useMediaLibrary } = await import('./useMediaLibrary');
+const { ApiError } = await import('@/lib/api/errors');
 
 const BRAND = '4b1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a10';
 const LEGAL = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d';
@@ -22,19 +31,15 @@ const NO_SEED: MediaAsset[] = [];
 const SEED = [asset('a1')];
 const STATES = [LEGAL];
 
-const page = (items: MediaAsset[], nextCursor: string | null) =>
-  new Response(JSON.stringify({ items, nextCursor }), { status: 200 });
-const failure = () => new Response(JSON.stringify({ error: 'Query failed' }), { status: 500 });
+const page = (items: MediaAsset[], nextCursor: string | null) => () => ({ items, nextCursor });
+const failure = () => () => {
+  throw new ApiError('Query failed', 500);
+};
 
-function serve(responses: Response[]) {
-  const urls: string[] = [];
-  globalThis.fetch = (async (url: string) => {
-    urls.push(String(url));
-    const next = responses.shift();
-    if (!next) throw new Error(`unexpected fetch ${url}`);
-    return next;
-  }) as typeof fetch;
-  return urls;
+function serve(responses: (() => unknown)[]) {
+  answers = responses;
+  paths.length = 0;
+  return paths;
 }
 
 describe('useMediaLibrary — failed browse reads', () => {

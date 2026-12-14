@@ -19,9 +19,13 @@
 
 import type { CommentVisibility, MediaComment } from '@continuum/contracts';
 import {
+  COMMENT_EXPORT_FORMATS,
+  type CommentExportFormat,
   HASHTAG_TOKEN_PATTERN,
   parseCommentHashtags,
   splitCommentBodyForRender,
+  TIMELINE_STARTS,
+  type TimelineStart,
 } from '@continuum/contracts';
 import {
   Check,
@@ -56,18 +60,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast-imperative';
-import {
-  COMMENT_EXPORT_FORMATS,
-  type CommentExportFormat,
-  TIMELINE_STARTS,
-  type TimelineStart,
-} from '@/lib/library/commentExport';
 import type { CommentThread, CommentThreadGroups } from '@/lib/library/comments';
 import {
   type CommentAttachmentPreview,
-  commentExportHref,
   displayNameFromEmail,
-  downloadFromRoute,
+  downloadCommentExport,
   editorViewHref,
   initialsFor,
   listCommentAttachmentPreviews,
@@ -773,15 +770,13 @@ export function CommentThreads({
                   className="text-xs"
                   data-export-format={format}
                   onSelect={() => {
-                    downloadFromRoute(
-                      commentExportHref({
-                        brandId,
-                        assetId: timedRoot.assetId,
-                        versionId: timedRoot.versionId ?? null,
-                        format,
-                        timeline,
-                      }),
-                    ).catch((error: unknown) =>
+                    downloadCommentExport({
+                      brandId,
+                      assetId: timedRoot.assetId,
+                      versionId: timedRoot.versionId ?? null,
+                      format,
+                      timeline,
+                    }).catch((error: unknown) =>
                       toast.error(
                         translateUi('export_failed_value0_7abcae8b', {
                           value0: String((error as Error).message),

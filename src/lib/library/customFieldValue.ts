@@ -10,9 +10,9 @@ export type CustomFieldDisplay = {
 // into something an editor can show.
 //
 // The RULES (what a value of each type may be, how an empty value normalizes)
-// live once in `customFields.ts` — `validateFieldValue` there is the same
-// predicate the PUT route runs, so the editor and the server can never disagree
-// about what is valid. This module never re-states them; it adapts them.
+// live once in @continuum/contracts — `validateFieldValue` there is the same
+// predicate the Backend's PUT runs, so the editor and the server can never
+// disagree about what is valid. This module never re-states them; it adapts them.
 //
 // Selects store option IDS, never labels: renaming a label must not orphan the
 // assets holding that option. The inverse case — an option DELETED while assets
@@ -30,8 +30,10 @@ import {
   MAX_CUSTOM_FIELD_TEXT_LENGTH,
   MAX_CUSTOM_FIELD_URL_LENGTH,
   MAX_CUSTOM_FIELD_USERS,
+  ratingMax,
+  validateFieldValue,
 } from '@continuum/contracts';
-import { isEmptyFieldValue, ratingMax, validateFieldValue } from './customFields';
+import { isEmptyFieldValue } from './customFields';
 
 export const ORPHANED_OPTION_LABEL = 'Removed option';
 export const ORPHANED_USER_LABEL = 'Former member';
@@ -162,7 +164,7 @@ export function statusColor(field: CustomField, value: CustomFieldValue): string
 }
 
 /**
- * Editor-facing gate before PUT /api/library/asset-fields: the shared rule set,
+ * Editor-facing gate before the asset-fields PUT: the shared rule set,
  * with the failure named after the field the person was editing (the panel shows
  * several fields at once, so "not an option on this field" alone is ambiguous).
  * The value it returns is normalized for storage — an empty edit of any shape

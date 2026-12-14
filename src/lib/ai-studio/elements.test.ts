@@ -6,7 +6,8 @@ mock.module('@/lib/api/http', () => ({
   http: { http: undefined, request: requestMock },
 }));
 
-import type { ElementRecord } from '@continuum/contracts';
+import { type ElementRecord, LIBRARY_API } from '@continuum/contracts';
+import { ApiError } from '@/lib/api/errors';
 import {
   createElement,
   ELEMENT_CATEGORIES,
@@ -204,56 +205,40 @@ describe('elements api', () => {
 });
 
 describe('signLibraryAsset', () => {
-  it('mints a signed url for one asset', async () => {
-    const fetchMock = mock(() =>
-      Promise.resolve({ ok: true, json: () => Promise.resolve({ signedUrl: 'https://s/1.png' }) }),
-    );
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = fetchMock as never;
+  it('mints a signed url for one asset through the Backend', async () => {
+    requestMock.mockResolvedValueOnce({
+      signedUrl: 'https://s/1.png',
+      thumbnailUrl: null,
+    } as never);
 
-    try {
-      expect(await signLibraryAsset('brand-1', 'asset-1')).toBe('https://s/1.png');
-      expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/library/sign');
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    expect(await signLibraryAsset('brand-1', 'asset-1')).toBe('https://s/1.png');
+    expect(requestMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      path: LIBRARY_API.sign,
+      method: 'POST',
+      body: { brandId: 'brand-1', assetId: 'asset-1' },
+    });
   });
 
   it('throws rather than returning a blank src when signing fails', async () => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = mock(() => Promise.resolve({ ok: false, status: 404 })) as never;
-
-    try {
-      await expect(signLibraryAsset('brand-1', 'asset-1')).rejects.toThrow('404');
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    requestMock.mockRejectedValueOnce(new ApiError('Asset not found', 404) as never);
+    await expect(signLibraryAsset('brand-1', 'asset-1')).rejects.toMatchObject({ status: 404 });
   });
 });
 
 describe('signLibraryAssetPreview', () => {
-  const withStatus = async (status: number, run: () => Promise<void>) => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = mock(() => Promise.resolve({ ok: false, status })) as never;
-    try {
-      await run();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  };
+  const refuse = (status: number) =>
+    requestMock.mockRejectedValueOnce(new ApiError(`refused ${status}`, status) as never);
 
-  it('is null for a file that is gone, so the card keeps its placeholder', () =>
-    withStatus(404, async () => {
-      expect(await signLibraryAssetPreview('brand-1', 'asset-1')).toBeNull();
-    }));
+  it('is null for a file that is gone, so the card keeps its placeholder', async () => {
+    refuse(404);
+    expect(await signLibraryAssetPreview('brand-1', 'asset-1')).toBeNull();
+  });
 
   it('still throws for a refusal or a server fault', async () => {
-    await withStatus(403, async () => {
-      await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('403');
-    });
-    await withStatus(500, async () => {
-      await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('500');
-    });
+    refuse(403);
+    await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('403');
+    refuse(500);
+    await expect(signLibraryAssetPreview('brand-1', 'asset-1')).rejects.toThrow('500');
   });
 });
 

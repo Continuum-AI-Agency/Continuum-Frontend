@@ -26,7 +26,7 @@ mock.module('@/lib/library/creativeOperations', () => ({
       Object.entries(input).filter(([, value]) => value !== undefined),
     );
     const now = '2026-07-06T00:00:00.000Z';
-    calls.push({ url: '/api/library/comments', method: 'POST', body });
+    posted.push(body);
     return {
       id: 'comment-created',
       brandId: body.brandId,
@@ -48,60 +48,37 @@ mock.module('@/lib/library/creativeOperations', () => ({
   deleteAssetCommentOperation: async () => undefined,
 }));
 
+type HttpCall = { path: string; method?: string };
+
+// The list read goes to the Backend; a spec swaps in its own answer to hold it back.
+let answerList: () => Promise<unknown> = async () => ({ comments: [] });
+const requestMock = mock(async (options: HttpCall) => {
+  if (
+    options.path.startsWith('/api/media/library/comments?') &&
+    (options.method ?? 'GET') === 'GET'
+  ) {
+    return answerList();
+  }
+  throw new Error(`Unexpected request: ${options.method ?? 'GET'} ${options.path}`);
+});
+mock.module('@/lib/api/http', () => ({ http: { request: requestMock } }));
+
 import { useAssetComments } from './useAssetComments';
 
-type FetchCall = { url: string; method: string; body: Record<string, unknown> | null };
-
-let calls: FetchCall[] = [];
-const originalFetch = globalThis.fetch;
-
-function jsonResponse(payload: unknown): Response {
-  return new Response(JSON.stringify(payload), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
+// What each Creative Operations create carried.
+let posted: Record<string, unknown>[] = [];
 
 beforeEach(() => {
-  calls = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input.toString();
-    const method = init?.method ?? 'GET';
-    const body =
-      typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : null;
-    calls.push({ url, method, body });
-
-    if (url.startsWith('/api/library/comments') && method === 'GET') {
-      return jsonResponse({ comments: [] });
-    }
-    if (url === '/api/library/comments' && method === 'POST') {
-      const now = '2026-07-06T00:00:00.000Z';
-      return jsonResponse({
-        id: 'comment-created',
-        brandId: 'brand-1',
-        assetId: 'asset-1',
-        versionId: body?.versionId ?? null,
-        parentCommentId: null,
-        body: body?.body ?? '',
-        annotation: null,
-        resolvedAt: null,
-        resolvedBy: null,
-        createdBy: 'user-1',
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-    throw new Error(`Unexpected fetch: ${method} ${url}`);
-  }) as typeof fetch;
+  posted = [];
+  answerList = async () => ({ comments: [] });
 });
 
 afterEach(() => {
-  globalThis.fetch = originalFetch;
   cleanup();
 });
 
-function lastPost(): FetchCall | undefined {
-  return calls.filter((call) => call.method === 'POST').at(-1);
+function lastPost(): Record<string, unknown> | undefined {
+  return posted.at(-1);
 }
 
 describe('useAssetComments — posting pins to the version being viewed', () => {
@@ -113,7 +90,7 @@ describe('useAssetComments — posting pins to the version being viewed', () => 
       await result.current.postComment({ body: 'Logo is cropped', versionId: 'version-1' });
     });
 
-    expect(lastPost()?.body).toMatchObject({
+    expect(lastPost()).toMatchObject({
       brandId: 'brand-1',
       assetId: 'asset-1',
       body: 'Logo is cropped',
@@ -151,24 +128,17 @@ describe('useAssetComments — posting pins to the version being viewed', () => 
 
     // The API materializes v1 and pins there; sending null would be a claim we
     // cannot make from the client.
-    expect(lastPost()?.body).not.toHaveProperty('versionId');
+    expect(lastPost()).not.toHaveProperty('versionId');
   });
 });
 
 describe('useAssetComments — the initial list and a comment posted before it lands', () => {
   it('keeps a comment posted while the list is still loading', async () => {
-    let releaseList: (response: Response) => void = () => undefined;
-    const slowList = new Promise<Response>((resolve) => {
+    let releaseList: (payload: unknown) => void = () => undefined;
+    const slowList = new Promise<unknown>((resolve) => {
       releaseList = resolve;
     });
-    const fastFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.startsWith('/api/library/comments') && (init?.method ?? 'GET') === 'GET') {
-        return slowList;
-      }
-      return fastFetch(input, init);
-    }) as typeof fetch;
+    answerList = () => slowList;
 
     const { result } = renderHook(() => useAssetComments('brand-1', 'asset-1'));
     await act(async () => {
@@ -176,7 +146,7 @@ describe('useAssetComments — the initial list and a comment posted before it l
     });
     // The list was read before the post: it does not contain the new comment.
     await act(async () => {
-      releaseList(jsonResponse({ comments: [] }));
+      releaseList({ comments: [] });
       await slowList;
     });
     await waitFor(() => expect(result.current.loading).toBe(false));

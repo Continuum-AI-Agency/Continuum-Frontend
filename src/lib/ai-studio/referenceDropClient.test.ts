@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API } from '@continuum/contracts';
 import { resolveDroppedBase64 } from './referenceDropClient';
 
 const originalFetch = globalThis.fetch;
@@ -14,8 +15,8 @@ describe('resolveDroppedBase64', () => {
       if (url === 'https://expired.example/asset.png') {
         return new Response('expired', { status: 403 });
       }
-      if (url === '/api/library/sign') {
-        return Response.json({ signedUrl: 'https://fresh.example/asset.png' });
+      if (url.endsWith(LIBRARY_API.sign)) {
+        return Response.json({ signedUrl: 'https://fresh.example/asset.png', thumbnailUrl: null });
       }
       if (url === 'https://fresh.example/asset.png') {
         return new Response(new Uint8Array([65, 66, 67]), {

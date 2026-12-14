@@ -6,14 +6,14 @@
 // One per-viewer preference shared by the player, the comment list and the editor
 // view, remembered in localStorage (a convenience: losing it only resets the view).
 
-import { useSyncExternalStore } from 'react';
-import { formatTimecode } from '@/components/library/detail/annotationGeometry';
 import {
   type FrameRate,
   frameAtMs,
   type SourceTimecode,
   sourceTimecodeAtMs,
-} from '@/lib/library/commentExport';
+} from '@continuum/contracts';
+import { useSyncExternalStore } from 'react';
+import { formatTimecode } from '@/components/library/detail/annotationGeometry';
 
 export const TIMECODE_DISPLAY_MODES = ['clock', 'smpte', 'frames'] as const;
 export type TimecodeDisplayMode = (typeof TIMECODE_DISPLAY_MODES)[number];

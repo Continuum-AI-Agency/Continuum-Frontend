@@ -3,8 +3,8 @@
 // server (marker export). Nothing stores a frame rate on media.assets, and a
 // guessed 30 fps puts every marker of a 25 fps edit on the wrong frame.
 
+import { type FrameRate, snapFrameRate } from '@continuum/contracts';
 import { ALL_FORMATS, Input, UrlSource } from 'mediabunny';
-import { type FrameRate, snapFrameRate } from './commentExport';
 
 const SAMPLED_PACKETS = 240;
 

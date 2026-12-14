@@ -6,13 +6,10 @@ import {
   type CanvasMediaSignResponse,
 } from '@continuum/contracts';
 import { request } from '@/lib/api/http';
+import { signLibraryAssetUrl } from '@/lib/api/librarySign.client';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { CanvasDocument, GeneratedImageVariation, StudioNode } from '../types';
 import { resolveSignedUrls, type SignedUrlCoordinate } from './signedUrlCache';
-
-// Same-origin Next route (NOT the Backend `request` helper): it is what mints from an
-// exact `media.asset_versions` row.
-const LIBRARY_SIGN_ROUTE = '/api/library/sign';
 
 // Library renditions a node draws in place of an original the browser cannot (a PSD's
 // preview, an MKV's proxy). Members read this bucket under their own storage RLS, so it is
@@ -35,7 +32,9 @@ function addSignItem(items: SignedUrlCoordinate[], bucket: unknown, path: unknow
 }
 
 function variationsOf(data: Record<string, unknown>): GeneratedImageVariation[] {
-  return Array.isArray(data.generatedImages) ? (data.generatedImages as GeneratedImageVariation[]) : [];
+  return Array.isArray(data.generatedImages)
+    ? (data.generatedImages as GeneratedImageVariation[])
+    : [];
 }
 
 function collectSignItems(nodes: StudioNode[]): SignedUrlCoordinate[] {
@@ -125,7 +124,7 @@ function collectVersionRefs(nodes: StudioNode[]): VersionRef[] {
   const refs = new Map<string, VersionRef>();
   for (const node of nodes) {
     const data = node.data as Record<string, unknown>;
-    // A HyperFrames film is a Library asset, possibly in GCS, which only /api/library/sign
+    // A HyperFrames film is a Library asset, possibly in GCS, which only the Library sign route
     // can sign — the canvas coordinate route takes Supabase buckets alone.
     if (node.type === 'hyperframesAgent') {
       const filmAssetId = data.renderOutputAssetId;
@@ -160,20 +159,12 @@ async function signVersionRefs(
   const entries = await Promise.all(
     refs.map(async (ref): Promise<[string, string] | null> => {
       try {
-        const response = await fetch(LIBRARY_SIGN_ROUTE, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            brandId: brandProfileId,
-            assetId: ref.assetId,
-            versionId: ref.versionId,
-          }),
+        const { signedUrl } = await signLibraryAssetUrl({
+          brandId: brandProfileId,
+          assetId: ref.assetId,
+          versionId: ref.versionId,
         });
-        if (!response.ok) return null;
-        const payload = (await response.json()) as { signedUrl?: string };
-        return payload.signedUrl
-          ? [versionRefKey(ref.assetId, ref.versionId), payload.signedUrl]
-          : null;
+        return [versionRefKey(ref.assetId, ref.versionId), signedUrl];
       } catch (err) {
         console.warn('[studio] resignCanvasNodes: version re-sign failed', ref.versionId, err);
         return null;

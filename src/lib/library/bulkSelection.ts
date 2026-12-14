@@ -5,7 +5,7 @@
 // not parallel: each chunk is its own idempotent operation, and a failure stops the run
 // with the earlier chunks applied and reported, instead of racing half the brand.
 
-import type { LibraryBrowsePage } from '@continuum/contracts';
+import { browseLibrary } from '@/lib/library/browse';
 
 export const BULK_CHUNK_SIZE = 250;
 
@@ -77,9 +77,7 @@ export async function fetchAllMatchingAssetIds(params: {
   brandId: string;
   search: string;
   collectionId: string | null;
-  fetchImpl?: typeof fetch;
 }): Promise<string[]> {
-  const fetcher = params.fetchImpl ?? fetch;
   const ids: string[] = [];
   let cursor: string | null = null;
   do {
@@ -89,9 +87,7 @@ export async function fetchAllMatchingAssetIds(params: {
     if (params.collectionId) query.set('collection', params.collectionId);
     if (cursor) query.set('cursor', cursor);
     else query.delete('cursor');
-    const response = await fetcher(`/api/library/browse?${query.toString()}`);
-    if (!response.ok) throw new Error(`Loading the matching assets failed (${response.status})`);
-    const page = (await response.json()) as LibraryBrowsePage;
+    const page = await browseLibrary(query);
     for (const item of page.items) ids.push(item.id);
     cursor = page.nextCursor;
   } while (cursor && ids.length < MAX_MATCHING_SELECTION);

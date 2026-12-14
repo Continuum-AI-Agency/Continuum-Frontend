@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { LIBRARY_API } from '@continuum/contracts';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
@@ -80,7 +81,8 @@ describe('PaidCreativeRenderStatus', () => {
     global.fetch = mock(() =>
       Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ signedUrl: 'https://signed.test/reel.mp4' }),
+        json: () =>
+          Promise.resolve({ signedUrl: 'https://signed.test/reel.mp4', thumbnailUrl: null }),
       } as Response),
     ) as typeof fetch;
 
@@ -110,7 +112,7 @@ describe('PaidCreativeRenderStatus', () => {
       ),
     );
     expect(global.fetch).toHaveBeenCalledWith(
-      '/api/library/sign',
+      expect.stringContaining(LIBRARY_API.sign),
       expect.objectContaining({
         body: JSON.stringify({
           brandId: renderHandle.brand_id,

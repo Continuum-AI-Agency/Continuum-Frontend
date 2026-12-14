@@ -6,7 +6,14 @@
 // (media.refuse_restricted_collection_access). Bring the switch back with the full fix.
 // The database enforces roles (RLS + authorize_operation); this dialog only reads and relays.
 
-import type { CollectionAccess, CollectionMember, CollectionRole } from '@continuum/contracts';
+import {
+  type CollectionMembersResponse,
+  type CollectionRole,
+  collectionMembersResponseSchema,
+  LIBRARY_API,
+  libraryApiPath,
+  libraryCollectionWriteResponseSchema,
+} from '@continuum/contracts';
 import { Loader2, Trash2, UserLock } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -26,6 +33,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast-imperative';
+import { ApiError } from '@/lib/api/errors';
+import { http } from '@/lib/api/http';
 import { type BrandRole, useBrandRole } from '@/lib/library/useBrandRole';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useMentionTargets } from '../detail/useMentionTargets';
@@ -38,12 +47,6 @@ const ROLE_LABEL: Record<CollectionRole, string> = {
 };
 const ROLES = Object.keys(ROLE_LABEL) as CollectionRole[];
 
-type MembersState = {
-  access: CollectionAccess;
-  myRole: CollectionRole | null;
-  members: CollectionMember[];
-};
-
 type Props = {
   brandId: string;
   collectionId: string;
@@ -53,15 +56,12 @@ type Props = {
 };
 
 async function putMembers(body: Record<string, unknown>): Promise<void> {
-  const response = await fetch('/api/library/collections/members', {
+  await http.request({
+    path: LIBRARY_API.collectionMembers,
     method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body,
+    schema: libraryCollectionWriteResponseSchema,
   });
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error ?? `HTTP ${response.status}`);
-  }
 }
 
 function canManage(brandRole: BrandRole | null | undefined, myRole: CollectionRole | null) {
@@ -79,24 +79,27 @@ export function CollectionMembersDialog({
 
   const brandRole = useBrandRole(brandId);
   const people = useMentionTargets(open ? brandId : null);
-  const [state, setState] = useState<MembersState | null>(null);
+  const [state, setState] = useState<CollectionMembersResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [addUserId, setAddUserId] = useState('');
   const [addRole, setAddRole] = useState<CollectionRole>('editor');
 
   const load = useCallback(async () => {
-    const response = await fetch(
-      `/api/library/collections/members?collectionId=${encodeURIComponent(collectionId)}`,
-    );
-    if (!response.ok) {
-      toast.error(
-        translateUi('loading_members_failed_http_value0_db9aaece', {
-          value0: String(response.status),
+    try {
+      setState(
+        await http.request({
+          path: libraryApiPath(LIBRARY_API.collectionMembers, { collectionId }),
+          schema: collectionMembersResponseSchema,
         }),
       );
-      return;
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      toast.error(
+        translateUi('loading_members_failed_http_value0_db9aaece', {
+          value0: String(error.status),
+        }),
+      );
     }
-    setState((await response.json()) as MembersState);
   }, [collectionId, translateUi]);
 
   useEffect(() => {

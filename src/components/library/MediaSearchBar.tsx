@@ -4,6 +4,7 @@ import {
   type CustomField,
   type LibrarySearchParsedFilters,
   type LibrarySearchParseResponse,
+  type LibrarySearchStrategy,
   librarySearchParseRequestSchema,
   librarySearchParseResponseSchema,
   type MediaKind,
@@ -17,6 +18,7 @@ import { useLocale as useUiLocale, useTranslations as useUiTranslations } from '
 import { useRef, useState } from 'react';
 import type { UiLocale } from '@/i18n/config';
 import { http } from '@/lib/api/http';
+import { searchLibrary } from '@/lib/library/browse';
 import {
   libraryRatingField,
   SOURCE_LABEL,
@@ -42,20 +44,6 @@ type Props = {
   onClear: () => void;
   className?: string;
 };
-
-// The route ranks semantically (embedded query vs. the analyzed description
-// vectors) and unions in keyword hits the vector search cannot see. 'lexical'
-// means NOTHING matched semantically — usually because this brand's media has
-// not been analyzed. Read defensively: `strategy` rides alongside the contract.
-export type SearchStrategy = 'semantic' | 'lexical' | 'hybrid' | 'filters';
-
-export function readSearchStrategy(payload: unknown): SearchStrategy | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const value = (payload as { strategy?: unknown }).strategy;
-  return value === 'semantic' || value === 'lexical' || value === 'hybrid' || value === 'filters'
-    ? value
-    : null;
-}
 
 // Words that only make sense as a filter: a kind, a date, a review state.
 const FILTER_WORDS = new Set([
@@ -211,7 +199,10 @@ export function MediaSearchBar({
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [strategy, setStrategy] = useState<SearchStrategy | null>(null);
+  // The route ranks semantically (embedded query vs. the analyzed description vectors) and
+  // unions in keyword hits the vector search cannot see. 'lexical' means NOTHING matched
+  // semantically, usually because this brand's media has not been analyzed.
+  const [strategy, setStrategy] = useState<LibrarySearchStrategy | null>(null);
   // What the Backend read out of the last natural-language query; each one is a
   // removable chip, and removing it re-runs the search without re-asking the model.
   const [interpreted, setInterpreted] = useState<{
@@ -250,23 +241,21 @@ export function MediaSearchBar({
     visualEmbedding?: number[] | null,
   ) {
     const filters = mergeSearchFilters(chipFilters(), extra);
-    const resp = await fetch('/api/library/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        brandId,
-        mode: 'text',
-        ...(q ? { query: q } : {}),
-        ...(q && visualEmbedding ? { visualEmbedding } : {}),
-        limit: 48,
-        ...(Object.keys(filters).length > 0 ? { filters } : {}),
-      }),
+    // A failed search shows no results rather than the previous query's.
+    const result = await searchLibrary({
+      brandId,
+      mode: 'text',
+      ...(q ? { query: q } : {}),
+      ...(q && visualEmbedding ? { visualEmbedding } : {}),
+      limit: 48,
+      ...(Object.keys(filters).length > 0 ? { filters } : {}),
+    }).catch((err: unknown) => {
+      console.error('[MediaSearchBar] search failed', err);
+      return null;
     });
-    const data = (await resp.json()) as unknown;
     if (seq !== requestSeq.current) return;
-    const items = (data as { items?: MediaSearchResultItem[] }).items ?? [];
-    setStrategy(readSearchStrategy(data));
-    onResults(items);
+    setStrategy(result?.strategy ?? null);
+    onResults(result?.items ?? []);
   }
 
   async function runSearch(q: string, options: { interpret: boolean }) {
