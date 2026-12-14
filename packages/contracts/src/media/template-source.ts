@@ -232,7 +232,6 @@ export const templateSourceFamilySchema = z.enum([
   'hyperframes',
   'presentation',
   'web_component',
-  'unity',
 ]);
 export type TemplateSourceFamily = z.infer<typeof templateSourceFamilySchema>;
 
@@ -247,7 +246,6 @@ export const templateSourceKindSchema = z.enum([
   'blender',
   'presentation',
   'web_component',
-  'unity',
   'other',
 ]);
 export type TemplateSourceKind = z.infer<typeof templateSourceKindSchema>;
@@ -263,7 +261,6 @@ export const TEMPLATE_SOURCE_KIND_LABELS: Record<TemplateSourceKind, string> = {
   blender: 'Blender',
   presentation: 'Presentation',
   web_component: 'Web component',
-  unity: 'Unity',
   other: 'Other',
 };
 

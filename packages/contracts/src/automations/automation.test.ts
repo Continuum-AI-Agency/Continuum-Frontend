@@ -3,42 +3,15 @@ import { describe, expect, it } from 'bun:test';
 import {
   automationRecipientsSchema,
   automationScheduleSchema,
-  automationSchema,
+  recipientCandidateSchema,
 } from './automation';
-import { createAutomationRequestSchema, updateAutomationRequestSchema } from './automation-request';
-import { automationRunSchema } from './run';
+import { createAutomationWebhookDestinationRequestSchema } from './webhook-destinations';
 
 const weeklySchedule = {
   kind: 'weekly' as const,
   dayOfWeek: 1,
   time: '09:30',
   timezone: 'America/New_York',
-};
-
-const validAutomation = {
-  id: 'auto-1',
-  brandId: 'brand-1',
-  createdBy: 'user-1',
-  name: 'Weekly spend report',
-  agent: 'jaina' as const,
-  prompt: "Summarize last week's paid performance and top movers.",
-  schedule: weeklySchedule,
-  recipients: {
-    memberUserIds: ['user-1'],
-    externalEmails: ['cfo@example.com'],
-  },
-  enabled: true,
-  isPublished: true,
-  runAsUserId: 'user-1',
-  workflowStatus: 'published' as const,
-  activeVersionId: 'version-1',
-  draftVersionId: null,
-  nextRunAt: '2026-07-13T13:30:00.000Z',
-  lastRunId: null,
-  lastRunAt: null,
-  lastRunStatus: null,
-  createdAt: '2026-07-09T00:00:00.000Z',
-  updatedAt: '2026-07-09T00:00:00.000Z',
 };
 
 describe('automationScheduleSchema', () => {
@@ -99,76 +72,31 @@ describe('automationRecipientsSchema', () => {
   });
 });
 
-describe('automationSchema', () => {
-  it('round-trips a valid automation', () => {
-    const parsed = automationSchema.safeParse(validAutomation);
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.agent).toBe('jaina');
-  });
-
-  it('rejects an unknown agent', () => {
-    expect(automationSchema.safeParse({ ...validAutomation, agent: 'trends' }).success).toBe(false);
-  });
-
-  it('requires the database-derived publication state and accepts a cleared run-as identity', () => {
-    expect(automationSchema.safeParse({ ...validAutomation, isPublished: undefined }).success).toBe(
-      false,
-    );
+describe('recipientCandidateSchema', () => {
+  it('needs an email, so an unsynced member never reaches the picker', () => {
     expect(
-      automationSchema.safeParse({ ...validAutomation, runAsUserId: null, enabled: false }).success,
-    ).toBe(true);
+      recipientCandidateSchema.safeParse({ userId: 'u1', email: '', role: 'owner' }).success,
+    ).toBe(false);
   });
 });
 
-describe('request schemas', () => {
-  it('createAutomationRequestSchema defaults new workflows to an unpublished draft', () => {
-    const parsed = createAutomationRequestSchema.safeParse({
-      brandId: 'brand-1',
-      name: 'Weekly spend report',
-      agent: 'organic',
-      prompt: 'What performed best this week?',
-      schedule: weeklySchedule,
-      recipients: { memberUserIds: [], externalEmails: ['a@b.co'] },
-    });
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.enabled).toBe(false);
+describe('createAutomationWebhookDestinationRequestSchema', () => {
+  const destination = {
+    brandId: '11111111-1111-4111-8111-111111111111',
+    name: 'CRM',
+    url: 'https://crm.example.com/hook',
+  };
+
+  it('defaults the method to POST', () => {
+    expect(createAutomationWebhookDestinationRequestSchema.parse(destination).method).toBe('POST');
   });
 
-  it('updateAutomationRequestSchema rejects an empty patch', () => {
-    expect(updateAutomationRequestSchema.safeParse({}).success).toBe(false);
-  });
-
-  it('updateAutomationRequestSchema accepts an explicit run-as assignment or clear', () => {
+  it('refuses a destination that is not HTTPS', () => {
     expect(
-      updateAutomationRequestSchema.safeParse({
-        runAsUserId: '83d9c64b-c738-42b8-84a1-7767ca4a3d98',
+      createAutomationWebhookDestinationRequestSchema.safeParse({
+        ...destination,
+        url: 'http://crm.example.com/hook',
       }).success,
-    ).toBe(true);
-    expect(updateAutomationRequestSchema.safeParse({ runAsUserId: null }).success).toBe(true);
-  });
-});
-
-describe('automationRunSchema', () => {
-  it('round-trips a completed run with output', () => {
-    const parsed = automationRunSchema.safeParse({
-      runId: 'run-1',
-      automationId: 'auto-1',
-      brandId: 'brand-1',
-      trigger: 'schedule',
-      requestedBy: null,
-      status: 'completed',
-      scheduledFor: '2026-07-13T13:30:00.000Z',
-      attempts: 1,
-      output: { text: '# Weekly report\nSpend was flat.' },
-      errorMessage: null,
-      emailStatus: 'sent',
-      emailedAt: '2026-07-13T13:32:00.000Z',
-      emailError: null,
-      enqueuedAt: '2026-07-13T13:30:00.000Z',
-      startedAt: '2026-07-13T13:30:05.000Z',
-      completedAt: '2026-07-13T13:31:40.000Z',
-    });
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.output?.text).toContain('Weekly');
+    ).toBe(false);
   });
 });

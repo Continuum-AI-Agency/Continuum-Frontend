@@ -38,9 +38,7 @@ import {
   saveNativeHyperframesRevision,
 } from '@/lib/library/hyperframesNative';
 import { HyperframesFilmPanel } from './HyperframesFilmPanel';
-import { NativeHyperframesJobs } from './NativeHyperframesJobs';
 import { NativeHyperframesOrder } from './NativeHyperframesOrder';
-import { NativeUploadedVariants } from './NativeUploadedVariants';
 import {
   type NativeEditorForm,
   nativeEditorDefaults,
@@ -56,8 +54,6 @@ type Props = {
   assetId: string;
   name?: string;
   initialRevisionId?: string;
-  initialJobId?: string;
-  initialUploadJobId?: string;
   onBack?: () => void;
   onDraftChange?: LayerDraftChange;
 };
@@ -78,7 +74,7 @@ export function NativeHyperframesPage(props: Omit<Props, 'onDraftChange' | 'onBa
 export function NativeHyperframesEditor(props: Props) {
   return (
     <NativeHyperframesSession
-      key={`${props.brandId}:${props.assetId}:${props.initialRevisionId ?? 'original'}:${props.initialJobId ?? ''}:${props.initialUploadJobId ?? ''}`}
+      key={`${props.brandId}:${props.assetId}:${props.initialRevisionId ?? 'original'}`}
       {...props}
     />
   );
@@ -89,8 +85,6 @@ function NativeHyperframesSession({
   assetId,
   name = 'Hyperframes template',
   initialRevisionId,
-  initialJobId,
-  initialUploadJobId,
   onBack,
   onDraftChange,
 }: Props) {
@@ -139,8 +133,6 @@ function NativeHyperframesSession({
       historyError={variants.error}
       reloadHistory={() => void variants.refetch()}
       name={name}
-      initialJobId={initialJobId}
-      initialUploadJobId={initialUploadJobId}
       onBack={onBack}
       onDraftChange={onDraftChange}
       onSelectRevision={setRevisionId}
@@ -154,8 +146,6 @@ function NativeEditorBody({
   historyError,
   reloadHistory,
   name,
-  initialJobId,
-  initialUploadJobId,
   onBack,
   onDraftChange,
   onSelectRevision,
@@ -165,8 +155,6 @@ function NativeEditorBody({
   historyError: unknown;
   reloadHistory: () => void;
   name: string;
-  initialJobId?: string;
-  initialUploadJobId?: string;
   onBack?: () => void;
   onDraftChange?: LayerDraftChange;
   onSelectRevision: (revisionId: string) => void;
@@ -203,12 +191,7 @@ function NativeEditorBody({
   }, [form, order.data]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const busy = useRef(false);
-  const uploadBusy = useCallback((value: boolean) => {
-    busy.current = value;
-    setUploading(value);
-  }, []);
   const replay = useRef<{ fingerprint: string; body: SaveHyperframesRevisionRequest } | null>(null);
   const dirty = form.formState.isDirty;
   const canEdit = view.sourceSceneSha256 !== null;
@@ -266,12 +249,12 @@ function NativeEditorBody({
   useEffect(() => {
     onDraftChange?.({
       dirty,
-      busy: saving || uploading,
+      busy: saving,
       saveLabel: 'Save native variant',
       save,
       discard,
     });
-  }, [dirty, discard, onDraftChange, save, saving, uploading]);
+  }, [dirty, discard, onDraftChange, save, saving]);
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const blocked = view.capabilities.filter(
@@ -326,7 +309,7 @@ function NativeEditorBody({
               void save();
             }}
           >
-            <fieldset disabled={saving || uploading || !canEdit}>
+            <fieldset disabled={saving || !canEdit}>
               <FieldGroup>
                 <Controller
                   control={form.control}
@@ -567,22 +550,7 @@ function NativeEditorBody({
                 ))}
             </ul>
           </Panel>
-          <NativeUploadedVariants
-            view={view}
-            variant={variant}
-            parent={variant?.revisions.find((item) => item.id === view.revision.revisionId)}
-            dirty={dirty}
-            saving={saving}
-            initialJobId={initialUploadJobId}
-            onBusyChange={uploadBusy}
-            onSaved={onSelectRevision}
-          />
         </Panel>
-        <NativeHyperframesJobs
-          view={view}
-          dirty={dirty || saving || uploading}
-          initialJobId={initialJobId}
-        />
       </div>
     </div>
   );

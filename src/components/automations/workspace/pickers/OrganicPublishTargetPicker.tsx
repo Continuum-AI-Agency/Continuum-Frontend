@@ -1,19 +1,15 @@
 'use client';
 import { useTranslations } from 'next-intl';
 
-// The single connected account a "Publish organic" step posts to.
+// The single connected account a planner draft posts to.
 //
 // `platform` and `accountId` are ONE choice here, not two fields. Independently
-// editable, they let a workflow store `platform: 'instagram'` with a LinkedIn
+// editable, they let a draft store `platform: 'instagram'` with a LinkedIn
 // account id — a pairing nothing on the client rejects and the publisher fails
 // on at run time. Every entry in this list is a real (platform, account) pair
 // derived from the brand's assigned integration accounts, so the invalid
 // pairing is simply not expressible.
 
-import {
-  type AutomationSocialPlatform,
-  automationSocialPlatformSchema,
-} from '@continuum/contracts';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -37,19 +33,20 @@ import {
 import type { OrganicPublishAccountOption } from '@/lib/organic/platformAccountOptions';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
 import { ORGANIC_POST_PLATFORM_KEYS } from '@/lib/organic/postPlatforms';
-
-// Automations address their own platform vocabulary (no X yet), a subset of what the planner posts to.
-const AUTOMATION_PLATFORM_KEYS = ORGANIC_POST_PLATFORM_KEYS.filter(
-  (platform): platform is AutomationSocialPlatform =>
-    automationSocialPlatformSchema.safeParse(platform).success,
-);
-
 import { cn } from '@/lib/utils';
 import { useOrganicPublishAccountSource } from './defaultPickerSources';
 import { isUnsetId, type PickerSource, RawIdFallbackField } from './pickerSource';
 
+// The connected-account platforms a draft's publisher can address (no X yet), kept in the
+// planner's display order.
+const TARGET_PLATFORMS = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube'] as const;
+type OrganicPublishTargetPlatform = (typeof TARGET_PLATFORMS)[number];
+const isTargetPlatform = (platform: string): platform is OrganicPublishTargetPlatform =>
+  (TARGET_PLATFORMS as readonly string[]).includes(platform);
+const TARGET_PLATFORM_KEYS = ORGANIC_POST_PLATFORM_KEYS.filter(isTargetPlatform);
+
 export type OrganicPublishTarget = {
-  platform: AutomationSocialPlatform;
+  platform: OrganicPublishTargetPlatform;
   accountId: string;
 };
 
@@ -77,7 +74,7 @@ export function OrganicPublishTargetPicker({
       : option.label;
 
   const groups = useMemo(() => {
-    return AUTOMATION_PLATFORM_KEYS.map((platform) => ({
+    return TARGET_PLATFORM_KEYS.map((platform) => ({
       platform,
       label: organicPlatformLabel(platform),
       options: items.filter((item) => item.platform === platform),
@@ -101,7 +98,7 @@ export function OrganicPublishTargetPicker({
             disabled={disabled}
             onValueChange={(platform) =>
               onChange({
-                platform: platform as AutomationSocialPlatform,
+                platform: platform as OrganicPublishTargetPlatform,
                 accountId: value.accountId,
               })
             }
@@ -110,7 +107,7 @@ export function OrganicPublishTargetPicker({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {AUTOMATION_PLATFORM_KEYS.map((platform) => (
+              {TARGET_PLATFORM_KEYS.map((platform) => (
                 <SelectItem key={platform} value={platform}>
                   {organicPlatformLabel(platform)}
                 </SelectItem>

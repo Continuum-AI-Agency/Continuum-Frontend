@@ -1,6 +1,6 @@
 'use client';
 
-// Shared plumbing for the automation action pickers.
+// Shared plumbing for the id pickers (the planner draft's publish target).
 //
 // Every picker resolves an id the backend adapter VALIDATES at preflight, so the
 // picker exists to make a typo impossible. Two rules follow from that and are
@@ -10,11 +10,9 @@
 //     source errors — or no brand is in scope — it degrades to a plain text
 //     field showing the stored raw id, so an outage costs the user convenience,
 //     never their configuration.
-//  2. A placeholder id that was never a real id (the node catalog's
-//     `select-connected-account`) renders as UNSET, not as text the user has to
-//     notice and overwrite.
+//  2. A blank stored id renders as UNSET, not as whitespace the user has to
+//     notice and clear.
 
-import { isAutomationUnsetConfigSentinel } from '@continuum/contracts';
 import { useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,13 +28,11 @@ export type PickerSourceState<TItem> = {
 export type PickerSource<TItem> = (brandId: string | undefined) => PickerSourceState<TItem>;
 
 export function isUnsetId(value: string | null | undefined): boolean {
-  if (value == null) return true;
-  const trimmed = value.trim();
-  return trimmed.length === 0 || isAutomationUnsetConfigSentinel(trimmed);
+  return value == null || value.trim().length === 0;
 }
 
-/** The stored id as something safe to show in a text input: a placeholder reads
- *  as empty so the field looks unset instead of pre-filled with a fake value. */
+/** The stored id as something safe to show in a text input: a blank id reads
+ *  as empty so the field looks unset. */
 export function rawIdFieldValue(value: string | null | undefined): string {
   return isUnsetId(value) ? '' : (value ?? '');
 }

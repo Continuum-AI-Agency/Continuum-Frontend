@@ -1,7 +1,6 @@
-/** Mounted editor + real browser transport against explicit HTTP fixtures; excludes hosted/auth/renderer proof. */
+/** Mounted editor + real browser transport against explicit HTTP fixtures; excludes hosted/auth proof. */
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import {
-  type HyperframesSceneRenderStatus,
   type HyperframesSceneView,
   templateRevisionSchema,
   templateRevisionVariantSchema,
@@ -24,8 +23,6 @@ const VERSION = '33333333-3333-4333-8333-333333333333';
 const ORIGINAL = '44444444-4444-4444-8444-444444444444';
 const CHILD = '55555555-5555-4555-8555-555555555555';
 const VARIANT = '66666666-6666-4666-8666-666666666666';
-const JOB = '77777777-7777-4777-8777-777777777777';
-const OTHER_JOB = '88888888-8888-4888-8888-888888888888';
 const base: HyperframesSceneView = {
   family: 'hyperframes',
   brandId: BRAND,
@@ -68,10 +65,6 @@ const base: HyperframesSceneView = {
       reason: 'Script changes this field',
     },
   ],
-  renderer: {
-    engine: { implementation: 'hyperframes-native/4+resvg-0.48.1', sha256: 'd'.repeat(64) },
-    tools: { encoderSha256: 'e'.repeat(64), probeSha256: 'f'.repeat(64) },
-  },
 };
 const saved = templateRevisionSchema.parse({
   templateId: ASSET,
@@ -150,36 +143,23 @@ const { NativeHyperframesEditor } = await import('./NativeHyperframesEditor');
 const fetchBefore = globalThis.fetch;
 const posts: { path: string; body: Record<string, unknown> }[] = [];
 let failSave = true;
-let failRender = false;
 let acceptedSave = false;
 let sceneFailure = false;
 let orderBarrier: Promise<void> | undefined;
 let orderFailure = false;
 let sceneOverride: HyperframesSceneView | undefined;
 let draft: LayerDraftState | null = null;
-let status: HyperframesSceneRenderStatus;
 let queryClient: QueryClient;
 
 beforeEach(() => {
   posts.length = 0;
   failSave = true;
-  failRender = false;
   acceptedSave = false;
   sceneFailure = false;
   orderBarrier = undefined;
   orderFailure = false;
   sceneOverride = undefined;
   draft = null;
-  status = {
-    family: 'hyperframes',
-    brandId: BRAND,
-    assetId: ASSET,
-    jobId: JOB,
-    revision: base.revision,
-    state: 'rendering',
-    error: null,
-    outputs: [],
-  };
   globalThis.fetch = (async (input, init) => {
     const url = new URL(String(input), 'https://native-editor.test');
     const respond = (value: unknown, code = 200) =>
@@ -187,10 +167,6 @@ beforeEach(() => {
         status: code,
         headers: { 'content-type': 'application/json' },
       });
-    if (url.pathname === '/api/library/sign') {
-      posts.push({ path: url.pathname, body: JSON.parse(String(init?.body)) });
-      return respond({ signedUrl: 'https://private-output.test/exact-saved-frame.png' });
-    }
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer editor-fixture-token');
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -206,27 +182,9 @@ beforeEach(() => {
         acceptedSave = true;
         return respond(saved);
       }
-      if (url.pathname.endsWith('/cancel')) {
-        status = { ...status, state: 'cancelled' };
-        return respond(status);
-      }
-      if (failRender) {
-        failRender = false;
-        return respond({ message: 'The request acknowledgement was interrupted.' }, 502);
-      }
-      return respond(status, 202);
     }
     if (url.pathname.endsWith('/revision-variants'))
       return respond({ items: acceptedSave ? [originalVariant, childVariant] : [originalVariant] });
-    if (url.pathname.endsWith('/scene/uploads'))
-      return respond({
-        family: 'hyperframes',
-        brandId: BRAND,
-        templateId: ASSET,
-        enabled: false,
-        items: [],
-        nextCursor: null,
-      });
     if (url.pathname.endsWith('/scene/order')) {
       await orderBarrier;
       if (orderFailure) return respond({ message: 'Order metadata unavailable' }, 404);
@@ -262,15 +220,6 @@ beforeEach(() => {
         url.searchParams.get('revisionId') === CHILD ? childView : (sceneOverride ?? base),
       );
     }
-    if (url.pathname.endsWith('/renders')) return respond({ family: 'hyperframes', jobs: [] });
-    if (url.pathname.endsWith(`/renders/${JOB}`)) return respond(status);
-    if (url.pathname.endsWith(`/renders/${OTHER_JOB}`))
-      return respond({
-        ...status,
-        jobId: OTHER_JOB,
-        revision: childView.revision,
-        state: 'cancelled',
-      });
     throw Error(`Unexpected native editor fixture request: ${url.pathname}`);
   }) as typeof globalThis.fetch;
 });
@@ -284,7 +233,7 @@ afterAll(() => {
   if (apiBefore === undefined) delete process.env.NEXT_PUBLIC_API_URL;
   else process.env.NEXT_PUBLIC_API_URL = apiBefore;
 });
-function mount(pins: { initialRevisionId?: string; initialJobId?: string } = {}) {
+function mount(pins: { initialRevisionId?: string } = {}) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -307,9 +256,6 @@ test('native editor loads full copy, keeps refused edits, retries the exact save
   expect(screen.queryByLabelText('Text 2')).toBeNull();
   fireEvent.change(copy, { target: { value: 'A longer headline' } });
   await waitFor(() => expect(draft?.dirty).toBe(true));
-  expect(
-    (screen.getByRole('button', { name: 'Preview frame' }) as HTMLButtonElement).disabled,
-  ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
   await screen.findByText('Variant was not saved');
   expect((screen.getByLabelText('Text 1') as HTMLTextAreaElement).value).toBe('A longer headline');
@@ -335,112 +281,38 @@ test('native editor loads full copy, keeps refused edits, retries the exact save
   expect(draft?.dirty).toBe(false);
 });
 
-test('native preview retries preserve submission identity, validates the frame, pins the saved scene, and cancels its real job route', async () => {
-  failRender = true;
-  mount();
-  await screen.findByLabelText('Text 1');
-  const frame = screen.getByLabelText('Preview frame (0–2)');
-  fireEvent.change(frame, { target: { value: '3' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview frame' }));
-  await waitFor(() => expect(frame.getAttribute('aria-invalid')).toBe('true'));
-  expect(posts).toHaveLength(0);
-  fireEvent.change(frame, { target: { value: '2' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview frame' }));
-  await screen.findByText('Render request failed');
-  fireEvent.click(screen.getByRole('button', { name: 'Preview frame' }));
-  await screen.findByText('Job: rendering');
-  expect(posts[0]!.body).toEqual(posts[1]!.body);
-  expect(posts[0]).toMatchObject({
-    path: `/api/ai-studio/templates/${ASSET}/scene/previews`,
-    body: {
-      family: 'hyperframes',
-      revisionId: ORIGINAL,
-      sceneSha256: base.sceneSha256,
-      outputs: [{ file: 'png', frame: 2 }],
-    },
-  });
-  expect(posts[0]!.body.engine).toEqual(base.renderer!.engine);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel render' }));
-  await screen.findByText('Job: cancelled');
-  expect(posts[2]!.path).toEndWith(`/scene/renders/${JOB}/cancel`);
-  expect(screen.getByRole('link', { name: 'Saved job link' }).getAttribute('href')).toContain(
-    `jobId=${JOB}`,
-  );
-});
-
-test('pending native ingestion shows its diagnosis and never mounts an AE editor or submits a render', async () => {
+test('pending native ingestion shows its diagnosis and never mounts an AE editor', async () => {
   sceneFailure = true;
   mount();
   await screen.findByText('Source compilation is pending.');
-  expect(screen.queryByRole('button', { name: 'Render MP4' })).toBeNull();
   expect(screen.queryByLabelText('Text 1')).toBeNull();
   expect(posts).toHaveLength(0);
 });
 
-test('a superseded source is read-only while its immutable saved revision can still be rendered', async () => {
+test('a superseded source is read-only', async () => {
   sceneOverride = { ...base, sourceSceneSha256: null };
   mount();
   const copy = await screen.findByLabelText('Text 1');
   await screen.findByText(/This revision uses an older upload and is read-only/);
   expect(copy.closest('fieldset')?.disabled).toBe(true);
-  expect((screen.getByLabelText('Upload native variant') as HTMLInputElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Preview frame' }));
-  await screen.findByText('Job: rendering');
-  expect(posts).toHaveLength(1);
-  expect(posts[0]!.body.revisionId).toBe(ORIGINAL);
-});
-
-test('client navigation to another saved revision and job remounts on the full link pin', async () => {
-  const mounted = mount({ initialJobId: JOB });
-  await screen.findByText('Job: rendering');
-  mounted.rerender(
-    <QueryClientProvider client={queryClient}>
-      <NativeHyperframesEditor
-        brandId={BRAND}
-        assetId={ASSET}
-        initialRevisionId={CHILD}
-        initialJobId={OTHER_JOB}
-      />
-    </QueryClientProvider>,
-  );
-  await screen.findByText('Job: cancelled');
-  expect(screen.getByRole('link', { name: 'Saved revision link' }).getAttribute('href')).toContain(
-    CHILD,
-  );
-  expect(screen.getByRole('link', { name: 'Saved job link' }).getAttribute('href')).toContain(
-    `jobId=${OTHER_JOB}`,
-  );
-  expect((screen.getByLabelText('Text 1') as HTMLTextAreaElement).value).toBe('A longer headline');
   expect(posts).toHaveLength(0);
 });
 
-test('completed output displays only its signed Library version and keeps the exact job link', async () => {
-  status = {
-    ...status,
-    state: 'completed',
-    outputs: [
-      {
-        file: 'png',
-        assetId: CHILD,
-        versionId: VERSION,
-        sha256: 'a'.repeat(64),
-        bytes: 120,
-        mimeType: 'image/png',
-      },
-    ],
-  };
-  mount({ initialJobId: JOB });
-  const image = await screen.findByRole('img', { name: 'Render of saved Hyperframes revision' });
-  expect(image.getAttribute('src')).toBe('https://private-output.test/exact-saved-frame.png');
-  expect(posts).toEqual([
-    { path: '/api/library/sign', body: { brandId: BRAND, assetId: CHILD, versionId: VERSION } },
-  ]);
-  expect(screen.getByRole('link', { name: 'Saved job link' }).getAttribute('href')).toContain(
-    `jobId=${JOB}`,
+test('client navigation to another saved revision remounts on the link pin', async () => {
+  const mounted = mount();
+  await screen.findByLabelText('Text 1');
+  mounted.rerender(
+    <QueryClientProvider client={queryClient}>
+      <NativeHyperframesEditor brandId={BRAND} assetId={ASSET} initialRevisionId={CHILD} />
+    </QueryClientProvider>,
   );
-  expect(screen.getByRole('link', { name: 'Open in Library' }).getAttribute('href')).toContain(
-    CHILD,
+  await waitFor(() =>
+    expect(
+      screen.getByRole('link', { name: 'Saved revision link' }).getAttribute('href'),
+    ).toContain(CHILD),
   );
+  expect((screen.getByLabelText('Text 1') as HTMLTextAreaElement).value).toBe('A longer headline');
+  expect(posts).toHaveLength(0);
 });
 
 function GuardedNativeEditor() {

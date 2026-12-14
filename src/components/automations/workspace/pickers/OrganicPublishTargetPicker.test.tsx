@@ -91,11 +91,11 @@ describe('OrganicPublishTargetPicker', () => {
     expect(onChange).toHaveBeenLastCalledWith({ platform: 'linkedin', accountId: 'li-page' });
   });
 
-  test('renders the catalog placeholder id as unset', () => {
+  test('renders a draft with no account yet as unset', () => {
     render(
       <OrganicPublishTargetPicker
         brandId={BRAND_ID}
-        value={{ platform: 'instagram', accountId: 'select-connected-account' }}
+        value={{ platform: 'instagram', accountId: '' }}
         disabled={false}
         onChange={mock()}
         useSource={stubSource({ items: accounts })}
@@ -127,10 +127,10 @@ describe('OrganicPublishTargetPicker', () => {
     expect(onChange).toHaveBeenLastCalledWith({ platform: 'linkedin', accountId: 'li-other' });
   });
 
-  test('shows an empty raw field for the placeholder id while degraded', () => {
+  test('shows an empty raw field for a whitespace-only id while degraded', () => {
     render(
       <OrganicPublishTargetPicker
-        value={{ platform: 'instagram', accountId: 'select-connected-account' }}
+        value={{ platform: 'instagram', accountId: '   ' }}
         disabled={false}
         onChange={mock()}
         useSource={stubSource({ items: accounts })}

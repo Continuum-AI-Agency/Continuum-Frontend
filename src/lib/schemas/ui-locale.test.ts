@@ -8,11 +8,6 @@ import {
   createBrandGuidelineSchemas,
   EMPTY_BRAND_GUIDELINE_FORM,
 } from './brandGuidelines';
-import {
-  createProductCatalogFormSchema,
-  EMPTY_PRODUCT_CATALOG_FORM,
-  productCatalogFormSchema,
-} from './productCatalogs';
 
 for (const [locale, messages] of [
   ['en', en],
@@ -55,33 +50,6 @@ for (const [locale, messages] of [
       expect(
         createBrandGuidelineSchemas(t).brandGuidelineApprovalSchema.safeParse(value).success,
       ).toBe(false);
-    });
-    it('keeps catalog identifiers and URL/length rules identical', () => {
-      const value = {
-        ...EMPTY_PRODUCT_CATALOG_FORM,
-        name: 'Catálogo del cliente',
-        businessId: 'business_123',
-        catalogStoreId: 'store_123',
-        feedUrl: 'https://example.com/feed',
-      };
-      const local = createProductCatalogFormSchema(t);
-      expect(local.parse(value)).toEqual(productCatalogFormSchema.parse(value));
-      const result = local.safeParse({
-        ...value,
-        name: '',
-        businessId: '',
-        catalogStoreId: '',
-        feedUrl: 'bad',
-      });
-      expect(result.success).toBe(false);
-      if (result.success) throw new Error('Expected validation failure');
-      expect(result.error.issues.map((issue) => issue.message)).toEqual([
-        t('schemaUi_18'),
-        t('schemaUi_19'),
-        t('schemaUi_21'),
-        t('schemaUi_23'),
-      ]);
-      expect(local.safeParse({ ...value, businessId: 'a'.repeat(65) }).success).toBe(false);
     });
   });
 }

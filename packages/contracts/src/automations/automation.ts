@@ -1,19 +1,12 @@
-// Canonical automation shapes shared by the standalone Frontend workflow
-// workspace and the Backend automation runtime.
-// DB rows are snake_case; these boundary shapes are camelCase and the API
-// layer maps between them.
+// Shapes the retired automation builder leaves to live surfaces: the schedule shape
+// Watchman tasks canonicalize, the recipients of an emailed Continuum Report, and the
+// brand-member feed the report's recipient picker reads.
+// Boundary shapes are camelCase; the API layer maps the snake_case rows.
 
 import { z } from 'zod';
 
-// The two specialist agents a workflow can invoke: Jaina (paid media) or the
-// Organic agent. Workflows are created independently from either chat surface.
-export const agentTargetSchema = z.enum(['jaina', 'organic']);
-export type AgentTarget = z.infer<typeof agentTargetSchema>;
-
 // 24h wall-clock time in the automation's timezone, e.g. "09:30".
-export const automationTimeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM (24h)');
+const automationTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM (24h)');
 
 // IANA timezone name. Shape-validated here; existence is enforced server-side
 // against Intl.supportedValuesOf('timeZone').
@@ -67,33 +60,21 @@ export const automationRecipientsSchema = z
     externalEmails: z.array(z.string().email().max(254)).max(20).default([]),
   })
   .strict();
-export type AutomationRecipients = z.infer<typeof automationRecipientsSchema>;
 
-export const automationRunStatusSchema = z.enum(['queued', 'running', 'completed', 'failed']);
-export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
-
-export const automationSchema = z
+// Member picker feed for the recipients field: brand members the caller may
+// send a report to.
+export const recipientCandidateSchema = z
   .object({
-    id: z.string().min(1),
-    brandId: z.string().min(1),
-    createdBy: z.string().nullable().optional(),
-    name: z.string().min(1),
-    agent: agentTargetSchema,
-    prompt: z.string().min(1),
-    schedule: automationScheduleSchema,
-    recipients: automationRecipientsSchema,
-    enabled: z.boolean(),
-    isPublished: z.boolean(),
-    runAsUserId: z.string().nullable(),
-    workflowStatus: z.enum(['legacy', 'draft', 'published']).default('legacy'),
-    activeVersionId: z.string().nullable().default(null),
-    draftVersionId: z.string().nullable().default(null),
-    nextRunAt: z.string(),
-    lastRunId: z.string().nullable().optional(),
-    lastRunAt: z.string().nullable().optional(),
-    lastRunStatus: automationRunStatusSchema.nullable().optional(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
+    userId: z.string().min(1),
+    email: z.string().min(1),
+    role: z.string().min(1),
   })
   .strict();
-export type Automation = z.infer<typeof automationSchema>;
+export type RecipientCandidate = z.infer<typeof recipientCandidateSchema>;
+
+export const listRecipientCandidatesResponseSchema = z
+  .object({
+    candidates: z.array(recipientCandidateSchema),
+  })
+  .strict();
+export type ListRecipientCandidatesResponse = z.infer<typeof listRecipientCandidatesResponseSchema>;

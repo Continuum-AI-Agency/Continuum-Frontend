@@ -3,67 +3,10 @@ import { describe, expect, it } from 'bun:test';
 import {
   librarySignUploadRequestSchema,
   libraryUploadTicketSchema,
-  nativeTemplateUploadVariantSchema,
   registerMediaErrorSchema,
   registerMediaRequestSchema,
   registerMediaResponseSchema,
 } from './library-upload';
-
-describe('native uploaded variant parent pins', () => {
-  const uuid = '11111111-1111-4111-8111-111111111111';
-  const intent = {
-    schemaVersion: 'hyperframes.upload-variant/1',
-    templateId: uuid,
-    variantId: uuid,
-    parentRevisionId: uuid,
-    sourceAssetId: uuid,
-    sourceVersionId: uuid,
-    sourceSha256: 'a'.repeat(64),
-    sceneSha256: 'b'.repeat(64),
-    name: ' Native child ',
-  };
-  const body = {
-    brandId: 'b1',
-    assetId: 'asset-1',
-    bucket: 'media-source',
-    storagePath: 'b1/asset-1/source.html',
-    fileName: 'source.html',
-    mimeType: 'text/html',
-    sizeBytes: 10,
-    nativeVariant: intent,
-  };
-  it('requires every immutable parent identity and strips no unknown fields', () => {
-    expect(nativeTemplateUploadVariantSchema.parse(intent).name).toBe('Native child');
-    for (const key of [
-      'templateId',
-      'variantId',
-      'parentRevisionId',
-      'sourceAssetId',
-      'sourceVersionId',
-      'sourceSha256',
-      'sceneSha256',
-    ]) {
-      const incomplete = { ...intent } as Record<string, unknown>;
-      delete incomplete[key];
-      expect(nativeTemplateUploadVariantSchema.safeParse(incomplete).success).toBe(false);
-    }
-    expect(
-      nativeTemplateUploadVariantSchema.safeParse({ ...intent, storagePath: '/private' }).success,
-    ).toBe(false);
-  });
-  it('accepts HTML/ZIP native branches and refuses AE intent mixing', () => {
-    expect(registerMediaRequestSchema.safeParse(body).success).toBe(true);
-    expect(registerMediaRequestSchema.safeParse({ ...body, fileName: 'source.zip' }).success).toBe(
-      true,
-    );
-    expect(registerMediaRequestSchema.safeParse({ ...body, fileName: 'source.aep' }).success).toBe(
-      false,
-    );
-    expect(registerMediaRequestSchema.safeParse({ ...body, templateVariantOf: uuid }).success).toBe(
-      false,
-    );
-  });
-});
 
 describe('librarySignUploadRequestSchema', () => {
   it('requires brandId, fileName, mimeType, and a trustworthy size', () => {

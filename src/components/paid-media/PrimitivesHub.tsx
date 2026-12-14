@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Component, FileText, SlidersHorizontal, User } from 'lucide-react';
+import { ArrowLeft, FileText, SlidersHorizontal, User } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
@@ -11,9 +11,8 @@ import type { BrandInsightsQuestionsByNiche } from '@/lib/schemas/brandInsights'
 import { AudienceBuilderPrimitive } from './primitives/AudienceBuilderPrimitive';
 import { BrandGuidelinesPrimitive } from './primitives/Brand-Guidelines/BrandGuidelinesPrimitive';
 import { BrandPersonasPrimitive } from './primitives/BrandPersonasPrimitive';
-import { ProductCatalogManagerPrimitive } from './primitives/ProductCatalogManagerPrimitive';
 
-type PrimitiveId = 'audience' | 'guidelines' | 'catalogs' | 'personas';
+type PrimitiveId = 'audience' | 'guidelines' | 'personas';
 
 type PrimitiveCardConfig = {
   id: PrimitiveId;
@@ -102,15 +101,11 @@ const TAB_TO_PRIMITIVE_ID: Record<string, PrimitiveId> = {
   guidelines: 'guidelines',
   personas: 'personas',
   persona: 'personas',
-  catalogs: 'catalogs',
-  products: 'catalogs',
-  'product-catalogs': 'catalogs',
 };
 
 const PRIMITIVE_ID_TO_TAB: Record<PrimitiveId, string> = {
   audience: 'audiences',
   guidelines: 'guidelines',
-  catalogs: 'products',
   personas: 'personas',
 };
 
@@ -138,15 +133,6 @@ export function PrimitivesHub({
         summary: 'Purpose-driven brand books with approvals, tags, and reusable context.',
         icon: <FileText />,
         accent: 'linear-gradient(135deg, rgba(34,197,94,0.32), rgba(59,130,246,0.28))',
-      },
-      {
-        id: 'catalogs',
-        title: uiText('product_catalog_manager_2e3eb1a'),
-        status: 'under-construction',
-        summary:
-          'Catalog CRUD for DCO feeds, ad-object mapping, and product-tagging metric integrity.',
-        icon: <Component />,
-        accent: 'linear-gradient(135deg, rgba(99,102,241,0.40), rgba(16,185,129,0.34))',
       },
       {
         id: 'personas',
@@ -230,8 +216,6 @@ export function PrimitivesHub({
             />
           ) : active === 'guidelines' ? (
             <BrandGuidelinesPrimitive brandId={brandId} initialGuidelines={initialGuidelines} />
-          ) : active === 'catalogs' ? (
-            <ProductCatalogManagerPrimitive brandId={brandId} />
           ) : (
             <BrandPersonasPrimitive />
           )}

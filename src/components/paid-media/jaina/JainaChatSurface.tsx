@@ -76,7 +76,6 @@ import {
   QueueSectionLabel,
   QueueSectionTrigger,
 } from '@/components/ai-elements/queue';
-import { AutomationSheets } from '@/components/automations/AutomationSheets';
 import { PaymentRequiredNotice } from '@/components/billing/PaymentRequiredNotice';
 import { AgentDataScopePicker } from '@/components/chat/AgentDataScopePicker';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
@@ -3434,7 +3433,6 @@ export function JainaChatSurface({
                 onSearchConversations={searchConversations}
                 onUpdateConversationTags={updateConversationTags}
               />
-              <AutomationSheets agent="jaina" brandId={brandProfileId} />
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="min-h-0 flex-1 overflow-hidden">
                   <ChatTranscript

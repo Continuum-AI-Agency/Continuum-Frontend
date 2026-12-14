@@ -204,14 +204,13 @@ test('changed field inventories, excessive geometry and malformed copy fail befo
     }).success,
   ).toBe(false);
   const url = new URL(
-    nativeEditorHref(view.brandId, view.assetId, view.revision.revisionId, id('9')),
+    nativeEditorHref(view.brandId, view.assetId, view.revision.revisionId),
     'https://app.test',
   );
   expect(url.pathname).toBe(`/forge/native/${view.assetId}`);
   expect(Object.fromEntries(url.searchParams)).toEqual({
     brandId: view.brandId,
     revisionId: view.revision.revisionId,
-    jobId: id('9'),
   });
 });
 

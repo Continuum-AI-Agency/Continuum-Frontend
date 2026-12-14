@@ -181,16 +181,7 @@ export function nativeSaveRequest(
   });
 }
 
-export function nativeEditorHref(
-  brandId: string,
-  assetId: string,
-  revisionId?: string,
-  jobId?: string,
-) {
-  const query = new URLSearchParams({
-    brandId,
-    ...(revisionId ? { revisionId } : {}),
-    ...(jobId ? { jobId } : {}),
-  });
+export function nativeEditorHref(brandId: string, assetId: string, revisionId?: string) {
+  const query = new URLSearchParams({ brandId, ...(revisionId ? { revisionId } : {}) });
   return `/forge/native/${encodeURIComponent(assetId)}?${query}`;
 }

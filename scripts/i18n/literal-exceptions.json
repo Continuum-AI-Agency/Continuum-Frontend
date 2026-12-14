@@ -246,30 +246,6 @@
     "reason": "Product workspace name, retained as a proper name."
   },
   {
-    "file": "src/components/automations/workspace/NodeConfigurationEditor.tsx",
-    "kind": "attribute",
-    "text": "id-1, id-2",
-    "reason": "Exact technical identifier syntax used in stored source/configuration; translating would change the example contract."
-  },
-  {
-    "file": "src/components/automations/workspace/NodeConfigurationEditor.tsx",
-    "kind": "attribute",
-    "text": "spend, impressions, clicks",
-    "reason": "Exact technical identifier syntax used in stored source/configuration; translating would change the example contract."
-  },
-  {
-    "file": "src/components/automations/workspace/NodeConfigurationEditor.tsx",
-    "kind": "attribute",
-    "text": "get_key_metrics, get_top_ads",
-    "reason": "Exact technical identifier syntax used in stored source/configuration; translating would change the example contract."
-  },
-  {
-    "file": "src/components/automations/workspace/NodeConfigurationEditor.tsx",
-    "kind": "attribute",
-    "text": "custom.workflow_output",
-    "reason": "Exact technical identifier syntax used in stored source/configuration; translating would change the example contract."
-  },
-  {
     "file": "src/components/paid-media/campaigns/EntityStatusSheet.tsx",
     "kind": "text",
     "text": "ID",
@@ -420,18 +396,6 @@
     "reason": "Copyable protocol/schema/example literal: identifier, signing expression, wire field, query flag, JSON shape, or example machine ID must remain byte-compatible."
   },
   {
-    "file": "src/components/paid-media/primitives/ProductCatalogManagerPrimitive.tsx",
-    "kind": "attribute",
-    "text": "sku_12345",
-    "reason": "Copyable protocol/schema/example literal: identifier, signing expression, wire field, query flag, JSON shape, or example machine ID must remain byte-compatible."
-  },
-  {
-    "file": "src/components/paid-media/primitives/ProductCatalogManagerPrimitive.tsx",
-    "kind": "attribute",
-    "text": "adset_9876",
-    "reason": "Copyable protocol/schema/example literal: identifier, signing expression, wire field, query flag, JSON shape, or example machine ID must remain byte-compatible."
-  },
-  {
     "file": "src/CampaignCanvas/nodes/AdNode.tsx",
     "kind": "dynamic text",
     "text": "LEARN MORE",
@@ -484,12 +448,6 @@
     "kind": "attribute",
     "text": "utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}",
     "reason": "Executable URL-parameter example; the user types this exact syntax."
-  },
-  {
-    "file": "src/app/[locale]/(post-auth)/automations/page.tsx",
-    "kind": "text",
-    "text": "Watchman",
-    "reason": "Product name, identical in every UI language."
   },
   {
     "file": "src/app/[locale]/(post-auth)/automations/watchman/page.tsx",

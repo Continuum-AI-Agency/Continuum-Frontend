@@ -1,5 +1,5 @@
 // Continuum Live catalog — lane G2: Account & platform (plan, credits, connections, team,
-// notifications, goals, reports, automations, brand knowledge reads).
+// notifications, goals, reports, agent skills and prompts, brand knowledge reads).
 // Mappers: Continuum-Backend/App/live/catalog/account/index.ts — every entry here has one.
 //
 // Every source is the MCP tool/action whose handler the mapper calls (the same answer Claude gets
@@ -1033,7 +1033,7 @@ const KNOWLEDGE: LiveCatalogEntry[] = [
   }),
 ];
 
-// --- goal targets, notifications, campaign goals, reports, automations ---------------------------
+// --- goal targets, notifications, campaign goals, reports, skills and prompts -------------------
 
 const OPERATIONS: LiveCatalogEntry[] = [
   entry({
@@ -1252,36 +1252,6 @@ const OPERATIONS: LiveCatalogEntry[] = [
         field('targets', t('Metas', 'Targets'), 'textarea', true),
       ],
     },
-  }),
-  entry({
-    type: 'automations-list',
-    product: 'account',
-    archetype: 'table',
-    title: ['Automatizaciones', 'Automations'],
-    question: ['¿Qué automatizaciones están activas?', 'Which automations are active?'],
-    size: 'M',
-    kind: 'read',
-    source: mcp('automations_manage', 'list'),
-  }),
-  entry({
-    type: 'automation-templates',
-    product: 'account',
-    archetype: 'table',
-    title: ['Plantillas de automatización', 'Automation templates'],
-    question: ['¿Qué automatizaciones puedo crear?', 'Which automations can I create?'],
-    size: 'M',
-    kind: 'read',
-    source: mcp('automations_manage', 'catalog'),
-  }),
-  entry({
-    type: 'automation-capabilities',
-    product: 'account',
-    archetype: 'table',
-    title: ['Qué pueden hacer las automatizaciones', 'What automations can do'],
-    question: ['¿Qué acciones y fuentes están listas?', 'Which actions and sources are ready?'],
-    size: 'M',
-    kind: 'read',
-    source: mcp('automations_manage', 'catalog'),
   }),
   entry({
     type: 'agent-skills',
