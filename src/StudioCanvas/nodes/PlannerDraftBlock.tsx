@@ -456,6 +456,7 @@ export function PlannerDraftBlock({
           </Button>
           <div className="flex justify-end gap-1">
             <Button
+              aria-label={translateUi('duplicate_02cdaabf')}
               variant="ghost"
               size="icon"
               className="nodrag h-7 w-7"
@@ -464,6 +465,7 @@ export function PlannerDraftBlock({
               <Copy />
             </Button>
             <Button
+              aria-label={translateUi('delete_e2d0a549')}
               variant="ghost"
               size="icon"
               className="nodrag h-7 w-7 text-destructive"

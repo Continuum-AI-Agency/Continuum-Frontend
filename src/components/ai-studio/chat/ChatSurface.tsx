@@ -107,6 +107,7 @@ export function ChatSurface({
   React.useEffect(() => {
     fetchBrandStyle(brandProfileId)
       .then(setBrandStyle)
+      // Brand colours and fonts only enrich the prompt; the chat works without them.
       .catch(() => {});
   }, [brandProfileId]);
 
@@ -262,8 +263,9 @@ export function ChatSurface({
             : payload.model;
 
       const userTurn = { role: 'user' as const, content: form.prompt };
-      const nextConversationTurns =
-        isSizedChatImageModel(form.model) ? [...conversationTurns, userTurn] : [];
+      const nextConversationTurns = isSizedChatImageModel(form.model)
+        ? [...conversationTurns, userTurn]
+        : [];
 
       const apiPayload: BackendChatImageRequestPayload = {
         brand_id: payload.brandProfileId,
@@ -281,8 +283,7 @@ export function ChatSurface({
           payload.medium === 'video'
             ? (String((payload.durationSeconds as 4 | 6 | 8 | undefined) ?? 8) as '4' | '6' | '8')
             : undefined,
-        image_size:
-          isSizedChatImageModel(payload.model) ? (payload.imageSize ?? '1K') : undefined,
+        image_size: isSizedChatImageModel(payload.model) ? (payload.imageSize ?? '1K') : undefined,
         reference_images:
           payload.refs?.map((r) => ({
             data: r.base64,

@@ -124,10 +124,17 @@ export const AdSetNode = memo(({ id, data, selected }: CampaignNodeProps<'ad-set
           )}
         >
           <Toolbar isVisible={selected}>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleDuplicate}>
+            <Button
+              aria-label={uiText('duplicate_02cdaab')}
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={handleDuplicate}
+            >
               <Copy className="h-3.5 w-3.5" />
             </Button>
             <Button
+              aria-label={uiText('delete_e2d0a54')}
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-destructive"

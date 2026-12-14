@@ -1,4 +1,4 @@
-import { Plus, X } from '@phosphor-icons/react';
+import { Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useOnboarding } from '@/components/onboarding/providers/OnboardingContext';
 import { BRAND_VOICE_TAGS, type BrandVoiceTag } from '@/lib/onboarding/state';

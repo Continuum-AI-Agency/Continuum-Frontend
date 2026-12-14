@@ -141,6 +141,19 @@ export function ShareLinkMenu({ brandId, asset }: ShareLinkMenuProps) {
     [refresh],
   );
 
+  const handleCopy = useCallback(
+    async (link: ShareLink) => {
+      try {
+        await navigator.clipboard.writeText(shareUrl(link));
+        setCopiedId(link.id);
+        setTimeout(() => setCopiedId((id) => (id === link.id ? null : id)), 2000);
+      } catch {
+        setError(translateUi('could_not_copy_the_link_b156f6c7'));
+      }
+    },
+    [translateUi],
+  );
+
   const handleCreate = useCallback(async () => {
     setCreating(true);
     setError(null);
@@ -163,9 +176,7 @@ export function ShareLinkMenu({ brandId, asset }: ShareLinkMenuProps) {
         ...(expiry === 'never' ? {} : { expiresInDays: Number(expiry) }),
       });
       setLinks((prev) => [link, ...prev]);
-      await navigator.clipboard.writeText(shareUrl(link)).catch(() => undefined);
-      setCopiedId(link.id);
-      setTimeout(() => setCopiedId((id) => (id === link.id ? null : id)), 2000);
+      await handleCopy(link);
     } catch (err) {
       setError(uiErrorText(err));
     } finally {
@@ -183,22 +194,9 @@ export function ShareLinkMenu({ brandId, asset }: ShareLinkMenuProps) {
     showMetadata,
     requireIdentity,
     passcode,
-    translateUi,
+    handleCopy,
     uiErrorText,
   ]);
-
-  const handleCopy = useCallback(
-    async (link: ShareLink) => {
-      try {
-        await navigator.clipboard.writeText(shareUrl(link));
-        setCopiedId(link.id);
-        setTimeout(() => setCopiedId((id) => (id === link.id ? null : id)), 2000);
-      } catch {
-        setError(translateUi('could_not_copy_the_link_b156f6c7'));
-      }
-    },
-    [translateUi],
-  );
 
   const handleRevoke = useCallback(
     async (link: ShareLink) => {

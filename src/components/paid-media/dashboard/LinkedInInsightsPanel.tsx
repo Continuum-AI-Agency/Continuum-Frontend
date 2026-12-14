@@ -208,6 +208,7 @@ export function LinkedInInsightsPanel({
         }
         action={
           <Button
+            aria-label={uiText('refresh_0e91610')}
             variant="ghost"
             size="sm"
             className="h-7 w-7 p-0"

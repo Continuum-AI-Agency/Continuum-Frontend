@@ -48,6 +48,7 @@ import { useTimelineBlocks } from '@/hooks/timeline/useTimelineBlocks';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
+import { formatNumber, formatPercent } from '@/lib/format/number';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
@@ -240,14 +241,6 @@ function formatCurrency(value: number, locale: UiLocale = 'en'): string {
     currency: 'USD',
     maximumFractionDigits: 2,
   }).format(value);
-}
-
-function formatNumber(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale).format(value);
-}
-
-function formatPercent(value: number, locale: UiLocale = 'en'): string {
-  return `${formatDecimal(value, 2, locale)}%`;
 }
 
 function formatMetricValue(metric: MetricKey, value: number, locale: UiLocale = 'en'): string {
@@ -2716,6 +2709,8 @@ export function CampaignTimelineWorkspace({
                           <div className="min-w-0">
                             <div className="flex items-center gap-1">
                               <Button
+                                aria-label={uiText('expand_07548c2')}
+                                aria-expanded={isExpanded}
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0"
@@ -3019,6 +3014,8 @@ export function CampaignTimelineWorkspace({
                                           <div className="min-w-0">
                                             <div className="flex items-center gap-2">
                                               <Button
+                                                aria-label={uiText('expand_07548c2')}
+                                                aria-expanded={adSetExpanded}
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-6 w-6 p-0"

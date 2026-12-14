@@ -665,16 +665,27 @@ function RefChip({
         </select>
       ) : null}
       {onRevert ? (
-        <Button size="icon-sm" variant="ghost" onClick={onRevert}>
+        <Button
+          aria-label={translateUi('reset_to_original_7b591d09')}
+          size="icon-sm"
+          variant="ghost"
+          onClick={onRevert}
+        >
           <RotateCw />
         </Button>
       ) : null}
       {onEdit ? (
-        <Button size="icon-sm" variant="ghost" onClick={onEdit}>
+        <Button
+          aria-label={translateUi('edit_464c4ffd')}
+          size="icon-sm"
+          variant="ghost"
+          onClick={onEdit}
+        >
           <SquarePen />
         </Button>
       ) : null}
       <Button
+        aria-label={translateUi('remove_c3812fc4')}
         size="icon-sm"
         variant="ghost"
         className="text-destructive hover:text-destructive"
@@ -740,12 +751,22 @@ function FrameTile({
           ) : null}
           <div className="absolute right-1 top-1 flex items-center gap-1">
             {onRevert ? (
-              <Button size="icon-sm" variant="outline" onClick={onRevert}>
+              <Button
+                aria-label={translateUi('reset_to_original_7b591d09')}
+                size="icon-sm"
+                variant="outline"
+                onClick={onRevert}
+              >
                 <RotateCw />
               </Button>
             ) : null}
             {onEdit ? (
-              <Button size="icon-sm" variant="outline" onClick={onEdit}>
+              <Button
+                aria-label={translateUi('edit_464c4ffd')}
+                size="icon-sm"
+                variant="outline"
+                onClick={onEdit}
+              >
                 <SquarePen />
               </Button>
             ) : null}

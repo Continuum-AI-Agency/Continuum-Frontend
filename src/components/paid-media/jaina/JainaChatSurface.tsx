@@ -2141,6 +2141,7 @@ export function JainaChatSurface({
                 if (!history) return;
                 setConversationSessionsWithCache(sortConversationSessions(history.sessions));
               })
+              // Best effort: the sidebar list re-reads on the next turn.
               .catch(() => {});
             return;
           }
@@ -2273,6 +2274,7 @@ export function JainaChatSurface({
           // this property has been null on every Jaina message ever sent.
           posthog.capture('jaina_chat_message_sent', { session_id: activeSessionId });
         })
+        // Analytics must never block or fail a send.
         .catch(() => {});
 
       const turnAccounts = jainaTurnAccounts(accountScopeOptions, selectedAdAccountIds);

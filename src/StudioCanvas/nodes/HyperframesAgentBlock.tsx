@@ -439,6 +439,7 @@ export function HyperframesAgentBlock({
         interactive: frame(`${src}?mode=interactive`, 'Interactive HyperFrames composition'),
       };
       setEmbedCode(code);
+      // Best effort: the embed fields below show both snippets, so a refused clipboard loses nothing.
       await navigator.clipboard.writeText(code.video).catch(() => undefined);
     } catch (error) {
       show({

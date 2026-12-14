@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
-
+import { formatNumber } from '@/lib/format/number';
 import type { DailyMetric } from '@/types/timeline';
 
 interface TimelineCampaignInsightsProps {
@@ -25,10 +25,6 @@ function formatCurrency(value: number, locale: UiLocale = 'en'): string {
     currency: 'USD',
     maximumFractionDigits: 0,
   }).format(value);
-}
-
-function formatNumber(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale).format(value);
 }
 
 export function TimelineCampaignInsights({

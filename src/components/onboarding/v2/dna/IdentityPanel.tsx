@@ -1,4 +1,4 @@
-import { ArrowSquareOut, Sparkle } from '@phosphor-icons/react';
+import { ExternalLink, Sparkle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -86,7 +86,7 @@ export function IdentityPanel({
               />
               {host ? (
                 <div className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <ArrowSquareOut className="h-3 w-3" />
+                  <ExternalLink className="h-3 w-3" />
                   {host}
                 </div>
               ) : null}

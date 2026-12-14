@@ -1,7 +1,7 @@
 'use client';
 
 import type { OnboardingIntake, OnboardingSourceResponse } from '@continuum/contracts';
-import { CircleNotch } from '@phosphor-icons/react';
+import { Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -1104,10 +1104,7 @@ function useBottomBar({
         >
           {continueQueued ? (
             <>
-              <CircleNotch
-                className="size-3.5 animate-spin motion-reduce:animate-none"
-                aria-hidden
-              />
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
               {tUi('finishing_your_brand_dna_9c46865')}
             </>
           ) : launching ? (

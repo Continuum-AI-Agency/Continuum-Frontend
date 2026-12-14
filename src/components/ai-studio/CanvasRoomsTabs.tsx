@@ -140,6 +140,7 @@ export function CanvasRoomsTabs({
             <TooltipTrigger
               render={
                 <button
+                  aria-label={translateUi('new_workspace_0ece3208')}
                   type="button"
                   onClick={handleCreate}
                   className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-md border border-transparent bg-background/50 text-muted-foreground transition-all hover:border-primary/25 hover:bg-primary/10 hover:text-primary"

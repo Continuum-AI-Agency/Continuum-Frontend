@@ -647,6 +647,8 @@ export function OrganicAgentPanel({
         hydrateSessionPage(sessionId, page.messages);
         setEarlierCursor(page.nextCursor);
       })
+      // Restoring on mount is best effort: the transcript stays empty and picking the
+      // conversation from the list retries the read.
       .catch(() => {});
 
     return () => {
@@ -873,6 +875,7 @@ export function OrganicAgentPanel({
         documentScopeKey: attachments.scopeKey,
       })
         .then(() => debouncedRefreshSessions())
+        // The stream reports its own failures in the transcript; this only guards the list refresh.
         .catch(() => {});
     },
     [
@@ -1043,6 +1046,7 @@ export function OrganicAgentPanel({
         dispatch({ type: 'RESUME_STREAMING', messageId: assistantMessageId });
         reattach({ brandId, sessionId: currentSessionId, run: resumeRun })
           .then(() => debouncedRefreshSessions())
+          // The stream reports its own failures in the transcript; this only guards the list refresh.
           .catch(() => {});
         return true;
       }
@@ -1076,6 +1080,7 @@ export function OrganicAgentPanel({
         platformAccountIds: scopedPlatformAccountIds,
       })
         .then(() => debouncedRefreshSessions())
+        // The stream reports its own failures in the transcript; this only guards the list refresh.
         .catch(() => {});
       return true;
     },

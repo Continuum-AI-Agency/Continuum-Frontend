@@ -4,6 +4,16 @@ import type { SavedBoard, SavedItem } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { formatCompetitorNumber } from '@/components/competitor-spy/brandVisuals';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { localizeCompetitorCopy } from '@/i18n/competitorCopy';
 import { useUiErrorMessage } from '@/i18n/errors';
 import {
@@ -222,6 +232,7 @@ export function BoardsPanel({ brandId }: { brandId: string }) {
   const formatUiError = useUiErrorMessage();
   const { data: boards } = useSavedBoards(brandId);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { data: items } = useBoardItems(selectedId);
   const del = useDeleteBoard(brandId);
   const removeItem = useRemoveBoardItem(brandId);
@@ -280,18 +291,38 @@ export function BoardsPanel({ brandId }: { brandId: string }) {
                 {uiText('m_8054321f35', { count: selected.itemCount })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm(uiText('m_07eb4d79fb', { name: selected.name }))) {
-                  del.mutate(selected.id);
-                  setSelectedId(undefined);
+            <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+              <AlertDialogTrigger
+                render={
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                  >
+                    {uiText('delete_board_e07a0c4')}
+                  </button>
                 }
-              }}
-              className="shrink-0 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-            >
-              {uiText('delete_board_e07a0c4')}
-            </button>
+              />
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {uiText('m_07eb4d79fb', { name: selected.name })}
+                  </AlertDialogTitle>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{uiText('cancel_19766ed')}</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                      del.mutate(selected.id);
+                      setSelectedId(undefined);
+                    }}
+                  >
+                    {uiText('delete_board_e07a0c4')}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         ) : null}
 

@@ -370,7 +370,14 @@ function QuickCreateRow({
       >
         <Check className="size-3" />
       </Button>
-      <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={onCancel}>
+      <Button
+        aria-label={uiText('cancel_19766ed')}
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2"
+        onClick={onCancel}
+      >
         <X className="size-3" />
       </Button>
     </div>

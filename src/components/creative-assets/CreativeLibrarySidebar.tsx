@@ -73,6 +73,7 @@ export function CreativeLibrarySidebar({
                 <SheetClose
                   render={
                     <Button
+                      aria-label={translateUi('close_7d9eb7ac')}
                       variant="ghost"
                       size="icon-sm"
                       className="h-8 w-8 rounded-full p-0 text-gray-400 hover:bg-white/10 hover:text-white"

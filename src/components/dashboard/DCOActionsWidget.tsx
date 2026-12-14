@@ -917,7 +917,13 @@ export function DCOActionsWidget({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <Button variant="secondary" size="icon" onClick={refresh} disabled={isLoading}>
+                  <Button
+                    aria-label={uiText('refresh_0e91610')}
+                    variant="secondary"
+                    size="icon"
+                    onClick={refresh}
+                    disabled={isLoading}
+                  >
                     <RotateCw />
                   </Button>
                 }

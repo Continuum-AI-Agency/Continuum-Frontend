@@ -16,6 +16,7 @@ export function LogoUploader() {
   const uiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('onboarding');
+  const commonText = useTranslations('common');
 
   const { brandId, state, updateState } = useOnboarding();
   const { show } = useToast();
@@ -119,6 +120,7 @@ export function LogoUploader() {
 
       {logoPath && (
         <Button
+          aria-label={commonText('remove_c3812fc')}
           variant="destructive"
           size="icon"
           className="absolute -top-1 -right-1 h-7 w-7 rounded-full shadow-md border-2 border-background"

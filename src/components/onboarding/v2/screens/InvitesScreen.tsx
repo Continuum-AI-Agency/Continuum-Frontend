@@ -1,4 +1,4 @@
-import { Users } from '@phosphor-icons/react';
+import { Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { TeamInviteSection } from '../dna/TeamInviteSection';

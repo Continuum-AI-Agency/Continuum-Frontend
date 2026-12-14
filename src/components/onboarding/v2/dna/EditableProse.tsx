@@ -1,4 +1,4 @@
-import { PencilSimple } from '@phosphor-icons/react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -52,7 +52,7 @@ export function EditableProse({
             <span className="text-muted-foreground/60">{placeholder ?? tUi('m_a133eb007d')}</span>
           )}
         </span>
-        <PencilSimple
+        <Pencil
           aria-hidden
           className="absolute right-0 top-0 h-3 w-3 text-muted opacity-0 transition-opacity group-hover/edit:opacity-100"
         />

@@ -609,6 +609,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
                               </p>
                             </div>
                             <button
+                              aria-label={translateUi('remove_c3812fc4')}
                               type="button"
                               onClick={() => removeDocument(index)}
                               className="rounded p-1 text-muted-foreground opacity-0 transition-all hover:bg-destructive/10 hover:text-destructive group-hover/item:opacity-100"

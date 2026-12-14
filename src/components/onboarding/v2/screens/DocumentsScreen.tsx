@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText } from '@phosphor-icons/react';
+import { FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { DesignSystemCard } from '@/components/design-system/DesignSystemCard';

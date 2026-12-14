@@ -25,7 +25,7 @@ export function TimelineSidePanel({
     <div className="w-80 border-l border-border bg-card flex flex-col h-full shrink-0">
       <div className="flex items-center justify-between p-4 border-b border-border">
         <h3 className="font-semibold">{uiText('timeline_events_26cc594')}</h3>
-        <Button variant="ghost" size="icon" onClick={onClose}>
+        <Button aria-label={uiText('close_7d9eb7a')} variant="ghost" size="icon" onClick={onClose}>
           <X size={16} />
         </Button>
       </div>

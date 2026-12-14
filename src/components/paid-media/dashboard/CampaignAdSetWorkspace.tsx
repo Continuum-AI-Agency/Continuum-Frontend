@@ -2363,7 +2363,12 @@ export function CampaignAdSetWorkspace({
                       <ContextMenu>
                         <ContextMenuTrigger
                           render={
-                            <Button size="icon-xs" variant="ghost" className="ml-auto">
+                            <Button
+                              aria-label={uiText('actions_ff8059d')}
+                              size="icon-xs"
+                              variant="ghost"
+                              className="ml-auto"
+                            >
                               <Ellipsis />
                             </Button>
                           }

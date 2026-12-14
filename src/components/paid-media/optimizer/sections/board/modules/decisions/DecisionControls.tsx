@@ -16,7 +16,8 @@ import {
   WrenchIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { useCopyFeedback } from '@/components/arc/lib/use-copy-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -126,30 +127,12 @@ const COPY_RESET_MS = 1800;
 /** Copies the card's list. "Copied" only once the clipboard took it. */
 function CopyListControl({ text }: { text: string }) {
   const uiText = useTranslations('scale');
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current != null) clearTimeout(timer.current);
-    },
-    [],
-  );
-  const copy = async () => {
-    try {
-      if (!navigator.clipboard) throw new Error('No clipboard in this browser');
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      setState('failed');
-    }
-    if (timer.current != null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState('idle'), COPY_RESET_MS);
-  };
+  const { state, copy } = useCopyFeedback(COPY_RESET_MS);
   return (
     <Button
       data-state={state}
       data-testid="decision-copy"
-      onClick={() => void copy()}
+      onClick={() => void copy(text)}
       size="sm"
       type="button"
       variant="outline"
@@ -157,7 +140,7 @@ function CopyListControl({ text }: { text: string }) {
       {state === 'copied' ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
       {state === 'copied'
         ? uiText('copied_8d525e5')
-        : state === 'failed'
+        : state === 'error'
           ? uiText('could_not_copy_d5cb934')
           : uiText('copy_list_682fc8d')}
     </Button>

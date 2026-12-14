@@ -23,6 +23,7 @@ function getMessageText(message: UIMessage): string {
 
 export const CampaignChat = () => {
   const uiText = useTranslations('scale');
+  const commonText = useTranslations('common');
   const { processAIAction } = useCampaignAI();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
@@ -155,6 +156,7 @@ export const CampaignChat = () => {
             disabled={isLoading}
           />
           <Button
+            aria-label={commonText('send_f6f4688')}
             type="submit"
             size="icon"
             variant="ghost"

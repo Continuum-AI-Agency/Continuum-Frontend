@@ -325,7 +325,13 @@ export function BrandIntegrationsManager({
               </Button>
             )}
             {refresh && (
-              <Button variant="ghost" size="icon" onClick={() => refresh()} disabled={isLoading}>
+              <Button
+                aria-label={uiText('refresh_0e91610')}
+                variant="ghost"
+                size="icon"
+                onClick={() => refresh()}
+                disabled={isLoading}
+              >
                 <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
               </Button>
             )}
@@ -339,7 +345,13 @@ export function BrandIntegrationsManager({
             {uiText('m_2c20bab63c')}
           </Button>
           {refresh && (
-            <Button variant="ghost" size="icon" onClick={() => refresh()} disabled={isLoading}>
+            <Button
+              aria-label={uiText('refresh_0e91610')}
+              variant="ghost"
+              size="icon"
+              onClick={() => refresh()}
+              disabled={isLoading}
+            >
               <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             </Button>
           )}

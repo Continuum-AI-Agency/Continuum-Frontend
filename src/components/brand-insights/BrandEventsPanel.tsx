@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Pill } from '@/components/kibo-ui/pill';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Separator } from '@/components/ui/separator';
+import { formatShortDate } from '@/lib/format/date';
 import type { BrandInsightsEvent } from '@/lib/schemas/brandInsights';
 import { BrandEventsList } from './BrandEventsList';
 
@@ -15,17 +16,6 @@ type BrandEventsPanelProps = {
   status?: string;
 };
 
-function formatDate(value: string | undefined, uiLocale: string) {
-  if (!value) return undefined;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toLocaleDateString(uiLocale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 export function BrandEventsPanel({
   events,
   country,
@@ -36,8 +26,8 @@ export function BrandEventsPanel({
   const tUi = useTranslations('common');
   const uiLocale = useLocale();
 
-  const weekLabel = formatDate(weekStartDate, uiLocale);
-  const generatedLabel = formatDate(generatedAt, uiLocale);
+  const weekLabel = formatShortDate(weekStartDate, uiLocale);
+  const generatedLabel = formatShortDate(generatedAt, uiLocale);
 
   return (
     <GlassPanel className="p-[var(--card-pad)] space-y-4">

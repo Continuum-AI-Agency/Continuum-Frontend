@@ -1247,6 +1247,7 @@ export function NodeConfigurationEditor({
                   }}
                 />
                 <Button
+                  aria-label={uiText('remove_c3812fc')}
                   type="button"
                   size="icon"
                   variant="ghost"

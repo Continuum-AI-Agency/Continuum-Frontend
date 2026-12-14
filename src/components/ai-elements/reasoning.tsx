@@ -33,7 +33,9 @@ export function ReasoningTrigger({ children }: { children: ReactNode }) {
             <Info className="text-secondary" aria-hidden="true" />
             <span className="text-sm font-medium text-secondary">{children}</span>
           </div>
-          <Button variant="ghost" size="icon-sm">
+          {/* The whole row is the trigger; this chevron button only shows it, so it stays out of
+              the tab order and the accessibility tree. */}
+          <Button variant="ghost" size="icon-sm" tabIndex={-1} aria-hidden="true">
             <ChevronDown className="transition-transform duration-200" aria-hidden="true" />
           </Button>
         </div>

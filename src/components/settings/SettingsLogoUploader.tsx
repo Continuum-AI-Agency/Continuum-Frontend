@@ -144,6 +144,7 @@ export function SettingsLogoUploader({
 
       {logoPath && !isUploading && !disabled && (
         <Button
+          aria-label={tUi('m_e963907dac')}
           variant="destructive"
           size="icon"
           className="absolute -top-1 -right-1 h-6 w-6 rounded-full shadow-md border-2 border-background"

@@ -529,6 +529,8 @@ export function LibrarySidebar({
         requireIdentity: false,
       });
       const url = link.url ?? `${window.location.origin}/share/${link.token}`;
+      // Best effort: the dialog below shows the link with its own copy button, so a refused
+      // clipboard costs the user one click, not the link.
       await navigator.clipboard.writeText(url).catch(() => undefined);
       setShareUrl(url);
     } catch (error) {

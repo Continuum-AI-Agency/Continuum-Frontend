@@ -122,6 +122,7 @@ export function InstagramPost({ data }: InstagramPostProps) {
             <DropdownMenuTrigger
               render={
                 <button
+                  aria-label={uiText('m_a1e34f9157')}
                   type="button"
                   className="text-foreground hover:text-muted-foreground transition-colors cursor-pointer"
                 >

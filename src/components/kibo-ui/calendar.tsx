@@ -1,7 +1,6 @@
 'use client';
 
 import { getDay, getDaysInMonth, isSameDay } from 'date-fns';
-import { atom, useAtom } from 'jotai';
 import { Check, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -13,6 +12,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { create } from 'zustand';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -30,11 +30,23 @@ export type CalendarState = {
   year: number;
 };
 
-const monthAtom = atom<CalendarState['month']>(new Date().getMonth() as CalendarState['month']);
-const yearAtom = atom<CalendarState['year']>(new Date().getFullYear());
+type CalendarStore = CalendarState & {
+  setMonth: (month: CalendarState['month']) => void;
+  setYear: (year: CalendarState['year']) => void;
+};
 
-export const useCalendarMonth = () => useAtom(monthAtom);
-export const useCalendarYear = () => useAtom(yearAtom);
+// One shared position: the header pickers, the grid and WeekPicker all steer the same month.
+const useCalendarStore = create<CalendarStore>((set) => ({
+  month: new Date().getMonth() as CalendarState['month'],
+  year: new Date().getFullYear(),
+  setMonth: (month) => set({ month }),
+  setYear: (year) => set({ year }),
+}));
+
+export const useCalendarMonth = () =>
+  [useCalendarStore((state) => state.month), useCalendarStore((state) => state.setMonth)] as const;
+export const useCalendarYear = () =>
+  [useCalendarStore((state) => state.year), useCalendarStore((state) => state.setYear)] as const;
 
 type CalendarContextProps = {
   locale: Intl.LocalesArgument;
@@ -376,6 +388,7 @@ export type CalendarDatePaginationProps = {
 };
 
 export const CalendarDatePagination = ({ className }: CalendarDatePaginationProps) => {
+  const tUi = useTranslations('common');
   const [month, setMonth] = useCalendarMonth();
   const [year, setYear] = useCalendarYear();
 
@@ -399,10 +412,20 @@ export const CalendarDatePagination = ({ className }: CalendarDatePaginationProp
 
   return (
     <div className={cn('flex items-center gap-2', className)}>
-      <Button onClick={handlePreviousMonth} size="icon" variant="ghost">
+      <Button
+        aria-label={tUi('previous_a57b08a')}
+        onClick={handlePreviousMonth}
+        size="icon"
+        variant="ghost"
+      >
         <ChevronLeftIcon size={16} />
       </Button>
-      <Button onClick={handleNextMonth} size="icon" variant="ghost">
+      <Button
+        aria-label={tUi('next_1ff57a2')}
+        onClick={handleNextMonth}
+        size="icon"
+        variant="ghost"
+      >
         <ChevronRightIcon size={16} />
       </Button>
     </div>

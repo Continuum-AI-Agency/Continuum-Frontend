@@ -461,13 +461,31 @@ export const CampaignCanvas = ({
       <CanvasInspector />
 
       <Panel position="top-left" className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={undo} className="h-8 w-8">
+        <Button
+          aria-label={uiText('undo_a8283ad')}
+          variant="ghost"
+          size="icon"
+          onClick={undo}
+          className="h-8 w-8"
+        >
           <Undo className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={redo} className="h-8 w-8">
+        <Button
+          aria-label={uiText('redo_7427398')}
+          variant="ghost"
+          size="icon"
+          onClick={redo}
+          className="h-8 w-8"
+        >
           <Redo className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleExport} className="h-8 w-8 ml-2">
+        <Button
+          aria-label={uiText('download_d6eafe8')}
+          variant="ghost"
+          size="icon"
+          onClick={handleExport}
+          className="h-8 w-8 ml-2"
+        >
           <Download className="h-4 w-4" />
         </Button>
       </Panel>

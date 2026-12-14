@@ -5,7 +5,7 @@
 import type { PlatformCard } from '@continuum/contracts';
 import { CheckIcon, CopyIcon, InfoIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCopyFeedback } from '@/components/arc/lib/use-copy-feedback';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -149,28 +149,27 @@ function Checklist({ items }: { items: AccountFindingCard['checklist'] }) {
 
 function CopyTerms({ theme, terms }: { theme: string; terms: readonly string[] }) {
   const uiText = useTranslations('scale');
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(negativesClipboardText(terms))?.catch(() => {});
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
+  const { state, copy } = useCopyFeedback(1500);
   return (
     <Button
       aria-label={uiText('accountFindingCopyNegatives', { theme })}
       className="gap-1.5"
       data-testid="account-finding-copy"
-      onClick={copy}
+      onClick={() => void copy(negativesClipboardText(terms))}
       size="sm"
       type="button"
       variant="ghost"
     >
-      {copied ? (
+      {state === 'copied' ? (
         <CheckIcon aria-hidden="true" className="size-3.5 text-success" />
       ) : (
         <CopyIcon aria-hidden="true" className="size-3.5" />
       )}
-      {copied ? uiText('copied_8d525e5') : uiText('copy_e21f935')}
+      {state === 'copied'
+        ? uiText('copied_8d525e5')
+        : state === 'error'
+          ? uiText('could_not_copy_d5cb934')
+          : uiText('copy_e21f935')}
     </Button>
   );
 }

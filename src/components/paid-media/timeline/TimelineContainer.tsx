@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/select';
 import { useTimelineBlocks } from '@/hooks/timeline/useTimelineBlocks';
 import type { UiLocale } from '@/i18n/config';
-import { formatDecimal } from '@/lib/format/decimal';
+import { formatNumber, formatPercent } from '@/lib/format/number';
 import { cn } from '@/lib/utils';
 import type { TimelineEvent } from '@/types/timeline';
 import { TimelineGrid } from './TimelineGrid';
@@ -63,14 +63,6 @@ function formatCurrency(value: number, locale: UiLocale = 'en'): string {
     currency: 'USD',
     maximumFractionDigits: 2,
   }).format(value);
-}
-
-function formatNumber(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale).format(value);
-}
-
-function formatPercent(value: number, locale: UiLocale = 'en'): string {
-  return `${formatDecimal(value, 2, locale)}%`;
 }
 
 function formatTimestampLabel(

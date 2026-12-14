@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatShortDate } from '@/lib/format/date';
 import type {
   BrandInsightsEvent,
   BrandInsightsQuestionsByNiche,
@@ -44,19 +45,8 @@ type BrandTrendsPanelProps = {
   className?: string;
 };
 
-function formatDate(value: string | undefined, uiLocale: string) {
-  if (!value) return undefined;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toLocaleDateString(uiLocale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 function formatWeekOption(week: BrandInsightsWeekSummary, uiLocale: string) {
-  const label = formatDate(week.weekStartDate, uiLocale) ?? week.weekStartDate;
+  const label = formatShortDate(week.weekStartDate, uiLocale) ?? week.weekStartDate;
   return week.regenerationCount > 0 ? `${label} · ${week.generationCount} attempts` : label;
 }
 
@@ -126,8 +116,8 @@ export function BrandTrendsPanel({
   const tUi = useTranslations('common');
   const uiLocale = useLocale();
 
-  const weekLabel = formatDate(weekStartDate, uiLocale);
-  const generatedLabel = formatDate(generatedAt, uiLocale);
+  const weekLabel = formatShortDate(weekStartDate, uiLocale);
+  const generatedLabel = formatShortDate(generatedAt, uiLocale);
 
   if (isLoading) {
     return <BrandTrendsPanelSkeleton />;

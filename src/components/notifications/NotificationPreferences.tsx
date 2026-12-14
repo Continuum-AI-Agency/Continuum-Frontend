@@ -206,6 +206,7 @@ function PushOnThisBrowser() {
       .then((subscription) => {
         if (subscription) setState('on');
       })
+      // An unreadable registration reads as "not subscribed": the toggle stays idle and offers it.
       .catch(() => undefined);
   }, [supported]);
 

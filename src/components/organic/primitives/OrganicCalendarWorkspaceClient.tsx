@@ -1481,6 +1481,7 @@ function OrganicCalendarWorkspaceInner({
   // Selecting drafts is the intent behind bulk attach: warm the picker before the dialog opens.
   const hasAttachTargets = attachTargetDraftIds.length > 0;
   React.useEffect(() => {
+    // A failed chunk prefetch is harmless: the dynamic import runs again when the picker opens.
     if (hasAttachTargets) void loadCreativesPicker().catch(() => {});
   }, [hasAttachTargets]);
 

@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Pill } from '@/components/kibo-ui/pill';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Separator } from '@/components/ui/separator';
+import { formatShortDate } from '@/lib/format/date';
 import type { BrandInsightsQuestionsByNiche } from '@/lib/schemas/brandInsights';
 import { BrandQuestionsList } from './BrandQuestionsList';
 
@@ -14,17 +15,6 @@ type BrandQuestionsPanelProps = {
   generatedAt?: string;
   status?: string;
 };
-
-function formatDate(value: string | undefined, uiLocale: string) {
-  if (!value) return undefined;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toLocaleDateString(uiLocale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
 
 function countQuestions(questionsByNiche: BrandInsightsQuestionsByNiche) {
   return Object.values(questionsByNiche.questionsByNiche ?? {}).reduce((total, niche) => {
@@ -42,8 +32,8 @@ export function BrandQuestionsPanel({
   const tUi = useTranslations('common');
   const uiLocale = useLocale();
 
-  const weekLabel = formatDate(weekStartDate, uiLocale);
-  const generatedLabel = formatDate(generatedAt ?? questionsByNiche.generatedAt, uiLocale);
+  const weekLabel = formatShortDate(weekStartDate, uiLocale);
+  const generatedLabel = formatShortDate(generatedAt ?? questionsByNiche.generatedAt, uiLocale);
   const panelStatus = status ?? questionsByNiche.status;
   const totalQuestions =
     questionsByNiche.summary?.totalQuestions ?? countQuestions(questionsByNiche);
