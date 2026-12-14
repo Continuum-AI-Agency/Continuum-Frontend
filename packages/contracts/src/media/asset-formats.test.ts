@@ -293,6 +293,16 @@ describe('ZIP contents decide the family', () => {
     expect(classifyZipEntries(['docs/deep/index.html', 'docs/other.txt'])).toBe('html_bundle');
     expect(classifyZipEntries(['__MACOSX/._scene.aep', 'photo.jpg'])).toBe('archive');
     expect(classifyZipEntries([])).toBe('archive');
+    // A Unity project is told apart before its Assets' .aep can pass for an After Effects package.
+    expect(
+      classifyZipEntries(['Game/ProjectSettings/ProjectVersion.txt', 'Game/Assets/Art/promo.aep']),
+    ).toBe('unity_project');
+    expect(classifyZipEntries(['ProjectSettings/ProjectVersion.txt', 'index.html'])).toBe(
+      'unity_project',
+    );
+    expect(classifyZipEntries(['a/b/ProjectSettings/ProjectVersion.txt', 'a/b/x.aep'])).toBe(
+      'aep_package',
+    );
   });
 
   it('maps each kind to a format definition', () => {

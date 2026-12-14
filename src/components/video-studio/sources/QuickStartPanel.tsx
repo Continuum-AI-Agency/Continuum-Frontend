@@ -89,7 +89,8 @@ const NONE = 'none';
 const NO_MEDIA = 'The generation finished without returning media.';
 const PROJECT_FORMAT = 'project';
 
-type Status = VideoEditorOpOutput<'generate_status'>;
+/** One generation's status: a single `jobId` read never answers with the `jobIds` batch shape. */
+type Status = Exclude<VideoEditorOpOutput<'generate_status'>, { generations: unknown }>;
 type Job = {
   jobId: string;
   card: QuickStartCard;
@@ -142,7 +143,8 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
         }
         void runOp
           .current('generate_status', { jobId: job.jobId })
-          .then((status) =>
+          .then((status) => {
+            if ('generations' in status) return;
             settle(
               status.state === 'completed' && !status.asset && !status.clipId
                 ? { state: 'failed', error: NO_MEDIA }
@@ -152,8 +154,8 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
                     ...(status.clipId ? { clipId: status.clipId } : {}),
                     ...(status.error ? { error: status.error } : {}),
                   },
-            ),
-          )
+            );
+          })
           // A dropped poll is retried on the next tick; a refusal will not get better.
           .catch((error: unknown) => {
             if (isPermanentError(error))
@@ -270,16 +272,11 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
           pool={pool.assets ?? []}
           onClose={() => setActive(null)}
           onStart={async (input) => {
-            const started = await runOp.current('generate', input);
-            setJobs((current) => [
-              {
-                jobId: started.jobId,
-                card: active,
-                startedAt: Date.now(),
-                state: started.state,
-              },
-              ...current,
-            ]);
+            const { jobId, state } = await runOp.current('generate', input);
+            // Only a dry run answers without a job ('priced'), and this panel never asks for one.
+            if (jobId && state !== 'priced') {
+              setJobs((current) => [{ jobId, card: active, startedAt: Date.now(), state }, ...current]);
+            }
             setActive(null);
           }}
         />

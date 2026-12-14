@@ -24,18 +24,39 @@ const context = {
   freshArtboardReceipts: [],
 };
 const document = {
-  scope, sourceChecksum: context.packageChecksum, sourceHeadVersionId: scope.baseVersionId,
-  readiness: 'pending', diagnostics: [], exposureKeys: [], fontChoices: [], compositions: [], nodes: [],
+  scope,
+  sourceChecksum: context.packageChecksum,
+  sourceHeadVersionId: scope.baseVersionId,
+  readiness: 'pending',
+  diagnostics: [],
+  exposureKeys: [],
+  fontChoices: [],
+  compositions: [],
+  nodes: [],
   sourceAuthoringContext: context,
-  opaqueSourceRef: { versionId: scope.baseVersionId, checksum: context.packageChecksum, authority: 'pinned-source-package' },
+  opaqueSourceRef: {
+    versionId: scope.baseVersionId,
+    checksum: context.packageChecksum,
+    authority: 'pinned-source-package',
+  },
 };
 const provenance = {
-  nodeMappings: [{ draftNodeId: groupId, compId: entry.compId, persistedUid: entry.persistedUid,
-    sourceUid: entry.sourceUid, sourceNodeId: null, groupMembers: members }],
+  nodeMappings: [
+    {
+      draftNodeId: groupId,
+      compId: entry.compId,
+      persistedUid: entry.persistedUid,
+      sourceUid: entry.sourceUid,
+      sourceNodeId: null,
+      groupMembers: members,
+    },
+  ],
 };
 
 it('retains exact group member identities through artifact JSON serialization', () => {
-  const saved = JSON.parse(JSON.stringify(templateAuthoringArtifactProvenanceSchema.parse(provenance)));
+  const saved = JSON.parse(
+    JSON.stringify(templateAuthoringArtifactProvenanceSchema.parse(provenance)),
+  );
   expect(saved.nodeMappings[0].groupMembers).toEqual(members);
   expect(templateAuthoringSourceContextSchema.parse(context).identityMap[0]).toEqual(entry);
 });
@@ -49,7 +70,9 @@ it('rejects missing group source identity, duplicate membership, wrong parents a
     { ...mapping, groupMembers: [members[0], { ...members[1], persistedUid: 70 }] },
   ];
   for (const candidate of invalid)
-    expect(templateAuthoringArtifactProvenanceSchema.safeParse({ nodeMappings: [candidate] }).success).toBe(false);
+    expect(
+      templateAuthoringArtifactProvenanceSchema.safeParse({ nodeMappings: [candidate] }).success,
+    ).toBe(false);
 });
 
 it('binds source authoring context to the actual immutable document version and package', () => {
@@ -57,25 +80,60 @@ it('binds source authoring context to the actual immutable document version and 
   for (const changed of [
     { ...context, versionId: '66666666-6666-4666-8666-666666666666' },
     { ...context, packageChecksum: 'b'.repeat(64) },
-  ]) expect(templateAuthoringDocumentSchema.safeParse({ ...document, sourceAuthoringContext: changed }).success).toBe(false);
-  expect(templateAuthoringDocumentSchema.safeParse({ ...document,
-    sourceHeadVersionId: '66666666-6666-4666-8666-666666666666' }).success).toBe(false);
-  expect(templateAuthoringDocumentSchema.safeParse({ ...document,
-    workspacePackage: { kind: 'pinned_source', packageChecksum: 'b'.repeat(64) } }).success).toBe(false);
+  ])
+    expect(
+      templateAuthoringDocumentSchema.safeParse({ ...document, sourceAuthoringContext: changed })
+        .success,
+    ).toBe(false);
+  expect(
+    templateAuthoringDocumentSchema.safeParse({
+      ...document,
+      sourceHeadVersionId: '66666666-6666-4666-8666-666666666666',
+    }).success,
+  ).toBe(false);
+  expect(
+    templateAuthoringDocumentSchema.safeParse({
+      ...document,
+      workspacePackage: { kind: 'pinned_source', packageChecksum: 'b'.repeat(64) },
+    }).success,
+  ).toBe(false);
 });
 
 it('rejects duplicate source node/native identities and duplicate artboard receipts', () => {
-  expect(templateAuthoringSourceContextSchema.safeParse({ ...context, identityMap: [entry, entry] }).success).toBe(false);
-  expect(templateAuthoringSourceContextSchema.safeParse({ ...context, identityMap: [entry,
-    { ...entry, nodeId: 'draft:77777777-7777-4777-8777-777777777777' }] }).success).toBe(false);
-  const receipt = { compId: 7, sourceCompId: null, name: 'Created board', width: 640, height: 360,
-    frameRate: 30, durationSec: 4, layerUidMap: [] };
-  expect(templateAuthoringSourceContextSchema.safeParse({ ...context, freshArtboardReceipts: [receipt, receipt] }).success).toBe(false);
+  expect(
+    templateAuthoringSourceContextSchema.safeParse({ ...context, identityMap: [entry, entry] })
+      .success,
+  ).toBe(false);
+  expect(
+    templateAuthoringSourceContextSchema.safeParse({
+      ...context,
+      identityMap: [entry, { ...entry, nodeId: 'draft:77777777-7777-4777-8777-777777777777' }],
+    }).success,
+  ).toBe(false);
+  const receipt = {
+    compId: 7,
+    sourceCompId: null,
+    name: 'Created board',
+    width: 640,
+    height: 360,
+    frameRate: 30,
+    durationSec: 4,
+    layerUidMap: [],
+  };
+  expect(
+    templateAuthoringSourceContextSchema.safeParse({
+      ...context,
+      freshArtboardReceipts: [receipt, receipt],
+    }).success,
+  ).toBe(false);
 });
 
 it('keeps older artifacts and documents compatible while withholding absent generated identity', () => {
   const { groupMembers: _members, ...oldMapping } = provenance.nodeMappings[0];
-  expect(templateAuthoringArtifactProvenanceSchema.parse({ nodeMappings: [oldMapping] }).nodeMappings?.[0].groupMembers).toBeUndefined();
+  expect(
+    templateAuthoringArtifactProvenanceSchema.parse({ nodeMappings: [oldMapping] })
+      .nodeMappings?.[0].groupMembers,
+  ).toBeUndefined();
   const { sourceAuthoringContext: _context, ...oldDocument } = document;
   expect(templateAuthoringDocumentSchema.parse(oldDocument).sourceAuthoringContext).toBeUndefined();
 });

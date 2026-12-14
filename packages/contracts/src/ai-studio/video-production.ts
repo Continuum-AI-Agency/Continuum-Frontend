@@ -130,7 +130,11 @@ export const editorTimelineOperationSchema = z
     blendMode: z
       .enum(['normal', 'multiply', 'screen', 'overlay', 'lighten', 'darken', 'difference'])
       .optional(),
-    transitionType: editorTransitionTypeSchema.optional(),
+    // The editor agent lays transitions through the Backend's editorOps, whose overlap rule and
+    // server compositor predate these four; a saved project may still carry them.
+    transitionType: editorTransitionTypeSchema
+      .exclude(['flash', 'whip', 'zoom_blur', 'glitch'])
+      .optional(),
     transitionDurationSec: z.number().finite().positive().max(86_400).optional(),
     transitionAlignment: z.enum(['before_cut', 'centered', 'after_cut']).optional(),
   })

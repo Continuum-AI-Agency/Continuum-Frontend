@@ -20,6 +20,13 @@ export const notificationKindSchema = z.enum([
   // A Watchman paid rule fired (Continuum Live). Not asset-scoped: the payload carries ruleId,
   // alertId, metric, observed, threshold, entityName, message and href (the Live canvas).
   'watchman_alert',
+  // A publish connection changed health (Backend connectionHealth). Not asset-scoped: the payload
+  // carries platform, accountId, reason and href (where to reconnect). Sent once per state change.
+  'connection_needs_reauth',
+  'connection_expiring',
+  // A draft was marked published but no post id ever arrived (the publish reconciler): payload
+  // carries platform, draftId, message and href (the draft in the planner).
+  'publish_unconfirmed',
 ]);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 

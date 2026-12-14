@@ -11,10 +11,13 @@ import {
   AtSignIcon,
   BadgeCheckIcon,
   CheckCheckIcon,
+  CircleAlertIcon,
   CircleCheckBigIcon,
   EyeIcon,
   MessageSquareReplyIcon,
   SirenIcon,
+  TimerIcon,
+  UnplugIcon,
   UserCheckIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,6 +38,9 @@ const KIND_ICONS = {
   review_escalation: SirenIcon,
   prepayment_claimed: BadgeCheckIcon,
   watchman_alert: SirenIcon,
+  connection_needs_reauth: UnplugIcon,
+  connection_expiring: TimerIcon,
+  publish_unconfirmed: CircleAlertIcon,
 } satisfies Record<AppNotification['kind'], typeof EyeIcon>;
 
 export type NotificationsPanelProps = {

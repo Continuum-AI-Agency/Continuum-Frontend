@@ -220,7 +220,7 @@ export const LIVE_HOME_CATALOG: readonly LiveCatalogEntry[] = [
     size: 'M',
     kind: 'read',
     source: { surface: 'http', endpoint: 'paid-media-reporting/metrics' },
-    params: ['adAccountId', 'window'],
+    params: ['adAccountId', 'window', 'range', 'since', 'until'],
     requires: { plan: PERFORMANCE_PLUS, integration: 'google_ads' },
   },
   {
@@ -235,7 +235,7 @@ export const LIVE_HOME_CATALOG: readonly LiveCatalogEntry[] = [
     size: 'L',
     kind: 'read',
     source: { surface: 'http', endpoint: 'paid-media-reporting/metrics' },
-    params: ['adAccountId', 'window'],
+    params: ['adAccountId', 'window', 'range', 'since', 'until'],
     requires: { plan: PERFORMANCE_PLUS, integration: 'google_ads' },
   },
   {

@@ -1,4 +1,4 @@
-// Request/response for POST /api/library/register-canvas — the bridge that
+// Request/response for POST LIBRARY_API.registerCanvas — the bridge that
 // registers an already-stored AI Studio output into the media library so it is
 // browsable and agent-queryable. Register-in-place: the generator wrote the
 // bytes to its own bucket, and Creative Operations records the durable asset.

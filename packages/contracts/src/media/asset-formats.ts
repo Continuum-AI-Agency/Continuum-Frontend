@@ -501,12 +501,16 @@ export function isPlayableSidecarPreview(input: {
  * - `aep_package`: a Collect Files export (an .aep/.aepx anywhere inside).
  * - `web_component`: a `forge-component.json` at the root, or under one wrapping folder.
  * - `html_bundle`: an `index.html` at the root, or under one wrapping folder.
+ * - `unity_project`: `ProjectSettings/ProjectVersion.txt` at the root, or under one wrapping
+ *   folder. Continuum renders no Unity projects, so library-upload refuses one; it is still told
+ *   apart so an .aep or index.html among its Assets never passes for a template.
  * - `archive`: anything else — stored as a generic file.
  */
 export type ZipContentKind =
   | 'aep_package'
   | 'web_component'
   | 'html_bundle'
+  | 'unity_project'
   | 'archive'
   | 'ambiguous';
 
@@ -526,6 +530,8 @@ export const LIBRARY_ZIP_FORMATS: Readonly<Record<ZipContentKind, LibraryFormatD
     originalKind: 'file',
     previewStrategy: 'html_sandbox',
   },
+  // Refused at upload; generic only so this table names every kind.
+  unity_project: LIBRARY_GENERIC_FORMAT,
   archive: LIBRARY_GENERIC_FORMAT,
   ambiguous: LIBRARY_GENERIC_FORMAT,
 };
@@ -537,6 +543,11 @@ function isZipNoise(name: string): boolean {
     name.split('/').pop()?.startsWith('._') ||
     name.split('/').pop() === '.DS_Store'
   );
+}
+
+/** A Unity project: `ProjectSettings/ProjectVersion.txt` at the root or one folder down. */
+function isUnityProject(entryNames: readonly string[]): boolean {
+  return entryNames.some((name) => /^([^/]+\/)?ProjectSettings\/ProjectVersion\.txt$/.test(name));
 }
 
 /** The web component manifest — `forge-component.json` at the root or under one wrapping folder — or null. */
@@ -637,6 +648,8 @@ export function classifyZipEntries(entryNames: readonly string[]): ZipContentKin
     )
   )
     return 'ambiguous';
+  // Before the AE test: a game project's Assets may carry an .aep among its source art.
+  if (isUnityProject(names)) return 'unity_project';
   const ae = names.some(
     (name) => /\.(aep|aepx|aet)$/i.test(name) && !/adobe after effects auto-save/i.test(name),
   );

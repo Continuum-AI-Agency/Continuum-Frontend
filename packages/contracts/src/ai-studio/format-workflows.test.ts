@@ -206,7 +206,7 @@ describe('compileFastCutWorkflow', () => {
     ],
   };
 
-  it('leads every shot prompt with the Elements\' style tokens, so a shot\'s own slug comes later', () => {
+  it("leads every shot prompt with the Elements' style tokens, so a shot's own slug comes later", () => {
     const compiled = compileFastCutWorkflow(recipe);
     const prompt = (ref: string) => {
       const data = compiled.nodes.find((node) => node.ref === ref)?.data ?? {};

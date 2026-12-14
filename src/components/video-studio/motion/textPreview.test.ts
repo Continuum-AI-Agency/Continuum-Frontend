@@ -65,8 +65,8 @@ describe('template lines', () => {
       text: 'Ship it',
       secondaryText: 'Maya, member',
     });
-    expect(templateLines('hook_title', { text: '', secondaryText: 'ignored' })).toEqual({
-      text: 'Stop scrolling',
+    expect(templateLines('kinetic_words', { text: '', secondaryText: 'ignored' })).toEqual({
+      text: 'Every word lands',
     });
   });
 });

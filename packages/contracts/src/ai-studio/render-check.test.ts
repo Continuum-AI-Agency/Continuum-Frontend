@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { renderCheckOf, renderCheckWords } from './render-check';
+import {
+  CLIENT_ROOM_REVIEW_WARNING_CODES,
+  FONT_SUBSTITUTION_WARNING_CODES,
+  fontFamiliesClause,
+  fontSubstitutions,
+  fontSubstitutionWords,
+  isConsentableFontRefusal,
+  RENDER_WARNING_CODE,
+  renderCheckOf,
+  renderCheckWords,
+} from './render-check';
 
 const MEASURED = { comp: null, slots: [], escalate: false, why: 'every slot fits' };
 const ESCALATED = { comp: null, slots: [], escalate: true, why: 'rigged slot' };
@@ -85,5 +95,89 @@ describe('a text the Live kit found not to fit', () => {
   test('a predicted media clip is still an estimate, never a fail on its own', () => {
     const media = { ...misfit, slots: [{ ...misfit.slots[0], subject: 'media' }] };
     expect(renderCheckOf({ fit: media, judge: null })).toBe('pass');
+  });
+});
+
+describe('a face the worker substituted, or may have', () => {
+  const accepted = {
+    code: 'TEMPLATE_FONT_MISSING',
+    message:
+      'B Face is required by the template but is not in the brand font inventory. Font substitution was explicitly accepted for this render.',
+  };
+  const unprepared = {
+    code: 'render_fonts_unprepared',
+    message: `The fonts for this render could not be prepared. ${fontFamiliesClause(['A Face', 'B Face'])}`,
+  };
+
+  test('an accepted missing face is substituted; an unprepared one only may be', () => {
+    expect(renderCheckWords({ fit: MEASURED, judge: null, warnings: [accepted] })).toBe(
+      'Fonts substituted: B Face',
+    );
+    expect(renderCheckWords({ fit: MEASURED, judge: null, warnings: [unprepared] })).toBe(
+      'Fonts may be substituted: A Face, B Face',
+    );
+    // A face is said once, under the stronger word.
+    expect(renderCheckWords({ fit: MEASURED, judge: null, warnings: [accepted, unprepared] })).toBe(
+      'Fonts substituted: B Face · Fonts may be substituted: A Face',
+    );
+  });
+
+  test('rides beside any other check, which it never hides', () => {
+    expect(renderCheckWords({ fit: ESCALATED, judge: null, warnings: [accepted] })).toBe(
+      'Waiting on the judge · Fonts substituted: B Face',
+    );
+    expect(
+      renderCheckWords({ fit: ESCALATED, judge: { state: 'fail' }, warnings: [unprepared] }),
+    ).toBe('Checked: the judge flagged this frame · Fonts may be substituted: A Face, B Face');
+  });
+
+  test('a warning that names no face never says "unknown"; other warnings say nothing', () => {
+    const legacy = {
+      code: 'render_fleet_fonts_unverified',
+      message: 'No worker was online to verify typography. Review the rendered typefaces.',
+    };
+    const unnamed = { code: 'render_fonts_unprepared', message: `x. ${fontFamiliesClause([])}` };
+    for (const warning of [legacy, unnamed])
+      expect(renderCheckWords({ fit: MEASURED, judge: null, warnings: [warning] })).toBe(
+        'Some fonts may be substituted',
+      );
+    expect(fontSubstitutions([legacy])).toEqual({ substituted: [], possible: [], unnamed: true });
+    expect(
+      fontSubstitutionWords([{ code: 'BRAND_COLOR_OUTSIDE_PALETTE', message: 'x' }]),
+    ).toBeNull();
+    expect(fontSubstitutionWords(undefined)).toBeNull();
+    expect(renderCheckWords({ fit: MEASURED, judge: null, warnings: [] })).toBe(
+      'Checked: placement passed',
+    );
+  });
+});
+
+describe('what a person reviews before a client room', () => {
+  test('the lenient content codes and every font code, never a normalised colour', () => {
+    expect([...CLIENT_ROOM_REVIEW_WARNING_CODES].sort()).toEqual(
+      [
+        'VARIABLE_DEFAULTED',
+        'VARIABLE_EMPTY',
+        'VARIABLE_IGNORED',
+        'TEMPLATE_CHANGED_SINCE_SAVED',
+        'COLOR_DEFAULTED',
+        'COLOR_ALPHA_DROPPED',
+        ...FONT_SUBSTITUTION_WARNING_CODES,
+      ].sort(),
+    );
+    expect(CLIENT_ROOM_REVIEW_WARNING_CODES.has(RENDER_WARNING_CODE.colorNormalized)).toBe(false);
+    expect(CLIENT_ROOM_REVIEW_WARNING_CODES.has(RENDER_WARNING_CODE.textFitUnchecked)).toBe(false);
+  });
+});
+
+describe('a refusal someone may consent past', () => {
+  test.each([
+    [['TEMPLATE_FONT_MISSING'], true],
+    [['TEMPLATE_FONT_MISSING', 'TEMPLATE_FONT_MISSING'], true],
+    [[], false],
+    [['BRAND_COLOR_OUTSIDE_PALETTE'], false],
+    [['TEMPLATE_FONT_MISSING', 'BRAND_COLOR_OUTSIDE_PALETTE'], false],
+  ] as const)('%p is %p', (codes, consentable) => {
+    expect(isConsentableFontRefusal(codes)).toBe(consentable);
   });
 });

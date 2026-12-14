@@ -116,6 +116,33 @@ describe("pacingResultSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("keeps insights_error on a campaign whose Meta insights could not be read", () => {
+    const result = pacingResultSchema.safeParse({
+      data: {
+        campaigns: [
+          {
+            campaign_id: "c-old",
+            name: "Evergreen",
+            budget_type: "daily",
+            budget: 50,
+            spent: 0,
+            days_elapsed: 1,
+            days_total: 1,
+            pace_ratio: null,
+            frequency: null,
+            anomalies: ["insights_unavailable"],
+            health_score: 0,
+            insights_error: "(#100) Unsupported get request",
+          },
+        ],
+      },
+      meta,
+    });
+    expect(result.success).toBe(true);
+    if (!result.success || !("data" in result.data)) throw new Error("expected success");
+    expect(result.data.data.campaigns[0].insights_error).toBe("(#100) Unsupported get request");
+  });
+
   it("accepts the NOT_IMPLEMENTED error envelope", () => {
     const result = pacingResultSchema.safeParse({
       ok: false,

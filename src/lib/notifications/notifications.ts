@@ -5,6 +5,8 @@ import {
   type AppNotification,
   appNotificationSchema,
   buildLibraryAssetHref,
+  PUBLISH_PLATFORM_LABELS,
+  publishPlatformSchema,
 } from '@continuum/contracts';
 
 export type NotificationRow = {
@@ -72,7 +74,12 @@ export type NotificationMessageKey =
   | 'notificationPrepaymentClaimed'
   | 'notificationPrepaymentClaimedFor'
   | 'notificationPrepaymentActive'
-  | 'notificationPrepaymentActiveAs';
+  | 'notificationPrepaymentActiveAs'
+  | 'notificationAnAccount'
+  | 'notificationConnectionNeedsReauth'
+  | 'notificationConnectionExpiring'
+  | 'notificationConnectionExpiringDetail'
+  | 'notificationPublishUnconfirmed';
 
 export type NotificationTranslator = (
   key: NotificationMessageKey,
@@ -96,6 +103,12 @@ export function describeNotification(
   const message = payloadString(notification, 'message');
   const assetId = payloadString(notification, 'assetId');
   const commentId = payloadString(notification, 'commentId');
+  const platformParse = publishPlatformSchema.safeParse(payloadString(notification, 'platform'));
+  const platform = platformParse.success
+    ? PUBLISH_PLATFORM_LABELS[platformParse.data]
+    : t('notificationAnAccount');
+  // Connection and publish notices carry where to act (reconnect, the draft) in their payload.
+  const payloadHref = payloadString(notification, 'href') ?? '/dashboard';
   const href = assetId
     ? buildLibraryAssetHref({
         assetId,
@@ -177,7 +190,25 @@ export function describeNotification(
       return {
         title: message ?? t('notificationAsset'),
         detail: payloadString(notification, 'detail'),
-        href: payloadString(notification, 'href') ?? '/dashboard',
+        href: payloadHref,
+      };
+    case 'connection_needs_reauth':
+      return {
+        title: t('notificationConnectionNeedsReauth', { platform }),
+        detail: payloadString(notification, 'reason'),
+        href: payloadHref,
+      };
+    case 'connection_expiring':
+      return {
+        title: t('notificationConnectionExpiring', { platform }),
+        detail: t('notificationConnectionExpiringDetail'),
+        href: payloadHref,
+      };
+    case 'publish_unconfirmed':
+      return {
+        title: t('notificationPublishUnconfirmed', { platform }),
+        detail: message,
+        href: payloadHref,
       };
   }
 }

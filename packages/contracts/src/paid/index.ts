@@ -25,6 +25,7 @@ export * from './openai-ads';
 // The multi-platform vocabulary: PlatformId (+ legacy aliases), EntityRef with native level,
 // automation type, BudgetRef and the ISO-minor <-> platform budget unit conversions.
 export * from './platform';
+// The Product Catalog manager's HTTP contract (catalog rows, Meta create/sync jobs, product links).
 export * from './ranking';
 // The fetch-rule-action-logs edge response: the envelope and per-row validation the Dashboard
 // reads action logs through.

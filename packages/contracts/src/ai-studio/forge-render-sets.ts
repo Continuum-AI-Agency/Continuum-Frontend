@@ -6,16 +6,20 @@ import {
 import {
   type ApiRenderDeliveryTarget,
   apiRenderDeliveryCreateTargetSchema,
+  apiRenderDeliveryTargetResponseSchema,
   apiRenderDeliveryTargetSchema,
   apiRenderEncodeOverrideSchema,
   apiRenderVariableKeySchema,
+  apiRenderVariableMapResponseSchema,
   apiRenderVariableMapSchema,
   compactEncodeBlock,
   ENCODE_SETTING_KEYS,
   type EncodeBlock,
   type EncodeSettingKey,
   type EncodeSettings,
+  encodeBlockResponseSchema,
   flattenEncodeSettings,
+  forgeRowEvidenceMapResponseSchema,
   forgeRowEvidenceMapSchema,
   unflattenEncodeSettings,
 } from './api-renders';
@@ -128,30 +132,54 @@ export type ForgeRenderSetSettings = z.infer<typeof forgeRenderSetSettingsSchema
 export const FORGE_RENDER_SET_DEFAULT_SETTINGS: ForgeRenderSetSettings =
   forgeRenderSetSettingsSchema.parse({});
 
-export const forgeRenderSetSchema = z
-  .object({
-    id: z.string().uuid(),
-    brandId: z.string().uuid(),
-    bindingId: z.string().uuid(),
-    name: z.string().trim().min(1).max(200),
-    /** What this set is for, in the author's words. Null on a set that never had one. */
-    description: descriptionSchema.default(null),
-    /** Delivery defaults; `{}` on a set that never saved any. */
-    settings: forgeRenderSetSettingsSchema.default(FORGE_RENDER_SET_DEFAULT_SETTINGS),
-    templateKey: z.string().min(1),
-    contractHash: z.string().min(1),
-    templateRevision: templateRevisionPinSchema.nullable().optional(),
-    revision: z.number().int().nonnegative(),
-    rows: forgeRenderSetRowsSchema,
-    createdAt: z.string(),
-    updatedAt: z.string(),
+/** Settings as a set READS them: saved back whole, so a key a newer server added is kept. */
+export const forgeRenderSetSettingsResponseSchema = forgeRenderSetSettingsSchema
+  .extend({
+    metaTarget: apiRenderDeliveryCreateTargetSchema.passthrough().nullable().default(null),
   })
-  .strict();
+  .passthrough();
+
+/**
+ * A row as a set READS it. The Frontend saves rows back whole, so a key a newer server added is
+ * kept, never dropped on the next save; the create and update requests stay strict.
+ */
+export const forgeRenderSetRowResponseSchema = forgeRenderSetRowSchema
+  .extend({
+    overrides: apiRenderVariableMapResponseSchema.default({}),
+    evidence: forgeRowEvidenceMapResponseSchema.optional(),
+    encode: encodeBlockResponseSchema.optional(),
+    clearedEncodeKeys: forgeRenderSetEncodeClearSchema.passthrough().optional(),
+    delivery: apiRenderDeliveryTargetResponseSchema.optional(),
+  })
+  .passthrough();
+const forgeRenderSetResponseRowsSchema = z
+  .array(forgeRenderSetRowResponseSchema)
+  .min(1)
+  .max(FORGE_RENDER_SET_MAX_ROWS);
+
+export const forgeRenderSetSchema = z.object({
+  id: z.string().uuid(),
+  brandId: z.string().uuid(),
+  bindingId: z.string().uuid(),
+  name: z.string().trim().min(1).max(200),
+  /** What this set is for, in the author's words. Null on a set that never had one. */
+  description: descriptionSchema.default(null),
+  /** Delivery defaults; `{}` on a set that never saved any. */
+  settings: forgeRenderSetSettingsResponseSchema.default(FORGE_RENDER_SET_DEFAULT_SETTINGS),
+  templateKey: z.string().min(1),
+  contractHash: z.string().min(1),
+  templateRevision: templateRevisionPinSchema.nullable().optional(),
+  revision: z.number().int().nonnegative(),
+  rows: forgeRenderSetResponseRowsSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 export type ForgeRenderSet = z.infer<typeof forgeRenderSetSchema>;
 
-export const forgeRenderSetListResponseSchema = z
-  .object({ items: z.array(forgeRenderSetSchema), nextCursor: z.null() })
-  .strict();
+export const forgeRenderSetListResponseSchema = z.object({
+  items: z.array(forgeRenderSetSchema),
+  nextCursor: z.null(),
+});
 
 export const createForgeRenderSetRequestSchema = z
   .object({
@@ -202,22 +230,20 @@ export type UpdateForgeRenderSetRequest = z.infer<typeof updateForgeRenderSetReq
  * template change, or a revision something was rendered from. Newest 30 per set. Restoring one makes
  * a new set from its rows; nothing is ever written back over the set it came from.
  */
-export const forgeRenderSetRevisionSchema = z
-  .object({
-    setId: z.string().uuid(),
-    revision: z.number().int().nonnegative(),
-    name: z.string().min(1),
-    contractHash: z.string().min(1),
-    templateRevision: templateRevisionPinSchema.nullable().optional(),
-    rows: forgeRenderSetRowsSchema,
-    savedAt: z.string(),
-  })
-  .strict();
+export const forgeRenderSetRevisionSchema = z.object({
+  setId: z.string().uuid(),
+  revision: z.number().int().nonnegative(),
+  name: z.string().min(1),
+  contractHash: z.string().min(1),
+  templateRevision: templateRevisionPinSchema.nullable().optional(),
+  rows: forgeRenderSetResponseRowsSchema,
+  savedAt: z.string(),
+});
 export type ForgeRenderSetRevision = z.infer<typeof forgeRenderSetRevisionSchema>;
 
-export const forgeRenderSetRevisionListResponseSchema = z
-  .object({ items: z.array(forgeRenderSetRevisionSchema) })
-  .strict();
+export const forgeRenderSetRevisionListResponseSchema = z.object({
+  items: z.array(forgeRenderSetRevisionSchema),
+});
 
 export interface ResolvedForgeRenderSetRow {
   id: string;

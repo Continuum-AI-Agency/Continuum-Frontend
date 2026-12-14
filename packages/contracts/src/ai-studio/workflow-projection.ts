@@ -59,7 +59,16 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
   fastCut: ['pacing', 'rung', 'bars', 'transients', 'durationSec'],
   videoDecode: ['value'],
   frameExtract: ['selector', 'timestampSec', 'outputWidth', 'quality'],
-  nanoGen: ['model', 'positivePrompt', 'aspectRatio', 'imageSize'],
+  // Nano Banana 3's own controls ride along so an agent reads back what it set.
+  nanoGen: [
+    'model',
+    'positivePrompt',
+    'aspectRatio',
+    'imageSize',
+    'background',
+    'thinkingLevel',
+    'grounding',
+  ],
   // referenceMode is here because it selects which image handles the node HAS —
   // without it an agent asked for first/last frame would wire to ref-images and
   // silently build the wrong shot.

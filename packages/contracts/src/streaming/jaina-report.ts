@@ -21,6 +21,10 @@
  */
 
 import { z } from 'zod';
+import { liveArchetypeSchema } from '../live/archetypes';
+import { liveSizeSchema } from '../live/catalog';
+import { liveEnvelopeSchema } from '../live/envelope';
+import { liveModuleSpecSchema } from '../live/module';
 import { percentBasisSchema } from './dataset';
 import { answerTemplatePayloadShape } from './jaina-templates/core';
 import {
@@ -110,6 +114,9 @@ export const blockCategorySchema = z.enum([
   'survey',
   // A templated answer: composed by code from the turn's reads, narrated through figure refs.
   'answer_template',
+  // A Continuum Live module the analyst showed (`show_modules`): the module's own read, drawn by
+  // the Live archetype renderers. The figures an answer rests on live here, not in its text.
+  'live_module',
 ]);
 export type BlockCategory = z.infer<typeof blockCategorySchema>;
 
@@ -134,6 +141,7 @@ const SECTION_OF_BLOCK_CATEGORY: Record<BlockCategory, JainaReportSection> = {
   insight_list: 'answer',
   steps: 'answer',
   actions: 'answer',
+  live_module: 'answer',
   chart: 'justification',
   survey: 'justification',
   data_table: 'justification',
@@ -170,6 +178,7 @@ export function sectionOfBlock(block: {
  */
 export const PRISM_BLOCK_ORDER: ReadonlyArray<BlockCategory> = [
   'answer_template',
+  'live_module',
   'data_scope',
   'metric_grid',
   'data_table',
@@ -1145,6 +1154,47 @@ export const answerTemplateBlockSchema = blockBaseSchema.extend({
 });
 export type AnswerTemplateBlock = z.infer<typeof answerTemplateBlockSchema>;
 
+// ---------------------------------------------------------------------------
+// Live module block
+// ---------------------------------------------------------------------------
+
+/**
+ * A Continuum Live module the analyst showed with `show_modules`: the catalog type, the params it
+ * was read with and the envelope that read produced — a snapshot, so the answer draws exactly the
+ * figures its prose quotes even after the account moves on. The app draws it with the Live
+ * archetype renderers; `canvas_module_id` is the module the same read placed on the brand's Live
+ * canvas (null for a brand off the Live beta, or when the placement did not land in time).
+ * `figures` is the module's compact text digest (at most 15 lines, units included): what the
+ * model quoted, and what a reader with no canvas (memory, the judge, MCP) reads.
+ */
+export const liveModuleBlockSchema = blockBaseSchema.extend({
+  category: z.literal('live_module'),
+  /** The turn's own handle for the module (`m1`, `m2`, …); one per type + params in a turn. */
+  module_ref: z.string().min(1),
+  /** The Live catalog type (`paid-top-campaigns`). */
+  live_type: z.string().min(1),
+  archetype: liveArchetypeSchema,
+  params: z.record(z.string(), z.string()),
+  envelope: liveEnvelopeSchema,
+  /** The question the catalog entry answers, in the brand's language. */
+  question: z.string(),
+  /** Why the analyst showed it, in the answer's language. */
+  reason: z.string(),
+  size: liveSizeSchema,
+  canvas_module_id: z.string().uuid().nullable(),
+  spec: liveModuleSpecSchema,
+  /** The window the module reads, as a reader says it ("Últimos 7 días"); null when it has none. */
+  window_label: z.string().nullable().default(null),
+  figures: z.array(z.string()).default([]),
+  /**
+   * How the answer opens the module: `data` draws its rows as a table even when a chart could draw
+   * them (the person asked for a table, owner 2026-12-09); `chart` (the default) draws the chart
+   * when there is one.
+   */
+  view: z.enum(['data', 'chart']).default('chart'),
+});
+export type LiveModuleBlock = z.infer<typeof liveModuleBlockSchema>;
+
 const checkpointBlockV2UnionSchema = z.discriminatedUnion('category', [
   narrativeBlockSchema,
   metricGridBlockSchema,
@@ -1158,6 +1208,7 @@ const checkpointBlockV2UnionSchema = z.discriminatedUnion('category', [
   goalPacingBlockSchema,
   surveyBlockSchema,
   answerTemplateBlockSchema,
+  liveModuleBlockSchema,
 ]);
 
 export const checkpointBlockV2Schema = checkpointBlockV2UnionSchema.superRefine((block, ctx) => {
@@ -1632,6 +1683,7 @@ const recordsOf = (value: unknown): Record<string, unknown>[] =>
 // ---------------------------------------------------------------------------
 
 const NUMBER_TOKEN = /(?<![\w.,])(\d[\d.,]*\d|\d)\s?(k|K|M|mil|million|millones)?(?![\w])/gu;
+
 const ISO_DATE_TOKEN =
   /\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?\b/g;
 
