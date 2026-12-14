@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { headlessAssetRefSchema } from './index';
 import { generationProvenanceSchema, storyboardExternalIdsSchema } from './storyboard';
 
+const stillStyle = z.enum(['live_action', 'anime', 'print_comic']);
+const pixels = z
+  .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+  .strict();
+
 export const identityStillRequestSchema = z
   .object({
     externalIds: storyboardExternalIdsSchema.optional(),
@@ -9,6 +14,15 @@ export const identityStillRequestSchema = z
       .boolean()
       .optional()
       .describe('Return the accepted prompt, generation model and pinned portraits.'),
+    panel: headlessAssetRefSchema
+      .optional()
+      .describe('Pinned composition or master image to edit. Scored portraits stay separate.'),
+    style: stillStyle.optional(),
+    minimumPixels: pixels
+      .optional()
+      .describe(
+        'Reject a smaller output without upscaling. This checks delivered pixels and does not select a custom provider resolution.',
+      ),
     prompt: z.string().trim().min(1).max(4000),
     aspectRatio: z.enum(['1:1', '4:5', '9:16', '16:9', '3:2', '4:3']).default('16:9'),
     identities: z
@@ -34,6 +48,12 @@ export const identityStillRequestSchema = z
   })
   .strict()
   .superRefine((request, ctx) => {
+    if (request.style === 'print_comic' && !request.minimumPixels)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['minimumPixels'],
+        message: 'Specify both minimum print dimensions in pixels.',
+      });
     if (
       new Set(request.identities.map((person) => person.name.toLowerCase())).size !==
       request.identities.length
@@ -60,6 +80,8 @@ export const identityStillResultSchema = z
     status: z.literal('ready'),
     externalIds: storyboardExternalIdsSchema.optional(),
     provenance: generationProvenanceSchema.optional(),
+    pixels: pixels.optional(),
+    style: stillStyle.optional(),
     asset: headlessAssetRefSchema,
     identity: z
       .object({

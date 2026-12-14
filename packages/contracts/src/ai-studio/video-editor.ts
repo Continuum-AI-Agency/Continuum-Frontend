@@ -14,6 +14,7 @@ import {
   type EditorProjectV2,
   editorBriefSchema,
   editorCutKindSchema,
+  editorDuckingSchema,
   editorMarkerSchema,
   editorProjectV2Schema,
   editorTimelineSnapshotSchema,
@@ -1228,6 +1229,7 @@ export const VIDEO_EDITOR_OPS = {
       .object({
         ...projectRef,
         preset: platformExportPresetIdSchema.optional(),
+        expectedFingerprint: z.string().min(1).optional(),
         browserClientId: z
           .string()
           .regex(/^browser-[0-9a-f-]{36}$/i)
@@ -1308,7 +1310,7 @@ export const VIDEO_EDITOR_OPS = {
         /** headless_concept: which concept makes the reel. */
         concept: headlessGrammarSchema.optional(),
         /** music_bed: dip under speech on the timeline. */
-        duck: z.boolean().default(true),
+        duck: z.union([z.boolean(), editorDuckingSchema]).default(true),
         /** Price the generation and return its cost; nothing is generated or spent. */
         dryRun: z.boolean().default(false),
         /** Refuse before any spend when the generation could cost more than this, in USD. */
@@ -1316,7 +1318,11 @@ export const VIDEO_EDITOR_OPS = {
         /** Your key for this ask: a retry with it returns the job it started (24 h) instead of paying again. */
         idempotencyKey: z.string().min(8).max(128).optional(),
       })
-      .strict(),
+      .strict()
+      .refine((input) => typeof input.duck === 'boolean' || input.quickStart === 'music_bed', {
+        path: ['duck'],
+        message: 'Custom ducking applies only to music beds.',
+      }),
     output: z
       .object({
         /** Absent on a dry run: nothing was started. */

@@ -25116,6 +25116,10 @@ export type Database = {
         }
         Returns: Json
       }
+      upsert_creative_cast: {
+        Args: { p_brand_id: string; p_cast: Json; p_user_id: string }
+        Returns: Json
+      }
       validate_native_revision_scene: {
         Args: {
           p_brand_id: string
@@ -28175,6 +28179,51 @@ export type Database = {
           },
         ]
       }
+      creative_job_reservations: {
+        Row: {
+          brand_id: string
+          job_id: string
+          project_id: string | null
+          reserved_credits: number
+          settled_credits: number | null
+          spend_date: string
+        }
+        Insert: {
+          brand_id: string
+          job_id: string
+          project_id?: string | null
+          reserved_credits: number
+          settled_credits?: number | null
+          spend_date: string
+        }
+        Update: {
+          brand_id?: string
+          job_id?: string
+          project_id?: string | null
+          reserved_credits?: number
+          settled_credits?: number | null
+          spend_date?: string
+        }
+        Relationships: []
+      }
+      creative_spend_limits: {
+        Row: {
+          brand_id: string
+          cap_credits: number
+          project_id: string
+        }
+        Insert: {
+          brand_id: string
+          cap_credits: number
+          project_id?: string
+        }
+        Update: {
+          brand_id?: string
+          cap_credits?: number
+          project_id?: string
+        }
+        Relationships: []
+      }
       idempotency: {
         Row: {
           brand_id: string
@@ -29211,6 +29260,16 @@ export type Database = {
           status: string
         }[]
       }
+      complete_creative_job: {
+        Args: {
+          p_credits: number
+          p_error: Json
+          p_job_id: string
+          p_result: Json
+          p_status: Database["plugin_mcp"]["Enums"]["job_status"]
+        }
+        Returns: undefined
+      }
       complete_forge_source_intent: {
         Args: {
           p_source_refs: Json
@@ -29276,6 +29335,17 @@ export type Database = {
       delete_mcp_bench_events: {
         Args: { p_session_id: string }
         Returns: number
+      }
+      enqueue_creative_job: {
+        Args: {
+          p_brand_id: string
+          p_credits: number
+          p_external_ids: Json
+          p_job_id: string
+          p_params_hash: string
+          p_user_id: string
+        }
+        Returns: string
       }
       enqueue_job: {
         Args: {
@@ -29434,6 +29504,17 @@ export type Database = {
           scope: string
           status: string
         }[]
+      }
+      list_creative_jobs: {
+        Args: {
+          p_before: string
+          p_brand_id: string
+          p_external_ids: Json
+          p_limit: number
+          p_status: Database["plugin_mcp"]["Enums"]["job_status"]
+          p_user_id: string
+        }
+        Returns: Json
       }
       list_operations: {
         Args: {

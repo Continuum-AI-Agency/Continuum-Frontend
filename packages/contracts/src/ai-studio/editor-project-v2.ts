@@ -478,9 +478,18 @@ export const editorVideoClipSchema = z
   });
 export type EditorVideoClip = z.infer<typeof editorVideoClipSchema>;
 
+export const editorDuckingSchema = z
+  .object({
+    duckTo: unitIntervalSchema,
+    attackSec: positiveSecondsSchema.min(0.001),
+    releaseSec: positiveSecondsSchema.min(0.001),
+  })
+  .strict();
+
 export const editorAudioClipSchema = z
   .object({
     ...editorClipBaseShape,
+    ducking: editorDuckingSchema.optional(),
     kind: z.literal('audio'),
     source: editorMediaSourceRefSchema,
     sourceInSec: secondsSchema.default(0),

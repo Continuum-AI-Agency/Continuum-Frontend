@@ -208,7 +208,7 @@ export async function* streamTemplateSources(
 ): AsyncGenerator<TemplateSourceSummary[]> {
   let cursor: string | null = null;
   do {
-    const params = new URLSearchParams({
+    const params: URLSearchParams = new URLSearchParams({
       brandId,
       limit: String(pageSize),
       ...(cursor ? { cursor } : {}),
