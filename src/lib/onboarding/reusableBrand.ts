@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/lib/supabase/types';
+import type { Database } from '@continuum/db-types';
 
 // When onboarding metadata is empty, reuse an existing brand the user already
 // has ACCESS to — as owner OR as an invited member (admin/operator/viewer) —

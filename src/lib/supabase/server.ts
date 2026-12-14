@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import { applySupabaseCookies, getSupabaseCookieOptions } from './cookies';
-import type { Database } from './types';
+import type { Database } from '@continuum/db-types';
 
 export async function createSupabaseServerClient() {
   // @supabase/auth-js reads Date.now() (token-expiry check in _recoverAndRefresh)

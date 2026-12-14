@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Database } from './types';
+import type { Database } from '@continuum/db-types';
 
 // Server-only helper to perform privileged operations (e.g., auth admin invites).
 // Uses the service role key and must NEVER be imported into client components.

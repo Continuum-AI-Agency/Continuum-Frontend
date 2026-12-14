@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getFunctionsInvokeErrorMessage } from '@/lib/supabase/functions-errors';
-import type { Database } from '@/lib/supabase/types';
+import type { Database } from '@continuum/db-types';
 
 type Client = SupabaseClient<Database>;
 

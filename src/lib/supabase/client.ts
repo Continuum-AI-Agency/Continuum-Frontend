@@ -3,7 +3,7 @@
 import { createBrowserClient } from '@supabase/ssr';
 import { fetchWithTimeout, supabaseTimeoutPolicy } from '@/lib/api/timeout';
 import { getSupabaseCookieOptions } from './cookies';
-import type { Database } from './types';
+import type { Database } from '@continuum/db-types';
 
 let client: ReturnType<typeof createBrowserClient<Database>> | undefined;
 
