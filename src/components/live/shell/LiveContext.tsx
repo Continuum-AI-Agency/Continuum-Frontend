@@ -36,6 +36,11 @@ export function LiveContextProvider({
   return <LiveCanvasContext.Provider value={value}>{children}</LiveCanvasContext.Provider>;
 }
 
+/** The Live shell's context, or null outside it (a shared snapshot, a gallery, a print). */
+export function useOptionalLiveContext(): LiveContextValue | null {
+  return useContext(LiveCanvasContext);
+}
+
 export function useLiveContext(): LiveContextValue {
   const value = useContext(LiveCanvasContext);
   if (!value) throw new Error('useLiveContext must be used inside LiveContextProvider');

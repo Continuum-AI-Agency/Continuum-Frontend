@@ -48,13 +48,14 @@ afterEach(() => {
 });
 
 const dashboard = (await import('../../../../messages/dashboard/en.json')).default;
+const common = (await import('../../../../messages/common/en.json')).default;
 
 function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ dashboard }}>
+      <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ dashboard, common }}>
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
           {children}
         </LiveContextProvider>

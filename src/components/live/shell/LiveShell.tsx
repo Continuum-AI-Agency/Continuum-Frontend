@@ -19,8 +19,9 @@
 //
 // One chat box (LiveChat, F01) answers for the whole page: a module's ask action, a suggested
 // question, a Recipe rewrite the Backend could not match and "point and ask" (F05) all land in it,
-// and any of them opens the drawer. "Desde tu última visita" (F08) and "Para preguntar ahora" (F09)
-// are the drawer's empty state. "Rehacer con un gesto" (F28) is a header-menu entry that opens a
+// and any of them opens the drawer. "Desde tu última visita" (F08) is the drawer's empty state. The
+// suggested questions (F09) live under Jaina's brief on the canvas (the `home-brief` module's three
+// buttons, ../brief); only a canvas without the brief keeps "Para preguntar ahora" in the chat. "Rehacer con un gesto" (F28) is a header-menu entry that opens a
 // small dialog, and a link dropped anywhere on the canvas opens its cost dialog directly.
 //
 // Live 1.0 mobile — below md the page is one column: Jaina's brief on top, then the canvas (its
@@ -28,16 +29,17 @@
 // peek bar to ask from (ChatDrawer's phone mode, ../mobile). Desktop is untouched.
 
 import type {
+  LiveLocalized,
   LiveNowResponse,
   LiveParams,
   LiveSession,
   LiveSessionRef,
-  LiveSuggestedQuestion,
+  LiveSuggestOpen,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type DragEvent, useCallback, useEffect, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ArchetypeActionsProvider } from '@/components/live/archetypes';
 import { LiveSelectionProvider } from '@/components/live/ask';
 import { LiveChat, type LiveChatProps } from '@/components/live/composer';
@@ -51,7 +53,12 @@ import {
   type RemakeSource,
   useRemakeCopy,
 } from '@/components/live/remake';
-import { SinceLastVisit, SuggestedQuestions } from '@/components/live/suggest';
+import {
+  type BriefPromptHandlers,
+  BriefPromptsProvider,
+  SinceLastVisit,
+  SuggestedQuestions,
+} from '@/components/live/suggest';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -232,6 +239,22 @@ function RemakeEntryDialog({
   );
 }
 
+/**
+ * Whether the canvas draws Jaina's brief with its buttons, where the suggested questions now live.
+ * Only a ready brief draws them (pending, missing and unavailable draw their state instead), so
+ * until then the chat keeps the questions.
+ */
+export function hasBriefModule(
+  modules: readonly { type: string; state: string; envelope: { status: string } }[],
+): boolean {
+  return modules.some(
+    (module) =>
+      module.type === 'home-brief' &&
+      module.state !== 'removed' &&
+      module.envelope.status === 'ready',
+  );
+}
+
 export function LiveShell({
   brandId,
   brandName,
@@ -332,15 +355,38 @@ export function LiveShell({
     [canvasId, placeOp, t, toast],
   );
 
+  /** A suggested question (the chat's, or a brief button's): arm its module, then ask it. */
   const askSuggested = useCallback(
-    (question: LiveSuggestedQuestion) => {
+    (question: {
+      question: LiveLocalized;
+      because: LiveLocalized | null;
+      module: { type: string; params: LiveParams } | null;
+    }) => {
       if (question.module) {
-        place(question.module.type, question.module.params, question.because[locale]);
+        place(question.module.type, question.module.params, question.because?.[locale]);
       }
       ask(question.question[locale]);
     },
     [ask, locale, place],
   );
+  /** A summary line or a brief action: an inbox Action opens the inbox, a module is placed. */
+  const openSuggested = useCallback(
+    (target: LiveSuggestOpen) => {
+      if (target.kind === 'action') setInboxOpen(true);
+      else if (target.type) place(target.type, target.params);
+    },
+    [place],
+  );
+  const briefPrompts = useMemo<BriefPromptHandlers>(
+    () => ({
+      onAsk: (prompt) => askSuggested({ ...prompt, question: prompt.text }),
+      onOpen: openSuggested,
+    }),
+    [askSuggested, openSuggested],
+  );
+  // The questions' one home is the brief on the canvas; the chat keeps them only without it.
+  const shown = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
+  const briefOnCanvas = tab === 'now' && hasBriefModule(shown.data?.modules ?? []);
 
   const openCanvas = useCallback((id: string | null) => {
     setCanvasId(id);
@@ -365,14 +411,8 @@ export function LiveShell({
 
   const brief = (
     <div className="flex flex-col gap-3 text-left" data-testid="live-now-brief">
-      <SinceLastVisit
-        brandId={brandId}
-        onOpen={(target) => {
-          if (target.kind === 'action') setInboxOpen(true);
-          else if (target.type) place(target.type, target.params);
-        }}
-      />
-      <SuggestedQuestions brandId={brandId} onAsk={askSuggested} />
+      <SinceLastVisit brandId={brandId} onOpen={openSuggested} />
+      {briefOnCanvas ? null : <SuggestedQuestions brandId={brandId} onAsk={askSuggested} />}
     </div>
   );
 
@@ -392,127 +432,129 @@ export function LiveShell({
       }}
     >
       <ArchetypeActionsProvider value={actions}>
-        <LiveSelectionProvider locale={locale}>
-          <LiveVitals brandId={brandId} />
-          <section className={LIVE_STAGE_FRAME} data-testid="live-page">
-            <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
-              <LiveHeader
-                brandId={brandId}
-                brandName={brandName}
-                canvasName={canvasName}
-                userId={userId}
-                initialNow={initialNow ?? null}
-                inboxOpen={inboxOpen}
-                onInboxOpenChange={setInboxOpen}
-                onOpenCanvas={openCanvas}
-                sidebarOpen={sidebarOpen}
-                onSidebarOpenChange={setSidebarOpen}
-                chatOpen={chatOpen}
-                onChatOpenChange={setChatOpen}
-                onRemake={() => setRemakeEntryOpen(true)}
-                tab={tab}
-                onShowSessions={showSessions}
-              />
-              <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-                <aside
-                  id="live-sidebar"
-                  className={cn(
-                    'hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none lg:flex',
-                    sidebarOpen ? 'w-[196px] border-r border-border/70' : 'w-0',
-                  )}
-                  data-open={sidebarOpen ? 'true' : 'false'}
-                  data-testid="live-sidebar"
-                  inert={!sidebarOpen}
-                >
-                  <div className="flex w-[196px] shrink-0 flex-col overflow-y-auto px-2.5 py-3">
-                    <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
-                  </div>
-                </aside>
-                <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
-                  <ShellChat
-                    initialNow={initialNow ?? null}
-                    brandId={brandId}
-                    brandName={brandName}
-                    userId={userId}
-                    adAccountId={adAccountId}
-                    sessionId={chatSessionId}
-                    prompt={chatPrompt}
-                    onPromptConsumed={() => setChatPrompt(null)}
-                    onOpenCanvas={openCanvas}
-                    onSessionChange={setLiveChatSessionId}
-                    open={chatOpen}
-                    onOpenChange={setChatOpen}
-                    // A phone shows the brief on the page, above the canvas, not in the sheet.
-                    emptyState={phone ? null : brief}
-                  />
-                </ChatDrawer>
-                <main
-                  className={cn(
-                    'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
-                    LIVE_CANVAS_BACKDROP_HOST,
-                    dragOver && 'ring-2 ring-primary ring-inset',
-                    phone && PHONE_PEEK_CLEARANCE,
-                  )}
-                  aria-label={t('live_canvas_label')}
-                  data-testid="live-canvas"
-                  onDragOver={onCanvasDragOver}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={onCanvasDrop}
-                >
-                  <LiveCanvasBackdrop />
-                  {sidebarOpen ? (
-                    <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
-                  ) : null}
-                  {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
-                  {tab === 'now' ? (
-                    <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                      <NowPanel initialNow={canvasId ? null : initialNow} />
+        <BriefPromptsProvider value={briefPrompts}>
+          <LiveSelectionProvider locale={locale}>
+            <LiveVitals brandId={brandId} />
+            <section className={LIVE_STAGE_FRAME} data-testid="live-page">
+              <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
+                <LiveHeader
+                  brandId={brandId}
+                  brandName={brandName}
+                  canvasName={canvasName}
+                  userId={userId}
+                  initialNow={initialNow ?? null}
+                  inboxOpen={inboxOpen}
+                  onInboxOpenChange={setInboxOpen}
+                  onOpenCanvas={openCanvas}
+                  sidebarOpen={sidebarOpen}
+                  onSidebarOpenChange={setSidebarOpen}
+                  chatOpen={chatOpen}
+                  onChatOpenChange={setChatOpen}
+                  onRemake={() => setRemakeEntryOpen(true)}
+                  tab={tab}
+                  onShowSessions={showSessions}
+                />
+                <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+                  <aside
+                    id="live-sidebar"
+                    className={cn(
+                      'hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none lg:flex',
+                      sidebarOpen ? 'w-[196px] border-r border-border/70' : 'w-0',
+                    )}
+                    data-open={sidebarOpen ? 'true' : 'false'}
+                    data-testid="live-sidebar"
+                    inert={!sidebarOpen}
+                  >
+                    <div className="flex w-[196px] shrink-0 flex-col overflow-y-auto px-2.5 py-3">
+                      <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
                     </div>
-                  ) : (
-                    <div
-                      className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
-                      data-testid="live-sessions-view"
-                    >
-                      <div className="mb-3 flex items-center gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs max-md:h-11"
-                          onClick={showNow}
-                          data-testid="live-sessions-back"
-                        >
-                          <ArrowLeft className="size-3.5" aria-hidden="true" />
-                          {t('live_canvases_back_to_now')}
-                        </Button>
-                        <h2 className="text-sm font-semibold text-foreground">
-                          {t('live_tab_sessions')}
-                        </h2>
+                  </aside>
+                  <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
+                    <ShellChat
+                      initialNow={initialNow ?? null}
+                      brandId={brandId}
+                      brandName={brandName}
+                      userId={userId}
+                      adAccountId={adAccountId}
+                      sessionId={chatSessionId}
+                      prompt={chatPrompt}
+                      onPromptConsumed={() => setChatPrompt(null)}
+                      onOpenCanvas={openCanvas}
+                      onSessionChange={setLiveChatSessionId}
+                      open={chatOpen}
+                      onOpenChange={setChatOpen}
+                      // A phone shows the brief on the page, above the canvas, not in the sheet.
+                      emptyState={phone ? null : brief}
+                    />
+                  </ChatDrawer>
+                  <main
+                    className={cn(
+                      'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
+                      LIVE_CANVAS_BACKDROP_HOST,
+                      dragOver && 'ring-2 ring-primary ring-inset',
+                      phone && PHONE_PEEK_CLEARANCE,
+                    )}
+                    aria-label={t('live_canvas_label')}
+                    data-testid="live-canvas"
+                    onDragOver={onCanvasDragOver}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={onCanvasDrop}
+                  >
+                    <LiveCanvasBackdrop />
+                    {sidebarOpen ? (
+                      <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
+                    ) : null}
+                    {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
+                    {tab === 'now' ? (
+                      <div className="relative min-h-0 flex-1" data-testid="live-now-view">
+                        <NowPanel initialNow={canvasId ? null : initialNow} />
                       </div>
-                      <SessionsPanel
-                        openSessionId={sessionId}
-                        onOpenSession={(session) => setSessionId(session?.id ?? null)}
-                        onContinue={continueSession}
-                      />
-                    </div>
-                  )}
-                </main>
+                    ) : (
+                      <div
+                        className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
+                        data-testid="live-sessions-view"
+                      >
+                        <div className="mb-3 flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs max-md:h-11"
+                            onClick={showNow}
+                            data-testid="live-sessions-back"
+                          >
+                            <ArrowLeft className="size-3.5" aria-hidden="true" />
+                            {t('live_canvases_back_to_now')}
+                          </Button>
+                          <h2 className="text-sm font-semibold text-foreground">
+                            {t('live_tab_sessions')}
+                          </h2>
+                        </div>
+                        <SessionsPanel
+                          openSessionId={sessionId}
+                          onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                          onContinue={continueSession}
+                        />
+                      </div>
+                    )}
+                  </main>
+                </div>
               </div>
-            </div>
-            <RemakeEntryDialog
-              brandId={brandId}
-              open={remakeEntryOpen}
-              onOpenChange={setRemakeEntryOpen}
-            />
-            <RemakeDialog
-              brandId={brandId}
-              source={dropped}
-              open={dropped !== null}
-              onOpenChange={(open) => {
-                if (!open) setDropped(null);
-              }}
-            />
-          </section>
-        </LiveSelectionProvider>
+              <RemakeEntryDialog
+                brandId={brandId}
+                open={remakeEntryOpen}
+                onOpenChange={setRemakeEntryOpen}
+              />
+              <RemakeDialog
+                brandId={brandId}
+                source={dropped}
+                open={dropped !== null}
+                onOpenChange={(open) => {
+                  if (!open) setDropped(null);
+                }}
+              />
+            </section>
+          </LiveSelectionProvider>
+        </BriefPromptsProvider>
       </ArchetypeActionsProvider>
     </LiveContextProvider>
   );

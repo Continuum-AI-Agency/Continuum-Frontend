@@ -22,10 +22,12 @@ import {
 } from '@continuum/contracts';
 import { type ComponentType, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { HomeBriefModule } from '../brief/HomeBriefModule';
 import { LiveShimmer } from '../states';
 import { ComposedViewModule } from '../views/ComposedViewModule';
 import { AlertView } from './renderers/Alert';
 import { BreakdownView } from './renderers/Breakdown';
+import { CalendarView } from './renderers/Calendar';
 import { ComparisonView } from './renderers/Comparison';
 import { FeedView } from './renderers/Feed';
 import { FunnelView } from './renderers/Funnel';
@@ -35,6 +37,7 @@ import { MediaGridView } from './renderers/MediaGrid';
 import { MetricHeroView } from './renderers/MetricHero';
 import { NarrativeView } from './renderers/Narrative';
 import { RankedListView } from './renderers/RankedList';
+import { RetentionView } from './renderers/Retention';
 import { InvalidState } from './states';
 import type {
   ArchetypeRenderer,
@@ -131,9 +134,7 @@ const ENTRIES: Record<LiveArchetype, LazyEntry> = {
   funnel: defineEagerRenderer('funnel', FunnelView),
   feed: defineEagerRenderer('feed', FeedView),
   alert: defineEagerRenderer('alert', AlertView),
-  calendar: defineLazyRenderer('calendar', () =>
-    import('./renderers/Calendar').then((loaded) => loaded.CalendarView),
-  ),
+  calendar: defineEagerRenderer('calendar', CalendarView),
   media_grid: defineEagerRenderer('media_grid', MediaGridView),
   gauge: defineEagerRenderer('gauge', GaugeView),
   questionnaire: defineLazyRenderer('questionnaire', () =>
@@ -150,9 +151,7 @@ const ENTRIES: Record<LiveArchetype, LazyEntry> = {
   scenario: defineLazyRenderer('scenario', () =>
     import('./renderers/Scenario').then((loaded) => loaded.ScenarioView),
   ),
-  retention: defineLazyRenderer('retention', () =>
-    import('./renderers/Retention').then((loaded) => loaded.RetentionView),
-  ),
+  retention: defineEagerRenderer('retention', RetentionView),
   bubble_map: defineLazyRenderer('bubble_map', () =>
     import('./renderers/BubbleMap').then((loaded) => loaded.BubbleMapView),
   ),
@@ -170,6 +169,10 @@ export const LIVE_ARCHETYPES: Record<LiveArchetype, ArchetypeRenderer> = Object.
 const BY_TYPE: Readonly<Record<string, ArchetypeRenderer>> = {
   [LIVE_COMPOSED_VIEW_TYPE]: function ComposedViewEntry(props: ArchetypeRendererProps) {
     return <ComposedViewModule {...props} fallback={LIVE_ARCHETYPES[props.module.archetype]} />;
+  },
+  // The Jaina brief carries its three prompts (questions or approve-first actions) under its text.
+  'home-brief': function HomeBriefEntry(props: ArchetypeRendererProps) {
+    return <HomeBriefModule {...props} body={LIVE_ARCHETYPES.narrative} />;
   },
 };
 

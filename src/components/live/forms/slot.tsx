@@ -6,12 +6,26 @@
 // slot shrink each other on every measure, so `auto` takes the slot's height only when the slot is
 // taller than what it holds (a fitted piece gives the chart a height in CSS); otherwise the drawing
 // keeps its own.
+//
+// The first measure runs before the browser paints (a layout effect): the canvas's first frame
+// draws every chart at the size of its slot, instead of a default-sized drawing that a measure
+// after paint redraws a frame later (a second render of every chart, and a visible jump).
 
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { cn } from '@/lib/utils';
 import { type ChartBox, ChartBoxProvider, chartBoxOf, VIEW_W } from './svg';
 
 type Measure = () => void;
+
+/** A layout effect in the browser; on the server (no layout) the plain effect, which never runs. */
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * One ResizeObserver for every chart on the canvas: 50 cards are 50 targets of one observer, not
@@ -52,7 +66,7 @@ export function useSlotBox(
   fit: 'box' | 'auto' = 'box',
 ): ChartBox {
   const [box, setBox] = useState<ChartBox>({ w: VIEW_W, h: 0 });
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const slot = ref.current;
     if (!active || !slot || typeof ResizeObserver === 'undefined') return;
     const measure = () => {

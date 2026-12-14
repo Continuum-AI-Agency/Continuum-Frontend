@@ -54,14 +54,23 @@ const COLUMN_POINT_PX = 24;
 const longestSeries = (shape: SeriesShape) =>
   Math.max(0, ...shape.series.map((series) => series.points.length));
 
+/** One formatter per locale and pattern: building an Intl.DateTimeFormat costs far more than a
+ *  format, and a canvas labels hundreds of points on its first paint. */
+const DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(locale: ArchetypeLocale, options: Intl.DateTimeFormatOptions) {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = DATE_FORMATS.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    DATE_FORMATS.set(key, format);
+  }
+  return format;
+}
+
 function shortDay(t: string, locale: ArchetypeLocale): string {
   const date = dayOf(t);
   if (!date) return t;
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(date);
+  return dateFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 function pointLabel(
@@ -73,16 +82,12 @@ function pointLabel(
   if (granularity === 'hour') {
     const date = new Date(t);
     if (Number.isNaN(date.getTime())) return t;
-    return new Intl.DateTimeFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(date);
+    return dateFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(date);
   }
   if (granularity === 'month') {
     const date = dayOf(t);
     if (!date) return t;
-    return new Intl.DateTimeFormat(locale, {
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(date);
+    return dateFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
   }
   return shortDay(t, locale);
 }
@@ -91,7 +96,7 @@ function pointLabel(
 function weekdayName(day: number, locale: ArchetypeLocale, width: 'long' | 'short'): string {
   // 2024-01-07 is a Sunday; add `day` days to it.
   const date = new Date(Date.UTC(2024, 0, 7 + day, 12));
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(date);
+  return dateFormat(locale, { weekday: width, timeZone: 'UTC' }).format(date);
 }
 
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
@@ -1219,7 +1224,7 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
   });
   const firstDay = month.inMonth[0]?.date.getUTCDate() ?? 1;
   const end = coords[coords.length - 1];
-  const monthName = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
+  const monthName = dateFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
     new Date(Date.UTC(month.year, month.month, 15)),
   );
   return (

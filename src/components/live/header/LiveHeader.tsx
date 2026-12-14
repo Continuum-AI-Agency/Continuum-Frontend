@@ -1,8 +1,9 @@
 'use client';
 
 // The Live page header — V3.1, the demo's `.chd`: one line over the canvas. On the left the brand,
-// the canvas being viewed (or "Sesiones") and its source chip (En vivo, a saved canvas, a locked
-// one). On the right the context meter (lane I), the "Chat" toggle that opens the chat drawer, the
+// the canvas being viewed (or "Sesiones"), who sees it when it is a saved board (Privado / Toda la
+// cuenta, switchable by its maker — BoardPrivacy.tsx; nothing on Now) and its source chip (En
+// vivo, a saved canvas, a frozen one: a snowflake, never the privacy lock). On the right the context meter (lane I), the "Chat" toggle that opens the chat drawer, the
 // bell (the inbox of pending changes, F14/F15, with its unread badge) and one "…" menu.
 //
 // The "…" menu holds everything else. First the page's own places: "Guardar este lienzo", "Todos
@@ -26,12 +27,12 @@ import {
   History,
   LayoutGrid,
   Link2,
-  Lock,
   MessageSquare,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Save,
+  Snowflake,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -58,6 +59,7 @@ import { useLiveCanvas } from '@/lib/live/api';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveBackdropPicker } from '../backdrop/LiveBackdropPicker';
+import { BoardPrivacyHeaderControl } from '../canvases/BoardPrivacy';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
 import { COARSE_TAP } from '../now/touchTarget';
 import { useLiveContext } from '../shell/LiveContext';
@@ -226,9 +228,9 @@ function SourceChip({ kind, locked }: { kind: 'now' | 'saved' | null; locked: bo
         className="hidden min-w-0 max-w-64 items-center gap-1 truncate rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary md:inline-flex"
         title={note}
         data-testid="live-source-chip"
-        data-source="locked"
+        data-source="frozen"
       >
-        <Lock className="size-3 shrink-0" aria-hidden="true" />
+        <Snowflake className="size-3 shrink-0" aria-hidden="true" />
         <span className="truncate">{note}</span>
       </span>
     );
@@ -315,6 +317,9 @@ export function LiveHeader({
         <span aria-hidden="true"> · </span>
         {inSessions ? t('live_tab_sessions') : (canvasName ?? t('live_canvases_now'))}
       </p>
+      {!inSessions && canvas?.kind === 'saved' ? (
+        <BoardPrivacyHeaderControl brandId={brandId} canvas={canvas} />
+      ) : null}
       {inSessions ? null : (
         <SourceChip
           kind={canvas ? canvas.kind : canvasId ? 'saved' : 'now'}

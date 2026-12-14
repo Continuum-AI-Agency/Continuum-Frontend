@@ -98,12 +98,14 @@ export function useVisitStamp(brandId: string, enabled: boolean) {
   }, [enabled]);
 }
 
-export function useSuggestedQuestions(brandId: string) {
+/** The suggested questions and the brief's three prompts (one read serves the chat and the brief). */
+export function useSuggestedQuestions(brandId: string, enabled = true) {
   return useQuery({
     queryKey: suggestQueryKeys.questions(brandId),
     queryFn: () => suggestApi.questions(brandId),
     staleTime: READ_STALE_MS,
     retry: 1,
+    enabled,
   });
 }
 

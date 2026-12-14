@@ -50,15 +50,15 @@ import {
   BookOpen,
   Bot,
   Eye,
-  Lock,
   MoreHorizontal,
   Pin,
   Radio,
   RefreshCw,
+  Snowflake,
   Sparkles,
   Sprout,
+  Sun,
   Trash2,
-  Unlock,
   User,
   Wand2,
 } from 'lucide-react';
@@ -261,15 +261,28 @@ function MergedNote({ module }: { module: LiveModule }) {
   );
 }
 
+/** One formatter per locale and kind: every frame on the canvas formats its read time on paint,
+ *  and building an Intl.DateTimeFormat costs far more than a format. */
+const AS_OF_FORMATS = new Map<string, Intl.DateTimeFormat>();
+function asOfFormat(locale: string, sameDay: boolean): Intl.DateTimeFormat {
+  const key = `${locale}|${sameDay}`;
+  let format = AS_OF_FORMATS.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(
+      locale,
+      sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium' },
+    );
+    AS_OF_FORMATS.set(key, format);
+  }
+  return format;
+}
+
 function formatAsOf(asOf: string | undefined, locale: string): string | null {
   if (!asOf) return null;
   const date = new Date(asOf);
   if (Number.isNaN(date.getTime())) return null;
   const sameDay = date.toDateString() === new Date().toDateString();
-  return new Intl.DateTimeFormat(
-    locale,
-    sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium' },
-  ).format(date);
+  return asOfFormat(locale, sameDay).format(date);
 }
 
 const MENU_ITEM =
@@ -339,7 +352,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
             })
           }
         >
-          {module.locked ? <Unlock /> : <Lock />}
+          {module.locked ? <Sun /> : <Snowflake />}
           {module.locked ? t('live_module_unlock') : t('live_module_lock')}
         </button>
         <button
@@ -597,7 +610,7 @@ function ModuleFrame({
             />
           ) : null}
           {module.locked ? (
-            <Lock
+            <Snowflake
               className="size-3 shrink-0 text-muted-foreground"
               aria-label={t('live_module_locked')}
             />

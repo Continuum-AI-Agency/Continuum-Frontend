@@ -2,9 +2,9 @@
 
 // Who sees a saved board (owner decision 2026-12-13): `private` — only the person who made it (every
 // new board starts here) — or `account` — everyone on the brand. The maker, or an admin / the
-// owner, switches it from the board's row menu ("Privado / Toda la cuenta"); anyone else's switch
-// is refused by the Backend, whose own sentence is what the person reads. A client-role reader
-// only ever sees the account's boards, so the control never shows for them. The role is read for
+// owner, switches it from the board's row menu ("Privado / Toda la cuenta") or beside the open
+// board's name in the Live header; anyone else's switch is refused by the Backend, whose own
+// sentence is what the person reads. A client-role reader only ever sees the account's boards, so the control never shows for them. The role is read for
 // presentation only: the Backend decides.
 
 import {
@@ -60,6 +60,48 @@ export function PrivateBoardGlyph({ className }: { className?: string }) {
   );
 }
 
+/**
+ * The one way a board's privacy is switched, shared by the row menu and the header: a no-op on the
+ * current value, and a refusal read out in the Backend's own words.
+ */
+function useSwitchBoardPrivacy(brandId: string, canvas: LiveCanvas) {
+  const t = useTranslations('dashboard');
+  const toast = useToastContext();
+  const setVisibility = useSetLiveBoardVisibility(brandId);
+  const current = liveBoardVisibilityOf(canvas);
+  const choose = (visibility: LiveBoardVisibility) => {
+    if (visibility === current) return;
+    setVisibility.mutate(
+      { canvasId: canvas.id, boardVisibility: visibility },
+      {
+        onError: (error) =>
+          toast?.show({
+            title:
+              error instanceof ApiError && error.payload?.message
+                ? error.payload.message
+                : t('live_board_privacy_failed'),
+            variant: 'error',
+          }),
+      },
+    );
+  };
+  return { current, choose };
+}
+
+function VisibilityGlyph({
+  visibility,
+  className,
+}: {
+  visibility: LiveBoardVisibility;
+  className?: string;
+}) {
+  return visibility === 'private' ? (
+    <LockKeyhole className={className} aria-hidden="true" />
+  ) : (
+    <Users className={className} aria-hidden="true" />
+  );
+}
+
 /** "Privado / Toda la cuenta" inside a board's row menu. */
 export function BoardPrivacyMenuItems({
   brandId,
@@ -69,9 +111,7 @@ export function BoardPrivacyMenuItems({
   canvas: LiveCanvas;
 }) {
   const t = useTranslations('dashboard');
-  const toast = useToastContext();
-  const setVisibility = useSetLiveBoardVisibility(brandId);
-  const current = liveBoardVisibilityOf(canvas);
+  const { current, choose } = useSwitchBoardPrivacy(brandId, canvas);
   return (
     <DropdownMenuGroup data-testid="live-board-privacy">
       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
@@ -83,24 +123,9 @@ export function BoardPrivacyMenuItems({
           aria-checked={visibility === current}
           role="menuitemradio"
           data-testid={`live-board-privacy-${visibility}`}
-          onClick={() => {
-            if (visibility === current) return;
-            setVisibility.mutate(
-              { canvasId: canvas.id, boardVisibility: visibility },
-              {
-                onError: (error) =>
-                  toast?.show({
-                    title:
-                      error instanceof ApiError && error.payload?.message
-                        ? error.payload.message
-                        : t('live_board_privacy_failed'),
-                    variant: 'error',
-                  }),
-              },
-            );
-          }}
+          onClick={() => choose(visibility)}
         >
-          {visibility === 'private' ? <LockKeyhole /> : <Users />}
+          <VisibilityGlyph visibility={visibility} />
           {visibility === 'private'
             ? t('live_board_privacy_private')
             : t('live_board_privacy_account')}
@@ -110,6 +135,72 @@ export function BoardPrivacyMenuItems({
         </DropdownMenuItem>
       ))}
     </DropdownMenuGroup>
+  );
+}
+
+/**
+ * The same choice beside the open board's name in the Live header (owner decision 2026-12-13):
+ * two quiet words for whoever may switch it (the rail's rule), the current state as plain text
+ * for anyone else. A client-role reader only ever sees the account's boards, so nothing shows.
+ */
+export function BoardPrivacyHeaderControl({
+  brandId,
+  canvas,
+}: {
+  brandId: string;
+  canvas: LiveCanvas;
+}) {
+  const t = useTranslations('dashboard');
+  const canSet = useCanSetBoardPrivacy(brandId, canvas);
+  const isClient = useIsClientReader(brandId);
+  const { current, choose } = useSwitchBoardPrivacy(brandId, canvas);
+  if (isClient) return null;
+  const label = (visibility: LiveBoardVisibility) =>
+    visibility === 'private' ? t('live_board_privacy_private') : t('live_board_privacy_account');
+  if (!canSet) {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground"
+        title={t('live_board_privacy_label')}
+        data-testid="live-header-privacy"
+        data-editable="false"
+        data-visibility={current}
+      >
+        <VisibilityGlyph visibility={current} className="size-3" />
+        {label(current)}
+      </span>
+    );
+  }
+  return (
+    <fieldset
+      aria-label={t('live_board_privacy_label')}
+      className="m-0 inline-flex shrink-0 items-center gap-2.5 border-0 p-0 text-[11.5px]"
+      data-testid="live-header-privacy"
+      data-editable="true"
+      data-visibility={current}
+    >
+      {BOARD_VISIBILITIES.map((visibility) => {
+        const on = visibility === current;
+        return (
+          <button
+            key={visibility}
+            type="button"
+            aria-pressed={on}
+            data-testid={`live-header-privacy-${visibility}`}
+            onClick={() => choose(visibility)}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              on
+                ? 'font-medium text-[var(--live-primary)]'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <VisibilityGlyph visibility={visibility} className="size-3" />
+            {label(visibility)}
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -142,11 +233,7 @@ export function BoardPrivacyChoice({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {visibility === 'private' ? (
-                <LockKeyhole className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Users className="size-3.5" aria-hidden="true" />
-              )}
+              <VisibilityGlyph visibility={visibility} className="size-3.5" />
               {visibility === 'private'
                 ? t('live_board_privacy_private')
                 : t('live_board_privacy_account')}

@@ -220,3 +220,40 @@ describe('NowPanel', () => {
     expect(nowReads).toBe(1);
   });
 });
+
+describe('firstPaintArchetypes', () => {
+  const byType = (type: string) => {
+    const module = recordedNow.modules.find((candidate) => candidate.type === type);
+    if (!module) throw new Error(`the recording holds no ${type}`);
+    return module;
+  };
+
+  it('never waits on the renderer of a module drawn as a visual form (only "Ver datos" uses it)', async () => {
+    const { firstPaintArchetypes } = await import('./NowPanel');
+    // A table of items, a ranked list, a key-figure strip: each draws as a form on first paint.
+    expect(
+      firstPaintArchetypes([
+        byType('paid-portfolio-lanes'),
+        byType('home-opportunities'),
+        byType('plan-and-credits'),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('waits on the renderers a ready module with no form draws with, once each', async () => {
+    const { firstPaintArchetypes } = await import('./NowPanel');
+    expect(
+      firstPaintArchetypes([
+        byType('team-roster'),
+        byType('account-topology'),
+        byType('home-brief'),
+        byType('paid-portfolio-lanes'),
+      ]),
+    ).toEqual(['narrative', 'table']);
+  });
+
+  it('never waits on a module that is not ready (its state draws without a renderer)', async () => {
+    const { firstPaintArchetypes } = await import('./NowPanel');
+    expect(firstPaintArchetypes([byType('mcp-activity'), byType('home-organic-week')])).toEqual([]);
+  });
+});

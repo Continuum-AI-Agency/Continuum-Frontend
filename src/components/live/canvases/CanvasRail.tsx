@@ -1,11 +1,11 @@
 'use client';
 
 // The left column of Live — the demo's sidebar: "Ahora" and the brand's saved canvases (open, and
-// from each row's menu rename, lock, share, use as template). Nothing else: saving the canvas being
+// from each row's menu rename, freeze, share, use as template). Nothing else: saving the canvas being
 // viewed and the gallery of every module are entries of the header's "…" menu.
 //
-// A saved canvas is a named copy of Now. Locked, it does not change with new context, and agents
-// may read it as context ("the board we agreed on"). "Use as template" (F06) copies one into
+// A saved canvas is a named copy of Now. Frozen ("Congelado", a snowflake — never the privacy
+// lock), new context does not change it and Jaina does not touch it; agents may read it as context ("the board we agreed on"). "Use as template" (F06) copies one into
 // another brand the person can open in Live.
 //
 // V2 (F39): a saved canvas row shares its read-only link from its menu.
@@ -20,12 +20,12 @@ import { type LiveCanvas, liveBoardVisibilityOf } from '@continuum/contracts';
 import {
   Copy,
   LayoutGrid,
-  Lock,
   MoreHorizontal,
   Pencil,
   Radio,
   Share2,
-  Unlock,
+  Snowflake,
+  Sun,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -92,7 +92,12 @@ function SavedCanvasRow({
         <span className="min-w-0 flex-1 truncate">{canvas.name}</span>
         {liveBoardVisibilityOf(canvas) === 'private' ? <PrivateBoardGlyph /> : null}
         {canvas.locked ? (
-          <Lock className="size-3 shrink-0" aria-label={t('live_canvases_locked')} />
+          <Snowflake
+            className="size-3 shrink-0"
+            aria-label={t('live_canvases_locked')}
+            data-testid="live-canvas-frozen"
+            role="img"
+          />
         ) : null}
       </button>
       <DropdownMenu>
@@ -124,7 +129,7 @@ function SavedCanvasRow({
               )
             }
           >
-            {canvas.locked ? <Unlock /> : <Lock />}
+            {canvas.locked ? <Sun /> : <Snowflake />}
             {canvas.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
           </DropdownMenuItem>
           {canSetPrivacy ? (
@@ -314,7 +319,7 @@ export function CanvasChips({
           onClick={() => onOpenCanvas(canvas.id)}
         >
           {liveBoardVisibilityOf(canvas) === 'private' ? <PrivateBoardGlyph /> : null}
-          {canvas.locked ? <Lock className="size-3" aria-hidden="true" /> : null}
+          {canvas.locked ? <Snowflake className="size-3" aria-hidden="true" /> : null}
           {canvas.name}
         </button>
       ))}

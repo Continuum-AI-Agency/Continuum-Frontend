@@ -10,17 +10,26 @@
 // as a deferred value: React draws it in slices between frames, so a refresh of a 50-module canvas
 // never blocks input or a frame (scripts/live-perf.ts). The first draw is immediate.
 //
-// The canvas draws once the renderers its modules use have loaded (they are chunks of their own,
-// archetypes/registry): until then the skeleton stays, so the modules enter already drawn instead
-// of a chart landing in each one mid-entrance. A later change that needs a renderer not loaded yet
-// is a deferred draw, so the canvas on screen stays until it can draw the new one whole.
+// The canvas draws once the renderers its first paint draws with have loaded (they are chunks of
+// their own, archetypes/registry): until then the skeleton stays, so the modules enter already drawn
+// instead of a chart landing in each one mid-entrance. A module drawn as a visual form needs its
+// renderer only for "Ver datos", so the canvas never waits on it (its body loads it behind the
+// form): with every module a form, the first draw is immediate. A later change that needs a
+// renderer not loaded yet is a deferred draw, so the canvas on screen stays until it can draw the
+// new one whole.
 
-import type { LiveModule, LiveNowResponse } from '@continuum/contracts';
+import {
+  LIVE_COMPOSED_VIEW_TYPE,
+  type LiveArchetype,
+  type LiveModule,
+  type LiveNowResponse,
+} from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react';
 import { useLiveCanvas } from '@/lib/live/api';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
 import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
+import { candidatesFor, shapeOfModule } from '../forms/choose';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
 import { LiveError, LiveLoading, LiveShimmer } from '../states';
@@ -51,12 +60,26 @@ type NowPanelProps = {
 const renderersLoaded = new Set<string>();
 const renderersLoading = new Map<string, Promise<void>>();
 
+/** True when a module's first paint is its archetype's renderer, not a visual form (VisualCard
+ *  draws a ready module whose shape a form can draw; a composed view may fall back to its renderer). */
+function drawsWithRenderer(module: LiveModule): boolean {
+  if (module.envelope.status !== 'ready') return false;
+  if (module.type === LIVE_COMPOSED_VIEW_TYPE) return true;
+  const shape = shapeOfModule(module);
+  return !shape || candidatesFor(shape).length === 0;
+}
+
+/** The archetypes whose renderers the canvas's first paint draws with, sorted. */
+export function firstPaintArchetypes(modules: readonly LiveModule[]): LiveArchetype[] {
+  return [...new Set(modules.filter(drawsWithRenderer).map((module) => module.archetype))].sort();
+}
+
 function rendererSet(modules: readonly LiveModule[]) {
-  const archetypes = [...new Set(modules.map((module) => module.archetype))].sort();
+  const archetypes = firstPaintArchetypes(modules);
   return { key: archetypes.join(','), archetypes };
 }
 
-/** Loads the renderers these modules draw with; once it resolves the canvas draws at once. */
+/** Loads the renderers these modules draw their first paint with; then the canvas draws at once. */
 export function preloadCanvasRenderers(modules: readonly LiveModule[]): Promise<void> {
   const { key, archetypes } = rendererSet(modules);
   let loading = renderersLoading.get(key);
