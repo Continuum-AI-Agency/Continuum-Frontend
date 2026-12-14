@@ -9,6 +9,7 @@ import type { CreativePiece, LiveTone } from '@continuum/contracts';
 import { Film, ImageOff, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { LiveThumbnail } from '../media/LiveThumbnail';
 import { useCreativeMedia } from './api';
 import { type CreativesLocale, useCreativesCopy } from './copy';
 
@@ -60,25 +61,21 @@ export function CreativeTile({ piece, brandId, locale, onOpen, className }: Crea
       onMouseLeave={() => setHovered(false)}
       onFocus={() => video && setAsked(true)}
     >
-      {piece.thumbnailUrl ? (
-        // biome-ignore lint/performance/noImgElement: platform CDN URLs, not optimizable assets
-        <img
-          src={piece.thumbnailUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className={cn(
-            'absolute inset-0 size-full object-cover transition-[filter,opacity] duration-300',
-            piece.fatigued && 'opacity-80 grayscale',
-            playing && 'opacity-0',
-          )}
-          data-testid="creative-tile-thumb"
-        />
-      ) : (
-        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-          <ImageOff className="size-5" aria-hidden />
-        </span>
-      )}
+      <LiveThumbnail
+        src={piece.thumbnailUrl}
+        decoding="async"
+        className={cn(
+          'absolute inset-0 size-full object-cover transition-[filter,opacity] duration-300',
+          piece.fatigued && 'opacity-80 grayscale',
+          playing && 'opacity-0',
+        )}
+        data-testid="creative-tile-thumb"
+        fallback={
+          <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+            <ImageOff className="size-5" aria-hidden />
+          </span>
+        }
+      />
       {playing ? (
         <video
           src={source}
