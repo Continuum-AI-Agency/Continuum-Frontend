@@ -46,6 +46,7 @@ import {
   useState,
   useMemo as useUiConfigMemo,
 } from 'react';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast-imperative';
@@ -352,6 +353,7 @@ export function LibrarySidebar({
   const canEdit = canEditLibrary(useBrandRole(brandId));
   const [reviewTarget, setReviewTarget] = useState<MediaCollection | null>(null);
   const [membersTarget, setMembersTarget] = useState<MediaCollection | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MediaCollection | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
   const visibleCollections = orderCollectionsTree(
     collections.filter((collection) => !collection.systemKey),
@@ -425,7 +427,6 @@ export function LibrarySidebar({
   }
 
   async function removeCollection(collection: MediaCollection) {
-    if (!window.confirm(`Delete “${collection.name}”? Assets will stay in Library.`)) return;
     try {
       await deleteLibraryCollectionOperation(createSupabaseBrowserClient(), {
         brandId,
@@ -434,7 +435,7 @@ export function LibrarySidebar({
       if (selectedCollectionId === collection.id) onSelectCollection(null);
       router.refresh();
     } catch (error) {
-      console.error('[LibrarySidebar] delete collection failed', error);
+      toast.error(translateUi('delete_failed_8727e2ba'), { description: (error as Error).message });
     }
   }
 
@@ -768,7 +769,7 @@ export function LibrarySidebar({
                     setRenamingId(col.id);
                     setRenameValue(col.name);
                   }}
-                  onDelete={() => void removeCollection(col)}
+                  onDelete={() => setDeleteTarget(col)}
                 />
               )}
             </div>
@@ -804,6 +805,21 @@ export function LibrarySidebar({
           }}
         />
       ) : null}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={translateUi('delete_name_assets_will_stay_in_library_d1d9c4e', {
+          name: deleteTarget?.name ?? '',
+        })}
+        cancelLabel={translateUi('cancel_19766ed6')}
+        confirmLabel={translateUi('delete_e2d0a549')}
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) void removeCollection(deleteTarget);
+        }}
+      />
       <ShareBoxDialog
         open={shareUrl !== null}
         url={shareUrl}

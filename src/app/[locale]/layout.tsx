@@ -53,7 +53,7 @@ function NoFlashScript() {
       try {
         var storedValue = localStorage.getItem('theme');
         var stored = storedValue;
-        try { stored = storedValue ? JSON.parse(storedValue) : null; } catch (_) {}
+        try { stored = storedValue ? JSON.parse(storedValue) : null; } catch (_) { /* an unquoted legacy value is read as is */ }
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var appearance = stored === 'dark'
           ? 'dark'
@@ -72,7 +72,7 @@ function NoFlashScript() {
           root.classList.remove('dark');
           root.classList.add('light');
         }
-      } catch (_) {}
+      } catch (_) { /* storage blocked: the stylesheet default theme applies until React hydrates */ }
     })();
   `;
   // biome-ignore lint/security/noDangerouslySetInnerHtml: Inline theme bootstrapping prevents auth-page theme flash before React hydrates.

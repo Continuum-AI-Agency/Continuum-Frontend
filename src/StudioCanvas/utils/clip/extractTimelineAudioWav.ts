@@ -1,6 +1,6 @@
 import { speedFor } from '../render/effectSpec';
 import { computeOutputPlacements, overlapInSecFor } from '../render/transitions';
-import { loadMediabunny } from '../splice/appendRange';
+import { disposeInput, loadMediabunny } from '../splice/appendRange';
 import { decodeClipPcm } from '../splice/audioMix';
 import type { TimelineRenderItem } from '../splice/composeTimeline';
 import { downmixToMono, encodeWav, floatToInt16, resampleLinear } from './extractAudioWav';
@@ -30,14 +30,6 @@ type PreparedAudioItem =
       muteAudio: boolean;
       outputDurationSec: number;
     };
-
-function disposeInput(input: MbInput): void {
-  try {
-    (input as unknown as { dispose?: () => void }).dispose?.();
-  } catch {
-    // noop
-  }
-}
 
 export async function extractTimelineAudioWav(
   items: TimelineRenderItem[],

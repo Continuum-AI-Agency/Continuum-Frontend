@@ -1,5 +1,5 @@
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
-import { appendRange, loadMediabunny, throwIfAborted } from './appendRange';
+import { appendRange, disposeInput, loadMediabunny, throwIfAborted } from './appendRange';
 import { computeCappedDimensions } from './cappedDimensions';
 import { buildCaptionCues, type CaptionCue, type CaptionWord } from './captionCues';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
@@ -213,10 +213,6 @@ export async function spliceSingleSource(
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
-    try {
-      (input as unknown as { dispose?: () => void }).dispose?.();
-    } catch {
-      // noop
-    }
+    disposeInput(input);
   }
 }

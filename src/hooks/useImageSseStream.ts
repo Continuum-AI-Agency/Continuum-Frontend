@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getApiUrl } from '@/lib/api/config';
 import { authedSseHeaders } from '@/lib/api/sseHeaders';
+import { cancelStream } from '@/lib/streaming/cancelStream';
 import type {
   BackendChatImageRequestPayload,
   StreamEvent,
@@ -26,7 +27,7 @@ export function useImageSseStream() {
 
   const reset = useCallback(() => {
     abortRef.current?.abort();
-    readerRef.current?.cancel().catch(() => {});
+    void cancelStream(readerRef.current);
     abortRef.current = null;
     readerRef.current = null;
     setState({ status: 'idle' });
@@ -34,7 +35,7 @@ export function useImageSseStream() {
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
-    readerRef.current?.cancel().catch(() => {});
+    void cancelStream(readerRef.current);
     setState((prev) => ({ ...prev, status: 'idle' }));
   }, []);
 

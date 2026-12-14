@@ -72,7 +72,7 @@ export async function cachedRead<T>({ key, ttlSeconds, load }: CachedReadArgs<T>
       TIMEOUT_MS,
     );
   } catch {
-    // best-effort
+    // Caching is best effort: the fresh value is returned whether or not it was stored.
   }
   return fresh;
 }

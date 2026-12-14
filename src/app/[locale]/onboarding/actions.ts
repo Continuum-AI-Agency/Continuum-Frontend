@@ -413,18 +413,9 @@ export async function syncIntegrationAccountsAction(
   groups: IntegrationGroup[],
 ): Promise<OnboardingState> {
   const supabase = await createSupabaseServerClient();
-  let authHeader: Record<string, string> | undefined;
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      authHeader = { Authorization: `Bearer ${session.access_token}` };
-    }
-  } catch {}
+  // The client sends the signed-in session's bearer with every function call.
   const { data, error } = await supabase.functions.invoke('integration_accounts', {
     body: { groups },
-    headers: authHeader,
   });
   if (error) {
     const contextBody =
@@ -443,7 +434,6 @@ export async function syncIntegrationAccountsAction(
       status: (error as { status?: number })?.status,
       body: parsedBody,
       groups,
-      authHeaderProvided: Boolean(authHeader?.Authorization),
     });
     return fetchOnboardingState(brandId);
   }

@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { mapBackendGenerationResponse } from '@/lib/ai-studio/backend';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { log } from '@/lib/observability/logger';
-import { getPostHogClient } from '@/lib/posthog-server';
+import { captureServerEvent } from '@/lib/posthog-server';
 import {
   type AiStudioGenerationRequest,
   aiStudioGenerationRequestSchema,
@@ -73,8 +73,7 @@ export async function POST(request: NextRequest) {
   }
 
   const distinctId = data.session.user?.id ?? data.session.user?.email ?? 'anonymous';
-  const posthog = getPostHogClient();
-  posthog.capture({
+  captureServerEvent({
     distinctId,
     event: 'ai_studio_generation_requested',
     properties: {
@@ -83,7 +82,6 @@ export async function POST(request: NextRequest) {
       medium: parsed.data.medium,
     },
   });
-  posthog.shutdown().catch(() => {});
 
   let response: Response;
   try {
@@ -137,7 +135,10 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     logError('Schema normalization failed', { err, ...requestContext });
     return NextResponse.json(
-      { error: 'The generation service returned an unexpected response.', reason: 'schema-mismatch' },
+      {
+        error: 'The generation service returned an unexpected response.',
+        reason: 'schema-mismatch',
+      },
       { status: 502 },
     );
   }

@@ -190,6 +190,7 @@
   "comment_value0_value1_8b7dacb4": "Comentário {value0}: {value1}",
   "comments_355f79f2": "Comentários",
   "comments_in_the_library_3650e1b1": "Comentários na Biblioteca",
+  "delete_name_assets_will_stay_in_library_d1d9c4e": "Excluir “{name}”? Os recursos continuarão na Biblioteca.",
   "notes_owed_client_3b8d2f61": "{count} do cliente",
   "notes_owed_hint_5a0e9c44": "Conversas não resolvidas na Biblioteca ({value0} comentários no total); as notas do cliente vieram por um link compartilhado",
   "notes_owed_open_7c1e4a20": "{count} abertas",

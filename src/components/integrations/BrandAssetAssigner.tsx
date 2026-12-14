@@ -671,19 +671,11 @@ export function BrandAssetAssigner({
 
         const abortCtrl = new AbortController();
         const timeoutId = window.setTimeout(() => {
-          try {
-            popup.close();
-          } catch {
-            /* ignore */
-          }
+          popup.close();
           abortCtrl.abort();
         }, 120000);
         cleanup = () => {
-          try {
-            abortCtrl.abort();
-          } catch {
-            /* ignore */
-          }
+          abortCtrl.abort();
           window.clearTimeout(timeoutId);
         };
 
@@ -706,11 +698,7 @@ export function BrandAssetAssigner({
             (!expectedState || m.state === expectedState),
           signal: abortCtrl.signal,
         });
-        try {
-          popup.close();
-        } catch {
-          /* ignore */
-        }
+        popup.close();
         cleanup();
 
         const refreshed = await refetchUserAssets();
@@ -773,11 +761,7 @@ export function BrandAssetAssigner({
           variant: 'error',
         });
       } finally {
-        try {
-          cleanup?.();
-        } catch {
-          /* ignore */
-        }
+        cleanup?.();
         markSyncing([tabId, group], false);
       }
     },

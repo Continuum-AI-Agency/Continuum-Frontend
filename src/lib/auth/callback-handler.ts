@@ -63,7 +63,7 @@ function renderPopupAwareResult(
           var payload = ${popupScriptJson(payload)};
           if (isPopup && window.opener) {
             window.opener.postMessage(payload, window.location.origin);
-            try { window.close(); } catch (_) {}
+            try { window.close(); } catch (_) { /* the opener has the payload; a popup it cannot close stays open */ }
             return;
           }
         } catch (e) {

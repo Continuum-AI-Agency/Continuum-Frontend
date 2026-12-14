@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { z } from 'zod';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -317,6 +318,7 @@ function Reports({ brandId, watchmanId, act }: PanelProps) {
   });
   const uiText = useTranslations('automations');
   const reports = data?.reports ?? [];
+  const [releasing, setReleasing] = useState<(typeof reports)[number] | null>(null);
   return (
     <Card>
       <CardHeader>
@@ -349,16 +351,7 @@ function Reports({ brandId, watchmanId, act }: PanelProps) {
                   onClick={(event) => {
                     // A button in a summary would also toggle it; and a release emails clients.
                     event.preventDefault();
-                    const to = r.recipients.length;
-                    if (
-                      window.confirm(
-                        uiText('send_subject_to_count_plural_one_recipient_ot_a9b317c', {
-                          subject: r.subject,
-                          count: to,
-                        }),
-                      )
-                    )
-                      act.mutate({ action: 'report_release', report_id: r.id });
+                    setReleasing(r);
                   }}
                 >
                   {uiText('release_e020e3c')}
@@ -368,6 +361,21 @@ function Reports({ brandId, watchmanId, act }: PanelProps) {
             </details>
           ))
         )}
+        <ConfirmDialog
+          open={releasing !== null}
+          onOpenChange={(open) => {
+            if (!open) setReleasing(null);
+          }}
+          title={uiText('send_subject_to_count_plural_one_recipient_ot_a9b317c', {
+            subject: releasing?.subject ?? '',
+            count: releasing?.recipients.length ?? 0,
+          })}
+          cancelLabel={uiText('cancel_19766ed')}
+          confirmLabel={uiText('release_e020e3c')}
+          onConfirm={() => {
+            if (releasing) act.mutate({ action: 'report_release', report_id: releasing.id });
+          }}
+        />
       </CardContent>
     </Card>
   );

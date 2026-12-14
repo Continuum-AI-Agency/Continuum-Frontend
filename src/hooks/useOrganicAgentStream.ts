@@ -16,10 +16,14 @@ import {
 import type { AgentChatInput, ResumableRun } from '@/components/organic/agent/types';
 import type { PanelAction } from '@/components/organic/agent/useOrganicAgentReducer';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+import { getApiBaseUrl } from '@/lib/api/config';
+import { authedSseHeaders } from '@/lib/api/sseHeaders';
 import { confirmOrganicRunCancellation } from '@/lib/organic/agent-cancellation';
 import { invalidateMessageCache } from '@/lib/organic/agent-sessions';
+import { cancelStream } from '@/lib/streaming/cancelStream';
 import { readNdjsonStream } from '@/lib/streaming/readNdjsonStream';
 
+const NDJSON = { Accept: 'application/x-ndjson' };
 const RECONNECT_BACKOFF_MS = 750;
 /** Consecutive transport failures (a fetch that throws or answers non-OK) before giving up. */
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -115,7 +119,7 @@ export function useOrganicAgentStream(
    */
   const detach = useCallback(() => {
     abortRef.current?.abort();
-    readerRef.current?.cancel().catch(() => {});
+    void cancelStream(readerRef.current);
     abortRef.current = null;
     readerRef.current = null;
     setIsStreaming(false);
@@ -243,7 +247,7 @@ export function useOrganicAgentStream(
         // resolves only if the body stream is torn down, so cancel it explicitly rather
         // than trusting the fetch signal to propagate. Without this the `finally` (which
         // clears isStreaming) never runs and the panel stays locked.
-        readerRef.current?.cancel().catch(() => {});
+        void cancelStream(readerRef.current);
       };
       const armIdleWatchdog = () => {
         if (mode !== 'chat') return;
@@ -376,17 +380,22 @@ export function useOrganicAgentStream(
 
       /** Send the turn and fold its live stream until it ends or drops. */
       const openTurn = async (): Promise<void> => {
-        // Proxied through the Next.js route at /api/organic/agent/chat
-        // (mirrors the Jaina chat-stream pattern). The proxy attaches the
-        // Supabase access token server-side from the request cookie and
-        // emits the PostHog `organic_agent_chat_message_sent` event before
-        // forwarding to the Backend.
-        const response = await fetch('/api/organic/agent/chat', {
+        // Straight to the Backend, as Jaina's stream goes: a Next proxy in between cut a long turn
+        // at the platform's function limit and added a hop to every frame. Imported lazily — a
+        // static `posthog-js` import lands in the root bundle on every route.
+        void import('posthog-js')
+          .then(({ default: posthog }) =>
+            posthog.capture('organic_agent_chat_message_sent', {
+              brand_id: input.brandId,
+              session_id: input.sessionId,
+            }),
+          )
+          .catch(() => {
+            // Analytics must never block or fail a send.
+          });
+        const response = await fetch(`${getApiBaseUrl()}/api/organic/agent/chat`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/x-ndjson',
-          },
+          headers: await authedSseHeaders(NDJSON),
           // References travel once, top-level. The backend reads body.references
           // first (see organic/agent/src/runtime/server.ts), so the previous
           // duplicate copies under context/message_metadata were dead weight.
@@ -459,16 +468,12 @@ export function useOrganicAgentStream(
 
           const seqBefore = lastSeq;
           try {
-            // Proxied through /api/organic/agent/runs/[runId]/events — the server-side route
-            // attaches the Supabase token from the cookie. `after_seq` is exclusive (the
-            // Backend returns seq > after_seq), so it is the last seq ALREADY folded: passing
-            // lastSeq + 1 skipped a frame on every resume, and when that frame was the
-            // terminal one the turn could never finish.
-            const resumeUrl = `/api/organic/agent/runs/${chatRunId}/events?after_seq=${lastSeq}`;
+            // `after_seq` is exclusive (the Backend returns seq > after_seq), so it is the last
+            // seq ALREADY folded: passing lastSeq + 1 skipped a frame on every resume, and when
+            // that frame was the terminal one the turn could never finish.
+            const resumeUrl = `${getApiBaseUrl()}/api/organic/agent/runs/${encodeURIComponent(chatRunId)}/events?after_seq=${lastSeq}`;
             const resumeResponse = await fetch(resumeUrl, {
-              headers: {
-                Accept: 'application/x-ndjson',
-              },
+              headers: await authedSseHeaders(NDJSON),
               signal: controller.signal,
             });
 

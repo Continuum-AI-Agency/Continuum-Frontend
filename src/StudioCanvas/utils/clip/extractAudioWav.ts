@@ -1,4 +1,4 @@
-import { loadMediabunny } from '@/StudioCanvas/utils/splice/appendRange';
+import { disposeInput, loadMediabunny } from '@/StudioCanvas/utils/splice/appendRange';
 
 // Extract a 16 kHz mono LINEAR16 WAV from a source video Blob (mediabunny audio
 // decode → downmix → linear resample → int16 → 44-byte WAV header). This is what
@@ -185,10 +185,6 @@ export async function extractAudioWav(
     throwIfAborted(options.signal);
     return encodeWav(concatInt16(pcmChunks), TARGET_SAMPLE_RATE);
   } finally {
-    try {
-      (input as unknown as { dispose?: () => void }).dispose?.();
-    } catch {
-      // noop
-    }
+    disposeInput(input);
   }
 }

@@ -26,6 +26,7 @@ import { useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import { DocumentInspectorProvider } from '@/components/documents/inspector/DocumentInspectorProvider';
 import { useCalendarRunStream } from '@/components/organic/hooks/useCalendarRunStream';
 import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
@@ -647,9 +648,10 @@ export function OrganicAgentPanel({
         hydrateSessionPage(sessionId, page.messages);
         setEarlierCursor(page.nextCursor);
       })
-      // Restoring on mount is best effort: the transcript stays empty and picking the
-      // conversation from the list retries the read.
-      .catch(() => {});
+      .catch(() => {
+        // Restoring on mount is best effort: the transcript stays empty and picking the
+        // conversation from the list retries the read.
+      });
 
     return () => {
       cancelled = true;
@@ -786,29 +788,38 @@ export function OrganicAgentPanel({
     dispatch({ type: 'SESSION_SWITCH', sessionId: id, messages: [] });
   }, [detach, startNewSession, clearGenerations]);
 
-  const handleDeleteSession = useCallback(
+  const [sessionIdToDelete, setSessionIdToDelete] = useState<string | null>(null);
+  const handleDeleteSession = useCallback((sessionId: string) => {
+    // Only block deleting a conversation whose OWN run is live — other sessions (including
+    // ones streaming elsewhere) delete freely.
+    if (isSessionStreaming(sessionId)(useAgentRunStore.getState())) return;
+    setSessionIdToDelete(sessionId);
+  }, []);
+  const deleteConfirmedSession = useCallback(
     async (sessionId: string) => {
-      // Only block deleting a conversation whose OWN run is live — other sessions (including
-      // ones streaming elsewhere) delete freely.
-      if (isSessionStreaming(sessionId)(useAgentRunStore.getState())) return;
-      if (
-        typeof window !== 'undefined' &&
-        !window.confirm('Delete this conversation? This cannot be undone.')
-      ) {
-        return;
-      }
       const wasActive = (state.sessionId ?? activeSessionId) === sessionId;
       try {
         await deleteSession(sessionId);
-      } catch {
-        if (typeof window !== 'undefined')
-          window.alert('Could not delete the conversation. Please try again.');
+      } catch (error) {
+        show({
+          title: uiText('could_not_delete_the_conversation_please_try_a_8bfb7ae'),
+          description: formatUiError(error),
+          variant: 'error',
+        });
         return;
       }
       // If the open conversation was removed, reset to a fresh empty session.
       if (wasActive) handleNewSession();
     },
-    [state.sessionId, activeSessionId, deleteSession, handleNewSession],
+    [
+      state.sessionId,
+      activeSessionId,
+      deleteSession,
+      handleNewSession,
+      show,
+      uiText,
+      formatUiError,
+    ],
   );
 
   const handleSubmit = useCallback(
@@ -875,8 +886,9 @@ export function OrganicAgentPanel({
         documentScopeKey: attachments.scopeKey,
       })
         .then(() => debouncedRefreshSessions())
-        // The stream reports its own failures in the transcript; this only guards the list refresh.
-        .catch(() => {});
+        .catch(() => {
+          // The stream reports its own failures in the transcript; this only guards the list refresh.
+        });
     },
     [
       state.sessionId,
@@ -1046,8 +1058,9 @@ export function OrganicAgentPanel({
         dispatch({ type: 'RESUME_STREAMING', messageId: assistantMessageId });
         reattach({ brandId, sessionId: currentSessionId, run: resumeRun })
           .then(() => debouncedRefreshSessions())
-          // The stream reports its own failures in the transcript; this only guards the list refresh.
-          .catch(() => {});
+          .catch(() => {
+            // The stream reports its own failures in the transcript; this only guards the list refresh.
+          });
         return true;
       }
 
@@ -1080,8 +1093,9 @@ export function OrganicAgentPanel({
         platformAccountIds: scopedPlatformAccountIds,
       })
         .then(() => debouncedRefreshSessions())
-        // The stream reports its own failures in the transcript; this only guards the list refresh.
-        .catch(() => {});
+        .catch(() => {
+          // The stream reports its own failures in the transcript; this only guards the list refresh.
+        });
       return true;
     },
     [
@@ -1780,6 +1794,19 @@ export function OrganicAgentPanel({
           onDeleteSession={handleDeleteSession}
           onSearchSessions={searchSessions}
           onUpdateSessionTags={updateSessionTags}
+        />
+        <ConfirmDialog
+          open={sessionIdToDelete !== null}
+          onOpenChange={(open) => {
+            if (!open) setSessionIdToDelete(null);
+          }}
+          title={uiText('delete_this_conversation_this_cannot_be_undone_1201c88')}
+          cancelLabel={uiText('cancel_19766ed')}
+          confirmLabel={uiText('delete_conversation_f60b953')}
+          destructive
+          onConfirm={() => {
+            if (sessionIdToDelete) void deleteConfirmedSession(sessionIdToDelete);
+          }}
         />
         {/* min-w-0: without it this column is sized by its widest child, and PromptInput (skill and
           prompt pickers, attachment chips, mention pills) cannot shrink below its content width —

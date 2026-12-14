@@ -24,7 +24,7 @@ export async function* parseNdjson(body: ReadableStream<Uint8Array>): AsyncGener
     try {
       yield JSON.parse(tail);
     } catch {
-      // ignore
+      // A final line cut off mid-write is not a frame; every complete one was already yielded.
     }
   }
 }

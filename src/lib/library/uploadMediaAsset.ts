@@ -175,7 +175,9 @@ function saveResume(store: ResumeStore | null, key: string, state: UploadResumeS
 function forgetResume(store: ResumeStore | null, key: string): void {
   try {
     store?.removeItem(key);
-  } catch {}
+  } catch {
+    // Storage refused the write: the stale ticket is dropped by its TTL on the next read.
+  }
 }
 
 export type UploadResumeState = {

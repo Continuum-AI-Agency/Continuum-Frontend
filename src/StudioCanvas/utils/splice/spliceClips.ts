@@ -1,4 +1,4 @@
-import { appendRange, loadMediabunny, throwIfAborted } from './appendRange';
+import { appendRange, disposeInput, loadMediabunny, throwIfAborted } from './appendRange';
 
 export type ResolvedClip = {
   slotId: string;
@@ -190,12 +190,6 @@ export async function spliceClips(options: SpliceOptions): Promise<SpliceResult>
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
-    for (const input of inputs) {
-      try {
-        (input as unknown as { dispose?: () => void }).dispose?.();
-      } catch {
-        // noop
-      }
-    }
+    for (const input of inputs) disposeInput(input);
   }
 }

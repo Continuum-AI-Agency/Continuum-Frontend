@@ -1,4 +1,10 @@
-import { appendRange, fillSilence, loadMediabunny, throwIfAborted } from './appendRange';
+import {
+  appendRange,
+  disposeInput,
+  fillSilence,
+  loadMediabunny,
+  throwIfAborted,
+} from './appendRange';
 import { drawLetterboxed } from './letterbox';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 
@@ -370,10 +376,6 @@ export async function renderReverse(options: RenderReverseOptions): Promise<Spli
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
-    try {
-      (input as unknown as { dispose?: () => void }).dispose?.();
-    } catch {
-      // noop
-    }
+    disposeInput(input);
   }
 }

@@ -29,7 +29,7 @@ export function setLocalStorageJSON<T>(key: string, value: T): void {
     const raw = JSON.stringify(value);
     window.localStorage.setItem(key, raw);
   } catch {
-    // ignore
+    // Quota or a private window: the value still applies for this page, it just is not kept.
   }
 }
 
@@ -38,6 +38,6 @@ export function removeLocalStorage(key: string): void {
   try {
     window.localStorage.removeItem(key);
   } catch {
-    // ignore
+    // Storage is blocked, so nothing was kept under this key to remove.
   }
 }

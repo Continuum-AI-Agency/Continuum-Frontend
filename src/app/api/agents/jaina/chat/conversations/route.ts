@@ -1,7 +1,7 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getApiBaseUrl } from '@/lib/api/config';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import {
   backendConversationMessagesResponseSchema,
   backendConversationsListResponseSchema,
@@ -88,7 +88,7 @@ async function readErrorMessage(response: Response, fallback: string) {
       }
     }
   } catch {
-    // plain text
+    // Not JSON: the plain-text detail is the message.
   }
   // The firewall in front of the database answers a SQL-looking search with an HTML page, which
   // the Backend's message carried and this route forwarded as the error text

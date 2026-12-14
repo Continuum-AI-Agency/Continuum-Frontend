@@ -4,7 +4,7 @@ import {
   type CampaignIndexRecord,
   campaignIndexCreateSchema,
 } from '@/lib/paid-media/campaign-indexes';
-import { getPostHogClient } from '@/lib/posthog-server';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const CAMPAIGN_INDEX_TABLE = 'paid_media_campaign_indexes' as never;
@@ -144,8 +144,7 @@ export async function POST(request: NextRequest) {
     }
 
     const distinctId = session.user?.id ?? session.user?.email ?? 'anonymous';
-    const posthog = getPostHogClient();
-    posthog.capture({
+    captureServerEvent({
       distinctId,
       event: 'campaign_index_created',
       properties: {
@@ -154,7 +153,6 @@ export async function POST(request: NextRequest) {
         campaign_count: parsed.data.campaignIds.length,
       },
     });
-    posthog.shutdown().catch(() => {});
 
     return NextResponse.json({ index }, { status: 201 });
   } catch (error) {

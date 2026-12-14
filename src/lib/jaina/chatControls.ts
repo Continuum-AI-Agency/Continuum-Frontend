@@ -13,6 +13,7 @@
 
 import { isTerminalAgentRunStatus } from '@continuum/contracts';
 import { selectRunForSession, useAgentRunStore } from '@/lib/agents/runStore';
+import { http } from '@/lib/api/http';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 
 /**
@@ -30,12 +31,12 @@ export async function cancelJainaRun(runId: string | undefined): Promise<void> {
     useAgentRunStore.getState().upsertRun({ ...record.run, status: 'cancelled' });
   }
 
+  // Signed out, there is no run of this person's left to end.
+  if (!(await getBrowserAccessToken())) return;
   try {
-    const token = await getBrowserAccessToken();
-    if (!token) return;
-    await fetch(`/api/agents/jaina/chat/runs/${encodeURIComponent(runId)}/cancel`, {
+    await http.request({
+      path: `/api/agents/jaina/chat/runs/${encodeURIComponent(runId)}/cancel`,
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
     // Best-effort: the row may already be terminal (a 409), which is the same end state.
@@ -65,16 +66,8 @@ export async function stopJainaSession(params: {
 }
 
 export async function clearJainaMemory(adAccountId: string): Promise<void> {
-  const token = await getBrowserAccessToken();
-  if (!token) throw new Error('No authentication token available');
-
-  const response = await fetch(
-    `/api/agents/jaina/chat/memory?ad_account_id=${encodeURIComponent(adAccountId)}`,
-    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
-  );
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => 'Failed to clear memory.');
-    throw new Error(detail || 'Failed to clear memory.');
-  }
+  await http.request({
+    path: `/api/agents/jaina/chat/memory?ad_account_id=${encodeURIComponent(adAccountId)}`,
+    method: 'DELETE',
+  });
 }

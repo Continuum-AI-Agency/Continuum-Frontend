@@ -43,7 +43,10 @@ export function createSessionLossGuard(deps: SessionLossDeps) {
         .then((session) => {
           if (session === null) leaveForSignIn();
         })
-        .catch(() => {})
+        .catch(() => {
+          // A session read that fails proves nothing either way: the tab stays put, and the
+          // next failed read checks again.
+        })
         .finally(() => {
           check = null;
         });

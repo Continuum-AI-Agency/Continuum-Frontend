@@ -121,7 +121,9 @@ export function useGenerateClips(): UseGenerateClipsResult {
       // card used to pull into /library's first load. It loads on the first generation instead,
       // alongside the source download, so it never adds to the wait.
       const pipeline = import('@/lib/clips/clipClientCut');
-      pipeline.catch(() => {});
+      pipeline.catch(() => {
+        // Only parks a failure that lands before the download ends: `await pipeline` reports it.
+      });
       try {
         const sourceBlob = await fetch(asset.signedUrl, { signal: controller.signal }).then((r) => {
           if (!r.ok) throw new Error(`Could not download the source video (${r.status})`);

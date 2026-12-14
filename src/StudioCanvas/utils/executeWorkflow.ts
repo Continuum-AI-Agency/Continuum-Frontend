@@ -2016,7 +2016,7 @@ export async function executeWorkflow(
       try {
         URL.revokeObjectURL(existingVideo);
       } catch {
-        /* noop */
+        // Freeing the old preview is cleanup only: the new video replaces it either way.
       }
     }
     useStudioStore.getState().updateNodeData(nodeId, {
@@ -2759,7 +2759,10 @@ export async function executeWorkflow(
           resolvedOutputs,
           onJob: (jobId, inputHash) => {
             const store = useStudioStore.getState();
-            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined, lipSyncPendingInputHash: inputHash });
+            store.updateNodeData(nodeId, {
+              lipSyncPendingJobId: jobId ?? undefined,
+              lipSyncPendingInputHash: inputHash,
+            });
             store.triggerSave();
           },
           onProgress: (completed, total) =>

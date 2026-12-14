@@ -1,4 +1,7 @@
 {
+  "m_134a76bbb1": "Launch anyway",
+  "m_3669008365": "Launch without any integration accounts attached?",
+  "m_84a1a9968b": "You won't see paid-media or organic data on the dashboard until you connect at least one account in Settings.",
   "m_bb12e8aaae": "Threads",
   "m_74c0fda105": "Amazon",
   "m_0a44446762": "Save failed",
@@ -27,7 +30,6 @@
   "m_c1c74b0f83": "Onboarding incomplete",
   "m_152b98be3a": "Couldn't reset",
   "m_83a6fd7b78": "Please try again.",
-  "m_31182ebbf4": "Launch without any integration accounts attached?\n\nYou won't see paid-media or organic data on the dashboard until you connect at least one account in Settings.",
   "m_e6c7d3d651": "Couldn't continue",
   "m_e5fd9aa24c": "Unknown error",
   "m_b9b4bbde58": "Launch failed",

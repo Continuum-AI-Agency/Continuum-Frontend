@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cancelStream } from '@/lib/streaming/cancelStream';
 
 const querySchema = z.object({
   src: z.string().min(1).max(2048),
@@ -58,20 +59,12 @@ export async function GET(request: Request) {
   try {
     const firstRead = await reader.read();
     if (firstRead.done || !firstRead.value || firstRead.value.byteLength === 0) {
-      try {
-        await reader.cancel();
-      } catch {
-        // ignore
-      }
+      await cancelStream(reader);
       return Response.json({ error: 'Upstream returned empty image' }, { status: 502 });
     }
     firstChunk = firstRead.value;
   } catch {
-    try {
-      await reader.cancel();
-    } catch {
-      // ignore
-    }
+    await cancelStream(reader);
     return Response.json({ error: 'Avatar fetch failed' }, { status: 502 });
   }
 

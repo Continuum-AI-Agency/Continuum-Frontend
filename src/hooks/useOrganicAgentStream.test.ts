@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { isTerminalAgentRunStatus } from '@continuum/contracts';
 
 import { act, createElement } from 'react';
@@ -17,6 +17,11 @@ import {
   useOrganicAgentStream,
 } from '@/hooks/useOrganicAgentStream';
 import { isSessionStreaming, useAgentRunStore } from '@/lib/agents/runStore';
+
+// The hook talks to the Backend directly and refuses to send without a bearer token.
+mock.module('@/lib/auth/getBrowserAccessToken', () => ({
+  getBrowserAccessToken: async () => 'test-token',
+}));
 
 describe('normalizeToolCallEvent', () => {
   it('uses camelCase tool fields when present', () => {
@@ -626,10 +631,10 @@ describe('useOrganicAgentStream resume loop', () => {
     const resumeUrls: string[] = [];
     globalThis.fetch = (async (requested: RequestInfo | URL) => {
       const url = String(requested);
-      if (url === '/api/organic/agent/chat') {
+      if (url.endsWith('/api/organic/agent/chat')) {
         return okResponse(streamOf([chatStarted(), delta(1, 'Hel')], { failAfter: true }));
       }
-      if (url.startsWith('/api/organic/agent/runs/run_hook_1/events')) {
+      if (url.includes('/api/organic/agent/runs/run_hook_1/events')) {
         resumeUrls.push(url);
         return okResponse(streamOf([delta(2, 'lo'), done(3)]));
       }
@@ -644,7 +649,8 @@ describe('useOrganicAgentStream resume loop', () => {
     view.unmount();
 
     // after_seq is exclusive on the Backend (seq > after_seq), so it names the last seq folded.
-    expect(resumeUrls).toEqual(['/api/organic/agent/runs/run_hook_1/events?after_seq=1']);
+    expect(resumeUrls).toHaveLength(1);
+    expect(resumeUrls[0]).toEndWith('/api/organic/agent/runs/run_hook_1/events?after_seq=1');
     expect(actions.filter((a) => a.type === 'STREAM_ERROR')).toHaveLength(0);
     expect(actions.filter((a) => a.type === 'STREAM_COMPLETE').length).toBeGreaterThanOrEqual(1);
     expect(
@@ -658,10 +664,10 @@ describe('useOrganicAgentStream resume loop', () => {
     let resumeCallsWhenErrorDispatched = -1;
     globalThis.fetch = (async (requested: RequestInfo | URL) => {
       const url = String(requested);
-      if (url === '/api/organic/agent/chat') {
+      if (url.endsWith('/api/organic/agent/chat')) {
         return okResponse(streamOf([chatStarted()], { failAfter: true }));
       }
-      if (url.startsWith('/api/organic/agent/runs/run_hook_1/events')) {
+      if (url.includes('/api/organic/agent/runs/run_hook_1/events')) {
         resumeCalls += 1;
         return failedResponse(503);
       }
@@ -732,10 +738,10 @@ describe('useOrganicAgentStream resume loop', () => {
       const actions: PanelAction[] = [];
       globalThis.fetch = (async (requested: RequestInfo | URL) => {
         const url = String(requested);
-        if (url === '/api/organic/agent/chat') {
+        if (url.endsWith('/api/organic/agent/chat')) {
           return okResponse(neverEndingStream([chatStarted(), delta(1, 'thinking')]));
         }
-        if (url.startsWith('/api/organic/agent/runs/run_hook_1/events')) {
+        if (url.includes('/api/organic/agent/runs/run_hook_1/events')) {
           return okResponse(neverEndingStream([]));
         }
         throw new Error(`unexpected fetch: ${url}`);

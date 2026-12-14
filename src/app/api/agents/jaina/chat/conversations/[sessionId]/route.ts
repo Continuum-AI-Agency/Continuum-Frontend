@@ -1,11 +1,10 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import {
   updateAgentSessionTagsRequestSchema,
   updateAgentSessionTagsResponseSchema,
 } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
-
 import { getApiBaseUrl } from '@/lib/api/config';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type AuthResult = { ok: true; accessToken: string } | { ok: false; response: NextResponse };
@@ -48,7 +47,7 @@ async function readErrorMessage(response: Response, fallback: string) {
       }
     }
   } catch {
-    // plain text
+    // Not JSON: the plain-text detail is the message.
   }
   return detail;
 }
@@ -156,7 +155,6 @@ export async function DELETE(_: Request, context: DeleteRouteContext) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
-
 
 type PatchRouteContext = {
   params: Promise<{ sessionId: string }>;

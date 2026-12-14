@@ -300,12 +300,6 @@
     "reason": "Copyable protocol/schema/example literal: identifier, signing expression, wire field, query flag, JSON shape, or example machine ID must remain byte-compatible."
   },
   {
-    "file": "src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx",
-    "kind": "dynamic text",
-    "text": "DCO",
-    "reason": "Technical identifier or standardized abbreviation; preserve exact notation."
-  },
-  {
     "file": "src/components/paid-media/dashboard/PaidMediaDashboard.tsx",
     "kind": "text",
     "text": "OpenAI Ads",

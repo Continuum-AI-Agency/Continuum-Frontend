@@ -142,7 +142,9 @@ export function settingValue(value: string | null, uiTranslate?: ScaleCopy): str
                 )
                 .join(', ')
             : uiTranslate('settingEnumValue', { value: 'none' });
-      } catch {}
+      } catch {
+        // Bracketed free text, not a JSON list: printed as stored, below.
+      }
     }
     return accountValue(value) ?? value;
   }

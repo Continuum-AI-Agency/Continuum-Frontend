@@ -15,6 +15,7 @@ import {
   OnboardingProvider,
   useOnboarding,
 } from '@/components/onboarding/providers/OnboardingContext';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useBrandAssignedAccountIds } from '@/hooks/useBrandAssignedAccountIds';
@@ -189,20 +190,15 @@ function ExperienceInner({
     });
   };
 
-  const handleLaunch = () => {
+  const [confirmingLaunchWithoutAccounts, setConfirmingLaunchWithoutAccounts] = useState(false);
+  const handleLaunch = (launchWithoutAccounts = false) => {
     if (launchInFlightRef.current) return;
 
     const legacySelectedCount = countSelectedAccounts(state);
     const integrationCount = Math.max(assignedAccountIds.length, legacySelectedCount);
-    if (integrationCount === 0 && typeof window !== 'undefined') {
-      const confirmed = window.confirm(tUi('m_31182ebbf4'));
-      if (!confirmed) {
-        trackOnboardingEvent('onboarding_launch_clicked', {
-          integration_count: 0,
-          confirmed: false,
-        });
-        return;
-      }
+    if (integrationCount === 0 && !launchWithoutAccounts) {
+      setConfirmingLaunchWithoutAccounts(true);
+      return;
     }
     trackOnboardingEvent('onboarding_launch_clicked', {
       integration_count: integrationCount,
@@ -843,6 +839,21 @@ function ExperienceInner({
       startOverDisabled={resetting || launching}
       headerRight={<OnboardingBrandSwitcher currentBrandName={state.brand.name} />}
     >
+      <ConfirmDialog
+        open={confirmingLaunchWithoutAccounts}
+        onOpenChange={setConfirmingLaunchWithoutAccounts}
+        title={tUi('m_3669008365')}
+        description={tUi('m_84a1a9968b')}
+        cancelLabel={tUi('m_77dfd2135f')}
+        confirmLabel={tUi('m_134a76bbb1')}
+        onConfirm={() => handleLaunch(true)}
+        onCancel={() =>
+          trackOnboardingEvent('onboarding_launch_clicked', {
+            integration_count: 0,
+            confirmed: false,
+          })
+        }
+      />
       <AnimatePresence mode="wait" custom={directionRef.current}>
         <motion.div
           key={screen}

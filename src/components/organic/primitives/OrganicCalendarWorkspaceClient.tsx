@@ -18,6 +18,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -1413,34 +1414,25 @@ function OrganicCalendarWorkspaceInner({
       }));
   }, [drafts, selectedIds]);
 
-  const handleGenerateReels = React.useCallback(() => {
-    if (!brandProfileId || reelTargets.length === 0) return;
-    // Cap the batch client-side (the backend also enforces this) so the user
-    // gets clear feedback instead of an opaque 400.
-    const capped = reelTargets.slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX);
-    if (typeof window !== 'undefined') {
-      const approxClips = capped.length * 4;
-      const confirmed = window.confirm(
-        uiText('reelBatchConfirmation', {
-          count: capped.length,
-          clips: approxClips,
-          hasOverflow: reelTargets.length > capped.length ? 'yes' : 'no',
-          selected: reelTargets.length,
-          maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
-        }),
-      );
-      if (!confirmed) return;
-    }
+  // Cap the batch client-side (the backend also enforces this) so the user
+  // gets clear feedback instead of an opaque 400.
+  const cappedReelTargets = React.useMemo(
+    () => reelTargets.slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX),
+    [reelTargets],
+  );
+  const [confirmingReels, setConfirmingReels] = React.useState(false);
+  const generateReels = React.useCallback(() => {
+    if (!brandProfileId) return;
     void generateDraftMedia(
       brandProfileId,
-      capped.map((t) => ({
+      cappedReelTargets.map((t) => ({
         feId: t.id,
         backendDraftId: t.backendDraftId,
         format: 'reel',
         previewRevision: t.previewRevision,
       })),
     );
-  }, [brandProfileId, reelTargets, generateDraftMedia, uiText]);
+  }, [brandProfileId, cappedReelTargets, generateDraftMedia]);
 
   const mediaGenerationTargets = React.useMemo(() => {
     const selected = new Set(selectedIds);
@@ -1481,8 +1473,10 @@ function OrganicCalendarWorkspaceInner({
   // Selecting drafts is the intent behind bulk attach: warm the picker before the dialog opens.
   const hasAttachTargets = attachTargetDraftIds.length > 0;
   React.useEffect(() => {
-    // A failed chunk prefetch is harmless: the dynamic import runs again when the picker opens.
-    if (hasAttachTargets) void loadCreativesPicker().catch(() => {});
+    if (hasAttachTargets)
+      void loadCreativesPicker().catch(() => {
+        // A failed chunk prefetch is harmless: the dynamic import runs again when the picker opens.
+      });
   }, [hasAttachTargets]);
 
   const attachCreative = useAttachCreative();
@@ -1979,7 +1973,11 @@ function OrganicCalendarWorkspaceInner({
           onMove={handleBulkMove}
           onApprove={handleBulkApprove}
           reelCount={reelTargets.length}
-          onGenerateReels={brandProfileId ? handleGenerateReels : undefined}
+          onGenerateReels={
+            brandProfileId && cappedReelTargets.length > 0
+              ? () => setConfirmingReels(true)
+              : undefined
+          }
           isGeneratingReels={isGeneratingMedia}
           onAttachCreative={
             brandProfileId && attachTargetDraftIds.length > 0 ? handleBulkAttachCreative : undefined
@@ -1990,6 +1988,20 @@ function OrganicCalendarWorkspaceInner({
               : undefined
           }
           isGeneratingMedia={isGeneratingMedia}
+        />
+        <ConfirmDialog
+          open={confirmingReels}
+          onOpenChange={setConfirmingReels}
+          title={uiText('reelBatchConfirmation', {
+            count: cappedReelTargets.length,
+            clips: cappedReelTargets.length * 4,
+            hasOverflow: reelTargets.length > cappedReelTargets.length ? 'yes' : 'no',
+            selected: reelTargets.length,
+            maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
+          })}
+          cancelLabel={uiText('cancel_19766ed')}
+          confirmLabel={uiText('generate_49e49bb')}
+          onConfirm={generateReels}
         />
         {/* Bulk attach creative — one picker selection applied to all selected drafts. */}
         {brandProfileId && (

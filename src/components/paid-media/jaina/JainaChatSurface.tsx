@@ -640,7 +640,7 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
       return parsed.error;
     }
   } catch {
-    // plain text
+    // Not JSON: the plain-text detail is the message.
   }
   return detail;
 }
@@ -2140,8 +2140,9 @@ export function JainaChatSurface({
                 if (!history) return;
                 setConversationSessionsWithCache(sortConversationSessions(history.sessions));
               })
-              // Best effort: the sidebar list re-reads on the next turn.
-              .catch(() => {});
+              .catch(() => {
+                // Best effort: the sidebar list re-reads on the next turn.
+              });
             return;
           }
 
@@ -2273,8 +2274,9 @@ export function JainaChatSurface({
           // this property has been null on every Jaina message ever sent.
           posthog.capture('jaina_chat_message_sent', { session_id: activeSessionId });
         })
-        // Analytics must never block or fail a send.
-        .catch(() => {});
+        .catch(() => {
+          // Analytics must never block or fail a send.
+        });
 
       const turnAccounts = jainaTurnAccounts(accountScopeOptions, selectedAdAccountIds);
       void sendTurn({

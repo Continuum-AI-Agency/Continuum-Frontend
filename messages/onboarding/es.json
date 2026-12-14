@@ -1,4 +1,7 @@
 {
+  "m_134a76bbb1": "Iniciar de todos modos",
+  "m_3669008365": "¿Iniciar sin cuentas de integración vinculadas?",
+  "m_84a1a9968b": "No verás datos de medios pagados ni orgánicos en el panel hasta conectar al menos una cuenta en Configuración.",
   "m_bb12e8aaae": "Threads",
   "m_74c0fda105": "Amazon",
   "m_0a44446762": "No se pudo guardar",
@@ -27,7 +30,6 @@
   "m_c1c74b0f83": "Configuración inicial incompleta",
   "m_152b98be3a": "No se pudo restablecer",
   "m_83a6fd7b78": "Inténtalo de nuevo.",
-  "m_31182ebbf4": "¿Iniciar sin cuentas de integración vinculadas? No verás datos de medios pagados ni orgánicos en el panel hasta conectar al menos una cuenta en Configuración.",
   "m_e6c7d3d651": "No se pudo continuar",
   "m_e5fd9aa24c": "Error desconocido",
   "m_b9b4bbde58": "No se pudo iniciar",

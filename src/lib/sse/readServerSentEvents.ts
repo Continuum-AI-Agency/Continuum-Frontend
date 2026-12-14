@@ -1,3 +1,5 @@
+import { cancelStream } from '@/lib/streaming/cancelStream';
+
 export type ServerSentEventHandler = (eventName: string | null, data: string) => void;
 
 export async function readServerSentEvents({
@@ -27,11 +29,7 @@ export async function readServerSentEvents({
   try {
     while (true) {
       if (signal?.aborted) {
-        try {
-          await reader.cancel(signal.reason);
-        } catch {
-          // best-effort
-        }
+        await cancelStream(reader, signal.reason);
         flushPendingEvent();
         return;
       }
@@ -77,7 +75,7 @@ export async function readServerSentEvents({
     try {
       reader.releaseLock();
     } catch {
-      // best-effort
+      // Older engines throw while a read is pending; the stream is done or cancelled by now.
     }
   }
 }

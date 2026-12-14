@@ -68,7 +68,9 @@ export function DashboardWarmOnMount({ brandId, isCold }: { brandId: string; isC
       .then(async ({ error }) => {
         if (error) return;
         writeLease(brandId, WARM_LEASE_LONG_MS);
-        await revalidateBrandInsightsAction(brandId).catch(() => {});
+        await revalidateBrandInsightsAction(brandId).catch(() => {
+          // The warm landed; a page that is not revalidated shows the fresh rows on its next load.
+        });
         queryClientRef.current.invalidateQueries({
           predicate: (query) => queryKeyMentionsBrand(query.queryKey, brandId),
         });

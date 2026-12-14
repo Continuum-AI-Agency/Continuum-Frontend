@@ -157,19 +157,11 @@ export function ConnectProviderPopover({
 
         const abortCtrl = new AbortController();
         const timeoutId = window.setTimeout(() => {
-          try {
-            popup?.close();
-          } catch {
-            /* ignore */
-          }
+          popup?.close();
           abortCtrl.abort();
         }, 120000);
         cleanup = () => {
-          try {
-            abortCtrl.abort();
-          } catch {
-            /* ignore */
-          }
+          abortCtrl.abort();
           window.clearTimeout(timeoutId);
         };
 
@@ -207,11 +199,7 @@ export function ConnectProviderPopover({
           return;
         }
 
-        try {
-          popup.close();
-        } catch {
-          /* ignore */
-        }
+        popup.close();
         cleanup();
         router.refresh();
         if (result.warning === 'no_ads_accounts' || result.warning === 'ads_enrichment_failed') {
@@ -278,11 +266,7 @@ export function ConnectProviderPopover({
           variant: 'error',
         });
       } finally {
-        try {
-          cleanup?.();
-        } catch {
-          /* ignore */
-        }
+        cleanup?.();
       }
     });
   };

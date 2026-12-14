@@ -21,7 +21,13 @@ import {
   tailFadeFor,
 } from '../render/transitions';
 import { calibratedAacConfig, trimAacPadding } from './aacTiming';
-import { appendRange, appendStill, loadMediabunny, throwIfAborted } from './appendRange';
+import {
+  appendRange,
+  appendStill,
+  disposeInput,
+  loadMediabunny,
+  throwIfAborted,
+} from './appendRange';
 import { type AudioPlanItem, feedMixdown, mixdownTimelineAudio } from './audioMix';
 import { type CaptionCue, type CaptionWord, groupWordsIntoCues } from './captionCues';
 import { appendOverlapTransition, type CrossDissolveClip } from './crossDissolve';
@@ -248,14 +254,6 @@ type CompositeOverlays = (
   outputTimestampSec: number,
 ) => Promise<void>;
 
-function disposeInput(input: MbInput): void {
-  try {
-    (input as unknown as { dispose?: () => void }).dispose?.();
-  } catch {
-    // noop
-  }
-}
-
 // Open each overlay's source and expose a frame accessor keyed by source time,
 // so the compositor can draw the right overlay frame onto any base frame.
 async function prepareOverlays(
@@ -288,7 +286,7 @@ async function prepareOverlays(
           try {
             bitmap.close();
           } catch {
-            // noop
+            // A bitmap already closed or detached has nothing left to free.
           }
         },
       });
@@ -892,7 +890,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
         try {
           item.bitmap.close();
         } catch {
-          // noop
+          // A bitmap already closed or detached has nothing left to free.
         }
       }
     }

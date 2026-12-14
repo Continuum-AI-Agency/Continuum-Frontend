@@ -1,4 +1,4 @@
-import { loadMediabunny, throwIfAborted } from './appendRange';
+import { disposeInput, loadMediabunny, throwIfAborted } from './appendRange';
 
 // Long exposure: every sampled frame of a clip blended into ONE still.
 //
@@ -134,10 +134,6 @@ export async function renderLongExposure(
 
     return { canvas, width, height, frameCount };
   } finally {
-    try {
-      (input as unknown as { dispose?: () => void }).dispose?.();
-    } catch {
-      // noop
-    }
+    disposeInput(input);
   }
 }

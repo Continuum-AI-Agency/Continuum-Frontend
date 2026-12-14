@@ -17,7 +17,7 @@ import {
   stitchItems,
 } from '../actions/videoOps';
 import type { ClipEffectSpec } from '../render/effectSpec';
-import { loadMediabunny } from './appendRange';
+import { disposeInput, loadMediabunny } from './appendRange';
 import { type ComposeTimelineOptions, composeTimeline } from './composeTimeline';
 import { renderReverse } from './reverseRange';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
@@ -117,11 +117,7 @@ async function probeClip(blob: Blob): Promise<ClipFacts> {
     if (!(durationSec > 0)) throw new Error('The connected clip has no duration');
     return { width, height, durationSec };
   } finally {
-    try {
-      (input as unknown as { dispose?: () => void }).dispose?.();
-    } catch {
-      // noop
-    }
+    disposeInput(input);
   }
 }
 

@@ -10,11 +10,12 @@ const DELIBERATE_HOVER_MS = 50;
 const hoverTimers = new WeakMap<EventTarget, number>();
 
 export function intentProps(onIntent: () => unknown) {
-  // Warming is best effort: a failed warm-up must not surface as an error; the real open retries.
   const run = () =>
     void Promise.resolve()
       .then(onIntent)
-      .catch(() => {});
+      .catch(() => {
+        // Warming is best effort: a failed warm-up must not surface as an error; the real open retries.
+      });
   const now = (event: PointerEvent | FocusEvent) => {
     window.clearTimeout(hoverTimers.get(event.currentTarget));
     run();

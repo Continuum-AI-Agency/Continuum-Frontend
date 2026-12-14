@@ -107,8 +107,9 @@ export function ChatSurface({
   React.useEffect(() => {
     fetchBrandStyle(brandProfileId)
       .then(setBrandStyle)
-      // Brand colours and fonts only enrich the prompt; the chat works without them.
-      .catch(() => {});
+      .catch(() => {
+        // Brand colours and fonts only enrich the prompt; the chat works without them.
+      });
   }, [brandProfileId]);
 
   const handleEnrich = React.useCallback(

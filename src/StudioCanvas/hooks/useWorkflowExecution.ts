@@ -12,6 +12,7 @@ import {
   notifyStreamPaymentRequired,
 } from '@/lib/billing/paymentRequired';
 import { readServerSentEvents } from '@/lib/sse/readServerSentEvents';
+import { cancelStream } from '@/lib/streaming/cancelStream';
 import type {
   BackendChatImageRequestPayload,
   BackendExtendVideoRequestPayload,
@@ -76,7 +77,7 @@ export function useWorkflowExecution() {
       controller.abort();
     }
     for (const reader of activeReadersRef.current.values()) {
-      reader.cancel().catch(() => {});
+      void cancelStream(reader);
     }
     activeControllersRef.current.clear();
     activeReadersRef.current.clear();

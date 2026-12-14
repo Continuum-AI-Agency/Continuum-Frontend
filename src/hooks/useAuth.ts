@@ -41,13 +41,16 @@ export function useAuth(options?: UseAuthOptions) {
 
     // Clear brand-scoped and user-ephemeral client state first so a different
     // account logging in afterwards (same browser/tab) inherits nothing.
-    // Best-effort: storage teardown must never block the server sign-out.
     try {
       teardownAll();
-    } catch {}
+    } catch {
+      // Best effort: storage teardown must never block the server sign-out.
+    }
     try {
       purgeStorageForLogout();
-    } catch {}
+    } catch {
+      // Best effort, as above: blocked storage holds nothing a next account could inherit.
+    }
 
     return new Promise((resolve) => {
       startTransition(async () => {
@@ -168,7 +171,9 @@ export function useAuth(options?: UseAuthOptions) {
 
       try {
         popup.close();
-      } catch {}
+      } catch {
+        // The sign-in already landed; a popup the browser will not close is left for the person.
+      }
 
       router.refresh();
       const nextRedirect = redirectTo ?? '/dashboard';

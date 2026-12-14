@@ -36,10 +36,13 @@ const signedUrlFor = (assetId: string) => `https://storage/${assetId}.png`;
 
 const fetchMock = mock((_url: string, init?: { body?: string }) => {
   const { assetId } = JSON.parse(init?.body ?? '{}') as { assetId: string };
-  return Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({ signedUrl: signedUrlFor(assetId) }),
-  });
+  // The Backend's sign answer (librarySignResponseSchema), as a real Response for http.request.
+  return Promise.resolve(
+    new Response(JSON.stringify({ signedUrl: signedUrlFor(assetId), thumbnailUrl: null }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
 });
 
 const renderDetail = (
@@ -75,7 +78,6 @@ describe('ElementDetail', () => {
     fetchMock.mockClear();
     originalFetch = globalThis.fetch;
     globalThis.fetch = fetchMock as never;
-    window.confirm = mock(() => true);
   });
 
   afterEach(() => {
@@ -125,6 +127,8 @@ describe('ElementDetail', () => {
     );
 
     fireEvent.click(screen.getByLabelText('Review and approve reference 1'));
+    expect(props.onSetDefaultReference).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
 
     expect(props.onSetDefaultReference).toHaveBeenCalledWith('ref-1');
   });

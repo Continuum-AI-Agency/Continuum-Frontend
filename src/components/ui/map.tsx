@@ -1074,7 +1074,7 @@ function MapRoute({
         if (map.getLayer(layerId)) map.removeLayer(layerId);
         if (map.getSource(sourceId)) map.removeSource(sourceId);
       } catch {
-        // ignore
+        // The map was torn down first, and its layers and sources went with it.
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1261,7 +1261,7 @@ function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.GeoJsonPr
         if (map.getLayer(clusterLayerId)) map.removeLayer(clusterLayerId);
         if (map.getSource(sourceId)) map.removeSource(sourceId);
       } catch {
-        // ignore
+        // The map was torn down first, and its layers and sources went with it.
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

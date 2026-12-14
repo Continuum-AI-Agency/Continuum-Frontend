@@ -16,16 +16,7 @@ import { elementReferenceAspectRatio, isElementProductCategory } from '@continuu
 import { History, Loader2, Plus, RotateCw, Star, Upload, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import React from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -146,6 +137,7 @@ export function ElementDetail({
   const [guidelines, setGuidelines] = React.useState(element.guidelines ?? '');
   const [rightsNote, setRightsNote] = React.useState(element.rightsNote ?? '');
   const [confirmingRestore, setConfirmingRestore] = React.useState(false);
+  const [replacingReferenceId, setReplacingReferenceId] = React.useState<string | null>(null);
   const [factsText, setFactsText] = React.useState(
     (element.facts ?? []).map((fact) => `${fact.label}: ${fact.value}`).join('\n'),
   );
@@ -378,15 +370,7 @@ export function ElementDetail({
                   // The current default is not a target: pinning what is already pinned
                   // is a round trip that changes nothing.
                   disabled={isDefault || isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        'Replace the approved reference sheet for every placement of this Element?',
-                      )
-                    ) {
-                      onSetDefaultReference(assetId);
-                    }
-                  }}
+                  onClick={() => setReplacingReferenceId(assetId)}
                   aria-label={
                     isDefault
                       ? translateUi('reference_value0_current_default_3684040b', {
@@ -433,6 +417,18 @@ export function ElementDetail({
               {translateUi('could_not_change_the_default_611dc0a5')} {setDefaultError.message}
             </p>
           ) : null}
+          <ConfirmDialog
+            open={replacingReferenceId !== null}
+            onOpenChange={(open) => {
+              if (!open) setReplacingReferenceId(null);
+            }}
+            title={translateUi('replace_the_approved_reference_sheet_for_ever_86f57060')}
+            cancelLabel={translateUi('cancel_19766ed6')}
+            confirmLabel={translateUi('replace_95e15439')}
+            onConfirm={() => {
+              if (replacingReferenceId) onSetDefaultReference(replacingReferenceId);
+            }}
+          />
         </div>
       ) : null}
 
@@ -604,36 +600,23 @@ export function ElementDetail({
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        <AlertDialog open={confirmingRestore} onOpenChange={setConfirmingRestore}>
-          <AlertDialogTrigger
-            render={
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={!element.revisions?.length || isSaving}
-              >
-                <History className="mr-2 h-4 w-4" /> {translateUi('restore_previous_7ee9e26e')}
-              </Button>
-            }
-          />
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{translateUi('restore_the_previous_complete_element_version_46fd7149')}</AlertDialogTitle>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{translateUi('cancel_19766ed6')}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  setConfirmingRestore(false);
-                  onRestore((element.revisions?.length ?? 1) - 1);
-                }}
-              >
-                {translateUi('restore_previous_7ee9e26e')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={!element.revisions?.length || isSaving}
+          onClick={() => setConfirmingRestore(true)}
+        >
+          <History className="mr-2 h-4 w-4" /> {translateUi('restore_previous_7ee9e26e')}
+        </Button>
+        <ConfirmDialog
+          open={confirmingRestore}
+          onOpenChange={setConfirmingRestore}
+          title={translateUi('restore_the_previous_complete_element_version_46fd7149')}
+          cancelLabel={translateUi('cancel_19766ed6')}
+          confirmLabel={translateUi('restore_previous_7ee9e26e')}
+          onConfirm={() => onRestore((element.revisions?.length ?? 1) - 1)}
+        />
         <Button
           type="button"
           size="sm"

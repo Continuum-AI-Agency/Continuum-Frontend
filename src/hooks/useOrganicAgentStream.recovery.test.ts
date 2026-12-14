@@ -11,6 +11,10 @@ mock.module('@/lib/api/http', () => ({
   request: requestMock,
   http: { request: requestMock },
 }));
+// The hook talks to the Backend directly and refuses to send without a bearer token.
+mock.module('@/lib/auth/getBrowserAccessToken', () => ({
+  getBrowserAccessToken: async () => 'test-token',
+}));
 
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -81,7 +85,7 @@ const fakeBackend = (log: Frame[], opts: { liveUntil: number; quietPolls?: numbe
   };
   const fetchImpl = (async (requested: RequestInfo | URL, init?: RequestInit) => {
     const url = String(requested);
-    if (url === '/api/organic/agent/chat' && init?.method === 'POST') {
+    if (url.endsWith('/api/organic/agent/chat') && init?.method === 'POST') {
       return okResponse(
         streamOf(
           log.filter((f) => f.seq <= opts.liveUntil),
@@ -204,7 +208,7 @@ describe('a turn whose connection drops', () => {
   it('offers to re-attach to the run, never to re-send the question, when the replay is unreachable', async () => {
     globalThis.fetch = (async (requested: RequestInfo | URL) => {
       const url = String(requested);
-      if (url === '/api/organic/agent/chat') {
+      if (url.endsWith('/api/organic/agent/chat')) {
         return okResponse(streamOf([chatStarted(), delta(1, 'partial')], { failAfter: true }));
       }
       return failedResponse(503);
@@ -303,7 +307,7 @@ describe('the transcript after the panel remounts mid-turn', () => {
     // The user sent a turn, and the connection broke mid-answer.
     globalThis.fetch = (async (requested: RequestInfo | URL) => {
       const url = String(requested);
-      if (url === '/api/organic/agent/chat') {
+      if (url.endsWith('/api/organic/agent/chat')) {
         return okResponse(
           streamOf([chatStarted('3'), delta(1, 'Mon: reel.')], { failAfter: true }),
         );

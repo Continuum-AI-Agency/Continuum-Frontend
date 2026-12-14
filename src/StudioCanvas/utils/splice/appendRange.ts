@@ -36,6 +36,18 @@ const SILENCE_CHUNK_SECONDS = 0.5;
 
 export { loadMediabunny } from './webcodecsSupport';
 
+/**
+ * Releases a Mediabunny input's decoders and source reads. It runs in `finally` blocks after the
+ * work has already succeeded or failed, so a release that throws must not replace that outcome.
+ */
+export function disposeInput(input: object): void {
+  try {
+    (input as { dispose?: () => void }).dispose?.();
+  } catch {
+    // Release only: the caller's result, or its real error, is already decided.
+  }
+}
+
 export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new DOMException('Splice aborted', 'AbortError');
