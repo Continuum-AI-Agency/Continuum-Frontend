@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { formatFigureValue } from '../archetypes/format';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { usePortfolio } from './api';
 import { type AgencyCopy, useAgencyCopy, useAgencyLocale } from './copy';
 

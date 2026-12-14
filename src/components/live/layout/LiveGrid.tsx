@@ -39,13 +39,8 @@ import {
   useRef,
 } from 'react';
 import { cn } from '@/lib/utils';
-import {
-  LIVE_EASE,
-  LIVE_GLOW,
-  type LiveEntrance,
-  useCanvasMotion,
-  useCellEntrance,
-} from '../motion';
+import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
+import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
 import '../tokens.generated.css';
 import {
   isSeeded,

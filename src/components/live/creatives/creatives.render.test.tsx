@@ -19,6 +19,7 @@ import { LiveSelectionProvider } from '@/components/live/ask';
 import dashboardEn from '../../../../messages/dashboard/en.json';
 import dashboardEs from '../../../../messages/dashboard/es.json';
 import { LiveModuleBody } from '../now/LiveModuleBody';
+import { moduleBodyPartsToLoad } from '../now/moduleBodies';
 import {
   lifeOf,
   moduleFor,
@@ -355,6 +356,10 @@ describe('hasCreativesBody', () => {
 // The frame's body router (now/LiveModuleBody) is what LiveModuleFrame draws on /dashboard: these
 // prove the wall, the life bars and the upsell are reached through it, not only mounted directly.
 describe('LiveModuleBody mounts the creative canvas', () => {
+  // The creative body is a chunk of its own; the Now canvas loads it before its first draw.
+  beforeAll(() =>
+    Promise.all(moduleBodyPartsToLoad([moduleFor('creative-wall')]).map((part) => part.preload())),
+  );
   const NEEDS_PLAN = moduleFor('listening-feed', {
     envelope: {
       status: 'missing',

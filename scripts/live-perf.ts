@@ -19,15 +19,22 @@
  * given, and stopped on exit. The numbers are a development build: React's dev mode makes render
  * cost roughly 2-3x a production build, so a budget met here is met with room in production.
  *
+ * --prod measures what a person gets instead: a production build (`next build` into its own dist
+ * dir, then `next start`). The board is a dev-only page that a production build never discovers
+ * (next.config.ts pageExtensions), so for the build only a one-line route re-exporting it is
+ * written beside it (live-perf-prod/page.tsx) and removed as soon as the build ends; the lines
+ * `next build` appends to tsconfig.json for the new dist dir are taken out again too.
+ *
  *   bun run live:perf -- [--label before] [--out file.json] [--url http://localhost:3158] [--runs 3]
+ *                        [--prod]
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, type Page } from 'playwright';
 
-type Options = { label: string; out: string; url: string | null; runs: number };
+type Options = { label: string; out: string; url: string | null; runs: number; prod: boolean };
 
 function parseOptions(argv: readonly string[]): Options {
   const value = (name: string) => {
@@ -40,6 +47,7 @@ function parseOptions(argv: readonly string[]): Options {
     out: value('out') ?? join(tmpdir(), `live-perf-${label}.json`),
     url: value('url') ?? null,
     runs: Number(value('runs') ?? 3),
+    prod: argv.includes('--prod'),
   };
 }
 
@@ -55,6 +63,8 @@ const BUDGETS = {
   htmlMs: { max: null, label: 'reported (dev server response)' },
   firstCellMs: { max: null, label: 'reported' },
   firstFullPaintMs: { max: 1000, label: '< 1 s (owner: under 1 s)' },
+  bootScripts: { max: null, label: 'reported (script files fetched before the full paint)' },
+  bootScriptKb: { max: null, label: 'reported (their decoded size, KB)' },
   entrySettledMs: { max: null, label: 'reported (full paint + the 1.7 s entry window)' },
   loadLongTasks: { max: null, label: 'reported' },
   loadLongestTaskMs: { max: null, label: 'reported' },
@@ -145,7 +155,7 @@ function tasksIn(tasks: ReadonlyArray<[number, number]>, from: number, to: numbe
   return { count: inside.length, longest: Math.max(0, ...inside.map(([, duration]) => duration)) };
 }
 
-async function measureOnce(baseUrl: string): Promise<RunResult> {
+async function measureOnce(boardUrl: string): Promise<RunResult> {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const context = await browser.newContext({
@@ -173,7 +183,7 @@ async function measureOnce(baseUrl: string): Promise<RunResult> {
       if (message.type() === 'error') console.warn('[console error]', message.text().slice(0, 300));
     });
     const cdp = await context.newCDPSession(page);
-    await page.goto(`${baseUrl}/en/live-perf`, { waitUntil: 'domcontentloaded' });
+    await page.goto(boardUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => (window as unknown as { __perf: PagePerf }).__perf.firstFullPaint !== null,
       undefined,
@@ -188,6 +198,15 @@ async function measureOnce(baseUrl: string): Promise<RunResult> {
     // The entry starts with the first module on screen; frames before it are the page booting.
     const firstCell = entry.firstCell ?? firstFullPaint;
     const entryDropped = droppedFrames(entry.frames, firstCell, entryEnd);
+    const boot = await page.evaluate((paintedAt) => {
+      const scripts = (
+        performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+      ).filter((entry) => /\.js(\?|$)/.test(entry.name) && entry.startTime <= paintedAt);
+      return {
+        count: scripts.length,
+        kb: Math.round(scripts.reduce((sum, entry) => sum + entry.decodedBodySize, 0) / 1024),
+      };
+    }, firstFullPaint);
     const htmlMs = await page.evaluate(
       () =>
         (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).responseEnd,
@@ -263,6 +282,8 @@ async function measureOnce(baseUrl: string): Promise<RunResult> {
       htmlMs: Math.round(htmlMs),
       firstCellMs: Math.round(firstCell),
       firstFullPaintMs: Math.round(firstFullPaint),
+      bootScripts: boot.count,
+      bootScriptKb: boot.kb,
       entrySettledMs: Math.round(entryEnd),
       loadLongTasks: load.count,
       loadLongestTaskMs: Math.round(load.longest),
@@ -295,13 +316,77 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
     }
     await new Promise((done) => setTimeout(done, 1000));
   }
-  throw new Error(`the dev server did not answer ${url} in ${timeoutMs / 1000} s`);
+  throw new Error(`the server did not answer ${url} in ${timeoutMs / 1000} s`);
+}
+
+const FRONTEND = resolve(import.meta.dir, '..');
+const PROD_DIST = '.next/live-perf-prod';
+const PROD_ROUTE_DIR = join(FRONTEND, 'src/app/[locale]/(dev)/live-perf-prod');
+
+/** Runs a command in the Frontend dir, its output inherited; rejects on a non-zero exit. */
+function runToEnd(command: string[], env: Record<string, string>): Promise<void> {
+  return new Promise((done, fail) => {
+    const child = spawn(command[0] ?? '', command.slice(1), {
+      cwd: FRONTEND,
+      env: { ...process.env, ...env },
+      stdio: 'inherit',
+    });
+    child.on('close', (code) =>
+      code === 0 ? done() : fail(new Error(`${command.join(' ')} exited ${code}`)),
+    );
+    child.on('error', fail);
+  });
+}
+
+/** A production build with the dev-only board routed for the build's duration only. */
+async function buildProd(): Promise<void> {
+  const tsconfig = join(FRONTEND, 'tsconfig.json');
+  const heldBefore = readFileSync(tsconfig, 'utf8').includes(PROD_DIST);
+  mkdirSync(PROD_ROUTE_DIR, { recursive: true });
+  writeFileSync(
+    join(PROD_ROUTE_DIR, 'page.tsx'),
+    "export { default } from '../live-perf/page.dev';\n",
+  );
+  try {
+    await runToEnd(
+      [
+        'node',
+        join(FRONTEND, '../scripts/factory/slots.mjs'),
+        'heavy',
+        '--',
+        'bunx',
+        'next',
+        'build',
+      ],
+      { NEXT_DIST_DIR: PROD_DIST, NODE_ENV: 'production' },
+    );
+  } finally {
+    rmSync(PROD_ROUTE_DIR, { recursive: true, force: true });
+    // Only the include lines this build added; anything else in the file is left as it is.
+    const after = readFileSync(tsconfig, 'utf8');
+    if (!heldBefore && after.includes(PROD_DIST)) {
+      const kept = after
+        .split('\n')
+        .filter((line) => !line.includes(PROD_DIST))
+        .join('\n')
+        .replace(/,(\n\s*\])/, '$1');
+      writeFileSync(tsconfig, kept);
+    }
+  }
+}
+
+function startProdServer(port: number): ChildProcess {
+  return spawn('bun', ['run', '--bun', 'next', 'start', '-p', String(port)], {
+    cwd: FRONTEND,
+    env: { ...process.env, NEXT_DIST_DIR: PROD_DIST, NODE_ENV: 'production' },
+    stdio: 'ignore',
+    detached: true,
+  });
 }
 
 function startDevServer(port: number): ChildProcess {
-  const root = resolve(import.meta.dir, '..');
   return spawn('bun', ['run', '--bun', 'next', 'dev', '--turbopack', '-p', String(port)], {
-    cwd: root,
+    cwd: FRONTEND,
     env: { ...process.env, NEXT_DIST_DIR: '.next/live-perf', NODE_ENV: 'development' },
     stdio: 'ignore',
     detached: true,
@@ -319,20 +404,23 @@ function stop(server: ChildProcess | null): void {
 
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
-  const port = 3158;
-  const server = options.url ? null : startDevServer(port);
+  const port = options.prod ? 3159 : 3158;
+  if (options.prod && !options.url) await buildProd();
+  const server = options.url ? null : options.prod ? startProdServer(port) : startDevServer(port);
   const baseUrl = options.url ?? `http://localhost:${port}`;
+  // English is the default locale: production answers /en/… with a redirect to the bare path.
+  const boardUrl = options.prod ? `${baseUrl}/live-perf-prod` : `${baseUrl}/en/live-perf`;
   const cleanup = () => stop(server);
   process.on('SIGINT', () => {
     cleanup();
     process.exit(130);
   });
   try {
-    await waitForServer(`${baseUrl}/en/live-perf`, 300_000);
-    await measureOnce(baseUrl); // warm-up: compiles every chunk the board loads
+    await waitForServer(boardUrl, 300_000);
+    await measureOnce(boardUrl); // warm-up: compiles every chunk the board loads
     const runs: RunResult[] = [];
     for (let i = 0; i < options.runs; i += 1) {
-      runs.push(await measureOnce(baseUrl));
+      runs.push(await measureOnce(boardUrl));
       console.info(`run ${i + 1}/${options.runs}`, JSON.stringify(runs.at(-1)));
     }
     const metrics = Object.keys(BUDGETS) as Metric[];

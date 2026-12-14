@@ -12,8 +12,8 @@
 
 import type { LiveSuggestOpen } from '@continuum/contracts';
 import { useMemo } from 'react';
-import type { ArchetypeRenderer, ArchetypeRendererProps } from '../archetypes';
 import { useArchetypeAction } from '../archetypes/actions';
+import type { ArchetypeRenderer, ArchetypeRendererProps } from '../archetypes/types';
 import { type LiveContextValue, useOptionalLiveContext } from '../shell/LiveContext';
 import {
   type BriefPromptHandlers,

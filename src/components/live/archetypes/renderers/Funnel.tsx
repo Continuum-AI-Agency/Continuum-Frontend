@@ -5,7 +5,8 @@
 // volume is lost (the read's `leakKey`) is named in words and marked.
 
 import { TrendingDown } from 'lucide-react';
-import { funnelStageElement, SelectableRow } from '@/components/live/ask';
+import { funnelStageElement } from '@/components/live/ask/elements';
+import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { barPercent, maxMeasured } from '../format';

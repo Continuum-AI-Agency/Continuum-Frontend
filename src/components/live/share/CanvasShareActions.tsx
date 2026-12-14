@@ -1,8 +1,8 @@
 'use client';
 
 // The canvas-level controls of lane S, in one toolbar: present (F39), share a read-only link
-// (F39) and turn a fixed canvas into the email report (F39). And the module-level one: compare
-// (F10). One way of writing for everyone (owner decision): no expert / client level, no client
+// (F39) and turn a fixed canvas into the email report (F39). The module-level one, compare (F10),
+// is ModuleShareControls. One way of writing for everyone (owner decision): no expert / client level, no client
 // view and no per-module or per-canvas visibility.
 //
 // Stage 7: "Compartir con cliente" (ClientLinksDialog: an expiring, revocable read-only link that
@@ -19,7 +19,6 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ClientsDialog } from '../clients/ClientsDialog';
 import { ClientLinksDialog } from './ClientLinksDialog';
-import { CompareMenu } from './Compare';
 import { useShareCopy } from './copy';
 import { livePrintHref } from './LivePrintCanvas';
 import { PresentationMode } from './PresentationMode';
@@ -154,25 +153,6 @@ export function CanvasShareActions({
           onOpenChange={setPulsing}
         />
       ) : null}
-    </div>
-  );
-}
-
-export function ModuleShareControls({
-  brandId,
-  module,
-  className,
-}: {
-  brandId: string;
-  module: LiveModule;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
-      data-testid="live-module-share-controls"
-    >
-      <CompareMenu brandId={brandId} module={module} className="ml-auto" />
     </div>
   );
 }

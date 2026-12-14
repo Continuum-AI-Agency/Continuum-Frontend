@@ -38,21 +38,13 @@ import { useTranslations } from 'next-intl';
 import {
   createContext,
   type ReactNode,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import { AgencyToolsButton } from '@/components/live/agency';
-import { ContextMeterButton } from '@/components/live/context';
-import { BrandDatesButton } from '@/components/live/events';
-import { InboxCounter } from '@/components/live/inbox';
-import { ListeningButton } from '@/components/live/listening';
-import { CanvasShareActions } from '@/components/live/share';
-import { ConnectionLights } from '@/components/live/suggest';
-import { TrendsButton } from '@/components/live/trends';
-import { WatchmanButton } from '@/components/live/watchman';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { useLiveCanvas } from '@/lib/live/api';
@@ -60,11 +52,34 @@ import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveBackdropPicker } from '../backdrop/LiveBackdropPicker';
 import { BoardPrivacyHeaderControl } from '../canvases/BoardPrivacy';
-import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
+import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { COARSE_TAP } from '../now/touchTarget';
 import { useLiveContext } from '../shell/LiveContext';
-import { CompetitionBadge } from './CompetitionBadge';
 import { LiveLanguageToggle } from './LiveLanguageToggle';
+
+// Nothing the header draws after the canvas is in its first-load JS: the meter and the bell (drawn
+// once idle), the menu's tools (drawn once reached), its share tools and the save dialog are chunks
+// of their own, loaded when idle or on a reach for the menu. The share tools and the dialog are
+// drawn only once reached or opened, so a first paint never waits on them.
+const ContextMeterPart = lazyPart('ContextMeterButton', () =>
+  import('@/components/live/context/ContextMeterButton').then(
+    (loaded) => loaded.ContextMeterButton,
+  ),
+);
+const InboxCounterPart = lazyPart('InboxCounter', () =>
+  import('@/components/live/inbox/InboxCounter').then((loaded) => loaded.InboxCounter),
+);
+const HeaderToolsPart = lazyPart('HeaderTools', () =>
+  import('./HeaderTools').then((loaded) => loaded.HeaderTools),
+);
+const CanvasSharePart = lazyPart('CanvasShareActions', () =>
+  import('@/components/live/share/CanvasShareActions').then((loaded) => loaded.CanvasShareActions),
+);
+const SaveCanvasDialogPart = lazyPart('SaveCanvasDialog', () =>
+  import('../canvases/CanvasNameDialog').then((loaded) => loaded.SaveCanvasDialog),
+);
+const MENU_PARTS = [HeaderToolsPart, CanvasSharePart, SaveCanvasDialogPart];
+preloadWhenIdle([ContextMeterPart, InboxCounterPart, ...MENU_PARTS]);
 
 export type LiveTab = 'now' | 'sessions';
 
@@ -96,6 +111,28 @@ type LiveHeaderProps = {
 };
 
 const CloseMenu = createContext<() => void>(() => undefined);
+
+/** The meter's place while it waits for idle and its chunk: the same size, so nothing shifts. */
+function ContextMeterPlaceholder() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-7 w-[6.75rem] shrink-0 rounded-md border border-border/70 bg-muted/40"
+      data-testid="context-meter-placeholder"
+    />
+  );
+}
+
+/** The bell's place while it waits for idle and its chunk. */
+function InboxCounterPlaceholder() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-7 shrink-0 rounded-md border border-border/70 bg-muted/40"
+      data-testid="inbox-counter-placeholder"
+    />
+  );
+}
 
 /**
  * A disclosure, not a menu primitive: its panel stays mounted while closed so the tools inside
@@ -277,7 +314,10 @@ export function LiveHeader({
   const [saving, setSaving] = useState(false);
   const idle = useAfterIdle();
   const [toolsReached, setToolsReached] = useState(false);
-  const reachTools = useCallback(() => setToolsReached(true), []);
+  const reachTools = useCallback(() => {
+    for (const part of MENU_PARTS) part.preload().catch(() => undefined);
+    setToolsReached(true);
+  }, []);
   const inSessions = tab === 'sessions';
   const places = onOpenCanvas || onShowSessions;
 
@@ -333,13 +373,11 @@ export function LiveHeader({
         data-testid="live-header-tools"
       >
         {idle ? (
-          <ContextMeterButton brandId={brandId} />
+          <Suspense fallback={<ContextMeterPlaceholder />}>
+            <ContextMeterPart.Component brandId={brandId} />
+          </Suspense>
         ) : (
-          <span
-            aria-hidden="true"
-            className="inline-flex h-7 w-[6.75rem] shrink-0 rounded-md border border-border/70 bg-muted/40"
-            data-testid="context-meter-placeholder"
-          />
+          <ContextMeterPlaceholder />
         )}
         {onChatOpenChange ? (
           <Button
@@ -355,19 +393,17 @@ export function LiveHeader({
           </Button>
         ) : null}
         {idle || inboxOpen ? (
-          <InboxCounter
-            brandId={brandId}
-            {...(userId ? { currentUserId: userId } : {})}
-            {...(onOpenSession ? { onOpenSession } : {})}
-            {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-            {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-          />
+          <Suspense fallback={<InboxCounterPlaceholder />}>
+            <InboxCounterPart.Component
+              brandId={brandId}
+              {...(userId ? { currentUserId: userId } : {})}
+              {...(onOpenSession ? { onOpenSession } : {})}
+              {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
+              {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
+            />
+          </Suspense>
         ) : (
-          <span
-            aria-hidden="true"
-            className="inline-flex size-7 shrink-0 rounded-md border border-border/70 bg-muted/40"
-            data-testid="inbox-counter-placeholder"
-          />
+          <InboxCounterPlaceholder />
         )}
         <LiveLanguageToggle />
         <HeaderMenu label={t('live_header_menu')} onReach={reachTools}>
@@ -399,33 +435,26 @@ export function LiveHeader({
           ) : null}
           <MenuSection title={t('live_header_menu_tools')}>
             {toolsReached ? (
-              <>
-                <ConnectionLights brandId={brandId} />
-                <WatchmanButton brandId={brandId} />
-              </>
-            ) : null}
-            {toolsReached ? <CompetitionBadge brandId={brandId} /> : null}
-            {toolsReached ? (
-              <>
-                <TrendsButton brandId={brandId} />
-                <ListeningButton brandId={brandId} />
-                <BrandDatesButton brandId={brandId} />
-                {onOpenCanvas ? (
-                  <AgencyToolsButton brandId={brandId} onOpenCanvas={onOpenCanvas} />
-                ) : null}
-              </>
+              <Suspense fallback={null}>
+                <HeaderToolsPart.Component
+                  brandId={brandId}
+                  {...(onOpenCanvas ? { onOpenCanvas } : {})}
+                />
+              </Suspense>
             ) : null}
           </MenuSection>
           {canvas || onRemake ? (
             <MenuSection title={t('live_header_menu_canvas')}>
-              {canvas ? (
-                <CanvasShareActions
-                  brandId={brandId}
-                  userId={userId ?? null}
-                  canvas={canvas}
-                  modules={modules}
-                  className="w-full"
-                />
+              {canvas && (toolsReached || CanvasSharePart.loaded()) ? (
+                <Suspense fallback={null}>
+                  <CanvasSharePart.Component
+                    brandId={brandId}
+                    userId={userId ?? null}
+                    canvas={canvas}
+                    modules={modules}
+                    className="w-full"
+                  />
+                </Suspense>
               ) : null}
               {onRemake ? (
                 <Button
@@ -446,13 +475,16 @@ export function LiveHeader({
           </MenuSection>
         </HeaderMenu>
       </div>
-      {onOpenCanvas ? (
-        <SaveCanvasDialog
-          brandId={brandId}
-          open={saving}
-          onOpenChange={setSaving}
-          onSaved={onOpenCanvas}
-        />
+      {/* Drawn from the first time it opens (it stays mounted to animate its close). */}
+      {onOpenCanvas && (saving || SaveCanvasDialogPart.loaded()) ? (
+        <Suspense fallback={null}>
+          <SaveCanvasDialogPart.Component
+            brandId={brandId}
+            open={saving}
+            onOpenChange={setSaving}
+            onSaved={onOpenCanvas}
+          />
+        </Suspense>
       ) : null}
     </header>
   );

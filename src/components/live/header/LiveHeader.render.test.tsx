@@ -12,7 +12,7 @@ import {
   liveHttpPath,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { BRAND_ID } from '../shell/__fixtures__/canvas';
 
@@ -95,7 +95,10 @@ describe('LiveHeader — what it reads, and when', () => {
     expect(sent).not.toContain(COMPETITION);
     expect(sent).not.toContain(LISTENING);
 
-    fireEvent.pointerEnter(screen.getByTestId('live-header-menu'));
+    // The tools are a chunk of their own, loaded on that reach: the act waits for it to land.
+    await act(async () => {
+      fireEvent.pointerEnter(screen.getByTestId('live-header-menu'));
+    });
     await screen.findByTestId('competition-button');
     await waitFor(() => expect(sent).toContain(COMPETITION));
     expect(sent).toContain(LISTENING);

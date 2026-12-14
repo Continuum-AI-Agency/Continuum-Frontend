@@ -20,9 +20,10 @@ import {
 } from '@continuum/contracts';
 import { ChevronDown, ChevronUp, Columns2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ArchetypeBody, formatFigureValue } from '@/components/live/archetypes';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
+import { formatFigureValue } from '@/components/live/archetypes/format';
 import { seriesColor } from '@/components/live/archetypes/primitives';
-import { useRecipe } from '@/components/live/recipe';
+import { useRecipe } from '@/components/live/recipe/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

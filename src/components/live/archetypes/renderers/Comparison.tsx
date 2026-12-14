@@ -7,11 +7,8 @@
 // to, marks every cell past it (with words, not colour alone), and lists the window's events.
 
 import { Trophy } from 'lucide-react';
-import {
-  comparisonFigureElement,
-  comparisonSubjectElement,
-  SelectableMark,
-} from '@/components/live/ask';
+import { comparisonFigureElement, comparisonSubjectElement } from '@/components/live/ask/elements';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy } from '../copy';
 import {

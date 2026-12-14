@@ -15,17 +15,33 @@
 import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useMemo } from 'react';
-import { ComparePair, useComparePairing } from '@/components/live/share';
+import { type ReactNode, Suspense, useMemo } from 'react';
+import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
-import { LiveEmpty } from '../states';
+import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
+import { lazyPart, type Preloadable, preloadWhenIdle } from './lazyPart';
+import { moduleBodyPartsToLoad } from './moduleBodies';
+
+// A compared pair (F10) is drawn only once someone compares: Compare is a chunk of its own.
+const ComparePairPart = lazyPart('ComparePair', () =>
+  import('@/components/live/share/Compare').then((loaded) => loaded.ComparePair),
+);
+preloadWhenIdle([ComparePairPart]);
+
+/** The chunks these modules draw with that have not loaded yet: lane bodies and a compared pair. */
+export function canvasPartsToLoad(modules: readonly LiveModule[]): Preloadable[] {
+  const parts = moduleBodyPartsToLoad(modules);
+  const paired = comparePairing(modules).modules.length < modules.length;
+  if (paired && !ComparePairPart.loaded()) parts.push(ComparePairPart);
+  return parts;
+}
 
 type LiveCanvasViewProps = {
   modules: readonly LiveModule[];
@@ -175,7 +191,19 @@ function CanvasLayer({
           return pair ? (
             // A cell has a fixed height: the pair scrolls inside it, as a module body does.
             <div className="h-full min-h-0 overflow-y-auto">
-              <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+              <Suspense
+                fallback={
+                  <div aria-hidden="true" data-testid="live-archetype-loading">
+                    <LiveShimmer className="h-full min-h-36 w-full" />
+                  </div>
+                }
+              >
+                <ComparePairPart.Component
+                  original={pair.original}
+                  copy={pair.copy}
+                  link={pair.link}
+                />
+              </Suspense>
             </div>
           ) : (
             <LiveModuleFrame

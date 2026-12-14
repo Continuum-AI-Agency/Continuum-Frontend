@@ -14,11 +14,11 @@ import { ListFilter } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { memo, useId, useState } from 'react';
-import { LiveFilterBar } from '@/components/live/filters';
-import { SuggestionsStrip } from '@/components/live/suggestions';
+import { LiveFilterBar } from '@/components/live/filters/LiveFilterBar';
+import { SuggestionsStrip } from '@/components/live/suggestions/SuggestionsStrip';
 import { useHeldLiveFilter } from '@/lib/live/filters';
 import { cn } from '@/lib/utils';
-import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion';
+import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion/tokens';
 import { useLiveContext } from '../shell/LiveContext';
 
 export const CanvasLede = memo(function CanvasLede() {

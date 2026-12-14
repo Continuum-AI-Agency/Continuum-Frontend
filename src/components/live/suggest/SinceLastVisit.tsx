@@ -22,7 +22,7 @@ import {
 import type { ComponentType } from 'react';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSinceLastVisit, useVisitStamp } from './api';
 import { useSuggestCopy, useSuggestLocale } from './copy';
 

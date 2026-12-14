@@ -68,25 +68,22 @@ import {
   memo,
   type ReactNode,
   type RefObject,
+  Suspense,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import { readContextOf } from '@/components/live/archetypes';
+import { readContextOf } from '@/components/live/archetypes/readContext';
 import { askAboutModule } from '@/components/live/ask/selection';
-import { FilterSkipMarker } from '@/components/live/filters';
-import { FunnelSalesOffer } from '@/components/live/funnel';
-import { useKnowledgeHighlight } from '@/components/live/knowledge';
-import {
-  LIVE_RECIPE_CHAT_EVENT,
-  type RecipeChatNote,
-  RecipeHighlight,
-  useRecipe,
-  useRecipeQuestion,
-} from '@/components/live/recipe';
-import { ModuleShareControls } from '@/components/live/share';
-import { ModuleConnectionNotice, ModuleSuggestion } from '@/components/live/suggest';
-import { ModuleSuggestionMarker } from '@/components/live/suggestions';
+import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
+import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
+import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
+import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
+import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '@/components/live/recipe/chatNote';
+import { RecipeHighlight } from '@/components/live/recipe/RecipeHighlight';
+import { ModuleConnectionNotice } from '@/components/live/suggest/ModuleConnectionNotice';
+import { ModuleSuggestion } from '@/components/live/suggest/ModuleSuggestion';
+import { ModuleSuggestionMarker } from '@/components/live/suggestions/SuggestionsStrip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -98,6 +95,7 @@ import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
 import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
+import { lazyPart, preloadWhenIdle } from './lazyPart';
 import { AddedByAgent, ModuleHistory } from './ModuleHistory';
 import { COARSE_TAP } from './touchTarget';
 import { switchesWindow, WindowChips } from './WindowChips';
@@ -292,6 +290,15 @@ const MENU_ITEM =
  * The module's "…" menu, shown on hover or focus: pin, lock, refresh, size,
  * remove, and (V3.1, moved from the always-visible footer) compare and the time the read is from.
  */
+// Compare (F10) is drawn only in the open menu: its chunk loads on a reach for the menu, or idle.
+const ShareControlsPart = lazyPart('ModuleShareControls', () =>
+  import('@/components/live/share/ModuleShareControls').then(
+    (loaded) => loaded.ModuleShareControls,
+  ),
+);
+preloadWhenIdle([ShareControlsPart]);
+const reachForMenu = () => void ShareControlsPart.preload().catch(() => undefined);
+
 function ModuleMenu({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
   const locale = useLocale();
@@ -321,6 +328,8 @@ function ModuleMenu({ module }: { module: LiveModule }) {
             )}
             aria-label={t('live_module_menu')}
             data-testid="live-module-menu"
+            onPointerEnter={reachForMenu}
+            onFocus={reachForMenu}
           />
         }
       >
@@ -404,7 +413,9 @@ function ModuleMenu({ module }: { module: LiveModule }) {
         </button>
         <ModuleHistory module={module} />
         <div className="mt-1 flex flex-col gap-2 border-t border-border/70 px-2 pt-2 pb-1">
-          <ModuleShareControls brandId={brandId} module={module} />
+          <Suspense fallback={null}>
+            <ShareControlsPart.Component brandId={brandId} module={module} />
+          </Suspense>
           {asOf ? (
             <span className="text-[11px] text-muted-foreground tabular-nums">
               {t('live_module_as_of', { time: asOf })}

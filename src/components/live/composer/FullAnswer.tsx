@@ -6,7 +6,7 @@
 // modules the answer placed, each one a click away on the canvas.
 
 import type { LiveModule } from '@continuum/contracts';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useChatCopy } from './copy';
 

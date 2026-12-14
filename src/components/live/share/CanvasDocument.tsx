@@ -14,7 +14,7 @@ import type { LiveModule, NarrativeData } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { ArchetypeBody } from '../archetypes';
+import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { platformLabel } from '../archetypes/primitives';
 import { FormsProvider } from '../forms/FormsProvider';
 import { LIVE_TYPE } from '../layout/typeScale';

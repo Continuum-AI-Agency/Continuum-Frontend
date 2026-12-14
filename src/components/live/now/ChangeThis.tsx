@@ -8,15 +8,22 @@
 import type { LiveModule } from '@continuum/contracts';
 import { PencilLine, Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, Suspense, useState } from 'react';
 import { askAboutModule } from '@/components/live/ask/selection';
-import { RecipeBar } from '@/components/live/recipe';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
+import { lazyPart, preloadWhenIdle } from './lazyPart';
 import { COARSE_TAP } from './touchTarget';
+
+// The Recipe's bar is drawn only in the open popover: it loads on a reach for the pencil, or idle.
+const RecipeBarPart = lazyPart('RecipeBar', () =>
+  import('@/components/live/recipe/RecipeBar').then((loaded) => loaded.RecipeBar),
+);
+preloadWhenIdle([RecipeBarPart]);
+const reachForRecipe = () => void RecipeBarPart.preload().catch(() => undefined);
 
 export function ChangeThis({
   module,
@@ -64,6 +71,8 @@ export function ChangeThis({
             aria-label={t('live_module_change')}
             title={t('live_module_change')}
             data-testid="live-module-change"
+            onPointerEnter={reachForRecipe}
+            onFocus={reachForRecipe}
           />
         }
       >
@@ -76,7 +85,13 @@ export function ChangeThis({
       >
         <p className="font-medium text-foreground text-sm">{t('live_module_change')}</p>
         {recipe !== 'none' ? (
-          <RecipeBar module={module} locked={closed} chipsLabel={t('live_module_adjust')} />
+          <Suspense fallback={null}>
+            <RecipeBarPart.Component
+              module={module}
+              locked={closed}
+              chipsLabel={t('live_module_adjust')}
+            />
+          </Suspense>
         ) : (
           <form className="flex items-center gap-1.5" onSubmit={send}>
             <Input

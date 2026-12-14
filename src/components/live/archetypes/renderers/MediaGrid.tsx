@@ -7,9 +7,10 @@
 import type { LiveMediaItem } from '@continuum/contracts';
 import { ImageOff, Images, Play } from 'lucide-react';
 import { useState } from 'react';
-import { mediaItemElement, SelectableRow } from '@/components/live/ask';
+import { mediaItemElement } from '@/components/live/ask/elements';
+import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
-import { LiveEmpty } from '../../states';
+import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import {
   ActionButton,

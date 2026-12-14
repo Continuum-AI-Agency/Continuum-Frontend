@@ -5,13 +5,13 @@
       "name": "Live (/dashboard)",
       "route": "/dashboard",
       "source": "routeFirstLoad",
-      "baselineBytes": 6061541
+      "baselineBytes": 3873826
     },
     {
       "name": "Live share (/live-share/[token])",
       "route": "/live-share/[token]",
       "source": "routeFirstLoad",
-      "baselineBytes": 2220751
+      "baselineBytes": 2169722
     }
   ]
 }

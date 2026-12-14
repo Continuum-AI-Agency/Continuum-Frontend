@@ -11,7 +11,7 @@
 import { type LiveModule, livePresentationSlides } from '@continuum/contracts';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ArchetypeBody } from '@/components/live/archetypes';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatWhen, useShareCopy, useShareLocale } from './copy';

@@ -11,8 +11,8 @@
 
 import { type LiveLocalized, type LiveSelection, liveSelectionSchema } from '@continuum/contracts';
 import { useEffect, useRef } from 'react';
-import { LIVE_ASK_EVENT } from '@/components/live/ask';
-import { LIVE_RECIPE_CHAT_EVENT } from '@/components/live/recipe';
+import { LIVE_ASK_EVENT } from '@/components/live/ask/selection';
+import { LIVE_RECIPE_CHAT_EVENT } from '@/components/live/recipe/chatNote';
 
 /** One name for the event: the selection layer (components/live/ask) owns it, the chat hears it. */
 export { LIVE_ASK_EVENT };

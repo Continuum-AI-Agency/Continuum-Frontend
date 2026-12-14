@@ -39,26 +39,22 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type DragEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { ArchetypeActionsProvider } from '@/components/live/archetypes';
-import { LiveSelectionProvider } from '@/components/live/ask';
-import { LiveChat, type LiveChatProps } from '@/components/live/composer';
+import { type DragEvent, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ArchetypeActionsProvider } from '@/components/live/archetypes/actions';
+import { LiveSelectionProvider } from '@/components/live/ask/LiveSelectionProvider';
 import { flashModuleWhenThere } from '@/components/live/composer/JainaReceipt';
+import { LiveChat, type LiveChatProps } from '@/components/live/composer/LiveChat';
 import { PHONE_PEEK_CLEARANCE, PhoneBrief } from '@/components/live/mobile/PhoneBrief';
-import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic';
-import {
-  linkFromDrop,
-  RemakeDialog,
-  RemakeDropZone,
-  type RemakeSource,
-  useRemakeCopy,
-} from '@/components/live/remake';
+import { LIVE_OPEN_INBOX_EVENT } from '@/components/live/organic/api';
+import type { RemakeSource } from '@/components/live/remake/api';
+import { useRemakeCopy } from '@/components/live/remake/copy';
+import { linkFromDrop } from '@/components/live/remake/dropLink';
 import {
   type BriefPromptHandlers,
   BriefPromptsProvider,
-  SinceLastVisit,
-  SuggestedQuestions,
-} from '@/components/live/suggest';
+} from '@/components/live/suggest/BriefPrompts';
+import { SinceLastVisit } from '@/components/live/suggest/SinceLastVisit';
+import { SuggestedQuestions } from '@/components/live/suggest/SuggestedQuestions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -76,9 +72,10 @@ import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
 import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
+import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { NowPanel } from '../now/NowPanel';
-import { SessionsPanel } from '../sessions/SessionsPanel';
-import { LiveVitals } from '../vitals';
+import { LiveShimmer } from '../states/LiveStates';
+import { LiveVitals } from '../vitals/LiveVitals';
 import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
@@ -87,6 +84,19 @@ import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
 import { useTurnUndo } from './useTurnUndo';
 import '../tokens.generated.css';
+
+// What the shell draws only on a gesture is a chunk of its own, loaded when idle: the remake drop
+// zone and cost dialog (a drop or the header's "Rehacer"), and the sessions list (its tab).
+const RemakeDropZonePart = lazyPart('RemakeDropZone', () =>
+  import('@/components/live/remake/RemakeDropZone').then((loaded) => loaded.RemakeDropZone),
+);
+const RemakeDialogPart = lazyPart('RemakeDialog', () =>
+  import('@/components/live/remake/RemakeDialog').then((loaded) => loaded.RemakeDialog),
+);
+const SessionsPanelPart = lazyPart('SessionsPanel', () =>
+  import('../sessions/SessionsPanel').then((loaded) => loaded.SessionsPanel),
+);
+preloadWhenIdle([RemakeDropZonePart, RemakeDialogPart, SessionsPanelPart]);
 
 export type LiveShellProps = {
   brandId: string;
@@ -233,7 +243,9 @@ function RemakeEntryDialog({
           <DialogTitle>{copy.dropTitle}</DialogTitle>
           <DialogDescription>{copy.dropHint}</DialogDescription>
         </DialogHeader>
-        <RemakeDropZone brandId={brandId} />
+        <Suspense fallback={null}>
+          <RemakeDropZonePart.Component brandId={brandId} />
+        </Suspense>
       </DialogContent>
     </Dialog>
   );
@@ -529,11 +541,13 @@ export function LiveShell({
                             {t('live_tab_sessions')}
                           </h2>
                         </div>
-                        <SessionsPanel
-                          openSessionId={sessionId}
-                          onOpenSession={(session) => setSessionId(session?.id ?? null)}
-                          onContinue={continueSession}
-                        />
+                        <Suspense fallback={<LiveShimmer className="h-48 w-full" />}>
+                          <SessionsPanelPart.Component
+                            openSessionId={sessionId}
+                            onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                            onContinue={continueSession}
+                          />
+                        </Suspense>
                       </div>
                     )}
                   </main>
@@ -544,14 +558,19 @@ export function LiveShell({
                 open={remakeEntryOpen}
                 onOpenChange={setRemakeEntryOpen}
               />
-              <RemakeDialog
-                brandId={brandId}
-                source={dropped}
-                open={dropped !== null}
-                onOpenChange={(open) => {
-                  if (!open) setDropped(null);
-                }}
-              />
+              {/* Drawn from the first drop on (it stays mounted to animate its close). */}
+              {dropped !== null || RemakeDialogPart.loaded() ? (
+                <Suspense fallback={null}>
+                  <RemakeDialogPart.Component
+                    brandId={brandId}
+                    source={dropped}
+                    open={dropped !== null}
+                    onOpenChange={(open) => {
+                      if (!open) setDropped(null);
+                    }}
+                  />
+                </Suspense>
+              ) : null}
             </section>
           </LiveSelectionProvider>
         </BriefPromptsProvider>

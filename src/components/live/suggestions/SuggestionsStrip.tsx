@@ -35,7 +35,7 @@ import {
 } from '@/lib/live/suggestions';
 import { cn } from '@/lib/utils';
 import { type ArchetypeLocale, useArchetypeLocale } from '../archetypes/copy';
-import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion';
+import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion/tokens';
 
 /** An evidence value as read: the figure's label carries its metric; the number keeps its decimals. */
 export function evidenceValue(value: number, locale: ArchetypeLocale): string {

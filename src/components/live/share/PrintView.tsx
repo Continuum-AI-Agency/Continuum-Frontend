@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { preloadArchetypes } from '../archetypes';
+import { preloadArchetypes } from '../archetypes/registry';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { LIVE_DURATION, LIVE_STAGGER } from '../motion/tokens';
 import { CanvasDocument, DocumentBrief, useSourceLabel } from './CanvasDocument';

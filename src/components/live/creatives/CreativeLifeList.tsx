@@ -9,7 +9,7 @@
 import type { CreativePiece, LiveModule } from '@continuum/contracts';
 import { useMemo, useState } from 'react';
 import { MoreLine } from '@/components/live/archetypes/primitives';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useCreativeWall } from './api';
 import { CreativeCard } from './CreativeCard';
 import { useCreativesCopy, useCreativesLocale } from './copy';

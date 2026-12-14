@@ -23,7 +23,7 @@ import {
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { openInbox } from '../organic/api';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useRequestCreative, useTrendsRadar } from './api';
 import type {
   LiveTrendItem,

@@ -39,7 +39,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { askApi, askScopeLines } from '@/components/live/ask';
+import { askApi } from '@/components/live/ask/api';
+import { askScopeLines } from '@/components/live/ask/prompt';
 import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -51,7 +52,7 @@ import { Link } from '@/i18n/navigation';
 import { jainaSessionHref } from '@/lib/jaina/deepLink';
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
-import { PushToTalkButton } from '../voice';
+import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';

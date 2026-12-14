@@ -11,7 +11,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, ImageOff, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton, ToneBadge, ToneDot } from '@/components/live/archetypes/primitives';
-import { SelectableMark } from '@/components/live/ask';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

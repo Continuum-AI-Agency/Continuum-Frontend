@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MegaphoneIcon } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
-import { CompetitionSheet } from '@/components/live/competition';
+import { CompetitionSheet } from '@/components/live/competition/CompetitionButton';
 import { useCompetitionCopy } from '@/components/live/competition/copy';
 import { Button } from '@/components/ui/button';
 import { request } from '@/lib/api/http';

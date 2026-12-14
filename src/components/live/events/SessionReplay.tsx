@@ -28,7 +28,7 @@ import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSessionReplay } from './api';
 import { useEventsCopy, useEventsLocale } from './copy';
 

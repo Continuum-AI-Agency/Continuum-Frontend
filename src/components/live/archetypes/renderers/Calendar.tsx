@@ -6,7 +6,7 @@
 
 import type { CalendarData, LiveCalendarEvent } from '@continuum/contracts';
 import { cn } from '@/lib/utils';
-import { LiveEmpty } from '../../states';
+import { LiveEmpty } from '../../states/LiveStates';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { dayToDate, formatLiveDate } from '../format';
 import { ActionButton, ArchetypeRoot, MoreLine, platformLabel, TONE_FILL } from '../primitives';

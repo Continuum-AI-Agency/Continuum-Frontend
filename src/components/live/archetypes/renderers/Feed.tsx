@@ -5,7 +5,7 @@
 
 import type { LiveFeedItem } from '@continuum/contracts';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
-import { LiveEmpty } from '../../states';
+import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
 import {

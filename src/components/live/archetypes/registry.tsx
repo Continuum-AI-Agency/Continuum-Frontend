@@ -23,7 +23,7 @@ import {
 import { type ComponentType, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { HomeBriefModule } from '../brief/HomeBriefModule';
-import { LiveShimmer } from '../states';
+import { LiveShimmer } from '../states/LiveStates';
 import { ComposedViewModule } from '../views/ComposedViewModule';
 import { AlertView } from './renderers/Alert';
 import { BreakdownView } from './renderers/Breakdown';

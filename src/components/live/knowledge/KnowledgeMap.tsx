@@ -14,14 +14,15 @@ import type {
 } from '@continuum/contracts';
 import { Pencil, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
-import { OfflineSalesUpload, useFunnelCopy } from '@/components/live/funnel';
+import { useFunnelCopy } from '@/components/live/funnel/copy';
+import { OfflineSalesUpload } from '@/components/live/funnel/OfflineSalesUpload';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useEditKnowledge, useKnowledgeMap } from './api';
 import { useKnowledgeCopy, useKnowledgeLocale } from './copy';
 import { ExpiringFactPrompt } from './ExpiringFactPrompt';

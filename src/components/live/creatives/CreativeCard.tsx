@@ -10,8 +10,8 @@ import type { CreativePiece, LiveModule, LiveSelectionElement } from '@continuum
 import { ExternalLink, MessageCircleQuestion } from 'lucide-react';
 import { FigureValue, TONE_TEXT } from '@/components/live/archetypes/primitives';
 import { RetentionView } from '@/components/live/archetypes/renderers/Retention';
-import { SelectableMark } from '@/components/live/ask';
 import { useLiveSelectionContext } from '@/components/live/ask/context';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import {
   Sheet,
   SheetContent,

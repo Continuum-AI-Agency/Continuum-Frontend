@@ -3,8 +3,9 @@
 // ranked_list — items in the order the read ranked them, each with the figure it is ranked by and
 // a bar against the first measured one, so the gaps between ranks are visible at a glance.
 
-import { rankedItemElement, SelectableRow } from '@/components/live/ask';
-import { LiveEmpty } from '../../states';
+import { rankedItemElement } from '@/components/live/ask/elements';
+import { SelectableRow } from '@/components/live/ask/Selectable';
+import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import { barPercent, maxMeasured } from '../format';
 import {

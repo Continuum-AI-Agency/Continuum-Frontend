@@ -12,20 +12,10 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { RemakeSource } from './api';
 import { useRemakeCopy } from './copy';
+import { linkFromDrop, URL_IN_TEXT } from './dropLink';
 import { RemakeDialog } from './RemakeDialog';
 
-const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;
-
-/** The first link a drop carries: a dragged link (uri-list) or text that holds one. */
-export function linkFromDrop(transfer: Pick<DataTransfer, 'getData'>): string | null {
-  const list = transfer.getData('text/uri-list');
-  const fromList = list
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find((line) => line !== '' && !line.startsWith('#'));
-  const candidate = fromList ?? transfer.getData('text/plain');
-  return candidate.match(URL_IN_TEXT)?.[0] ?? null;
-}
+export { linkFromDrop };
 
 export function RemakeDropZone({
   brandId,

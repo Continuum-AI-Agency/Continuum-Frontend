@@ -14,7 +14,6 @@
 import {
   LIVE_RECIPE_MAX_ALTERNATIVES,
   LIVE_RECIPE_UNDO_WINDOW_MS,
-  type LiveLocalized,
   type LiveModule,
   type LiveRecipe,
   type LiveRecipeChangeResponse,
@@ -37,16 +36,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useRecipe, useRecipeChange, useRecipeQuestion, useRecipeUndo } from './api';
+import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from './chatNote';
 import { type RecipeLocale, say, useRecipeCopy, useRecipeLocale } from './copy';
 
-export const LIVE_RECIPE_CHAT_EVENT = 'continuum:live-chat-note';
-
-export type RecipeChatNote = {
-  moduleId: string;
-  brandId: string;
-  kind: 'changed' | 'undone' | 'needs_agent';
-  note: LiveLocalized;
-};
+export { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote };
 
 export type RecipeBarEvent =
   | { kind: 'changed'; response: LiveRecipeChangeResponse }

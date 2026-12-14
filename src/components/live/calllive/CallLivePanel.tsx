@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
 import { loadLiveCatalogTitles } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
-import { CallReview, clockOf } from '../calls';
+import { CallReview, clockOf } from '../calls/CallReview';
 import { type CallLiveApi, callLiveApi } from './api';
 import { callLiveCopy, useCallLiveLocale } from './copy';
 import {

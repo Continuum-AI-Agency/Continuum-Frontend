@@ -24,7 +24,7 @@ import { ArrowUpRight, MessageCircleQuestion } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createContext, type ReactNode, useContext } from 'react';
 import { cn } from '@/lib/utils';
-import { LiveLoading, LiveShimmer } from '../states';
+import { LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSuggestedQuestions } from './api';
 import { useSuggestLocale } from './copy';
 

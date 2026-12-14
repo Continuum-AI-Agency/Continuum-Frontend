@@ -18,11 +18,7 @@ export {
   type CanvasDocumentMode,
   type CanvasDocumentProps,
 } from './CanvasDocument';
-export {
-  CanvasShareActions,
-  type CanvasShareActionsProps,
-  ModuleShareControls,
-} from './CanvasShareActions';
+export { CanvasShareActions, type CanvasShareActionsProps } from './CanvasShareActions';
 export {
   CLIENT_LINK_DAYS,
   ClientLinksDialog,
@@ -37,6 +33,7 @@ export {
 } from './Compare';
 export { SHARE_COPY, shareLocaleOf, useShareCopy, useShareLocale } from './copy';
 export { LivePrintCanvas, type LivePrintCanvasProps, livePrintHref } from './LivePrintCanvas';
+export { ModuleShareControls } from './ModuleShareControls';
 export { PresentationMode, type PresentationModeProps } from './PresentationMode';
 export { PRINT_SETTLE_MS, PrintView, type PrintViewProps, waitForPrintable } from './PrintView';
 export {

@@ -35,7 +35,7 @@ import {
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { formatInUnit } from '../archetypes/format';
-import { LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useNetworkBenchmarks, useSetNetworkIndustry } from './api';
 import { type NetworkCopy, type NetworkLocale, useNetworkCopy, useNetworkLocale } from './copy';
 

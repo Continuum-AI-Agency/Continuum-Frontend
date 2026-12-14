@@ -10,7 +10,7 @@ import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type FactScope, useArchiveFact, useEditFact, useLearnedFacts } from './api';
 import { useContextCopy, useContextLocale } from './copy';
 

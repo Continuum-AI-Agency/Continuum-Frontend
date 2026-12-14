@@ -13,15 +13,32 @@
 // shared snapshot, the presentation, the gallery) keep ArchetypeBody, so they never offer a write.
 
 import type { LiveModule } from '@continuum/contracts';
-import { CampaignBoard, LIVE_BOARD_TYPE } from '@/components/live/board';
+import { Suspense } from 'react';
+import { LIVE_BOARD_TYPE } from '@/components/live/board/contracts';
 import { HomeBriefPrompts } from '@/components/live/brief/HomeBriefModule';
-import { hasCreativesBody, LiveCreativesBody } from '@/components/live/creatives';
-import { MoneyModuleBody } from '@/components/live/money';
-import { LIVE_ORGANIC_WEEK_BOARD_TYPE, WeekCalendar } from '@/components/live/organic';
+import { hasCreativesBody } from '@/components/live/creatives/creativesBodyFor';
+import { MoneyModuleBody } from '@/components/live/money/MoneyModuleBody';
+import { LIVE_ORGANIC_WEEK_BOARD_TYPE } from '@/components/live/organic/contracts';
+import { LiveShimmer } from '../states/LiveStates';
 import { BriefHeadline, briefDataOf } from './BriefHeadline';
+import { CampaignBoardPart, CreativesBodyPart, WeekCalendarPart } from './moduleBodies';
+
+/** Holds the body's place while its chunk loads (the same placeholder an archetype draws). */
+function BodyPlaceholder() {
+  return (
+    <div aria-hidden="true" data-testid="live-archetype-loading">
+      <LiveShimmer className="h-full min-h-36 w-full" />
+    </div>
+  );
+}
 
 export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandId: string }) {
-  if (module.type === LIVE_ORGANIC_WEEK_BOARD_TYPE) return <WeekCalendar module={module} />;
+  if (module.type === LIVE_ORGANIC_WEEK_BOARD_TYPE)
+    return (
+      <Suspense fallback={<BodyPlaceholder />}>
+        <WeekCalendarPart.Component module={module} />
+      </Suspense>
+    );
   const brief = briefDataOf(module);
   if (brief)
     return (
@@ -30,7 +47,17 @@ export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandI
         <HomeBriefPrompts module={module} data={module.envelope.data} size={module.size} />
       </div>
     );
-  if (module.type === LIVE_BOARD_TYPE) return <CampaignBoard module={module} />;
-  if (hasCreativesBody(module)) return <LiveCreativesBody module={module} brandId={brandId} />;
+  if (module.type === LIVE_BOARD_TYPE)
+    return (
+      <Suspense fallback={<BodyPlaceholder />}>
+        <CampaignBoardPart.Component module={module} />
+      </Suspense>
+    );
+  if (hasCreativesBody(module))
+    return (
+      <Suspense fallback={<BodyPlaceholder />}>
+        <CreativesBodyPart.Component module={module} brandId={brandId} />
+      </Suspense>
+    );
   return <MoneyModuleBody module={module} />;
 }

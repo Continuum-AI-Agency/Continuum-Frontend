@@ -13,9 +13,9 @@ import {
   type RetentionData,
 } from '@continuum/contracts';
 import { Film } from 'lucide-react';
-import { SelectableMark } from '@/components/live/ask';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
-import { LiveEmpty } from '../../states';
+import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import { ArchetypeRoot, Caption, FigureValue } from '../primitives';
 import type { ArchetypeViewProps } from '../types';

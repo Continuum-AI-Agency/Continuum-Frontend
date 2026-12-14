@@ -19,7 +19,7 @@ import {
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type CompetitionFilters, useCompetitionWall } from './api';
 import type { CompetitionWallAd, CompetitionWallOwnAd, CompetitionWallResponse } from './contract';
 import { useCompetitionCopy, useCompetitionLocale } from './copy';

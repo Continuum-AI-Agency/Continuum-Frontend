@@ -24,7 +24,7 @@ import type { ArchetypeSize } from '../archetypes/types';
 import { ChartMotionKey } from '../forms/motion';
 import { useSlotBox } from '../forms/slot';
 import { ChartBoxProvider } from '../forms/svg';
-import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion';
+import { enterDelay, LIVE_DURATION, LIVE_EASE, LIVE_ENTER_RISE } from '../motion/tokens';
 import {
   type AnnotationBlock,
   annotationsByTarget,

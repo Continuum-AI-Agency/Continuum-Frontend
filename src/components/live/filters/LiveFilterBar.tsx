@@ -21,7 +21,7 @@ import { ListFilter, Loader2, Undo2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
-import { LIVE_DURATION, LIVE_EASE } from '@/components/live/motion';
+import { LIVE_DURATION, LIVE_EASE } from '@/components/live/motion/tokens';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api/errors';
 import {

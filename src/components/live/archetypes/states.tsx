@@ -14,7 +14,7 @@
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
 import { CloudOff, Plug } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states/LiveStates';
 import { fixToAction } from './actions';
 import { useArchetypeCopy } from './copy';
 import { ActionButton } from './primitives';

@@ -33,7 +33,8 @@ import {
   withoutCitationMarkers,
 } from '../archetypes/renderers/Narrative';
 import { LIVE_TYPE } from '../layout/typeScale';
-import { BriefListenButton, useSpokenFigure } from '../voice';
+import { BriefListenButton } from '../voice/BriefListenButton';
+import { useSpokenFigure } from '../voice/spokenFigure';
 
 export const LIVE_BRIEF_TYPE = 'home-brief';
 

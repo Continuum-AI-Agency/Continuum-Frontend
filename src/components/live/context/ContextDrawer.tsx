@@ -9,7 +9,8 @@
 import type { ContextMeter, ContextMeterCriterion, ContextQuestion } from '@continuum/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { KnowledgeMap, knowledgeCopy } from '@/components/live/knowledge';
+import { knowledgeCopy } from '@/components/live/knowledge/copy';
+import { KnowledgeMap } from '@/components/live/knowledge/KnowledgeMap';
 
 import { Progress } from '@/components/ui/progress';
 import {
@@ -22,7 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type FactScope, useContextQuestions } from './api';
 import { useContextCopy, useContextLocale } from './copy';
 import { FactList } from './FactList';

@@ -16,7 +16,10 @@ import {
 } from '@continuum/contracts';
 import { CheckIcon, ShieldAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
-import { PrelaunchChecklist, type PrelaunchChecklistState } from '@/components/live/prelaunch';
+import {
+  PrelaunchChecklist,
+  type PrelaunchChecklistState,
+} from '@/components/live/prelaunch/PrelaunchChecklist';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';

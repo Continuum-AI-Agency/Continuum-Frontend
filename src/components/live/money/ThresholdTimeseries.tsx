@@ -35,7 +35,7 @@ import { TONE_STROKE } from '../archetypes/primitives';
 import { thresholdsInUnit } from '../archetypes/renderers/EventMarks';
 import { TimeseriesView } from '../archetypes/renderers/Timeseries';
 import type { ArchetypeViewProps } from '../archetypes/types';
-import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '../recipe/RecipeBar';
+import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '../recipe/chatNote';
 import { useDragThreshold } from './api';
 import { useMoneyCopy } from './copy';
 

@@ -20,9 +20,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { useRouter } from '@/i18n/navigation';
-import { CallImport } from '../calls';
-import { CallLivePanel } from '../calllive';
-import { NetworkBenchmarks } from '../network';
+import { CallLivePanel } from '../calllive/CallLivePanel';
+import { CallImport } from '../calls/CallImport';
+import { NetworkBenchmarks } from '../network/NetworkBenchmarks';
 import { AgencyPortfolio } from './AgencyPortfolio';
 import { useAgencyLocale } from './copy';
 import { HandoffPanel } from './HandoffPanel';

@@ -27,8 +27,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { SelectableRow } from '@/components/live/ask';
-import { EventDetailPopover } from '@/components/live/events';
+import { SelectableRow } from '@/components/live/ask/Selectable';
+import { EventDetailPopover } from '@/components/live/events/EventDetailPopover';
 import { cn } from '@/lib/utils';
 import { useHasActionHandler } from '../actions';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';

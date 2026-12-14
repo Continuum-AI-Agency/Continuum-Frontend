@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useEventDetail } from './api';
 import { useEventsCopy, useEventsLocale } from './copy';
 

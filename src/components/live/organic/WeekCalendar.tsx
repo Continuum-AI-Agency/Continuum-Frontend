@@ -23,11 +23,11 @@ import {
 } from '@dnd-kit/core';
 import { CalendarCheck, Inbox, Loader2, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArchetypeBody } from '@/components/live/archetypes';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
-import { LiveEmpty } from '../states';
+import { LiveEmpty } from '../states/LiveStates';
 import { openInbox, refusalCodeOf, usePlanWeek, useProposeMove } from './api';
 import { useOrganicCopy } from './copy';
 import { type DisplayDay, layoutWeek, localToday, type PendingMoves, refusalOfDrop } from './model';

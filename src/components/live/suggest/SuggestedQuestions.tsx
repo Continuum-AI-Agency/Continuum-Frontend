@@ -10,7 +10,7 @@
 import type { LiveSuggestedQuestion } from '@continuum/contracts';
 import { MessageCircleQuestion } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { LiveLoading, LiveShimmer } from '../states';
+import { LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSuggestedQuestions } from './api';
 import { useSuggestCopy, useSuggestLocale } from './copy';
 

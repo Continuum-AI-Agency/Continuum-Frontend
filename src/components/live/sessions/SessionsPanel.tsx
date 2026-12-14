@@ -10,7 +10,7 @@ import type { LiveAgent, LiveSession } from '@continuum/contracts';
 import { ArrowLeft, Bot, ChevronRight, MessagesSquare, Sparkles, Sprout } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
-import { SessionReplay } from '@/components/live/events';
+import { SessionReplay } from '@/components/live/events/SessionReplay';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
@@ -19,7 +19,7 @@ import { relativeTime } from '@/lib/live/format';
 import { cn } from '@/lib/utils';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { useLiveContext } from '../shell/LiveContext';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 
 const AGENT_ICON: Record<LiveAgent, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,

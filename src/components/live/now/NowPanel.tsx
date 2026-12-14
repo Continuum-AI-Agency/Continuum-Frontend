@@ -32,8 +32,8 @@ import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
 import { candidatesFor, shapeOfModule } from '../forms/choose';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
-import { LiveError, LiveLoading, LiveShimmer } from '../states';
-import { LiveCanvasView } from './LiveCanvasView';
+import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
+import { canvasPartsToLoad, LiveCanvasView } from './LiveCanvasView';
 
 export function NowSkeleton() {
   return (
@@ -76,15 +76,22 @@ export function firstPaintArchetypes(modules: readonly LiveModule[]): LiveArchet
 
 function rendererSet(modules: readonly LiveModule[]) {
   const archetypes = firstPaintArchetypes(modules);
-  return { key: archetypes.join(','), archetypes };
+  // A module with a body of its own (the week board, the campaign board, the creative wall) or a
+  // compared pair waits for that chunk the same way.
+  const bodies = canvasPartsToLoad(modules);
+  const key = [...archetypes, ...bodies.map((body) => body.name)].join(',');
+  return { key, archetypes, bodies };
 }
 
 /** Loads the renderers these modules draw their first paint with; then the canvas draws at once. */
 export function preloadCanvasRenderers(modules: readonly LiveModule[]): Promise<void> {
-  const { key, archetypes } = rendererSet(modules);
+  const { key, archetypes, bodies } = rendererSet(modules);
   let loading = renderersLoading.get(key);
   if (!loading) {
-    loading = preloadArchetypes(archetypes).then(
+    loading = Promise.all([
+      preloadArchetypes(archetypes),
+      ...bodies.map((body) => body.preload()),
+    ]).then(
       () => {
         renderersLoaded.add(key);
       },
@@ -106,8 +113,8 @@ function RenderersReady({
   modules: readonly LiveModule[];
   children: ReactNode;
 }) {
-  const { key, archetypes } = rendererSet(modules);
-  if (!renderersLoaded.has(key) && !archetypesLoaded(archetypes))
+  const { key, archetypes, bodies } = rendererSet(modules);
+  if (!renderersLoaded.has(key) && !(archetypesLoaded(archetypes) && bodies.length === 0))
     use(preloadCanvasRenderers(modules));
   return children;
 }

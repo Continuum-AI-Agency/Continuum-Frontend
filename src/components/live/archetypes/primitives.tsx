@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { LiveEmpty } from '../states';
+import { LiveEmpty } from '../states/LiveStates';
 import { useArchetypeAction, useHasActionHandler } from './actions';
 import { useArchetypeCopy, useArchetypeLocale } from './copy';
 import { deltaTone, figureAttributes, formatDelta, formatFigureValue } from './format';

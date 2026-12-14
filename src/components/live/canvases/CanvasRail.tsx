@@ -28,9 +28,8 @@ import {
   Sun,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { UseAsTemplateDialog } from '@/components/live/recipe';
-import { ShareDialog, useShareCopy } from '@/components/live/share';
+import { Suspense, useState } from 'react';
+import { useShareCopy } from '@/components/live/share/copy';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -42,10 +41,23 @@ import {
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
-import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { BoardPrivacyMenuItems, PrivateBoardGlyph, useCanSetBoardPrivacy } from './BoardPrivacy';
 import { CanvasNameDialog } from './CanvasNameDialog';
+
+// The share and template dialogs open from a saved canvas's row: chunks of their own, loaded on
+// the first open (or when idle), never with the canvas.
+const ShareDialogPart = lazyPart('ShareDialog', () =>
+  import('@/components/live/share/ShareDialog').then((loaded) => loaded.ShareDialog),
+);
+const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
+  import('@/components/live/recipe/UseAsTemplateDialog').then(
+    (loaded) => loaded.UseAsTemplateDialog,
+  ),
+);
+preloadWhenIdle([ShareDialogPart, TemplateDialogPart]);
 
 const ROW =
   'group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
@@ -239,26 +251,30 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
       </div>
 
       {sharing ? (
-        <ShareDialog
-          brandId={brandId}
-          canvasId={sharing.id}
-          canvasName={sharing.name}
-          open
-          onOpenChange={(open) => {
-            if (!open) setSharing(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ShareDialogPart.Component
+            brandId={brandId}
+            canvasId={sharing.id}
+            canvasName={sharing.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) setSharing(null);
+            }}
+          />
+        </Suspense>
       ) : null}
       {templating ? (
-        <UseAsTemplateDialog
-          brandId={brandId}
-          canvasId={templating.id}
-          canvasName={templating.name}
-          open
-          onOpenChange={(open) => {
-            if (!open) setTemplating(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <TemplateDialogPart.Component
+            brandId={brandId}
+            canvasId={templating.id}
+            canvasName={templating.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) setTemplating(null);
+            }}
+          />
+        </Suspense>
       ) : null}
       <CanvasNameDialog
         open={renaming !== null}
