@@ -5,6 +5,7 @@ import {
   editorProjectV2Schema,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
+import { videoTimelineItems } from '../editorProjectV2AssemblyModel';
 import {
   addMarkerEdit,
   canvasStartingCut,
@@ -283,6 +284,16 @@ describe('lanes', () => {
     ]);
   });
 
+  test('a still dropped on the main track appends a silent hold and survives the timeline projection',()=>{
+    const project=commit(blank(),placeAssetEdit(blank(),video('a',4),{atSec:0}));
+    const next=commit(project,placeAssetEdit(project,{...video('card',2),kind:'image'},{atSec:4,durationSec:2,trackId:mainVideoTrack(project)?.id}));
+    expect(next.durationSec).toBe(6);
+    const id=mainVideoTrack(next)!.clips[1]!.id;
+    const extended=commit(next,trimEdit(next,id,'end',8));
+    expect(extended.durationSec).toBe(8);
+    expect(videoTimelineItems(next)[1]).toMatchObject({kind:'image',durationSec:2,muteAudio:true});
+  });
+
   test('stills become layers, audio past the main end is trimmed to it', () => {
     let project = commit(blank(), placeAssetEdit(blank(), video('a', 3), { atSec: 0 }));
     project = commit(
@@ -487,18 +498,33 @@ describe('other lanes follow the main track', () => {
     expect(findClip(project, 'cap')?.clip.timelineStartSec).toBe(4);
   });
 
-  test('muting V1 silences its clips and keeps it the main track, in picture', () => {
+  test('track mute preserves each clip audio setting through mute and unmute', () => {
     let project = threeClips();
     const main = mainVideoTrack(project);
     if (!main) throw new Error('no main');
+    const initial = main.clips.map((clip, index) => ({ ...clip, audioEnabled: index !== 0 }));
+    project = {
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.id === main.id ? { ...main, clips: initial } : track,
+      ),
+    };
     project = commit(project, trackStateEdit(project, main.id, { muted: true }));
-    const after = mainVideoTrack(project);
-    expect(after?.id).toBe(main.id);
-    expect(after?.muted).toBe(false);
-    expect(after?.clips.every((clip) => !clip.audioEnabled)).toBe(true);
-    // A track muted elsewhere (agent, MCP) still stays the main track.
-    project = commit(project, setTrackStateEdit(main, { muted: true }));
-    expect(mainVideoTrack(project)?.id).toBe(main.id);
+    expect(mainVideoTrack(project)?.muted).toBe(true);
+    expect(videoTimelineItems(project).map((item) => item.muteAudio)).toEqual([true, true, true]);
+    expect(mainVideoTrack(project)?.clips.map((clip) => clip.audioEnabled)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    project = commit(project, trackStateEdit(project, main.id, { muted: false }));
+    expect(mainVideoTrack(project)?.muted).toBe(false);
+    expect(videoTimelineItems(project).map((item) => item.muteAudio)).toEqual([true, false, false]);
+    expect(mainVideoTrack(project)?.clips.map((clip) => clip.audioEnabled)).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 });
 

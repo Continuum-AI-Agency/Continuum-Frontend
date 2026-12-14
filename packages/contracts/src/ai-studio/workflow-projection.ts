@@ -59,7 +59,25 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
   fastCut: ['pacing', 'rung', 'bars', 'transients', 'durationSec'],
   videoDecode: ['value'],
   frameExtract: ['selector', 'timestampSec', 'outputWidth', 'quality'],
-  nanoGen: ['model', 'positivePrompt', 'aspectRatio', 'imageSize'],
+  // Nano Banana 3's own controls ride along so an agent reads back what it set.
+  nanoGen: [
+    'model',
+    'positivePrompt',
+    'negativePrompt',
+    'aspectRatio',
+    'imageSize',
+    'imageOptions',
+    'task',
+    'perception',
+    'background',
+    'thinkingLevel',
+    'grounding',
+    'searchTypes',
+    'includeThoughts',
+    'outputMimeType',
+    'mediaResolution',
+    'variationCount',
+  ],
   // referenceMode is here because it selects which image handles the node HAS —
   // without it an agent asked for first/last frame would wire to ref-images and
   // silently build the wrong shot.
@@ -71,6 +89,8 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
     'durationSeconds',
     'resolution',
     'referenceMode',
+    'generateAudio',
+    'seed',
   ],
   veoDirector: [
     'model',
@@ -80,6 +100,8 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
     'durationSeconds',
     'resolution',
     'referenceMode',
+    'generateAudio',
+    'seed',
   ],
   veoFast: [
     'model',
@@ -89,8 +111,10 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
     'durationSeconds',
     'resolution',
     'referenceMode',
+    'generateAudio',
+    'seed',
   ],
-  omniGen: ['model', 'prompt', 'aspectRatio', 'resolution'],
+  omniGen: ['model', 'prompt', 'negativePrompt', 'aspectRatio', 'durationSeconds', 'resolution'],
   lipSync: ['model', 'resolution', 'turnSpeakers'],
   extendVideo: ['prompt'],
   timelineEditor: [

@@ -37,8 +37,9 @@ export function mainTrackLayout(project: EditorProjectV2): TimelineLayout {
       item: {
         id: clip.id,
         order,
+        muteAudio: !clip.audioEnabled || Boolean(mainVideoTrack(project)?.muted),
         sourceNodeId: clip.id,
-        kind: 'video',
+        kind: clip.mediaKind ?? 'video',
         trimStartSec: clip.sourceInSec,
         trimEndSec: clip.sourceInSec + clip.durationSec * clip.playbackRate,
       } satisfies TimelineItem,
@@ -66,7 +67,7 @@ function layerFor(
   );
   return {
     id: clip.id,
-    kind: clip.kind === 'overlay' && clip.mediaKind === 'image' ? 'image' : 'video',
+    kind: clip.mediaKind === 'image' ? 'image' : 'video',
     url,
     sourceSec: (clip.sourceInSec ?? 0) + effectTimeSec * rate,
     playbackRate: rate,
@@ -127,7 +128,7 @@ export const EditStage = memo(function EditStage({
       const clip = main?.clips.find((candidate) => candidate.id === clipId);
       return clip
         ? {
-            kind: 'video',
+            kind: clip.mediaKind ?? 'video',
             url: urls.get(clip.id),
             trimStartSec: clip.sourceInSec,
             speed: clip.playbackRate,

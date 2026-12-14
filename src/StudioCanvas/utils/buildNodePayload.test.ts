@@ -276,6 +276,29 @@ describe('buildNodePayload', () => {
     });
   });
 
+  it('carries an explicit seed and disabled audio through the Veo wire model and enforces the 8s reference constraint', () => {
+    const node: StudioNode = {
+      id: 'v',
+      type: 'videoGen',
+      position: { x: 0, y: 0 },
+      data: {
+        model: 'veo-3.1-fast',
+        prompt: 'Turning',
+        seed: 42,
+        generateAudio: false,
+        durationSeconds: 4,
+      },
+    };
+    const payload = buildVeoPayload(node, new Map(), [], [], 'brand');
+    if (!payload) throw new Error('Missing request');
+    expect(
+      toBackendPayload({ ...payload, firstFrame: { data: 'abc', mimeType: 'image/png' } }),
+    ).toMatchObject({ seed: 42, generate_audio: false, duration_seconds: '8' });
+    expect(() =>
+      buildVeoPayload({ ...node, data: { ...node.data, seed: 0 } }, new Map(), [], [], 'brand'),
+    ).toThrow(/seed/);
+  });
+
   describe('buildVeoPayload', () => {
     it('should build basic payload', () => {
       const node: StudioNode = {
@@ -1043,7 +1066,11 @@ describe('buildNodePayload', () => {
       };
       const payload = buildNanoGenPayload(node, new Map(), [], [], 'brand-1');
       expect(payload?.brandBookPieces).toEqual(['colors', 'typography', 'logo']);
-      expect(toBackendPayload(payload!).brand_book_pieces).toEqual(['colors', 'typography', 'logo']);
+      expect(toBackendPayload(payload!).brand_book_pieces).toEqual([
+        'colors',
+        'typography',
+        'logo',
+      ]);
     });
 
     it('passes an explicit piece selection through to the backend payload', () => {
@@ -1070,6 +1097,29 @@ describe('buildNodePayload', () => {
       };
       const payload = buildNanoGenPayload(node, new Map(), [], [], 'brand-1');
       expect(toBackendPayload(payload!).brand_book_pieces).toEqual([]);
+    });
+
+    it('passes supported image settings from Canvas and rejects settings for other models', () => {
+      const imageOptions = { resolution: '1280x720', output_format: 'webp', seed: 0 } as const;
+      const node: StudioNode = {
+        id: 'flux',
+        type: 'nanoGen',
+        position: { x: 0, y: 0 },
+        data: { model: 'flux-2-max', positivePrompt: 'A cat', aspectRatio: '16:9', imageOptions },
+      };
+      const payload = buildNanoGenPayload(node, new Map(), [], []);
+      expect(toBackendPayload(payload!).image_options).toEqual(imageOptions);
+      expect(() =>
+        buildNanoGenPayload(
+          {
+            ...node,
+            data: { ...node.data, model: 'gpt-image-2.5-flare' },
+          },
+          new Map(),
+          [],
+          [],
+        ),
+      ).toThrow('Seed is available only on FLUX.2');
     });
 
     describe('image variations', () => {
@@ -1206,7 +1256,11 @@ describe('buildNodePayload', () => {
         data: { model: 'veo-3.1', prompt: 'A video', enhancePrompt: false },
       };
       const payload = buildVeoPayload(node, new Map(), [], [], 'brand-1');
-      expect(toBackendPayload(payload!).brand_book_pieces).toEqual(['colors', 'typography', 'logo']);
+      expect(toBackendPayload(payload!).brand_book_pieces).toEqual([
+        'colors',
+        'typography',
+        'logo',
+      ]);
     });
   });
 });

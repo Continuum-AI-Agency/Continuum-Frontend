@@ -152,6 +152,7 @@ export const timelineEditorClientRenderSpecSchema = z
   .object({
     kind: z.literal('timeline_editor'),
     projectId: databaseUuidSchema,
+    callbackDestinationId: databaseUuidSchema.optional(),
     projectRevision: z.number().int().nonnegative(),
     projectFingerprint: z.string().min(1).max(500),
     // Render jobs are immutable snapshots. Embedding the exact revision keeps a

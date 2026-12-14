@@ -6,12 +6,12 @@ import {
   type DesignSection,
   FIXED_IMAGE_PIXELS,
   getImageVariationHandleId,
-  type ImageGeneratorModel,
   imageAspectRatiosFor,
+  imageCanvasReferenceLimit,
   imageModelLabel,
   imageModelOptions,
-  imageSizesForModel,
-  isGptImageModel,
+  NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_MASK_INPUT,
   supportsImageSize,
   variationIndexFromHandle,
 } from '@continuum/contracts';
@@ -63,6 +63,7 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeStatus } from '../components/NodeStatus';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { NanoGenNodeData, StudioNode } from '../types';
@@ -79,6 +80,7 @@ import {
 import { downloadAsset } from '../utils/downloadAsset';
 import { executeWorkflow } from '../utils/executeWorkflow';
 import { generationErrorCopy } from '../utils/generationErrorCopy';
+import { imageGeneratorSizeOptions, imageTaskTakesOneSource } from '../utils/imageGeneratorTasks';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
@@ -125,6 +127,7 @@ const LimitedHandle = ({
 
 export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<NanoGenNodeData>>) {
   const translateUi = useUiTranslations('studio');
+  const translateMask = useUiTranslations('forge');
 
   const updateNode = useStudioStore((state) => state.updateNode);
   const triggerSave = useStudioStore((state) => state.triggerSave);
@@ -135,47 +138,15 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   const currentEdges = useStudioStore((state) => state.edges);
   const updateNodeInternals = useUpdateNodeInternals();
   const executionControls = useWorkflowExecution();
+  const patchConfig = useNodeConfigPatch();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
   const [isHovered, setIsHovered] = useState(false);
 
-  const handleModelChange = useCallback(
-    (value: string) => {
-      const model = value as ImageGeneratorModel;
-
-      updateNode(id, (node) => ({
-        ...node,
-        data: {
-          ...(node.data as NanoGenNodeData),
-          model,
-          // The new model decides what the current size means: undefined when it takes
-          // none, the same size when it still supports it, its default when it does not.
-          imageSize: coerceImageSize(model, (node.data as NanoGenNodeData).imageSize),
-          maxReferenceImages:
-            isGptImageModel(model) || model === 'flux-2-pro' || model === 'flux-2-max'
-              ? 1
-              : undefined,
-        },
-      }));
-      triggerSave();
-    },
-    [id, triggerSave, updateNode],
-  );
-
-  const handleImageSizeChange = useCallback(
-    (value: string) => {
-      updateNode(id, (node) => ({
-        ...node,
-        data: {
-          ...(node.data as NanoGenNodeData),
-          imageSize: value as NanoGenNodeData['imageSize'],
-        },
-      }));
-      triggerSave();
-    },
-    [id, triggerSave, updateNode],
-  );
+  const handleModelChange = (model: string) =>
+    patchConfig(id, 'nanoGen', { model, imageOptions: undefined });
+  const handleImageSizeChange = (imageSize: string) => patchConfig(id, 'nanoGen', { imageSize });
 
   const handleAspectRatioChange = useCallback(
     (value: string) => {
@@ -324,22 +295,8 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
       }
 
       triggerSave();
-      // The handle set changed shape; without this React Flow keeps the old handle
-      // positions and edges render to the wrong point on the node.
-      updateNodeInternals(id);
     },
-    [
-      currentEdges,
-      data.variationCount,
-      id,
-      setEdges,
-      show,
-      triggerSave,
-      updateNode,
-      updateNodeInternals,
-
-      translateUi,
-    ],
+    [currentEdges, data.variationCount, id, setEdges, show, triggerSave, updateNode, translateUi],
   );
 
   const handleRun = useCallback(async () => {
@@ -419,12 +376,22 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   // should be still unless you change the format", Airtable #232). The box is derived
   // from the selected ratio at creation and on ratio change, and nowhere else; a
   // mismatched render is letterboxed by object-contain rather than resizing the node.
-  const refImageLimit = data.maxReferenceImages ?? 14;
   const aspectRatio = data.aspectRatio || '16:9';
   const fileBaseName = `image-${id}`;
   const isToolbarVisible = selected || isHovered || !!data.isToolbarVisible;
   const model = data.model ?? DEFAULT_IMAGE_GENERATOR_MODEL;
-  const sizeOptions = imageSizesForModel(model);
+  const task = model === NANO_BANANA_3_CANVAS_MODEL ? (data.task ?? 'generate') : 'generate';
+  const hasMaskInput = task === 'mask_edit';
+  const preserveSourceRatio = task === 'upscale' || task === 'mask_edit' || task === 'perception';
+  const takesOneSource = imageTaskTakesOneSource(task);
+  const modelReferenceLimit = imageCanvasReferenceLimit(model);
+  const refImageLimit = takesOneSource
+    ? 1
+    : Math.min(data.maxReferenceImages ?? modelReferenceLimit, modelReferenceLimit);
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [hasMaskInput, id, variationCount, updateNodeInternals]);
+  const sizeOptions = imageGeneratorSizeOptions(model, task);
   const currentImageSize = coerceImageSize(model, data.imageSize);
   const modelLabel = imageModelLabel(model);
   const modelOptions = imageModelOptions(sessionUnavailableModels, model);
@@ -432,7 +399,9 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   // users believe the node had chosen one; say the size it actually produces.
   const fixedPixels = FIXED_IMAGE_PIXELS[model];
   const sizeLabel = currentImageSize ?? (fixedPixels ? `${fixedPixels}px (fixed)` : undefined);
-  const generatorDescription = [modelLabel, sizeLabel, aspectRatio].filter(Boolean).join(' • ');
+  const generatorDescription = [modelLabel, sizeLabel, !preserveSourceRatio ? aspectRatio : null]
+    .filter(Boolean)
+    .join(' • ');
 
   const handleDownload = useCallback(() => {
     const success = downloadAsset({
@@ -509,27 +478,29 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
               align="end"
               className="gap-1.5 border-border/80 bg-background/95 shadow-lg backdrop-blur-sm"
             >
-              <div className="flex items-center gap-0.5 rounded border border-border/60 bg-muted/50 p-0.5">
-                {VARIATION_COUNTS.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    aria-pressed={variationCount === count}
-                    className={cn(
-                      'h-5 min-w-[1.25rem] rounded px-1 text-2xs font-medium transition-colors',
-                      variationCount === count
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                    onClick={() => handleVariationCountChange(count)}
-                    title={translateUi('generate_value0_variation_value1_3fa913c9', {
-                      count: Number(count),
-                    })}
-                  >
-                    {count}
-                  </button>
-                ))}
-              </div>
+              {task === 'generate' ? (
+                <div className="flex items-center gap-0.5 rounded border border-border/60 bg-muted/50 p-0.5">
+                  {VARIATION_COUNTS.map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      aria-pressed={variationCount === count}
+                      className={cn(
+                        'h-5 min-w-[1.25rem] rounded px-1 text-2xs font-medium transition-colors',
+                        variationCount === count
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                      onClick={() => handleVariationCountChange(count)}
+                      title={translateUi('generate_value0_variation_value1_3fa913c9', {
+                        count: Number(count),
+                      })}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <Button
                 variant="ghost"
                 size="icon"
@@ -704,6 +675,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                   type="target"
                   position={Position.Left}
                   id="prompt"
+                  isConnectable={task !== 'upscale'}
                   maxConnections={1}
                   className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
@@ -720,6 +692,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                   type="target"
                   position={Position.Left}
                   id="negative"
+                  isConnectable={task !== 'upscale'}
                   maxConnections={1}
                   className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
@@ -740,9 +713,26 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                   className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
-                  {translateUi('ref_image_d2845994')}
+                  {translateUi(task === 'generate' ? 'ref_image_d2845994' : 'nb3_source_image')}
                 </span>
               </div>
+              {hasMaskInput ? (
+                <div
+                  className="relative pointer-events-auto group/handle"
+                  style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
+                >
+                  <LimitedHandle
+                    type="target"
+                    position={Position.Left}
+                    id={NANO_BANANA_3_MASK_INPUT}
+                    maxConnections={1}
+                    className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  />
+                  <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
+                    {translateMask('mask_48bf9b4f')}
+                  </span>
+                </div>
+              ) : null}
             </div>
 
             <div
@@ -800,20 +790,22 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>{translateUi('aspect_ratio_556f85ef')}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-36">
-              {imageAspectRatiosFor(model).map((value) => (
-                <ContextMenuCheckboxItem
-                  key={value}
-                  checked={(data.aspectRatio || '16:9') === value}
-                  onClick={() => handleAspectRatioChange(value)}
-                >
-                  {value}
-                </ContextMenuCheckboxItem>
-              ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
+          {!preserveSourceRatio ? (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>{translateUi('aspect_ratio_556f85ef')}</ContextMenuSubTrigger>
+              <ContextMenuSubContent className="w-36">
+                {imageAspectRatiosFor(model).map((value) => (
+                  <ContextMenuCheckboxItem
+                    key={value}
+                    checked={(data.aspectRatio || '16:9') === value}
+                    onClick={() => handleAspectRatioChange(value)}
+                  >
+                    {value}
+                  </ContextMenuCheckboxItem>
+                ))}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          ) : null}
         </ContextMenuGroup>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={handleRun}>

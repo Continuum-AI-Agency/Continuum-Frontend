@@ -1,3 +1,4 @@
+import { nanoBanana3ActionOutputIndex } from '@continuum/contracts';
 // Fan a GENERATOR out over a batch.
 //
 // Wave 2 built the fan-out around the `action` branch only (`collectionInputFor` +
@@ -89,7 +90,7 @@ export function collectionSourcesFor(
   const sources: BatchSource[] = [];
   const seen = new Set<string>();
   for (const edge of edges) {
-    if (edge.target !== nodeId) continue;
+    if (edge.target !== nodeId || nanoBanana3ActionOutputIndex(edge.sourceHandle) !== undefined) continue;
     if (seen.has(edge.source)) continue;
     const output = resolvedOutputs.get(edge.source);
     if (!isCollection(output)) continue;

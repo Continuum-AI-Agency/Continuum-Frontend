@@ -128,13 +128,23 @@ function candidatesForRole(candidates: string[], roleHint?: string): string[] {
 export function resolveConnection(
   sourceNode: GraphNodeLike,
   targetNode: GraphNodeLike,
-  opts: { roleHint?: string; edges?: GraphEdgeLike[]; nodes?: GraphNodeLike[] } = {},
+  opts: {
+    roleHint?: string;
+    sourceHandle?: string;
+    edges?: GraphEdgeLike[];
+    nodes?: GraphNodeLike[];
+  } = {},
 ): ResolveResult {
   const sourceHandles = getAllowedSourceHandles(sourceNode);
   if (sourceHandles.length === 0) {
     return { ok: false, reason: `node ${sourceNode.id} (${sourceNode.type}) produces no output` };
   }
-  const sourceHandle = sourceHandles[0];
+  const sourceHandle = opts.sourceHandle ?? sourceHandles[0];
+  if (!sourceHandles.includes(sourceHandle))
+    return {
+      ok: false,
+      reason: `node ${sourceNode.id} has no "${sourceHandle}" output; use ${sourceHandles.join(', ')}`,
+    };
   const candidates = candidatesForRole(getAllowedTargetHandles(targetNode), opts.roleHint);
   const edges = opts.edges ?? [];
   // The pair alone was enough while every rule read only the two endpoints. A batch's
@@ -299,6 +309,7 @@ export interface ConnectSpec {
   from_ref: string;
   to_ref: string;
   role?: string;
+  source_handle?: string;
 }
 
 export interface BuildResult {
@@ -359,6 +370,12 @@ const hasWiredPrompt = (nodeId: string, edges: GraphEdgeLike[]): boolean =>
  */
 export function nodeIsMissingPrompt(node: GraphNodeLike, edges: GraphEdgeLike[]): boolean {
   const data = (node.data ?? {}) as Record<string, unknown>;
+  if (
+    node.type === 'nanoGen' &&
+    data.model === 'nano-banana-3' &&
+    (data.task === 'upscale' || data.task === 'perception')
+  )
+    return false;
   const promptField = PROMPT_FIELD_BY_GENERATOR[node.type ?? ''];
   if (promptField) {
     return !hasText(data[promptField]) && !hasWiredPrompt(node.id, edges);
@@ -411,7 +428,12 @@ export function buildWorkflowGraph(
       errors.push(`connection references missing node: ${spec.from_ref} → ${spec.to_ref}`);
       continue;
     }
-    const resolved = resolveConnection(from, to, { roleHint: spec.role, edges, nodes });
+    const resolved = resolveConnection(from, to, {
+      roleHint: spec.role,
+      sourceHandle: spec.source_handle,
+      edges,
+      nodes,
+    });
     if (!resolved.ok) {
       errors.push(resolved.reason);
       continue;
@@ -543,9 +565,9 @@ export type WorkflowEditOp =
   | { op: 'add_node'; ref: string; type: string; data?: Record<string, unknown> }
   | { op: 'remove_node'; id: string }
   | { op: 'update_node'; id: string; data: Record<string, unknown> }
-  | { op: 'connect'; from: string; to: string; role?: string }
+  | { op: 'connect'; from: string; to: string; role?: string; source_handle?: string }
   | { op: 'disconnect'; from?: string; to?: string; targetHandle?: string }
-  | { op: 'rewire'; from: string; to: string; role?: string }
+  | { op: 'rewire'; from: string; to: string; role?: string; source_handle?: string }
   | { op: 'attach_library_asset'; id: string; asset_id: string; version_id?: string }
   | { op: 'attach_unsplash_photo'; id: string; photo_id: string }
   | { op: 'attach_media'; id: string; media: AttachMediaInput }
@@ -696,7 +718,7 @@ export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResu
         break;
       }
       case 'connect': {
-        const result = connectNodes(nodes, edges, op.from, op.to, op.role);
+        const result = connectNodes(nodes, edges, op.from, op.to, op.role, op.source_handle);
         if (!result.ok) errors.push(result.reason);
         else {
           edges = [...edges, result.edge];
@@ -709,7 +731,7 @@ export function applyOps(graph: WorkflowGraph, ops: WorkflowEditOp[]): ApplyResu
         // Filtering first and only then validating is how one rejected rewire deleted
         // all 25 outgoing edges of a node and reported persisted: true.
         const detached = edges.filter((e) => e.source !== op.from);
-        const result = connectNodes(nodes, detached, op.from, op.to, op.role);
+        const result = connectNodes(nodes, detached, op.from, op.to, op.role, op.source_handle);
         if (!result.ok) errors.push(result.reason);
         else {
           edges = [...detached, result.edge];
@@ -879,12 +901,13 @@ function connectNodes(
   fromId: string,
   toId: string,
   role?: string,
+  sourceHandle?: string,
 ): { ok: true; edge: WorkflowEdge } | { ok: false; reason: string } {
   const from = nodes.find((n) => n.id === fromId);
   const to = nodes.find((n) => n.id === toId);
   if (!from || !to)
     return { ok: false, reason: `connect references missing node: ${fromId} → ${toId}` };
-  const resolved = resolveConnection(from, to, { roleHint: role, edges, nodes });
+  const resolved = resolveConnection(from, to, { roleHint: role, sourceHandle, edges, nodes });
   if (!resolved.ok) return { ok: false, reason: resolved.reason };
   return {
     ok: true,
@@ -1008,6 +1031,7 @@ export const connectSpecSchema = z
   .object({
     from_ref: z.string().min(1),
     to_ref: z.string().min(1),
+    source_handle: z.string().max(40).optional(),
     role: z
       .string()
       .optional()
@@ -1050,6 +1074,7 @@ export const workflowEditOpSchema = z.discriminatedUnion('op', [
       from: z.string(),
       to: z.string(),
       role: z.string().optional(),
+      source_handle: z.string().max(40).optional(),
     })
     .strict(),
   z
@@ -1066,6 +1091,7 @@ export const workflowEditOpSchema = z.discriminatedUnion('op', [
       from: z.string(),
       to: z.string(),
       role: z.string().optional(),
+      source_handle: z.string().max(40).optional(),
     })
     .strict(),
   z.object({ op: z.literal('attach_media'), id: z.string(), media: attachMediaSchema }).strict(),

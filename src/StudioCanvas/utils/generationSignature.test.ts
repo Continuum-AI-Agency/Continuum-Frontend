@@ -23,7 +23,7 @@ describe('computeGenerationSignature', () => {
     const a = computeGenerationSignature(node, [], lookup(node));
     const b = computeGenerationSignature(node, [], lookup(node));
     expect(a).toBe(b);
-    expect(a.startsWith('sig2:')).toBe(true);
+    expect(a.startsWith('sig3:')).toBe(true);
   });
 
   it('changes when a generation setting changes (prompt, model)', () => {
@@ -35,10 +35,41 @@ describe('computeGenerationSignature', () => {
     expect(sig(base)).not.toBe(sig(model));
   });
 
+  it('invalidates cached outputs for image and video controls while preserving older stamps', () => {
+    for (const [type, data] of [
+      ['nanoGen', { imageOptions: { seed: 0 } }],
+      ['nanoGen', { background: 'transparent' }],
+      ['nanoGen', { grounding: false }],
+      ['nanoGen', { thinkingLevel: 'high' }],
+      ['nanoGen', { includeThoughts: false }],
+      ['nanoGen', { mediaResolution: 'high' }],
+      ['nanoGen', { variationCount: 4 }],
+      ['videoGen', { generateAudio: false }],
+      ['veoFast', { seed: 42 }],
+    ] as const) {
+      const original: StudioNode = { id: 'a', type, position: { x: 0, y: 0 }, data: {} };
+      const stamp = computeGenerationSignature(original, [], lookup(original));
+      const edited = { ...original, data: { ...data, generationSignature: stamp } };
+      expect(nodeIsStale(edited, [], lookup(edited))).toBe(true);
+      const legacy = {
+        ...edited,
+        data: { ...data, generationSignature: stamp.replace('sig3:', 'sig2:') },
+      };
+      expect(nodeIsStale(legacy, [], lookup(legacy))).toBe(false);
+    }
+  });
+
   it('preserves the spoken order of lip-sync speaker assignments', () => {
-    const ab: StudioNode = { id: 'ls', type: 'lipSync', position: { x: 0, y: 0 }, data: { turnSpeakers: [0, 1] } };
+    const ab: StudioNode = {
+      id: 'ls',
+      type: 'lipSync',
+      position: { x: 0, y: 0 },
+      data: { turnSpeakers: [0, 1] },
+    };
     const ba: StudioNode = { ...ab, data: { turnSpeakers: [1, 0] } };
-    expect(computeGenerationSignature(ab, [], lookup(ab))).not.toBe(computeGenerationSignature(ba, [], lookup(ba)));
+    expect(computeGenerationSignature(ab, [], lookup(ab))).not.toBe(
+      computeGenerationSignature(ba, [], lookup(ba)),
+    );
   });
 
   it('treats skillIds as an order-independent set', () => {
@@ -221,7 +252,7 @@ describe('nodeIsStale', () => {
 
     it('re-stamps at the CURRENT version, never at the stored one', () => {
       const node = nano('n', {});
-      expect(computeGenerationSignature(node, [], lookup(node))).toStartWith('sig2:');
+      expect(computeGenerationSignature(node, [], lookup(node))).toStartWith('sig3:');
     });
 
     it('is not stale when the signature came from a version this build cannot read', () => {
@@ -255,11 +286,11 @@ describe('nodeIsStale', () => {
 // `packages/contracts/src/ai-studio/node-registry.test.ts`, which read this file's
 // source looking for a literal `nanoGen: [ … ]` array — a literal that no longer
 // exists, so that check now warn-skips and must be retired.
-describe('sig2 recipes are the registry recipes', () => {
+describe('sig3 base recipes are the registry recipes', () => {
   it('gives nanoGen the registry recipe, in order', () => {
     const node = nano('n', {});
     const signature = computeGenerationSignature(node, [], lookup(node));
-    const own = signature.slice('sig2:nanoGen|'.length, signature.indexOf('|refs('));
+    const own = signature.slice('sig3:nanoGen|'.length, signature.indexOf('|refs('));
     expect(own.split('|').map((pair) => pair.split('=')[0])).toEqual([
       ...NANO_GEN_SIGNATURE_FIELDS,
     ]);
@@ -269,7 +300,7 @@ describe('sig2 recipes are the registry recipes', () => {
     for (const type of ['videoGen', 'veoDirector', 'veoFast'] as const) {
       const node: StudioNode = { id: 'v', position: { x: 0, y: 0 }, type, data: {} };
       const signature = computeGenerationSignature(node, [], lookup(node));
-      const own = signature.slice(`sig2:${type}|`.length, signature.indexOf('|refs('));
+      const own = signature.slice(`sig3:${type}|`.length, signature.indexOf('|refs('));
       expect(own.split('|').map((pair) => pair.split('=')[0])).toEqual([
         ...VIDEO_GENERATOR_SIGNATURE_FIELDS,
       ]);

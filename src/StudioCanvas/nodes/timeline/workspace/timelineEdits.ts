@@ -307,7 +307,7 @@ const libraryRef = (asset: VideoEditorPoolAsset) => ({
   ...(asset.versionId ? { renditionId: asset.versionId } : {}),
 });
 
-/** The lane kind an asset lands on: stills can only be layers, never the main sequence. */
+/** The lane kind an asset lands on: stills default to a layer unless dropped onto a picture track. */
 export const laneKindForAsset = (asset: VideoEditorPoolAsset): LaneKind =>
   asset.kind === 'audio' ? 'audio' : asset.kind === 'image' ? 'overlay' : 'video';
 
@@ -315,6 +315,7 @@ function clipForAsset(
   asset: VideoEditorPoolAsset,
   startSec: number,
   durationSec: number,
+  asPicture = false,
 ): EditorClip {
   const base = {
     id: newId(),
@@ -342,7 +343,7 @@ function clipForAsset(
       keyframes: [],
     } satisfies EditorAudioClip;
   }
-  if (asset.kind === 'image') {
+  if (asset.kind === 'image' && !asPicture) {
     return {
       ...base,
       kind: 'overlay',
@@ -366,7 +367,8 @@ function clipForAsset(
     transform: IDENTITY_TRANSFORM,
     crop: NO_CROP,
     blendMode: 'normal',
-    audioEnabled: true,
+    audioEnabled: asset.kind !== 'image',
+    ...(asset.kind === 'image' ? {mediaKind:'image' as const} : {}),
     effects: [],
     keyframes: [],
   } satisfies EditorVideoClip;
@@ -380,20 +382,20 @@ function mainInsertIndex(clips: readonly EditorVideoClip[], atSec: number): numb
 
 /**
  * Place an asset at a time. `trackId` is the lane it was dropped on; a lane of the wrong
- * kind (a still dropped on V1) falls back to the first lane that can hold it.
+ * kind (music dropped on V1) falls back to the first lane that can hold it.
  */
 export function placeAssetEdit(
   project: EditorProjectV2,
   asset: VideoEditorPoolAsset,
   input: { atSec: number; trackId?: string; durationSec?: number },
 ): TimelineEdit {
-  const kind = laneKindForAsset(asset);
+  const dropped = project.tracks.find((track) => track.id === input.trackId);
+  const kind = asset.kind==='image' && dropped?.kind==='video' ? 'video' : laneKindForAsset(asset);
   const durationSec = Math.max(
     MIN_ASSEMBLY_CLIP_SEC,
     input.durationSec ?? asset.durationSec ?? DEFAULT_STILL_SEC,
   );
   const atSec = Math.max(0, input.atSec);
-  const dropped = project.tracks.find((track) => track.id === input.trackId);
   const main = mainVideoTrack(project);
   const target =
     dropped?.kind === kind
@@ -408,7 +410,7 @@ export function placeAssetEdit(
     forward.push(add);
     trackId = (add as Extract<EditorCommandDraft, { commandType: 'add_track' }>).track.id;
   }
-  const clip = clipForAsset(asset, atSec, durationSec);
+  const clip = clipForAsset(asset, atSec, durationSec,kind==='video');
   const label = `Add ${asset.title}`;
   if (kind === 'video' && (!target || target.id === main?.id)) {
     const current = orderedVideoClips(main);
@@ -563,7 +565,7 @@ export function trimEdit(
   const sourceIn = 'sourceInSec' in clip ? (clip.sourceInSec ?? 0) : 0;
   const hasMedia =
     clip.kind === 'nested_sequence' ||
-    ('source' in clip && !(clip.kind === 'overlay' && clip.mediaKind === 'image'));
+    ('source' in clip && !('mediaKind' in clip && clip.mediaKind === 'image'));
   const sourceDuration =
     clip.kind === 'nested_sequence'
       ? resolveNestedSequence(project, clip)?.durationSec
@@ -588,7 +590,7 @@ export function trimEdit(
       durationSec: end - nextStart,
       timelineStartSec: nextStart,
       ...('sourceInSec' in clip
-        ? { sourceInSec: Math.max(0, sourceIn + (nextStart - start) * rate) }
+        ? { sourceInSec: hasMedia ? Math.max(0, sourceIn + (nextStart - start) * rate) : 0 }
         : {}),
     };
   } else {
@@ -865,39 +867,14 @@ export const setTrackStateEdit = (
   forward: [{ commandType: 'set_track_state', trackId: track.id, ...state }],
 });
 
-/**
- * Track header toggles. Muting a video track silences its clips' own sound — it never
- * takes the picture away or hands the main-track role to another track (the compositor,
- * the render gate and the reducer all read `muted` on a video track as "not in picture").
- * Hiding picture is `enabled`.
- */
+/** Track controls change the track state without altering individual clips. */
 export function trackStateEdit(
   project: EditorProjectV2,
   trackId: string,
   state: { muted?: boolean; locked?: boolean; enabled?: boolean },
 ): TimelineEdit | null {
   const track = project.tracks.find((candidate) => candidate.id === trackId);
-  if (!track) return null;
-  const { muted, ...rest } = state;
-  const forward: EditorCommandDraft[] = [];
-  if (muted !== undefined && track.kind === 'video') {
-    forward.push(
-      ...track.clips
-        .filter((clip) => clip.audioEnabled === muted)
-        .map((clip) => ({
-          commandType: 'upsert_clip' as const,
-          trackId,
-          clip: { ...clip, audioEnabled: !muted },
-        })),
-    );
-    if (track.muted) forward.push({ commandType: 'set_track_state', trackId, muted: false });
-  } else if (muted !== undefined) {
-    forward.push({ commandType: 'set_track_state', trackId, muted });
-  }
-  if (Object.keys(rest).length > 0) {
-    forward.push({ commandType: 'set_track_state', trackId, ...rest });
-  }
-  return forward.length > 0 ? { label: `Update ${track.name}`, forward } : null;
+  return track ? setTrackStateEdit(track, state) : null;
 }
 
 export const removeTrackEdit = (track: EditorTrack): TimelineEdit => ({

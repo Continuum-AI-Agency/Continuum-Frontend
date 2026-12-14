@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { STUDIO_NODE_REGISTRY } from '@continuum/contracts';
+import { NANO_BANANA_3_MASK_INPUT, STUDIO_NODE_REGISTRY } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type React from 'react';
 import {
@@ -76,6 +76,7 @@ mock.module('@/lib/organic/skills', () => ({
   useBrandSkills: () => ({ all: [], skills: [], templates: [], isLoading: false }),
 }));
 
+const { serializeWorkflowSnapshot } = await import('../utils/workflowSerialization');
 const { useStudioStore } = await import('../stores/useStudioStore');
 const { NodeInspectorPanel } = await import('./NodeInspectorPanel');
 
@@ -85,6 +86,7 @@ const seed = (...nodes: Array<Partial<StoreNode> & { id: string; type: string }>
   useStudioStore.setState({
     brandId: 'brand-1',
     saveTrigger: 0,
+    edges: [],
     nodes: nodes.map(
       (node) => ({ position: { x: 0, y: 0 }, data: {}, selected: true, ...node }) as StoreNode,
     ),
@@ -193,6 +195,159 @@ describe('NodeInspectorPanel', () => {
     });
 
     expect(data().imageSize).toBe('2K');
+  });
+
+  it('saves a mask edit with a valid size, edit prompt and both input wires', () => {
+    seed(
+      {
+        id: 'gen',
+        type: 'nanoGen',
+        data: { model: 'nano-banana-3', imageSize: '8K', variationCount: 4 },
+      },
+      { id: 'base', type: 'image', selected: false },
+      { id: 'mask', type: 'image', selected: false },
+    );
+    render(<NodeInspectorPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mask edit' }));
+    expect(data()).toMatchObject({ task: 'mask_edit', imageSize: '1K', variationCount: 1 });
+    expect(screen.queryByRole('button', { name: '8K' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Edit prompt'), {
+      target: { value: 'Make the lamp brass' },
+    });
+    act(() => {
+      const store = useStudioStore.getState();
+      store.setEdges([
+        {
+          id: 'base-wire',
+          source: 'base',
+          sourceHandle: 'image',
+          target: 'gen',
+          targetHandle: 'ref-image',
+        },
+        {
+          id: 'mask-wire',
+          source: 'mask',
+          sourceHandle: 'image',
+          target: 'gen',
+          targetHandle: NANO_BANANA_3_MASK_INPUT,
+        },
+      ]);
+    });
+    const store = useStudioStore.getState();
+    const saved = JSON.parse(
+      JSON.stringify(serializeWorkflowSnapshot(store.nodes, store.edges, 'bezier')),
+    );
+    expect(saved.nodes[0].data).toMatchObject({
+      task: 'mask_edit',
+      imageSize: '1K',
+      positivePrompt: 'Make the lamp brass',
+    });
+    expect(saved.edges.map((edge: { targetHandle: string }) => edge.targetHandle)).toEqual([
+      'ref-image',
+      NANO_BANANA_3_MASK_INPUT,
+    ]);
+    expect(store.saveTrigger).toBe(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Upscale' }));
+    expect(data().task).toBe('mask_edit');
+    expect(useStudioStore.getState().edges).toHaveLength(2);
+    expect(show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Disconnect the mask before changing this mode or model.',
+      }),
+    );
+  });
+
+  it('limits upscale to its target sizes and persists a selected perception map', () => {
+    seed({
+      id: 'gen',
+      type: 'nanoGen',
+      data: {
+        model: 'nano-banana-3',
+        imageSize: '1K',
+        variationCount: 4,
+        background: 'transparent',
+        thinkingLevel: 'high',
+        grounding: true,
+      },
+    });
+    render(<NodeInspectorPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Upscale' }));
+    expect(data()).toMatchObject({
+      task: 'upscale',
+      imageSize: '2K',
+      variationCount: 1,
+      maxReferenceImages: 1,
+    });
+    expect(data().thinkingLevel).toBeUndefined();
+    expect(data().grounding).toBeUndefined();
+    expect(screen.queryByRole('button', { name: '1K' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '16:9' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '8K' }));
+    expect(data().imageSize).toBe('8K');
+    fireEvent.click(screen.getByRole('button', { name: 'Perception map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Object instances' }));
+    expect(data()).toMatchObject({ task: 'perception', perception: 'instances', imageSize: '8K' });
+    expect(data().background).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'Transparent' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Nano Banana 2 Lite/ }));
+    expect(data().model).toBe('nano-banana-2-lite');
+    expect(data().task).toBeUndefined();
+    expect(data().perception).toBeUndefined();
+    expect(data().maxReferenceImages).toBeUndefined();
+  });
+
+  it('keeps existing variation output and source wires when a mode would invalidate them', () => {
+    seed(
+      { id: 'gen', type: 'nanoGen', data: { model: 'nano-banana-3', variationCount: 4 } },
+      { id: 'first', type: 'image', selected: false },
+      { id: 'second', type: 'image', selected: false },
+      { id: 'next', type: 'nanoGen', selected: false },
+    );
+    const first = {
+      id: 'base',
+      source: 'first',
+      sourceHandle: 'image',
+      target: 'gen',
+      targetHandle: 'ref-image',
+    };
+    const second = {
+      id: 'other',
+      source: 'second',
+      sourceHandle: 'image',
+      target: 'gen',
+      targetHandle: 'ref-image',
+    };
+    const output = {
+      id: 'variant',
+      source: 'gen',
+      sourceHandle: 'image-2',
+      target: 'next',
+      targetHandle: 'ref-image',
+    };
+    useStudioStore.getState().setEdges([first, second, output]);
+    render(<NodeInspectorPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Upscale' }));
+    expect(data().task).toBeUndefined();
+    expect(useStudioStore.getState().edges).toHaveLength(3);
+    expect(show).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        description:
+          'Disconnect secondary variation outputs before switching to a single-image task.',
+      }),
+    );
+
+    act(() => useStudioStore.getState().setEdges([first, second]));
+    fireEvent.click(screen.getByRole('button', { name: 'Perception map' }));
+    expect(data().task).toBeUndefined();
+    expect(useStudioStore.getState().edges).toHaveLength(2);
+    expect(show).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        description: 'Keep one source image connected before switching to this task.',
+      }),
+    );
   });
 
   it('renders the omni section and locks the ratio once a chain exists', () => {

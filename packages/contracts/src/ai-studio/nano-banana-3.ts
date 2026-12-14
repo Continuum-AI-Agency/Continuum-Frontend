@@ -17,6 +17,10 @@ export const imageBackgroundModeSchema = z.enum(IMAGE_BACKGROUND_MODES);
 export type ImageBackgroundMode = z.infer<typeof imageBackgroundModeSchema>;
 
 /** `thinkingConfig.thinkingLevel`. Medium is the model's own default. */
+export const NANO_BANANA_3_SEARCH_TYPES = ['web', 'image'] as const;
+export const NANO_BANANA_3_OUTPUT_MIME_TYPES = ['image/png', 'image/jpeg'] as const;
+export const NANO_BANANA_3_MEDIA_RESOLUTIONS = ['low', 'medium', 'high', 'ultra_high'] as const;
+
 export const IMAGE_THINKING_LEVELS = ['minimal', 'medium', 'high'] as const;
 export const imageThinkingLevelSchema = z.enum(IMAGE_THINKING_LEVELS);
 export type ImageThinkingLevel = z.infer<typeof imageThinkingLevelSchema>;
@@ -104,14 +108,79 @@ export const nanoBanana3OptionsSchema = z.object({
   thinking_level: imageThinkingLevelSchema.optional(),
   /** Google Web + Image Search grounding. */
   grounding: z.boolean().optional(),
+  search_types: z.array(z.enum(NANO_BANANA_3_SEARCH_TYPES)).min(1).max(2).optional(),
+  include_thoughts: z.boolean().optional(),
+  output_mime_type: z.enum(NANO_BANANA_3_OUTPUT_MIME_TYPES).optional(),
+  media_resolution: z.enum(NANO_BANANA_3_MEDIA_RESOLUTIONS).optional(),
   layer_count: z.number().int().min(LAYER_COUNT_MIN).max(LAYER_COUNT_MAX).optional(),
   /** Names of the layers to split out, in z-order after the background (optional). */
-  layer_names: z.array(z.string().min(1).max(120)).max(LAYER_COUNT_MAX - 1).optional(),
+  layer_names: z
+    .array(z.string().min(1).max(120))
+    .max(LAYER_COUNT_MAX - 1)
+    .optional(),
   cutout_targets: z.array(z.string().min(1).max(200)).min(1).max(MAX_CUTOUT_TARGETS).optional(),
   cutout_placement: cutoutPlacementSchema.optional(),
   perception: perceptionMapSchema.optional(),
 });
 export type NanoBanana3Options = z.infer<typeof nanoBanana3OptionsSchema>;
+
+export const NANO_BANANA_3_GENERATOR_TASKS = [
+  'generate',
+  'mask_edit',
+  'upscale',
+  'perception',
+] as const;
+export const NANO_BANANA_3_MASK_INPUT = 'mask-in';
+
+export function parseNanoBanana3NodeOptions(data: Record<string, unknown>) {
+  const options = {
+    task: data.task,
+    background: data.background,
+    thinking_level: data.thinkingLevel,
+    grounding: data.grounding,
+    search_types: data.searchTypes,
+    include_thoughts: data.includeThoughts,
+    output_mime_type: data.outputMimeType,
+    media_resolution: data.mediaResolution,
+    layer_count: data.layerCount,
+    layer_names: data.layerNames,
+    cutout_targets: data.cutoutTargets,
+    cutout_placement: data.cutoutPlacement,
+    perception: data.perception,
+  };
+  return nanoBanana3OptionsSchema.safeParse(
+    Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)),
+  );
+}
+
+export function nanoBanana3GeneratorIssues(
+  options: NanoBanana3Options,
+  context: { references: number; masks: number; imageSize?: string; variations?: number },
+): string[] {
+  const task = options.task ?? 'generate';
+  if (!NANO_BANANA_3_GENERATOR_TASKS.some((mode) => mode === task))
+    return [`task "${task}" needs its dedicated Canvas action node`];
+  const issues = nanoBanana3OptionIssues(options, {
+    hasSourceImage: context.references > 0,
+    hasMask: context.masks > 0,
+    imageSize: context.imageSize,
+  });
+  if (context.masks > 1) issues.push('mask_edit accepts one mask');
+  if (task !== 'generate' && (context.variations ?? 1) > 1)
+    issues.push(`task "${task}" returns one image per generator node`);
+  if ((task === 'upscale' || task === 'perception') && context.references > 1)
+    issues.push(`task "${task}" accepts exactly one source image`);
+  if (task === 'upscale' && !context.imageSize)
+    issues.push('upscale requires imageSize 2K, 4K or 8K');
+  if (
+    task === 'upscale' &&
+    (options.thinking_level || options.include_thoughts || options.media_resolution)
+  )
+    issues.push('upscale does not use thinking or media resolution controls');
+  if (task === 'perception' && options.background && options.background !== 'opaque')
+    issues.push('perception maps have an opaque background');
+  return issues;
+}
 
 export const NANO_BANANA_3_OPTION_KEYS = Object.keys(
   nanoBanana3OptionsSchema.shape,
@@ -165,7 +234,7 @@ export function nanoBanana3OptionIssues(
     issues.push(`upscale targets 2K, 4K or 8K, not ${context.imageSize}`);
   }
   if (
-    (task === 'mask_edit' || task === 'layered_svg') &&
+    task === 'mask_edit' &&
     context.imageSize &&
     !(NANO_BANANA_3_MASK_MAX_SIZES as readonly string[]).includes(context.imageSize)
   ) {
@@ -174,8 +243,49 @@ export function nanoBanana3OptionIssues(
   if (task === 'split_layers' && options.background === 'transparent') {
     issues.push('split_layers keeps an opaque background layer; leave background on auto');
   }
-  if (options.layer_count !== undefined && task !== 'split_layers') {
-    issues.push('layer_count is only read by task "split_layers"');
+  if ((options.layer_count !== undefined || options.layer_names) && task !== 'split_layers') {
+    issues.push('layer_count and layer_names are only read by task "split_layers"');
+  }
+  if (task === 'split_layers' && (options.layer_names?.length ?? 0) >= (options.layer_count ?? 4)) {
+    issues.push('layer_names names only the foreground layers');
+  }
+  if (task !== 'cutout' && (options.cutout_targets || options.cutout_placement)) {
+    issues.push('cutout targets and placement are only read by task "cutout"');
+  }
+  if (task !== 'perception' && options.perception !== undefined) {
+    issues.push('perception is only read by task "perception"');
+  }
+  if (
+    (task === 'upscale' || task === 'layered_svg') &&
+    (options.grounding || options.search_types)
+  ) {
+    issues.push(`${task} does not accept search tools`);
+  }
+  if (
+    options.search_types &&
+    (options.grounding === false ||
+      new Set(options.search_types).size !== options.search_types.length)
+  ) {
+    issues.push('search_types must select enabled, distinct search tools');
+  }
+  if (task === 'mask_edit' && (options.output_mime_type || options.media_resolution)) {
+    issues.push('the native mask adapter does not take explicit output MIME or media resolution');
+  }
+  if (
+    task === 'upscale' &&
+    (options.output_mime_type ||
+      options.media_resolution ||
+      options.include_thoughts ||
+      options.thinking_level)
+  ) {
+    issues.push('native upscale takes the source, target size and optional background');
+  }
+  if (
+    options.output_mime_type === 'image/jpeg' &&
+    (options.background === 'transparent' ||
+      ['cutout', 'perception', 'layered_svg', 'split_layers'].includes(task))
+  ) {
+    issues.push('this task or background requires lossless PNG output');
   }
   if (task === 'cutout' && !options.cutout_targets?.length) {
     issues.push('task "cutout" needs at least one cutout_targets entry');

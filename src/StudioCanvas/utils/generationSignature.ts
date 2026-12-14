@@ -16,7 +16,7 @@ import type { StudioNode } from '../types';
 // matching the base64 strip in workflowSerialization (isEncodedPayload), so it
 // is never dropped on save.
 
-const SIGNATURE_VERSION = 'sig2';
+const SIGNATURE_VERSION = 'sig3';
 
 const VIDEO_GENERATOR_FIELDS = [
   'prompt',
@@ -74,6 +74,7 @@ const SIG1_OWN_FIELDS_BY_TYPE: Record<string, readonly string[]> = {
 const OWN_FIELDS_BY_VERSION: Record<string, Record<string, readonly string[]>> = {
   sig1: SIG1_OWN_FIELDS_BY_TYPE,
   sig2: OWN_FIELDS_BY_TYPE,
+  sig3: OWN_FIELDS_BY_TYPE,
 };
 
 // Node types whose output is fully determined by their own settings + wiring, so
@@ -135,7 +136,34 @@ function signatureForVersion(
 ): string {
   const data = node.data as Record<string, unknown>;
   const fields = ownFieldsByType[node.type ?? ''] ?? [];
-  const own = fields.map((field) => `${field}=${field === 'turnSpeakers' ? JSON.stringify(data[field] ?? []) : serializeValue(data[field])}`).join('|');
+  // A saved sig1 or sig2 knows nothing about the new controls. Keep its
+  // original recipe so a software update alone cannot trigger a paid rerun.
+  const controls =
+    version !== 'sig3'
+      ? []
+      : node.type === 'nanoGen'
+        ? [
+            'task',
+            'perception',
+            'background',
+            'thinkingLevel',
+            'grounding',
+            'searchTypes',
+            'includeThoughts',
+            'outputMimeType',
+            'mediaResolution',
+            'variationCount',
+            'imageOptions',
+          ]
+        : ['videoGen', 'veoDirector', 'veoFast'].includes(node.type ?? '')
+          ? ['generateAudio', 'seed']
+          : [];
+  const own = [...fields, ...controls.filter((field) => data[field] !== undefined)]
+    .map(
+      (field) =>
+        `${field}=${field === 'turnSpeakers' ? JSON.stringify(data[field] ?? []) : serializeValue(data[field])}`,
+    )
+    .join('|');
   const refs = referenceSignature(node, edges, nodeById);
   return `${version}:${node.type ?? ''}|${own}|refs(${refs})`;
 }

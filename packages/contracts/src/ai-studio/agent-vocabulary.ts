@@ -83,7 +83,18 @@ function describePerVideoModel(valuesOf: (model: VideoGeneratorModel) => string)
 }
 
 const CONFIG_FIELD_HINTS: Record<string, string> = {
+  generateAudio: 'boolean on Veo. Omni includes sound.',
+  seed: 'Veo only. Use the range returned by billing_status models with id.',
+  imageOptions:
+    'GPT Image and FLUX only. Read billing_status models by id for nested field names and limits.',
+  searchTypes: 'Distinct web and/or image, with grounding enabled.',
+  includeThoughts: 'boolean',
+  outputMimeType: 'image/png or image/jpeg where supported',
+  mediaResolution: 'low|medium|high|ultra_high',
+  variationCount: 'One output per server run. Multiple variations require the browser.',
   imageSize: `${IMAGE_SIZES.join('|')} — MODEL-DEPENDENT, see below`,
+  task: 'Nano Banana 3 only: generate|mask_edit|upscale|perception',
+  perception: 'depth|normals|instances — for task perception',
   aspectRatio: '16:9, 9:16, 1:1, …',
   // CONDITIONAL, and the condition is the one an agent trips first: Veo pins a referenced
   // render to 8 seconds. Wire ANYTHING into a Veo node's ref-image or first/last-frame
@@ -280,13 +291,8 @@ function describeVideoModels(): string {
     'DO NOT set `model` on a nanoGen at all unless the user names one — the default',
     '(nano-banana-3, Nano Banana 3) is the first-party model. gpt-image-* / flux-2-* are external',
     'paid providers reserved for an explicit user request.',
-    'NANO BANANA 3 EDITS are action nodes, not nanoGen settings: image.upscale (2K/4K/8K),',
-    'image.splitLayers (3-6 layers), image.cutout (named objects to transparent PNGs),',
-    'image.maskEdit (mask-in white = editable), image.layeredSvg (editable SVG),',
-    'image.perceptionMap (depth/normals/instances), image.removeBackground (engine nano-banana-3).',
-    'A nano-banana-3 nanoGen also takes data.background (auto|transparent|opaque),',
-    'data.thinkingLevel (minimal|medium|high) and data.grounding (Google Search).',
-    '',
+    'Nano Banana 3 nanoGen tasks: data.task = generate, upscale (2K/4K/8K), perception (data.perception = depth, normals or instances), or mask_edit (1K/2K, white PNG on mask-in). For all edits, wire the source first on ref-images. For multiple outputs use type action with data.actionId set to image.splitLayers, image.cutout or image.layeredSvg. Read billing_status models={id:"nano-banana-3"} for data.config and wiring.',
+    'Nano Banana 3 also takes background (auto/transparent/opaque), thinkingLevel (minimal/medium/high), and grounding (boolean), where supported by the task.',
     'IMAGE SIZES — a nanoGen `data.imageSize` is only legal for the models that take one:',
     ...PICKABLE_IMAGE_GENERATOR_MODELS.map((model) =>
       supportsImageSize(model)

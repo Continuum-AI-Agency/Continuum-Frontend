@@ -17,7 +17,14 @@ import {
   isStudioGenerationErrorCode,
   LAYER_EDITOR_IMAGE_INPUT_HANDLE,
   MAX_BATCH_ITEMS,
+  NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_MASK_INPUT,
+  nanoBanana3GeneratorIssues,
+  nanoBanana3ActionCall,
+  nanoBanana3ActionOutputCount,
+  nanoBanana3ActionOutputIndex,
   type OmniGenRequest,
+  parseNanoBanana3NodeOptions,
   type RegisterCanvasAssetResponse,
   routerLockedType,
   STUDIO_MEDIA_NODE_TYPES,
@@ -55,6 +62,7 @@ import type {
   HyperframesAgentNodeData,
   ImageNodeData,
   LayerEditorNodeData,
+  NanoGenNodeData,
   StudioNode,
   TimelineEditorNodeData,
   TimelineItem,
@@ -95,6 +103,7 @@ import {
 } from './export/runExport';
 import { extractVideoFrame } from './extractVideoFrame';
 import { computeGenerationSignature, isSignatureTracked, nodeIsStale } from './generationSignature';
+import { imageTaskTakesOneSource, isImageReferenceInput } from './imageGeneratorTasks';
 import { readNodeAssetRef } from './nodeAssetRef';
 import { hasHydratableMediaReference, rehydrateWorkflowMediaNodes } from './rehydrateWorkflowMedia';
 import { runFastCutNode } from './runFastCutNode';
@@ -297,6 +306,12 @@ const resolveTextInput = (
 const isHttpUrl = (value?: string | null): value is string =>
   typeof value === 'string' && /^https?:\/\//i.test(value.trim());
 
+function outputForEdge(edge: Edge, outputs: Map<string, NodeOutput>): NodeOutput | undefined {
+  const output = outputs.get(edge.source);
+  const index = nanoBanana3ActionOutputIndex(edge.sourceHandle);
+  return index === undefined ? output : output?.type === 'collection' ? output.items[index] : undefined;
+}
+
 // Readiness/availability check for an image reference. A signed URL counts as
 // available (the Backend resolves it to bytes), so base64 may be empty.
 //
@@ -308,7 +323,8 @@ const resolveImageInput = (
   resolvedOutputs: Map<string, NodeOutput>,
   nodeById: Map<string, StudioNode>,
 ): { base64: string; mimeType: string } | undefined => {
-  const output = resolvedOutputs.get(edge.source);
+  const output = outputForEdge(edge, resolvedOutputs);
+  if (!output && nanoBanana3ActionOutputIndex(edge.sourceHandle) !== undefined) return undefined;
   if (output?.type === 'image' && (output.base64 || isHttpUrl(output.url))) {
     return { base64: output.base64 ?? '', mimeType: output.mimeType };
   }
@@ -677,10 +693,13 @@ const findMissingOptionalInput = (
   });
 
   if (node.type === 'nanoGen') {
-    const refEdges = incomingEdges.filter((edge) =>
-      ['ref-image', 'ref-images'].includes(edge.targetHandle ?? ''),
+    const refEdges = incomingEdges.filter(({ targetHandle }) =>
+      isImageReferenceInput(targetHandle),
     );
-    for (const edge of refEdges) {
+    const maskEdges = incomingEdges.filter(
+      ({ targetHandle }) => targetHandle === NANO_BANANA_3_MASK_INPUT,
+    );
+    for (const edge of [...refEdges, ...maskEdges]) {
       if (feedsCollection(edge, resolvedOutputs)) continue;
       if (!resolveImageInput(edge, resolvedOutputs, nodeById)) {
         return unresolved(edge, edge.targetHandle ?? 'ref-images');
@@ -802,7 +821,7 @@ const collectionInputFor = (
     // expands the collection onto the port instead.
     if (port.max > 1) continue;
     const edge = getIncomingEdges(edges, nodeId).find((e) => e.targetHandle === port.handle);
-    const output = edge ? resolvedOutputs.get(edge.source) : undefined;
+    const output = edge ? outputForEdge(edge, resolvedOutputs) : undefined;
     if (output?.type === 'collection') {
       return { handle: port.handle, modality: port.modality, items: output.items };
     }
@@ -844,6 +863,7 @@ const resolveActionInputsFor = async (
     // string forever and `video.stitch` had nothing to stitch, however many edges the
     // user wired.
     const wired = incoming.filter((candidate) => candidate.targetHandle === port.handle);
+    if (wired.length === 0 && port.optional) continue;
     if (wired.length === 0)
       throw new WorkflowUiError(
         `Nothing is connected to this action's "${port.handle}" input`,
@@ -851,7 +871,7 @@ const resolveActionInputsFor = async (
       );
 
     for (const edge of wired.slice(0, port.max)) {
-      const collection = resolvedOutputs.get(edge.source);
+      const collection = outputForEdge(edge, resolvedOutputs);
       if (collection?.type === 'collection') {
         // A collection on a many-input port IS the port's inputs — a batch of two
         // clips wired into Stitch is two clips to stitch. Ports that take one are
@@ -872,7 +892,7 @@ const resolveActionInputsFor = async (
         continue;
       }
 
-      const output = resolvedOutputs.get(edge.source);
+      const output = outputForEdge(edge, resolvedOutputs);
       if (output) {
         const resolved = {
           ...actionInputFromOutput(output, port.handle),
@@ -891,6 +911,8 @@ const resolveActionInputsFor = async (
         continue;
       }
 
+      if (nanoBanana3ActionOutputIndex(edge.sourceHandle) !== undefined)
+        throw unresolvedInputError(port.handle, nodeById.get(edge.source), resolvedOutputs);
       // No run output yet: read the reference node's own durable fields. This is how a
       // plain image/video node feeds an action without ever having "run".
       const sourceData = (nodeById.get(edge.source)?.data ?? {}) as Record<string, unknown>;
@@ -1310,6 +1332,26 @@ const getNodeReadiness = (
         reason: 'Pick an operation for this action',
         uiFailure: workflowFailure('workflow_pick_an_operation_for_this_act_1a72d079'),
       };
+    const promptInput = incomingEdges.find((edge) => edge.targetHandle === 'prompt-in');
+    const call = nanoBanana3ActionCall(
+      def.id,
+      node.data.config,
+      promptInput ? resolveTextInput(promptInput, resolvedOutputs, nodeById, edges) : undefined,
+    );
+    if (call?.options.task === 'layered_svg' && !call.prompt && !incomingEdges.some((edge) => edge.targetHandle === 'in')) {
+      return {
+        ready: false,
+        reason: 'Connect an image or add a brief for a layered SVG.',
+        uiFailure: workflowFailure('workflow_add_or_connect_a_prompt_e95829ba'),
+      };
+    }
+    if (call?.options.task === 'mask_edit' && !call.prompt) {
+      return {
+        ready: false,
+        reason: 'Mask editing needs an edit prompt.',
+        uiFailure: workflowFailure('workflow_add_or_connect_a_prompt_e95829ba'),
+      };
+    }
     for (const port of def.inputs) {
       // EVERY edge on the port, not just the first. Judging a many-input port by one
       // wire let the scheduler start the node while its other sources were still
@@ -1317,6 +1359,7 @@ const getNodeReadiness = (
       // with both wires plainly drawn (#305) — the same early start that handed Stitch
       // one clip (#304).
       const wired = incomingEdges.filter((candidate) => candidate.targetHandle === port.handle);
+      if (wired.length === 0 && port.optional) continue;
       if (wired.length === 0)
         return {
           ready: false,
@@ -1334,7 +1377,7 @@ const getNodeReadiness = (
         // text op read as permanently not-ready, and the run bailed in preflight
         // without saying why.
         const available =
-          resolvedOutputs.get(edge.source)?.type === 'collection' ||
+          outputForEdge(edge, resolvedOutputs)?.type === 'collection' ||
           (port.modality === 'text'
             ? resolveTextInput(edge, resolvedOutputs, nodeById, edges) !== undefined
             : port.modality === 'image'
@@ -1420,10 +1463,48 @@ const getNodeReadiness = (
   // runtime has not shipped. Parking them would hang the run instead.
   if (UNIMPLEMENTED_RUNNABLE_TYPES[node.type as StudioNodeType]) return { ready: true };
 
+  const imageData = node.type === 'nanoGen' ? (node.data as NanoGenNodeData) : undefined;
+  const task = imageData?.model === NANO_BANANA_3_CANVAS_MODEL ? imageData.task : undefined;
+  if (task && task !== 'generate') {
+    const options = parseNanoBanana3NodeOptions(imageData ?? {});
+    if (!options.success)
+      return {
+        ready: false,
+        reason: options.error.issues.map(({ message }) => message).join('; '),
+      };
+    const references = incomingEdges.filter(({ targetHandle }) =>
+      isImageReferenceInput(targetHandle),
+    ).length;
+    const masks = incomingEdges.filter(
+      ({ targetHandle }) => targetHandle === NANO_BANANA_3_MASK_INPUT,
+    ).length;
+    const issues = nanoBanana3GeneratorIssues(options.data, {
+      references,
+      masks,
+      imageSize: imageData?.imageSize,
+      variations: imageData?.variationCount,
+    });
+    if (issues.length) {
+      const message = !references
+        ? 'nb3_source_required'
+        : task === 'mask_edit' && !masks
+          ? 'nb3_mask_required'
+          : 'nb3_task_invalid_settings';
+      return { ready: false, reason: issues.join('; '), uiFailure: workflowFailure(message) };
+    }
+    if (incomingEdges.some((edge) => feedsCollection(edge, resolvedOutputs))) {
+      return {
+        ready: false,
+        reason: 'Nano Banana 3 image tasks take individual inputs.',
+        uiFailure: workflowFailure('nb3_task_individual_inputs'),
+      };
+    }
+  }
+
   const prompt = getPromptValue(node, incomingEdges, resolvedOutputs, nodeById, edges);
   // `fromCollection` is a batch on the prompt port: the fan-out unwraps it to one item
   // per run, so there is no single string to find here and there never will be (#300).
-  if (!prompt.value && !prompt.fromCollection) {
+  if (!imageTaskTakesOneSource(task) && !prompt.value && !prompt.fromCollection) {
     if (!prompt.fromEdge)
       return {
         ready: false,
@@ -1604,7 +1685,11 @@ const buildOptimisticPreflightOutputs = (
       node.type === 'frameExtract' ||
       actionModality === 'image'
     ) {
-      outputs.set(node.id, { type: 'image', base64: 'preflight-ready', mimeType: 'image/png' });
+      const image = { type: 'image', base64: 'preflight-ready', mimeType: 'image/png' } as const;
+      const count = nanoBanana3ActionOutputCount(node.data.actionId, node.data.config);
+      outputs.set(node.id, count > 1
+        ? { type: 'collection', itemType: 'image', items: Array.from({ length: count }, () => image) }
+        : image);
     } else if (node.type === 'batch') {
       // A batch's modality is known before anything runs — it is the item kind. Leaving
       // it unset made every consumer of a batch read as not-ready during preflight, and
@@ -2613,6 +2698,7 @@ export async function executeWorkflow(
           {
             type: item.type,
             mimeType: item.type === 'image' ? item.mimeType : (item.mimeType ?? 'video/mp4'),
+            ...(item.type === 'image' && item.role ? { role: item.role } : {}),
             storagePath: item.storagePath,
             storageBucket: item.storageBucket,
             assetId: item.assetId,
@@ -2759,7 +2845,10 @@ export async function executeWorkflow(
           resolvedOutputs,
           onJob: (jobId, inputHash) => {
             const store = useStudioStore.getState();
-            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined, lipSyncPendingInputHash: inputHash });
+            store.updateNodeData(nodeId, {
+              lipSyncPendingJobId: jobId ?? undefined,
+              lipSyncPendingInputHash: inputHash,
+            });
             store.triggerSave();
           },
           onProgress: (completed, total) =>
@@ -2859,6 +2948,7 @@ export async function executeWorkflow(
           aspectRatio,
           resolution,
           references: references.length > 0 ? references : undefined,
+          ...(turn==='generate' && typeof data.durationSeconds==='number'?{durationSeconds:data.durationSeconds}:{}),
           sourceVideo,
           skillIds: Array.isArray(data.skillIds) ? (data.skillIds as string[]) : undefined,
           // Unset resolves to the canvas default HERE, as on every other generator —

@@ -1,4 +1,9 @@
-import type { NanoBanana3Options, ShaderStackV1 } from '@continuum/contracts';
+import type {
+  ExternalImageOptions,
+  ImageOutputRole,
+  NanoBanana3Options,
+  ShaderStackV1,
+} from '@continuum/contracts';
 import type {
   BrandBookPieceKind,
   BrandDirectionPiece,
@@ -24,6 +29,7 @@ export type NodeExecutionState = {
 // Shared by the single-image and multi-variation outputs so a variation can never
 // be a second-class image that skips storage, re-signing, or the asset ledger.
 export type ImageOutputItem = {
+  role?: ImageOutputRole;
   base64?: string;
   mimeType: string;
   url?: string;
@@ -173,10 +179,17 @@ export interface GenerationPayload {
   aspectRatio?: string;
   resolution?: string;
   imageSize?: ImageSize;
+  imageOptions?: ExternalImageOptions;
   /** Nano Banana 3's task and controls, sent as-is on the wire. Absent for other models. */
   nanoBanana3?: NanoBanana3Options;
   /** A mask edit's binary PNG mask (white = editable); it masks the first reference image. */
-  maskImage?: { data: string; mimeType: string };
+  maskImage?: {
+    data?: string;
+    imageUrl?: string;
+    storageBucket?: string;
+    storagePath?: string;
+    mimeType: string;
+  };
   // How many variations to generate. Omitted at 1 so a plain generation sends
   // exactly the payload it always has.
   numImages?: number;
@@ -216,6 +229,7 @@ export interface GenerationPayload {
     filename?: string;
   }>;
   seed?: number;
+  generateAudio?: boolean;
   cfgScale?: number;
   steps?: number;
 }

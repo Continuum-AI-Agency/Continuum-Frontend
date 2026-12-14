@@ -13,19 +13,21 @@ import {
   getVideoGeneratorResolutions,
   resolveVideoGeneratorModel,
   resolveVideoGeneratorReferenceMode,
+  VEO_SEED_RANGE,
   VIDEO_GENERATOR_DURATIONS,
   VIDEO_GENERATOR_MODEL_GROUPS,
   VIDEO_GENERATOR_MODEL_LABELS,
   VIDEO_GENERATOR_REFERENCE_MODE_LABELS,
   type VideoGeneratorModel,
   type VideoGeneratorReferenceMode,
+  videoGeneratorSupportsSeed,
   videoReferencesRequireEightSeconds,
   videoResolutionRequiresEightSeconds,
 } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { VideoGenNodeData } from '../../types';
-import { InspectorNote, InspectorSection, OptionRow } from './controls';
+import { InspectorNote, InspectorSection, InspectorSettingInput, OptionRow } from './controls';
 
 type Resolution = NonNullable<VideoGenNodeData['resolution']>;
 
@@ -123,6 +125,26 @@ export function VideoGenSection({
           options={getVideoGeneratorResolutions(model).map((value) => ({ value, label: value }))}
           onChange={(value) => onPatch({ resolution: value })}
         />
+        {videoGeneratorSupportsSeed(model) ? (
+          <>
+            <InspectorSettingInput
+              label={translateUi('image_generation_seed')}
+              type="number"
+              min={VEO_SEED_RANGE.min}
+              max={VEO_SEED_RANGE.max}
+              value={data.seed}
+              onChange={(value) => onPatch({ seed: value ? Number(value) : undefined })}
+            />
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={data.generateAudio ?? true}
+                onChange={(event) => onPatch({ generateAudio: event.currentTarget.checked })}
+              />
+              {translateUi('generate_audio_9446f5ca')}
+            </label>
+          </>
+        ) : null}
         {durationSeconds === undefined ? (
           <InspectorNote>
             {VIDEO_GENERATOR_MODEL_LABELS[model]}{' '}

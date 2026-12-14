@@ -250,14 +250,20 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
           )}
         />
       ))}
-      {sourceHandles.map((handle) => (
+      {sourceHandles.map((handle, index) => (
         <Handle
           key={handle}
           type="source"
           position={Position.Right}
           id={handle}
           className="studio-handle !size-3"
-          style={handleStyle(outputModality)}
+          style={handleStyle(
+            outputModality,
+            sourceHandles.length > 1
+              ? `${((index + 1) / (sourceHandles.length + 1)) * 100}%`
+              : undefined,
+          )}
+          title={handle}
         />
       ))}
     </div>

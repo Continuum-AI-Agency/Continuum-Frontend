@@ -435,6 +435,7 @@ export const editorVideoClipSchema = z
   .object({
     ...editorClipBaseShape,
     kind: z.literal('video'),
+    mediaKind: z.literal('image').optional(),
     source: editorMediaSourceRefSchema,
     sourceInSec: secondsSchema.default(0),
     playbackRate: z.number().finite().min(0.05).max(20).default(1),
@@ -457,6 +458,12 @@ export const editorVideoClipSchema = z
     hyperframes: editorHyperframesLinkSchema.optional(),
   })
   .strict()
+  .refine(
+    (clip) =>
+      clip.mediaKind !== 'image' ||
+      (!clip.audioEnabled && clip.playbackRate === 1 && !clip.reverse && !clip.timeRemap?.length),
+    { message: 'Main-track stills require audioEnabled=false and no video retiming.' },
+  )
   .refine(
     (clip) =>
       (clip.fadeInSec ?? 0) <= (clip.audioFadeClock?.durationSec ?? clip.durationSec) &&

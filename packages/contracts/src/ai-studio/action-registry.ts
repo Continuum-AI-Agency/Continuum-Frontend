@@ -7,20 +7,23 @@ import {
   VERNE_TITLE_MIN_CONTRAST,
   VERNE_TITLE_RIGHT_MARGIN,
 } from '../design-system/placement';
+import type { ImageSize } from './image-size';
 import {
   CUTOUT_PLACEMENTS,
   IMAGE_BACKGROUND_MODES,
+  IMAGE_TASKS_REQUIRING_SOURCE,
   IMAGE_THINKING_LEVELS,
   imageOutputRoleSchema,
   LAYER_COUNT_MAX,
   LAYER_COUNT_MIN,
   MAX_CUTOUT_TARGETS,
+  NANO_BANANA_3_ASPECT_RATIOS,
   NANO_BANANA_3_MASK_MAX_SIZES,
+  NANO_BANANA_3_SIZES,
   NANO_BANANA_3_UPSCALE_SIZES,
   type NanoBanana3Options,
   PERCEPTION_MAPS,
 } from './nano-banana-3';
-import type { ImageSize } from './image-size';
 import { shaderActionConfigSchema } from './shader-stack';
 
 // The Canvas action catalog — every deterministic operation an `action` node can run,
@@ -44,6 +47,7 @@ export interface ActionPort {
   readonly handle: string;
   readonly modality: ActionInputModality;
   readonly max: number;
+  readonly optional?: boolean;
 }
 
 export interface ActionDef {
@@ -249,42 +253,70 @@ const removeImageBackgroundConfig = removeBackgroundConfig.extend({
 // ---------------------------------------------------------------------------
 
 const nanoBanana3Thinking = z.enum(IMAGE_THINKING_LEVELS).default('medium');
+const nanoBanana3Aspect = z.enum(NANO_BANANA_3_ASPECT_RATIOS).optional();
 
-const upscaleConfig = z.object({
+const upscaleConfig = z.strictObject({
   size: z.enum(NANO_BANANA_3_UPSCALE_SIZES).default('4K'),
+  background: z.enum(IMAGE_BACKGROUND_MODES).optional(),
 });
 
-const splitLayersConfig = z.object({
-  layerCount: z.number().int().min(LAYER_COUNT_MIN).max(LAYER_COUNT_MAX).default(4),
-  // Optional names for the foreground layers, back to front, comma-separated; empty lets
-  // the model choose.
-  layerNames: z.string().max(600).default(''),
-  thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
-});
+const splitLayersConfig = z
+  .strictObject({
+    layerCount: z.number().int().min(LAYER_COUNT_MIN).max(LAYER_COUNT_MAX).default(4),
+    layerNames: z.string().max(600).default(''),
+    thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+    // The provider uses the source ratio when one is not specified.
+    size: z.enum(NANO_BANANA_3_SIZES).default('2K'),
+    aspectRatio: nanoBanana3Aspect,
+  })
+  .superRefine((value, ctx) => {
+    const names = listOf(value.layerNames);
+    if (names.length >= value.layerCount || names.some((name) => name.length > 120)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['layerNames'],
+        message: 'Name at most layerCount - 1 foreground layers, 120 characters each.',
+      });
+    }
+  });
 
-const cutoutConfig = z.object({
-  // What to cut out, comma-separated, one cutout per entry. Empty means "the main subject".
-  targets: z.string().max(1200).default(''),
-  placement: z.enum(CUTOUT_PLACEMENTS).default('in_place'),
-});
+const cutoutConfig = z
+  .strictObject({
+    targets: z.string().max(1200).default(''),
+    placement: z.enum(CUTOUT_PLACEMENTS).default('in_place'),
+    size: z.enum(NANO_BANANA_3_SIZES).default('2K'),
+    thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+  })
+  .superRefine((value, ctx) => {
+    const targets = listOf(value.targets);
+    if (targets.length > MAX_CUTOUT_TARGETS || targets.some((target) => target.length > 200)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['targets'],
+        message: 'Name at most six objects, 200 characters each.',
+      });
+    }
+  });
 
-const maskEditConfig = z.object({
+const maskEditConfig = z.strictObject({
   prompt: z.string().max(4000).default(''),
   size: z.enum(NANO_BANANA_3_MASK_MAX_SIZES).default('2K'),
   background: z.enum(IMAGE_BACKGROUND_MODES).default('auto'),
   thinking: nanoBanana3Thinking,
 });
 
-const layeredSvgConfig = z.object({
-  // Read when nothing is wired to `in`: the SVG is generated from this brief instead.
+const layeredSvgConfig = z.strictObject({
   prompt: z.string().max(4000).default(''),
   thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+  size: z.enum(NANO_BANANA_3_SIZES).default('2K'),
+  aspectRatio: nanoBanana3Aspect,
 });
 
-const perceptionMapConfig = z.object({
+const perceptionMapConfig = z.strictObject({
   map: z.enum(PERCEPTION_MAPS).default('depth'),
-  // Optional steering, e.g. "only the people" or "metric depth in metres".
   focus: z.string().max(500).default(''),
+  thinking: z.enum(IMAGE_THINKING_LEVELS).default('high'),
+  size: z.enum(NANO_BANANA_3_SIZES).optional(),
 });
 
 const aspectConfig = z.object({
@@ -679,7 +711,10 @@ export const ACTION_DEFS = {
     description: 'Isolates named objects onto transparent PNGs, one per object.',
     group: 'AI Edit',
     execution: 'sync',
-    inputs: singleImageIn,
+    inputs: [
+      { handle: 'in', modality: 'image', max: 1 },
+      { handle: 'markup-in', modality: 'image', max: 1, optional: true },
+    ],
     output: 'image',
     outputsCollection: true,
     config: cutoutConfig,
@@ -694,7 +729,7 @@ export const ACTION_DEFS = {
     inputs: [
       { handle: 'in', modality: 'image', max: 1 },
       { handle: 'mask-in', modality: 'image', max: 1 },
-      { handle: 'prompt-in', modality: 'text', max: 1 },
+      { handle: 'prompt-in', modality: 'text', max: 1, optional: true },
     ],
     output: 'image',
     config: maskEditConfig,
@@ -707,8 +742,8 @@ export const ACTION_DEFS = {
     group: 'AI Edit',
     execution: 'sync',
     inputs: [
-      { handle: 'in', modality: 'image', max: 1 },
-      { handle: 'prompt-in', modality: 'text', max: 1 },
+      { handle: 'in', modality: 'image', max: 1, optional: true },
+      { handle: 'prompt-in', modality: 'text', max: 1, optional: true },
     ],
     output: 'image',
     config: layeredSvgConfig,
@@ -1300,6 +1335,7 @@ export const NANO_BANANA_3_ACTION_IDS = [
 export interface NanoBanana3ActionCall {
   readonly options: NanoBanana3Options;
   readonly imageSize?: ImageSize;
+  readonly aspectRatio?: (typeof NANO_BANANA_3_ASPECT_RATIOS)[number];
   /** The task's free text: an edit, an SVG brief or steering. Empty sends none of its own. */
   readonly prompt: string;
 }
@@ -1323,9 +1359,16 @@ export function nanoBanana3ActionCall(
   const thinking = config.thinking as NanoBanana3Options['thinking_level'];
   switch (def.id) {
     case 'image.upscale':
-      return { options: { task: 'upscale' }, imageSize: config.size as ImageSize, prompt: '' };
+      return {
+        options: {
+          task: 'upscale',
+          background: config.background as NanoBanana3Options['background'],
+        },
+        imageSize: config.size as ImageSize,
+        prompt: '',
+      };
     case 'image.splitLayers': {
-      const names = listOf(config.layerNames).slice(0, LAYER_COUNT_MAX - 1);
+      const names = listOf(config.layerNames);
       return {
         options: {
           task: 'split_layers',
@@ -1333,17 +1376,21 @@ export function nanoBanana3ActionCall(
           ...(names.length ? { layer_names: names } : {}),
           thinking_level: thinking,
         },
+        imageSize: config.size as ImageSize,
+        aspectRatio: config.aspectRatio as NanoBanana3ActionCall['aspectRatio'],
         prompt: '',
       };
     }
     case 'image.cutout': {
-      const targets = listOf(config.targets).slice(0, MAX_CUTOUT_TARGETS);
+      const targets = listOf(config.targets);
       return {
         options: {
           task: 'cutout',
           cutout_targets: targets.length ? targets : ['the main subject'],
           cutout_placement: config.placement as NanoBanana3Options['cutout_placement'],
+          thinking_level: thinking,
         },
+        imageSize: config.size as ImageSize,
         prompt: '',
       };
     }
@@ -1360,22 +1407,53 @@ export function nanoBanana3ActionCall(
     case 'image.layeredSvg':
       return {
         options: { task: 'layered_svg', thinking_level: thinking },
+        imageSize: config.size as ImageSize,
+        aspectRatio: config.aspectRatio as NanoBanana3ActionCall['aspectRatio'],
         prompt: text(wiredPrompt) || text(config.prompt),
       };
     case 'image.perceptionMap':
       return {
-        options: { task: 'perception', perception: config.map as NanoBanana3Options['perception'] },
+        options: {
+          task: 'perception',
+          perception: config.map as NanoBanana3Options['perception'],
+          thinking_level: thinking,
+        },
+        imageSize: config.size as ImageSize,
         prompt: text(config.focus),
       };
     case 'image.removeBackground':
       if (config.engine !== 'nano-banana-3' || config.mode !== 'remove') return null;
       return {
-        options: { task: 'cutout', cutout_targets: ['the main subject'], cutout_placement: 'in_place' },
+        options: {
+          task: 'cutout',
+          cutout_targets: ['the main subject'],
+          cutout_placement: 'in_place',
+        },
         prompt: '',
       };
     default:
       return null;
   }
+}
+
+/** Durable image outputs, including the SVG and its raster preview. */
+export function nanoBanana3ActionOutputCount(actionId: unknown, config: unknown): number {
+  const call = nanoBanana3ActionCall(actionId, config);
+  switch (call?.options.task) {
+    case 'layered_svg':
+      return 2;
+    case 'split_layers':
+      return call.options.layer_count ?? 4;
+    case 'cutout':
+      return call.options.cutout_targets?.length ?? 1;
+    default:
+      return 1;
+  }
+}
+
+export function nanoBanana3ActionOutputIndex(handle?: string | null): number | undefined {
+  const matched = /^out-([0-5])$/.exec(handle ?? '');
+  return matched ? Number(matched[1]) : undefined;
 }
 
 /** The canvas's Nano Banana 3 action route: one Library image in, every output registered. */
@@ -1386,13 +1464,46 @@ export const nanoBanana3ActionRequestSchema = z
     brandId: z.string().uuid(),
     actionId: z.enum([...NANO_BANANA_3_ACTION_IDS, 'image.removeBackground']),
     config: z.record(z.string(), z.unknown()).default({}),
-    sourceAssetId: z.string().uuid(),
+    sourceAssetId: z.string().uuid().optional(),
+    sourceVersionId: z.string().uuid().optional(),
     /** The white-is-editable mask of an Edit with Mask. */
     maskAssetId: z.string().uuid().optional(),
+    maskVersionId: z.string().uuid().optional(),
+    /** An annotated copy of the base photo for a visual-markup cutout. */
+    markupAssetId: z.string().uuid().optional(),
+    markupVersionId: z.string().uuid().optional(),
     /** Text wired into `prompt-in`; wins over the config's own prompt. */
     prompt: z.string().max(4000).default(''),
   })
-  .strict();
+  .strict()
+  .superRefine((input, ctx) => {
+    const call = nanoBanana3ActionCall(input.actionId, input.config, input.prompt);
+    const issue = (path: keyof typeof input, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    if (!call?.options.task) {
+      issue('config', 'Invalid Nano Banana 3 action configuration.');
+      return;
+    }
+    const task = call.options.task;
+    if (IMAGE_TASKS_REQUIRING_SOURCE.has(task) && !input.sourceAssetId)
+      issue('sourceAssetId', 'This action needs a source image.');
+    if (task === 'layered_svg' && !input.sourceAssetId && !call.prompt)
+      issue('prompt', 'Provide a source image or an SVG brief.');
+    if (task === 'mask_edit' && (!input.maskAssetId || !call.prompt))
+      issue('maskAssetId', 'A mask edit needs both a PNG mask and an edit prompt.');
+    if (task !== 'mask_edit' && input.maskAssetId)
+      issue('maskAssetId', 'Only a mask edit accepts a mask.');
+    if (task !== 'cutout' && input.markupAssetId)
+      issue('markupAssetId', 'Only cutouts accept a markup image.');
+    if (input.markupAssetId === input.sourceAssetId && input.markupAssetId)
+      issue('markupAssetId', 'The markup image must be distinct from the source.');
+    for (const [asset, version] of [
+      ['sourceAssetId', 'sourceVersionId'],
+      ['maskAssetId', 'maskVersionId'],
+      ['markupAssetId', 'markupVersionId'],
+    ] as const)
+      if (input[version] && !input[asset]) issue(version, 'A version needs its asset id.');
+  });
 export type NanoBanana3ActionRequest = z.infer<typeof nanoBanana3ActionRequestSchema>;
 
 export const nanoBanana3ActionOutputSchema = z.object({

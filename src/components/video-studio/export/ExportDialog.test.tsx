@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { createEditorProjectV2, type VideoEditorOpName } from '@continuum/contracts';
+import {
+  createEditorProjectV2,
+  editorProjectV2Schema,
+  type VideoEditorOpName,
+} from '@continuum/contracts';
 import {
   cleanup,
   fireEvent,
@@ -51,6 +55,13 @@ mock.module('@/lib/api/videoEditorOps.client', () => ({
     }
     throw new Error(`unexpected ${op}`);
   },
+}));
+
+mock.module('@/lib/client-render/capabilities', () => ({
+  probeClientRenderCapabilities: async () => ({ webCodecs: true, avc: true, aac: true }),
+}));
+mock.module('@/lib/client-render/clientId', () => ({
+  getClientId: () => 'browser-11111111-1111-4111-8111-111111111111',
 }));
 
 const { ExportDialog } = await import('./ExportDialog');
@@ -136,5 +147,52 @@ describe('ExportDialog — all variants', () => {
       expect(workspaceCalls).toEqual(['A:set_format', 'A:export']);
     },
     TIMEOUT_MS * 2,
+  );
+});
+
+it('routes an explicitly selected device export to this browser', async () => {
+  const calls: Array<{ op: string; input: unknown }> = [];
+  const project = editorProjectV2Schema.parse({
+    ...createEditorProjectV2({ projectId: A, title: 'Cut', width: 1080, height: 1920 }),
+    durationSec: 4,
+    tracks: [
+      {
+        id: 'v',
+        name: 'Video',
+        kind: 'video',
+        order: 0,
+        clips: [
+          {
+            id: 'c',
+            kind: 'video',
+            timelineStartSec: 0,
+            durationSec: 4,
+            source: { sourceType: 'library_asset', assetId: 'a', renditionId: 'v' },
+          },
+        ],
+      },
+    ],
+  });
+  const studio = {
+    projectId: A,
+    brandId: '11111111-1111-4111-8111-111111111111',
+    project,
+    selection: { clipIds: [] },
+    playheadSec: 0,
+    runOp: (async (op: string, input: unknown) => {
+      calls.push({ op, input });
+      return op === 'export' ? { jobId: 'j', state: 'queued', warnings: [] } : {};
+    }) as VideoStudioContext['runOp'],
+    refresh: async () => undefined,
+    seek: () => undefined,
+    addAssetToTimeline: async () => undefined,
+  } satisfies VideoStudioContext;
+  render(<ExportDialog studio={studio} open onOpenChange={() => undefined} />);
+  fireEvent.click(screen.getByRole('switch', { name: 'Use this device to render?' }));
+  fireEvent.click(screen.getByTestId('export-start'));
+  await waitFor(() =>
+    expect(calls.find((call) => call.op === 'export')?.input).toMatchObject({
+      browserClientId: 'browser-11111111-1111-4111-8111-111111111111',
+    }),
   );
 });

@@ -824,7 +824,7 @@ export async function buildTimelineEditorRenderPlan(input: {
   const items: TimelineWorkerItem[] = await Promise.all(
     primaryClips.map(async (clip) => ({
       itemId: clip.id,
-      kind: 'video' as const,
+      kind: clip.mediaKind ?? ('video' as const),
       blob: await blobFor(clip.id),
       // The source span the clip reaches. A plain clip's is sourceInSec .. + duration * rate; a
       // reversed or speed-ramped one's is the lowest and highest second its curve touches.
@@ -870,7 +870,7 @@ export async function buildTimelineEditorRenderPlan(input: {
       .flatMap((track) => track.clips),
     ...videoTracks
       .slice(1)
-      .flatMap((track) => track.clips.map((clip) => ({ ...clip, mediaKind: 'video' as const }))),
+      .flatMap((track) => track.clips),
   ];
   const overlayFor = async (
     clip: EditorOverlayClip | EditorVideoClip,
@@ -889,11 +889,11 @@ export async function buildTimelineEditorRenderPlan(input: {
     space: EditorProjectV2,
   ): Promise<TimelineOverlayWorkerItem> => ({
     itemId: clip.id,
-    kind: clip.kind === 'overlay' && clip.mediaKind === 'image' ? 'image' : 'video',
+    kind: clip.mediaKind === 'image' ? 'image' : 'video',
     blob: await blobFor(clip.id),
     startSec: clip.timelineStartSec,
     trimStartSec: clip.sourceInSec,
-    ...(clip.kind === 'video' || clip.mediaKind === 'video'
+    ...(clip.mediaKind !== 'image' && (clip.kind === 'video' || clip.mediaKind === 'video')
       ? {
           trimEndSec:
             (clip.sourceInSec ?? 0) +

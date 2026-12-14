@@ -18916,6 +18916,45 @@ export type Database = {
         }
         Relationships: []
       }
+      elevenlabs_lipsync_callbacks: {
+        Row: {
+          brand_id: string
+          deadline_at: string
+          destination_id: string
+          error_code: string | null
+          job_id: string
+          lease_token: string | null
+          next_poll_at: string
+          output_ref: Json | null
+          state: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          deadline_at?: string
+          destination_id: string
+          error_code?: string | null
+          job_id: string
+          lease_token?: string | null
+          next_poll_at?: string
+          output_ref?: Json | null
+          state?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          deadline_at?: string
+          destination_id?: string
+          error_code?: string | null
+          job_id?: string
+          lease_token?: string | null
+          next_poll_at?: string
+          output_ref?: Json | null
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       external_review_decisions: {
         Row: {
           asset_id: string
@@ -22987,6 +23026,27 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "editor_generation_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_elevenlabs_lipsync_callback: {
+        Args: never
+        Returns: {
+          brand_id: string
+          deadline_at: string
+          destination_id: string
+          error_code: string | null
+          job_id: string
+          lease_token: string | null
+          next_poll_at: string
+          output_ref: Json | null
+          state: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "elevenlabs_lipsync_callbacks"
           isOneToOne: false
           isSetofReturn: true
         }

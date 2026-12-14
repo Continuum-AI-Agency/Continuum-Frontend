@@ -14,6 +14,7 @@ import {
   executeWorkflow,
 } from './executeWorkflow';
 import { computeGenerationSignature } from './generationSignature';
+import * as rehydrateWorkflowMediaModule from './rehydrateWorkflowMedia';
 import { workflowNodeError } from './workflowUiFailure';
 
 const rehydrateWorkflowMediaNodes = mock(async (input: StudioNode[]) => input);
@@ -23,6 +24,8 @@ const rehydrateWorkflowMediaNodes = mock(async (input: StudioNode[]) => input);
  * namespace itself to "restore" it would hand back whatever mock is currently installed.
  */
 const realSpliceWorkerClient = { ...spliceWorkerClientModule };
+const realRemoveBackgroundOp = { ...removeBackgroundOpModule };
+const realRehydrateWorkflowMedia = { ...rehydrateWorkflowMediaModule };
 
 /** The one field of the worker's start frame these tests read. */
 type WorkerActionCall = { inputs: { handle: string; blob: Blob }[] };
@@ -51,6 +54,7 @@ describe('executeWorkflow', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    mock.module('./rehydrateWorkflowMedia', () => realRehydrateWorkflowMedia);
   });
 
   const buildControls = (
@@ -119,6 +123,103 @@ describe('executeWorkflow', () => {
       });
       expect(workflowNodeError(node.data, other)).toBe('Falta el prompt obligatorio');
     }
+  });
+
+  it.each([
+    ['upscale', {}],
+    ['perception', { perception: 'depth' }],
+  ] as const)('executes Nano Banana 3 %s on a source without a prompt', async (task, options) => {
+    useStudioStore.getState().setNodes([
+      {
+        id: 'source',
+        type: 'image',
+        position: { x: 0, y: 0 },
+        data: { image: 'data:image/png;base64,YQ==' },
+      },
+      {
+        id: 'gen',
+        type: 'nanoGen',
+        position: { x: 0, y: 0 },
+        data: { model: 'nano-banana-3', imageSize: '2K', task, ...options },
+      },
+    ]);
+    useStudioStore.getState().setEdges([
+      {
+        id: 'reference',
+        source: 'source',
+        sourceHandle: 'image',
+        target: 'gen',
+        targetHandle: 'ref-image',
+      },
+    ]);
+    const generate = mock(async (_node: string, _request: unknown) => ({ success: false }));
+    await executeWorkflow(buildControls(generate) as never, { targetNodeId: 'gen' });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0]?.[1]).toMatchObject({
+      model: 'gemini-nano-banana-3',
+      task,
+      image_size: '2K',
+      reference_images: [{ data: 'YQ==' }],
+      ...options,
+    });
+  });
+
+  it('requires a distinct mask before running a mask edit', async () => {
+    useStudioStore.getState().setNodes([
+      {
+        id: 'source',
+        type: 'image',
+        position: { x: 0, y: 0 },
+        data: { image: 'data:image/png;base64,YQ==' },
+      },
+      {
+        id: 'mask',
+        type: 'image',
+        position: { x: 0, y: 0 },
+        data: { image: 'data:image/png;base64,Yg==' },
+      },
+      {
+        id: 'gen',
+        type: 'nanoGen',
+        position: { x: 0, y: 0 },
+        data: {
+          model: 'nano-banana-3',
+          imageSize: '1K',
+          task: 'mask_edit',
+          positivePrompt: 'Replace the lamp',
+        },
+      },
+    ]);
+    const reference = {
+      id: 'reference',
+      source: 'source',
+      sourceHandle: 'image',
+      target: 'gen',
+      targetHandle: 'ref-image',
+    };
+    useStudioStore.getState().setEdges([reference]);
+    const generate = mock(async (_node: string, _request: unknown) => ({ success: false }));
+    await executeWorkflow(buildControls(generate) as never, { targetNodeId: 'gen' });
+    expect(generate).not.toHaveBeenCalled();
+    expect(useStudioStore.getState().getNodeById('gen')?.data.error).toContain('needs a mask');
+
+    useStudioStore.getState().setEdges([
+      reference,
+      {
+        id: 'mask-wire',
+        source: 'mask',
+        sourceHandle: 'image',
+        target: 'gen',
+        targetHandle: 'mask-in',
+      },
+    ]);
+    await executeWorkflow(buildControls(generate) as never, { targetNodeId: 'gen' });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0]?.[1]).toMatchObject({
+      task: 'mask_edit',
+      reference_images: [{ data: 'YQ==' }],
+      mask_image: { data: 'Yg==', mime_type: 'image/png' },
+    });
   });
 
   it('should execute a linear workflow', async () => {
@@ -2274,7 +2375,7 @@ describe('executeWorkflow', () => {
       const solo = useStudioStore.getState().nodes.find((n) => n.id === 'solo');
       const sig = (solo?.data as Record<string, unknown>).generationSignature;
       expect(typeof sig).toBe('string');
-      expect((sig as string).startsWith('sig2:')).toBe(true);
+      expect((sig as string).startsWith('sig3:')).toBe(true);
     });
   });
 
@@ -2909,6 +3010,7 @@ describe('an edge that exists is never reported as missing', () => {
     // The stub is a module mock, which is process-wide in Bun: put the real client back
     // so `spliceWorkerClient.test.ts` still tests the real client.
     mock.module('../workers/spliceWorkerClient', () => realSpliceWorkerClient);
+    mock.module('./actions/removeBackgroundOp', () => realRemoveBackgroundOp);
   });
 
   /**
@@ -3286,9 +3388,25 @@ describe('an edge that exists is never reported as missing', () => {
   });
 
   it('passes a Library reference pointer through the executor into an action', async () => {
+    const signedUrl = 'https://cdn.example.com/signed-source.png';
+    const coordinate = { bucket: 'media-library', path: 'brand/library-action-source.png' };
+    const signReference = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toEndWith('/api/ai-studio/media/sign');
+      expect(init?.method).toBe('POST');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        brandProfileId: 'brand-test',
+        items: [coordinate],
+        preview: true,
+      });
+      return Response.json({ items: [{ ...coordinate, signedUrl }] });
+    });
+    globalThis.fetch = signReference as unknown as typeof fetch;
     const runRemoveImageBackground = mock(
-      async (args: { inputs: Array<{ assetId?: string; assetVersionId?: string }> }) => {
+      async (args: {
+        inputs: Array<{ imageUrl?: string; assetId?: string; assetVersionId?: string }>;
+      }) => {
         expect(args.inputs[0]).toMatchObject({
+          imageUrl: signedUrl,
           assetId: 'asset-source',
           assetVersionId: 'version-source',
         });
@@ -3304,7 +3422,7 @@ describe('an edge that exists is never reported as missing', () => {
       },
     );
     mock.module('./actions/removeBackgroundOp', () => ({
-      ...removeBackgroundOpModule,
+      ...realRemoveBackgroundOp,
       runRemoveImageBackground,
     }));
     useStudioStore.getState().setNodes([
@@ -3314,8 +3432,8 @@ describe('an edge that exists is never reported as missing', () => {
         position: { x: 0, y: 0 },
         data: {
           image: 'https://cdn.example.com/source.png',
-          sourcePath: 'brand/source.png',
-          bucket: 'media-library',
+          sourcePath: coordinate.path,
+          bucket: coordinate.bucket,
           assetId: 'asset-source',
           assetVersionId: 'version-source',
         },
@@ -3324,7 +3442,7 @@ describe('an edge that exists is never reported as missing', () => {
         id: 'cutout',
         type: 'action',
         position: { x: 0, y: 0 },
-        data: { actionId: 'image.removeBackground', config: {} },
+        data: { actionId: 'image.removeBackground', config: { engine: 'matte' } },
       },
     ] as StudioNode[]);
     useStudioStore
@@ -3333,6 +3451,7 @@ describe('an edge that exists is never reported as missing', () => {
 
     await executeWorkflow(controls() as never, { targetNodeId: 'cutout' });
 
+    expect(signReference).toHaveBeenCalledTimes(1);
     expect(runRemoveImageBackground).toHaveBeenCalledTimes(1);
     expect(nodeById('cutout')?.data.renderOutputAssetId).toBe('asset-cutout');
   });
