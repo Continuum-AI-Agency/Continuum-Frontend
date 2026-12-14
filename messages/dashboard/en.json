@@ -1455,5 +1455,13 @@
   "live_board_privacy_private_hint": "Only you see this board.",
   "live_board_privacy_account_hint": "Everyone on the account sees this board.",
   "live_board_privacy_failed": "Could not change who sees this board. Try again.",
-  "live_now_layer_personal": "Your questions"
+  "live_now_layer_personal": "Your questions",
+  "refresh_now_1486770": "Refresh now",
+  "reconnect_bf8a9ea": "Reconnect",
+  "just_synced_numbers_refresh_at_most_every_5_a675b2c": "Just synced — numbers refresh at most every 5 minutes",
+  "m_938dc677e0": "Last synced {time}",
+  "m_341555e709": "{platform}: reconnect needed",
+  "m_5409f764f2": "{platform}: rate limited, retrying",
+  "m_e292107172": "{platform}: last sync failed",
+  "m_596fc74f1c": "Failed {time}"
 }

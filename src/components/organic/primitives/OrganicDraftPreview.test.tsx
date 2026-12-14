@@ -1001,6 +1001,33 @@ describe('OrganicDraftPreview — the publish plan', () => {
     wire: null,
   });
 
+  it('shows TikTok caption and account-day warnings even with publish options closed', async () => {
+    dryRunResponse = {
+      ...dryRun([account], 'acct-1'),
+      warnings: [
+        { reason: 'tiktok_repeated_video', fix: 'media', message: 'video' },
+        { reason: 'tiktok_same_account_day', fix: 'options', message: 'duplicate' },
+      ],
+    };
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          backendDraftId: 'be-tt-advice',
+          targetAccountId: 'acct-1',
+          platforms: ['tiktok'],
+          format: 'Reel',
+          captionPreview: 'WhatsApp +57 311 222 3333',
+        })}
+      />,
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-tiktok-warning]')).toHaveLength(3),
+    );
+    expect(container.textContent).toContain('already posted');
+    expect(container.textContent).toContain('another post');
+    expect(container.textContent).toContain('phone numbers');
+  });
+
   // Gating #10: the account is known before the click, not discovered by a failed publish.
   it('names the real account handle the post goes out as', async () => {
     dryRunResponse = dryRun([account], 'acct-1');
@@ -1375,6 +1402,17 @@ describe('OrganicDraftPreview — multi-platform frame selector', () => {
     cleanup();
     resetEditingDraftId();
     (calendarStoreState.updateDraft as ReturnType<typeof mock>).mockClear();
+  });
+
+  it('opens the requested destination and follows another click on the same group', () => {
+    const draft = multiPlatformDraft();
+    const { rerender } = render(
+      <OrganicDraftPreview draft={draft} frameRequest={{ platform: 'linkedin' }} />,
+    );
+    expect(screen.getByLabelText('Edit LinkedIn post copy')).toBeTruthy();
+    rerender(<OrganicDraftPreview draft={draft} frameRequest={{ platform: 'instagram' }} />);
+    expect(screen.getByLabelText('Edit Instagram caption')).toBeTruthy();
+    expect(calendarStoreState.updateDraft as ReturnType<typeof mock>).not.toHaveBeenCalled();
   });
 
   it('renders no frame switcher for a single-platform draft', () => {

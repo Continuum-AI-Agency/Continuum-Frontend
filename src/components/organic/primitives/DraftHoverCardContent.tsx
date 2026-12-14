@@ -22,7 +22,7 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
     // reminder of the copy; selecting the draft remains the route to editing or publishing.
     <div
       data-testid="planner-draft-hover-preview"
-      className="w-[208px] overflow-hidden rounded-lg border border-border/80 bg-card shadow-lg shadow-black/15"
+      className="w-[208px] overflow-hidden rounded-lg bg-card ring-1 ring-foreground/10"
     >
       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-2xs font-medium">
         <span className="text-foreground">

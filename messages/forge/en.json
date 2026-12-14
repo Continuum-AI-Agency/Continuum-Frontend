@@ -2567,5 +2567,14 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "This proposal conflicts. Pick a side for each part, then merge.",
   "keep_current_1c215e3e": "Keep current",
   "use_the_proposal_s_d4ba14fc": "Use the proposal's",
-  "merge_with_these_choices_3db76e03": "Merge with these choices"
+  "merge_with_these_choices_3db76e03": "Merge with these choices",
+  "carousel_template_use_31d8b4c6": "Use for carousels",
+  "carousel_template_clear_6e2f9a17": "Stop using for carousels",
+  "carousel_template_badge_e2b7c5f0": "Carousel template",
+  "carousel_template_hint_9c0e1b3d": "Every carousel post is painted slide by slide in this template, with the brand logo.",
+  "carousel_template_set_8d41f7e3": "Carousels now use this template.",
+  "carousel_template_cleared_5b1e0c2a": "Carousels go back to generated images.",
+  "carousel_template_role_required_2c9a6b14": "Only a brand owner, admin or operator can change the carousel template.",
+  "carousel_template_not_usable_7f3d2e91": "This template can't paint carousel slides: it needs a 4:5 or 1:1 still and a published revision.",
+  "carousel_template_failed_4a6c8d02": "The carousel template could not be changed. Try again."
 }

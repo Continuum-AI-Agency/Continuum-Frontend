@@ -21,6 +21,10 @@ import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import { buildAssignmentSections } from '@/lib/integrations/assignmentGroups';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import {
+  alternateAccessOf,
+  collapseUserIntegrationAssets,
+} from '@/lib/integrations/externalAccountDedup';
+import {
   getMetaSelectableAdAccountBundles,
   getSelectableAssetsFlatList,
   mergeSelectableAssetsWithBrandSummary,
@@ -65,10 +69,34 @@ export function AssignmentsDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [query, setQuery] = useState('');
 
+  // One account reached through two of the caller's logins arrives as two rows; it is listed
+  // once, through the newest live login (or the one already linked), the rest kept as
+  // `also_accessible_via`.
+  const collapsedUserAssets = useMemo(
+    () =>
+      userAssetsQuery.data
+        ? collapseUserIntegrationAssets(userAssetsQuery.data, new Set(assignedIds))
+        : null,
+    [userAssetsQuery.data, assignedIds],
+  );
+
+  const memberIdsByPrimaryId = useMemo(
+    () =>
+      new Map(
+        (collapsedUserAssets ?? []).map((group) => [
+          group.primary.id,
+          group.members.map((member) => member.id),
+        ]),
+      ),
+    [collapsedUserAssets],
+  );
+
   const selectableAssetsData = useMemo(() => {
-    if (!userAssetsQuery.data) return null;
-    const userAssets: SelectableAsset[] = userAssetsQuery.data.map(
-      (row: UserIntegrationAssetRow) => ({
+    if (!collapsedUserAssets) return null;
+    const userAssets: SelectableAsset[] = collapsedUserAssets.map((group) => {
+      const row: UserIntegrationAssetRow = group.primary;
+      const alternates = alternateAccessOf(group);
+      return {
         asset_pk: row.id,
         integration_account_id: row.id,
         external_id: row.external_account_id ?? row.id,
@@ -77,9 +105,9 @@ export function AssignmentsDialog({
         business_id: null,
         ad_account_id: row.ad_account_id ?? null,
         role: row.role,
-        also_accessible_via: null,
-      }),
-    );
+        also_accessible_via: alternates.length > 0 ? alternates : null,
+      };
+    });
 
     const response = {
       synced_at: new Date().toISOString(),
@@ -88,7 +116,7 @@ export function AssignmentsDialog({
       providers: {},
     };
     return mergeSelectableAssetsWithBrandSummary(response, summary);
-  }, [userAssetsQuery.data, summary]);
+  }, [collapsedUserAssets, summary]);
 
   const selectableAssets = useMemo(
     () => (selectableAssetsData ? getSelectableAssetsFlatList(selectableAssetsData) : []),
@@ -179,12 +207,14 @@ export function AssignmentsDialog({
       // Teammate-owned rows are kept out of selectedById entirely; they're
       // preserved unchanged through teammateAssignedIds at save time.
       if (id && !isLockedForCaller(id)) {
-        defaults[id] = assignedSet.has(id);
+        // A collapsed account reads linked when any of its logins' rows is linked.
+        const memberIds = memberIdsByPrimaryId.get(id) ?? [id];
+        defaults[id] = memberIds.some((memberId) => assignedSet.has(memberId));
       }
     });
     setSelectedById(defaults);
     setQuery('');
-  }, [open, assignedIds, selectableAssets]);
+  }, [open, assignedIds, selectableAssets, memberIdsByPrimaryId]);
 
   const [mounted, setMounted] = useState(false);
 

@@ -225,4 +225,64 @@ describe('AssignmentsDialog', () => {
     ).toBe(true);
     expect(bobCheckbox.getAttribute('aria-checked')).toBe('true');
   });
+
+  describe('an Instagram account reached through two Meta logins (Naty Axesorios)', () => {
+    const viaOldLogin: UserIntegrationAssetRow = {
+      id: 'ig-old-login',
+      integration_id: 'meta-login-old',
+      type: 'meta_instagram_account',
+      name: 'accesorios_nat77',
+      status: 'active',
+      external_account_id: '17841400000000077',
+      ad_account_id: null,
+      role: null,
+      login_status: 'active',
+      login_connected_at: '2026-10-01T00:00:00.000Z',
+    };
+    const viaNewLogin: UserIntegrationAssetRow = {
+      ...viaOldLogin,
+      id: 'ig-new-login',
+      integration_id: 'meta-login-new',
+      login_connected_at: '2026-12-01T00:00:00.000Z',
+    };
+
+    it('lists it once and links it through the newest live login', async () => {
+      userAssets = [viaOldLogin, viaNewLogin];
+      render(
+        <AssignmentsDialog
+          open
+          onOpenChange={mock(() => undefined)}
+          brandProfileId="brand-1"
+          summary={emptySummary}
+          assignedIds={[]}
+        />,
+      );
+
+      expect(screen.getAllByText('accesorios_nat77')).toHaveLength(1);
+      fireEvent.click(rowLabel('accesorios_nat77'));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      });
+      expect(applyBrandIntegrationAssignmentsActionMock).toHaveBeenCalledWith('brand-1', [
+        'ig-new-login',
+      ]);
+    });
+
+    it('keeps the live login the brand already links, checked, with nothing to save', () => {
+      userAssets = [viaOldLogin, viaNewLogin];
+      render(
+        <AssignmentsDialog
+          open
+          onOpenChange={mock(() => undefined)}
+          brandProfileId="brand-1"
+          summary={emptySummary}
+          assignedIds={['ig-old-login']}
+        />,
+      );
+
+      expect(screen.getAllByText('accesorios_nat77')).toHaveLength(1);
+      expect(rowCheckbox('accesorios_nat77').getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    });
+  });
 });

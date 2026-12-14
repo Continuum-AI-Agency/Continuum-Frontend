@@ -1451,5 +1451,14 @@
   "inspectorCategory": "{category, select, party {Parte} identifiers {Identificadores} table {Tabla} amount {Importe} annotation {Anotación} heading {Título} text {Texto} figure {Figura} other {Otro}}",
   "linkedin_personal_profile": "{name} — perfil personal",
   "personal_profile": "Perfil personal",
-  "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla."
+  "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.",
+  "disconnectDraftsHeading": "{count, plural, one {# borrador sin publicar usa este inicio de sesión:} other {# borradores sin publicar usan este inicio de sesión:}}",
+  "disconnectDraftRelinks": "Se vuelve a vincular",
+  "disconnectDraftStaysUnlinked": "Queda sin vincular",
+  "disconnectDraftUntitled": "Borrador sin título",
+  "disconnectDraftsMore": "…y {count} más",
+  "disconnectDraftsRelinkCount": "{count, plural, one {# se vuelve a vincular solo a otro inicio de sesión de la marca.} other {# se vuelven a vincular solos a otro inicio de sesión de la marca.}}",
+  "disconnectDraftsUnlinkedCount": "{count, plural, one {# quedará sin cuenta hasta que elijas una.} other {# quedarán sin cuenta hasta que elijas una.}}",
+  "disconnectDuplicateLoginNote": "Otro de tus inicios de sesión llega a las mismas cuentas, así que siguen conectadas cuando quites este.",
+  "disconnectDraftsRelinkedToast": "{count, plural, one { # borrador se volvió a vincular a tu otro inicio de sesión.} other { # borradores se volvieron a vincular a tu otro inicio de sesión.}}"
 }

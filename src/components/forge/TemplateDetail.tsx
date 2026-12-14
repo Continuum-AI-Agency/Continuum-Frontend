@@ -136,6 +136,7 @@ import {
   useLatestRenderFrame,
   wireframeFrames,
 } from './TemplateWireframe';
+import { DefaultCarouselTemplateButton } from './DefaultCarouselTemplateButton';
 import { templateCheckPresentation } from './templateCheckPresentation';
 import { useForgePresentationText } from './useForgePresentationText';
 
@@ -1537,6 +1538,7 @@ export function TemplateDetail({
           <DraftWithAiButton templateKey={templateKey} onOpenRender={onOpenRender} />
           {templateKey ? (
             <>
+              <DefaultCarouselTemplateButton brandId={brandId} templateKey={templateKey} />
               <Button
                 type="button"
                 variant="ghost"

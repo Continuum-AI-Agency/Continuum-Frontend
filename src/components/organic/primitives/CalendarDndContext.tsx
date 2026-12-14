@@ -21,6 +21,7 @@ import { useMemo } from 'react';
 import { useCalendarStore } from '@/lib/organic/store';
 import {
   crossPlatformDropRefusal,
+  draggedDraftId,
   parsePlannerCellId,
   plannerCellKeyboardCoordinates,
   plannerCellLabel,
@@ -87,24 +88,25 @@ export function CalendarDndContext({
 }) {
   const uiText = useTranslations('organic');
   const accessibility = useMemo(() => {
-    const title = (id: UniqueIdentifier) => findDraft(id)?.title || uiText('dragUntitled');
+    const title = (active: DragStartEvent['active']) =>
+      findDraft(draggedDraftId(active))?.title || uiText('dragUntitled');
     const area = (id: UniqueIdentifier) => plannerCellLabel(id) ?? uiText('dragDropArea');
     const announcements: Announcements = {
-      onDragStart: ({ active }) => uiText('dragPickedUp', { title: title(active.id) }),
+      onDragStart: ({ active }) => uiText('dragPickedUp', { title: title(active) }),
       onDragOver: ({ active, over }) =>
         over
-          ? uiText('dragOver', { title: title(active.id), area: area(over.id) })
-          : uiText('dragNotOverDay', { title: title(active.id) }),
+          ? uiText('dragOver', { title: title(active), area: area(over.id) })
+          : uiText('dragNotOverDay', { title: title(active) }),
       onDragEnd: ({ active, over }) => {
-        if (!over) return uiText('dragReturned', { title: title(active.id) });
-        const draft = findDraft(active.id);
+        if (!over) return uiText('dragReturned', { title: title(active) });
+        const draft = findDraft(draggedDraftId(active));
         const platform = parsePlannerCellId(String(over.id))?.platform;
         const reason = draft && platform ? crossPlatformDropRefusal(draft, platform, uiText) : null;
         return reason
-          ? uiText('dragDropRefused', { title: title(active.id), reason })
-          : uiText('dragDropped', { title: title(active.id), area: area(over.id) });
+          ? uiText('dragDropRefused', { title: title(active), reason })
+          : uiText('dragDropped', { title: title(active), area: area(over.id) });
       },
-      onDragCancel: ({ active }) => uiText('dragCancelled', { title: title(active.id) }),
+      onDragCancel: ({ active }) => uiText('dragCancelled', { title: title(active) }),
     };
     return { announcements };
   }, [uiText]);

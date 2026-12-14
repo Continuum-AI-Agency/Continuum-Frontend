@@ -2567,5 +2567,14 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "Esta propuesta tiene conflictos. Elige un lado para cada parte y luego fusiona.",
   "keep_current_1c215e3e": "Mantener la actual",
   "use_the_proposal_s_d4ba14fc": "Usar la de la propuesta",
-  "merge_with_these_choices_3db76e03": "Fusionar con estas elecciones"
+  "merge_with_these_choices_3db76e03": "Fusionar con estas elecciones",
+  "carousel_template_use_31d8b4c6": "Usar para carruseles",
+  "carousel_template_clear_6e2f9a17": "Dejar de usar para carruseles",
+  "carousel_template_badge_e2b7c5f0": "Plantilla de carrusel",
+  "carousel_template_hint_9c0e1b3d": "Cada carrusel se pinta lámina por lámina en esta plantilla, con el logo de la marca.",
+  "carousel_template_set_8d41f7e3": "Los carruseles ahora usan esta plantilla.",
+  "carousel_template_cleared_5b1e0c2a": "Los carruseles vuelven a usar imágenes generadas.",
+  "carousel_template_role_required_2c9a6b14": "Solo el propietario, un administrador o un operador de la marca puede cambiar la plantilla de carrusel.",
+  "carousel_template_not_usable_7f3d2e91": "Esta plantilla no puede pintar láminas de carrusel: necesita una imagen fija 4:5 o 1:1 y una revisión publicada.",
+  "carousel_template_failed_4a6c8d02": "No se pudo cambiar la plantilla de carrusel. Inténtalo de nuevo."
 }

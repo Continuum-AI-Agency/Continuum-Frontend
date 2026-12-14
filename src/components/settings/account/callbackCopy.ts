@@ -10,8 +10,10 @@ const keys = {
     'm_efee455b09',
   'Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.':
     'm_c10696156e',
-  "Connected, but this LinkedIn profile isn't an admin of any Company Page. Ask a Page admin to make it a Super admin, then reconnect.":
-    'm_a64de6406e',
+  "Connected, but this LinkedIn profile isn't a Super admin or Content admin of any Company Page. Ask a Page Super admin to give it one of those roles, then reconnect.":
+    'm_feb81fbe07',
+  "Connected, but this LinkedIn profile's role on the Page can't post. Ask a Page Super admin to make it a Super admin or Content admin, then reconnect.":
+    'm_a395a2eae4',
   'Integration connected.': 'm_2a491fc94f',
   'You cancelled the connection.': 'm_ef41547622',
   'This app is not approved for the permissions it asked for. Contact support.': 'm_099de33d79',

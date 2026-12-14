@@ -1451,5 +1451,14 @@
   "inspectorCategory": "{category, select, party {Parte} identifiers {Identificadores} table {Tabela} amount {Valor} annotation {Anotação} heading {Título} text {Texto} figure {Figura} other {Outro}}",
   "linkedin_personal_profile": "{name} — perfil pessoal",
   "personal_profile": "Perfil pessoal",
-  "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la."
+  "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la.",
+  "disconnectDraftsHeading": "{count, plural, one {# rascunho não publicado usa este login:} other {# rascunhos não publicados usam este login:}}",
+  "disconnectDraftRelinks": "É revinculado",
+  "disconnectDraftStaysUnlinked": "Fica sem vínculo",
+  "disconnectDraftUntitled": "Rascunho sem título",
+  "disconnectDraftsMore": "…e mais {count}",
+  "disconnectDraftsRelinkCount": "{count, plural, one {# é revinculado sozinho a outro login da marca.} other {# são revinculados sozinhos a outro login da marca.}}",
+  "disconnectDraftsUnlinkedCount": "{count, plural, one {# fica sem conta até você escolher uma.} other {# ficam sem conta até você escolher uma.}}",
+  "disconnectDuplicateLoginNote": "Outro login seu alcança as mesmas contas, então elas continuam conectadas depois que você remover este.",
+  "disconnectDraftsRelinkedToast": "{count, plural, one { # rascunho foi revinculado ao seu outro login.} other { # rascunhos foram revinculados ao seu outro login.}}"
 }

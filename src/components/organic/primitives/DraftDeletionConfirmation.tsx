@@ -48,9 +48,7 @@ export function DraftDeletionConfirmationProvider({ children }: { children: Reac
               {uiText.rich('sentence_6f20a6cf1a65', { count: count })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {count === 1
-                ? uiText('this_removes_the_post_from_the_planner_this_a_f998df8')
-                : uiText('these_posts_will_be_removed_from_the_planner__c1854ac')}
+              {uiText('draftsTrash.deleteDescription', { count, days: 30 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

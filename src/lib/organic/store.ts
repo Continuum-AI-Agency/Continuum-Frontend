@@ -953,6 +953,7 @@ export const useCalendarStore = create<CalendarState>()(
             planSource: undefined,
             generationError: undefined,
             generationAttempts: undefined,
+            platform_post_id: undefined,
             instagram_post_id: undefined,
             backendDraftId: undefined,
             publishingAssets: undefined,

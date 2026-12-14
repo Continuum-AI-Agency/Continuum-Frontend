@@ -26,6 +26,8 @@ import { localizePublishIssue } from '@/lib/organic/publishPresentation';
 type AccountFacts = {
   accounts: PublishAccountCandidate[];
   boundAccountId: string | null;
+  anotherTikTokPost: boolean;
+  repeatedTikTokVideo: boolean;
 };
 
 // Reopening a post within a minute does not refetch who it posts as. Past that, or once the
@@ -42,6 +44,8 @@ function cachedFacts(key: string): AccountFacts | undefined {
 }
 
 export type PublishPlanState = {
+  anotherTikTokPost?: boolean;
+  repeatedTikTokVideo?: boolean;
   plan: PublishPlan | null;
   verdict: PublishPlanVerdict | null;
   /** False until the dry run answered: an account blocker before then is not yet known. */
@@ -58,7 +62,15 @@ export function usePublishPlan(
   const uiLocale = useLocale();
   const backendId = draft.backendDraftId ?? null;
   const rowKey = backendId && platform ? `${backendId}:${platform}:` : null;
-  const key = rowKey ? `${rowKey}${draft.targetAccountId ?? ''}` : null;
+  const day =
+    platform === 'tiktok'
+      ? JSON.stringify([
+          draft.dateLabel,
+          draft.publishingAssets?.map((a) => a.storagePath),
+          draft.mediaSuggestion?.assetUrl,
+        ])
+      : '';
+  const key = rowKey ? `${rowKey}${draft.targetAccountId ?? ''}:${day}` : null;
   const [loaded, setLoaded] = React.useState<{ key: string; facts: AccountFacts } | null>(null);
   const [recheck, setRecheck] = React.useState(0);
   const cached = key ? cachedFacts(key) : undefined;
@@ -96,7 +108,16 @@ export function usePublishPlan(
         signal: controller.signal,
       })
       .then((response) => {
-        const next = { accounts: response.accounts, boundAccountId: response.boundAccountId };
+        const next = {
+          accounts: response.accounts,
+          boundAccountId: response.boundAccountId,
+          repeatedTikTokVideo: response.warnings.some(
+            (issue) => issue.reason === 'tiktok_repeated_video',
+          ),
+          anotherTikTokPost: response.warnings.some(
+            (issue) => issue.reason === 'tiktok_same_account_day',
+          ),
+        };
         accountFactsCache.set(key, { facts: next, at: Date.now() });
         setLoaded({ key, facts: next });
       })
@@ -132,7 +153,15 @@ export function usePublishPlan(
         message: localizePublishIssue(issue, plan, uiText, uiLocale),
       })),
     };
-    if (facts) return { plan, verdict, accountsLoaded: true, accounts: facts.accounts };
+    if (facts)
+      return {
+        plan,
+        verdict,
+        accountsLoaded: true,
+        accounts: facts.accounts,
+        anotherTikTokPost: facts.anotherTikTokPost,
+        repeatedTikTokVideo: facts.repeatedTikTokVideo,
+      };
     const blockers = verdict.blockers.filter((issue) => issue.reason !== 'account_missing');
     return {
       plan,

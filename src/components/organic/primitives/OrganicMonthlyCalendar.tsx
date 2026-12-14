@@ -24,15 +24,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Popover, PopoverContent } from '@/components/ui/popover';
+import { destinationKey, selectDestination } from '@/lib/organic/calendarDestinations';
 import { formatCalendarDate, weekdayLabels } from '@/lib/organic/calendarLabels';
 import { isCarouselMediaType } from '@/lib/organic/carousel';
 import { useCalendarStore } from '@/lib/organic/store';
@@ -40,12 +34,14 @@ import { cn } from '@/lib/utils';
 import { EMPTY_SELECTION, selectionWithin } from '../hooks/useCalendarSelection';
 import { AddPostContextMenu } from './AddPostContextMenu';
 import { AddPostMenu } from './AddPostMenu';
+import { CalendarDayPanel } from './CalendarDayPanel';
 import { formatDayId, formatWallClockLabel } from './calendar-utils';
 import { CardTargets, StatusDot } from './DraftCardBadges';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { draftStatusPresentation, statusFrameClasses } from './draft-card-styles';
 import { metricsPostHref } from './PlannerCell';
+import { PlatformIcon } from './PlatformSelector';
 import { PostedContentPreview } from './PostedContentQuickLook';
 import type { CreatePostOptions, PlannerPlatform } from './planner-platforms';
 import type {
@@ -136,7 +132,7 @@ const DraftChip = React.memo(function DraftChip({
   const [duplicatePickerOpen, setDuplicatePickerOpen] = React.useState(false);
   const chipRef = React.useRef<HTMLDivElement | null>(null);
   const { setNodeRef, listeners, setActivatorNodeRef, activatorAttributes, isDragging, style } =
-    useDraftDragHandle(draft.id);
+    useDraftDragHandle(draft.id, destinationKey(draft));
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
   const { label: statusLabel } = draftStatusPresentation(draft.status, uiText);
   const saveFailed = useCalendarStore((state) => state.saveFailedDraftIds.includes(draft.id));
@@ -192,7 +188,7 @@ const DraftChip = React.memo(function DraftChip({
                         onToggleSelection(draft.id);
                         return;
                       }
-                      onSelect(draft.id);
+                      selectDestination(draft, onSelect);
                     }}
                     className={cn(
                       'flex w-full cursor-pointer items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs font-medium leading-tight transition-opacity hover:opacity-80',
@@ -224,7 +220,12 @@ const DraftChip = React.memo(function DraftChip({
           }
         />
         <ContextMenuContent className="w-48">
-          <ContextMenuItem onSelect={() => beginEditingDraft(draft.id)}>
+          <ContextMenuItem
+            onSelect={() => {
+              selectDestination(draft, onSelect);
+              beginEditingDraft(draft.id);
+            }}
+          >
             <Pencil className="mr-2 h-3.5 w-3.5" />
             {uiText('open_in_editor_ea1d0f0')}
           </ContextMenuItem>
@@ -262,7 +263,8 @@ const DraftChip = React.memo(function DraftChip({
       <HoverCardContent
         side="right"
         align="start"
-        className="p-0 border-none bg-transparent shadow-none"
+        collisionPadding={10}
+        className="max-h-(--available-height) w-fit max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border-none bg-transparent p-0 shadow-sm"
       >
         <DraftHoverCardContent draft={draft} />
       </HoverCardContent>
@@ -328,6 +330,7 @@ const PostedContentChip = React.memo(function PostedContentChip({
             }}
             title={isCarousel ? uiText('carouselTitle', { title: post.title }) : post.title}
           >
+            <PlatformIcon platform={post.platform} className="size-3" />
             <span className="shrink-0 text-2xs font-bold uppercase">
               {formatWallClockLabel(post.timeLabel, uiLocale)}
             </span>
@@ -344,9 +347,11 @@ const PostedContentChip = React.memo(function PostedContentChip({
       <HoverCardContent
         side="right"
         align="start"
-        className="p-0 border-none bg-transparent shadow-none"
+        collisionPadding={10}
+        className="max-h-(--available-height) w-fit max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border-none bg-transparent p-0 shadow-sm"
       >
         <PostedContentPreview
+          className="max-h-(--available-height) max-w-full"
           post={post}
           brandName={brandName}
           onViewMetrics={metricsHref ? viewMetrics : undefined}
@@ -374,7 +379,6 @@ type MonthDayCellProps = {
   /** Only when the opened published post is in this day, for the same reason. */
   selectedPostId: string | null;
   onFocusDay: (dayId: string) => void;
-  onOpenDay: (dayId: string) => void;
   onCreatePost: (options: CreatePostOptions) => void;
   onSelectDraft: (id: string) => void;
   onSelectPost: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
@@ -406,7 +410,6 @@ const MonthDayCell = React.memo(function MonthDayCell({
   selectedDraftIdSet,
   selectedPostId,
   onFocusDay,
-  onOpenDay,
   onCreatePost,
   onSelectDraft,
   onSelectPost,
@@ -467,7 +470,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
       <div className="flex flex-col gap-0.5">
         {visibleDrafts.map((draft) => (
           <DraftChip
-            key={draft.id}
+            key={destinationKey(draft)}
             draft={draft}
             isSelected={draft.id === selectedDraftId}
             isMultiSelected={selectedDraftIdSet.has(draft.id)}
@@ -487,21 +490,14 @@ const MonthDayCell = React.memo(function MonthDayCell({
           />
         ))}
         {overflowCount > 0 && (
-          <button
-            type="button"
-            data-day-overflow={dayId}
-            className="pl-1 text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
-            aria-label={uiText('showAllDayPosts', {
-              count: drafts.length + posts.length,
-              date: dayId,
-            })}
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpenDay(dayId);
-            }}
-          >
-            {uiText.rich('sentence_70c322a9a74f', { v0: () => overflowCount })}
-          </button>
+          <CalendarDayPanel
+            dayId={dayId}
+            drafts={drafts}
+            posts={posts}
+            brandName={brandName}
+            onSelectDraft={onSelectDraft}
+            onSelectPost={onSelectPost}
+          />
         )}
       </div>
     </div>
@@ -545,15 +541,6 @@ export function OrganicMonthlyCalendar({
   );
   const focusedDayId = useCalendarStore((state) => state.focusedDayId);
   const setFocusedDayId = useCalendarStore((state) => state.setFocusedDayId);
-  const [openDayId, setOpenDayId] = React.useState<string | null>(null);
-  const handleOpenDay = React.useCallback(
-    (dayId: string) => {
-      setFocusedDayId(dayId);
-      setOpenDayId(dayId);
-    },
-    [setFocusedDayId],
-  );
-
   const draftsByDayId = React.useMemo(() => {
     const map = new Map<string, OrganicCalendarDraft[]>();
     days.forEach((day) => {
@@ -634,7 +621,7 @@ export function OrganicMonthlyCalendar({
         <div
           data-planner-content="month"
           className="grid min-h-full grid-cols-7"
-          style={{ gridAutoRows: 'minmax(108px, 1fr)' }}
+          style={{ gridAutoRows: 'minmax(140px, 1fr)' }}
         >
           {gridCells.map((date) => {
             const dayId = formatDayId(date);
@@ -659,7 +646,6 @@ export function OrganicMonthlyCalendar({
                   posts.some((post) => post.id === selectedPostId) ? selectedPostId : null
                 }
                 onFocusDay={setFocusedDayId}
-                onOpenDay={handleOpenDay}
                 onCreatePost={onCreatePost}
                 onSelectDraft={onSelectDraft}
                 onSelectPost={onSelectPost}
@@ -671,72 +657,6 @@ export function OrganicMonthlyCalendar({
           })}
         </div>
       </div>
-      <Dialog open={openDayId !== null} onOpenChange={(open) => !open && setOpenDayId(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle translate="no">
-              {openDayId
-                ? formatCalendarDate(openDayId, uiLocale, {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric',
-                  })
-                : uiText('posts_a80811c')}
-            </DialogTitle>
-            <DialogDescription>
-              {uiText('all_planned_and_published_posts_for_this_day_8b49572')}
-            </DialogDescription>
-          </DialogHeader>
-          {openDayId && (
-            <div className="flex flex-col gap-2">
-              {(draftsByDayId.get(openDayId) ?? []).map((draft) => (
-                <Button
-                  key={draft.id}
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-w-0 justify-start gap-2 py-2 text-left"
-                  onClick={() => {
-                    onSelectDraft(draft.id);
-                    setOpenDayId(null);
-                  }}
-                >
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatWallClockLabel(draft.timeLabel, uiLocale)}
-                  </span>
-                  <span className="min-w-0 flex-1 whitespace-normal break-words text-sm">
-                    {draft.title || uiText('untitled_f59ab8d')}
-                  </span>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs">
-                    {draftStatusPresentation(draft.status, uiText).label}
-                  </span>
-                </Button>
-              ))}
-              {(postedByDayId.get(openDayId) ?? []).map((post) => (
-                <Button
-                  key={post.id}
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-w-0 justify-start gap-2 py-2 text-left"
-                  onClick={() => {
-                    onSelectPost(post, metricsPostHref(post));
-                    setOpenDayId(null);
-                  }}
-                >
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatWallClockLabel(post.timeLabel, uiLocale)}
-                  </span>
-                  <span className="min-w-0 flex-1 whitespace-normal break-words text-sm">
-                    {post.title}
-                  </span>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs">
-                    {uiText('published_2ef42ec')}
-                  </span>
-                </Button>
-              ))}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

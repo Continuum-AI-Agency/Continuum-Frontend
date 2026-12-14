@@ -111,6 +111,7 @@ export const PUBLISH_ERROR_MESSAGES: Record<string, string> = {
   // X is pay-per-use: every post is paid from the brand's prepaid X API credits.
   credits_exhausted:
     'This brand is out of X API credits. Buy X credits in Billing (or turn on X auto-billing), then publish again.',
+  trashed: 'This post is in Trash. Restore it from Trash in the planner, then publish it.',
 };
 
 const PUBLISH_ERROR_KEYS = {
@@ -120,6 +121,7 @@ const PUBLISH_ERROR_KEYS = {
   media_staging_failed: 'publishErrorStaging',
   media_upload_failed: 'publishErrorUpload',
   credits_exhausted: 'publishErrorCredits',
+  trashed: 'publishErrorTrashed',
 } as const satisfies Partial<Record<import('@continuum/contracts').PublishErrorCode, string>>;
 
 /**

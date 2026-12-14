@@ -1451,5 +1451,14 @@
   "inspectorCategory": "{category, select, party {Party} identifiers {Identifiers} table {Table} amount {Amount} annotation {Annotation} heading {Heading} text {Text} figure {Figure} other {Other}}",
   "linkedin_personal_profile": "{name} — personal profile",
   "personal_profile": "Personal profile",
-  "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it."
+  "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it.",
+  "disconnectDraftsHeading": "{count, plural, one {# unpublished draft uses this login:} other {# unpublished drafts use this login:}}",
+  "disconnectDraftRelinks": "Re-links",
+  "disconnectDraftStaysUnlinked": "Stays unlinked",
+  "disconnectDraftUntitled": "Untitled draft",
+  "disconnectDraftsMore": "…and {count} more",
+  "disconnectDraftsRelinkCount": "{count, plural, one {# re-links on its own to another login on the brand.} other {# re-link on their own to another login on the brand.}}",
+  "disconnectDraftsUnlinkedCount": "{count, plural, one {# will have no account until you pick one.} other {# will have no account until you pick one.}}",
+  "disconnectDuplicateLoginNote": "Another of your logins reaches the same accounts, so they stay connected after you remove this one.",
+  "disconnectDraftsRelinkedToast": "{count, plural, one { # draft re-linked to your other login.} other { # drafts re-linked to your other login.}}"
 }

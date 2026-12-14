@@ -1,10 +1,20 @@
 'use client';
 
-import { Loader2, RefreshCw } from 'lucide-react';
+import { History, Loader2, RefreshCw } from 'lucide-react';
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { regenerateBrandGuidelineAction } from '@/app/[locale]/(post-auth)/settings/actions';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -71,5 +81,102 @@ export function RegenerateGuidelineButton({
       )}
       {tUi('m_b04c991e58')}
     </Button>
+  );
+}
+
+type RestoreGuidelineVersionButtonProps = {
+  brandId: string;
+  guidelineId: string;
+  version: number;
+  currentVersion: number;
+  restoreAction: (
+    brandId: string,
+    guidelineId: string,
+  ) => Promise<{ guidelineId?: string; version?: number }>;
+};
+
+/**
+ * Restore an earlier guideline version: the dialog is the preview (which version comes back and
+ * that the current one is archived, not lost), Restore is the confirm.
+ */
+export function RestoreGuidelineVersionButton({
+  brandId,
+  guidelineId,
+  version,
+  currentVersion,
+  restoreAction,
+}: RestoreGuidelineVersionButtonProps) {
+  const uiErrorMessage = useUiErrorMessage();
+  const tUi = useTranslations('settings');
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const { show } = useToast();
+
+  const handleConfirm = () => {
+    startTransition(async () => {
+      try {
+        const result = await restoreAction(brandId, guidelineId);
+        setOpen(false);
+        show({
+          title: tUi('guidelineRestored'),
+          description: tUi('guidelineRestoredBody', {
+            from: String(version),
+            version: String(result.version ?? ''),
+          }),
+          variant: 'success',
+        });
+      } catch (err) {
+        show({
+          title: tUi('guidelineRestoreFailed'),
+          description: err instanceof Error ? uiErrorMessage(err) : tUi('m_46c644c7b9'),
+          variant: 'error',
+        });
+      }
+    });
+  };
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setOpen(true)}
+        disabled={pending}
+        aria-label={tUi('guidelineRestoreTitle', { version: String(version) })}
+      >
+        <History className="mr-1.5 h-3.5 w-3.5" />
+        {tUi('guidelineRestore')}
+      </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tUi('guidelineRestoreTitle', { version: String(version) })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tUi('guidelineRestoreBody', {
+                version: String(version),
+                current: String(currentVersion),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>
+              {tUi('guidelineRestoreCancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="cta"
+              disabled={pending}
+              aria-busy={pending}
+              onClick={handleConfirm}
+            >
+              {pending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+              {tUi('guidelineRestoreConfirm', { version: String(version) })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

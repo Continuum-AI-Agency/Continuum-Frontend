@@ -3,6 +3,7 @@
 import {
   type AdaptCaptionResponse,
   adaptCaptionResponseSchema,
+  captionLooksPromotional,
   type MediaAsset,
   PUBLISH_PLATFORM_LABELS,
   type PublishFormat,
@@ -67,7 +68,10 @@ import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform, publishPlatformLabel } from '@/lib/organic/publish-utils';
 import { withPickedFormat } from '@/lib/organic/publishPlan';
-import { localizePublishNotice } from '@/lib/organic/publishPresentation';
+import {
+  localizePublishNotice,
+  organicPublishFormatLabel,
+} from '@/lib/organic/publishPresentation';
 import {
   accountsForPlatform,
   findAccount,
@@ -124,6 +128,7 @@ import {
 import type { OrganicCalendarDraft } from './types';
 
 interface OrganicDraftPreviewProps {
+  frameRequest?: { platform?: OrganicPlatformKey } | null;
   draft: OrganicCalendarDraft;
   brandName?: string;
   brandProfileId?: string;
@@ -577,7 +582,7 @@ function InteractiveCarouselMediaArea({
     fallbackActions.push({
       key: 'generate',
       label: uiText('generate_media_279349a'),
-      busyLabel: 'Generating media…',
+      busyLabel: uiText('generating_media_progress'),
       title: uiText('let_the_agent_realize_final_media_for_this_dr_57bdea7'),
       icon: <Wand2 className="h-4 w-4" />,
       busy: isGenerating,
@@ -588,7 +593,7 @@ function InteractiveCarouselMediaArea({
     fallbackActions.push({
       key: 'enrich',
       label: uiText('enrich_sketch_first_96d7f36'),
-      busyLabel: 'Sketching blueprint…',
+      busyLabel: uiText('plannerSketching'),
       title: uiText('sketch_a_low_cost_blueprint_first_then_approv_d1d4a58'),
       icon: <PencilRuler className="h-4 w-4" />,
       busy: isEnriching,
@@ -687,12 +692,13 @@ function ReadOnlyCarouselMediaArea({
 }
 
 const LIFECYCLE_STEPS = [
-  { key: 'draft', label: 'Draft' },
-  { key: 'scheduled', label: 'Scheduled' },
-  { key: 'posted', label: 'Posted' },
+  { key: 'draft', label: 'draftStatus_draft' },
+  { key: 'scheduled', label: 'draftStatus_scheduled' },
+  { key: 'posted', label: 'posted_afd80c5' },
 ] as const;
 
 function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
+  const uiText = useTranslations('organic');
   const activeIndex = status === 'published' ? 2 : status === 'scheduled' ? 1 : 0;
 
   return (
@@ -718,7 +724,7 @@ function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
                         : 'border border-border/50 bg-muted/40 text-muted-foreground/60',
               )}
             >
-              {step.label}
+              {uiText(step.label)}
             </span>
           </React.Fragment>
         );
@@ -872,6 +878,7 @@ function HashtagTiers({
 
 export function OrganicDraftPreview({
   draft: storedDraft,
+  frameRequest,
   brandName,
   brandProfileId,
   onApprove,
@@ -894,8 +901,11 @@ export function OrganicDraftPreview({
   );
   // Which platform's frame we are LOOKING at — a view concern, never a property of the post.
   const [previewFramePlatform, setPreviewFramePlatform] = React.useState<OrganicPlatformKey | null>(
-    null,
+    frameRequest?.platform ?? null,
   );
+  React.useEffect(() => {
+    setPreviewFramePlatform(frameRequest?.platform ?? null);
+  }, [frameRequest]);
   const framePlatform =
     previewFramePlatform && selectedPlatforms.includes(previewFramePlatform)
       ? previewFramePlatform
@@ -935,6 +945,8 @@ export function OrganicDraftPreview({
     plan,
     verdict,
     accounts: planAccounts,
+    anotherTikTokPost,
+    repeatedTikTokVideo,
   } = usePublishPlan(draftForPreview, isPostPlatform(framePlatform) ? framePlatform : null);
   // A rendered hyperframe is an ordinary video once its MP4 exists; until then only its
   // composition can be shown.
@@ -1603,7 +1615,7 @@ export function OrganicDraftPreview({
             caption:
               lightboxSlides.length > 1
                 ? uiText('slideOfTotal', { number: index + 1, total: lightboxSlides.length })
-                : 'Creative',
+                : uiText('creative_2c7e633'),
           }))
         : [];
 
@@ -1678,7 +1690,7 @@ export function OrganicDraftPreview({
   // view switch — it never changes which platforms the post goes out on.
   const platformSwitch = (legend: string) =>
     selectedPlatforms.length > 1 ? (
-      <fieldset className="flex items-center gap-1.5 border-0 p-0">
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
         <legend className="float-left mr-1.5 text-2xs uppercase tracking-wide text-muted-foreground">
           {legend}
         </legend>
@@ -1704,14 +1716,19 @@ export function OrganicDraftPreview({
 
   // ── Who, what, when ────────────────────────────────────────────────────────────
   const whenLabel = formatScheduleWithZone(dayId, draft.timeLabel, brandTimeZone, uiLocale);
+  const frameFormat = frameFormatLabel(
+    toPublishFormat(plan?.format ?? draft.format),
+    framePlatform,
+    previewFrame.kind,
+  );
   const formatLabel =
     plan?.verb === 'text'
-      ? 'Text post'
-      : frameFormatLabel(
-          toPublishFormat(plan?.format ?? draft.format),
-          framePlatform,
-          previewFrame.kind,
-        );
+      ? uiText('plannerTextPost')
+      : frameFormat === 'Video'
+        ? uiText('video_d534be8')
+        : frameFormat === 'Short'
+          ? uiText('short_f5d61ea')
+          : organicPublishFormatLabel(frameFormat, uiText);
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
   const { accounts: publishAccounts, isLoading: accountsLoading } = usePublishAccountsState(
@@ -1724,7 +1741,9 @@ export function OrganicDraftPreview({
   const frameAccount = findAccount(frameAccounts, draft.targetAccountId);
   // The post's poster is its account; with none chosen the frame says so, never the brand.
   const frameAccountName =
-    frameAccount?.handle?.replace(/^@/, '') || frameAccount?.displayName || 'No account chosen';
+    frameAccount?.handle?.replace(/^@/, '') ||
+    frameAccount?.displayName ||
+    uiText('publishNoAccount');
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -1750,7 +1769,9 @@ export function OrganicDraftPreview({
           if (brandProfileId && !isHyperframeFormat) setMediaSelectOpen(true);
           return;
         case 'format':
-          panel?.querySelector<HTMLButtonElement>('[aria-label="Change format"]')?.click();
+          panel
+            ?.querySelector<HTMLButtonElement>(`[aria-label="${uiText('change_format_833d35a')}"]`)
+            ?.click();
           return;
         case 'account': {
           // Choosing is the identity row's picker; only a platform with nothing connected
@@ -1771,7 +1792,7 @@ export function OrganicDraftPreview({
           return;
       }
     },
-    [brandProfileId, isHyperframeFormat],
+    [brandProfileId, isHyperframeFormat, uiText],
   );
 
   const reelComposition = draft.mediaSuggestion?.reel;
@@ -1791,16 +1812,16 @@ export function OrganicDraftPreview({
           ? {
               label: ladder.actionLabel,
               onSelect: ladder.run,
-              disabledReason: ladder.isBusy ? 'Working on it…' : ladder.disabledReason,
+              disabledReason: ladder.isBusy ? uiText('working_5474eef') : ladder.disabledReason,
             }
           : undefined
       }
       renderAction={
         onStitch && reelComposition?.composition && reelComposition.generated !== true
           ? {
-              label: isStitching ? 'Rendering video…' : 'Render video',
+              label: isStitching ? uiText('plannerRenderingVideo') : uiText('plannerRenderVideo'),
               onSelect: () => onStitch(draft.id),
-              disabledReason: isStitching ? 'Already rendering.' : null,
+              disabledReason: isStitching ? uiText('plannerRenderingBusy') : null,
             }
           : undefined
       }
@@ -1824,18 +1845,18 @@ export function OrganicDraftPreview({
   const blocked = readinessItems.length > 0;
   // Scheduling and publishing now meet the same gate, so both say why they are unavailable.
   const actionBlockedReason = isUploading
-    ? 'Uploading your media…'
+    ? uiText('uploading_your_media_f8efe09')
     : blocked
       ? uiText('issuesToFix', { count: readinessItems.length })
       : null;
   const approveVerb = isMultiPlatform
     ? uiText('approveForPlatforms', { count: selectedPlatforms.length })
-    : 'Approve & schedule';
+    : uiText('plannerApproveSchedule');
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
           label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
-          busyLabel: 'Approving…',
+          busyLabel: uiText('plannerApproving'),
           busy: isApproving,
           disabledReason: actionBlockedReason,
           onClick: () => void handleApprove(),
@@ -1942,12 +1963,12 @@ export function OrganicDraftPreview({
           // no row for a new platform to copy.
           disabledReason={
             !storedDraft.backendDraftId || membership.isSaving
-              ? 'Saving…'
+              ? uiText('saving_23e3929')
               : accountsLoading
-                ? 'Loading accounts…'
+                ? uiText('plannerLoadingAccounts')
                 : // A platform added to a scheduled post would be a draft row nobody schedules.
                   storedDraft.status === 'scheduled'
-                  ? 'Move it back to draft to change its platforms'
+                  ? uiText('plannerUnscheduleBeforeEdit')
                   : null
           }
         />
@@ -1964,13 +1985,23 @@ export function OrganicDraftPreview({
   // Mounted whenever there is a plan, empty or not: a live region that arrives with its first
   // notice is not announced. Out of the layout while empty.
   const planCover = plan?.cover;
+  const tikTokWarnings =
+    plan?.platform === 'tiktok' && !isPublished
+      ? [
+          ...(captionLooksPromotional(plan.caption.text ?? '')
+            ? ['promotionalCaptionWarning' as const]
+            : []),
+          ...(repeatedTikTokVideo ? ['tikTokRepeatedVideo' as const] : []),
+          ...(anotherTikTokPost ? ['tikTokSameAccountDay' as const] : []),
+        ]
+      : [];
   const planNotices = plan ? (
     <div
       data-plan-notices=""
       aria-live="polite"
       className={cn(
         'flex shrink-0 flex-col gap-1',
-        plan.notices.length === 0 && !planCover && 'sr-only',
+        plan.notices.length === 0 && !planCover && !tikTokWarnings.length && 'sr-only',
       )}
     >
       {planCover && (
@@ -1986,6 +2017,15 @@ export function OrganicDraftPreview({
           })}
         </p>
       )}
+      {tikTokWarnings.map((key) => (
+        <p
+          key={key}
+          data-tiktok-warning={key}
+          className="rounded-lg bg-warning/10 px-3 py-1.5 text-xs text-foreground"
+        >
+          {uiText(key)}
+        </p>
+      ))}
       {plan.notices.map((notice) => (
         <p
           key={`${notice.code}:${notice.message}`}
@@ -2095,7 +2135,7 @@ export function OrganicDraftPreview({
           onClose={() => setOptionsOpen(false)}
         >
           <div className="flex flex-col gap-3">
-            {platformSwitch('Options for')}
+            {platformSwitch(uiText('plannerOptionsFor'))}
             <PublishOptionsPanel
               draft={draftForPreview}
               publishOptions={publishOptions}
@@ -2205,7 +2245,7 @@ export function OrganicDraftPreview({
       )}
 
       {selectedPlatforms.length > 1 && (
-        <div className="shrink-0">{platformSwitch('See it on')}</div>
+        <div className="shrink-0">{platformSwitch(uiText('plannerSeeItOn'))}</div>
       )}
     </>
   );
@@ -2227,9 +2267,11 @@ export function OrganicDraftPreview({
           accounts={frameAccounts}
           selectedAccountId={draft.targetAccountId ?? null}
           onSelectAccount={editable && draft.backendDraftId ? handleSelectAccount : undefined}
-          pickerDisabledReason={fieldEditor.savingFields.has('account') ? 'Saving…' : null}
+          pickerDisabledReason={
+            fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
+          }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? 'Not scheduled'].join(' · ')}
+          summary={[formatLabel, whenLabel ?? uiText('plannerUnscheduled')].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

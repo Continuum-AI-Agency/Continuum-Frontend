@@ -18,7 +18,13 @@ import {
   YAxis,
 } from 'recharts';
 import { Gauge } from '@/components/charts/gauge';
-import { Pill } from '@/components/kibo-ui/pill';
+import {
+  type OrganicSyncFailure,
+  type OrganicSyncStatusRequest,
+  type OrganicSyncStatusResponse,
+  organicSyncStatusResponseSchema,
+} from '@/app/api/organic-analytics/sync/syncStatusSchema';
+import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { BestTimeTiles } from '@/components/organic/best-time/BestTimeTiles';
 import { DisabledControl } from '@/components/organic/DisabledControl';
 import { describeExportBlock, describeRefreshBlock } from '@/components/organic/disabledReasons';
@@ -44,6 +50,7 @@ import { formatDecimal } from '@/lib/format/decimal';
 import { freshnessFromSyncedAt } from '@/lib/freshness/freshnessMeta';
 import { type OrganicMetricMessageKey, organicMetricLabel } from '@/lib/organic/metricLabels';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
+import { formatRelativeTime } from '@/lib/time/relativeTime';
 
 const OrganicAudienceLocationMapCard = dynamic(
   () =>
@@ -2341,6 +2348,81 @@ function Dashboard({
   );
 }
 
+// Sync status is header metadata: a miss (network, a 4xx, a shape the contract does not know)
+// answers null and the dashboard renders exactly as it would without it.
+async function fetchOrganicSyncStatus(
+  request: OrganicSyncStatusRequest,
+  signal: AbortSignal,
+): Promise<OrganicSyncStatusResponse | null> {
+  const response = await fetch('/api/organic-analytics/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  });
+  if (!response.ok) return null;
+  const parsed = organicSyncStatusResponseSchema.safeParse(await response.json());
+  return parsed.success ? parsed.data : null;
+}
+
+const RECONNECT_SYNC_FAILURES: ReadonlySet<OrganicSyncFailure['status']> = new Set([
+  'reconnect_needed',
+  'permission_missing',
+]);
+
+// The settings section the integration error banner already sends people to for a reconnect.
+const RECONNECT_HREF = '/settings?section=integrations';
+
+function syncFailureLabel(
+  status: OrganicSyncFailure['status'],
+  platformLabel: string,
+  translate: ReturnType<typeof useTranslations<'dashboard'>>,
+): string {
+  if (RECONNECT_SYNC_FAILURES.has(status)) {
+    return translate('m_341555e709', { platform: platformLabel });
+  }
+  if (status === 'rate_limited') return translate('m_5409f764f2', { platform: platformLabel });
+  return translate('m_e292107172', { platform: platformLabel });
+}
+
+function OrganicSyncFailurePill({
+  failure,
+  platformLabel,
+}: {
+  failure: OrganicSyncFailure;
+  platformLabel: string;
+}) {
+  const dashboardText = useTranslations('dashboard');
+  const locale = useLocale();
+  const needsReconnect = RECONNECT_SYNC_FAILURES.has(failure.status);
+  const label = syncFailureLabel(failure.status, platformLabel, dashboardText);
+  const detail = [
+    failure.message,
+    dashboardText('m_596fc74f1c', {
+      time: formatRelativeTime(failure.occurredAt, Date.now(), locale),
+    }),
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join(' · ');
+
+  return (
+    <Pill
+      variant={needsReconnect ? 'destructive' : 'warning'}
+      title={detail}
+      data-testid="organic-sync-failure"
+    >
+      <PillIndicator variant={needsReconnect ? 'error' : 'warning'} />
+      <span>{label}</span>
+      <span className="sr-only">{detail}</span>
+      {needsReconnect ? (
+        <a href={RECONNECT_HREF} className="font-semibold underline underline-offset-2">
+          {dashboardText('reconnect_bf8a9ea')}
+        </a>
+      ) : null}
+    </Pill>
+  );
+}
+
 export function OrganicMetricsDashboard({
   brandId,
   accountsByPlatform,
@@ -2349,6 +2431,8 @@ export function OrganicMetricsDashboard({
 }: Props) {
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('organic');
+  const dashboardText = useTranslations('dashboard');
+  const uiLocale = useLocale();
   const searchParams = useSearchParams();
   const linkedPlatform =
     searchParams.get('tab') === 'metrics' ? searchParams.get('platform') : null;
@@ -2861,6 +2945,69 @@ export function OrganicMetricsDashboard({
           : null;
   const demographicsLoading = demographicsState.status === 'loading';
 
+  // Read once per settled load (success or error), so it follows every account switch, refresh
+  // and failed view. Keyed by the account it answers for: a switch never shows the previous
+  // account's sync time or failure.
+  const isCompareView = viewMode === 'compare';
+  const viewSettled = sectionStatus === 'success' || sectionStatus === 'error';
+  const [syncStatus, setSyncStatus] = React.useState<OrganicSyncStatusResponse | null>(null);
+  React.useEffect(() => {
+    if (isCompareView || !selectedAccountId || !viewSettled) return;
+    const controller = new AbortController();
+    fetchOrganicSyncStatus(
+      { brandId, integrationAccountId: selectedAccountId, platform },
+      controller.signal,
+    )
+      .then((status) => {
+        if (status && !controller.signal.aborted) setSyncStatus(status);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [brandId, isCompareView, platform, selectedAccountId, viewSettled]);
+  const accountSync =
+    !isCompareView && syncStatus?.integrationAccountId === selectedAccountId ? syncStatus : null;
+  const lastSyncedAt = accountSync?.lastSyncedAt ?? null;
+  const refreshCooldownSeconds = accountSync?.refreshCooldownSeconds ?? 0;
+  const syncFailure = accountSync?.lastFailure ?? null;
+
+  // A forced refresh inside the edge's cooldown is served from cache. The button stays live;
+  // the hint says why the numbers will not move, and clears itself when the window closes.
+  const [refreshCoolingDown, setRefreshCoolingDown] = React.useState(false);
+  React.useEffect(() => {
+    const syncedAtMs = lastSyncedAt ? Date.parse(lastSyncedAt) : Number.NaN;
+    const remainingMs = syncedAtMs + refreshCooldownSeconds * 1000 - Date.now();
+    if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
+      setRefreshCoolingDown(false);
+      return;
+    }
+    setRefreshCoolingDown(true);
+    const timer = setTimeout(() => setRefreshCoolingDown(false), remainingMs);
+    return () => clearTimeout(timer);
+  }, [lastSyncedAt, refreshCooldownSeconds]);
+
+  const platformLabel = PLATFORM_LABELS[platform];
+  const syncedAt = lastSyncedAt ?? dashboardData?.fetchedAt ?? null;
+  const syncFailureText = syncFailure
+    ? syncFailureLabel(syncFailure.status, platformLabel, dashboardText)
+    : null;
+  const freshness =
+    syncedAt || syncFailureText
+      ? freshnessFromSyncedAt(syncedAt, { error: syncFailureText })
+      : null;
+  const refreshHint = isCompareView
+    ? null
+    : (describeRefreshBlock(
+        {
+          hasAccount: Boolean(selectedAccountId),
+          isLoading: isLoadingView || isPending,
+          platformLabel,
+        },
+        uiText,
+      ) ??
+      (refreshCoolingDown
+        ? { reason: dashboardText('just_synced_numbers_refresh_at_most_every_5_a675b2c') }
+        : null));
+
   // The report builders assemble one account's metrics, posts, and trends, so a
   // multi-account compare selection has nothing to render into. The control stays
   // mounted either way and says exactly what to narrow.
@@ -3015,40 +3162,32 @@ export function OrganicMetricsDashboard({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <BrandTrendsHeaderModule brandId={brandId} brandInsights={brandInsights} />
           <Separator orientation="vertical" className="h-5" />
-          {dashboardData?.fetchedAt ? (
-            <FreshnessBadge
-              side="bottom"
-              freshness={freshnessFromSyncedAt(dashboardData.fetchedAt)}
-            />
+          {freshness ? <FreshnessBadge side="bottom" freshness={freshness} /> : null}
+          {/* An open failure turns the badge into "Sync failed", which hides the age; the time
+              of the last good sync stays readable beside it. */}
+          {freshness?.status === 'error' && syncedAt ? (
+            <span className="whitespace-nowrap text-2xs text-muted-foreground">
+              {dashboardText('m_938dc677e0', {
+                time: formatRelativeTime(syncedAt, Date.now(), uiLocale),
+              })}
+            </span>
           ) : null}
-          <DisabledControl
-            side="bottom"
-            hint={
-              viewMode === 'compare'
-                ? null
-                : describeRefreshBlock(
-                    {
-                      hasAccount: Boolean(selectedAccountId),
-                      isLoading: isLoadingView || isPending,
-                      platformLabel: PLATFORM_LABELS[platform],
-                    },
-                    uiText,
-                  )
-            }
-          >
+          {syncFailure ? (
+            <OrganicSyncFailurePill failure={syncFailure} platformLabel={platformLabel} />
+          ) : null}
+          <DisabledControl side="bottom" hint={refreshHint}>
             <Button
               variant="outline"
-              size="icon"
-              className="h-8 w-8"
+              className="h-8 px-2 text-xs"
               onClick={handleRefresh}
               disabled={
                 viewMode === 'compare'
                   ? isPending
                   : !selectedAccountId || isLoadingView || isPending
               }
-              aria-label={uiText('refresh_organic_analytics_b23791c')}
             >
               <RotateCw className={cn(isLoadingView && 'animate-spin')} />
+              {dashboardText('refresh_now_1486770')}
             </Button>
           </DisabledControl>
           {/* Mounted in every view, including Compare. Whether it can run is a

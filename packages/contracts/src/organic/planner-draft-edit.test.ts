@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import {
   plannerCaptionTooLong,
+  plannerCopyEditOutcomeSchema,
   plannerDraftFieldPatchSchema,
   plannerDraftHasCopy,
+  plannerFieldPatchIsCopyOnly,
   plannerFieldPatchToContentJson,
   plannerFieldPatchTouchesSchedule,
+  YOUTUBE_TITLE_MAX_LENGTH,
 } from './planner-draft-edit';
 import { checkPublishability, resolvePublishPlan } from './publish-plan';
 import { CAPTION_MAX_ANY_PLATFORM } from './publishing';
@@ -34,7 +37,8 @@ describe('plannerDraftFieldPatchSchema', () => {
     expect(plannerCaptionTooLong('instagram', linkedin)).toEqual({
       maxLength: 2200,
       length: 2500,
-      message: 'Instagram captions are at most 2200 characters, hashtags included — this one is 2500',
+      message:
+        'Instagram captions are at most 2200 characters, hashtags included — this one is 2500',
     });
     expect(plannerCaptionTooLong('x', 'x'.repeat(281))?.maxLength).toBe(280);
   });
@@ -69,6 +73,8 @@ describe('plannerDraftFieldPatchSchema', () => {
               id: 'd',
               formats: ['post'],
               caption,
+              youtubeTitle: null,
+              youtubeDescription: null,
               hashtags: Array.isArray(tags) ? { high: tags } : tags,
               publishingAssets: [],
               mediaSuggestion: null,
@@ -232,5 +238,43 @@ describe('plannerDraftHasCopy', () => {
 
   it('is false when copy is present but not an object', () => {
     expect(plannerDraftHasCopy({ copy: 'a caption' })).toBe(false);
+  });
+});
+
+describe('YouTube title and description in a copy edit', () => {
+  it('accepts a title and a description as editable fields', () => {
+    expect(plannerDraftFieldPatchSchema.safeParse({ title: 'Riega menos' }).success).toBe(true);
+    expect(plannerDraftFieldPatchSchema.safeParse({ description: 'Una guía' }).success).toBe(true);
+  });
+
+  it('refuses a title longer than YouTube takes', () => {
+    const tooLong = 'a'.repeat(YOUTUBE_TITLE_MAX_LENGTH + 1);
+    expect(plannerDraftFieldPatchSchema.safeParse({ title: tooLong }).success).toBe(false);
+  });
+
+  it('writes them to copy.title and copy.description beside a caption', () => {
+    const partial = plannerFieldPatchToContentJson({ caption: 'c', title: 'T', description: 'D' });
+    expect(partial.copy).toEqual({ caption: 'c', title: 'T', description: 'D' });
+  });
+});
+
+describe('plannerFieldPatchIsCopyOnly', () => {
+  it('is true only when every edited field is copy', () => {
+    expect(plannerFieldPatchIsCopyOnly({ caption: 'a', hashtags: { high: ['#a'] } })).toBe(true);
+    expect(plannerFieldPatchIsCopyOnly({ title: 't', expected_updated_at: 'x' })).toBe(true);
+    expect(plannerFieldPatchIsCopyOnly({ caption: 'a', format: 'Reel' })).toBe(false);
+    expect(plannerFieldPatchIsCopyOnly({ dayId: '2026-12-20' })).toBe(false);
+  });
+});
+
+describe('plannerCopyEditOutcomeSchema', () => {
+  it('reads the warnings and publish verdict a copy edit returns', () => {
+    const parsed = plannerCopyEditOutcomeSchema.parse({
+      caption_warnings: ['remove the TÍTULO: line'],
+      publishability: { publishable: false, blockers: [{ reason: 'no_media', message: 'x' }] },
+      status: 'scheduled',
+    });
+    expect(parsed.caption_warnings).toEqual(['remove the TÍTULO: line']);
+    expect(parsed.publishability?.publishable).toBe(false);
   });
 });

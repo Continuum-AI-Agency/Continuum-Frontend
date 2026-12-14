@@ -25,7 +25,7 @@ export type OrganicDraftStatus =
  * One row of a group — "the same post" on one platform.
  *
  * A multi-platform post is N rows sharing a `group_id`, each publishing through the
- * single-platform path. The planner shows ONE card (the source row's draft) whose `platforms`
+ * single-platform path. The editor owns one card (the source row's draft) whose `platforms`
  * is the union, and every OTHER member carries its own mapped `draft`: the frame for that
  * platform reads and edits it (`resolveFrameDraft`), never the card.
  */
@@ -360,8 +360,11 @@ export type OrganicCalendarPostedContentSource = 'published_posts' | 'external';
 export type OrganicCalendarPostedContent = {
   id: string;
   source: OrganicCalendarPostedContentSource;
+  draftId?: string;
   platform: OrganicPlatformTag;
   integrationAccountId?: string;
+  /** The planner's connected account name, when no publishing identity is available. */
+  accountLabel?: string;
   externalPostId?: string;
   timestamp: string;
   dayId: string;

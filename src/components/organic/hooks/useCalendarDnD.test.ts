@@ -41,7 +41,7 @@ function dragOntoCellId(
     }),
   );
   const event = {
-    active: { id: 'd1', data: { current: { type: 'draft' } } },
+    active: { id: 'd1::instagram::be-1', data: { current: { type: 'draft', draftId: 'd1' } } },
     over: { id: overId },
     delta: options.delta ?? { x: 140, y: 0 },
   } as unknown as DragEndEvent;

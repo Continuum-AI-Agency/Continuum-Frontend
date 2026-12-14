@@ -20,16 +20,27 @@ import {
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  type CalendarDestination,
+  destinationKey,
+  selectDestination,
+} from '@/lib/organic/calendarDestinations';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
+import { CalendarEntryRow } from './CalendarDayPanel';
 import { UNSCHEDULED_DAY_ID } from './calendar-utils';
 import { CardTargets, StatusBadge, useCardCaption } from './DraftCardBadges';
 import { resolveDraftMedia } from './DraftCardMedia';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { statusFrameClasses } from './draft-card-styles';
+import { metricsPostHref } from './PlannerCell';
 import type { CreatePostMode, PlannerPlatform } from './planner-platforms';
-import type { OrganicCalendarDay, OrganicCalendarDraft } from './types';
+import type {
+  OrganicCalendarDay,
+  OrganicCalendarDraft,
+  OrganicCalendarPostedContent,
+} from './types';
 
 type OnCreatePost = (options: {
   dayId?: string;
@@ -39,6 +50,10 @@ type OnCreatePost = (options: {
 }) => void;
 
 type OrganicListViewProps = {
+  postedContent?: OrganicCalendarPostedContent[];
+  selectedPostId?: string | null;
+  onSelectPost?: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
+  brandName?: string;
   days: OrganicCalendarDay[];
   platforms: PlannerPlatform[];
   selectedDraftId: string | null;
@@ -181,7 +196,10 @@ const DraftRow = React.memo(function DraftRow({
                   data-draft-card=""
                   data-group-id={draft.groupId ?? undefined}
                   data-backend-draft-id={draft.backendDraftId}
-                  {...rowActivationProps(() => onSelect(draft.id), isSelected || isMultiSelected)}
+                  {...rowActivationProps(
+                    () => selectDestination(draft, onSelect),
+                    isSelected || isMultiSelected,
+                  )}
                 >
                   <Checkbox
                     checked={isMultiSelected}
@@ -238,7 +256,12 @@ const DraftRow = React.memo(function DraftRow({
           }
         />
         <ContextMenuContent className="w-48">
-          <ContextMenuItem onSelect={() => beginEditingDraft(draft.id)}>
+          <ContextMenuItem
+            onSelect={() => {
+              selectDestination(draft, onSelect);
+              beginEditingDraft(draft.id);
+            }}
+          >
             <Pencil className="mr-2 h-3.5 w-3.5" />
             {uiText('open_in_editor_ea1d0f0')}
           </ContextMenuItem>
@@ -294,7 +317,7 @@ const BacklogRow = React.memo(function BacklogRow({
             data-draft-card=""
             data-group-id={draft.groupId ?? undefined}
             data-backend-draft-id={draft.backendDraftId}
-            {...rowActivationProps(() => onSelect(draft.id), isSelected)}
+            {...rowActivationProps(() => selectDestination(draft, onSelect), isSelected)}
           >
             <DraftRowThumbnail draft={draft} />
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -381,6 +404,10 @@ type GroupState = Record<string, boolean>;
 
 export function OrganicListView({
   days,
+  postedContent = [],
+  selectedPostId,
+  onSelectPost,
+  brandName,
   selectedDraftId,
   selectedDraftIds,
   onSelectDraft,
@@ -447,8 +474,10 @@ export function OrganicListView({
   const { unschedule } = useUnscheduleDraft();
   const handleUnscheduleDraft = React.useCallback(
     (draftId: string) => {
-      const draft = scheduledDrafts.find((item) => item.id === draftId);
-      if (draft) void unschedule(draft);
+      const draft: CalendarDestination | undefined = scheduledDrafts.find(
+        (item) => item.id === draftId,
+      );
+      if (draft) void unschedule(draft.sourceCard ?? draft);
     },
     [scheduledDrafts, unschedule],
   );
@@ -498,7 +527,7 @@ export function OrganicListView({
           )}
           {backlogDrafts.map((draft) => (
             <BacklogRow
-              key={draft.id}
+              key={destinationKey(draft)}
               draft={draft}
               isSelected={draft.id === selectedDraftId}
               onSelect={onSelectDraft}
@@ -527,7 +556,7 @@ export function OrganicListView({
               <>
                 {unscheduledDrafts.map((draft) => (
                   <DraftRow
-                    key={draft.id}
+                    key={destinationKey(draft)}
                     draft={draft}
                     isSelected={draft.id === selectedDraftId}
                     isMultiSelected={selectedIdSet.has(draft.id)}
@@ -561,7 +590,7 @@ export function OrganicListView({
           )}
           {draftDrafts.map((draft) => (
             <DraftRow
-              key={draft.id}
+              key={destinationKey(draft)}
               draft={draft}
               isSelected={draft.id === selectedDraftId}
               isMultiSelected={selectedIdSet.has(draft.id)}
@@ -589,7 +618,7 @@ export function OrganicListView({
         <>
           {scheduledDrafts.map((draft) => (
             <DraftRow
-              key={draft.id}
+              key={destinationKey(draft)}
               draft={draft}
               isSelected={draft.id === selectedDraftId}
               isMultiSelected={selectedIdSet.has(draft.id)}
@@ -609,14 +638,14 @@ export function OrganicListView({
     {
       key: 'published',
       label: uiText('published_2ef42ec'),
-      count: publishedDrafts.length,
+      count: publishedDrafts.length + postedContent.length,
       colorClass: 'text-emerald-700 dark:text-emerald-600',
       showAdd: false,
       content: (
         <>
           {publishedDrafts.map((draft) => (
             <DraftRow
-              key={draft.id}
+              key={destinationKey(draft)}
               draft={draft}
               isSelected={draft.id === selectedDraftId}
               isMultiSelected={selectedIdSet.has(draft.id)}
@@ -625,7 +654,17 @@ export function OrganicListView({
               onDelete={NOOP_DRAFT_ACTION}
             />
           ))}
-          {publishedDrafts.length === 0 && (
+          {postedContent.map((post) => (
+            <CalendarEntryRow
+              key={post.id}
+              entry={post}
+              selected={post.id === selectedPostId}
+              showDate
+              brandName={brandName}
+              onSelect={() => onSelectPost?.(post, metricsPostHref(post))}
+            />
+          ))}
+          {publishedDrafts.length === 0 && postedContent.length === 0 && (
             <div className="px-4 py-3 text-xs text-muted-foreground/60">
               {uiText('no_published_posts_yet_a83bf96')}
             </div>

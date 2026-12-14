@@ -24,6 +24,7 @@ export type CalendarPostAccountsByPlatform = z.infer<typeof calendarPostAccounts
 export const calendarPostedContentSchema = z.object({
   id: z.string(),
   source: z.enum(['published_posts', 'external']),
+  draftId: z.string().min(1).optional(),
   platform: z.custom<OrganicPlatformKey>(
     (value): value is OrganicPlatformKey =>
       typeof value === 'string' && isOrganicPlatformKey(value),

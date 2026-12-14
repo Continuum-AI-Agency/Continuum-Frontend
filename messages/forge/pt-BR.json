@@ -2567,5 +2567,14 @@
   "this_proposal_conflicts_pick_a_side_830e825e": "Esta proposta tem conflitos. Escolha um lado para cada parte e depois mescle.",
   "keep_current_1c215e3e": "Manter a atual",
   "use_the_proposal_s_d4ba14fc": "Usar a da proposta",
-  "merge_with_these_choices_3db76e03": "Mesclar com estas escolhas"
+  "merge_with_these_choices_3db76e03": "Mesclar com estas escolhas",
+  "carousel_template_use_31d8b4c6": "Usar para carrosséis",
+  "carousel_template_clear_6e2f9a17": "Parar de usar para carrosséis",
+  "carousel_template_badge_e2b7c5f0": "Modelo de carrossel",
+  "carousel_template_hint_9c0e1b3d": "Cada carrossel é pintado slide a slide neste modelo, com o logo da marca.",
+  "carousel_template_set_8d41f7e3": "Os carrosséis agora usam este modelo.",
+  "carousel_template_cleared_5b1e0c2a": "Os carrosséis voltam a usar imagens geradas.",
+  "carousel_template_role_required_2c9a6b14": "Só o proprietário, um administrador ou um operador da marca pode mudar o modelo de carrossel.",
+  "carousel_template_not_usable_7f3d2e91": "Este modelo não pode pintar slides de carrossel: precisa de uma imagem estática 4:5 ou 1:1 e de uma revisão publicada.",
+  "carousel_template_failed_4a6c8d02": "Não foi possível mudar o modelo de carrossel. Tente de novo."
 }

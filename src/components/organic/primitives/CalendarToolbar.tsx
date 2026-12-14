@@ -218,6 +218,8 @@ type CalendarToolbarProps = {
   postedContentCount?: number;
   isFetchingPostedContent?: boolean;
   onFetchPostedContent?: () => void;
+  /** Trash and "Clear drafts" (DraftsTrashControls); absent when there is no brand. */
+  trashControls?: React.ReactNode;
 };
 
 export function CalendarToolbar(props: CalendarToolbarProps) {
@@ -246,6 +248,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
     postedContentCount = 0,
     isFetchingPostedContent = false,
     onFetchPostedContent,
+    trashControls,
   } = props;
   const showPlanned = useCalendarStore((state) => state.showPlanned);
   const setShowPlanned = useCalendarStore((state) => state.setShowPlanned);
@@ -490,6 +493,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
                     </Button>
                   </AddPostMenu>
                 )}
+                {trashControls}
                 {/* A trash icon labelled "Clear" on a control that only hides posts is the most
                   trust-damaging thing in the planner. The act is a lens, so it looks like one. */}
                 <DisabledControl hint={clearHint}>

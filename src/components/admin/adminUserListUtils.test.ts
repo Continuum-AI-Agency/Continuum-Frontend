@@ -64,6 +64,7 @@ describe('resolveAdminTab', () => {
   it('returns a known tab unchanged', () => {
     expect(resolveAdminTab('audit')).toBe('audit');
     expect(resolveAdminTab('workflows')).toBe('workflows');
+    expect(resolveAdminTab('programs')).toBe('programs');
   });
 
   it('falls back to users for missing or unknown values', () => {

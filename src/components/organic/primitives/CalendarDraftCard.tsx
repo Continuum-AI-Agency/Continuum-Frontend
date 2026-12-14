@@ -45,6 +45,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { aiStudioHandoffIssue } from '@/lib/organic/ai-studio-bridge';
+import { type CalendarDestination, selectDestination } from '@/lib/organic/calendarDestinations';
 import { isCarouselFormat, resolveCarouselSlideCount } from '@/lib/organic/carousel';
 import { draftCopyGap } from '@/lib/organic/draftReadiness';
 import { isUnpublishedPastDue } from '@/lib/organic/organicActionCopy';
@@ -61,12 +62,12 @@ import { cn } from '@/lib/utils';
 import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { formatWallClockLabel, UNSCHEDULED_DAY_ID } from './calendar-utils';
 import { CardTargets, StatusBadge, useCardCaption } from './DraftCardBadges';
-import { PublishFailureNotice } from './PublishFailureNotice';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { isReelMissingVideo, MediaStagePill, resolveDraftMediaStage } from './DraftLifecycle';
 import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { cardVariants, draftStatusPresentation } from './draft-card-styles';
+import { PublishFailureNotice } from './PublishFailureNotice';
 import type { OrganicCalendarDraft } from './types';
 import type { DraftDragActivatorAttributes, DraftDragHandle } from './useDraftDragHandle';
 
@@ -139,7 +140,7 @@ export function CalendarDraftCard({
   onMouseEnter,
   onMouseLeave,
 }: {
-  draft: OrganicCalendarDraft;
+  draft: CalendarDestination;
   isSelected: boolean;
   isMultiSelected: boolean;
   onSelect: (id: string) => void;
@@ -163,6 +164,7 @@ export function CalendarDraftCard({
 }) {
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
+  const card = draft.sourceCard ?? draft;
   const platform = (draft.platforms[0] || 'instagram') as
     | 'instagram'
     | 'linkedin'
@@ -213,10 +215,10 @@ export function CalendarDraftCard({
   // usePublishDraft enforces this; naming it here turns a click that silently refuses into
   // a disabled item that says why.
   const publishBlockedReason = React.useMemo(
-    () => groupPublishBlocker(draft, uiText, uiLocale),
-    [draft, uiText, uiLocale],
+    () => groupPublishBlocker(card, uiText, uiLocale),
+    [card, uiText, uiLocale],
   );
-  const publishMemberCount = unpublishedMembers(draft).length;
+  const publishMemberCount = unpublishedMembers(card).length;
   const publishDestination =
     publishMemberCount > 1
       ? uiText('platformCount', { count: publishMemberCount })
@@ -285,16 +287,14 @@ export function CalendarDraftCard({
   // Selection only — a quick edit (time preset, retry) should bring the draft into
   // the panel, not force the panel into edit mode.
   const focusEditor = React.useCallback(
-    (draftId: string) => {
-      onSelect(draftId);
-    },
-    [onSelect],
+    () => selectDestination(draft, onSelect),
+    [draft, onSelect],
   );
 
   const applyQuickEdit = React.useCallback(
     (updater: (currentDraft: OrganicCalendarDraft) => OrganicCalendarDraft) => {
       updateDraft(draft.id, updater);
-      focusEditor(draft.id);
+      focusEditor();
     },
     [draft.id, focusEditor, updateDraft],
   );
@@ -302,7 +302,7 @@ export function CalendarDraftCard({
   // The menu's time picks are saved where publish reads them, through the field route the
   // panel uses. They used to change the store only: a manual draft reached its row
   // through the browser autosave, and an agent draft not at all.
-  const fieldEditor = useDraftFieldEditor(draft);
+  const fieldEditor = useDraftFieldEditor(card);
 
   const changeTime = React.useCallback(
     (timeLabel: string) => {
@@ -317,7 +317,7 @@ export function CalendarDraftCard({
         return;
       }
       void fieldEditor.editField(patch, ['schedule'], { timeLabel });
-      focusEditor(draft.id);
+      focusEditor();
     },
     [applyQuickEdit, draft.id, fieldEditor, focusEditor],
   );
@@ -368,7 +368,7 @@ export function CalendarDraftCard({
                     if (e.shiftKey) {
                       onToggleSelection(draft.id);
                     } else {
-                      onSelect(draft.id);
+                      selectDestination(draft, onSelect);
                     }
                   }}
                   draggable={!!onDragStart}
@@ -571,8 +571,7 @@ export function CalendarDraftCard({
                       {draft.creativeIdea || draft.title}
                     </p>
 
-                    {/* Where it goes, at every width: a group filed under one row of the week
-                        must still say it also posts elsewhere, and to which account. */}
+                    {/* Show the account even when the column narrows. */}
                     <CardTargets
                       draft={draft}
                       className="mt-1 text-2xs text-muted-foreground @max-[14rem]/draft-card:mt-0.5"
@@ -925,7 +924,12 @@ export function CalendarDraftCard({
         {/* Context menu */}
         <ContextMenuContent className="w-56">
           <ContextMenuLabel>{uiText('quick_edit_d4e63f5')}</ContextMenuLabel>
-          <ContextMenuItem onSelect={() => beginEditingDraft(draft.id)}>
+          <ContextMenuItem
+            onSelect={() => {
+              selectDestination(draft, onSelect);
+              beginEditingDraft(draft.id);
+            }}
+          >
             <Pencil className="mr-2 h-3.5 w-3.5" />
             {uiText('open_in_editor_ea1d0f0')}
           </ContextMenuItem>
@@ -938,7 +942,7 @@ export function CalendarDraftCard({
           <ContextMenuSeparator />
           {/* Platforms change in ONE place, the review panel's selector, which writes the
               group's member rows. A second list here changed only the browser's copy. */}
-          <ContextMenuItem onSelect={() => onSelect(draft.id)}>
+          <ContextMenuItem onSelect={() => selectDestination(draft, onSelect)}>
             {uiText('change_platforms_4e95a5e')}
           </ContextMenuItem>
           {QUICK_TIME_OPTIONS.map((time) => (
@@ -957,7 +961,7 @@ export function CalendarDraftCard({
           <ContextMenuItem
             disabled={!canMarkScheduled || isApproving}
             onSelect={() => {
-              if (canMarkScheduled) void approveAndSchedule(draft);
+              if (canMarkScheduled) void approveAndSchedule(card);
             }}
           >
             {uiText('approve_schedule_aa6cea6')}
@@ -965,7 +969,7 @@ export function CalendarDraftCard({
           <ContextMenuItem
             disabled={isUnscheduling}
             onSelect={() => {
-              void unschedule(draft);
+              void unschedule(card);
             }}
           >
             {uiText('move_back_to_draft_00ade9c')}
@@ -987,7 +991,7 @@ export function CalendarDraftCard({
             <ContextMenuItem
               disabled={isPublishing || publishBlockedReason !== null}
               title={publishBlockedReason ?? undefined}
-              onSelect={() => publish(draft)}
+              onSelect={() => publish(card)}
             >
               <svg
                 aria-hidden="true"

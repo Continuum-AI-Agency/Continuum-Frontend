@@ -254,9 +254,7 @@ export function derivePlannerDock(
       if (draftCopyGap(draft) === 'blank') continue;
       hasDrafts = true;
       // The week grid files a platformless draft under Instagram, so it fills that slot.
-      const [first = 'instagram', ...rest] = draft.platforms;
-      take(day.id, first);
-      for (const platform of rest) taken.get(day.id)?.add(platform);
+      take(day.id, draft.platforms[0] ?? 'instagram');
     }
   }
   for (const post of postedContent) take(post.dayId, post.platform);

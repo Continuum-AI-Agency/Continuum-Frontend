@@ -358,6 +358,8 @@ function planDraftOf(draft: PublishableDraft): PublishPlanDraft {
     id: draft.id,
     formats: [draft.format],
     caption: draft.captionPreview ?? null,
+    youtubeTitle: null,
+    youtubeDescription: null,
     hashtags: draft.hashtags ?? null,
     publishingAssets: (draft.publishingAssets ?? []).map((asset) => ({
       role: asset.role,

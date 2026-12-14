@@ -102,3 +102,5 @@ export const adminBrandDiagnosticSchema = z.object({
   ),
 });
 export type AdminBrandDiagnostic = z.infer<typeof adminBrandDiagnosticSchema>;
+
+export * from './programs';
