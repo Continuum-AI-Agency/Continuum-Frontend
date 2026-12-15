@@ -1706,7 +1706,7 @@ export function OrganicDraftPreview({
   const whenLabel = formatScheduleWithZone(dayId, draft.timeLabel, brandTimeZone, uiLocale);
   const formatLabel =
     plan?.verb === 'text'
-      ? 'Text post'
+      ? uiText('text_post_273de1d')
       : frameFormatLabel(
           toPublishFormat(plan?.format ?? draft.format),
           framePlatform,
@@ -1724,7 +1724,9 @@ export function OrganicDraftPreview({
   const frameAccount = findAccount(frameAccounts, draft.targetAccountId);
   // The post's poster is its account; with none chosen the frame says so, never the brand.
   const frameAccountName =
-    frameAccount?.handle?.replace(/^@/, '') || frameAccount?.displayName || 'No account chosen';
+    frameAccount?.handle?.replace(/^@/, '') ||
+    frameAccount?.displayName ||
+    uiText('no_account_chosen_e1fc6c4');
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -1791,7 +1793,9 @@ export function OrganicDraftPreview({
           ? {
               label: ladder.actionLabel,
               onSelect: ladder.run,
-              disabledReason: ladder.isBusy ? 'Working on it…' : ladder.disabledReason,
+              disabledReason: ladder.isBusy
+                ? uiText('working_on_it_6a7c277')
+                : ladder.disabledReason,
             }
           : undefined
       }
@@ -1824,7 +1828,7 @@ export function OrganicDraftPreview({
   const blocked = readinessItems.length > 0;
   // Scheduling and publishing now meet the same gate, so both say why they are unavailable.
   const actionBlockedReason = isUploading
-    ? 'Uploading your media…'
+    ? uiText('uploading_your_media_f8efe09')
     : blocked
       ? uiText('issuesToFix', { count: readinessItems.length })
       : null;
@@ -1942,12 +1946,12 @@ export function OrganicDraftPreview({
           // no row for a new platform to copy.
           disabledReason={
             !storedDraft.backendDraftId || membership.isSaving
-              ? 'Saving…'
+              ? uiText('saving_23e3929')
               : accountsLoading
-                ? 'Loading accounts…'
+                ? uiText('loading_accounts_2494bdb')
                 : // A platform added to a scheduled post would be a draft row nobody schedules.
                   storedDraft.status === 'scheduled'
-                  ? 'Move it back to draft to change its platforms'
+                  ? uiText('move_it_back_to_draft_to_change_its_platforms_02bff76')
                   : null
           }
         />
@@ -2095,7 +2099,7 @@ export function OrganicDraftPreview({
           onClose={() => setOptionsOpen(false)}
         >
           <div className="flex flex-col gap-3">
-            {platformSwitch('Options for')}
+            {platformSwitch(uiText('options_for_add4b32'))}
             <PublishOptionsPanel
               draft={draftForPreview}
               publishOptions={publishOptions}
@@ -2205,7 +2209,7 @@ export function OrganicDraftPreview({
       )}
 
       {selectedPlatforms.length > 1 && (
-        <div className="shrink-0">{platformSwitch('See it on')}</div>
+        <div className="shrink-0">{platformSwitch(uiText('see_it_on_35a4a9b'))}</div>
       )}
     </>
   );
@@ -2227,9 +2231,11 @@ export function OrganicDraftPreview({
           accounts={frameAccounts}
           selectedAccountId={draft.targetAccountId ?? null}
           onSelectAccount={editable && draft.backendDraftId ? handleSelectAccount : undefined}
-          pickerDisabledReason={fieldEditor.savingFields.has('account') ? 'Saving…' : null}
+          pickerDisabledReason={
+            fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
+          }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? 'Not scheduled'].join(' · ')}
+          summary={[formatLabel, whenLabel ?? uiText('not_scheduled_b3e2478')].join(' · ')}
           menu={menu}
           onClose={onClose}
         />
