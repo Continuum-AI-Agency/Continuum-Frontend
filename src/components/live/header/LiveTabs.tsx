@@ -55,7 +55,6 @@ import { useRouter } from '@/i18n/navigation';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { cn } from '@/lib/utils';
-import { ArchiveDialog } from '../canvases/ArchiveDialog';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
@@ -84,7 +83,10 @@ const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
 const SaveCanvasDialogPart = lazyPart('SaveCanvasDialog', () =>
   import('../canvases/CanvasNameDialog').then((loaded) => loaded.SaveCanvasDialog),
 );
-preloadWhenIdle([ShareDialogPart, TemplateDialogPart, SaveCanvasDialogPart]);
+const ArchiveDialogPart = lazyPart('ArchiveDialog', () =>
+  import('../canvases/ArchiveDialog').then((loaded) => loaded.ArchiveDialog),
+);
+preloadWhenIdle([ShareDialogPart, TemplateDialogPart, SaveCanvasDialogPart, ArchiveDialogPart]);
 
 /** The phone layout: the tabs scroll sideways and every target is 44px tall. */
 export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
@@ -544,12 +546,14 @@ export function LiveTabs({
       </div>
 
       {archiveOpen ? (
-        <ArchiveDialog
-          brandId={brandId}
-          open
-          onOpenChange={setArchiveOpen}
-          onOpenCanvas={(id) => onOpenCanvas(id)}
-        />
+        <Suspense fallback={null}>
+          <ArchiveDialogPart.Component
+            brandId={brandId}
+            open
+            onOpenChange={setArchiveOpen}
+            onOpenCanvas={(id) => onOpenCanvas(id)}
+          />
+        </Suspense>
       ) : null}
       {creating || SaveCanvasDialogPart.loaded() ? (
         <Suspense fallback={null}>

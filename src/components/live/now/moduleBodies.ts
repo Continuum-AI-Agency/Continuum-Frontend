@@ -1,10 +1,10 @@
 // The lane bodies only some module types have (LiveModuleBody draws them), as chunks of their own:
 // the week board brings drag and drop, the creative wall a virtualiser, the campaign board the
-// inbox's proposals. A canvas without them never loads them; one with them waits for them before
+// inbox's proposals, Recommended actions the approval queue's cards and previews. A canvas without them never loads them; one with them waits for them before
 // its first draw (NowPanel, through LiveCanvasView's canvasPartsToLoad), and they load when idle
 // so a module placed later draws at once.
 
-import type { LiveModule } from '@continuum/contracts';
+import { LIVE_RECOMMENDED_ACTIONS_TYPE, type LiveModule } from '@continuum/contracts';
 import { LIVE_BOARD_TYPE } from '@/components/live/board/contracts';
 import { hasCreativesBody } from '@/components/live/creatives/creativesBodyFor';
 import { LIVE_ORGANIC_WEEK_BOARD_TYPE } from '@/components/live/organic/contracts';
@@ -22,12 +22,16 @@ export const CreativesBodyPart = lazyPart('LiveCreativesBody', () =>
     (loaded) => loaded.LiveCreativesBody,
   ),
 );
-preloadWhenIdle([WeekCalendarPart, CampaignBoardPart, CreativesBodyPart]);
+export const RecommendedActionsPart = lazyPart('RecommendedActions', () =>
+  import('@/components/live/inbox/RecommendedActions').then((loaded) => loaded.RecommendedActions),
+);
+preloadWhenIdle([WeekCalendarPart, CampaignBoardPart, CreativesBodyPart, RecommendedActionsPart]);
 
 /** The lazy body a module draws with, if it has one of its own. */
 function bodyPartOf(module: LiveModule): Preloadable | null {
   if (module.type === LIVE_ORGANIC_WEEK_BOARD_TYPE) return WeekCalendarPart;
   if (briefDataOf(module)) return null;
+  if (module.type === LIVE_RECOMMENDED_ACTIONS_TYPE) return RecommendedActionsPart;
   if (module.type === LIVE_BOARD_TYPE) return CampaignBoardPart;
   if (hasCreativesBody(module)) return CreativesBodyPart;
   return null;

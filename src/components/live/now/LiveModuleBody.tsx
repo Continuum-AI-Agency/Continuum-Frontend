@@ -20,10 +20,14 @@ import { HomeBriefPrompts } from '@/components/live/brief/HomeBriefModule';
 import { hasCreativesBody } from '@/components/live/creatives/creativesBodyFor';
 import { MoneyModuleBody } from '@/components/live/money/MoneyModuleBody';
 import { LIVE_ORGANIC_WEEK_BOARD_TYPE } from '@/components/live/organic/contracts';
-import { RecommendedActions } from '../inbox/RecommendedActions';
 import { LiveShimmer } from '../states/LiveStates';
 import { BriefHeadline, briefDataOf } from './BriefHeadline';
-import { CampaignBoardPart, CreativesBodyPart, WeekCalendarPart } from './moduleBodies';
+import {
+  CampaignBoardPart,
+  CreativesBodyPart,
+  RecommendedActionsPart,
+  WeekCalendarPart,
+} from './moduleBodies';
 
 /** Holds the body's place while its chunk loads (the same placeholder an archetype draws). */
 function BodyPlaceholder() {
@@ -51,7 +55,11 @@ export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandI
     );
   // The approval queue reads and decides live through the inbox routes, not its stored read.
   if (module.type === LIVE_RECOMMENDED_ACTIONS_TYPE)
-    return <RecommendedActions brandId={brandId} />;
+    return (
+      <Suspense fallback={<BodyPlaceholder />}>
+        <RecommendedActionsPart.Component brandId={brandId} />
+      </Suspense>
+    );
   if (module.type === LIVE_BOARD_TYPE)
     return (
       <Suspense fallback={<BodyPlaceholder />}>
