@@ -43,6 +43,7 @@ import {
   resolveVideoGeneratorReferenceMode,
   supportsVideoGeneratorFrameInputs,
   supportsVideoGeneratorReferenceVideo,
+  videoModelHasSoundSwitch,
 } from './videoModel';
 
 // A reference image for a generation/enrich payload. A signed `imageUrl` is the
@@ -910,7 +911,7 @@ export function buildVeoPayload(
   // reference mode is supposed to make that unreachable, so arriving here means the
   // builder disagreed with the handle table — fail loudly rather than ship a request
   // whose references would be discarded.
-  const isVeoModel = model.startsWith('veo-');
+  const isVeoModel = videoModelHasSoundSwitch(model);
   if (isVeoModel && (firstFrame || lastFrame) && referenceImages && referenceImages.length > 0) {
     throw new Error(
       `video node ${node.id}: resolved both frames and reference images for ${model} — Veo accepts only one reference mode per request`,
@@ -926,6 +927,7 @@ export function buildVeoPayload(
     aspectRatio: data.aspectRatio || '16:9',
     resolution: normalizeVeoResolution(model, data.resolution),
     durationSeconds: data.durationSeconds ? Number(data.durationSeconds) : 8,
+    ...(isVeoModel && data.generateAudio === false ? { generateAudio: false as const } : {}),
     firstFrame,
     lastFrame,
     referenceVideo,
@@ -1021,6 +1023,7 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
       ? { mask_image: { data: payload.maskImage.data, mime_type: payload.maskImage.mimeType } }
       : {}),
     duration_seconds: effectiveDurationSeconds(payload),
+    generate_audio: payload.generateAudio,
     negative_prompt: payload.negativePrompt,
     first_frame: payload.firstFrame
       ? {

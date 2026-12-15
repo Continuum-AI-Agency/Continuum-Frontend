@@ -277,6 +277,27 @@ describe('buildNodePayload', () => {
   });
 
   describe('buildVeoPayload', () => {
+    // Veo's sound switch: off sends generate_audio=false; on (or never touched) sends nothing,
+    // which is the provider default and every clip's sound until now.
+    it('sends generate_audio=false only when a Veo node has sound off', () => {
+      const wire = (data: Record<string, unknown>) => {
+        const node = {
+          id: 'veo-sound',
+          type: 'veoFast',
+          position: { x: 0, y: 0 },
+          data: { prompt: 'A video', enhancePrompt: false, ...data },
+        } as StudioNode;
+        const payload = buildVeoPayload(node, new Map(), [], []);
+        return payload ? toBackendPayload(payload) : null;
+      };
+
+      expect(wire({ model: 'veo-3.1-fast', generateAudio: false })?.generate_audio).toBe(false);
+      expect(wire({ model: 'veo-3.1', generateAudio: false })?.generate_audio).toBe(false);
+      expect(wire({ model: 'veo-3.1-fast' })?.generate_audio).toBeUndefined();
+      // A non-Veo model has no switch; a stale choice never reaches its request.
+      expect(wire({ model: 'gemini-omni-flash', generateAudio: false })?.generate_audio).toBeUndefined();
+    });
+
     it('should build basic payload', () => {
       const node: StudioNode = {
         id: 'veo',
