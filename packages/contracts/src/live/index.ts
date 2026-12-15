@@ -16,6 +16,7 @@ export * from './catalog/index';
 export * from './clients';
 export * from './envelope';
 export * from './events';
+export * from './executions';
 export * from './facts';
 export * from './filters';
 export * from './format';
