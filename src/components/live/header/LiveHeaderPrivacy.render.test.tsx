@@ -162,3 +162,33 @@ describe('LiveHeader — who sees the open panel', () => {
     expect(screen.queryByTestId('live-header-privacy')).toBeNull();
   });
 });
+
+describe('LiveHeader — "…" → Más de este panel', () => {
+  it('holds the saved panel actions its tab menu has: rename, template, link and who sees it', async () => {
+    render(<Page canvasId={BOARD_ID} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('live-header-privacy').getAttribute('data-editable')).toBe('true'),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId('live-menu-panel-more'));
+    });
+    const submenu = await screen.findByTestId('live-menu-panel-more-menu');
+    expect(submenu.textContent).toContain(dashboard.live_canvases_rename);
+    expect(submenu.textContent).toContain(dashboard.live_canvases_use_as_template);
+    expect(screen.getByTestId('live-menu-share-link')).toBeTruthy();
+    expect(screen.getByTestId('live-board-privacy-account')).toBeTruthy();
+  });
+
+  it('is not offered on Now', async () => {
+    render(<Page canvasId={null} />);
+    await screen.findByTestId('live-header-privacy');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await screen.findByTestId('live-header-menu-panel');
+    expect(screen.queryByTestId('live-menu-panel-more')).toBeNull();
+  });
+});

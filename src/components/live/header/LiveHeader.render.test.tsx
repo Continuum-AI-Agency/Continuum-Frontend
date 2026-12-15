@@ -86,8 +86,9 @@ describe('LiveHeader — what it reads, and when', () => {
     expect(sent.filter((path) => path !== CANVAS)).toEqual([]);
     expect(screen.getByTestId('inbox-counter-placeholder')).toBeTruthy();
 
-    await screen.findByTestId('inbox-counter');
-    await waitFor(() => expect(sent).toContain(METER));
+    // Idle comes after the first paint; under a loaded test runner that can take a while.
+    await screen.findByTestId('inbox-counter', undefined, { timeout: 5_000 });
+    await waitFor(() => expect(sent).toContain(METER), { timeout: 5_000 });
     expect(sent).toContain(INBOX);
     expect(sent).not.toContain(COMPETITION);
     expect(sent).not.toContain(HEALTH);

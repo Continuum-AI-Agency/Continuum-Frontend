@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { TOPBAR_BAR1, TOPBAR_VSEP } from './live/header/topbarStyles';
 import { BrandSwitcher } from './navigation/BrandSwitcher';
 import { APP_HEADER_MODULE_SLOT_ID } from './navigation/routes';
-import './live/header/topbar.css';
+import './live/tokens.generated.css';
 
 // The bell's in-flight feed reads helpers that live beside the whole organic streaming schema
 // graph in contracts, and the header is on every authenticated page: a static import put that

@@ -241,10 +241,10 @@ function SavedPrivacyChip({
                 data-testid={`live-header-privacy-${visibility}`}
               >
                 <span className="flex items-center gap-[9px]">
-                  <Glyph className="text-[var(--topbar-muted)]" aria-hidden="true" />
+                  <Glyph className="text-[var(--live-chrome-ink-muted)]" aria-hidden="true" />
                   <span className="flex flex-col">
                     <span>{label(visibility)}</span>
-                    <span className="text-[11px] text-[var(--topbar-muted)]">
+                    <span className="text-[11px] text-[var(--live-chrome-ink-muted)]">
                       {visibility === 'private'
                         ? t('live_board_privacy_private_hint')
                         : t('live_board_privacy_account_hint')}

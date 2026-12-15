@@ -44,13 +44,13 @@ import { BrandSwitcher, brandMonogram } from '@/components/navigation/BrandSwitc
 import { ProfileMenuView } from '@/components/navigation/ProfileMenu';
 import { NotificationsBellView } from '@/components/notifications/NotificationsBell';
 import { ActiveBrandProvider } from '@/components/providers/ActiveBrandProvider';
+import { useTheme } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { ShellBillingProvider } from '@/lib/billing/shellBilling';
 import { liveQueryKeys } from '@/lib/live/cache';
 import { cn } from '@/lib/utils';
 import '@/components/live/tokens.generated.css';
-import '@/components/live/header/topbar.css';
 import {
   brandSummaries,
   nowResponse,
@@ -116,7 +116,7 @@ function RailStandIn({
   monogram: string;
 }) {
   const item =
-    'relative grid h-[30px] w-[32px] place-items-center rounded-[7px] text-[var(--topbar-muted)] [&_svg]:size-4 [&_svg]:stroke-[1.75]';
+    'relative grid h-[30px] w-[32px] place-items-center rounded-[7px] text-[var(--live-chrome-ink-muted)] [&_svg]:size-4 [&_svg]:stroke-[1.75]';
   const icons = compact
     ? [Radio, Workflow, null, Bot, ChartColumn]
     : [
@@ -138,10 +138,10 @@ function RailStandIn({
       ];
   return (
     <div
-      className="flex w-[49px] shrink-0 flex-col items-center gap-[4px] border-r border-[var(--topbar-line)] bg-[var(--sidebar)] py-[10px] max-sm:hidden"
+      className="flex w-[49px] shrink-0 flex-col items-center gap-[4px] border-r border-[var(--live-chrome-line)] bg-[var(--sidebar)] py-[10px] max-sm:hidden"
       data-testid="harness-rail"
     >
-      <div className="mb-[8px] grid size-[28px] place-items-center rounded-[8px] bg-[var(--topbar-violet)] text-[11px] font-bold text-white">
+      <div className="mb-[8px] grid size-[28px] place-items-center rounded-[8px] bg-[var(--live-chrome-accent)] text-[11px] font-bold text-white">
         {monogram}
       </div>
       {icons.map((Icon, index) =>
@@ -151,7 +151,8 @@ function RailStandIn({
             key={index}
             className={cn(
               item,
-              index === 0 && 'bg-[var(--topbar-violet-soft)] text-[var(--topbar-violet-ink)]',
+              index === 0 &&
+                'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]',
             )}
           >
             <Icon aria-hidden="true" />
@@ -177,6 +178,7 @@ function RailStandIn({
 function Harness() {
   const params = useSearchParams();
   const tNav = useTranslations('navigation');
+  const { appearance, toggle } = useTheme();
   const locale = params.get('lang') === 'en' ? 'en' : 'es';
   const state =
     (['nuevo', 'menu', 'perfil'] as const).find((s) => s === params.get('state')) ?? 'nuevo';
@@ -202,7 +204,7 @@ function Harness() {
           <span
             className={cn(
               'relative grid size-[24px] place-items-center rounded-full bg-[#3a3550] text-[10px] font-semibold text-white',
-              state === 'perfil' && 'shadow-[0_0_0_2px_var(--topbar-violet)]',
+              state === 'perfil' && 'shadow-[0_0_0_2px_var(--live-chrome-accent)]',
             )}
           >
             M<span className={TOPBAR_NEWS_DOT} />
@@ -215,8 +217,11 @@ function Harness() {
       onLocale={() => undefined}
       onNews={() => undefined}
       onAgency={() => undefined}
+      billing={TOPBAR_BILLING}
       onBilling={() => undefined}
       onSignOut={() => undefined}
+      appearance={appearance === 'dark' ? 'dark' : 'light'}
+      onToggleTheme={toggle}
       defaultOpen={state === 'perfil'}
     />
   );
@@ -240,10 +245,10 @@ function Harness() {
             >
               <div
                 className={cn(
-                  'flex overflow-hidden bg-[var(--topbar-app)] text-[var(--topbar-ink)]',
+                  'flex overflow-hidden bg-[var(--live-chrome-app)] text-[var(--live-chrome-ink)]',
                   mockupFrame
                     ? cn(
-                        'relative w-[1102px] rounded-[14px] border border-[var(--topbar-line)]',
+                        'relative w-[1102px] rounded-[14px] border border-[var(--live-chrome-line)]',
                         state === 'perfil' ? 'h-[342px]' : 'h-[542px]',
                       )
                     : 'h-dvh w-full',
@@ -293,7 +298,7 @@ function Harness() {
                     data-testid="harness-body"
                   >
                     {state === 'nuevo' ? (
-                      <div className="w-[240px] border-r border-[var(--topbar-line)] bg-[var(--topbar-app)] max-sm:hidden" />
+                      <div className="w-[240px] border-r border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] max-sm:hidden" />
                     ) : null}
                   </div>
                 </div>

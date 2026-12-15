@@ -104,5 +104,6 @@
   "profile_agency": "Agência",
   "profile_billing": "Plano e créditos",
   "profile_sign_out": "Sair",
-  "forge_renders_ready": "{label}: {count, plural, one {# render pronto} other {# renders prontos}}"
+  "forge_renders_ready": "{label}: {count, plural, one {# render pronto} other {# renders prontos}}",
+  "profile_billing_top_up": "Comprar créditos"
 }

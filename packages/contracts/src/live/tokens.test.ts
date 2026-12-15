@@ -182,6 +182,36 @@ describe('Live text contrast (WCAG AA)', () => {
   }
 });
 
+/** The top bars' text (LiveChromeTokens). Two mockup values sit under AA in light, kept as the
+ * owner approved them: the faint section labels and the amber "7 de 9". Their floors pin today's
+ * values so they cannot fade further. */
+const CHROME_FLOOR: Readonly<Record<LiveTheme, Readonly<Record<string, number>>>> = {
+  light: { inkFaint: 2.5, warn: 3.4 },
+  dark: {},
+};
+
+describe('Live top-bar contrast', () => {
+  for (const theme of LIVE_THEMES) {
+    const c = LIVE_COLORS[theme];
+    const k = c.chrome;
+    const floor = (name: string) => CHROME_FLOOR[theme][name] ?? AA_TEXT;
+    const pairs: Array<[string, string, string, number]> = [
+      ['ink/app', k.ink, k.app, AA_TEXT],
+      ['inkMuted/app', k.inkMuted, k.app, AA_TEXT],
+      ['inkMuted/tabs', k.inkMuted, c.neutral.surface, AA_TEXT],
+      ['inkFaint/app', k.inkFaint, k.app, floor('inkFaint')],
+      ['onAccent/accent', k.onAccent, k.accent, AA_TEXT],
+      ['accentInk/raised', k.accentInk, c.neutral.raised, AA_TEXT],
+      ['warn/raised', k.warn, c.neutral.raised, floor('warn')],
+    ];
+    for (const [name, fg, bg, min] of pairs) {
+      it(`${theme}: ${name} clears ${min}:1`, () => {
+        expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(min);
+      });
+    }
+  }
+});
+
 describe('Live marks contrast (UI 3:1)', () => {
   for (const theme of LIVE_THEMES) {
     const c = LIVE_COLORS[theme];

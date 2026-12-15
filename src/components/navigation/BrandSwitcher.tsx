@@ -82,13 +82,13 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
           aria-label={`${uiText('switch_brand_9ddd1f2')}: ${activeTeam.name}`}
           title={activeTeam.name}
           className={cn(
-            'flex max-w-[220px] min-w-0 shrink-0 cursor-pointer items-center gap-[7px] self-center rounded-[8px] py-[4px] pr-[8px] pl-[4px] text-[12.5px] leading-[1.5] font-semibold text-[var(--topbar-ink)] transition-colors hover:bg-[color-mix(in_srgb,var(--topbar-ink)_5%,transparent)] data-[popup-open]:bg-[color-mix(in_srgb,var(--topbar-ink)_5%,transparent)] max-sm:min-h-[44px] pointer-coarse:min-h-[44px]',
+            'flex max-w-[220px] min-w-0 shrink-0 cursor-pointer items-center gap-[7px] self-center rounded-[8px] py-[4px] pr-[8px] pl-[4px] text-[12.5px] leading-[1.5] font-semibold text-[var(--live-chrome-ink)] transition-colors hover:bg-[color-mix(in_srgb,var(--live-chrome-ink)_5%,transparent)] data-[popup-open]:bg-[color-mix(in_srgb,var(--live-chrome-ink)_5%,transparent)] max-sm:min-h-[44px] pointer-coarse:min-h-[44px]',
             TOPBAR_FOCUS,
             TOPBAR_ICONS,
           )}
           data-testid="brand-switcher-bar"
         >
-          <span className="grid size-[22px] shrink-0 place-items-center overflow-hidden rounded-[6px] bg-[var(--topbar-violet)] text-[9.5px] font-bold text-[var(--topbar-on-violet)]">
+          <span className="grid size-[22px] shrink-0 place-items-center overflow-hidden rounded-[6px] bg-[var(--live-chrome-accent)] text-[9.5px] font-bold text-[var(--live-chrome-on-accent)]">
             {typeof TeamLogo === 'string' ? (
               // biome-ignore lint/performance/noImgElement: a 22px brand logo from storage, as the rail's Avatar draws it
               <img src={TeamLogo} alt="" className="size-full object-cover" />
@@ -98,9 +98,9 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
           </span>
           <span className="min-w-0 truncate max-sm:hidden">{activeTeam.name}</span>
           {isSwitching ? (
-            <Loader2 className="animate-spin text-[var(--topbar-violet)]" aria-hidden="true" />
+            <Loader2 className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
           ) : (
-            <ChevronDown className="text-[var(--topbar-muted)]" aria-hidden="true" />
+            <ChevronDown className="text-[var(--live-chrome-ink-muted)]" aria-hidden="true" />
           )}
         </PopoverTrigger>
       ) : (

@@ -190,7 +190,7 @@ function TabLabel({
       <span className="max-w-[180px] truncate">{tab.label}</span>
       {tab.locked ? (
         <Lock
-          className="text-[var(--topbar-faint)]"
+          className="text-[var(--live-chrome-ink-faint)]"
           {...(measure
             ? { 'aria-hidden': true }
             : { 'aria-label': frozenLabel, role: 'img', 'data-testid': 'live-tab-frozen' })}
@@ -424,7 +424,7 @@ export function LiveTabs({
       <TopbarMenuTrigger
         aria-label={t('live_topbar_new')}
         title={t('live_topbar_new')}
-        className={topbarTab(false, 'data-[popup-open]:text-[var(--topbar-ink)]')}
+        className={topbarTab(false, 'data-[popup-open]:text-[var(--live-chrome-ink)]')}
         data-testid="live-tab-new"
       >
         <Plus aria-hidden="true" />
@@ -509,7 +509,10 @@ export function LiveTabs({
         {hidden.length > 0 ? (
           <TopbarMenu>
             <TopbarMenuTrigger
-              className={topbarTab(false, 'ml-[2px] data-[popup-open]:text-[var(--topbar-ink)]')}
+              className={topbarTab(
+                false,
+                'ml-[2px] data-[popup-open]:text-[var(--live-chrome-ink)]',
+              )}
               data-testid="live-tabs-more"
             >
               <ChevronDown aria-hidden="true" />
@@ -629,7 +632,7 @@ export function LiveTabsInHeader(props: LiveTabsProps) {
   return (
     <div
       className={cn(
-        'flex h-[43px] shrink-0 items-end border-b border-[var(--topbar-line)] bg-[var(--topbar-tabs)] px-[12px]',
+        'flex h-[43px] shrink-0 items-end border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
       )}
     >
       {tabs}

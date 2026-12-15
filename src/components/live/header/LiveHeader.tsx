@@ -9,7 +9,8 @@
 //          PDF, the email report, the brand's clients) and "…".
 //
 // "…" holds the rest in three sections: Este panel (present, add a module, share with a client,
-// freeze, save a copy, archive, the canvas background), Herramientas (Scout, the competition wall,
+// freeze, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
+// rename, use as a template, its read-only link and who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall,
 // trends, listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
 // On a phone (≤ 640px) Chat and Compartir move to the top of "…"; Acciones stays.
 //
@@ -48,12 +49,13 @@ import { useRouter } from '@/i18n/navigation';
 import { formatCredits } from '@/lib/billing/billingViewModel';
 import { creditsMeter, useShellBilling } from '@/lib/billing/shellBilling';
 import { openTopUp } from '@/lib/billing/topUp';
-import { useLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
+import { useLiveCanvas, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
 import { BoardPrivacyChip } from '../canvases/BoardPrivacy';
+import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
@@ -69,6 +71,7 @@ import { useCompetitionFreshCount } from './CompetitionBadge';
 import type { LiveHeaderSheet } from './LiveHeaderSheets';
 import { TOPBAR_PHONE_QUERY } from './LiveTabs';
 import { relativeTimeShort } from './relativeTimeShort';
+import { SavedPanelSubmenu } from './SavedPanelSubmenu';
 import {
   TopbarMenu,
   TopbarMenuContent,
@@ -82,7 +85,7 @@ import {
   TopbarSubmenuContent,
   TopbarSubmenuTrigger,
 } from './TopbarMenu';
-import './topbar.css';
+import '../tokens.generated.css';
 import {
   TOPBAR_BAR2,
   TOPBAR_FOCUS,
@@ -100,7 +103,12 @@ const ShareDialogsPart = lazyPart('CanvasShareDialogs', () =>
 const SaveCanvasDialogPart = lazyPart('SaveCanvasDialog', () =>
   import('../canvases/CanvasNameDialog').then((loaded) => loaded.SaveCanvasDialog),
 );
-const MENU_PARTS = [SheetsPart, ShareDialogsPart, SaveCanvasDialogPart];
+const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
+  import('@/components/live/recipe/UseAsTemplateDialog').then(
+    (loaded) => loaded.UseAsTemplateDialog,
+  ),
+);
+const MENU_PARTS = [SheetsPart, ShareDialogsPart, SaveCanvasDialogPart, TemplateDialogPart];
 preloadWhenIdle(MENU_PARTS);
 
 export type LiveTab = 'now' | 'sessions';
@@ -129,9 +137,9 @@ function ContextRing({ score }: { score: number | null }) {
   return (
     <span
       aria-hidden="true"
-      className="relative inline-block size-[14px] shrink-0 rounded-full after:absolute after:inset-[3px] after:rounded-full after:bg-[var(--topbar-app)] after:content-['']"
+      className="relative inline-block size-[14px] shrink-0 rounded-full after:absolute after:inset-[3px] after:rounded-full after:bg-[var(--live-chrome-app)] after:content-['']"
       style={{
-        background: `conic-gradient(var(--topbar-violet) 0 ${filled}%, var(--topbar-line) ${filled}% 100%)`,
+        background: `conic-gradient(var(--live-chrome-accent) 0 ${filled}%, var(--live-chrome-line) ${filled}% 100%)`,
       }}
       data-testid="context-ring"
     />
@@ -146,7 +154,7 @@ function ContextChip({ score, onOpen }: { score: number | null; onOpen?: () => v
       onClick={onOpen}
       disabled={!onOpen}
       className={cn(
-        'inline-flex min-h-[28px] shrink-0 cursor-pointer items-center gap-[6px] rounded-[7px] text-[12.5px] whitespace-nowrap text-[var(--topbar-muted)] transition-colors hover:text-[var(--topbar-ink)] disabled:cursor-default max-sm:min-h-[44px] max-sm:min-w-[44px] max-sm:justify-center pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]',
+        'inline-flex min-h-[28px] shrink-0 cursor-pointer items-center gap-[6px] rounded-[7px] text-[12.5px] whitespace-nowrap text-[var(--live-chrome-ink-muted)] transition-colors hover:text-[var(--live-chrome-ink)] disabled:cursor-default max-sm:min-h-[44px] max-sm:min-w-[44px] max-sm:justify-center pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]',
         TOPBAR_FOCUS,
       )}
       aria-label={
@@ -225,7 +233,7 @@ function CreditsSection() {
             {t('live_topbar_credits')} · <b>{formatCredits(meter.remaining, locale)}</b>
           </span>
           <TopbarMenuItem
-            className="-my-[4.625px] min-h-[28px] w-auto rounded-[5px] px-[4px] py-0 text-[11.5px] font-semibold text-[var(--topbar-violet-ink)]"
+            className="-my-[4.625px] min-h-[28px] w-auto rounded-[5px] px-[4px] py-0 text-[11.5px] font-semibold text-[var(--live-chrome-accent-ink)]"
             onClick={topUp}
             data-testid="live-menu-top-up"
           >
@@ -234,7 +242,7 @@ function CreditsSection() {
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: the mockup's 5px bar; a native <meter> cannot be drawn this way across browsers */}
         <div
-          className="h-[5px] overflow-hidden rounded-[3px] bg-[var(--topbar-line)]"
+          className="h-[5px] overflow-hidden rounded-[3px] bg-[var(--live-chrome-line)]"
           role="meter"
           aria-label={t('live_topbar_credits')}
           aria-valuemin={0}
@@ -242,7 +250,7 @@ function CreditsSection() {
           aria-valuenow={meter.remaining}
         >
           <i
-            className="block h-full bg-[var(--topbar-violet)]"
+            className="block h-full bg-[var(--live-chrome-accent)]"
             style={{ width: `${Math.round(meter.share * 1000) / 10}%` }}
           />
         </div>
@@ -285,6 +293,9 @@ export function LiveHeader({
   const [sheet, setSheet] = useState<LiveHeaderSheet>(null);
   const [shareDialog, setShareDialog] = useState<CanvasShareDialog>(null);
   const [saving, setSaving] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [templating, setTemplating] = useState(false);
+  const rename = useRenameLiveCanvas(brandId);
   const updated = useUpdatedAgo(canvas?.updatedAt);
   const saved = canvas?.kind === 'saved' ? canvas : null;
   const inSessions = tab === 'sessions';
@@ -350,7 +361,7 @@ export function LiveHeader({
     >
       <h1 className="sr-only">{t('live_title')}</h1>
       {inSessions ? (
-        <span className="text-[var(--topbar-muted)]" data-testid="live-header-title">
+        <span className="text-[var(--live-chrome-ink-muted)]" data-testid="live-header-title">
           {t('live_topbar_sessions')}
         </span>
       ) : (
@@ -359,7 +370,7 @@ export function LiveHeader({
           {canvasId && !canvas ? null : <BoardPrivacyChip brandId={brandId} canvas={canvas} />}
           {updated ? (
             <span
-              className="min-w-0 truncate whitespace-nowrap text-[var(--topbar-muted)] max-sm:hidden"
+              className="min-w-0 truncate whitespace-nowrap text-[var(--live-chrome-ink-muted)] max-sm:hidden"
               data-testid="live-header-updated"
             >
               {t('live_topbar_updated', { ago: updated })}
@@ -549,6 +560,15 @@ export function LiveHeader({
                   </TopbarMenuRadioGroup>
                 </TopbarSubmenuContent>
               </TopbarSubmenu>
+              {saved ? (
+                <SavedPanelSubmenu
+                  brandId={brandId}
+                  canvas={saved}
+                  onRename={() => setRenaming(true)}
+                  onTemplate={() => setTemplating(true)}
+                  onShareLink={share('share')}
+                />
+              ) : null}
             </TopbarMenuGroup>
             <TopbarMenuSeparator />
             <TopbarMenuGroup label={t('live_topbar_section_tools')}>
@@ -634,6 +654,36 @@ export function LiveHeader({
             modules={modules}
             open={shareDialog}
             onOpenChange={setShareDialog}
+          />
+        </Suspense>
+      ) : null}
+      {saved ? (
+        <CanvasNameDialog
+          open={renaming}
+          onOpenChange={setRenaming}
+          title={t('live_canvases_rename_title')}
+          initialName={saved.name}
+          withLock={false}
+          pending={rename.isPending}
+          onSubmit={(name) =>
+            rename.mutate(
+              { canvasId: saved.id, name },
+              {
+                onSuccess: () => setRenaming(false),
+                onError: () => toast?.show({ title: t('live_canvases_failed'), variant: 'error' }),
+              },
+            )
+          }
+        />
+      ) : null}
+      {saved && templating ? (
+        <Suspense fallback={null}>
+          <TemplateDialogPart.Component
+            brandId={brandId}
+            canvasId={saved.id}
+            canvasName={saved.name}
+            open
+            onOpenChange={setTemplating}
           />
         </Suspense>
       ) : null}

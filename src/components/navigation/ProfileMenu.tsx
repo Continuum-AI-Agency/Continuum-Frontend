@@ -3,10 +3,11 @@
 // The profile menu on the avatar at the bottom of the rail (owner-approved mockup, 2026-12-14):
 // who is signed in, then Novedades (a dot while something is new), Idioma (the whole app's
 // language, Live's included), Agencia (the agency sheet, for a brand with Live), Plan y créditos
-// (Billing, with the credits left), and Salir. Novedades, the language and Agencia used to sit in
+// (the plan and credits breakdown, Top up and Billing), and Salir. A sun/moon on the name row
+// switches light and dark. Novedades, the language and Agencia used to sit in
 // the top bars; the credits widget used to sit in the rail.
 
-import { Building2, CreditCard, Languages, LogOut, Sparkles } from 'lucide-react';
+import { Building2, CreditCard, Languages, LogOut, Moon, Sparkles, Sun } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { lazy, type ReactElement, Suspense, useState, useTransition } from 'react';
 import { useChangelog } from '@/components/changelog/useChangelog';
@@ -15,6 +16,7 @@ import {
   TopbarMenu,
   TopbarMenuContent,
   TopbarMenuItem,
+  TopbarMenuPrimitiveItem,
   TopbarMenuRadioGroup,
   TopbarMenuRadioItem,
   TopbarMenuSeparator,
@@ -24,6 +26,7 @@ import {
   TopbarSubmenuTrigger,
 } from '@/components/live/header/TopbarMenu';
 import { TOPBAR_MENU_ITEM } from '@/components/live/header/topbarStyles';
+import { useTheme } from '@/components/theme-provider';
 import {
   Dialog,
   DialogContent,
@@ -34,12 +37,13 @@ import {
 import { setUiLocaleAction } from '@/i18n/actions';
 import { type UiLocale, uiLocales } from '@/i18n/config';
 import { useRouter } from '@/i18n/navigation';
-import { formatCredits } from '@/lib/billing/billingViewModel';
 import { billingHref } from '@/lib/billing/productAccess';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
+import { openTopUp } from '@/lib/billing/topUp';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
 import { setLiveLocaleAction } from '@/lib/live/liveLocale.actions';
 import { cn } from '@/lib/utils';
+import { BillingPreview, billingAccessibleName, sidebarOpensTopUp } from './SidebarBillingWidget';
 
 // The agency sheet pulls in the portfolio, the call tools and the benchmarks: a chunk of its own,
 // loaded on the first open, never on every page's first load.
@@ -66,11 +70,16 @@ export type ProfileMenuViewProps = {
   onNews: () => void;
   /** Absent: no Agencia (a brand without Live). */
   onAgency?: () => void;
-  /** The credits left, beside "Plan y créditos" (metered brands). */
-  credits?: string | null;
+  /** The plan and credits (null while billing is not live): "Plan y créditos ›" shows them. */
+  billing: SidebarBillingView | null;
+  /** Set when Top up opens here (an owner, a low meter); otherwise Billing is the way. */
+  onTopUp?: () => void;
   onBilling: () => void;
   onSignOut: () => void;
   signingOut?: boolean;
+  /** The theme in use, and the switch to the other one. */
+  appearance: 'light' | 'dark';
+  onToggleTheme: () => void;
   /** Draw it open (the dev harness's picture of it). */
   defaultOpen?: boolean;
 };
@@ -85,10 +94,13 @@ export function ProfileMenuView({
   languagePending,
   onNews,
   onAgency,
-  credits,
+  billing,
+  onTopUp,
   onBilling,
   onSignOut,
   signingOut,
+  appearance,
+  onToggleTheme,
   defaultOpen,
 }: ProfileMenuViewProps) {
   const t = useTranslations('navigation');
@@ -104,6 +116,25 @@ export function ProfileMenuView({
       >
         <div className={cn(TOPBAR_MENU_ITEM, 'font-semibold')} data-testid="profile-menu-name">
           <span className="min-w-0 flex-1 truncate">{name}</span>
+          {/* The light/dark switch rides on the name row, so the menu keeps the mockup's rows. */}
+          <TopbarMenuPrimitiveItem
+            closeOnClick={false}
+            onClick={onToggleTheme}
+            aria-label={
+              appearance === 'dark'
+                ? t('switch_to_light_mode_c22ea81')
+                : t('switch_to_dark_mode_82de2f8')
+            }
+            title={
+              appearance === 'dark'
+                ? t('switch_to_light_mode_c22ea81')
+                : t('switch_to_dark_mode_82de2f8')
+            }
+            className="-my-[4.625px] -mr-[6px] grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-[7px] font-normal text-[var(--live-chrome-ink-muted)] outline-none data-[highlighted]:bg-[var(--live-chrome-accent-soft)] data-[highlighted]:text-[var(--live-chrome-ink)] max-sm:size-[44px] pointer-coarse:size-[44px] [&_svg]:size-[16px] [&_svg]:stroke-[1.75]"
+            data-testid="profile-theme-toggle"
+          >
+            {appearance === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </TopbarMenuPrimitiveItem>
         </div>
         <TopbarMenuSeparator />
         <TopbarMenuItem
@@ -112,7 +143,7 @@ export function ProfileMenuView({
           trail={
             newsUnread ? (
               <span
-                className="inline-block size-[7px] rounded-full bg-[var(--topbar-violet)]"
+                className="inline-block size-[7px] rounded-full bg-[var(--live-chrome-accent)]"
                 aria-label={t('profile_whats_new_unread')}
                 role="img"
               />
@@ -154,14 +185,38 @@ export function ProfileMenuView({
             {t('profile_agency')}
           </TopbarMenuItem>
         ) : null}
-        <TopbarMenuItem
-          icon={<CreditCard />}
-          trail={credits ?? undefined}
-          onClick={onBilling}
-          data-testid="profile-billing"
-        >
-          {t('profile_billing')}
-        </TopbarMenuItem>
+        {billing ? (
+          // The breakdown the rail's credits widget used to preview, one step in; its row names
+          // the plan and credits for assistive tech as the widget did.
+          <TopbarSubmenu>
+            <TopbarSubmenuTrigger
+              icon={<CreditCard />}
+              aria-label={billingAccessibleName(billing, t)}
+              data-testid="profile-billing"
+              data-kind={billing.kind}
+              data-low={billing.kind === 'metered' && billing.low ? 'true' : undefined}
+            >
+              {t('profile_billing')}
+            </TopbarSubmenuTrigger>
+            <TopbarSubmenuContent className="w-[288px] p-0" data-testid="profile-billing-card">
+              <BillingPreview view={billing} topUp={Boolean(onTopUp)} />
+              <div className="flex flex-col gap-px border-t border-[var(--live-chrome-line)] p-[6px]">
+                {onTopUp ? (
+                  <TopbarMenuItem onClick={onTopUp} data-testid="profile-billing-top-up">
+                    {t('profile_billing_top_up')}
+                  </TopbarMenuItem>
+                ) : null}
+                <TopbarMenuItem onClick={onBilling} data-testid="profile-billing-open">
+                  {t('billingOpen')}
+                </TopbarMenuItem>
+              </div>
+            </TopbarSubmenuContent>
+          </TopbarSubmenu>
+        ) : (
+          <TopbarMenuItem icon={<CreditCard />} onClick={onBilling} data-testid="profile-billing">
+            {t('profile_billing')}
+          </TopbarMenuItem>
+        )}
         <TopbarMenuSeparator />
         <TopbarMenuItem
           icon={<LogOut />}
@@ -182,6 +237,7 @@ export function ProfileMenu({
   brandId,
   hasLive,
   billing,
+  owner,
   changelogEntries,
   onSignOut,
   signingOut,
@@ -192,6 +248,8 @@ export function ProfileMenu({
   brandId: string;
   hasLive: boolean;
   billing: SidebarBillingView | null;
+  /** The reader owns the brand: a low meter's Top up opens here. */
+  owner: boolean;
   changelogEntries: ChangelogEntry[];
   onSignOut: () => void;
   signingOut?: boolean;
@@ -202,6 +260,7 @@ export function ProfileMenu({
     ? (current as UiLocale)
     : 'en';
   const router = useRouter();
+  const { appearance, toggle } = useTheme();
   const [pending, startTransition] = useTransition();
   const { entries, unreadCount, lastSeenId, markAllSeen } = useChangelog(changelogEntries);
   const [newsOpen, setNewsOpen] = useState(false);
@@ -244,11 +303,14 @@ export function ProfileMenu({
               },
             }
           : {})}
-        credits={
-          billing?.kind === 'metered' ? formatCredits(billing.remainingCredits, current) : null
-        }
+        billing={billing}
+        {...(billing && sidebarOpensTopUp(billing, owner)
+          ? { onTopUp: () => openTopUp('sidebar', () => router.push(billing.href)) }
+          : {})}
         onBilling={() => router.push(billing?.href ?? billingHref())}
         onSignOut={onSignOut}
+        appearance={appearance === 'dark' ? 'dark' : 'light'}
+        onToggleTheme={toggle}
         {...(signingOut === undefined ? {} : { signingOut })}
       />
       <Dialog open={newsOpen} onOpenChange={setNewsOpen}>

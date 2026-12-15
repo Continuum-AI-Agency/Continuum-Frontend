@@ -11,7 +11,7 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { ChevronRight } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import './topbar.css';
+import '../tokens.generated.css';
 import {
   TOPBAR_MENU_ICON,
   TOPBAR_MENU_ITEM,
@@ -23,6 +23,8 @@ import {
 
 export const TopbarMenu = MenuPrimitive.Root;
 export const TopbarMenuTrigger = MenuPrimitive.Trigger;
+/** A bare menu item, for a control styled on its own (the profile menu's theme switch). */
+export const TopbarMenuPrimitiveItem = MenuPrimitive.Item;
 export const TopbarContextMenu = ContextMenuPrimitive.Root;
 export const TopbarContextMenuTrigger = ContextMenuPrimitive.Trigger;
 
@@ -106,14 +108,16 @@ export function TopbarMenuItem({
 }: TopbarMenuItemProps) {
   return (
     <MenuPrimitive.Item
-      className={cn(TOPBAR_MENU_ITEM, news && 'bg-[var(--topbar-violet-soft)]', className)}
+      className={cn(TOPBAR_MENU_ITEM, news && 'bg-[var(--live-chrome-accent-soft)]', className)}
       data-news={news ? 'true' : undefined}
       {...props}
     >
       {icon ? <span className={cn('inline-flex', TOPBAR_MENU_ICON)}>{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trail !== undefined && trail !== null ? (
-        <span className={cn(TOPBAR_MENU_TRAIL, warn && 'font-semibold text-[var(--topbar-amber)]')}>
+        <span
+          className={cn(TOPBAR_MENU_TRAIL, warn && 'font-semibold text-[var(--live-chrome-warn)]')}
+        >
           {trail}
         </span>
       ) : null}
@@ -149,7 +153,7 @@ export function TopbarMenuRadioItem({
   return (
     <MenuPrimitive.RadioItem className={cn(TOPBAR_MENU_ITEM, className)} {...props}>
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <MenuPrimitive.RadioItemIndicator className="ml-auto inline-flex text-[var(--topbar-violet)]">
+      <MenuPrimitive.RadioItemIndicator className="ml-auto inline-flex text-[var(--live-chrome-accent)]">
         <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor">
           <path d="M3.5 8.5l3 3 6-7" strokeWidth="1.75" strokeLinecap="round" />
         </svg>

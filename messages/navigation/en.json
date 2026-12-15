@@ -104,5 +104,6 @@
   "profile_agency": "Agency",
   "profile_billing": "Plan and credits",
   "profile_sign_out": "Sign out",
-  "forge_renders_ready": "{label}: {count, plural, one {# render ready} other {# renders ready}}"
+  "forge_renders_ready": "{label}: {count, plural, one {# render ready} other {# renders ready}}",
+  "profile_billing_top_up": "Buy credits"
 }

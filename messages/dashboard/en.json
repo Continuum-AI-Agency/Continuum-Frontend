@@ -1484,12 +1484,13 @@
   "live_topbar_scout": "Scout",
   "live_topbar_scout_findings": "{count, plural, one {# finding} other {# findings}}",
   "live_topbar_competition": "Competition",
-  "live_topbar_competition_new": "{count} new",
+  "live_topbar_competition_new": "{count, plural, one {# new} other {# new}}",
   "live_topbar_trends": "Trends",
   "live_topbar_listening": "Listening",
   "live_topbar_dates": "Brand dates",
   "live_topbar_connections": "Connections",
   "live_topbar_connections_count": "{connected} of {total}",
   "live_topbar_credits": "Credits",
-  "live_topbar_top_up": "Top up"
+  "live_topbar_top_up": "Top up",
+  "live_topbar_panel_more": "More for this panel"
 }

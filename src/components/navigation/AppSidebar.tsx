@@ -654,6 +654,7 @@ function AppSidebarInner({
                   brandId={activeBrandId}
                   hasLive={hasLive}
                   billing={billing}
+                  owner={owner}
                   changelogEntries={changelogEntries}
                   onSignOut={() => logout()}
                   signingOut={isPending}

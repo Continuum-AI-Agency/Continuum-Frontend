@@ -1491,5 +1491,6 @@
   "live_topbar_connections": "Conexiones",
   "live_topbar_connections_count": "{connected} de {total}",
   "live_topbar_credits": "Créditos",
-  "live_topbar_top_up": "Cargar"
+  "live_topbar_top_up": "Cargar",
+  "live_topbar_panel_more": "Más de este panel"
 }
