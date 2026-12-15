@@ -36,9 +36,33 @@ export async function openGallery(
   // The Next.js dev overlay badge floats over the items and is not the page.
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settleImages(page);
   return page
     .locator('[data-gallery-item]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-gallery-item') ?? ''));
+}
+
+/** Lazy thumbnails below the phone fold only start loading once scrolled to, so a capture could
+ *  land on the placeholder (a flaky diff on the creative wall). Load every image up front, wait
+ *  until each one has decoded, then give the thumbnail's onLoad state a frame to paint. */
+async function settleImages(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const images = Array.from(document.images);
+    for (const image of images) image.loading = 'eager';
+    const loaded = Promise.all(
+      images.map((image) =>
+        image.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              image.addEventListener('load', () => resolve(), { once: true });
+              image.addEventListener('error', () => resolve(), { once: true });
+            }),
+      ),
+    );
+    await Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 15_000))]);
+    await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
 }
 
 export function itemLocator(page: Page, id: string) {
