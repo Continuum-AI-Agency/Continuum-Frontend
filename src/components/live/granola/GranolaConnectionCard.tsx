@@ -22,6 +22,9 @@ import { cn } from '@/lib/utils';
 import { type MyGranolaApi, myGranolaApi } from './api';
 import { type GranolaMineCopy, granolaCopy, useGranolaLocale } from './copy';
 
+/** Granola's key prefix — a format hint, not copy. */
+const KEY_PLACEHOLDER = 'grn_…';
+
 export type GranolaConnectionCardProps = {
   /** Tests pass their own; the page uses the Backend. */
   api?: MyGranolaApi;
@@ -215,7 +218,7 @@ function KeyForm({
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder="grn_…"
+          placeholder={KEY_PLACEHOLDER}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
         />
