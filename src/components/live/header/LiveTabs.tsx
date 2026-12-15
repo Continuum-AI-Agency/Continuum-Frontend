@@ -565,12 +565,14 @@ export function LiveTabs({
       </div>
       <div
         ref={rowRef}
-        className="flex h-full min-w-0 flex-1 items-end max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+        // On a phone the row scrolls and its end fades, so a tab cut by the edge reads as "more
+        // this way" instead of a broken glyph; the row's end padding lets the last tab clear it.
+        className="flex h-full min-w-0 flex-1 items-end max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)]"
       >
         <div
           role="tablist"
           aria-label={t('live_topbar_tabs')}
-          className="flex h-full shrink-0 items-end gap-[2px]"
+          className="flex h-full shrink-0 items-end gap-[2px] max-sm:pr-7"
           data-testid="live-tabs"
         >
           {visible.map((index) => {

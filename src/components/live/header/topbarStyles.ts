@@ -68,11 +68,11 @@ export function topbarIconButton(box = false, className?: string): string {
 
 /** The mockup's `.dot`: a count on an icon (the bell, the Forge rail icon). */
 export const TOPBAR_COUNT_DOT =
-  'pointer-events-none absolute top-[1px] right-[1px] grid h-[14px] min-w-[20px] place-items-center rounded-[7px] bg-[var(--live-chrome-accent)] px-[3px] text-[9px] leading-none font-bold text-[var(--live-chrome-on-accent)] tabular-nums';
+  'pointer-events-none absolute top-[1px] right-[1px] max-sm:top-[7px] max-sm:right-[5px] grid h-[14px] min-w-[20px] place-items-center rounded-[7px] bg-[var(--live-chrome-accent)] px-[3px] text-[9px] leading-none font-bold text-[var(--live-chrome-on-accent)] tabular-nums';
 
 /** The mockup's `.dot.sm`: an 8px "something new" dot. */
 export const TOPBAR_NEWS_DOT =
-  'pointer-events-none absolute top-[3px] right-[3px] size-[8px] rounded-full bg-[var(--live-chrome-accent)]';
+  'pointer-events-none absolute top-[3px] right-[3px] max-sm:top-[9px] max-sm:right-[9px] size-[8px] rounded-full bg-[var(--live-chrome-accent)]';
 
 /** A panel tab (`.tab`): 32px, rounded on top; the open one is 34px and joins bar 2. */
 export function topbarTab(active: boolean, className?: string): string {
