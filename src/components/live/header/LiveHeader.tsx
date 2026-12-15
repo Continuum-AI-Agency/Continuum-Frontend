@@ -703,6 +703,7 @@ export function LiveHeader({
             open={saving}
             onOpenChange={setSaving}
             onSaved={onOpenCanvas}
+            withUseCases={false}
           />
         </Suspense>
       ) : null}

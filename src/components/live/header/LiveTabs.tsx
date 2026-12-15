@@ -17,7 +17,7 @@
 // The row lives in the app header (bar 1): it is portalled into the slot the header leaves for a
 // page's own controls, as the Performance+ bar is. Without that slot it stands on its own.
 
-import { type LiveCanvas, liveCanvasIsArchived } from '@continuum/contracts';
+import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
 import {
   Archive,
   ChevronDown,
@@ -62,6 +62,7 @@ import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardP
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useExecuteTabCount } from '../execute/count';
+import { USECASE_ICON } from '../usecases/UseCasePicker';
 import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
@@ -363,11 +364,12 @@ export function LiveTabs({
     const saved = tabCanvases(canvases ?? read.data);
     const panel = (canvas: LiveCanvas): Tab => {
       const kind = starterKindOf(canvas);
+      const useCase = kind ? null : liveUseCaseOf(canvas);
       return {
         id: canvas.id,
         kind: 'panel',
         label: canvas.name,
-        icon: kind ? STARTER_ICON[kind] : <LayoutGrid aria-hidden="true" />,
+        icon: kind ? STARTER_ICON[kind] : useCase ? USECASE_ICON[useCase] : <LayoutGrid aria-hidden="true" />,
         locked: canvas.locked,
         canvas,
       };
