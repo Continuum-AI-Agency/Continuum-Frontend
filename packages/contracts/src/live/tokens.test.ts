@@ -183,10 +183,19 @@ describe('Live text contrast (WCAG AA)', () => {
 });
 
 /** The top bars' text (LiveChromeTokens). Two mockup values sit under AA in light, kept as the
- * owner approved them: the faint section labels and the amber "7 de 9". Their floors pin today's
- * values so they cannot fade further. */
+ * owner approved them: the faint section labels and the amber "7 de 9". Ejecutar's chips (its
+ * approved mockup, 2026-12-15) sit a little under AA on their soft fills too. Their floors pin
+ * today's values so they cannot fade further. */
 const CHROME_FLOOR: Readonly<Record<LiveTheme, Readonly<Record<string, number>>>> = {
-  light: { inkFaint: 2.5, warn: 3.4 },
+  light: {
+    inkFaint: 2.5,
+    warn: 3.4,
+    good: 3.8,
+    bad: 4.4,
+    teal: 4.4,
+    warnSoft: 3.0,
+    neutralSoft: 4.4,
+  },
   dark: {},
 };
 
@@ -203,6 +212,12 @@ describe('Live top-bar contrast', () => {
       ['onAccent/accent', k.onAccent, k.accent, AA_TEXT],
       ['accentInk/raised', k.accentInk, c.neutral.raised, AA_TEXT],
       ['warn/raised', k.warn, c.neutral.raised, floor('warn')],
+      // Ejecutar's status chips and verdicts: the tone's text on its own soft fill.
+      ['good/goodSoft', k.good, k.goodSoft, floor('good')],
+      ['bad/badSoft', k.bad, k.badSoft, floor('bad')],
+      ['teal/tealSoft', k.teal, k.tealSoft, floor('teal')],
+      ['warn/warnSoft', k.warn, k.warnSoft, floor('warnSoft')],
+      ['inkMuted/neutralSoft', k.inkMuted, k.neutralSoft, floor('neutralSoft')],
     ];
     for (const [name, fg, bg, min] of pairs) {
       it(`${theme}: ${name} clears ${min}:1`, () => {

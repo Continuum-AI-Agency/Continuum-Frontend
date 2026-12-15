@@ -75,6 +75,20 @@ export interface LiveChromeTokens {
   warn: string;
   /** The colour of a floating menu's shadow. */
   shadow: string;
+  /**
+   * Ejecutar's own (owner-approved mockup, 2026-12-15): the board's columns and table heads
+   * (`side`), a neutral chip, and the status and verdict tones (done/worked, failed/worse, in
+   * progress, the client's side). The mockup's values; dark derived from the dark tokens above.
+   */
+  side: string;
+  neutralSoft: string;
+  good: string;
+  goodSoft: string;
+  bad: string;
+  badSoft: string;
+  warnSoft: string;
+  teal: string;
+  tealSoft: string;
 }
 
 export interface LiveColorTokens {
@@ -114,6 +128,15 @@ export const LIVE_COLORS: Readonly<Record<LiveTheme, LiveColorTokens>> = {
       accentSoft: '#eeecfc',
       warn: '#c27a1a',
       shadow: 'rgba(20, 10, 60, 0.35)',
+      side: '#fafafb',
+      neutralSoft: '#f1f0f5',
+      good: '#1f8a55',
+      goodSoft: '#e6f4ec',
+      bad: '#c2413a',
+      badSoft: '#fbeceb',
+      warnSoft: '#fbf1e2',
+      teal: '#0f7a83',
+      tealSoft: '#e2f3f4',
     },
     primary: { base: '#5a48f9', onPrimary: '#ffffff' },
     good: { fill: '#16a34a', ink: '#15803d' },
@@ -158,6 +181,15 @@ export const LIVE_COLORS: Readonly<Record<LiveTheme, LiveColorTokens>> = {
       accentSoft: 'rgba(124, 111, 255, 0.18)',
       warn: '#fbbf24',
       shadow: 'rgba(0, 0, 0, 0.7)',
+      side: '#0b1220',
+      neutralSoft: '#111a2b',
+      good: '#34d399',
+      goodSoft: '#0d2a22',
+      bad: '#f87171',
+      badSoft: '#2f1416',
+      warnSoft: '#2e2410',
+      teal: '#2dd4bf',
+      tealSoft: '#0b2a2c',
     },
     primary: { base: '#7c6fff', onPrimary: '#0b1020' },
     good: { fill: '#34d399', ink: '#34d399' },
