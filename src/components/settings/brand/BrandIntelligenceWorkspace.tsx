@@ -27,6 +27,7 @@ import {
   refreshBrandIntelligence,
 } from '@/lib/brands/brandIntelligence.client';
 import { cn } from '@/lib/utils';
+import { ActiveBrandLogo } from './ActiveBrandLogo';
 import { BrandDnaPanel, BrandReadinessPanel, BrandSourcesPanel } from './BrandBookView';
 import type { BrandBookGenerationPayload } from './brandBookGeneration';
 
@@ -256,6 +257,8 @@ export function BrandIntelligenceWorkspace({
           {refresh.isError ? tUi('m_445b7ede38') : ''}
         </p>
       </div>
+
+      <ActiveBrandLogo brandBook={brandBook} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ScoreCard
