@@ -18,7 +18,7 @@ export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const { notifications, unreadCount, loading, markAllRead, markRead } = useNotifications();
   const { activeBrandId } = useActiveBrandContext();
-  const inFlight = useInFlightJobs(activeBrandId || null);
+  const inFlight = useInFlightJobs(activeBrandId || null, open);
   const running = inFlight.runningCount;
 
   return (

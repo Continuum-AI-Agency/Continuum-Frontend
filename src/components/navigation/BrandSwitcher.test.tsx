@@ -45,6 +45,29 @@ mock.module('@/app/[locale]/(post-auth)/settings/actions', () => ({
 const { BrandSwitcher } = await import('./BrandSwitcher');
 const { SidebarProvider } = await import('@/components/ui/sidebar');
 
+it('reads names a linear number of times even when every brand has a different name', () => {
+  let reads = 0;
+  const more = Array.from({ length: 100 }, (_, i) => ({
+    id: String(i),
+    get name() {
+      reads++;
+      return `Team ${i}`;
+    },
+    completed: true,
+    logoUrl: null,
+    isPending: false,
+  }));
+  brandSummaries.push(...more);
+  try {
+    renderSwitcher();
+    expect(screen.getByText('Alpha Coffee')).toBeTruthy();
+    expect(reads).toBeLessThanOrEqual(4 * more.length);
+  } finally {
+    cleanup();
+    brandSummaries.splice(-more.length);
+  }
+});
+
 function renderSwitcher() {
   return render(
     <SidebarProvider>
