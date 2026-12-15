@@ -124,6 +124,13 @@ export type JainaUIDataTypes = {
    * `liveCanvasReceiptSchema` in ../live/agentCanvas.
    */
   'jaina-live-canvas': Record<string, unknown>;
+  /**
+   * An Ejecutar plan Jaina proposed (execution_propose), drawn as a card with "Aprobar y
+   * ejecutar" / "Mandar a Ejecutar" / "Editar". One part per Execution (`partId`
+   * `execution:<id>`), never replayed on a reload. Canonical shape:
+   * `liveExecutionPlanFrameSchema` in ../live/executions.
+   */
+  'jaina-execution-plan': Record<string, unknown>;
 };
 
 /** Jaina's tools are discovered at run time, so they cross the wire as DYNAMIC tool parts. */
@@ -156,5 +163,6 @@ export const JAINA_UI_DATA_PART = {
   campaignStructure: 'data-jaina-campaign-structure',
   liveChange: 'data-jaina-live-change',
   liveCanvas: 'data-jaina-live-canvas',
+  executionPlan: 'data-jaina-execution-plan',
   analysisProgress: 'data-jaina-analysis-progress',
 } as const satisfies Record<string, JainaUIDataPartType>;
