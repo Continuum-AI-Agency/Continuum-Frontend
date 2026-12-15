@@ -14704,6 +14704,10 @@ export type Database = {
           email: string
         }[]
       }
+      worker_due_ms: {
+        Args: { p_env?: string; p_lease_ttl_sec?: number; p_queue: string }
+        Returns: number
+      }
     }
     Enums: {
       automation_run_status: "queued" | "running" | "completed" | "failed"
@@ -27784,6 +27788,16 @@ export type Database = {
           project: Json
         }[]
       }
+      read_client_render_jobs: {
+        Args: {
+          p_brand_id?: string
+          p_client_id?: string
+          p_job_id?: string
+          p_kinds: string[]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       reap_expired_client_render_leases: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -28595,6 +28609,169 @@ export type Database = {
   }
   organic: {
     Tables: {
+      aeo_opportunities: {
+        Row: {
+          brand_id: string
+          created_at: string
+          handoff_target: string
+          id: string
+          metadata: NonNullable<Json>
+          opportunity_type: string
+          priority: string
+          rationale: string
+          snapshot_id: string
+          source_prompts: string[]
+          suggested_action: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          handoff_target?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          opportunity_type: string
+          priority: string
+          rationale: string
+          snapshot_id: string
+          source_prompts?: string[]
+          suggested_action: string
+          title: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          handoff_target?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          opportunity_type?: string
+          priority?: string
+          rationale?: string
+          snapshot_id?: string
+          source_prompts?: string[]
+          suggested_action?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aeo_opportunities_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "aeo_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aeo_prompt_results: {
+        Row: {
+          answer: string
+          brand_id: string
+          brand_mentioned: boolean
+          brand_position: number | null
+          citations: NonNullable<Json>
+          competitors_mentioned: string[]
+          created_at: string
+          engine: string
+          id: string
+          metadata: NonNullable<Json>
+          narrative_themes: string[]
+          prompt: string
+          sentiment: string
+          snapshot_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          brand_id: string
+          brand_mentioned?: boolean
+          brand_position?: number | null
+          citations?: NonNullable<Json>
+          competitors_mentioned?: string[]
+          created_at?: string
+          engine?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          narrative_themes?: string[]
+          prompt: string
+          sentiment?: string
+          snapshot_id: string
+        }
+        Update: {
+          answer?: string
+          brand_id?: string
+          brand_mentioned?: boolean
+          brand_position?: number | null
+          citations?: NonNullable<Json>
+          competitors_mentioned?: string[]
+          created_at?: string
+          engine?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          narrative_themes?: string[]
+          prompt?: string
+          sentiment?: string
+          snapshot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aeo_prompt_results_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "aeo_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aeo_snapshots: {
+        Row: {
+          brand_id: string
+          created_at: string
+          created_by: string | null
+          engine: string
+          error: Json | null
+          id: string
+          metadata: NonNullable<Json>
+          prompt_count: number
+          share_of_voice: number
+          status: string
+          summary: NonNullable<Json>
+          updated_at: string
+          visibility_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          created_by?: string | null
+          engine?: string
+          error?: Json | null
+          id?: string
+          metadata?: NonNullable<Json>
+          prompt_count?: number
+          share_of_voice?: number
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+          visibility_score?: number
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          created_by?: string | null
+          engine?: string
+          error?: Json | null
+          id?: string
+          metadata?: NonNullable<Json>
+          prompt_count?: number
+          share_of_voice?: number
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+          visibility_score?: number
+        }
+        Relationships: []
+      }
       autopilot_settings: {
         Row: {
           accounts: NonNullable<Json>
@@ -34628,6 +34805,8 @@ export type Database = {
         Row: {
           brand_id: string
           config: NonNullable<Json>
+          funnel_revision: string
+          funnel_snapshot: Json | null
           updated_at: string
           updated_by: string | null
         }
@@ -34635,12 +34814,16 @@ export type Database = {
         Insert: {
           brand_id: string
           config: NonNullable<Json>
+          funnel_revision?: string
+          funnel_snapshot?: Json | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           brand_id?: string
           config?: NonNullable<Json>
+          funnel_revision?: string
+          funnel_snapshot?: Json | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -37552,6 +37735,10 @@ export type Database = {
           p_target_minor: number
         }
         Returns: Json
+      }
+      live_reconcile_proposals: {
+        Args: { p_brand_id: string; p_changes: Json }
+        Returns: undefined
       }
       mark_brand_insight_as_selected: {
         Args: { p_item_id: string; p_item_type: string }

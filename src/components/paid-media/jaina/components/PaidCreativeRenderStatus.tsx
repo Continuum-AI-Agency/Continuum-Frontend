@@ -5,25 +5,43 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { ChatMediaCarousel } from '@/components/chat/media/ChatMedia';
 import type { ChatMedia } from '@/components/chat/media/media';
+import { Button } from '@/components/ui/button';
 import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { getClientRenderJob } from '@/lib/api/clientRenderJobs.client';
+import { ApiError } from '@/lib/api/errors';
+import { useClientRenderQueueIfMounted } from '@/lib/client-render/ClientRenderProvider';
 import type { CreativeArtifact } from '@/lib/jaina/schemas';
 import { fetchPaidScaffoldTreeRows } from '@/lib/paid-media/scaffold-tree-client';
+import { coalesceRefresh } from '@/lib/supabase/coalesceRefresh';
+import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 
 const TERMINAL_STATES = new Set(['completed', 'failed', 'cancelled', 'superseded']);
 const REFRESH_MS = 3_000;
 
-export function PaidCreativeRenderStatus({
-  render,
-  onCreativeReady,
-}: {
+type Props = {
   render: JainaPaidCreativeRenderPayload;
   onCreativeReady?: (creative: CreativeArtifact) => void;
-}) {
+};
+
+export function PaidCreativeRenderStatus(props: Props) {
+  const queue = useClientRenderQueueIfMounted();
+  if (queue && !queue.viewerId) return null;
+  const { brand_id, render_job_id } = props.render;
+  return (
+    <RenderStatus
+      key={`${queue?.viewerId}:${brand_id}:${render_job_id}`}
+      {...props}
+      viewerId={queue?.viewerId}
+    />
+  );
+}
+
+function RenderStatus({ render, onCreativeReady, viewerId }: Props & { viewerId?: string }) {
   const uiText = useTranslations('scale');
   const uiLocale = useLocale();
   const formatUiError = useUiErrorMessage();
   const [job, setJob] = useState<ClientRenderJob | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<{ cause: unknown } | null>(null);
   const [signError, setSignError] = useState<
     { cause: unknown } | { code: 'attachment_review' } | null
@@ -33,7 +51,22 @@ export function PaidCreativeRenderStatus({
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = async () => {
+    let subscribed = false;
+    let lastState: ClientRenderJob['state'] | undefined;
+    let failures = 0;
+    let unsubscribe: (() => void) | undefined;
+    const stop = () => {
+      controller.abort();
+      clearTimeout(timer);
+      unsubscribe?.();
+    };
+    const schedule = (delay: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void read(), delay);
+    };
+    const read = coalesceRefresh(async () => {
+      if (controller.signal.aborted) return;
+      clearTimeout(timer);
       try {
         const result = await getClientRenderJob(
           render.render_job_id,
@@ -43,19 +76,43 @@ export function PaidCreativeRenderStatus({
         if (controller.signal.aborted) return;
         setJob(result.job);
         setError(null);
-        if (!TERMINAL_STATES.has(result.job.state)) timer = setTimeout(read, REFRESH_MS);
+        failures = 0;
+        lastState = result.job.state;
+        if (TERMINAL_STATES.has(lastState)) return stop();
+        schedule(subscribed ? 30_000 : REFRESH_MS);
       } catch (cause) {
         if (controller.signal.aborted) return;
         setError({ cause });
-        timer = setTimeout(read, REFRESH_MS);
+        if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) {
+          setJob(null);
+          return stop();
+        }
+        schedule(Math.min(60_000, REFRESH_MS * 2 ** failures++));
       }
-    };
-    void read();
-    return () => {
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [render.brand_id, render.render_job_id]);
+    });
+    if (viewerId) {
+      unsubscribe = subscribeToRowBroadcasts({
+        topic: `client_render_jobs:${viewerId}`,
+        bindings: [
+          {
+            event: 'UPDATE',
+            onRow: (row) => {
+              if (row.id === render.render_job_id && row.state !== lastState) void read();
+            },
+          },
+        ],
+        onStatus: (status) => {
+          const wasSubscribed = subscribed;
+          subscribed = status === 'SUBSCRIBED';
+          if (wasSubscribed && !subscribed) schedule(REFRESH_MS);
+        },
+        onSubscribed: read,
+      });
+    }
+    // A shared channel already online invokes onSubscribed synchronously.
+    if (!subscribed) void read();
+    return stop;
+  }, [render.brand_id, render.render_job_id, viewerId, attempt]);
 
   useEffect(() => {
     if (job?.state !== 'completed' || job.resultAssetRefs.length === 0) return;
@@ -189,6 +246,19 @@ export function PaidCreativeRenderStatus({
                 : formatUiError(signError.cause)
               : null)}
         </p>
+      ) : null}
+      {error ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          onClick={() => {
+            setError(null);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          {uiText('retry_942087c')}
+        </Button>
       ) : null}
       {media.length > 0 ? (
         <ChatMediaCarousel items={media} className="aspect-video max-w-sm" fallbackSeed="Reel" />
