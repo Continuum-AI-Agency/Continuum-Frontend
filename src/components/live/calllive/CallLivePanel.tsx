@@ -3,32 +3,35 @@
 // F38 during the call — the live-call panel. The person names the call and starts it: the Backend
 // opens a canvas of its own (the one to put on the shared screen) and a stream. The call's words go
 // to the Backend in chunks — each final result of the browser's speech recognition when it has one
-// (the mic toggle is feature-detected), or whatever is pasted in the box as the call goes — one at a
-// time, in order, each retried under the same number when it does not arrive (the Backend never
-// appends a chunk twice). Each question the Backend hears is listed here as it lands on the canvas.
-// Ending the call runs the V2 post-call review and shows it (CallReview): requests wait in the Inbox
-// as proposals; nothing runs from this panel.
+// (the mic toggle is feature-detected), or whatever is pasted in the box as the call goes. Each
+// question the Backend hears is listed here as it lands on the canvas. Ending the call runs the V2
+// post-call review and shows it (CallReview): requests wait in the Inbox as proposals; nothing runs
+// from this panel.
+//
+// The call itself lives in session.ts, not here: the panel sits in the Agency sheet, which closes
+// when the canvas is opened for sharing, and the call (and its microphone) must keep going.
 
-import type { CallLiveCloseResponse, CallLiveVia, LiveCallStream } from '@continuum/contracts';
+import type { LiveCallStream } from '@continuum/contracts';
 import { Mic, MicOff, MonitorUp, Radio } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { ApiError } from '@/lib/api/errors';
 import { loadLiveCatalogTitles } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import { CallReview, clockOf } from '../calls/CallReview';
 import { type CallLiveApi, callLiveApi } from './api';
-import { callLiveCopy, useCallLiveLocale } from './copy';
+import { type CallLiveCopy, callLiveCopy, useCallLiveLocale } from './copy';
 import {
-  recognitionLang,
-  type SpeechRecognitionCtor,
-  speechRecognitionCtor,
-  useSpeechChunks,
-} from './speech';
+  type CallLiveSession,
+  createCallLiveSession,
+  type MicProblem,
+  sharedCallLiveSession,
+  useCallLiveSnapshot,
+} from './session';
+import { recognitionLang, type SpeechRecognitionCtor } from './speech';
 
 export type CallLivePanelProps = {
   brandId: string;
@@ -38,39 +41,38 @@ export type CallLivePanelProps = {
   api?: CallLiveApi;
   /** Tests pass their own; the page feature-detects the browser's (null: none). */
   speech?: SpeechRecognitionCtor | null;
+  /** The call this panel shows; the page uses the app's one shared call, which outlives the panel. */
+  session?: CallLiveSession;
   className?: string;
 };
 
-const RETRIES = 2;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const refusedAsNotDeployed = (err: unknown) =>
-  err instanceof ApiError && err.status === 502 && err.payload?.error === 'calllive_not_deployed';
-const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
-/** Starting, streaming and closing a call need an operator or above (the Backend says read_only). */
-const refusedAsReadOnly = (err: unknown) =>
-  err instanceof ApiError && err.status === 403 && err.payload?.error === 'read_only';
+export function micProblemCopy(copy: CallLiveCopy, problem: MicProblem): string {
+  if (problem === 'denied') return copy.micDenied;
+  if (problem === 'noDevice') return copy.micNoDevice;
+  return copy.micUnavailable;
+}
 
 export function CallLivePanel({
   brandId,
   onOpenCanvas,
-  api = callLiveApi,
+  api,
   speech,
+  session: given,
   className,
 }: CallLivePanelProps) {
   const locale = useCallLiveLocale();
   const copy = callLiveCopy(locale);
+  const [session] = useState<CallLiveSession>(
+    () =>
+      given ??
+      (api || speech !== undefined
+        ? createCallLiveSession({ ...(api ? { api } : {}), speech })
+        : sharedCallLiveSession()),
+  );
+  const snap = useCallLiveSnapshot(session, brandId);
+  const { stream, closed } = snap;
   const [title, setTitle] = useState('');
-  const [stream, setStream] = useState<LiveCallStream | null>(null);
   const [resumable, setResumable] = useState<LiveCallStream | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [paste, setPaste] = useState('');
-  const [capped, setCapped] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [closed, setClosed] = useState<CallLiveCloseResponse | null>(null);
-  // Chunks go one after another: each waits for the one before it, numbered from the stream's count.
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const nextSeq = useRef(0);
   // The catalog's titles are their own chunk, read once the call starts naming modules.
   const [titles, setTitles] = useState<Readonly<Record<string, { es: string; en: string }>> | null>(
     null,
@@ -89,15 +91,20 @@ export function CallLivePanel({
     };
   }, [namesModules, titles]);
 
-  const ctor = useMemo(() => (speech === undefined ? speechRecognitionCtor() : speech), [speech]);
-  const lang = recognitionLang(
-    locale,
-    typeof navigator === 'undefined' ? undefined : navigator.language,
+  // A reviewed call stays on screen until the panel goes away; the next visit starts a new one.
+  useEffect(
+    () => () => {
+      if (session.get().closed) session.reset();
+    },
+    [session],
   );
 
+  const lister = api ?? callLiveApi;
+  const hasStream = stream !== null;
   useEffect(() => {
+    if (hasStream) return;
     let cancelled = false;
-    api
+    lister
       .listLive(brandId)
       .then(({ streams }) => {
         if (!cancelled) setResumable(streams[0] ?? null);
@@ -106,92 +113,18 @@ export function CallLivePanel({
     return () => {
       cancelled = true;
     };
-  }, [api, brandId]);
+  }, [lister, brandId, hasStream]);
 
-  const adopt = (next: LiveCallStream) => {
-    nextSeq.current = Math.max(nextSeq.current, next.chunks);
-    setStream(next);
-  };
-
-  const send = (text: string, via: CallLiveVia) => {
-    const current = stream;
-    const words = text.trim();
-    if (!current || !words) return;
-    nextSeq.current += 1;
-    const seq = nextSeq.current;
-    queue.current = queue.current.then(async () => {
-      for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
-        try {
-          const taken = await api.chunk(current.id, { brandId, seq, text: words, via, locale });
-          setStream((prev) => (prev && prev.chunks > taken.stream.chunks ? prev : taken.stream));
-          setCapped(taken.capped);
-          setError(null);
-          return;
-        } catch (err) {
-          if (refusedAsReadOnly(err)) {
-            setPaste((prev) => (prev ? `${words}\n${prev}` : words));
-            setError(copy.readOnly);
-            return;
-          }
-          if (isConflict(err) || attempt === RETRIES) {
-            // Back in step with the Backend's count; the words wait in the box to be sent again.
-            const fresh = await api.get(brandId, current.id).catch(() => null);
-            if (fresh) {
-              nextSeq.current = fresh.stream.chunks;
-              setStream(fresh.stream);
-            }
-            setPaste((prev) => (prev ? `${words}\n${prev}` : words));
-            setError(copy.chunkFailed);
-            return;
-          }
-          await wait(600 * (attempt + 1));
-        }
-      }
-    });
-  };
-
-  const mic = useSpeechChunks({ ctor, lang, onFinal: (text) => send(text, 'speech') });
-
-  const start = async () => {
-    setStarting(true);
-    setError(null);
-    try {
-      const started = await api.start(brandId, title.trim() || copy.callTitlePlaceholder, locale);
-      nextSeq.current = 0;
-      adopt(started.stream);
-    } catch (err) {
-      setError(
-        refusedAsNotDeployed(err)
-          ? copy.notDeployed
-          : refusedAsReadOnly(err)
-            ? copy.readOnly
-            : copy.startFailed,
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
+  const micSupported = session.speechSupported();
+  const lang = recognitionLang(
+    locale,
+    typeof navigator === 'undefined' ? undefined : navigator.language,
+  );
+  const error = snap.problem ? copy[snap.problem] : null;
 
   const sendPaste = () => {
-    send(paste, 'paste');
-    setPaste('');
-  };
-
-  const end = async () => {
-    if (!stream) return;
-    mic.stop();
-    setEnding(true);
-    setError(null);
-    try {
-      await queue.current;
-      const result = await api.close(brandId, stream.id, locale);
-      setClosed(result);
-      setStream(result.stream);
-    } catch (err) {
-      setError(refusedAsReadOnly(err) ? copy.readOnly : copy.endFailed);
-    } finally {
-      setEnding(false);
-    }
+    session.send(snap.paste, 'paste', locale);
+    session.setPaste('');
   };
 
   const typeLabel = (type: string) =>
@@ -249,15 +182,20 @@ export function CallLivePanel({
               placeholder={copy.callTitlePlaceholder}
               onChange={(event) => setTitle(event.target.value)}
             />
-            <Button onClick={() => void start()} disabled={starting}>
-              {starting ? copy.starting : copy.start}
+            <Button
+              onClick={() =>
+                void session.start(brandId, title.trim() || copy.callTitlePlaceholder, locale)
+              }
+              disabled={snap.starting}
+            >
+              {snap.starting ? copy.starting : copy.start}
             </Button>
           </div>
           {resumable ? (
             <Button
               variant="link"
               className="self-start px-0"
-              onClick={() => adopt(resumable)}
+              onClick={() => session.adopt(brandId, resumable)}
               data-testid="call-live-resume"
             >
               {copy.resume(resumable.title)}
@@ -267,16 +205,18 @@ export function CallLivePanel({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {mic.supported ? (
+            {micSupported ? (
               <Button
-                variant={mic.listening ? 'destructive' : 'outline'}
+                variant={snap.listening ? 'destructive' : 'outline'}
                 size="sm"
-                aria-pressed={mic.listening}
-                onClick={() => (mic.listening ? mic.stop() : mic.start())}
+                aria-pressed={snap.listening}
+                onClick={() =>
+                  snap.listening ? session.stopMic() : session.startMic(lang, locale)
+                }
                 data-testid="call-live-mic"
               >
-                {mic.listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-                {mic.listening ? copy.micOff : copy.micOn}
+                {snap.listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+                {snap.listening ? copy.micOff : copy.micOn}
               </Button>
             ) : null}
             {onOpenCanvas ? (
@@ -288,20 +228,24 @@ export function CallLivePanel({
             <Button
               size="sm"
               className="ml-auto"
-              onClick={() => void end()}
-              disabled={ending}
+              onClick={() => void session.end(locale)}
+              disabled={snap.ending}
               data-testid="call-live-end"
             >
-              {ending ? copy.ending : copy.end}
+              {snap.ending ? copy.ending : copy.end}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            {mic.supported ? copy.micNote : copy.micUnsupported}
+            {micSupported ? copy.micNote : copy.micUnsupported}
           </p>
-          {mic.denied ? <p className="text-xs text-destructive">{copy.micDenied}</p> : null}
-          {mic.listening ? (
+          {snap.micProblem ? (
+            <p className="text-xs text-destructive" data-testid="call-live-mic-problem">
+              {micProblemCopy(copy, snap.micProblem)}
+            </p>
+          ) : null}
+          {snap.listening ? (
             <p className="text-sm italic text-muted-foreground" aria-live="polite">
-              {mic.interim || copy.hearing}
+              {snap.interim || copy.hearing}
             </p>
           ) : null}
 
@@ -310,9 +254,9 @@ export function CallLivePanel({
             <Textarea
               id="call-live-paste"
               rows={3}
-              value={paste}
+              value={snap.paste}
               placeholder={copy.pastePlaceholder}
-              onChange={(event) => setPaste(event.target.value)}
+              onChange={(event) => session.setPaste(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                   event.preventDefault();
@@ -321,7 +265,12 @@ export function CallLivePanel({
               }}
             />
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={sendPaste} disabled={!paste.trim()}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={sendPaste}
+                disabled={!snap.paste.trim()}
+              >
                 {copy.send}
               </Button>
               <span className="text-xs text-muted-foreground">{copy.sendHint}</span>
@@ -354,7 +303,7 @@ export function CallLivePanel({
                 ))}
               </ul>
             )}
-            {capped ? <p className="text-xs text-muted-foreground">{copy.capped}</p> : null}
+            {snap.capped ? <p className="text-xs text-muted-foreground">{copy.capped}</p> : null}
           </section>
         </>
       )}

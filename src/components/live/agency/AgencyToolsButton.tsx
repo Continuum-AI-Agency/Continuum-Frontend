@@ -20,6 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { useRouter } from '@/i18n/navigation';
+import { CallLiveIndicator } from '../calllive/CallLiveIndicator';
 import { CallLivePanel } from '../calllive/CallLivePanel';
 import { CallImport } from '../calls/CallImport';
 import { NetworkBenchmarks } from '../network/NetworkBenchmarks';
@@ -63,6 +64,7 @@ export type AgencyToolsButtonProps = {
 export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonProps) {
   const words = WORDS[useAgencyLocale()];
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState('brands');
   const openCanvas = (canvasId: string) => {
     setOpen(false);
     onOpenCanvas(canvasId);
@@ -70,6 +72,14 @@ export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonPr
 
   return (
     <>
+      {/* A live call keeps listening while its canvas is on screen; this reopens its panel. */}
+      <CallLiveIndicator
+        brandId={brandId}
+        onOpenPanel={() => {
+          setTab('live-call');
+          setOpen(true);
+        }}
+      />
       <Button
         size="sm"
         variant="outline"
@@ -93,6 +103,8 @@ export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonPr
           {open ? (
             <AgencyTools
               brandId={brandId}
+              tab={tab}
+              onTab={setTab}
               onClose={() => setOpen(false)}
               onOpenCanvas={openCanvas}
             />
@@ -109,10 +121,14 @@ export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonPr
  */
 function AgencyTools({
   brandId,
+  tab,
+  onTab,
   onClose,
   onOpenCanvas,
 }: {
   brandId: string;
+  tab: string;
+  onTab: (tab: string) => void;
   onClose: () => void;
   onOpenCanvas: (canvasId: string) => void;
 }) {
@@ -125,7 +141,7 @@ function AgencyTools({
     router.push('/dashboard');
   };
   return (
-    <Tabs defaultValue="brands" className="px-4 pb-6">
+    <Tabs value={tab} onValueChange={(next) => onTab(String(next))} className="px-4 pb-6">
       {/* Six views: the list wraps at phone width instead of scrolling the sheet sideways. */}
       <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="brands">{words.brands}</TabsTrigger>
