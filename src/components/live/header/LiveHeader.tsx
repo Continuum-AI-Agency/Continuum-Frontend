@@ -57,6 +57,7 @@ import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop
 import { BoardPrivacyChip } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
+import { useCompetitionFreshCount } from '../competition/freshCount';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
 import { InboxCounter } from '../inbox/InboxCounter';
@@ -67,7 +68,6 @@ import { useShareCopy } from '../share/copy';
 import { livePrintHref } from '../share/printHref';
 import { useLiveContext } from '../shell/LiveContext';
 import { useConnectionHealth } from '../suggest/api';
-import { useCompetitionFreshCount } from './CompetitionBadge';
 import type { LiveHeaderSheet } from './LiveHeaderSheets';
 import { TOPBAR_PHONE_QUERY } from './LiveTabs';
 import { relativeTimeShort } from './relativeTimeShort';
