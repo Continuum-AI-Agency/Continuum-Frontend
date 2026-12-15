@@ -9,6 +9,19 @@ export const STARTER_CREATIVE_SLOTS = [
 ] as const;
 export const STARTER_SLOTS = [...STARTER_ELEMENT_ROLES, ...STARTER_CREATIVE_SLOTS] as const;
 export const STARTER_ATTEMPT_LIMIT = 2;
+/** Why a slot failed, for support and retry decisions; the slot's `error` stays the user-facing text. */
+export const STARTER_ERROR_CODES = [
+  'credits_exhausted',
+  'provider_refused',
+  'quality_rejected',
+  'timeout',
+  'rate_limited',
+  'missing_brand_input',
+  'invalid_media',
+  'retry_limit',
+  'unknown',
+] as const;
+export type StarterErrorCode = (typeof STARTER_ERROR_CODES)[number];
 export const starterSlotKeySchema = z.enum(STARTER_SLOTS);
 export type StarterSlotKey = z.infer<typeof starterSlotKeySchema>;
 export type StarterElementRole = (typeof STARTER_ELEMENT_ROLES)[number];
@@ -35,6 +48,9 @@ export const starterSlotSchema = z
     rationale: z.string().max(2000).nullable().default(null),
     source: z.enum(['catalog', 'website', 'concept', 'generated']).nullable().default(null),
     error: z.string().max(500).nullable().default(null),
+    errorCode: z.enum(STARTER_ERROR_CODES).nullable().default(null),
+    /** A short reason we wrote ourselves (a billing reason, an HTTP status): never a provider body. */
+    errorReason: z.string().max(200).nullable().default(null),
     referenceAssetIds: z.array(z.string().uuid()).default([]),
     references: z
       .array(z.object({ asset_id: z.string().uuid(), version_id: z.string().uuid() }).strict())

@@ -186,22 +186,29 @@ export function readBrandMdBody(body: string): BrandMdBodyFacts | null {
       .filter(Boolean);
   };
   const voice = section('voice') ?? [];
-  const list = (prefix: string) =>
-    voice
-      .find((line) => line.startsWith(prefix))
-      ?.slice(prefix.length)
-      .split(';')
-      .map((item) => item.trim())
-      .filter(Boolean) ?? null;
+  // A brand book edited in Spanish or Portuguese keeps its own labels ("No hacer:"); reading
+  // only the English ones dropped those rules from the brand profile.
+  const list = (...prefixes: string[]) => {
+    for (const line of voice) {
+      const prefix = prefixes.find((candidate) => line.startsWith(candidate));
+      if (prefix)
+        return line
+          .slice(prefix.length)
+          .split(';')
+          .map((item) => item.trim())
+          .filter(Boolean);
+    }
+    return null;
+  };
   return {
     sections: {
       positioning: section('positioning'),
       brand_pillars: section('brand_pillars'),
       promise: section('promise'),
     },
-    dos: list('Do: '),
-    donts: list("Don't: "),
-    avoid_themes: list('Avoid themes: '),
+    dos: list('Do: ', 'Hacer: ', 'Fazer: ', 'Faça: '),
+    donts: list("Don't: ", 'No hacer: ', 'Não fazer: ', 'Não faça: '),
+    avoid_themes: list('Avoid themes: ', 'Temas a evitar: '),
   };
 }
 

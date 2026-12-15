@@ -166,11 +166,11 @@ export default function PrivacyPage() {
               {uiText.rich('privacyContact', {
                 email: () => (
                   <a
-                    href="mailto:privacy@continuum.ai"
+                    href="mailto:ops@trycontinuum.ai"
                     className="underline transition-opacity hover:opacity-80"
                     style={{ color: 'var(--accent)' }}
                   >
-                    privacy@continuum.ai
+                    ops@trycontinuum.ai
                   </a>
                 ),
               })}
