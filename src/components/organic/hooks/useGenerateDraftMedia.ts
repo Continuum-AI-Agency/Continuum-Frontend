@@ -257,7 +257,9 @@ export function useGenerateDraftMedia(): UseGenerateDraftMediaResult {
           body: JSON.stringify({ brandId, draftIds: drafts.map((d) => d.backendDraftId) }),
         });
         if (!response.ok) {
-          throw new Error(`Could not start enrichment (${response.status}).`);
+          throw new Error(
+            uiText('could_not_start_enrichment_33fe365', { status: response.status }),
+          );
         }
         const { jobs } = mediaExpandResponseSchema.parse(await response.json());
 
@@ -444,7 +446,9 @@ async function realizeReels(
             const payload = (await preparedResponse.json().catch(() => null)) as {
               error?: string;
             } | null;
-            throw new Error(payload?.error ?? 'Could not prepare the Canvas composition.');
+            throw new Error(
+              payload?.error ?? uiText('could_not_prepare_the_canvas_composition_bba996b'),
+            );
           }
           const prepared = preparePlannerCompositionResponseSchema.parse(
             await preparedResponse.json(),

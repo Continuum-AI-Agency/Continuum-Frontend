@@ -3,8 +3,8 @@
 
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
-import { LiveThumbnail } from '../../media/LiveThumbnail';
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { prefer } from '../prefers';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
 import { Chart, clip, fmt, INK, Label, n1, pctDiff, VIEW_W } from '../svg';
@@ -50,44 +50,53 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
   const items: Measured[] = measuredItems(shape).slice(0, GALLERY_MAX);
   const mean = meanOf(measuredItems(shape).map((item) => item.value));
   return (
-    <div
-      aria-label={shape.metric.label}
-      // One row of tiles that takes the slot's height (a card's chart slot has one), so the tiles
-      // never push the take and "Ver datos" out of the cell, at any width.
-      className="grid h-full min-h-20 auto-cols-[minmax(0,1fr)] grid-flow-col gap-2"
-      data-testid="live-form-chart"
-      role="img"
-    >
-      {items.map((item) => {
-        const good = beatsMean(shape, item.value, mean);
-        return (
-          <div
-            className="relative grid min-h-0 max-w-full place-items-center overflow-hidden rounded-lg bg-muted"
-            data-form-item={item.key}
-            key={item.key}
-            title={item.label}
-          >
-            <LiveThumbnail
-              className="absolute inset-0 size-full object-cover"
-              fallback={
-                <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
-                  {item.label}
-                </span>
-              }
-              src={item.thumbnailUrl}
-            />
-            <span
+    // A tile needs about 4rem for its figure: a narrow card shows fewer tiles (the rest are in
+    // "Ver datos") instead of cutting every figure.
+    <div className="@container/gallery h-full min-h-20">
+      <div
+        aria-label={shape.metric.label}
+        // One row of tiles that takes the slot's height (a card's chart slot has one), so the tiles
+        // never push the take and "Ver datos" out of the cell, at any width.
+        className="grid h-full min-h-20 auto-cols-[minmax(0,1fr)] grid-flow-col gap-2"
+        data-testid="live-form-chart"
+        role="img"
+      >
+        {items.map((item, index) => {
+          const good = beatsMean(shape, item.value, mean);
+          return (
+            <div
               className={cn(
-                'absolute bottom-1.5 left-1.5 rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',
-                good ? 'text-success-ink' : 'text-destructive-ink',
+                'relative grid min-h-0 max-w-full place-items-center overflow-hidden rounded-lg bg-muted',
+                index === 3 && 'hidden @[17.5rem]/gallery:grid',
+                index === 4 && 'hidden @[22rem]/gallery:grid',
+                index >= 5 && 'hidden @[26.5rem]/gallery:grid',
               )}
-              data-form-tone={good ? 'good' : 'bad'}
+              data-form-item={item.key}
+              key={item.key}
+              title={item.label}
             >
-              {fmt(shape.metric, item.value, locale)}
-            </span>
-          </div>
-        );
-      })}
+              <LiveThumbnail
+                className="absolute inset-0 size-full object-cover"
+                fallback={
+                  <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
+                    {item.label}
+                  </span>
+                }
+                src={item.thumbnailUrl}
+              />
+              <span
+                className={cn(
+                  'absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',
+                  good ? 'text-success-ink' : 'text-destructive-ink',
+                )}
+                data-form-tone={good ? 'good' : 'bad'}
+              >
+                {fmt(shape.metric, item.value, locale)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

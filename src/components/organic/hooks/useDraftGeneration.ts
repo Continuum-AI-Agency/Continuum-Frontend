@@ -52,12 +52,12 @@ export function useDraftGeneration({
       if (!draft) return;
 
       if (!brandProfileId) {
-        setGridError('Missing brand context. Please reconnect your brand profile.');
+        setGridError(uiText('missing_brand_context_please_reconnect_your_b_e9ed2a1'));
         return;
       }
       // The autosave assigns backendDraftId within ~500ms of creation.
       if (!draft.backendDraftId) {
-        setGridError('This draft is still saving. Try again in a moment.');
+        setGridError(uiText('this_draft_is_still_saving_try_again_in_a_mom_61103a7'));
         return;
       }
 

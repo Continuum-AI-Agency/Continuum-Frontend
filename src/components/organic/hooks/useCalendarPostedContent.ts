@@ -28,7 +28,8 @@ type CalendarPostsCache = {
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const STALE_TIME_MS = 5 * 60 * 1000;
 const GC_TIME_MS = 30 * 60 * 1000;
-const LOAD_ERROR = 'Unable to load posted content.';
+/** The hook's own load failure; the planner swaps it for the reader's words (TimeGridCanvas). */
+export const POSTED_CONTENT_LOAD_ERROR = 'Unable to load posted content.';
 const EMPTY_POSTS: OrganicCalendarPostedContent[] = [];
 const NO_EXTERNAL_RANGES: ReadonlySet<string> = new Set();
 
@@ -81,7 +82,7 @@ async function fetchCalendarPosts(body: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...body, browserTimeZone: browserTimeZone() }),
   });
-  if (!response.ok) throw new Error(LOAD_ERROR);
+  if (!response.ok) throw new Error(POSTED_CONTENT_LOAD_ERROR);
   return calendarPostsResponseSchema.parse(await response.json()).posts;
 }
 
@@ -206,7 +207,7 @@ export function useCalendarPostedContent({
     query.error && !query.isFetching
       ? query.error instanceof Error
         ? query.error.message
-        : LOAD_ERROR
+        : POSTED_CONTENT_LOAD_ERROR
       : null;
 
   return {
