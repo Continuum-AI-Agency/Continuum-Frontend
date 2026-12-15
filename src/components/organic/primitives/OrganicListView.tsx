@@ -164,18 +164,25 @@ const DraftRow = React.memo(function DraftRow({
   onSelect,
   onToggle,
   onDelete,
+  onCancelSchedule,
   onRegenerate,
 }: {
-  draft: OrganicCalendarDraft;
+  draft: CalendarDestination;
   isSelected: boolean;
   isMultiSelected: boolean;
   onSelect: (draftId: string) => void;
   onToggle: (draftId: string) => void;
   onDelete: (draftId: string) => void;
+  onCancelSchedule?: (card: OrganicCalendarDraft) => void;
   onRegenerate?: (draftId: string) => void;
 }) {
   const uiText = useTranslations('organic');
   const framePlatform = draft.platforms[0] ?? 'instagram';
+  const card = draft.sourceCard ?? draft;
+  const cancelLabel = uiText(
+    card.platforms.length > 1 ? 'cancelGroupAction' : 'cancelScheduleAction',
+  );
+  const scheduled = draft.status === 'scheduled' && onCancelSchedule;
   const beginEditingDraft = useCalendarStore((state) => state.beginEditingDraft);
   const caption = useCardCaption(draft);
 
@@ -240,10 +247,11 @@ const DraftRow = React.memo(function DraftRow({
                     <StatusBadge status={draft.status} />
                     <button
                       type="button"
-                      aria-label={uiText('remove_c3812fc')}
+                      aria-label={scheduled ? cancelLabel : uiText('remove_c3812fc')}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onDelete(draft.id);
+                        if (scheduled) scheduled(card);
+                        else onDelete(draft.id);
                       }}
                       className="flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                     >
@@ -277,6 +285,12 @@ const DraftRow = React.memo(function DraftRow({
             </>
           )}
           <ContextMenuSeparator />
+          {onCancelSchedule &&
+            (draft.status === 'scheduled' || draft.status === 'failed' || draft.publishError) && (
+              <ContextMenuItem onSelect={() => onCancelSchedule(card)}>
+                {cancelLabel}
+              </ContextMenuItem>
+            )}
           <ContextMenuItem
             className="text-destructive focus:text-destructive"
             onSelect={() => onDelete(draft.id)}
@@ -472,16 +486,6 @@ export function OrganicListView({
   // backend, which is what cancels its publish. A store-only flip left the row scheduled and
   // the post still going out.
   const { unschedule } = useUnscheduleDraft();
-  const handleUnscheduleDraft = React.useCallback(
-    (draftId: string) => {
-      const draft: CalendarDestination | undefined = scheduledDrafts.find(
-        (item) => item.id === draftId,
-      );
-      if (draft) void unschedule(draft.sourceCard ?? draft);
-    },
-    [scheduledDrafts, unschedule],
-  );
-
   const handleCreateBacklog = (title: string) => {
     const backlogId = `backlog-${crypto.randomUUID()}`;
     const draft: OrganicCalendarDraft = {
@@ -563,6 +567,7 @@ export function OrganicListView({
                     onSelect={onSelectDraft}
                     onToggle={onToggleSelection}
                     onDelete={handleDeleteDraft}
+                    onCancelSchedule={unschedule}
                     onRegenerate={onRegenerate}
                   />
                 ))}
@@ -597,6 +602,7 @@ export function OrganicListView({
               onSelect={onSelectDraft}
               onToggle={onToggleSelection}
               onDelete={handleDeleteDraft}
+              onCancelSchedule={unschedule}
               onRegenerate={onRegenerate}
             />
           ))}
@@ -624,7 +630,8 @@ export function OrganicListView({
               isMultiSelected={selectedIdSet.has(draft.id)}
               onSelect={onSelectDraft}
               onToggle={onToggleSelection}
-              onDelete={handleUnscheduleDraft}
+              onDelete={handleDeleteDraft}
+              onCancelSchedule={unschedule}
             />
           ))}
           {scheduledDrafts.length === 0 && (

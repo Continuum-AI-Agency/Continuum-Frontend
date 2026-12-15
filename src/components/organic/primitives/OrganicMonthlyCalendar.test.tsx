@@ -164,6 +164,7 @@ function renderMonth(
     onSelectPost?: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
     onToggleSelection?: (id: string) => void;
     onToday?: () => void;
+    onCancelSchedule?: (draft: OrganicCalendarDraft) => void;
     postedContent?: OrganicCalendarPostedContent[];
     brandName?: string;
     selectedPostId?: string | null;
@@ -188,6 +189,7 @@ function renderMonth(
       onPreviousMonth={NOOP}
       onNextMonth={NOOP}
       onToday={overrides.onToday ?? NOOP}
+      onCancelSchedule={overrides.onCancelSchedule}
     />,
   );
 }
@@ -234,6 +236,14 @@ describe('OrganicMonthlyCalendar drag and drop', () => {
     delete storeState.duplicateDraft;
   });
 
+  it('cancels the whole scheduled group from either network chip', () => {
+    const onCancelSchedule = mock();
+    const card = draft({ platforms: ['instagram', 'tiktok'] });
+    const projected = calendarDestinations(days([card]), [], 'New post', 'Idea');
+    renderMonth({ slots: projected.days[0].slots, onCancelSchedule });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel schedule for all networks' })[1]);
+    expect(onCancelSchedule).toHaveBeenCalledWith(card);
+  });
   it('selects the draft on a plain click', () => {
     const onSelectDraft = mock((_id: string) => undefined);
     renderMonth({ onSelectDraft });

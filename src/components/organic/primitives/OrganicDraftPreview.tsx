@@ -1100,7 +1100,7 @@ export function OrganicDraftPreview({
 
   // Un-scheduling has to reach the server or it has not happened: the poller goes on
   // publishing a post whose card says "Draft". Shared with the calendar card's menu.
-  const { unschedule } = useUnscheduleDraft();
+  const { unschedule, isUnscheduling } = useUnscheduleDraft();
 
   // Ticking a platform creates its row at once and unticking deletes it: the selection IS the
   // group's rows on the server, never a browser-only list a refetch could drop (K1).
@@ -1306,6 +1306,17 @@ export function OrganicDraftPreview({
   const isMultiPlatform = selectedPlatforms.length > 1;
   const isPublished = draft.status === 'published';
   const isScheduled = draft.status === 'scheduled';
+  const groupRows = groupMemberDrafts(storedDraft);
+  const canCancel = groupRows.some(
+    (member) =>
+      member.status === 'scheduled' ||
+      member.status === 'failed' ||
+      (member.status === 'draft' && member.publishError),
+  );
+  const needsTime = groupRows.some(
+    (member) => member.status !== 'published' && member.needsScheduleTime,
+  );
+  const cancelLabel = uiText(isGroup(storedDraft) ? 'cancelGroupAction' : 'cancelScheduleAction');
   const isStreaming = draft.status === 'streaming';
   const editable = !isPublished && !isStreaming;
 
@@ -1337,7 +1348,7 @@ export function OrganicDraftPreview({
   const [isApproving, setIsApproving] = React.useState(false);
   const approvingRef = React.useRef(false);
   const handleApprove = React.useCallback(async () => {
-    if (!onApprove || approvingRef.current) return;
+    if (!onApprove || approvingRef.current || needsTime || isUnscheduling) return;
     approvingRef.current = true;
     setIsApproving(true);
     try {
@@ -1348,7 +1359,7 @@ export function OrganicDraftPreview({
       approvingRef.current = false;
       setIsApproving(false);
     }
-  }, [flushPendingEdits, onApprove, storedDraft.id]);
+  }, [flushPendingEdits, isUnscheduling, needsTime, onApprove, storedDraft.id]);
 
   // Gate on "is there a publisher for this draft's platform", not on Instagram specifically.
   const publishPlatform = inferPublishPlatform(draft);
@@ -1830,8 +1841,9 @@ export function OrganicDraftPreview({
       onEditCreativeDirection={() => setCreativeOpen(true)}
       onEditHashtags={() => setHashtagsOpen(true)}
       onDuplicate={(targetDayId) => duplicateDraft(storedDraft.id, targetDayId)}
+      moveBackLabel={cancelLabel}
       onMoveBackToDraft={
-        isScheduled
+        canCancel && !isUnscheduling
           ? () => {
               void unschedule(storedDraft);
             }
@@ -1855,10 +1867,14 @@ export function OrganicDraftPreview({
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
-          label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
+          label: whenLabel && !needsTime ? `${approveVerb} · ${whenLabel}` : approveVerb,
           busyLabel: uiText('plannerApproving'),
           busy: isApproving,
-          disabledReason: actionBlockedReason,
+          disabledReason: needsTime
+            ? uiText('scheduleTimeRequired')
+            : isUnscheduling
+              ? uiText('scheduleChangePending')
+              : actionBlockedReason,
           onClick: () => void handleApprove(),
         }
       : null;
@@ -1882,7 +1898,7 @@ export function OrganicDraftPreview({
       }
     : null;
   const footerNote =
-    !editable || isScheduled ? null : isUploading ? (
+    !editable || isScheduled || needsTime ? null : isUploading ? (
       <p data-footer-reason className="text-xs text-muted-foreground">
         {uiText('uploading_your_media_f8efe09')}
       </p>
@@ -1912,9 +1928,20 @@ export function OrganicDraftPreview({
       )}
     </p>
   ) : isScheduled ? (
-    <p data-review-status="scheduled" className="text-sm font-medium">
+    <div
+      data-review-status="scheduled"
+      className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
+    >
       {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
-    </p>
+      <button
+        type="button"
+        disabled={isUnscheduling}
+        onClick={() => void unschedule(storedDraft)}
+        className="rounded px-2 py-1 text-xs font-medium underline underline-offset-2 hover:bg-muted disabled:opacity-60"
+      >
+        {cancelLabel}
+      </button>
+    </div>
   ) : null;
   const footerAlert = (
     <>
@@ -2271,7 +2298,12 @@ export function OrganicDraftPreview({
             fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
           }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? uiText('plannerUnscheduled')].join(' · ')}
+          summary={[
+            formatLabel,
+            draft.needsScheduleTime && whenLabel
+              ? uiText('schedulePreviousTime', { time: whenLabel })
+              : (whenLabel ?? uiText('plannerUnscheduled')),
+          ].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

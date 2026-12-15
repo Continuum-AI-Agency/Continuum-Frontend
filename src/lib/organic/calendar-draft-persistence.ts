@@ -816,6 +816,7 @@ export function mapPersistedRowToCalendarEntry(
       day.suggestedTimes[0] ??
       toPlannerTimeLabel(PLANNER_DEFAULT_TIME_OF_DAY),
     dateLabel: isUnscheduled ? '' : `${day.label}, ${day.dateLabel}`,
+    needsScheduleTime: !scheduledIso && status !== 'published',
     status,
     mediaStage: resolveMediaStage(row.media_stage, placement),
     // "Does a caption exist", not "does content_json exist". The old predicate was

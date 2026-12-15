@@ -70,6 +70,7 @@ import {
 import { canDeletePublishedPost, useDeletePublishedPost } from '../hooks/useDeletePublishedPost';
 import { useDraftGeneration } from '../hooks/useDraftGeneration';
 import { useRescheduleDraft } from '../hooks/useRescheduleDraft';
+import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
 import { AiPostComposer } from './AiPostComposer';
 import { AiStudioHandoffProvider } from './AiStudioHandoffContext';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -652,21 +653,6 @@ function OrganicCalendarWorkspaceInner({
       updateDraftById,
       platformAccountIds: draftAccountIds,
       timeZone: brandTimeZone,
-      onScheduleFloored: (title, scheduledIso) =>
-        show({
-          title: uiText('that_time_has_passed_36d6575'),
-          description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
-            title: title.trim() || uiText('this_post_6b8b299'),
-            movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-            }),
-          }),
-          variant: 'warning',
-        }),
     });
 
   refetchAfterRestoreRef.current = refetchCalendarDrafts;
@@ -1327,6 +1313,7 @@ function OrganicCalendarWorkspaceInner({
     [handleOpenDraftInAiStudio],
   );
 
+  const { unschedule } = useUnscheduleDraft();
   const { approveAndSchedule } = useApproveScheduleDraft();
 
   const handleBulkApprove = React.useCallback(() => {
@@ -1950,6 +1937,7 @@ function OrganicCalendarWorkspaceInner({
                           onNextMonth={handleNextMonth}
                           onToday={handleMonthToday}
                           onRegenerate={handleRegenerate}
+                          onCancelSchedule={unschedule}
                           onDeleteDraft={handleDeleteDraftRequest}
                           brandName={brandName}
                         />

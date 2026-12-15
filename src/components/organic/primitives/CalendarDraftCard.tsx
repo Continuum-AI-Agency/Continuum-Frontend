@@ -180,7 +180,8 @@ export function CalendarDraftCard({
     draft.status === 'draft' || draft.status === 'scheduled' ? draft.publishError : undefined;
   const isAssignedToDay = draft.dateLabel.trim().length > 0;
   const hasValidTimeLabel = isValidTimeLabel(draft.timeLabel);
-  const canMarkScheduled = isAssignedToDay && hasValidTimeLabel;
+  const needsTime = unpublishedMembers(card).some((row) => row.needsScheduleTime);
+  const canMarkScheduled = isAssignedToDay && hasValidTimeLabel && !needsTime;
   const reduceMotion = useReducedMotion();
   const [timePickerOpen, setTimePickerOpen] = React.useState(false);
   const [duplicatePickerOpen, setDuplicatePickerOpen] = React.useState(false);
@@ -194,7 +195,7 @@ export function CalendarDraftCard({
   const isPastDue = isUnpublishedPastDue({
     status: draft.status,
     scheduledAt:
-      cardDayId && cardDayId !== UNSCHEDULED_DAY_ID
+      !draft.needsScheduleTime && cardDayId && cardDayId !== UNSCHEDULED_DAY_ID
         ? plannerInstantFromDayTime({ dayId: cardDayId, timeOfDay: draft.timeLabel })
         : null,
   });
@@ -323,6 +324,10 @@ export function CalendarDraftCard({
   );
 
   const clearFailure = React.useCallback(() => {
+    if (draft.publishError) {
+      void unschedule(card);
+      return;
+    }
     if (onClearFailure) {
       onClearFailure(draft.id);
       return;
@@ -333,7 +338,7 @@ export function CalendarDraftCard({
       generationError: undefined,
       publishError: undefined,
     }));
-  }, [applyQuickEdit, draft.id, onClearFailure]);
+  }, [applyQuickEdit, card, draft.id, draft.publishError, onClearFailure, unschedule]);
 
   const applyCustomTime = React.useCallback(() => {
     const normalized = normalizeTimeLabel(pendingTime.trim());
@@ -509,7 +514,7 @@ export function CalendarDraftCard({
                             <Check className="w-2.5 h-2.5 text-brand-primary-foreground" />
                           </div>
                         )}
-                        {onRegenerate && draft.status !== 'streaming' && (
+                        {onRegenerate && !draft.publishError && draft.status !== 'streaming' && (
                           // biome-ignore lint/a11y/useSemanticElements: nested inside the card's own <button>; a real <button> here is invalid HTML nesting
                           <span
                             role="button"
@@ -710,7 +715,13 @@ export function CalendarDraftCard({
                               }}
                             >
                               <X className="h-3 w-3" />
-                              {uiText('clear_83b12c2')}
+                              {draft.publishError
+                                ? uiText(
+                                    card.platforms.length > 1
+                                      ? 'cancelGroupAction'
+                                      : 'cancelScheduleAction',
+                                  )
+                                : uiText('clear_83b12c2')}
                             </span>
                           </div>
                         </div>
@@ -959,7 +970,8 @@ export function CalendarDraftCard({
             {uiText('time_custom_df83da4')}
           </ContextMenuItem>
           <ContextMenuItem
-            disabled={!canMarkScheduled || isApproving}
+            title={needsTime ? uiText('scheduleTimeRequired') : undefined}
+            disabled={!canMarkScheduled || isApproving || isUnscheduling}
             onSelect={() => {
               if (canMarkScheduled) void approveAndSchedule(card);
             }}
@@ -972,16 +984,16 @@ export function CalendarDraftCard({
               void unschedule(card);
             }}
           >
-            {uiText('move_back_to_draft_00ade9c')}
+            {uiText(card.platforms.length > 1 ? 'cancelGroupAction' : 'move_back_to_draft_00ade9c')}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          {onRegenerate ? (
+          {onRegenerate && !draft.publishError ? (
             <ContextMenuItem onSelect={() => onRegenerate(draft.id)}>
               <Zap className="mr-2 h-3.5 w-3.5" />
               {isFailed ? uiText('retry_generation_9331330') : uiText('regenerate_1651031')}
             </ContextMenuItem>
           ) : null}
-          {isFailed ? (
+          {isFailed && !draft.publishError ? (
             <ContextMenuItem onSelect={clearFailure}>
               <X className="mr-2 h-3.5 w-3.5" />
               {uiText('clear_failure_291d2a6')}

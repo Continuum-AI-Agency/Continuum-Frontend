@@ -1452,6 +1452,7 @@
   "linkedin_personal_profile": "{name} — personal profile",
   "personal_profile": "Personal profile",
   "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it.",
+  "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again.",
   "disconnectDraftsHeading": "{count, plural, one {# unpublished draft uses this login:} other {# unpublished drafts use this login:}}",
   "disconnectDraftRelinks": "Re-links",
   "disconnectDraftStaysUnlinked": "Stays unlinked",

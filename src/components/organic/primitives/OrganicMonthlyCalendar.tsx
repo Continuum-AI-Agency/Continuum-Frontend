@@ -26,7 +26,11 @@ import {
 } from '@/components/ui/context-menu';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Popover, PopoverContent } from '@/components/ui/popover';
-import { destinationKey, selectDestination } from '@/lib/organic/calendarDestinations';
+import {
+  type CalendarDestination,
+  destinationKey,
+  selectDestination,
+} from '@/lib/organic/calendarDestinations';
 import { formatCalendarDate, weekdayLabels } from '@/lib/organic/calendarLabels';
 import { isCarouselMediaType } from '@/lib/organic/carousel';
 import { useCalendarStore } from '@/lib/organic/store';
@@ -82,6 +86,7 @@ type OrganicMonthlyCalendarProps = {
   onPreviousMonth: () => void;
   onNextMonth: () => void;
   onToday: () => void;
+  onCancelSchedule?: (card: OrganicCalendarDraft) => void;
   onRegenerate?: (draftId: string) => void;
   onDeleteDraft?: (draftId: string) => void;
 };
@@ -114,19 +119,22 @@ const DraftChip = React.memo(function DraftChip({
   isMultiSelected,
   onSelect,
   onToggleSelection,
+  onCancelSchedule,
   onRegenerate,
   onDelete,
 }: {
-  draft: OrganicCalendarDraft;
+  draft: CalendarDestination;
   isSelected: boolean;
   isMultiSelected: boolean;
   onSelect: (id: string) => void;
   onToggleSelection?: (id: string) => void;
+  onCancelSchedule?: (card: OrganicCalendarDraft) => void;
   onRegenerate?: (id: string) => void;
   onDelete?: (id: string) => void;
 }) {
   const uiText = useTranslations('organic');
   const platform = draft.platforms[0] ?? 'instagram';
+  const card = draft.sourceCard ?? draft;
   const beginEditingDraft = useCalendarStore((state) => state.beginEditingDraft);
   const duplicateDraft = useCalendarStore((state) => state.duplicateDraft);
   const [duplicatePickerOpen, setDuplicatePickerOpen] = React.useState(false);
@@ -235,7 +243,13 @@ const DraftChip = React.memo(function DraftChip({
               {uiText('duplicate_7abb570')}
             </ContextMenuItem>
           ) : null}
-          {onRegenerate && draft.status !== 'streaming' && (
+          {onCancelSchedule &&
+            (draft.status === 'scheduled' || draft.status === 'failed' || draft.publishError) && (
+              <ContextMenuItem onSelect={() => onCancelSchedule(card)}>
+                {uiText(card.platforms.length > 1 ? 'cancelGroupAction' : 'cancelScheduleAction')}
+              </ContextMenuItem>
+            )}
+          {onRegenerate && !draft.publishError && draft.status !== 'streaming' && (
             <>
               <ContextMenuSeparator />
               <ContextMenuItem onSelect={() => onRegenerate(draft.id)}>
@@ -383,6 +397,7 @@ type MonthDayCellProps = {
   onSelectDraft: (id: string) => void;
   onSelectPost: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
   onToggleSelection?: (id: string) => void;
+  onCancelSchedule?: (card: OrganicCalendarDraft) => void;
   onRegenerate?: (draftId: string) => void;
   onDeleteDraft?: (draftId: string) => void;
 };
@@ -414,6 +429,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
   onSelectDraft,
   onSelectPost,
   onToggleSelection,
+  onCancelSchedule,
   onRegenerate,
   onDeleteDraft,
 }: MonthDayCellProps) {
@@ -476,6 +492,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
             isMultiSelected={selectedDraftIdSet.has(draft.id)}
             onSelect={onSelectDraft}
             onToggleSelection={onToggleSelection}
+            onCancelSchedule={onCancelSchedule}
             onRegenerate={onRegenerate}
             onDelete={onDeleteDraft}
           />
@@ -527,6 +544,7 @@ export function OrganicMonthlyCalendar({
   onPreviousMonth,
   onNextMonth,
   onToday,
+  onCancelSchedule,
   onRegenerate,
   onDeleteDraft,
   postedContent,
@@ -650,6 +668,7 @@ export function OrganicMonthlyCalendar({
                 onSelectDraft={onSelectDraft}
                 onSelectPost={onSelectPost}
                 onToggleSelection={onToggleSelection}
+                onCancelSchedule={onCancelSchedule}
                 onRegenerate={onRegenerate}
                 onDeleteDraft={onDeleteDraft}
               />

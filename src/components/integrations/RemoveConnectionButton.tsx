@@ -92,6 +92,7 @@ function AffectedDrafts({ preview }: { preview: DisconnectPreview }) {
       {summary.hiddenCount > 0 ? (
         <p className="text-xs">{uiText('disconnectDraftsMore', { count: summary.hiddenCount })}</p>
       ) : null}
+      <p>{uiText('relinkDraftsNotice')}</p>
       {summary.relinkCount > 0 ? (
         <p>{uiText('disconnectDraftsRelinkCount', { count: summary.relinkCount })}</p>
       ) : null}

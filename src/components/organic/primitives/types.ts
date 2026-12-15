@@ -49,6 +49,8 @@ export type OrganicCalendarDraft = {
   timeLabel: string;
   dateLabel: string;
   status: OrganicDraftStatus;
+  /** A displayed time is only a planning hint until a new timestamp is saved. */
+  needsScheduleTime?: boolean;
   // Enrichment ladder (orthogonal to publish status): text_only -> storyboard_ready
   // -> realizing -> realized | failed. Authoritative value comes from the backend
   // media_stage column; the card lifecycle pill reads this, not ad-hoc media flags.

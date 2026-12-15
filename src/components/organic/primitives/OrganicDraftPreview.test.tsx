@@ -911,6 +911,28 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
     expect(menuProps.onMoveBackToDraft).toBeDefined();
   });
 
+  it('shows the previous time as informational and requires a new one after cancellation', () => {
+    const onApprove = mock();
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ needsScheduleTime: true, publishingAssets: [image()] })}
+        brandProfileId="brand-1"
+        onApprove={onApprove}
+      />,
+    );
+    expect(screen.getByText(/Choose a new time and approve the post again/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Approve & schedule/ }));
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+  it('offers cancellation for a failed publish so it cannot resume on reconnect', () => {
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ status: 'failed', publishError: 'expired' })}
+        brandProfileId="brand-1"
+      />,
+    );
+    expect(menuProps.onMoveBackToDraft).toBeDefined();
+  });
   // Gating #12: a published post offers neither approve nor publish.
   it('shows a published post as published, with nothing to approve or publish', () => {
     const { container } = render(

@@ -15,7 +15,12 @@ import type { OrganicCalendarDraft } from '@/components/organic/primitives/types
 import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
-import { groupMemberDrafts, groupRowsToFill, isGroup } from '@/lib/organic/groupDraft';
+import {
+  findDraftInDays,
+  groupMemberDrafts,
+  groupRowsToFill,
+  isGroup,
+} from '@/lib/organic/groupDraft';
 import { type DraftEditField, useCalendarStore } from '@/lib/organic/store';
 
 /**
@@ -378,18 +383,33 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
     ): Promise<boolean> => {
       const card = draftRef.current;
       const snapshot = snapshotFor(localPatch);
-      if (localPatch) {
+      const schedule = fields.includes('schedule');
+      const skipCard = schedule && card.status === 'published';
+      if (localPatch && !skipCard) {
         updateDraft(card.id, (current) => ({ ...current, ...localPatch }));
       }
-      // A group is one post: its time moves every member row, each against its own token.
       const others =
-        fields.includes('schedule') && isGroup(card)
-          ? groupMemberDrafts(card).filter((member) => member.id !== card.id)
+        schedule && isGroup(card)
+          ? groupMemberDrafts(card).filter(
+              (member) => member.id !== card.id && member.status !== 'published',
+            )
           : [];
-      if (others.length === 0) return send(card, patch, fields, snapshot);
+      // Clear a cancellation's time guard only once every remaining row has a saved time.
+      const timeSaved = () => {
+        for (const member of [card, ...others]) {
+          if (!member.needsScheduleTime || member.status === 'published') continue;
+          updateDraft(member.id, (current) => ({ ...current, needsScheduleTime: false }));
+        }
+      };
+      if (others.length === 0) {
+        if (skipCard) return false;
+        const saved = await send(card, patch, fields, snapshot);
+        if (schedule && saved) timeSaved();
+        return saved;
+      }
 
       const [cardSaved, ...results] = await Promise.all([
-        send(card, patch, fields, snapshot),
+        skipCard ? true : send(card, patch, fields, snapshot),
         ...others.map((member) => persistDraftFields(member, patch)),
       ]);
       results.forEach((result, index) => {
@@ -402,23 +422,31 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
         }));
       });
       const movedMembers = others.filter((_, index) => results[index]?.ok);
-      if (cardSaved && movedMembers.length === others.length) return true;
-      // Some rows moved and some did not. Put the moved ones back, or the post's platforms go
-      // out at different times; our own write is the only one on them, so no token is needed.
+      if (cardSaved && movedMembers.length === others.length) {
+        timeSaved();
+        return true;
+      }
+      // A previous clock label from a cancelled post is not an active timestamp to restore.
+      // For an actual move, a concurrent cancellation must win over a late rollback.
       const previous =
-        patch.dayId && snapshot?.timeLabel
+        !skipCard &&
+        ![card, ...others].some((member) => member.needsScheduleTime) &&
+        patch.dayId &&
+        snapshot?.timeLabel
           ? scheduleFieldPatch(patch.dayId, snapshot.timeLabel)
           : null;
-      const moved = [...(cardSaved ? [card] : []), ...movedMembers];
+      const moved = [...(cardSaved && !skipCard ? [card] : []), ...movedMembers];
       if (previous) {
         await Promise.all(
           moved.map(async (row) => {
-            await persistDraftFields({ ...row, updatedAt: null }, previous);
-            updateDraft(row.id, (current) => ({ ...current, ...snapshot }));
+            const current = findDraftInDays(useCalendarStore.getState().days, row.id);
+            if (!current?.updatedAt || current.needsScheduleTime) return;
+            const restored = await persistDraftFields(current, previous);
+            if (restored.ok) updateDraft(row.id, (draft) => ({ ...draft, ...snapshot }));
           }),
         );
       }
-      const total = others.length + 1;
+      const total = others.length + (skipCard ? 0 : 1);
       show({
         title: uiText('time_not_changed_6290b16'),
         description: previous

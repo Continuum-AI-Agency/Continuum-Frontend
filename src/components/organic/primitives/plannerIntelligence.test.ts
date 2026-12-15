@@ -58,6 +58,11 @@ const groupIds = (days: OrganicCalendarDay[], todayId = TODAY) =>
   }));
 
 describe('derivePlannerAttention', () => {
+  it('treats a cancelled timestamp as unscheduled even if the previous day has passed', () => {
+    expect(
+      groupIds([day('2026-10-16', [draft('cancelled', 'draft', { needsScheduleTime: true })])]),
+    ).toEqual([{ key: 'unscheduled', ids: ['cancelled'] }]);
+  });
   it('orders the groups Overdue, Failed, Needs media, Needs approval, Unscheduled', () => {
     const days = [
       day(UNSCHEDULED_DAY_ID, [draft('loose', 'draft')]),

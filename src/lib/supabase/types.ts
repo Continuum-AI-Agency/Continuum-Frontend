@@ -28698,6 +28698,9 @@ export type Database = {
           draft_id: string
           id: number
           occurred_at: string
+          platform: string | null
+          platform_account_id: string | null
+          previous_scheduled_date: string | null
           source: string
         }
         Insert: {
@@ -28707,6 +28710,9 @@ export type Database = {
           draft_id: string
           id?: never
           occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
           source: string
         }
         Update: {
@@ -28716,6 +28722,9 @@ export type Database = {
           draft_id?: string
           id?: never
           occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
           source?: string
         }
         Relationships: []
@@ -30225,6 +30234,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_draft_schedule: {
+        Args: {
+          p_brand_id: string
+          p_draft_id: string
+          p_group: boolean
+          p_source: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       cancel_post_generation_job: {
         Args: { p_job_id: string }
         Returns: {

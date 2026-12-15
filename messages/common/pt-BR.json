@@ -1452,6 +1452,7 @@
   "linkedin_personal_profile": "{name} — perfil pessoal",
   "personal_profile": "Perfil pessoal",
   "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la.",
+  "relinkDraftsNotice": "Vincular a conta novamente não reativa as publicações canceladas. Escolha um novo horário e aprove cada rascunho de novo.",
   "disconnectDraftsHeading": "{count, plural, one {# rascunho não publicado usa este login:} other {# rascunhos não publicados usam este login:}}",
   "disconnectDraftRelinks": "É revinculado",
   "disconnectDraftStaysUnlinked": "Fica sem vínculo",

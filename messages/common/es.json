@@ -1452,6 +1452,7 @@
   "linkedin_personal_profile": "{name} — perfil personal",
   "personal_profile": "Perfil personal",
   "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.",
+  "relinkDraftsNotice": "Volver a vincular una cuenta no reactiva las publicaciones canceladas. Elige una nueva hora y vuelve a aprobar cada borrador.",
   "disconnectDraftsHeading": "{count, plural, one {# borrador sin publicar usa este inicio de sesión:} other {# borradores sin publicar usan este inicio de sesión:}}",
   "disconnectDraftRelinks": "Se vuelve a vincular",
   "disconnectDraftStaysUnlinked": "Queda sin vincular",

@@ -65,6 +65,7 @@ export function PostCommandMenu({
   onEditCreativeDirection,
   onEditHashtags,
   onDuplicate,
+  moveBackLabel,
   onMoveBackToDraft,
   onDelete,
 }: {
@@ -79,7 +80,8 @@ export function PostCommandMenu({
   onEditHashtags: () => void;
   /** Clone this post onto another day. Same picker the calendar card uses. */
   onDuplicate?: (dayId: string) => void;
-  /** Only offered while the post is scheduled. */
+  moveBackLabel?: string;
+  /** Cancels outstanding schedules and failed retries across the group. */
   onMoveBackToDraft?: () => void;
   onDelete: () => void;
 }) {
@@ -162,7 +164,7 @@ export function PostCommandMenu({
         {onMoveBackToDraft && (
           <DropdownMenuItem onSelect={onMoveBackToDraft}>
             <Undo2 className={iconClass} />
-            {uiText('move_back_to_draft_00ade9c')}
+            {moveBackLabel ?? uiText('move_back_to_draft_00ade9c')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">

@@ -19,15 +19,20 @@ const request = mock(async (opts: RequestOptions) => {
 // Every browser write of a draft row lands in one of these.
 const upserts: Record<string, unknown>[] = [];
 const updates: Record<string, unknown>[] = [];
+let duplicate = false;
 const supabase = {
   auth: { getSession: async () => ({ data: { session: { user: { id: 'user-1' } } } }) },
   schema: () => ({
     from: () => ({
-      upsert: (row: Record<string, unknown>) => {
+      upsert: (row: Record<string, unknown>, options: { ignoreDuplicates?: boolean }) => {
         upserts.push(row);
         return {
           select: () => ({
-            single: async () => ({ data: { id: 'srv-new', updated_at: 'T0' }, error: null }),
+            maybeSingle: async () => ({
+              data:
+                duplicate && options.ignoreDuplicates ? null : { id: 'srv-new', updated_at: 'T0' },
+              error: null,
+            }),
           }),
         };
       },
@@ -92,6 +97,7 @@ function renderAutosave(initial: OrganicCalendarDay[]) {
 }
 
 beforeEach(() => {
+  duplicate = false;
   requestCalls.length = 0;
   upserts.length = 0;
   updates.length = 0;
@@ -111,6 +117,19 @@ describe('useCalendarDraftPersistence', () => {
     expect(updates).toEqual([]);
     expect(upserts).toEqual([]);
     expect(requestCalls.filter((call) => call.method === 'PATCH')).toEqual([]);
+  });
+
+  it('refetches a duplicate client key without replaying a stale schedule or overwriting fields', async () => {
+    duplicate = true;
+    const { result, rerender, updateDraftById } = renderAutosave([]);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const reads = requestCalls.length;
+    rerender({ days: onDay(manualDraft({ status: 'scheduled' })) });
+    await waitFor(() => expect(requestCalls.length).toBeGreaterThan(reads), { timeout: 2000 });
+    expect(upserts).toHaveLength(1);
+    expect(upserts[0].status).toBe('draft');
+    expect(requestCalls.filter((call) => call.method === 'PATCH')).toEqual([]);
+    expect(updateDraftById).not.toHaveBeenCalled();
   });
 
   it("inserts a new manual draft at its time in the brand's zone, then sends its content where publish reads it", async () => {

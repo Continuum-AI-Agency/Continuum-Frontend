@@ -9,6 +9,7 @@ export * from './chat-media';
 export * from './competitorSeed';
 export * from './conversations';
 export * from './creativeLeaderboard';
+export * from './draft-cancellation';
 export * from './draft-enrichment';
 export * from './draft-fanout';
 export * from './draft-media';

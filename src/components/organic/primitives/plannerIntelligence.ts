@@ -77,6 +77,7 @@ function classifyDraft(
 ): PlannerAttentionGroupKey | null {
   const dated = dayId !== UNSCHEDULED_DAY_ID;
   const waiting = draft.status === 'draft' || draft.status === 'placeholder';
+  if (waiting && draft.needsScheduleTime) return 'unscheduled';
   // Its day has gone and it never went out: the fix is a new date, whatever else is wrong.
   if (dated && dayId < todayId && (waiting || draft.status === 'failed')) return 'overdue';
   if (draft.status === 'failed') return 'failed';

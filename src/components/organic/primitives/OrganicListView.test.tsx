@@ -385,7 +385,7 @@ describe('OrganicListView', () => {
     const scheduled = makeDraft({ status: 'scheduled', backendDraftId: 'srv-1' });
     renderList({ days: [makeDay([scheduled])] });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel schedule' })[0]);
 
     expect(unschedule).toHaveBeenCalledTimes(1);
     expect(unschedule.mock.calls[0]?.[0]).toMatchObject({ id: 'draft-1', backendDraftId: 'srv-1' });
