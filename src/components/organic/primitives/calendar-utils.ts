@@ -1,6 +1,12 @@
+import { PUBLISH_PLATFORM_LABELS } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
+import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { parseTimeLabel } from '@/lib/organic/scheduling';
-import type { OrganicCalendarDay, OrganicCalendarDraft } from './types';
+import type {
+  OrganicCalendarDay,
+  OrganicCalendarDraft,
+  OrganicCalendarPostedContent,
+} from './types';
 
 const DEFAULT_SUGGESTED_TIMES = ['9:00 AM', '1:00 PM', '5:00 PM'] as const;
 const DAY_ID_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -282,18 +288,94 @@ export function localizeCalendarDay(
   day: OrganicCalendarDay,
   locale: UiLocale,
   unscheduled: string,
+  titleOf: (draft: OrganicCalendarDraft) => string = (draft) => draft.title,
 ): OrganicCalendarDay {
-  if (day.id === UNSCHEDULED_DAY_ID) return { ...day, label: unscheduled };
-  const date = parseDayId(day.id);
-  if (!date) return day;
-  const localized = dayFromDate(date, locale);
-  const draftDateLabel = `${localized.label}, ${localized.dateLabel}`;
-  const slots = day.slots.some((draft) => draft.dateLabel !== draftDateLabel)
-    ? day.slots.map((draft) =>
-        draft.dateLabel === draftDateLabel ? draft : { ...draft, dateLabel: draftDateLabel },
-      )
+  const date = day.id === UNSCHEDULED_DAY_ID ? null : parseDayId(day.id);
+  const localized = date ? dayFromDate(date, locale) : null;
+  const draftDateLabel = localized ? `${localized.label}, ${localized.dateLabel}` : null;
+  const shown = (draft: OrganicCalendarDraft): OrganicCalendarDraft => {
+    const title = titleOf(draft);
+    const dateLabel = draftDateLabel ?? draft.dateLabel;
+    return title === draft.title && dateLabel === draft.dateLabel
+      ? draft
+      : { ...draft, title, dateLabel };
+  };
+  const slots = day.slots.some((draft) => shown(draft) !== draft)
+    ? day.slots.map(shown)
     : day.slots;
+  if (day.id === UNSCHEDULED_DAY_ID) return { ...day, label: unscheduled, slots };
+  if (!localized) return slots === day.slots ? day : { ...day, slots };
   return { ...day, label: localized.label, dateLabel: localized.dateLabel, slots };
+}
+
+/**
+ * Quick-create names a post after its platform ("New Instagram post"), and the row keeps that
+ * title when the post's platforms change. A title that is still such a placeholder, in the UI
+ * language or in the English the planner used to store, is shown for the post's platforms now.
+ */
+export function placeholderTitler(words: {
+  newPost: string;
+  newPlatformPost: (platform: string) => string;
+}): (draft: Pick<OrganicCalendarDraft, 'title' | 'platforms'>) => string {
+  const labels = Object.values(PUBLISH_PLATFORM_LABELS);
+  const placeholders = new Set([
+    words.newPost,
+    'New post',
+    // calendar-draft-persistence's fallback for a row with no title anywhere.
+    'Saved draft',
+    ...labels.flatMap((label) => [words.newPlatformPost(label), `New ${label} post`]),
+  ]);
+  return (draft) => {
+    if (!placeholders.has(draft.title)) return draft.title;
+    const platforms = draft.platforms.filter(isPostPlatform);
+    return platforms.length === 1
+      ? words.newPlatformPost(PUBLISH_PLATFORM_LABELS[platforms[0]])
+      : words.newPost;
+  };
+}
+
+/**
+ * The platform posts the calendar does not already show as a published draft. A post published
+ * from a planner draft comes back twice, as the draft and as the platform's post; counting both
+ * doubled the month's totals. A published row claims its post by id when it knows it, otherwise
+ * one post Continuum published on the same day and platform.
+ */
+export function postsNotOnCalendar(
+  posts: readonly OrganicCalendarPostedContent[],
+  days: readonly OrganicCalendarDay[],
+): OrganicCalendarPostedContent[] {
+  const claimedIds = new Set<string>();
+  const unmatched = new Map<string, number>();
+  for (const day of days) {
+    for (const draft of day.slots) {
+      const rows = draft.groupMembers?.length
+        ? draft.groupMembers.map((member) => ({
+            platform: member.platform,
+            status: member.draft?.status ?? member.status,
+            row: member.draft ?? draft,
+          }))
+        : draft.platforms.map((platform) => ({ platform, status: draft.status, row: draft }));
+      for (const { platform, status, row } of rows) {
+        if (status !== 'published') continue;
+        const postId = row.platform_post_id ?? row.instagram_post_id;
+        if (postId) {
+          claimedIds.add(postId);
+          continue;
+        }
+        const key = `${day.id}::${platform}`;
+        unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  return posts.filter((post) => {
+    if (post.externalPostId && claimedIds.has(post.externalPostId)) return false;
+    if (post.source !== 'published_posts') return true;
+    const key = `${post.dayId}::${post.platform}`;
+    const open = unmatched.get(key) ?? 0;
+    if (open === 0) return true;
+    unmatched.set(key, open - 1);
+    return false;
+  });
 }
 
 /** A wall-clock display only: anchoring in UTC preserves the brand's original hour in any browser zone. */

@@ -237,7 +237,12 @@ mock.module('./PostMetaChips', () => ({
         {platforms.map((platform) => (
           <span key={platform}>{platform}</span>
         ))}
-        <button type="button" aria-label="Change format" onClick={formatChipClick}>
+        <button
+          type="button"
+          data-format-picker
+          aria-label="Change format"
+          onClick={formatChipClick}
+        >
           {formatLabel ?? format}
         </button>
         <span data-testid="meta-format">{formatLabel ?? format}</span>

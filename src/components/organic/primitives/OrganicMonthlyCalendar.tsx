@@ -490,7 +490,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
           <button
             type="button"
             data-day-overflow={dayId}
-            className="pl-1 text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+            className="rounded py-0.5 pl-1 text-left text-xs text-muted-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={uiText('showAllDayPosts', {
               count: drafts.length + posts.length,
               date: dayId,
