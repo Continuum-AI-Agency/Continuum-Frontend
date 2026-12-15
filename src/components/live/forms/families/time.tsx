@@ -436,10 +436,16 @@ function AreaPeakChart({ shape, locale, size }: FormChartProps<'series'>) {
         y={y}
       />
       <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
-      <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
-      <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
-        {`${fmt(shape.metric, peak.value, locale)} · ${pointLabel(peak.t, shape.granularity, locale)}`}
-      </Label>
+      {/* The peak's label steps aside while a day is read, so the two never overprint. */}
+      <g
+        className="transition-opacity [svg:has([data-testid=live-form-day])_&]:opacity-0"
+        data-form-peak=""
+      >
+        <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
+        <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
+          {`${fmt(shape.metric, peak.value, locale)} · ${pointLabel(peak.t, shape.granularity, locale)}`}
+        </Label>
+      </g>
       {series?.points[0] ? (
         <Label x={0} y={height - 4}>
           {pointLabel(series.points[0].t, shape.granularity, locale)}
