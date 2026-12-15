@@ -14,6 +14,8 @@ import { useFormFor } from '../forms/FormsProvider';
 import { shapeOf } from '../forms/shape';
 import { VisualCard } from '../forms/VisualCard';
 import { BodyBoundary } from './BodyBoundary';
+import { useArchetypeLocale } from './copy';
+import { heldLabel, heldReadFor, notUpdated, notUpdatedLabel } from './heldRead';
 import { preloadArchetype, rendererForModule } from './registry';
 import { InvalidState, MissingState, PendingState, UnavailableState } from './states';
 import type { ArchetypeSize } from './types';
@@ -26,6 +28,9 @@ export type ArchetypeBodyProps = {
    *  (a data-first surface, or a test of the renderer itself). */
   view?: 'auto' | 'data';
   className?: string;
+  /** False where a card's state is flipped on purpose (the gallery): a pending card then draws
+   *  its reading state instead of the last read it drew. */
+  holdLastRead?: boolean;
 };
 
 function Body({
@@ -79,7 +84,13 @@ function ReadyBody({
   return <VisualCard dataView={dataView} form={form} module={module} shape={shape} size={size} />;
 }
 
-export function ArchetypeBody({ module, size, view = 'auto', className }: ArchetypeBodyProps) {
+export function ArchetypeBody({
+  module,
+  size,
+  view = 'auto',
+  className,
+  holdLastRead = true,
+}: ArchetypeBodyProps) {
   const drawn = size ?? module.size;
   const reduce = useReducedMotion();
   // The first draw is never faded (server markup and the first paint show the body at once);
@@ -88,6 +99,15 @@ export function ArchetypeBody({ module, size, view = 'auto', className }: Archet
   useEffect(() => {
     mounted.current = true;
   }, []);
+  const locale = useArchetypeLocale();
+  // A window switch or re-ask still reading keeps the last read that drew, dimmed and named by its
+  // own window, until the new one lands (heldRead.ts).
+  const lastReady = useRef<LiveModule | null>(null);
+  useEffect(() => {
+    if (module.envelope.status === 'ready') lastReady.current = module;
+  }, [module]);
+  const held = holdLastRead ? heldReadFor(module, lastReady.current) : null;
+  const stale = notUpdated(module.envelope);
   return (
     <div
       className={cn('@container/body min-w-0', className)}
@@ -105,13 +125,50 @@ export function ArchetypeBody({ module, size, view = 'auto', className }: Archet
         key={`${module.envelope.status}:${module.archetype}`}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       >
-        <BodyBoundary
-          fallback={<InvalidState />}
-          moduleType={module.type}
-          resetKey={module.envelope}
-        >
-          <Body module={module} size={drawn} view={view} />
-        </BodyBoundary>
+        {held ? (
+          <div className="flex min-w-0 flex-col gap-1" data-testid="live-held-read">
+            <p
+              aria-live="polite"
+              className="truncate text-[11px] text-[var(--live-ink-muted)]"
+              data-testid="live-held-read-label"
+            >
+              {heldLabel(held, locale)}
+            </p>
+            {/* The old window's figures, never pointed at or asked about: they are not the
+                module's any more. */}
+            <div
+              className="pointer-events-none opacity-45 saturate-50 transition-opacity motion-reduce:transition-none"
+              inert
+            >
+              <BodyBoundary
+                fallback={<InvalidState />}
+                moduleType={held.type}
+                resetKey={held.envelope}
+              >
+                <Body module={held} size={drawn} view={view} />
+              </BodyBoundary>
+            </div>
+          </div>
+        ) : (
+          <>
+            {stale ? (
+              <p
+                className="mb-1 truncate text-[11px] text-[var(--live-warn-ink)]"
+                data-testid="live-not-updated"
+                title={module.envelope.reason}
+              >
+                {notUpdatedLabel(module.envelope, locale)}
+              </p>
+            ) : null}
+            <BodyBoundary
+              fallback={<InvalidState />}
+              moduleType={module.type}
+              resetKey={module.envelope}
+            >
+              <Body module={module} size={drawn} view={view} />
+            </BodyBoundary>
+          </>
+        )}
       </motion.div>
     </div>
   );

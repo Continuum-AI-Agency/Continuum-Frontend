@@ -96,6 +96,15 @@ type Copy = {
   notPlaced: string;
   emptyColumn: string;
   due: string;
+  /** A refresh that failed: the figures shown are the last good read's, from `when`. */
+  notUpdated: (when: string) => string;
+  notUpdatedShort: string;
+  /** A window switch or re-ask still reading: the chart shown is the old window's. */
+  heldWindow: (window: string) => string;
+  heldPrevious: string;
+  lastDays: (days: number) => string;
+  thisMonth: string;
+  lastMonth: string;
 };
 
 const EN: Copy = {
@@ -198,6 +207,13 @@ const EN: Copy = {
   bubbleSize: (label) => `Size: ${label}`,
   notPlaced: 'Not placed: a figure was not measured',
   emptyColumn: 'Nothing here',
+  notUpdated: (when) => `Couldn't update · figures from ${when}`,
+  notUpdatedShort: "Couldn't update",
+  heldWindow: (window) => `Showing ${window} · updating…`,
+  heldPrevious: 'Showing the previous read · updating…',
+  lastDays: (days) => `last ${days} days`,
+  thisMonth: 'this month',
+  lastMonth: 'last month',
   due: 'Due',
 };
 
@@ -301,6 +317,13 @@ const ES: Copy = {
   bubbleSize: (label) => `Tamaño: ${label}`,
   notPlaced: 'Sin ubicar: una cifra no fue medida',
   emptyColumn: 'Nada aquí',
+  notUpdated: (when) => `No se pudo actualizar · datos del ${when}`,
+  notUpdatedShort: 'No se pudo actualizar',
+  heldWindow: (window) => `Mostrando ${window} · actualizando…`,
+  heldPrevious: 'Mostrando la lectura anterior · actualizando…',
+  lastDays: (days) => `últimos ${days} días`,
+  thisMonth: 'este mes',
+  lastMonth: 'el mes pasado',
   due: 'Fecha',
 };
 

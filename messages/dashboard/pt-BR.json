@@ -1496,5 +1496,8 @@
   "live_topbar_connections_count": "{connected} de {total}",
   "live_topbar_credits": "Créditos",
   "live_topbar_top_up": "Recarregar",
-  "live_topbar_panel_more": "Mais deste painel"
+  "live_topbar_panel_more": "Mais deste painel",
+  "live_module_removed": "Você removeu “{title}”",
+  "live_module_remove_undo": "Desfazer",
+  "live_module_remove_undo_failed": "Não foi possível devolver o módulo."
 }

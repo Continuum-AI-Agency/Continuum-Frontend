@@ -104,3 +104,14 @@ export function restoreOps(
       : [ordered[0] as LiveModule, ...ordered.slice(1).reverse()];
   return sequence.map((module) => ({ op: 'place', module: restoreDraft(module) }));
 }
+
+/**
+ * Undo for removing one module (Wave 1.6): the same revive-by-`place` as starting over (its own
+ * id, so the removed row comes back with its read), then a `move` to the place it held in the
+ * canvas order, since a place lands under the headline.
+ */
+export function undoRemoveOps(module: LiveModule, order: readonly string[]): LiveOp[] {
+  const place: LiveOp = { op: 'place', module: restoreDraft(module) };
+  const position = order.indexOf(module.id);
+  return position < 0 ? [place] : [place, { op: 'move', moduleId: module.id, position }];
+}
