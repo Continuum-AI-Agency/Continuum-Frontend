@@ -68910,6 +68910,7 @@
     },
     "app/[locale]/open/layout.tsx": {
       "common": [
+        "authPopupFailed",
         "m_da5793a532",
         "m_f955d78044",
         "refresh_0e91610",
@@ -68939,6 +68940,14 @@
         "resolve_comment_4ea5c8c9",
         "timeline_starts_at_3579fbaa",
         "value0_fps_starts_value1_value2_2c11bb3f"
+      ],
+      "public": [
+        "liveHandoffSignedInAs",
+        "liveHandoffSignedInUnknown",
+        "liveHandoffStay",
+        "liveHandoffSwitchAccount",
+        "liveHandoffSwitchHint",
+        "liveHandoffTitle"
       ]
     },
     "app/[locale]/privacy/layout.tsx": {
