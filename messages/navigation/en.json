@@ -96,5 +96,13 @@
   "settings_74a883a": "Settings",
   "actions_ff8059d": "Actions",
   "upgradeRequiredFallback": "an upgrade",
-  "lockedItemLabel": "{label} (needs {plan})"
+  "lockedItemLabel": "{label} (needs {plan})",
+  "profile_menu": "Your profile",
+  "profile_whats_new": "What's new",
+  "profile_whats_new_unread": "Something new",
+  "profile_language": "Language",
+  "profile_agency": "Agency",
+  "profile_billing": "Plan and credits",
+  "profile_sign_out": "Sign out",
+  "forge_renders_ready": "{label}: {count, plural, one {# render ready} other {# renders ready}}"
 }

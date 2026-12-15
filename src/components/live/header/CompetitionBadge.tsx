@@ -28,7 +28,7 @@ const POLL_MS = 60_000;
 export const competitionFreshCountKey = (brandId: string) =>
   ['live', brandId, 'competition', 'fresh-count'] as const;
 
-export function useCompetitionFreshCount(brandId: string) {
+export function useCompetitionFreshCount(brandId: string, enabled = true) {
   return useQuery({
     queryKey: competitionFreshCountKey(brandId),
     queryFn: () =>
@@ -36,7 +36,7 @@ export function useCompetitionFreshCount(brandId: string) {
         path: `${COMPETITION_FRESH_COUNT_PATH}?${new URLSearchParams({ brandId })}`,
         schema: competitionFreshCountSchema,
       }),
-    enabled: Boolean(brandId),
+    enabled: Boolean(brandId) && enabled,
     staleTime: POLL_MS,
     refetchInterval: POLL_MS,
     retry: 1,

@@ -152,7 +152,7 @@ describe('InboxCounter', () => {
     expect(screen.getByTestId('inbox-counter-badge').textContent).toBe(
       String(optimizerList.pending),
     );
-    expect(button.getAttribute('aria-label')).toContain('cambios pendientes');
+    expect(button.getAttribute('aria-label')).toContain('esperan tu aprobación');
   });
 });
 

@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from 'bun:test';
 import type { LiveCanvas, LiveSession } from '@continuum/contracts';
+import { tabCanvases as railCanvases } from '../header/LiveTabs';
 import { archivedSessionsOf } from './ArchiveDialog';
-import { railCanvases } from './CanvasRail';
 
 const canvas = (id: string, over: Partial<LiveCanvas> = {}): LiveCanvas => ({
   id,

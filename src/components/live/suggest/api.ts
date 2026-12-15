@@ -118,10 +118,11 @@ export function useModuleSuggestions(brandId: string) {
   });
 }
 
-export function useConnectionHealth(brandId: string) {
+export function useConnectionHealth(brandId: string, enabled = true) {
   return useQuery({
     queryKey: suggestQueryKeys.health(brandId),
     queryFn: () => suggestApi.health(brandId),
+    enabled,
     staleTime: READ_STALE_MS,
     retry: 1,
   });

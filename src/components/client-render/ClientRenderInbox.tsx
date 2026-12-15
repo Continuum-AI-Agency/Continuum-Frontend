@@ -26,7 +26,11 @@ const KIND_LABEL: Record<ClientRenderJob['kind'], string> = {
   creative_ops: 'Creative edit',
 };
 
-export function ClientRenderInbox() {
+/**
+ * The render inbox dialog. Its count lives on the Forge rail icon (AppSidebar), which opens it;
+ * `showTrigger` keeps the old header button for a host that still wants one.
+ */
+export function ClientRenderInbox({ showTrigger = true }: { showTrigger?: boolean } = {}) {
   const uiText = useTranslations('common');
   const queue = useClientRenderQueue();
   const [consentJob, setConsentJob] = useState<ClientRenderJob | null>(null);
@@ -51,26 +55,28 @@ export function ClientRenderInbox() {
         {/* The count badge is a SIBLING of the button, not a child. Buttons carry
             `overflow: hidden` (see `@utility btn-fill` in globals.css) so the hover fill stays
             inside their rounded box — which also clips any child hanging off a corner. */}
-        <span className="relative inline-flex">
-          <DialogTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={uiText('m_70ae795703', { v0: String(queue.readyCount) })}
-                title={uiText('ready_to_render_6f40bb0')}
-              >
-                <Cpu className="size-4" />
-              </Button>
-            }
-          />
-          {queue.readyCount > 0 ? (
-            <span className="pointer-events-none absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-2xs font-semibold leading-4 text-primary-foreground">
-              {queue.readyCount > 99 ? '99+' : queue.readyCount}
-            </span>
-          ) : null}
-        </span>
+        {showTrigger ? (
+          <span className="relative inline-flex">
+            <DialogTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={uiText('m_70ae795703', { v0: String(queue.readyCount) })}
+                  title={uiText('ready_to_render_6f40bb0')}
+                >
+                  <Cpu className="size-4" />
+                </Button>
+              }
+            />
+            {queue.readyCount > 0 ? (
+              <span className="pointer-events-none absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-2xs font-semibold leading-4 text-primary-foreground">
+                {queue.readyCount > 99 ? '99+' : queue.readyCount}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{uiText('ready_to_render_6f40bb0')}</DialogTitle>

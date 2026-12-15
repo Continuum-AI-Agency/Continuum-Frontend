@@ -1,0 +1,53 @@
+/* The Live top bars (bar 1: brand + panel tabs + bell; bar 2: the open panel's tools) and their
+ * menus, measured from the owner-approved mockup (2026-12-14). Each colour is the closest existing
+ * token unless that token is visibly off (CIEDE2000 > 3.5); those keep the mockup's value:
+ * line, ink, muted, faint, violet, violet-ink and amber. Dark mode is derived from the Live dark
+ * tokens (tokens.generated.css), since the mockup is light only. */
+:root {
+  --topbar-tabs: var(--live-surface, #f5f4ff);
+  --topbar-app: var(--live-raised, #ffffff);
+  --topbar-popover: var(--popover, #ffffff);
+  --topbar-line: #e9e7f0;
+  --topbar-ink: #18171f;
+  --topbar-muted: #6f6c7e;
+  --topbar-faint: #a3a0b3;
+  --topbar-violet: #6a4fe0;
+  --topbar-on-violet: #ffffff;
+  --topbar-violet-ink: #4f37c4;
+  --topbar-violet-soft: var(--live-sunken, #eeecfc);
+  --topbar-amber: #c27a1a;
+  --topbar-shadow: 0 22px 50px -18px rgba(20, 10, 60, 0.35);
+}
+.dark,
+[data-theme="dark"] {
+  --topbar-tabs: var(--live-surface, #0b1220);
+  --topbar-app: var(--live-canvas, #020617);
+  --topbar-popover: var(--popover, #0b1220);
+  --topbar-line: var(--live-line, rgba(255, 255, 255, 0.1));
+  --topbar-ink: var(--live-ink, #e5e7eb);
+  --topbar-muted: var(--live-ink-muted, #94a3b8);
+  --topbar-faint: var(--live-ink-faint, #7c879b);
+  --topbar-violet: var(--live-primary, #7c6fff);
+  --topbar-on-violet: var(--live-on-primary, #0b1020);
+  --topbar-violet-ink: color-mix(in srgb, var(--live-primary, #7c6fff) 65%, #ffffff);
+  --topbar-violet-soft: color-mix(in srgb, var(--live-primary, #7c6fff) 18%, transparent);
+  --topbar-amber: var(--live-warn, #fbbf24);
+  --topbar-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):not(.light) {
+    --topbar-tabs: var(--live-surface, #0b1220);
+    --topbar-app: var(--live-canvas, #020617);
+    --topbar-popover: var(--popover, #0b1220);
+    --topbar-line: var(--live-line, rgba(255, 255, 255, 0.1));
+    --topbar-ink: var(--live-ink, #e5e7eb);
+    --topbar-muted: var(--live-ink-muted, #94a3b8);
+    --topbar-faint: var(--live-ink-faint, #7c879b);
+    --topbar-violet: var(--live-primary, #7c6fff);
+    --topbar-on-violet: var(--live-on-primary, #0b1020);
+    --topbar-violet-ink: color-mix(in srgb, var(--live-primary, #7c6fff) 65%, #ffffff);
+    --topbar-violet-soft: color-mix(in srgb, var(--live-primary, #7c6fff) 18%, transparent);
+    --topbar-amber: var(--live-warn, #fbbf24);
+    --topbar-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.7);
+  }
+}

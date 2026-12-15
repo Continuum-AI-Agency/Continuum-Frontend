@@ -1,6 +1,7 @@
 // A frozen board ("Congelado": new context does not change it, Jaina does not touch it) wears a
-// snowflake in the rail, never the privacy lock, and its row menu offers "Unfreeze"; an unfrozen
-// one offers "Freeze". The save dialog's freeze switch carries the same snowflake. The HTTP client
+// lock after its name on its tab (the owner-approved mockup of 2026-12-14 marks it so), and its
+// tab menu offers "Unfreeze"; an unfrozen one offers "Freeze", with a snowflake. The save dialog's
+// freeze switch carries the snowflake. The HTTP client
 // and the brand-role read are the only stand-ins.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -74,11 +75,11 @@ mock.module('@/components/ui/ToastProvider', () => ({
   useToastContext: () => ({ show: (toast: { title: string }) => toasts.push(toast) }),
 }));
 
-let CanvasRail: typeof import('./CanvasRail').CanvasRail;
+let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
 let SaveCanvasDialog: typeof import('./CanvasNameDialog').SaveCanvasDialog;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
 beforeAll(async () => {
-  ({ CanvasRail } = await import('./CanvasRail'));
+  ({ LiveTabs } = await import('../header/LiveTabs'));
   ({ SaveCanvasDialog } = await import('./CanvasNameDialog'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 }, COLD_IMPORT_TIMEOUT_MS);
@@ -113,24 +114,25 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
 
+/** A saved panel's own menu: a right-click on its tab. */
 async function openRowMenu() {
-  const trigger = await screen.findByRole('button', { name: dashboard.live_canvases_actions });
+  const tab = await screen.findByTestId('live-tab');
   await act(async () => {
-    fireEvent.click(trigger);
+    fireEvent.contextMenu(tab);
   });
 }
 
 describe('a frozen board', () => {
-  it('wears a snowflake in the rail, not the privacy lock, and offers Unfreeze', async () => {
+  it('wears a lock on its tab and offers Unfreeze', async () => {
     render(
       <Providers>
-        <CanvasRail onOpenCanvas={() => {}} />
+        <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
-    const glyph = await screen.findByTestId('live-canvas-frozen');
+    const glyph = await screen.findByTestId('live-tab-frozen');
     expect(glyph.getAttribute('aria-label')).toBe(dashboard.live_canvases_locked);
     expect(dashboard.live_canvases_locked).toBe('Frozen');
-    expect(glyph.classList.contains('lucide-snowflake')).toBe(true);
+    expect(glyph.classList.contains('lucide-lock')).toBe(true);
     await openRowMenu();
     const unfreeze = await screen.findByRole('menuitem', { name: dashboard.live_canvases_unlock });
     expect(unfreeze.textContent).toBe('Unfreeze');
@@ -141,11 +143,11 @@ describe('a frozen board', () => {
     frozen = false;
     render(
       <Providers>
-        <CanvasRail onOpenCanvas={() => {}} />
+        <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
-    await screen.findByTestId('live-canvas-private');
-    expect(screen.queryByTestId('live-canvas-frozen')).toBeNull();
+    await screen.findByTestId('live-tab');
+    expect(screen.queryByTestId('live-tab-frozen')).toBeNull();
     await openRowMenu();
     const freeze = await screen.findByRole('menuitem', { name: dashboard.live_canvases_lock });
     expect(freeze.textContent).toBe('Freeze');

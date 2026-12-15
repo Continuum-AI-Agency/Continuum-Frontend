@@ -7,12 +7,13 @@
 // place.
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
-// scrolls: the header line (LiveHeader), then the left sidebar (Ahora + Lienzos, nothing else;
-// the header's first button hides it and the choice is remembered), the
-// chat drawer (440px, resizable 320–640, toggled by the header's "Chat") and the dotted canvas, whose modules are
-// fitted to its height. Below md everything stacks and the page scrolls. Sessions is not a tab: the
-// header's "…" menu opens it in place of the canvas (`?tab=sessions` still lands there), with a
-// way back to Ahora on top of it.
+// scrolls. The top bars (owner-approved mockup, 2026-12-14): bar 1 is the app header, whose slot
+// holds the panel tabs (LiveTabs: Ahora, the starter panels, the saved canvases — they replaced the
+// canvas column); bar 2 is LiveHeader, the open panel's tools. Under them the chat drawer (440px,
+// resizable 320–640, toggled by "Chat") and the dotted canvas, whose modules are fitted to its
+// height. Below md everything stacks and the page scrolls. Sessions is not a tab: the tabs' "+"
+// menu opens it in place of the canvas (`?tab=sessions` still lands there), with a way back to
+// Ahora on top of it.
 //
 // The chat drawer's "Empezar de cero" clears the conversation and the canvas being viewed
 // (useStartFresh: the unpinned, unlocked modules leave it, with Undo in the toast).
@@ -21,7 +22,7 @@
 // question, a Recipe rewrite the Backend could not match and "point and ask" (F05) all land in it,
 // and any of them opens the drawer. "Desde tu última visita" (F08) is the drawer's empty state. The
 // suggested questions (F09) live under Jaina's brief on the canvas (the `home-brief` module's three
-// buttons, ../brief); only a canvas without the brief keeps "Para preguntar ahora" in the chat. "Rehacer con un gesto" (F28) is a header-menu entry that opens a
+// buttons, ../brief); only a canvas without the brief keeps "Para preguntar ahora" in the chat. "Rehacer con un gesto" (F28) is an entry of the tabs' "+" menu that opens a
 // small dialog, and a link dropped anywhere on the canvas opens its cost dialog directly.
 //
 // Live 1.0 mobile — below md the page is one column: Jaina's brief on top, then the canvas (its
@@ -70,8 +71,8 @@ import { liveQueryKeys } from '@/lib/live/cache';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
-import { CanvasChips, CanvasRail } from '../canvases/CanvasRail';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
+import { LiveTabsInHeader } from '../header/LiveTabs';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { NowPanel } from '../now/NowPanel';
 import { LiveShimmer } from '../states/LiveStates';
@@ -112,25 +113,6 @@ export type LiveShellProps = {
 
 /** Per-viewer convenience: the chat drawer stays as the person left it. */
 const CHAT_OPEN_KEY = 'continuum.live.chatOpen';
-/** Per-viewer convenience: the left column (Ahora + Lienzos) stays as the person left it. */
-const SIDEBAR_OPEN_KEY = 'continuum.live.sidebarOpen';
-
-function readSidebarOpen(): boolean {
-  try {
-    return typeof window === 'undefined' || window.localStorage.getItem(SIDEBAR_OPEN_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-function writeSidebarOpen(open: boolean) {
-  try {
-    window.localStorage.setItem(SIDEBAR_OPEN_KEY, open ? '1' : '0');
-  } catch {
-    // Storage blocked (a private window): the column simply starts shown next time.
-  }
-}
-
 function readChatOpen(): boolean {
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(CHAT_OPEN_KEY) === '1';
@@ -296,15 +278,6 @@ export function LiveShell({
     setChatOpenState(open);
     writeChatOpen(open);
   }, []);
-  // Hidden, the page is only the conversation and the canvas.
-  const [sidebarOpen, setSidebarOpenState] = useState(true);
-  useEffect(() => {
-    if (!readSidebarOpen()) setSidebarOpenState(false);
-  }, []);
-  const setSidebarOpen = useCallback((open: boolean) => {
-    setSidebarOpenState(open);
-    writeSidebarOpen(open);
-  }, []);
   // The inbox opens from the header and from a "since your last visit" line that names an Action.
   const [inboxOpen, setInboxOpen] = useState(false);
   // F28: the header menu's entry, and a link dropped anywhere on the canvas.
@@ -438,7 +411,6 @@ export function LiveShell({
   const openCanvasRow = canvasId
     ? (canvases.data?.find((canvas) => canvas.id === canvasId) ?? null)
     : null;
-  const canvasName = openCanvasRow?.name ?? null;
 
   return (
     <LiveContextProvider
@@ -456,38 +428,25 @@ export function LiveShell({
             <LiveVitals brandId={brandId} />
             <section className={LIVE_STAGE_FRAME} data-testid="live-page">
               <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
+                {/* Bar 1's panel tabs live in the app header (LiveTabs portals them there). */}
+                <LiveTabsInHeader
+                  onOpenCanvas={openCanvas}
+                  onShowSessions={showSessions}
+                  onRemake={() => setRemakeEntryOpen(true)}
+                  inSessions={tab === 'sessions'}
+                />
                 <LiveHeader
                   brandId={brandId}
-                  brandName={brandName}
-                  canvasName={canvasName}
                   userId={userId}
                   initialNow={initialNow ?? null}
                   inboxOpen={inboxOpen}
                   onInboxOpenChange={setInboxOpen}
                   onOpenCanvas={openCanvas}
-                  sidebarOpen={sidebarOpen}
-                  onSidebarOpenChange={setSidebarOpen}
                   chatOpen={chatOpen}
                   onChatOpenChange={setChatOpen}
-                  onRemake={() => setRemakeEntryOpen(true)}
                   tab={tab}
-                  onShowSessions={showSessions}
                 />
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-                  <aside
-                    id="live-sidebar"
-                    className={cn(
-                      'hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none lg:flex',
-                      sidebarOpen ? 'w-[196px] border-r border-border/70' : 'w-0',
-                    )}
-                    data-open={sidebarOpen ? 'true' : 'false'}
-                    data-testid="live-sidebar"
-                    inert={!sidebarOpen}
-                  >
-                    <div className="flex w-[196px] shrink-0 flex-col overflow-y-auto px-2.5 py-3">
-                      <CanvasRail onOpenCanvas={openCanvas} className="flex-1" />
-                    </div>
-                  </aside>
                   <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
                     <ShellChat
                       initialNow={initialNow ?? null}
@@ -520,9 +479,6 @@ export function LiveShell({
                     onDrop={onCanvasDrop}
                   >
                     <LiveCanvasBackdrop />
-                    {sidebarOpen ? (
-                      <CanvasChips onOpenCanvas={openCanvas} className="px-4 pt-3 lg:hidden" />
-                    ) : null}
                     {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">

@@ -96,27 +96,53 @@ export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonPr
         <BriefcaseBusiness className="size-4" aria-hidden="true" />
         <span className="max-sm:sr-only">{words.button}</span>
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto data-[side=right]:sm:max-w-2xl"
-        >
-          <SheetHeader>
-            <SheetTitle>{words.title}</SheetTitle>
-            <SheetDescription>{words.description}</SheetDescription>
-          </SheetHeader>
-          {open ? (
-            <AgencyTools
-              brandId={brandId}
-              tab={tab}
-              onTab={setTab}
-              onClose={() => setOpen(false)}
-              onOpenCanvas={openCanvas}
-            />
-          ) : null}
-        </SheetContent>
-      </Sheet>
+      <AgencySheet
+        brandId={brandId}
+        open={open}
+        onOpenChange={setOpen}
+        tab={tab}
+        onTab={setTab}
+        onOpenCanvas={openCanvas}
+      />
     </>
+  );
+}
+
+/** The agency sheet itself: opened by the button above and by the profile menu's "Agencia". */
+export function AgencySheet({
+  brandId,
+  open,
+  onOpenChange,
+  tab,
+  onTab,
+  onOpenCanvas,
+}: {
+  brandId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tab: string;
+  onTab: (tab: string) => void;
+  onOpenCanvas: (canvasId: string) => void;
+}) {
+  const words = WORDS[useAgencyLocale()];
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto data-[side=right]:sm:max-w-2xl">
+        <SheetHeader>
+          <SheetTitle>{words.title}</SheetTitle>
+          <SheetDescription>{words.description}</SheetDescription>
+        </SheetHeader>
+        {open ? (
+          <AgencyTools
+            brandId={brandId}
+            tab={tab}
+            onTab={onTab}
+            onClose={() => onOpenChange(false)}
+            onOpenCanvas={onOpenCanvas}
+          />
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }
 

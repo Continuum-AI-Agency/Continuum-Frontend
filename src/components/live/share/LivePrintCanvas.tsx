@@ -16,10 +16,7 @@ export type LivePrintCanvasProps = {
 };
 
 /** Where "Descargar PDF" sends the person: this canvas's print view, printing on arrival. */
-export function livePrintHref(canvasId: string | null): string {
-  if (!canvasId) return '/dashboard/print';
-  return `/dashboard/print?${new URLSearchParams({ canvasId }).toString()}`;
-}
+export { livePrintHref } from './printHref';
 
 export function LivePrintCanvas({ brandId, brandName, canvasId, autoPrint }: LivePrintCanvasProps) {
   const t = useTranslations('dashboard');
