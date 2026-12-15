@@ -25,8 +25,9 @@ const valueOf = (figure: LiveFigure): number | null =>
 
 /** "subió 12% vs semana anterior" / "rose 12% vs last week". */
 function changeWords(delta: LiveDelta, figure: LiveFigure, locale: ArchetypeLocale): string {
+  // The verb carries the direction, so the magnitude drops any sign formatDelta adds (+, − or -).
   const magnitude = formatDelta({ ...delta, value: Math.abs(delta.value) }, figure, locale).replace(
-    /^\+/,
+    /^[+\u2212-]/,
     '',
   );
   const verb =
