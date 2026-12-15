@@ -29,11 +29,8 @@ import { organicPeriod, organicReachByPlatform } from './organicPaidRows';
 export type PaidAdAccountRef = { id: string; name: string };
 
 type Preset = 'last_7d' | 'last_14d' | 'last_30d';
-const PRESETS: Array<{ id: Preset; label: string }> = [
-  { id: 'last_7d', label: '7 days' },
-  { id: 'last_14d', label: '14 days' },
-  { id: 'last_30d', label: '30 days' },
-];
+// Each window is worded by `comparison_window_days` from its day count.
+const PRESETS: Array<{ id: Preset }> = [{ id: 'last_7d' }, { id: 'last_14d' }, { id: 'last_30d' }];
 
 type PaidResult =
   | { account: PaidAdAccountRef; status: 'ok'; overview: PaidAccountOverview }
