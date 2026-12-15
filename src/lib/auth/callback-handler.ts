@@ -21,6 +21,7 @@ function renderPopupAwareResult(
       | 'authenticationFailed'
       | 'authenticationComplete'
       | 'closeWindow'
+      | 'linkOtherBrowser'
       | 'redirecting',
   ) => string,
   locale: UiLocale,
@@ -85,6 +86,25 @@ function renderPopupAwareResult(
   });
 }
 
+/**
+ * The PKCE verifier lives in a cookie of the browser that ASKED for the link. A link opened in
+ * another browser or an in-app mail viewer has no verifier, and nothing on this side can fix
+ * that: the person has to ask for a new link from here.
+ */
+export function isCodeVerifierMissing(error: unknown): boolean {
+  const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
+  return code === 'pkce_code_verifier_not_found' || name === 'AuthPKCECodeVerifierMissingError';
+}
+
+/** Login in THIS browser, showing why, and returning where the link was going. */
+function signInAgainUrl(origin: string, next: string | null): string {
+  const redirectTo = resolveAuthRedirectPath({
+    requestedRedirect: next ?? undefined,
+    siteUrl: origin,
+  });
+  return `${origin}/login?error=link_other_browser&redirectTo=${encodeURIComponent(redirectTo)}`;
+}
+
 export async function handleAuthCallbackRequest(request: NextRequest): Promise<NextResponse> {
   let locale = await getCookieLocale();
   let t = await getTranslations({ locale, namespace: 'auth' });
@@ -126,16 +146,20 @@ export async function handleAuthCallbackRequest(request: NextRequest): Promise<N
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (error) {
+      const otherBrowser = isCodeVerifierMissing(error);
       console.error('[AUTH_CALLBACK] Failed to exchange code for session:', {
         error: error.message,
+        code: (error as { code?: unknown }).code,
         timestamp: new Date().toISOString(),
       });
       const response = renderPopupAwareResult(t, locale, {
         success: false,
         context: resolved.context,
         provider: resolved.provider,
-        message: t('authenticationFailed'),
-        fallbackRedirect: `${origin}/login?error=auth_callback_failed`,
+        message: otherBrowser ? t('linkOtherBrowser') : t('authenticationFailed'),
+        fallbackRedirect: otherBrowser
+          ? signInAgainUrl(origin, next)
+          : `${origin}/login?error=auth_callback_failed`,
         isPopup,
       });
       response.cookies.delete('continuum_oauth_context');

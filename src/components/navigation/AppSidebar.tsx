@@ -7,7 +7,7 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { type ElementType, Suspense, useEffect, useState } from 'react';
+import { type ElementType, Suspense, useCallback, useEffect, useState } from 'react';
 import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { Pill } from '@/components/kibo-ui/pill';
@@ -51,6 +51,7 @@ import { intentProps } from '@/lib/intent';
 import { cn } from '@/lib/utils';
 import { BrandSwitcher } from './BrandSwitcher';
 import { useCommandPalette } from './CommandPaletteProvider';
+import { navigateAfterForgeExit as guardedNavigate } from './guardedNavigation';
 import { runRouteLoader } from './routeLoaders';
 import { type AppNavigationItem, isRouteActive } from './routes';
 import { SidebarBillingWidget, sidebarOpensTopUp } from './SidebarBillingWidget';
@@ -152,6 +153,12 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  // A redirect the sidebar starts on its own (the low-credit nudge, the top-up) asks before it
+  // leaves an open Forge editor, as the command palette does.
+  const navigateAfterForgeExit = useCallback(
+    (href: string) => guardedNavigate(href, router.push),
+    [router],
+  );
   const { isMobile, state, collapseHover } = useSidebar();
   const { logout, isPending } = useAuth();
   const { user, activeBrandId, permissions } = useActiveBrandContext();
@@ -169,7 +176,7 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
     owner,
     pathname,
     section: searchParams.get('section'),
-    navigate: router.push,
+    navigate: navigateAfterForgeExit,
   });
   const { appearance, toggle } = useTheme();
   const { setOpen: openPalette } = useCommandPalette();
@@ -580,7 +587,7 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
                 view={billing}
                 onTopUp={
                   sidebarOpensTopUp(billing, owner)
-                    ? () => openTopUp('sidebar', () => router.push(billing.href))
+                    ? () => openTopUp('sidebar', () => navigateAfterForgeExit(billing.href))
                     : undefined
                 }
               />
