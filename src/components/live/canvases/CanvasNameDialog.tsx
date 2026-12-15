@@ -1,13 +1,13 @@
 'use client';
 
 // The name dialog a canvas is saved or renamed through, and "Guardar este lienzo" — the header
-// menu's way to save the canvas being viewed as a named copy, which then opens. It may be frozen
-// on save ("Congelado": a snowflake, never the privacy lock).
+// menu's way to save the canvas being viewed as a named copy, which then opens. It may be locked
+// on save ("Bloqueado": a lock, as its tab wears).
 // A new board is private (only its maker sees it) unless the person picks "Toda la cuenta" while
 // saving; a client-role reader is not offered the choice (BoardPrivacy.tsx).
 
 import { LIVE_DEFAULT_BOARD_VISIBILITY, type LiveBoardVisibility } from '@continuum/contracts';
-import { Snowflake } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -93,7 +93,7 @@ export function CanvasNameDialog({
                 htmlFor="live-canvas-lock"
                 className="text-sm font-normal leading-snug text-muted-foreground"
               >
-                <Snowflake
+                <Lock
                   className="size-3.5 shrink-0 text-[var(--live-primary)]"
                   aria-hidden="true"
                   data-testid="live-canvas-freeze-glyph"

@@ -9,7 +9,7 @@
 //          PDF, the email report, the brand's clients) and "…".
 //
 // "…" holds the rest in three sections: Este panel (present, add a module, share with a client,
-// freeze, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
+// lock, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
 // rename, use as a template, its read-only link and who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall,
 // trends, listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
 // On a phone (≤ 640px) Chat and Compartir move to the top of "…"; Acciones stays.
@@ -27,6 +27,8 @@ import {
   Eye,
   FileDown,
   LayoutGrid,
+  Lock,
+  LockOpen,
   Mail,
   MessageSquare,
   MoreHorizontal,
@@ -34,8 +36,6 @@ import {
   Plug,
   Presentation,
   Share2,
-  Snowflake,
-  Sun,
   Telescope,
   TrendingUp,
   UserRoundCheck,
@@ -509,7 +509,7 @@ export function LiveHeader({
               ) : null}
               {saved ? (
                 <TopbarMenuItem
-                  icon={saved.locked ? <Sun /> : <Snowflake />}
+                  icon={saved.locked ? <LockOpen /> : <Lock />}
                   onClick={toggleLock}
                   data-testid="live-menu-freeze"
                 >

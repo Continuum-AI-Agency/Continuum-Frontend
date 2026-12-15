@@ -1,15 +1,15 @@
 'use client';
 
 // Bar 1's panel tabs (owner-approved mockup, 2026-12-14): "Ahora", then the brand's starter panels
-// (Pagos, Orgánico, Creativos — the Backend's LIVE_STARTER_CANVASES, frozen and maker-less), then
+// (Pagos, Orgánico, Creativos — the Backend's LIVE_STARTER_CANVASES, locked and maker-less), then
 // its saved canvases. They replace the canvas column that used to sit left of the canvas.
 //
-//   - A frozen panel wears a lock after its name (the mockup's sign for it).
+//   - A locked panel wears a lock after its name (the mockup's sign for it).
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
 //     On a phone the row scrolls sideways instead.
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
-//   - A saved panel's own actions (rename, freeze, who sees it, share its link, use it as a
+//   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
 //     template, archive) are its tab's menu: a right-click, or the keyboard's menu key.
 //
 // The row lives in the app header (bar 1): it is portalled into the slot the header leaves for a
@@ -26,14 +26,13 @@ import {
   Library,
   Link2,
   Lock,
+  LockOpen,
   Megaphone,
   Pencil,
   Plus,
   Radio,
   Share2,
-  Snowflake,
   Sprout,
-  Sun,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -232,7 +231,7 @@ function SavedTabMenu({
         {t('live_canvases_rename')}
       </TopbarMenuItem>
       <TopbarMenuItem
-        icon={canvas.locked ? <Sun /> : <Snowflake />}
+        icon={canvas.locked ? <LockOpen /> : <Lock />}
         onClick={() =>
           lock.mutate(
             { canvasId: canvas.id, locked: !canvas.locked },

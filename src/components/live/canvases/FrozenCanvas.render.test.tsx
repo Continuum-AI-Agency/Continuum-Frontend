@@ -1,7 +1,8 @@
-// A frozen board ("Congelado": new context does not change it, Jaina does not touch it) wears a
+// A locked board ("Bloqueado": new context does not change it, Jaina does not touch it) wears a
 // lock after its name on its tab (the owner-approved mockup of 2026-12-14 marks it so), and its
-// tab menu offers "Unfreeze"; an unfrozen one offers "Freeze", with a snowflake. The save dialog's
-// freeze switch carries the snowflake. The HTTP client
+// tab menu offers "Unlock", with an open lock; an unlocked one offers "Lock", with a lock (owner
+// decision 2026-12-15: Lock / Unlock, never freeze or a snowflake). The save dialog's lock switch
+// carries the lock. The HTTP client
 // and the brand-role read are the only stand-ins.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -122,8 +123,8 @@ async function openRowMenu() {
   });
 }
 
-describe('a frozen board', () => {
-  it('wears a lock on its tab and offers Unfreeze', async () => {
+describe('a locked board', () => {
+  it('wears a lock on its tab and offers Unlock', async () => {
     render(
       <Providers>
         <LiveTabs onOpenCanvas={() => {}} />
@@ -131,15 +132,16 @@ describe('a frozen board', () => {
     );
     const glyph = await screen.findByTestId('live-tab-frozen');
     expect(glyph.getAttribute('aria-label')).toBe(dashboard.live_canvases_locked);
-    expect(dashboard.live_canvases_locked).toBe('Frozen');
+    expect(dashboard.live_canvases_locked).toBe('Locked');
     expect(glyph.classList.contains('lucide-lock')).toBe(true);
     await openRowMenu();
-    const unfreeze = await screen.findByRole('menuitem', { name: dashboard.live_canvases_unlock });
-    expect(unfreeze.textContent).toBe('Unfreeze');
-    expect(unfreeze.querySelector('svg.lucide-lock, svg.lucide-lock-open')).toBeNull();
+    const unlock = await screen.findByRole('menuitem', { name: dashboard.live_canvases_unlock });
+    expect(unlock.textContent).toBe('Unlock');
+    expect(unlock.querySelector('svg.lucide-lock-open')).toBeTruthy();
+    expect(unlock.querySelector('svg.lucide-snowflake, svg.lucide-sun')).toBeNull();
   });
 
-  it('an unfrozen board has no snowflake and offers Freeze with one', async () => {
+  it('an unlocked board wears no lock and offers Lock with one', async () => {
     frozen = false;
     render(
       <Providers>
@@ -149,19 +151,20 @@ describe('a frozen board', () => {
     await screen.findByTestId('live-tab');
     expect(screen.queryByTestId('live-tab-frozen')).toBeNull();
     await openRowMenu();
-    const freeze = await screen.findByRole('menuitem', { name: dashboard.live_canvases_lock });
-    expect(freeze.textContent).toBe('Freeze');
-    expect(freeze.querySelector('svg.lucide-snowflake')).toBeTruthy();
+    const lock = await screen.findByRole('menuitem', { name: dashboard.live_canvases_lock });
+    expect(lock.textContent).toBe('Lock');
+    expect(lock.querySelector('svg.lucide-lock')).toBeTruthy();
+    expect(lock.querySelector('svg.lucide-snowflake')).toBeNull();
   });
 
-  it('the save dialog offers to freeze it, with a snowflake', () => {
+  it('the save dialog offers to lock it, with a lock', () => {
     render(
       <Providers>
         <SaveCanvasDialog brandId={BRAND_ID} open onOpenChange={() => {}} onSaved={() => {}} />
       </Providers>,
     );
     const glyph = screen.getByTestId('live-canvas-freeze-glyph');
-    expect(glyph.classList.contains('lucide-snowflake')).toBe(true);
+    expect(glyph.classList.contains('lucide-lock')).toBe(true);
     expect(glyph.parentElement?.textContent).toBe(dashboard.live_canvases_lock_on_save);
   });
 });

@@ -117,7 +117,7 @@ const ES: ShareCopy = {
   share: 'Compartir',
   shareTitle: 'Compartir como link de solo lectura',
   shareDescription:
-    'El link congela los datos de este canvas con fecha y hora. Quien lo abra no necesita cuenta y no ve nada más.',
+    'El link guarda una copia de los datos de este canvas con fecha y hora. Quien lo abra no necesita cuenta y no ve nada más.',
   shareExpiry: 'Vence',
   shareExpiryNever: 'Hasta que lo desactives',
   shareExpiryDays: (days) => `En ${days} días`,
@@ -136,7 +136,7 @@ const ES: ShareCopy = {
   pulse: 'Reporte por email',
   pulseTitle: 'Convertir en reporte periódico por email',
   pulseDescription:
-    'El email muestra este canvas: en cada envío se congela su vista cliente y se mandan sus frases de lectura con el link de solo lectura.',
+    'El email muestra este canvas: en cada envío se guarda una copia de su vista cliente y se mandan sus frases de lectura con el link de solo lectura.',
   pulseNotFixed: 'Solo un canvas guardado y bloqueado puede convertirse en el reporte periódico.',
   pulseCadence: 'Frecuencia',
   pulseWeekly: 'Semanal',
@@ -190,7 +190,7 @@ const EN: ShareCopy = {
   share: 'Share',
   shareTitle: 'Share as a read-only link',
   shareDescription:
-    'The link freezes this canvas’s data with a date and time. Whoever opens it needs no account and sees nothing else.',
+    'The link keeps a copy of this canvas’s data with a date and time. Whoever opens it needs no account and sees nothing else.',
   shareExpiry: 'Expires',
   shareExpiryNever: 'When you turn it off',
   shareExpiryDays: (days) => `In ${days} days`,
@@ -209,7 +209,7 @@ const EN: ShareCopy = {
   pulse: 'Email report',
   pulseTitle: 'Turn into the periodic email report',
   pulseDescription:
-    'The email shows this canvas: each send freezes its client view and mails its reading sentences with the read-only link.',
+    'The email shows this canvas: each send keeps a copy of its client view and mails its reading sentences with the read-only link.',
   pulseNotFixed: 'Only a saved, locked canvas can become the periodic report.',
   pulseCadence: 'Cadence',
   pulseWeekly: 'Weekly',

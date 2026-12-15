@@ -3,7 +3,7 @@
 // "Más de este panel ›" at the end of the "…" menu's Este panel, for a saved panel: the same
 // actions its tab's right-click menu holds (LiveTabs), so they are found without knowing about
 // the right-click — rename, use as a template, the read-only link and who sees it. Archivar and
-// Congelar stay rows of Este panel, as the mockup draws them.
+// Bloquear stay rows of Este panel, as the mockup draws them.
 
 import type { LiveCanvas } from '@continuum/contracts';
 import { Copy, Ellipsis, Pencil, Share2 } from 'lucide-react';

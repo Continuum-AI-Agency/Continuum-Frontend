@@ -119,7 +119,7 @@ describe('LiveHeader — the "…" menu', () => {
     const rows = [...panel.querySelectorAll('[role="menuitem"]')].map((node) =>
       node.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    // Now (not a saved panel): no Freeze or Archive; Present and Share with a client need the
+    // Now (not a saved panel): no Lock or Archive; Present and Share with a client need the
     // canvas read, which the stand-in holds open.
     expect(rows.slice(0, 3)).toEqual([
       `${dashboard.live_topbar_add_module}${dashboard.live_topbar_library_short}`,

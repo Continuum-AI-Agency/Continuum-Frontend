@@ -50,14 +50,14 @@ import {
   BookOpen,
   Bot,
   Eye,
+  Lock,
+  LockOpen,
   MoreHorizontal,
   Pin,
   Radio,
   RefreshCw,
-  Snowflake,
   Sparkles,
   Sprout,
-  Sun,
   Trash2,
   User,
   Wand2,
@@ -362,7 +362,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
             })
           }
         >
-          {module.locked ? <Sun /> : <Snowflake />}
+          {module.locked ? <LockOpen /> : <Lock />}
           {module.locked ? t('live_module_unlock') : t('live_module_lock')}
         </button>
         <button
@@ -623,7 +623,7 @@ function ModuleFrame({
             />
           ) : null}
           {module.locked ? (
-            <Snowflake
+            <Lock
               className="size-3 shrink-0 text-muted-foreground"
               aria-label={t('live_module_locked')}
             />
