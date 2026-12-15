@@ -60,7 +60,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   const assignedAccounts = await assignedAccountsRead;
   const canvasParam = single(params?.canvas);
-  const tab: LiveTab = single(params?.tab) === 'sessions' ? 'sessions' : 'now';
+  const asked = single(params?.tab);
+  const tab: LiveTab = asked === 'sessions' || asked === 'execute' ? asked : 'now';
 
   return (
     <LiveMessages>

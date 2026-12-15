@@ -451,10 +451,12 @@ describe('the Live tools are mounted on the page', () => {
   test('header tools, the Recipe on every module, the chat box, and point-and-ask reaching the chat', async () => {
     const { view } = renderShell('es');
     const tools = screen.getByTestId('live-header-tools');
-    // Bar 2: Contexto and Acciones; Scout, the competition wall (F27) and the brand's dates (F33)
-    // are rows of its "…" menu (Herramientas). The agency tools moved to the profile menu.
+    // Bar 2: Contexto; Scout, the competition wall (F27) and the brand's dates (F33) are rows of
+    // its "…" menu (Herramientas). The agency tools moved to the profile menu. "Acciones" left the
+    // bar with Ejecutar (2026-12-15), a panel tab of its own.
+    expect(within(tools).queryByTestId('inbox-counter')).toBeNull();
     expect(
-      await within(tools).findByTestId('inbox-counter', undefined, { timeout: 5_000 }),
+      await screen.findByTestId('live-tab-execute', undefined, { timeout: 5_000 }),
     ).toBeTruthy();
     expect(within(tools).getByTestId('context-meter-button')).toBeTruthy();
     await act(async () => {

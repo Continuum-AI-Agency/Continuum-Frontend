@@ -3,19 +3,21 @@
 // Bar 2 of Live (owner-approved mockup, 2026-12-14): what is done with the panel that is open. Bar 1
 // above it is the app header: the brand switcher, the panel tabs (LiveTabs) and the one bell.
 //
-//   left   who sees the panel (BoardPrivacyChip) and when it last changed ("Actualizado hace…")
-//   right  Contexto (a small ring, no border), then Acciones (the recommended actions waiting for
-//          a decision), Chat (the drawer beside the canvas), Compartir (the read-only link, the
-//          PDF, the email report, the brand's clients) and "…".
+//   left   who sees the panel (BoardPrivacyChip) and when it last changed ("Actualizado hace…");
+//          on Ejecutar, "Vista agencia | Vista cliente" and when its views were last read
+//   right  Contexto (a small ring, no border), then Chat (the drawer beside the canvas),
+//          Compartir (the read-only link, the PDF, the email report, the brand's clients) and "…".
+//          "Acciones" left the bar with Ejecutar (2026-12-15): the recommended actions waiting
+//          for a decision are reached from Ejecutar's Acciones and from the canvas's module.
 //
 // "…" holds the rest in three sections: Este panel (present, add a module, share with a client,
 // lock, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
 // rename, use as a template, its read-only link and who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall,
 // trends, listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
-// On a phone (≤ 640px) Chat and Compartir move to the top of "…"; Acciones stays.
+// On a phone (≤ 640px) Chat and Compartir move to the top of "…".
 //
-// Speed: the header never competes with the canvas's first paint. The meter and the actions count
-// read once the browser goes idle after the canvas painted; the menu's badges read when the person
+// Speed: the header never competes with the canvas's first paint. The meter reads once the
+// browser goes idle after the canvas painted; the menu's badges read when the person
 // reaches for it (hover, focus or open); every sheet and dialog it opens is a chunk of its own.
 
 import { type LiveCanvas, type LiveNowResponse, liveCanvasIsFixed } from '@continuum/contracts';
@@ -60,7 +62,8 @@ import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
-import { InboxCounter } from '../inbox/InboxCounter';
+import { AudienceSwitch } from '../execute/AudienceSwitch';
+import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useScoutOvernight } from '../scout/api';
 import type { CanvasShareDialog } from '../share/CanvasShareActions';
@@ -111,7 +114,7 @@ const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
 const MENU_PARTS = [SheetsPart, ShareDialogsPart, SaveCanvasDialogPart, TemplateDialogPart];
 preloadWhenIdle(MENU_PARTS);
 
-export type LiveTab = 'now' | 'sessions';
+export type LiveTab = 'now' | 'sessions' | 'execute';
 
 type LiveHeaderProps = {
   brandId: string;
@@ -119,16 +122,18 @@ type LiveHeaderProps = {
   userId?: string | null;
   /** The Now read the server handed the page, so the header's canvas read is not a second one. */
   initialNow?: LiveNowResponse | null;
-  /** The recommended-actions queue, when the page opens it from elsewhere too. */
-  inboxOpen?: boolean;
-  onInboxOpenChange?: (open: boolean) => void;
   /** Opens a saved canvas (a saved copy opens once saved). */
   onOpenCanvas?: (canvasId: string | null) => void;
   /** The chat drawer beside the canvas. */
   chatOpen?: boolean;
   onChatOpenChange?: (open: boolean) => void;
-  /** The view under the header: the canvas, or Sessions. */
+  /** The view under the header: the canvas, Sessions or Ejecutar. */
   tab?: LiveTab;
+  /** Ejecutar's view (agency or client) and its switch. */
+  executeAudience?: Audience;
+  onExecuteAudienceChange?: (audience: Audience) => void;
+  /** When Ejecutar's views were last read. */
+  executeUpdatedAt?: number | null;
 };
 
 /** Contexto: the brand's context score as a 14px ring and a percentage, no border. */
@@ -263,19 +268,20 @@ export function LiveHeader({
   brandId,
   userId,
   initialNow,
-  inboxOpen,
-  onInboxOpenChange,
   onOpenCanvas,
   chatOpen = false,
   onChatOpenChange,
   tab = 'now',
+  executeAudience = 'agency',
+  onExecuteAudienceChange,
+  executeUpdatedAt = null,
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
   const shareCopy = useShareCopy();
   const nav = useNavCopy();
   const router = useRouter();
   const toast = useToastContext();
-  const { onOpenSession, canvasId } = useLiveContext();
+  const { canvasId } = useLiveContext();
   const canvasRead = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
   const canvas: LiveCanvas | null = canvasRead.data?.canvas ?? null;
   const modules = canvasRead.data?.modules ?? [];
@@ -296,9 +302,16 @@ export function LiveHeader({
   const [renaming, setRenaming] = useState(false);
   const [templating, setTemplating] = useState(false);
   const rename = useRenameLiveCanvas(brandId);
-  const updated = useUpdatedAgo(canvas?.updatedAt);
-  const saved = canvas?.kind === 'saved' ? canvas : null;
   const inSessions = tab === 'sessions';
+  const inExecute = tab === 'execute';
+  const updated = useUpdatedAgo(
+    inExecute
+      ? executeUpdatedAt
+        ? new Date(executeUpdatedAt).toISOString()
+        : null
+      : canvas?.updatedAt,
+  );
+  const saved = canvas?.kind === 'saved' ? canvas : null;
 
   const share = (which: Exclude<CanvasShareDialog, null>) => () => setShareDialog(which);
   const toggleLock = () => {
@@ -364,6 +377,20 @@ export function LiveHeader({
         <span className="text-[var(--live-chrome-ink-muted)]" data-testid="live-header-title">
           {t('live_topbar_sessions')}
         </span>
+      ) : inExecute ? (
+        <>
+          {onExecuteAudienceChange ? (
+            <AudienceSwitch audience={executeAudience} onChange={onExecuteAudienceChange} />
+          ) : null}
+          {updated ? (
+            <span
+              className="ml-[6px] min-w-0 truncate whitespace-nowrap text-[var(--live-chrome-ink-muted)] max-sm:hidden"
+              data-testid="live-header-updated"
+            >
+              {t('live_topbar_updated', { ago: updated })}
+            </span>
+          ) : null}
+        </>
       ) : (
         <>
           {/* A saved panel still loading says nothing yet, rather than Now's "Equipo". */}
@@ -391,24 +418,6 @@ export function LiveHeader({
           <ContextChip score={null} />
         )}
         <span className={cn(TOPBAR_VSEP, 'mx-[6px] max-sm:hidden')} />
-        {idle || inboxOpen ? (
-          <InboxCounter
-            brandId={brandId}
-            {...(userId ? { currentUserId: userId } : {})}
-            {...(onOpenSession ? { onOpenSession } : {})}
-            {...(inboxOpen !== undefined ? { open: inboxOpen } : {})}
-            {...(onInboxOpenChange ? { onOpenChange: onInboxOpenChange } : {})}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className={topbarChip('solid', 'pointer-events-none')}
-            data-testid="inbox-counter-placeholder"
-          >
-            <span className="size-[16px]" />
-            {t('live_topbar_actions')}
-          </span>
-        )}
         {onChatOpenChange ? (
           <button
             type="button"

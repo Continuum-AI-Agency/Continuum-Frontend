@@ -11,6 +11,8 @@
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
 //     template, archive) are its tab's menu: a right-click, or the keyboard's menu key.
+//   - "Ejecutar" (its mockup, 2026-12-15) follows the starters: not a panel but the place where
+//     what was decided gets done, with the count of its open items once the page is idle.
 //
 // The row lives in the app header (bar 1): it is portalled into the slot the header leaves for a
 // page's own controls, as the Performance+ bar is. Without that slot it stands on its own.
@@ -19,6 +21,7 @@ import { type LiveCanvas, liveCanvasIsArchived } from '@continuum/contracts';
 import {
   Archive,
   ChevronDown,
+  CirclePlay,
   Copy,
   History,
   Images,
@@ -53,10 +56,13 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
+import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
+import { useExecuteTabCount } from '../execute/count';
+import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
 import {
@@ -163,11 +169,19 @@ export function fitTabs(
 
 type Tab = {
   id: string | null;
+  /** A panel (Ahora or a saved one), or the Ejecutar tab. */
+  kind: 'panel' | 'execute';
   label: string;
   icon: ReactNode;
   locked: boolean;
   canvas: LiveCanvas | null;
+  /** Ejecutar's open items. */
+  count?: number | null;
 };
+
+/** Ejecutar's count (`.tc`): violet on soft violet, beside the label. */
+const TAB_COUNT =
+  'rounded-full bg-[var(--live-chrome-accent-soft)] px-[6px] text-[10.5px] leading-[1.5] font-semibold tabular-nums text-[var(--live-chrome-accent-ink)]';
 
 const STARTER_ICON: Record<StarterKind, ReactNode> = {
   paid: <Megaphone aria-hidden="true" />,
@@ -189,6 +203,14 @@ function TabLabel({
     <>
       {tab.icon}
       <span className="max-w-[180px] truncate">{tab.label}</span>
+      {tab.count !== undefined && tab.count !== null && tab.count > 0 ? (
+        <span
+          className={TAB_COUNT}
+          {...(measure ? {} : { 'data-testid': 'live-tab-execute-count' })}
+        >
+          {tab.count > 99 ? '99+' : tab.count}
+        </span>
+      ) : null}
       {tab.locked ? (
         <Lock
           className="text-[var(--live-chrome-ink-faint)]"
@@ -299,6 +321,12 @@ export type LiveTabsProps = {
   inSessions?: boolean;
   /** Overrides the list read (the dev harness draws a fixed set). */
   canvases?: readonly LiveCanvas[];
+  /** Opens Ejecutar; without it the tab is not drawn. */
+  onOpenExecute?: () => void;
+  /** Ejecutar is on screen: its tab is the open one. */
+  inExecute?: boolean;
+  /** The view Ejecutar's count follows (the client view counts fewer items). */
+  executeAudience?: Audience;
 };
 
 export function LiveTabs({
@@ -307,6 +335,9 @@ export function LiveTabs({
   onRemake,
   inSessions = false,
   canvases,
+  onOpenExecute,
+  inExecute = false,
+  executeAudience = 'agency',
 }: LiveTabsProps) {
   const t = useTranslations('dashboard');
   const nav = useNavCopy();
@@ -321,30 +352,59 @@ export function LiveTabs({
   const [templating, setTemplating] = useState<LiveCanvas | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const idle = useAfterIdle();
+  const executeCount = useExecuteTabCount(
+    brandId,
+    executeAudience,
+    idle && onOpenExecute !== undefined,
+  );
 
   const tabs = useMemo<Tab[]>(() => {
     const saved = tabCanvases(canvases ?? read.data);
+    const panel = (canvas: LiveCanvas): Tab => {
+      const kind = starterKindOf(canvas);
+      return {
+        id: canvas.id,
+        kind: 'panel',
+        label: canvas.name,
+        icon: kind ? STARTER_ICON[kind] : <LayoutGrid aria-hidden="true" />,
+        locked: canvas.locked,
+        canvas,
+      };
+    };
+    const starters = saved.filter((canvas) => starterKindOf(canvas) !== null);
+    const others = saved.filter((canvas) => starterKindOf(canvas) === null);
     return [
       {
         id: null,
+        kind: 'panel',
         label: t('live_canvases_now'),
         icon: <Radio aria-hidden="true" />,
         locked: false,
         canvas: null,
       },
-      ...saved.map((canvas) => {
-        const kind = starterKindOf(canvas);
-        return {
-          id: canvas.id,
-          label: canvas.name,
-          icon: kind ? STARTER_ICON[kind] : <LayoutGrid aria-hidden="true" />,
-          locked: canvas.locked,
-          canvas,
-        };
-      }),
+      ...starters.map(panel),
+      ...(onOpenExecute
+        ? [
+            {
+              id: null,
+              kind: 'execute' as const,
+              label: t('live_topbar_execute'),
+              icon: <CirclePlay aria-hidden="true" />,
+              locked: false,
+              canvas: null,
+              count: executeCount,
+            },
+          ]
+        : []),
+      ...others.map(panel),
     ];
-  }, [canvases, read.data, t]);
-  const activeIndex = inSessions ? -1 : tabs.findIndex((tab) => tab.id === canvasId);
+  }, [canvases, read.data, t, onOpenExecute, executeCount]);
+  const activeIndex = inSessions
+    ? -1
+    : inExecute
+      ? tabs.findIndex((tab) => tab.kind === 'execute')
+      : tabs.findIndex((tab) => tab.kind === 'panel' && tab.id === canvasId);
 
   // Overflow: every tab is measured once in an invisible copy of the row, then as many as fit
   // are drawn; the rest go to "N más". A phone scrolls the row instead.
@@ -384,19 +444,30 @@ export function LiveTabs({
   }, [phone, room, widths, tabs, extras, activeIndex]);
 
   const frozenLabel = t('live_canvases_locked');
-  const openTab = useCallback((tab: Tab) => onOpenCanvas(tab.id), [onOpenCanvas]);
+  const openTab = useCallback(
+    (tab: Tab) => (tab.kind === 'execute' ? onOpenExecute?.() : onOpenCanvas(tab.id)),
+    [onOpenCanvas, onOpenExecute],
+  );
+  const tabKey = (tab: Tab) => (tab.kind === 'execute' ? 'execute' : (tab.id ?? 'now'));
 
   const tabButton = (tab: Tab, index: number) => {
     const active = index === activeIndex;
     const button = (
       <button
-        key={tab.id ?? 'now'}
+        key={tabKey(tab)}
         type="button"
         role="tab"
         aria-selected={active}
         onClick={() => openTab(tab)}
-        className={topbarTab(active)}
-        data-testid={tab.id ? 'live-tab' : 'live-tab-now'}
+        className={topbarTab(
+          active,
+          tab.kind === 'execute' && active
+            ? '[&>svg:first-child]:text-[var(--live-chrome-accent)]'
+            : undefined,
+        )}
+        data-testid={
+          tab.kind === 'execute' ? 'live-tab-execute' : tab.id ? 'live-tab' : 'live-tab-now'
+        }
         data-canvas-id={tab.id ?? undefined}
         data-active={active ? 'true' : undefined}
       >
@@ -480,7 +551,7 @@ export function LiveTabs({
         className="pointer-events-none invisible absolute top-0 left-0 flex items-end gap-[2px]"
       >
         {tabs.map((tab, index) => (
-          <span key={tab.id ?? 'now'} data-measure-tab className={topbarTab(index === activeIndex)}>
+          <span key={tabKey(tab)} data-measure-tab className={topbarTab(index === activeIndex)}>
             <TabLabel tab={tab} frozenLabel={frozenLabel} measure />
           </span>
         ))}
@@ -529,7 +600,7 @@ export function LiveTabs({
                 if (!tab) return null;
                 return (
                   <TopbarMenuItem
-                    key={tab.id ?? 'now'}
+                    key={tabKey(tab)}
                     icon={tab.icon}
                     onClick={() => openTab(tab)}
                     trail={tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined}

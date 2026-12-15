@@ -78,7 +78,7 @@ function Page({ brandLocale }: { brandLocale: 'es' | 'en' }) {
         <AccountChrome />
         <LiveLocaleProvider locale={brandLocale} messages={brandLocale === 'es' ? ES : EN}>
           <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-            <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} />
+            <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} onOpenExecute={() => {}} />
             <LiveHeader brandId={BRAND_ID} onOpenCanvas={() => {}} onChatOpenChange={() => {}} />
             <LiveProbe />
           </LiveContextProvider>
@@ -95,12 +95,10 @@ describe('LiveLocaleProvider', () => {
     render(<Page brandLocale="es" />);
     // Outside Live: the account's English.
     expect(text('account-chrome')).toBe('Now');
-    // The panel tabs, bar 2's tools and its "…" menu. The actions count mounts once the page is idle.
+    // The panel tabs, bar 2's tools and its "…" menu.
     expect(text('live-tab-now')).toBe('Ahora');
+    expect(text('live-tab-execute')).toBe('Ejecutar');
     expect(screen.getByTestId('live-tabs').getAttribute('aria-label')).toBe('Paneles');
-    expect((await screen.findByTestId('inbox-counter')).getAttribute('aria-label')).toBe(
-      'Acciones: ninguna espera tu aprobación',
-    );
     expect(screen.getByTestId('live-header-tools').getAttribute('aria-label')).toBe(
       'Herramientas de Live',
     );

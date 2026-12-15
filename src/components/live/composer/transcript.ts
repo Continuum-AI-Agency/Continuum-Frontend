@@ -77,6 +77,12 @@ export type TurnAnswer = {
   canvas?: LiveCanvasReceipt;
   /** The canvas modules the answer's Live modules were placed as. */
   placed?: string[];
+  /**
+   * The Ejecutar plans the answer proposed, one per Execution (a re-plan replaces its card). The
+   * card parses each with liveExecutionPlanFrameSchema in its own chunk, so the schemas stay out
+   * of the page's first load.
+   */
+  executionPlans?: ExecutionPlanPart[];
 };
 
 type MessageLike = { role: string };
@@ -140,6 +146,27 @@ function canvasReceiptOf(part: unknown): LiveCanvasReceipt | null {
   return receipt.success ? receipt.data : null;
 }
 
+/** A `data-jaina-execution-plan` part as it arrived: its card id and its frame, still unparsed. */
+export type ExecutionPlanPart = { partId: string; data: unknown };
+
+function executionPlanOf(part: unknown): ExecutionPlanPart | null {
+  if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.executionPlan) return null;
+  const data = part.data;
+  return isRecord(data) && typeof data.partId === 'string' && data.partId
+    ? { partId: data.partId, data }
+    : null;
+}
+
+/** One card per Execution, in the order they first appeared, each the latest version of itself. */
+export function executionPlansOf(parts: readonly unknown[]): ExecutionPlanPart[] {
+  const byPart = new Map<string, ExecutionPlanPart>();
+  for (const part of parts) {
+    const plan = executionPlanOf(part);
+    if (plan) byPart.set(plan.partId, plan);
+  }
+  return [...byPart.values()];
+}
+
 /** The prose of a report or checkpoint part (a reloaded answer), or ''. */
 function reportSummaryOf(part: unknown): string {
   if (!isRecord(part) || !isRecord(part.data)) return '';
@@ -172,6 +199,7 @@ export function jainaAnswer(
   const parts = slice.flatMap((message) => [...message.parts]);
   const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
   const placed = unique(parts.map(placedModuleOf));
+  const executionPlans = executionPlansOf(parts);
   // A reloaded report answer carries its prose in the report, not as streamed text.
   const text =
     parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
@@ -182,6 +210,7 @@ export function jainaAnswer(
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
     ...(canvas ? { canvas } : {}),
     ...(placed.length > 0 ? { placed } : {}),
+    ...(executionPlans.length > 0 ? { executionPlans } : {}),
   };
 }
 

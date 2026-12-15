@@ -35,6 +35,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useReducer,
@@ -55,6 +56,7 @@ import { jainaSessionHref } from '@/lib/jaina/deepLink';
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { useNavCopy } from '../canvases/navCopy';
+import { lazyPart } from '../now/lazyPart';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
 import {
@@ -84,6 +86,11 @@ import {
   turnModuleIds,
 } from './transcript';
 import { useTurnResume, useTurnResumeController } from './turnResume';
+
+/** The Ejecutar card (an answer that proposed a plan), a chunk loaded when one arrives. */
+const ExecutionPlanCardPart = lazyPart('ExecutionPlanCard', () =>
+  import('../execute/ExecutionPlanCard').then((loaded) => loaded.ExecutionPlanCard),
+);
 
 export type LiveChatProps = {
   brandId: string;
@@ -416,6 +423,11 @@ function JainaTurn({
         savedIn={savedIn}
         undone={(turn.undone ?? false) || takenBack}
       />
+      {answer.executionPlans?.map((plan) => (
+        <Suspense key={plan.partId} fallback={null}>
+          <ExecutionPlanCardPart.Component data={plan.data} />
+        </Suspense>
+      ))}
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
           {answer.error}

@@ -1,6 +1,7 @@
 // Bar 2 of Live (owner-approved mockup, 2026-12-14) never competes with the canvas's first paint.
-// On mount it reads only the canvas the page already holds; the context meter and the actions
-// count read once the browser goes idle (behind same-size placeholders); the "…" menu's badges
+// On mount it reads only the canvas the page already holds; the context meter reads once the
+// browser goes idle (behind a same-size placeholder); "Acciones" left the bar with Ejecutar
+// (2026-12-15), so the recommended-actions count is not read here at all; the "…" menu's badges
 // (Scout's findings, the connection lights, competition's fresh count) read nothing until the
 // person reaches for it. Its rows are the mockup's, in its order. Stand-ins: the HTTP client
 // (records every call and holds it open), realtime, and the brand role read.
@@ -81,15 +82,14 @@ async function openMenu() {
 }
 
 describe('LiveHeader — what it reads, and when', () => {
-  it('reads only the canvas on mount, the meter and actions once idle, the badges when reached', async () => {
+  it('reads only the canvas on mount, the meter once idle, the badges when reached', async () => {
     render(<Page />);
     expect(sent.filter((path) => path !== CANVAS)).toEqual([]);
-    expect(screen.getByTestId('inbox-counter-placeholder')).toBeTruthy();
+    expect(screen.queryByTestId('inbox-counter')).toBeNull();
 
     // Idle comes after the first paint; under a loaded test runner that can take a while.
-    await screen.findByTestId('inbox-counter', undefined, { timeout: 5_000 });
     await waitFor(() => expect(sent).toContain(METER), { timeout: 5_000 });
-    expect(sent).toContain(INBOX);
+    expect(sent).not.toContain(INBOX);
     expect(sent).not.toContain(COMPETITION);
     expect(sent).not.toContain(HEALTH);
     expect(sent.some((path) => path.startsWith(SCOUT))).toBe(false);
@@ -102,6 +102,33 @@ describe('LiveHeader — what it reads, and when', () => {
     expect(sent.some((path) => path.startsWith(SCOUT))).toBe(true);
     // The badge reads one count; the wall loads only when its sheet opens.
     expect(sent).not.toContain(WALL);
+  });
+});
+
+describe('LiveHeader — on Ejecutar', () => {
+  it('holds the agency/client switch instead of the panel privacy, and says which is on', async () => {
+    const chosen: string[] = [];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
+          <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
+            <LiveHeader
+              brandId={BRAND_ID}
+              tab="execute"
+              executeAudience="agency"
+              onExecuteAudienceChange={(next) => chosen.push(next)}
+              executeUpdatedAt={Date.now() - 4 * 60_000}
+            />
+          </LiveContextProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('execute-audience-agency').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('live-header-updated').textContent).toContain('4 min');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('execute-audience-client'));
+    });
+    expect(chosen).toEqual(['client']);
   });
 });
 
@@ -147,7 +174,6 @@ describe('LiveHeader — the "…" menu', () => {
     const controls = [
       screen.getByTestId('live-chat-toggle'),
       screen.getByTestId('live-header-menu'),
-      await screen.findByTestId('inbox-counter'),
       screen.getByTestId('context-meter-button'),
     ];
     for (const control of controls) {

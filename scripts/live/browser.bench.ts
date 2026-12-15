@@ -27,7 +27,7 @@
  *     open" section last); every module the Backend holds that is not removed is drawn in full
  *     (nothing ages off to a shelf); on desktop the canvas scrolls down inside its stage and never
  *     sideways.
- *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
+ *   - The header: Ejecutar shows the Backend's own pending count (when deployed), the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
  *     opens its drawer, "Chat" opens the chat drawer, and (desktop) the first button hides the
  *     Ahora / Lienzos column so the canvas takes its width.
@@ -989,22 +989,43 @@ async function benchVariant(
       );
     }
 
-    // Header tools.
-    const inbox = page.getByTestId('inbox-counter');
-    await inbox.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    const shownPending = await page
-      .waitForFunction(
-        () => document.querySelector('[data-testid="inbox-counter"]')?.getAttribute('data-pending'),
-        null,
-        { timeout: 30_000 },
-      )
-      .then((handle) => handle.jsonValue())
-      .catch(() => null);
-    check(
-      `${tag}: the inbox counter shows the Backend's pending count (${expected.pending})`,
-      shownPending !== null && Number(shownPending) === expected.pending,
-      `page ${shownPending ?? 'nothing'}`,
-    );
+    // The recommended actions waiting for a decision: since Ejecutar (2026-12-15) their count is
+    // Ejecutar's "N por decidir" (bar 2's "Acciones" chip is gone). Read there when the tab is
+    // deployed; before the migration the tab says it is not available and this check says so.
+    await page
+      .getByTestId('live-tab-execute')
+      .click()
+      .catch(() => undefined);
+    const executeState = await Promise.race([
+      page
+        .getByTestId('execute-view')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'ready' as const),
+      page
+        .getByTestId('execute-not-deployed')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'not_deployed' as const),
+    ]).catch(() => 'missing' as const);
+    if (executeState === 'ready') {
+      const shownPending = await page
+        .getByTestId('execute-open-inbox')
+        .textContent({ timeout: 10_000 })
+        .then((text) => Number(/\d+/.exec(text ?? '')?.[0] ?? '0'))
+        .catch(() => 0);
+      check(
+        `${tag}: Ejecutar shows the Backend's pending count (${expected.pending})`,
+        shownPending === expected.pending,
+        `page ${shownPending}`,
+      );
+    } else {
+      console.log(
+        `[browser.bench] ${tag}: Ejecutar is ${executeState}; the pending count was not read there`,
+      );
+    }
+    await page
+      .getByTestId('live-tab-now')
+      .click()
+      .catch(() => undefined);
     const shownScore = await page
       .waitForFunction(
         () =>

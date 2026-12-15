@@ -13,7 +13,10 @@
 // resizable 320–640, toggled by "Chat") and the dotted canvas, whose modules are fitted to its
 // height. Below md everything stacks and the page scrolls. Sessions is not a tab: the tabs' "+"
 // menu opens it in place of the canvas (`?tab=sessions` still lands there), with a way back to
-// Ahora on top of it.
+// Ahora on top of it. Ejecutar is a tab (`?tab=execute`): its body (../execute/ExecuteView) is a
+// chunk of its own drawn in place of the canvas, and bar 2 then holds its agency/client switch.
+// The recommended-actions sheet (InboxSheet) is the page's, opened from Ejecutar, the canvas's
+// module, a "since your last visit" line or the organic calendar.
 //
 // The chat drawer's "Empezar de cero" clears the conversation and the canvas being viewed
 // (useStartFresh: the unpinned, unlocked modules leave it, with Undo in the toast).
@@ -71,8 +74,16 @@ import { liveQueryKeys } from '@/lib/live/cache';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
+import {
+  LIVE_OPEN_EXECUTE_EVENT,
+  type OpenExecuteDetail,
+  readAudience,
+  writeAudience,
+} from '../execute/events';
+import type { Audience } from '../execute/model';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { LiveTabsInHeader } from '../header/LiveTabs';
+import { InboxSheet } from '../inbox/InboxSheet';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { NowPanel } from '../now/NowPanel';
 import { LiveShimmer } from '../states/LiveStates';
@@ -97,7 +108,10 @@ const RemakeDialogPart = lazyPart('RemakeDialog', () =>
 const SessionsPanelPart = lazyPart('SessionsPanel', () =>
   import('../sessions/SessionsPanel').then((loaded) => loaded.SessionsPanel),
 );
-preloadWhenIdle([RemakeDropZonePart, RemakeDialogPart, SessionsPanelPart]);
+const ExecuteViewPart = lazyPart('ExecuteView', () =>
+  import('../execute/ExecuteView').then((loaded) => loaded.ExecuteView),
+);
+preloadWhenIdle([RemakeDropZonePart, RemakeDialogPart, SessionsPanelPart, ExecuteViewPart]);
 
 export type LiveShellProps = {
   brandId: string;
@@ -290,6 +304,28 @@ export function LiveShell({
     window.addEventListener(LIVE_OPEN_INBOX_EVENT, open);
     return () => window.removeEventListener(LIVE_OPEN_INBOX_EVENT, open);
   }, []);
+  // Ejecutar: its view (agency or client, the viewer's own), the plan the chat card sent to it,
+  // and when its views were last read (bar 2's "Actualizado hace…").
+  const [executeAudience, setExecuteAudienceState] = useState<Audience>('agency');
+  const [executeFocus, setExecuteFocus] = useState<string | null>(null);
+  const [executeUpdatedAt, setExecuteUpdatedAt] = useState<number | null>(null);
+  useEffect(() => {
+    setExecuteAudienceState(readAudience());
+  }, []);
+  const setExecuteAudience = useCallback((next: Audience) => {
+    setExecuteAudienceState(next);
+    writeAudience(next);
+  }, []);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<OpenExecuteDetail>).detail;
+      setExecuteFocus(detail?.executionId ?? null);
+      setTab('execute');
+    };
+    window.addEventListener(LIVE_OPEN_EXECUTE_EVENT, open);
+    return () => window.removeEventListener(LIVE_OPEN_EXECUTE_EVENT, open);
+  }, []);
+  const clearExecuteFocus = useCallback(() => setExecuteFocus(null), []);
   const canvases = useLiveCanvases(brandId);
   // Mounted on every tab, so a refusal heard here reaches the server even off the Now tab.
   useRefreshOnLiveRefusal(canvases.error);
@@ -386,6 +422,7 @@ export function LiveShell({
   }, []);
   const showNow = useCallback(() => setTab('now'), []);
   const showSessions = useCallback(() => setTab('sessions'), []);
+  const showExecute = useCallback(() => setTab('execute'), []);
 
   const onCanvasDragOver = (event: DragEvent<HTMLElement>) => {
     if (!event.dataTransfer.types.some((type) => type === 'text/uri-list' || type === 'text/plain'))
@@ -434,17 +471,21 @@ export function LiveShell({
                   onShowSessions={showSessions}
                   onRemake={() => setRemakeEntryOpen(true)}
                   inSessions={tab === 'sessions'}
+                  onOpenExecute={showExecute}
+                  inExecute={tab === 'execute'}
+                  executeAudience={executeAudience}
                 />
                 <LiveHeader
                   brandId={brandId}
                   userId={userId}
                   initialNow={initialNow ?? null}
-                  inboxOpen={inboxOpen}
-                  onInboxOpenChange={setInboxOpen}
                   onOpenCanvas={openCanvas}
                   chatOpen={chatOpen}
                   onChatOpenChange={setChatOpen}
                   tab={tab}
+                  executeAudience={executeAudience}
+                  onExecuteAudienceChange={setExecuteAudience}
+                  executeUpdatedAt={executeUpdatedAt}
                 />
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
                   <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
@@ -484,6 +525,22 @@ export function LiveShell({
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
                         <NowPanel initialNow={canvasId ? null : initialNow} />
                       </div>
+                    ) : tab === 'execute' ? (
+                      <div
+                        className="relative flex min-h-0 flex-1 flex-col"
+                        data-testid="live-execute-view"
+                      >
+                        <Suspense fallback={<LiveShimmer className="m-5 h-48" />}>
+                          <ExecuteViewPart.Component
+                            brandId={brandId}
+                            audience={executeAudience}
+                            onAudienceChange={setExecuteAudience}
+                            focusId={executeFocus}
+                            onFocusConsumed={clearExecuteFocus}
+                            onUpdatedAt={setExecuteUpdatedAt}
+                          />
+                        </Suspense>
+                      </div>
                     ) : (
                       <div
                         className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
@@ -516,6 +573,13 @@ export function LiveShell({
                   </main>
                 </div>
               </div>
+              <InboxSheet
+                brandId={brandId}
+                open={inboxOpen}
+                onOpenChange={setInboxOpen}
+                {...(userId ? { currentUserId: userId } : {})}
+                onOpenSession={openSession}
+              />
               <RemakeEntryDialog
                 brandId={brandId}
                 open={remakeEntryOpen}
