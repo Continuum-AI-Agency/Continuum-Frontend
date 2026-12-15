@@ -23,6 +23,7 @@ import { AgentWorkingIndicator } from './AgentWorkingIndicator';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ConceptPlan } from './ConceptPlan';
+import { DraftMediaProgressCard } from './DraftMediaCards';
 import { milestonesForMessage } from './deriveOrganicAnchors';
 import { HeadlessBatchCard } from './HeadlessBatchCard';
 import { MediaLibrarySearchResults } from './MediaLibrarySearchResults';
@@ -100,6 +101,7 @@ const MEDIA_STRIP_LABEL_KEYS = {
   getYouTubeOrganicAnalytics: 'stripYoutubeVideos',
   getOrganicAwarenessReport: 'tool_getTopPosts',
   correlateTrendsToPosts: 'stripMatchedPosts',
+  generate_draft_media: 'chatMedia.stripLabel',
 } as const;
 
 export function organicMediaStripLabel(
@@ -133,6 +135,8 @@ function cardKey(card: UiCard, index: number): string {
       return `agent_delegated:${card.data.callId}`;
     case 'headless_batch':
       return `headless_batch:${card.data.batchId}`;
+    case 'draft_media':
+      return `draft_media:${card.data.toolCallId}`;
     default:
       return String(index);
   }
@@ -402,6 +406,15 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                         brandId={brandId}
                         status={card.data}
                         live={isStreamingRow}
+                        onOpenDraft={openPlannerDraft}
+                      />
+                    );
+                  }
+                  if (card.type === 'draft_media') {
+                    return (
+                      <DraftMediaProgressCard
+                        key={cardKey(card, i)}
+                        progress={card.data}
                         onOpenDraft={openPlannerDraft}
                       />
                     );

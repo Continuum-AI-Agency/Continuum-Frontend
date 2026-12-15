@@ -88,6 +88,7 @@ function seedApplyClients(): void {
         const query = {
           select: () => query,
           eq: () => query,
+          is: () => query,
           single: async () =>
             schema === 'organic' && table === 'organic_calendar_drafts'
               ? { data: { updated_at: DRAFT_UPDATED_AT }, error: null }
@@ -191,6 +192,7 @@ describe('POST /api/organic/ai-studio/apply', () => {
               return query;
             },
             eq: () => query,
+            is: () => query,
             single: async () =>
               schema === 'organic' && table === 'organic_calendar_drafts'
                 ? { data: { updated_at: '2026-09-09T11:59:00.000Z' }, error: null }

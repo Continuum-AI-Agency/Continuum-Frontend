@@ -267,6 +267,8 @@ export async function POST(request: Request) {
       .select('updated_at')
       .eq('id', payload.draftId)
       .eq('brand_id', payload.brandProfileId)
+      // A draft in Trash is not editable until it is restored.
+      .is('deleted_at', null)
       .single();
     if (draftError || !draftRow)
       throw new Error(`Draft not found for apply: ${draftError?.message ?? 'no row'}`);

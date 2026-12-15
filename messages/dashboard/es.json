@@ -1282,5 +1282,13 @@
   "live_header_menu_canvas": "Este lienzo",
   "live_header_menu_places": "Ir a",
   "live_remake_menu": "Rehacer con un gesto",
-  "live_canvas_label": "Lienzo"
+  "live_canvas_label": "Lienzo",
+  "refresh_now_1486770": "Actualizar ahora",
+  "reconnect_bf8a9ea": "Reconectar",
+  "just_synced_numbers_refresh_at_most_every_5_a675b2c": "Recién sincronizado: los números se actualizan como máximo cada 5 minutos",
+  "m_938dc677e0": "Última sincronización: {time}",
+  "m_341555e709": "{platform}: hay que volver a conectar",
+  "m_5409f764f2": "{platform}: límite de solicitudes, reintentando",
+  "m_e292107172": "{platform}: falló la última sincronización",
+  "m_596fc74f1c": "Falló {time}"
 }

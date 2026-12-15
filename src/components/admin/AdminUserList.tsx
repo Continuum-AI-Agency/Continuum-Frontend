@@ -10,6 +10,7 @@ import {
 import {
   ArrowRightLeft,
   Building2,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -64,6 +65,7 @@ import type {
 import { BrandAccessEditor } from '@/components/admin/BrandAccessEditor';
 import { BrandTransferCombobox } from '@/components/admin/BrandTransferCombobox';
 import { BrandsTab } from '@/components/admin/tabs/BrandsTab';
+import { ProgramsTab } from '@/components/admin/tabs/ProgramsTab';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -1202,6 +1204,10 @@ export function AdminUserList({
             <Building2 className="size-4" />
             {uiText('brands_ec26be2')}
           </TabsTrigger>
+          <TabsTrigger value="programs" className="gap-2">
+            <CalendarClock className="size-4" />
+            {uiText('programs_tab')}
+          </TabsTrigger>
           <TabsTrigger value="workflows" className="gap-2">
             <Library className="size-4" />
             {uiText('m_825ce9e97d')}
@@ -1800,6 +1806,10 @@ export function AdminUserList({
           onRefresh={() => void loadBrands()}
           onViewWorkflows={handleViewBrandWorkflows}
         />
+      </TabsContent>
+
+      <TabsContent value="programs" className="min-h-0 space-y-4 overflow-y-auto">
+        {activeTab === 'programs' ? <ProgramsTab brands={brands} /> : null}
       </TabsContent>
 
       <TabsContent value="workflows" className="min-h-0 space-y-4 overflow-y-auto">

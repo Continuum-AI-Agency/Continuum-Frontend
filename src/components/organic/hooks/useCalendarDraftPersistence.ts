@@ -23,6 +23,7 @@ import {
   resolvePersistedRowDayId,
 } from '@/lib/organic/calendar-draft-persistence';
 import { getVisibleMonthRange } from '@/lib/organic/calendar-posts';
+import { trashDrafts } from '@/lib/organic/drafts-trash';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { newDraftFieldPatch } from '@/lib/organic/publishPlan';
 import { useCalendarStore } from '@/lib/organic/store';
@@ -48,6 +49,8 @@ type UseCalendarDraftPersistenceOptions = {
   timeZone?: string;
   /** A scheduled post's moment had passed, so the write floored it forward: tell the user. */
   onScheduleFloored?: (title: string, scheduledIso: string) => void;
+  /** Deleted drafts landed in Trash (backend row ids): offer Undo. */
+  onDraftsTrashed?: (backendIds: string[]) => void;
 };
 
 function parseUpdatedAt(value: string | null | undefined): number {
@@ -147,6 +150,7 @@ export function useCalendarDraftPersistence({
   platformAccountIds = {},
   timeZone,
   onScheduleFloored,
+  onDraftsTrashed,
 }: UseCalendarDraftPersistenceOptions) {
   const hydratedKeyRef = React.useRef<string | null>(null);
   // Re-render-visible mirror of hydratedKeyRef so consumers (e.g. the AI Studio
@@ -394,12 +398,14 @@ export function useCalendarDraftPersistence({
   ]);
 
   // Drain user-initiated draft deletions to the server. This is the ONLY path that
-  // deletes: an explicit, user-initiated, confirmed delete. It is brand-scoped
-  // rather than user-scoped so it also removes agent- and teammate-created rows,
-  // which would otherwise reappear on the next refetch. RLS scopes it to brand
-  // members.
+  // deletes: an explicit, user-initiated, confirmed delete. It moves the rows to Trash
+  // through the Backend (brand-scoped, so agent- and teammate-created rows go too), where
+  // they stay restorable for 30 days. A row the server refused (published since) comes
+  // back on the refetch.
   const pendingServerDeletes = useCalendarStore((s) => s.pendingServerDeletes);
   const clearPendingServerDeletes = useCalendarStore((s) => s.clearPendingServerDeletes);
+  const onDraftsTrashedRef = React.useRef(onDraftsTrashed);
+  onDraftsTrashedRef.current = onDraftsTrashed;
   React.useEffect(() => {
     if (!brandProfileId) return;
     if (pendingServerDeletes.length === 0) return;
@@ -407,23 +413,17 @@ export function useCalendarDraftPersistence({
     let cancelled = false;
 
     const run = async () => {
-      const user = await getSessionUser();
-      if (!user) return;
-      const organicSchema = supabase.schema('organic' as never) as any;
-      await Promise.all(
-        ids.map((id) =>
-          organicSchema
-            .from('organic_calendar_drafts')
-            .delete()
-            .eq('id', id)
-            .eq('brand_id', brandProfileId)
-            .then(({ error }: { error: unknown }) => {
-              if (!error) knownBackendIdsRef.current.delete(id);
-            }),
-        ),
-      );
-      // Clear the snapshot we processed regardless of per-row outcome so a row that
-      // is already gone can't wedge the queue; newly-queued ids survive.
+      try {
+        const result = await trashDrafts(brandProfileId, ids);
+        for (const id of result.trashed) knownBackendIdsRef.current.delete(id);
+        if (result.trashed.length > 0) onDraftsTrashedRef.current?.(result.trashed);
+        if (result.refused.length > 0) await refetch();
+      } catch {
+        // The cards are already gone locally; a refetch puts back anything the server kept.
+        await refetch().catch(() => undefined);
+      }
+      // Clear the snapshot we processed regardless of outcome so a row that is already
+      // gone can't wedge the queue; newly-queued ids survive.
       if (!cancelled) clearPendingServerDeletes(ids);
     };
 
@@ -431,7 +431,7 @@ export function useCalendarDraftPersistence({
     return () => {
       cancelled = true;
     };
-  }, [brandProfileId, pendingServerDeletes, clearPendingServerDeletes, supabase]);
+  }, [brandProfileId, pendingServerDeletes, clearPendingServerDeletes, refetch]);
 
   return { refetch, isHydrated };
 }

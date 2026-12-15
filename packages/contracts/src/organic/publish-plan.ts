@@ -19,6 +19,7 @@ import {
   assemblePlatformCaption,
   type HashtagTiers,
 } from '../media/instagram-caption';
+import { youtubeCopyOf } from './caption-guard';
 import {
   matchPublishFormat,
   normalizeFormatSpelling,
@@ -99,6 +100,10 @@ export interface PublishPlanDraft {
   /** Format spellings, freshest first. The first one that names a format wins. */
   formats: ReadonlyArray<string | null | undefined>;
   caption: string | null;
+  /** YouTube's own title (`copy.title`). The caption's first line stands in only when absent. */
+  youtubeTitle: string | null;
+  /** YouTube's own description (`copy.description`). The caption stands in only when absent. */
+  youtubeDescription: string | null;
   hashtags: HashtagTiers | null;
   publishingAssets: ReadonlyArray<PublishPlanAsset>;
   mediaSuggestion: PublishPlanMediaSuggestion | null;
@@ -545,10 +550,13 @@ export function publishPlanDraftFromRow(row: {
   const placement = asRecord(row.content_json);
   const copy = asRecord(placement['copy']);
   const hashtags = copy['hashtags'];
+  const youtubeCopy = youtubeCopyOf(copy);
   return {
     id: row.id,
     formats: draftFormatCandidates(row),
     caption: typeof copy['caption'] === 'string' ? copy['caption'] : null,
+    youtubeTitle: youtubeCopy.title,
+    youtubeDescription: youtubeCopy.description,
     hashtags: hashtags && typeof hashtags === 'object' ? (hashtags as HashtagTiers) : null,
     publishingAssets: (Array.isArray(placement['publishingAssets'])
       ? placement['publishingAssets']
@@ -1162,7 +1170,14 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── caption ──
-  const assembled = assemblePlatformCaption(platform, draft.caption, draft.hashtags);
+  // A YouTube draft's description is what goes out as its text; the caption stands in for it
+  // only when the draft has none (every draft written before `copy.description` existed).
+  const youtubeDescription = platform === 'youtube' ? draft.youtubeDescription : null;
+  const assembled = assemblePlatformCaption(
+    platform,
+    youtubeDescription ?? draft.caption,
+    draft.hashtags,
+  );
   let text: string | null = assembled.text || null;
   if (verb === 'story') {
     if (text) {
@@ -1255,7 +1270,11 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const youtube =
     platform === 'youtube'
       ? {
-          title: youtubeTitleFromCaption(text ?? ''),
+          // The draft's own title, cleaned and cut like a derived one; the caption's first line
+          // only when it has none.
+          title: draft.youtubeTitle
+            ? youtubeTitleFromCaption(draft.youtubeTitle)
+            : youtubeTitleFromCaption((youtubeDescription ? draft.caption : text) ?? ''),
           privacyStatus: 'public' as const,
           selfDeclaredMadeForKids: false as const,
         }

@@ -344,7 +344,7 @@ async function fetchMetadataFromTable(
   const repairedRows: Array<{
     user_id: string;
     brand_id: string;
-    state: Json;
+    state: NonNullable<Json>;
     is_active: boolean;
     updated_at: string;
   }> = [];
@@ -356,7 +356,7 @@ async function fetchMetadataFromTable(
       repairedRows.push({
         user_id: userId,
         brand_id: row.brand_id,
-        state: repaired.state as unknown as Json,
+        state: repaired.state as unknown as NonNullable<Json>,
         is_active: Boolean(row.is_active),
         updated_at: new Date().toISOString(),
       });
@@ -468,7 +468,7 @@ async function upsertMetadataRows(
   const rows = entries.map(([brandId, state]) => ({
     user_id: userId,
     brand_id: brandId,
-    state: state as unknown as Json,
+    state: state as unknown as NonNullable<Json>,
     is_active: false,
     updated_at: now,
   }));
@@ -541,7 +541,7 @@ async function upsertActiveBrand(
         {
           user_id: userId,
           brand_id: brandId,
-          state: state as unknown as Json,
+          state: state as unknown as NonNullable<Json>,
           is_active: true,
           updated_at: now,
         },
@@ -564,7 +564,7 @@ async function persistBrandState(
     .schema(ONBOARDING_SCHEMA)
     .from(ONBOARDING_TABLE)
     .update({
-      state: state as unknown as Json,
+      state: state as unknown as NonNullable<Json>,
       updated_at: new Date().toISOString(),
     })
     .eq('user_id', userId)
@@ -586,7 +586,7 @@ async function persistBrandState(
       {
         user_id: userId,
         brand_id: brandId,
-        state: state as unknown as Json,
+        state: state as unknown as NonNullable<Json>,
         is_active: false,
         updated_at: new Date().toISOString(),
       },

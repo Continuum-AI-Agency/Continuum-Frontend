@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-
+import { organicEdgeErrorResponse } from '@/lib/organic-metrics/edgeErrorResponse';
 import {
   organicAnalyticsScopeSchema,
   organicDateRangePresetSchema,
@@ -150,10 +150,7 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      return NextResponse.json(
-        { error: 'Failed to fetch TikTok organic analytics from edge function' },
-        { status: 500 },
-      );
+      return organicEdgeErrorResponse(error, 'Failed to fetch TikTok organic analytics');
     }
 
     const normalized = normalizeTikTokResponse(

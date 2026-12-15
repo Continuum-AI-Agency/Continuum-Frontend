@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  type DisconnectAffectedDraft,
+  type DisconnectPreview,
+  DisconnectPreviewSchema,
+  type DisconnectResult,
+  DisconnectResultSchema,
   type JainaSheetsExportRequest,
   type JainaSheetsExportResponse,
   jainaSheetsExportRequestSchema,
@@ -227,35 +232,34 @@ type StartGoogleDrivePickerParams = {
  * `platform_email` the Frontend never had — so those two disconnects always
  * returned 400.
  */
-export type DisconnectPreview = {
-  integrationId: string;
-  provider: string;
-  label: string;
-  accountCount: number;
-  brands: Array<{ id: string; name: string }>;
-  queuedPostCount: number;
-};
+export type { DisconnectPreview, DisconnectResult };
+export type AffectedDraft = DisconnectAffectedDraft;
 
-export type DisconnectResult = {
-  brandsRevoked: string[];
-  accountsRemoved: number;
-  postsDetached: number;
-};
-
+/**
+ * The preview and result are parsed against the shared contract. A Backend that predates
+ * duplicate-login removal omits the draft fields, so they default to "none" rather than
+ * failing the dialog.
+ */
 export async function fetchDisconnectPreview(integrationId: string): Promise<DisconnectPreview> {
-  return http.request({
+  const raw = await http.request<Record<string, unknown>>({
     path: `/integrations/connections/${encodeURIComponent(integrationId)}/disconnect-preview`,
     method: 'GET',
     cache: 'no-store',
   });
+  return DisconnectPreviewSchema.parse({
+    affectedDrafts: [],
+    isDuplicateLogin: false,
+    ...raw,
+  });
 }
 
 export async function disconnectConnection(integrationId: string): Promise<DisconnectResult> {
-  return http.request({
+  const raw = await http.request<Record<string, unknown>>({
     path: `/integrations/connections/${encodeURIComponent(integrationId)}/disconnect`,
     method: 'POST',
     cache: 'no-store',
   });
+  return DisconnectResultSchema.parse({ draftsRelinked: 0, ...raw });
 }
 
 export async function startGoogleDrivePicker(
@@ -457,10 +461,18 @@ export type UserIntegrationAssetRow = {
   // Computed client-side from the account's stored Graph permissions/tasks; only
   // meaningful for Meta ad accounts. Drives the "Read-only" badge (#155).
   role: MetaAccountRole | null;
+  // The login the row was synced through. One account reached by two logins arrives as two rows;
+  // the pickers show it once, through the newest login the provider still accepts.
+  login_status?: string | null;
+  login_connected_at?: string | null;
 };
 
-type RawUserIntegrationAssetRow = Omit<UserIntegrationAssetRow, 'role'> & {
+type RawUserIntegrationAssetRow = Omit<
+  UserIntegrationAssetRow,
+  'role' | 'login_status' | 'login_connected_at'
+> & {
   raw_payload: unknown;
+  user_integrations: { status: string | null; created_at: string | null } | null;
 };
 
 // The Graph `permissions`/tasks array lives inside the account's stored
@@ -499,14 +511,16 @@ export async function fetchUserIntegrationAssets(): Promise<UserIntegrationAsset
       external_account_id,
       ad_account_id,
       raw_payload,
-      user_integrations!inner(user_id)
+      user_integrations!inner(user_id, status, created_at)
     `)
     .eq('user_integrations.user_id', user.id);
 
   if (error) throw error;
   const rows = (data ?? []) as unknown as RawUserIntegrationAssetRow[];
-  return rows.map(({ raw_payload, ...row }) => ({
+  return rows.map(({ raw_payload, user_integrations: login, ...row }) => ({
     ...row,
+    login_status: login?.status ?? null,
+    login_connected_at: login?.created_at ?? null,
     role:
       row.type === 'meta_ad_account'
         ? deriveMetaAccountRole(extractPermissions(raw_payload))

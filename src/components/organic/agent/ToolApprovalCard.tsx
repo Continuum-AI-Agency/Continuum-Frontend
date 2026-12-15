@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/context-menu';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { type PublishAccount, usePublishAccountsState } from '@/lib/organic/publishTargets';
+import { DraftMediaApprovalCard } from './DraftMediaCards';
 import { HeadlessBatchApprovalCard } from './HeadlessBatchApprovalCard';
 import type { ToolApproval } from './types';
 
@@ -183,6 +184,18 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
     return (
       <HeadlessBatchApprovalCard
         quote={approval.batchPreview ?? null}
+        costPlan={approval.costPlan ?? null}
+        onApproveAction={props.onApproveAction}
+        onDenyAction={props.onDenyAction}
+        disabled={props.disabled}
+      />
+    );
+  }
+  // The drafts' images from the chat: the same fail-closed rule, with the price per draft.
+  if (approval.toolName === 'generate_draft_media') {
+    return (
+      <DraftMediaApprovalCard
+        quote={approval.draftMediaQuote ?? null}
         costPlan={approval.costPlan ?? null}
         onApproveAction={props.onApproveAction}
         onDenyAction={props.onDenyAction}

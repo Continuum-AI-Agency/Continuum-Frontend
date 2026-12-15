@@ -4,6 +4,7 @@ import { mediaCostPlanSchema } from '../headless-content/costPlan';
 import { headlessCreativeBlocksSchema } from '../headless-content/styles';
 import { aeoSnapshotCardSchema } from '../organic/aeo';
 import { uiMediaStripFrameSchema } from '../organic/chat-media';
+import { draftMediaQuoteSchema, uiDraftMediaFrameSchema } from '../organic/draft-media';
 import { headlessBatchQuoteSchema, uiHeadlessBatchFrameSchema } from '../organic/headless-batch';
 import { organicGeneratablePlatformSchema } from '../organic/publishing';
 import {
@@ -935,6 +936,8 @@ const toolApprovalRequiredSchema = z.object({
       batchPreview: headlessBatchQuoteSchema.optional(),
       /** Every model call the approved work makes, priced: the card's cost pre-plan. */
       costPlan: mediaCostPlanSchema.optional(),
+      /** generate_draft_media only: each draft it pays for and the set's price, for its one card. */
+      draftMediaQuote: draftMediaQuoteSchema.optional(),
     })
     .loose(),
 });
@@ -1303,6 +1306,7 @@ export const organicStreamFrameSchema = z.discriminatedUnion('type', [
   mediaSearchResultsFrameSchema,
   uiMediaStripFrameSchema,
   uiHeadlessBatchFrameSchema,
+  uiDraftMediaFrameSchema,
   contextMediaResolutionSchema,
   uiBrandBookFrameSchema,
   uiReadinessScorecardFrameSchema,
