@@ -1459,5 +1459,6 @@
   "disconnectDraftsRelinkCount": "{count, plural, one {# é revinculado sozinho a outro login da marca.} other {# são revinculados sozinhos a outro login da marca.}}",
   "disconnectDraftsUnlinkedCount": "{count, plural, one {# fica sem conta até você escolher uma.} other {# ficam sem conta até você escolher uma.}}",
   "disconnectDuplicateLoginNote": "Outro login seu alcança as mesmas contas, então elas continuam conectadas depois que você remover este.",
-  "disconnectDraftsRelinkedToast": "{count, plural, one { # rascunho foi revinculado ao seu outro login.} other { # rascunhos foram revinculados ao seu outro login.}}"
+  "disconnectDraftsRelinkedToast": "{count, plural, one { # rascunho foi revinculado ao seu outro login.} other { # rascunhos foram revinculados ao seu outro login.}}",
+  "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la."
 }

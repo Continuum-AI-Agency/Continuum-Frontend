@@ -20,6 +20,7 @@ import {
   type HashtagTiers,
 } from '../media/instagram-caption';
 import { youtubeCopyOf } from './caption-guard';
+import { instagramMusicSchema } from './music';
 import {
   matchPublishFormat,
   normalizeFormatSpelling,
@@ -307,6 +308,7 @@ export const publishPlanSchema = z.object({
     firstComment: z.string().nullable(),
     trial: z.object({ graduationStrategy: z.enum(['MANUAL', 'SS_PERFORMANCE']) }).nullable(),
     shareToFeed: z.boolean().nullable(),
+    audio: instagramMusicSchema.optional(),
     /** Null when the platform has no field for the label on this format. */
     aiGenerated: z.boolean().nullable(),
     altText: z.string().nullable(),
@@ -333,7 +335,9 @@ export const publishPlanSchema = z.object({
   /** Every way what goes out differs from what the user typed or attached. */
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
-  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed'])),
+  unsupportedOptions: z.array(
+    z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed', 'audio']),
+  ),
   /** The draft's format spelling when it names no format we know. It blocks: never a silent feed post. */
   unresolvedFormat: z.string().nullable().optional(),
   /**
@@ -1199,9 +1203,20 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── options and cover ──
+  const saved = savedPublishOptions(draft.savedPublishOptions, platform);
   const options: PublishOptions | undefined =
-    input.publishOptions ?? savedPublishOptions(draft.savedPublishOptions, platform);
+    input.publishOptions && saved?.audio
+      ? { ...input.publishOptions, audio: saved.audio }
+      : (input.publishOptions ?? saved);
   const unsupportedOptions = unsupportedPublishOptions(platform, format, options);
+  const malformedAudio =
+    'audio' in asRecord(asRecord(draft.savedPublishOptions)[platform]) && !saved?.audio;
+  if (
+    (malformedAudio ||
+      (options?.audio && options.audio.accountId !== input.account.boundAccountId)) &&
+    !unsupportedOptions.includes('audio')
+  )
+    unsupportedOptions.push('audio');
   const isReel = verb === 'reel';
   const chosen = isReel ? options?.thumbnail : undefined;
   let cover: PublishPlanCover | null = null;
@@ -1325,6 +1340,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     mediaPending,
     cover,
     options: {
+      ...(options?.audio ? { audio: options.audio } : {}),
       firstComment: unsupportedOptions.includes('firstComment')
         ? null
         : (options?.firstComment ?? null),

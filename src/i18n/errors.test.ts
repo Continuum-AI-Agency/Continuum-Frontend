@@ -2,7 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import { createTranslator } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
 import es from '../../messages/common/es.json';
-import { LocalizedUiError, uiErrorKey, uiErrorMessage, uiErrorSentence } from './errors';
+import {
+  accountAssignDeniedError,
+  LocalizedUiError,
+  uiErrorKey,
+  uiErrorMessage,
+  uiErrorSentence,
+} from './errors';
 
 describe('localized UI errors', () => {
   it('rewords known codes and statuses the Backend gave no sentence for', () => {
@@ -20,6 +26,12 @@ describe('localized UI errors', () => {
         t,
       ),
     ).toBe(uiErrorMessage({ code: 'rate_limited' }, t));
+  });
+  it('says who may assign an account when row-level security refuses it', () => {
+    const t = createTranslator({ locale: 'es', messages: es });
+    expect(uiErrorMessage(accountAssignDeniedError(), t)).toBe(
+      'Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.',
+    );
   });
   it("shows the Backend's own sentence instead of its status's generic copy", () => {
     const t = createTranslator({ locale: 'es', messages: es });
@@ -63,9 +75,9 @@ describe('localized UI errors', () => {
     expect(uiErrorSentence(new ApiError('internal', 403), t)).toBe(
       'No tienes permiso para realizar esta acción.',
     );
-    expect(
-      uiErrorSentence(new ApiError('', 403, undefined, { error: 'Forbidden' }), t),
-    ).toBe('No tienes permiso para realizar esta acción.');
+    expect(uiErrorSentence(new ApiError('', 403, undefined, { error: 'Forbidden' }), t)).toBe(
+      'No tienes permiso para realizar esta acción.',
+    );
     expect(uiErrorSentence(new Error(' '), t, 'Indexing failed')).toBe('Indexing failed');
     expect(uiErrorSentence(null, t)).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.');
   });
