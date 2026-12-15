@@ -1613,11 +1613,19 @@ describe('fastCut', () => {
   it('takes exactly one audio node as its bed', () => {
     expect(into('audio1', 'audio', 'audio-in')).toBe(true);
     expect(into('video1', 'video', 'audio-in')).toBe(false);
-    const bed = [{ id: 'b', source: 'audio2', target: 'cut1', sourceHandle: 'audio', targetHandle: 'audio-in' }];
+    const bed = [
+      {
+        id: 'b',
+        source: 'audio2',
+        target: 'cut1',
+        sourceHandle: 'audio',
+        targetHandle: 'audio-in',
+      },
+    ];
     expect(into('audio1', 'audio', 'audio-in', bed as never)).toBe(false);
   });
 
-  it('caps the pool at the planner\'s 24 sources', () => {
+  it("caps the pool at the planner's 24 sources", () => {
     expect(getTargetHandleConnectionLimit(node('c', 'fastCut'), 'media-in', [])).toBe(
       FAST_CUT_MEDIA_POOL_LIMIT,
     );

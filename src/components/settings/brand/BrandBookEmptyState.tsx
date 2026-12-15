@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import {
   approveOnboardingBrandProfile,
+  fetchPreviewStatus,
   PreviewRateLimitedError,
   runOnboardingPreview,
 } from '@/lib/onboarding/agentClient';
@@ -86,7 +87,7 @@ export function BrandBookEmptyState({
     setStatusLine(tUi('m_f132df62c3'));
 
     try {
-      await runBrandBookGeneration({
+      const { runId } = await runBrandBookGeneration({
         payload,
         signal: controller.signal,
         onEvent: (event) => {
@@ -96,11 +97,30 @@ export function BrandBookEmptyState({
         runPreview: runOnboardingPreview,
         approve: approveOnboardingBrandProfile,
       });
-      show({
-        title: tUi('m_a85c9517e3'),
-        description: tUi('m_06a1260092'),
-        variant: 'success',
-      });
+      const state = runId
+        ? (await fetchPreviewStatus(runId, { signal: controller.signal }).catch(() => null))
+            ?.saveState
+        : undefined;
+      if (controller.signal.aborted) return;
+      if (state === 'failed' || state === 'superseded' || state === 'none' || state === 'draft') {
+        show({
+          title: tUi('brandDnaReanalyzeFailed'),
+          description: tUi('brandDnaReanalyzeNotSaved', {
+            url: payload.brandProfile.website_url || brandName,
+          }),
+          variant: 'error',
+        });
+      } else if (state === 'saved') {
+        show({ title: tUi('m_a85c9517e3'), description: tUi('m_06a1260092'), variant: 'success' });
+      } else {
+        show({
+          title: tUi('brandDnaReanalyzeFinished'),
+          description: tUi('brandDnaReanalyzeUpdating'),
+          variant: 'info',
+        });
+      }
+      setIsGenerating(false);
+      setStatusLine(null);
       router.refresh();
     } catch (error) {
       if (controller.signal.aborted) return;

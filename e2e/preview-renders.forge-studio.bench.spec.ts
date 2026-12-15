@@ -31,7 +31,7 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:studio:e2e:bench — preview-renders: every Forge preview draws the picked format at its
@@ -56,7 +56,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //   bun run forge:studio:e2e:bench -- e2e/preview-renders.forge-studio.bench.spec.ts
 // ---------------------------------------------------------------------------
 
-const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
+const { serviceRoleKey, publishableKey } = loadForgeHostedEnv();
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = 'duane@continuumai.agency';
 const RUN_ID = process.env.FORGE_STUDIO_RUN_ID ?? String(Date.now());

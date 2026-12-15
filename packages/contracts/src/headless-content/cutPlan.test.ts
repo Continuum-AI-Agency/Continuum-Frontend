@@ -7,7 +7,9 @@ import {
   cutPlanInputSchema,
   cutPlanSchema,
   fastCutFps,
+  MAX_COLLAGE_TILES,
   planCuts,
+  planLayoutCuts,
   stutterBurstBeats,
 } from './cutPlan';
 
@@ -671,4 +673,41 @@ test('a rung outside the ladder is refused by the schema', () => {
       transients: [],
     }).success,
   ).toBe(false);
+});
+
+describe('planLayoutCuts', () => {
+  const input = (overrides: Partial<CutPlanInput>) =>
+    cutPlanInputSchema.parse({
+      beat: beatAt(150),
+      bars: 4,
+      pacing: 'build',
+      sources: SOURCES,
+      transients: [],
+      ...overrides,
+    });
+
+  test('a cut layout, or a collage that already fits, is planCuts as it is', () => {
+    const build = input({});
+    expect(planLayoutCuts(build)).toEqual(planCuts(build));
+    expect(planCuts(build).cuts.length).toBeLessThanOrEqual(MAX_COLLAGE_TILES);
+    expect(planLayoutCuts(build, 'collage')).toEqual(planCuts(build));
+  });
+
+  test('a collage past the tile cap is planned steady on the shortest rung that fits, same length', () => {
+    const stutter = input({ pacing: 'steady', rung: 0.05, bars: 8 });
+    const cut = planCuts(stutter);
+    expect(cut.cuts.length).toBeGreaterThan(MAX_COLLAGE_TILES);
+    const collage = planLayoutCuts(stutter, 'collage');
+    expect(collage.cuts.length).toBeLessThanOrEqual(MAX_COLLAGE_TILES);
+    expect(collage.frames / collage.fps).toBeCloseTo(cut.frames / cut.fps, 6);
+    const [rung] = new Set(collage.cuts.map((each) => each.rung));
+    // The next rung down would not have fitted.
+    const shorter = CUT_RUNGS_SEC[CUT_RUNGS_SEC.indexOf(rung as CutRungSec) + 1];
+    expect(planCuts({ ...stutter, rung: shorter }).cuts.length).toBeGreaterThan(MAX_COLLAGE_TILES);
+  });
+
+  test('16 bars at 70 BPM, an edit\'s longest montage, still fits a collage', () => {
+    const longest = input({ beat: beatAt(70), bars: 16 });
+    expect(planLayoutCuts(longest, 'collage').cuts.length).toBeLessThanOrEqual(MAX_COLLAGE_TILES);
+  });
 });

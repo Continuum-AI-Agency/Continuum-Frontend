@@ -469,7 +469,10 @@ export const fastCutRecipeSchema = z
     pacing: cutPacingSchema.default('build'),
     rung: cutRungSchema.optional(),
     bars: z.number().int().min(2).max(16).default(4),
-    transients: z.array(cutTransientKindSchema).max(4).default([...DEFAULT_CUT_TRANSIENTS]),
+    transients: z
+      .array(cutTransientKindSchema)
+      .max(4)
+      .default([...DEFAULT_CUT_TRANSIENTS]),
     /** collage: each cut snaps in as a tile on one canvas (the event-recap photo wall). */
     layout: cutLayoutSchema.default('cut'),
     imageModel: z.string().min(1).default('nano-banana-2'),

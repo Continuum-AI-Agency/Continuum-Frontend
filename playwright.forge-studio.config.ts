@@ -1,17 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
-import { loadProdSupabaseEnv } from './e2e/support/prodEnv';
+import { loadForgeHostedEnv } from './e2e/support/forgeHosted';
 
 // Dedicated harness for `forge:studio:e2e:bench` — Forge Studio in a real Chrome.
 //
 // Why its own file, like `playwright.optimizer.config.ts`:
 //
 //  1. PRODUCTION Supabase. /forge is server-rendered from the active brand, and the StarCraft
-//     owner and brand exist only in prod. `loadProdSupabaseEnv()` overwrites the Supabase env and
+//     owner and brand exist only in prod. `loadForgeHostedEnv()` overwrites the Supabase env and
 //     FAILS FAST if it does not resolve to prod, before the dev server spawns, so `.env.local`
 //     cannot pull it back to the local stack.
 //  2. Two modes, one backend decision, made here because NEXT_PUBLIC_API_URL is baked into the
 //     dev server at start:
-//       - fixtures (default): the backend is a DEAD port. The spec answers every
+//       - FORGE_STUDIO_LIVE=hosted-fixtures: the backend is a DEAD port. The spec answers every
 //         /api/ai-studio/** call with contract-parsed fixtures, and a dead upstream is what proves
 //         the assertions came from them rather than from a Fastify someone left on :4000.
 //       - FORGE_STUDIO_LIVE=1: the LOCAL backend (FORGE_STUDIO_API_URL, else a local API_URL, else
@@ -29,11 +29,11 @@ const isLocal = (url: string) => {
   }
 };
 
-// Read before loadProdSupabaseEnv(), which copies the Frontend .env's API_URL over it.
+// Read before loadForgeHostedEnv(), which copies the Frontend .env's API_URL over it.
 const operatorApiUrl = process.env.FORGE_STUDIO_API_URL?.trim();
 const inheritedApiUrl = process.env.API_URL?.trim();
 
-loadProdSupabaseEnv();
+loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const PORT = process.env.FORGE_STUDIO_E2E_PORT ?? '3115';
@@ -74,7 +74,8 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // Production sessions must never appear in a raw browser trace.
+    trace: 'off',
     video: 'off',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],

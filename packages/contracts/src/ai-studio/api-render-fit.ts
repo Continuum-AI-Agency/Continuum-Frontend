@@ -38,26 +38,24 @@ export type PixelBox = z.infer<typeof pixelBoxSchema>;
  * and the comp that box belongs to. `source` is null for text and shape layers — they have no
  * footage, so there is nothing to swap and no effective scale to take.
  */
-export const slotPlacementSchema = z
-  .object({
-    comp: z.string().min(1),
-    compSize: z.tuple([z.number().int().positive(), z.number().int().positive()]),
-    box: pixelBoxSchema,
-    boxSource: z.string().nullable().default(null),
-    source: z
-      .tuple([z.number().int().positive(), z.number().int().positive()])
-      .nullable()
-      .default(null),
-    sourceKind: z.string().nullable().default(null),
-    /**
-     * The leaf's transform is driven by an expression — a controller rig (`anchorAligment` and
-     * friends) that places, and usually fits, whatever asset lands there. `box` is then the
-     * SPOT the rig fills, not a rectangle the asset's own pixels would draw, so a swap cannot
-     * be predicted from it: the rig does the fitting, and the render is what shows the result.
-     */
-    rigged: z.boolean().default(false),
-  })
-  .strict();
+export const slotPlacementSchema = z.object({
+  comp: z.string().min(1),
+  compSize: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+  box: pixelBoxSchema,
+  boxSource: z.string().nullable().default(null),
+  source: z
+    .tuple([z.number().int().positive(), z.number().int().positive()])
+    .nullable()
+    .default(null),
+  sourceKind: z.string().nullable().default(null),
+  /**
+   * The leaf's transform is driven by an expression — a controller rig (`anchorAligment` and
+   * friends) that places, and usually fits, whatever asset lands there. `box` is then the
+   * SPOT the rig fills, not a rectangle the asset's own pixels would draw, so a swap cannot
+   * be predicted from it: the rig does the fitting, and the render is what shows the result.
+   */
+  rigged: z.boolean().default(false),
+});
 export type SlotPlacement = z.infer<typeof slotPlacementSchema>;
 
 export const apiRenderFitStateSchema = z.enum(['ok', 'clipped', 'unknown']);
@@ -90,60 +88,60 @@ export type ApiRenderFitUnknownReason = z.infer<typeof apiRenderFitUnknownReason
 /** The reasons a re-parse would clear. `rigged` is not one of them, and never will be. */
 export const REPAIRABLE_FIT_REASONS: readonly ApiRenderFitUnknownReason[] = ['unplaced', 'unsized'];
 
-export const apiRenderFitCoverSchema = z
-  .object({ key: z.string(), label: z.string(), coverage: z.number().min(0).max(1) })
-  .strict();
+export const apiRenderFitCoverSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  coverage: z.number().min(0).max(1),
+});
 
-export const apiRenderFitVerdictSchema = z
-  .object({
-    key: z.string(),
-    state: apiRenderFitStateSchema,
-    /** What was placed. `text` is laid out exactly (the Live kit), so a text `clipped` is a fail. */
-    subject: z.enum(['media', 'text']).default('media'),
-    shapeClass: shapeClassSchema.nullable().default(null),
-    box: pixelBoxSchema.nullable().default(null),
-    /** Pixels outside the canvas per edge: left, top, right, bottom. */
-    clippedPx: z.tuple([z.number(), z.number(), z.number(), z.number()]).nullable().default(null),
-    insideFraction: z.number().min(0).max(1).nullable().default(null),
-    scale: z.tuple([z.number(), z.number()]).nullable().default(null),
-    covers: z.array(apiRenderFitCoverSchema).default([]),
-    /** Set only when `state` is `unknown`. Defaulted for rows written before it existed. */
-    unknownReason: apiRenderFitUnknownReasonSchema.nullable().default(null),
-    why: z.string(),
-  })
-  .strict();
+export const apiRenderFitVerdictSchema = z.object({
+  key: z.string(),
+  state: apiRenderFitStateSchema,
+  /** What was placed. `text` is laid out exactly (the Live kit), so a text `clipped` is a fail. */
+  subject: z.enum(['media', 'text']).default('media'),
+  shapeClass: shapeClassSchema.nullable().default(null),
+  box: pixelBoxSchema.nullable().default(null),
+  /** Pixels outside the canvas per edge: left, top, right, bottom. */
+  clippedPx: z.tuple([z.number(), z.number(), z.number(), z.number()]).nullable().default(null),
+  insideFraction: z.number().min(0).max(1).nullable().default(null),
+  scale: z.tuple([z.number(), z.number()]).nullable().default(null),
+  covers: z.array(apiRenderFitCoverSchema).default([]),
+  /**
+   * Set only when `state` is `unknown`. Defaulted for rows written before it existed; a reason
+   * this build does not know reads as unclassified.
+   */
+  unknownReason: apiRenderFitUnknownReasonSchema.nullable().catch(null),
+  why: z.string(),
+});
 export type ApiRenderFitVerdict = z.infer<typeof apiRenderFitVerdictSchema>;
 
-export const apiRenderFitReportSchema = z
-  .object({
-    comp: z
-      .object({
-        name: z.string(),
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-      })
-      .strict()
-      .nullable()
-      .default(null),
-    slots: z.array(apiRenderFitVerdictSchema).default([]),
-    /**
-     * Whether the finished frame should go to the judge.
-     *
-     * True when this check could not answer (`unknown`) or answered badly (`clipped`) — the
-     * residue. A frame every deterministic gate passed cleanly is not judged, which is what
-     * keeps the judge from being a per-render tax on renders nobody had a question about.
-     */
-    escalate: z.boolean(),
-    /**
-     * Slot keys whose `unknown` a re-parse would clear — never the rig-placed ones.
-     *
-     * This is the list worth acting on. Empty means every escalation on this frame is expected,
-     * and the judge is doing the job nothing else can.
-     */
-    repairable: z.array(z.string()).default([]),
-    why: z.string(),
-  })
-  .strict();
+export const apiRenderFitReportSchema = z.object({
+  comp: z
+    .object({
+      name: z.string(),
+      width: z.number().int().positive(),
+      height: z.number().int().positive(),
+    })
+    .nullable()
+    .default(null),
+  slots: z.array(apiRenderFitVerdictSchema).default([]),
+  /**
+   * Whether the finished frame should go to the judge.
+   *
+   * True when this check could not answer (`unknown`) or answered badly (`clipped`) — the
+   * residue. A frame every deterministic gate passed cleanly is not judged, which is what
+   * keeps the judge from being a per-render tax on renders nobody had a question about.
+   */
+  escalate: z.boolean(),
+  /**
+   * Slot keys whose `unknown` a re-parse would clear — never the rig-placed ones.
+   *
+   * This is the list worth acting on. Empty means every escalation on this frame is expected,
+   * and the judge is doing the job nothing else can.
+   */
+  repairable: z.array(z.string()).default([]),
+  why: z.string(),
+});
 export type ApiRenderFitReport = z.infer<typeof apiRenderFitReportSchema>;
 
 // The forge's own three roundings, matched exactly. They are not cosmetic: a caller comparing

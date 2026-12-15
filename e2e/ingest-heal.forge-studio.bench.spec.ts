@@ -14,7 +14,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { type MintedSession, mintSessionBundleForEmail } from './support/auth';
 import { STARCRAFT_BRAND_ID } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:ingest-heal — the three client packages that stopped on 2026-09-21, driven through the
@@ -41,7 +41,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //     bunx playwright test --config playwright.forge-studio.config.ts e2e/ingest-heal.forge-studio.bench.spec.ts
 // ---------------------------------------------------------------------------
 
-const { serviceRoleKey } = loadProdSupabaseEnv();
+const { serviceRoleKey } = loadForgeHostedEnv();
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = 'duane@continuumai.agency';
 const DOWNLOADS = process.env.FORGE_HEAL_FILES ?? join(homedir(), 'Downloads');

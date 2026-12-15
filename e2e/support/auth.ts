@@ -1,6 +1,5 @@
 import { combineChunks, createChunks, stringFromBase64URL, stringToBase64URL } from '@supabase/ssr';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { managementSql } from './prodEnv';
 import { leaseSession } from './sessionCache';
 
 // Supabase auth-mint helper for Playwright E2E.
@@ -359,6 +358,7 @@ export async function revokeBenchSession(
     // GoTrue removes a session only through a token of it; with none left, the row goes
     // directly — this one session, of this user, on the project the bench ran against.
     try {
+      const { managementSql } = await import('./prodEnv');
       const left = await managementSql<{ n: number }>(
         `delete from auth.sessions where id = '${sessionId}' and user_id = '${userId}';
          select count(*)::int as n from auth.sessions where id = '${sessionId}';`,

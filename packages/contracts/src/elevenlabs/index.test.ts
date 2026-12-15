@@ -75,7 +75,10 @@ describe('lip-sync job ids', () => {
   it('round-trip the generation ids in order', () => {
     const jobId = encodeElevenLabsLipSyncJobId(['JWr5N6X9ZTqf8jD2LmQb', 'Q8mVr2LpXcT4nB6yJdKw']);
     expect(jobId).toBe('ell_JWr5N6X9ZTqf8jD2LmQb.Q8mVr2LpXcT4nB6yJdKw');
-    expect(decodeElevenLabsLipSyncJobId(jobId)).toEqual(['JWr5N6X9ZTqf8jD2LmQb', 'Q8mVr2LpXcT4nB6yJdKw']);
+    expect(decodeElevenLabsLipSyncJobId(jobId)).toEqual([
+      'JWr5N6X9ZTqf8jD2LmQb',
+      'Q8mVr2LpXcT4nB6yJdKw',
+    ]);
   });
 
   it('reject anything that is not one', () => {

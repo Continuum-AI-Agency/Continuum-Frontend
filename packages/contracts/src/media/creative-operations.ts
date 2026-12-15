@@ -51,7 +51,7 @@ export const registerGeneratedAssetOperationSchema = z
     bucket: z.string().min(1).max(100),
     storagePath: z.string().min(1).max(1024),
     fileName: z.string().min(1).max(255),
-    mimeType: z.string().regex(/^(image|video|audio)\//),
+    mimeType: z.string().regex(/^[\w.+-]+\/[\w.+-]+$/),
     width: z.number().int().positive().nullable().optional(),
     height: z.number().int().positive().nullable().optional(),
     durationMs: z.number().int().nonnegative().nullable().optional(),
@@ -82,7 +82,9 @@ export const registerGeneratedAssetOperationSchema = z
     idempotencyKey: z.string().min(1).max(200),
   })
   .strict()
-  .superRefine(({ kind, mimeType }, ctx) => {
+  .superRefine(({ kind, mimeType, source }, ctx) => {
+    // MCP registers uploaded documents in place; generated `file` remains legacy audio.
+    if (kind === 'file' && source === 'upload' && !/^(image|video)\//.test(mimeType)) return;
     const expected = kind === 'file' ? 'audio/' : `${kind}/`;
     if (!mimeType.startsWith(expected)) {
       ctx.addIssue({ code: 'custom', path: ['mimeType'], message: `expected ${expected} media` });

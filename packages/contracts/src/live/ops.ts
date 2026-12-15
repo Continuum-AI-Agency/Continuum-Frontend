@@ -4,6 +4,7 @@
 //   update  ≈ updateDataModel — patch a module in place (envelope, title, reason, size, zone)
 //   remove  ≈ deleteSurface — the module leaves the canvas (state `removed`)
 //   pin / lock — hold a module where it is / freeze its envelope
+//   move    — the module takes another place in the canvas order (`position`, 0 is the headline)
 //   refresh — re-run the module's spec and replace its envelope in place
 //
 // Two shapes:
@@ -23,7 +24,15 @@ import {
   liveZoneSchema,
 } from './module';
 
-export const liveOpKindSchema = z.enum(['place', 'update', 'remove', 'pin', 'lock', 'refresh']);
+export const liveOpKindSchema = z.enum([
+  'place',
+  'update',
+  'remove',
+  'pin',
+  'lock',
+  'move',
+  'refresh',
+]);
 export type LiveOpKind = z.infer<typeof liveOpKindSchema>;
 
 /** A module to place. The Backend fills archetype from the catalog, and id/zone/turn/seq. */
@@ -67,6 +76,8 @@ export const liveOpSchema = z
     module: liveModuleDraftSchema.optional(),
     /** For `update`; for `pin`/`lock` the Backend reads `patch.pinned` / `patch.locked` (default true). */
     patch: liveModulePatchSchema.optional(),
+    /** Required for `move`: the place it takes in the canvas order, from 0; past the end is last. */
+    position: z.number().int().min(0).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.op === 'place' && !value.module) {
@@ -74,6 +85,9 @@ export const liveOpSchema = z
     }
     if (value.op !== 'place' && !value.moduleId) {
       ctx.addIssue({ code: 'custom', message: `${value.op} needs moduleId`, path: ['moduleId'] });
+    }
+    if (value.op === 'move' && value.position === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'move needs position', path: ['position'] });
     }
   });
 export type LiveOp = z.infer<typeof liveOpSchema>;
@@ -88,6 +102,50 @@ export type LiveOp = z.infer<typeof liveOpSchema>;
  */
 export function liveWindowSwitchOp(moduleId: string, range: LiveSwitchableRange): LiveOp {
   return { op: 'update', moduleId, patch: { params: { range } } };
+}
+
+/** Calendar months a person can switch a module to (owner decision 2026-12-11), on entries whose
+ *  read takes explicit `since`/`until`: the month so far (to yesterday) and the whole last month. */
+export const LIVE_MONTH_WINDOWS = ['this_month', 'last_month'] as const;
+export type LiveMonthWindow = (typeof LIVE_MONTH_WINDOWS)[number];
+
+/** Whether an entry's read takes explicit calendar days, so it can read a month. */
+export function liveEntryReadsMonths(entry: { params: readonly string[] }): boolean {
+  return entry.params.includes('since') && entry.params.includes('until');
+}
+
+const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+
+/**
+ * The days a month window covers on `today` (an ISO date, the reader's calendar day): this month
+ * runs from its first day to yesterday, so it is null on the first of the month; last month is
+ * the whole previous month.
+ */
+export function liveMonthDates(
+  window: LiveMonthWindow,
+  today: string,
+): { since: string; until: string } | null {
+  const [year, month, day] = today.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  if (window === 'this_month') {
+    if (day === 1) return null;
+    return {
+      since: isoDay(new Date(Date.UTC(year, month - 1, 1))),
+      until: isoDay(new Date(Date.UTC(year, month - 1, day - 1))),
+    };
+  }
+  return {
+    since: isoDay(new Date(Date.UTC(year, month - 2, 1))),
+    until: isoDay(new Date(Date.UTC(year, month - 1, 0))),
+  };
+}
+
+/** The person's op that re-reads a module over a calendar month. */
+export function liveMonthSwitchOp(
+  moduleId: string,
+  dates: { since: string; until: string },
+): LiveOp {
+  return { op: 'update', moduleId, patch: { params: { since: dates.since, until: dates.until } } };
 }
 
 export const LIVE_OP_VERSION = '1' as const;
@@ -120,6 +178,8 @@ export const liveToolOpInputSchema = z.object({
   size: liveSizeSchema.optional(),
   /** For `pin` / `lock`: false un-pins / un-locks. Defaults to true. */
   value: z.boolean().optional(),
+  /** For `move`: the place in the canvas order, from 0 (the headline). */
+  position: z.number().int().min(0).optional(),
 });
 export type LiveToolOpInput = z.infer<typeof liveToolOpInputSchema>;
 
@@ -157,6 +217,16 @@ export function liveOpFromToolInput(
     case 'lock': {
       const patch: LiveModulePatch = input.op === 'pin' ? { pinned: flag } : { locked: flag };
       const parsed = liveOpSchema.safeParse({ op: input.op, moduleId: input.moduleId, patch });
+      return parsed.success
+        ? { ok: true, op: parsed.data }
+        : { ok: false, error: parsed.error.message };
+    }
+    case 'move': {
+      const parsed = liveOpSchema.safeParse({
+        op: 'move',
+        moduleId: input.moduleId,
+        position: input.position,
+      });
       return parsed.success
         ? { ok: true, op: parsed.data }
         : { ok: false, error: parsed.error.message };

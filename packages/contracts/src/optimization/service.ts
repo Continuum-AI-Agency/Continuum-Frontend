@@ -1864,10 +1864,11 @@ export type EntityBudgetTarget = z.infer<typeof EntityBudgetTargetSchema>;
 
 export const ApplyEntityBudgetRequestSchema = z
   .object({
-    /** Asserted against the portfolio's own brand at the service, after the edge already
-     *  proved the caller can reach it: a body naming one brand and a portfolio of another is
-     *  refused (`brand_mismatch`), never written. */
-    brand_id: z.string().uuid(),
+    /** The service takes the brand from the portfolio row. The edge checks the caller's
+     *  brand against that row itself and forwards none (tenant rule 11). Accepted, and still
+     *  refused as `brand_mismatch` when it names another brand, so an edge deployed before
+     *  this rule keeps working; absent is the normal case. */
+    brand_id: z.string().uuid().optional(),
     portfolio_id: z.string().uuid(),
     targets: z
       .array(EntityBudgetTargetSchema)

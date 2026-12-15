@@ -871,6 +871,40 @@ describe('buildNodePayload', () => {
       expect(payload?.context?.documents?.[0].content).toBe('doc content');
     });
 
+    it('keeps legacy document text and ignores unreadable saved entries', async () => {
+      const prompt = {
+        id: 'prompt',
+        type: 'string',
+        position: { x: 0, y: 0 },
+        data: { value: 'Summarize' },
+      };
+      const file = {
+        id: 'file',
+        type: 'document',
+        position: { x: 0, y: 0 },
+        data: {
+          value: '',
+          documents: [
+            null,
+            { content: 42 },
+            { name: ' ', extractedText: ' first page ' },
+            { sourceDocumentId: 'reference', type: 'pdf' },
+          ],
+        },
+      };
+      const payload = await buildEnrichPayload(
+        prompt,
+        new Map(),
+        [prompt, file],
+        [{ id: 'e', source: 'file', target: 'prompt', targetHandle: 'document' }],
+        'brand-1',
+      );
+      expect(payload?.context?.documents).toMatchObject([
+        { name: 'document', type: 'txt', extractedText: ' first page ' },
+        { name: 'document', type: 'pdf', sourceDocumentId: 'reference' },
+      ]);
+    });
+
     it('should include source metadata for connected video inputs', async () => {
       const node: StudioNode = {
         id: 'string',
@@ -1043,7 +1077,11 @@ describe('buildNodePayload', () => {
       };
       const payload = buildNanoGenPayload(node, new Map(), [], [], 'brand-1');
       expect(payload?.brandBookPieces).toEqual(['colors', 'typography', 'logo']);
-      expect(toBackendPayload(payload!).brand_book_pieces).toEqual(['colors', 'typography', 'logo']);
+      expect(toBackendPayload(payload!).brand_book_pieces).toEqual([
+        'colors',
+        'typography',
+        'logo',
+      ]);
     });
 
     it('passes an explicit piece selection through to the backend payload', () => {
@@ -1206,7 +1244,11 @@ describe('buildNodePayload', () => {
         data: { model: 'veo-3.1', prompt: 'A video', enhancePrompt: false },
       };
       const payload = buildVeoPayload(node, new Map(), [], [], 'brand-1');
-      expect(toBackendPayload(payload!).brand_book_pieces).toEqual(['colors', 'typography', 'logo']);
+      expect(toBackendPayload(payload!).brand_book_pieces).toEqual([
+        'colors',
+        'typography',
+        'logo',
+      ]);
     });
   });
 });

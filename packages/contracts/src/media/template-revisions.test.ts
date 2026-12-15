@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { apiRenderJobListQuerySchema } from '../ai-studio/api-renders';
 import {
+  diffTemplateRevisionEdits,
   saveTemplateRevisionRequestSchema,
   setTemplateVariantDefaultRequestSchema,
   templateRevisionEditsSchema,
@@ -10,6 +11,28 @@ import {
 } from './template-revisions';
 
 describe('immutable template revision edits', () => {
+  test('a Unity variant keeps field values, a project path and a version-pinned picture', () => {
+    const pin = { assetId: crypto.randomUUID(), versionId: crypto.randomUUID() };
+    const unity = {
+      values: { 'hero.tint': '#112233', 'arena.rock.sprite': 'Assets/Art/rock_2.png', logo: pin },
+      outputId: 'Arena/Main Camera',
+      overrides: { width: 512 },
+    };
+    expect(templateRevisionEditsSchema.parse({ unity }).unity).toEqual(unity);
+    expect(
+      templateRevisionEditsSchema.safeParse({
+        unity: { ...unity, values: { logo: { assetId: pin.assetId } } },
+      }).error?.issues[0]?.path,
+    ).toEqual(['unity', 'values', 'logo']);
+    expect(templateRevisionEditsSchema.safeParse({ unity: { values: {} } }).success).toBe(false);
+    expect(
+      diffTemplateRevisionEdits(
+        templateRevisionEditsSchema.parse({ unity }),
+        templateRevisionEditsSchema.parse({ unity: { ...unity, outputId: 'Arena/Other' } }),
+      ).unity?.to,
+    ).toMatchObject({ outputId: 'Arena/Other' });
+  });
+
   test('separate compositions can reuse a layer ID without collisions', () => {
     expect(
       templateRevisionEditsSchema.parse({
@@ -153,5 +176,46 @@ describe('immutable template revision edits', () => {
     expect(
       apiRenderJobListQuerySchema.safeParse({ brandId: templateId, variantId: 'v1' }).success,
     ).toBe(false);
+  });
+});
+
+describe('template revision edit diff', () => {
+  const edits = templateRevisionEditsSchema.parse({
+    layers: [{ compId: 1, layerId: 2, text: 'Hello', opacity: 50 }],
+    slots: [{ slotKey: 'headline', defaultValue: 'Hi', charBudget: 20 }],
+    orders: [{ compId: 1, layerIds: [2, 3] }],
+  });
+
+  test('identical revisions differ in nothing', () => {
+    expect(diffTemplateRevisionEdits(edits, edits)).toEqual({ layers: [], slots: [], orders: [] });
+  });
+
+  test('changed, new and unset fields per layer, field, order and recolour', () => {
+    const next = templateRevisionEditsSchema.parse({
+      layers: [
+        { compId: 1, layerId: 2, text: 'Bye' },
+        { compId: 4, layerId: 2, visible: false },
+      ],
+      slots: [{ slotKey: 'headline', defaultValue: 'Hi', charBudget: 30 }],
+      orders: [{ compId: 1, layerIds: [3, 2] }],
+      recolor: { palette: ['#112233'] },
+    });
+    expect(diffTemplateRevisionEdits(edits, next)).toEqual({
+      layers: [
+        {
+          key: '1:2',
+          compId: 1,
+          layerId: 2,
+          changes: [
+            { field: 'opacity', from: 50 },
+            { field: 'text', from: 'Hello', to: 'Bye' },
+          ],
+        },
+        { key: '4:2', compId: 4, layerId: 2, changes: [{ field: 'visible', to: false }] },
+      ],
+      slots: [{ slotKey: 'headline', changes: [{ field: 'charBudget', from: 20, to: 30 }] }],
+      orders: [{ compId: 1, from: [2, 3], to: [3, 2] }],
+      recolor: { to: { palette: ['#112233'] } },
+    });
   });
 });

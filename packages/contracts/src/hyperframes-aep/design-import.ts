@@ -1,15 +1,20 @@
-// A layered Photoshop or Illustrator file → an editable After Effects template.
+// A layered Photoshop or Illustrator file, or a Premiere Pro project → an editable After Effects
+// template.
 //
 // The Backend reads what only it can read cheaply (ag-psd: text engine data, visibility, smart
 // objects, artboards) and sends the forge a plan; the forge imports the file the way After
 // Effects' own "Import As Composition" does and writes the project around it. The map that comes
-// back is the same `hyperframes-map.json` every authored package carries.
+// back is the same `hyperframes-map.json` every authored package carries. A Premiere project is not
+// read here at all: the forge fetches its whole package and writes the project from it.
 
 import { z } from 'zod';
 import { hyperframesAepChannelSchema, hyperframesAepKeySchema } from './scene';
 
-export const designImportSourceSchema = z.enum(['photoshop', 'illustrator']);
+export const designImportSourceSchema = z.enum(['photoshop', 'illustrator', 'premiere']);
 export type DesignImportSource = z.infer<typeof designImportSourceSchema>;
+/** A layered still, read into a `DesignPlan` by the Backend. */
+export const layeredDesignSourceSchema = designImportSourceSchema.exclude(['premiere']);
+export type LayeredDesignSource = z.infer<typeof layeredDesignSourceSchema>;
 
 const boxSchema = z
   .object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
@@ -205,11 +210,15 @@ export const designPlanSchema = z
   .strict();
 export type DesignPlan = z.infer<typeof designPlanSchema>;
 
+const forgeUploadTargetSchema = z
+  .object({ url: z.url(), headers: z.record(z.string(), z.string()).optional() })
+  .strict();
+
 /** `POST /v1/aep/import-design` on template-forge. */
 export const forgeDesignImportRequestSchema = z
   .object({
     version: z.literal(1),
-    source: designImportSourceSchema,
+    source: layeredDesignSourceSchema,
     title: z.string().min(1),
     /** The source itself — Illustrator only; a Photoshop import travels as `psd`. */
     file: z
@@ -235,15 +244,38 @@ export const forgeDesignImportRequestSchema = z
     /** The plan's audio clips the Library holds, each with a URL the forge fetches once. */
     audio: z.array(designAudioClipSchema.extend({ url: z.url() }).strict()).optional(),
     /** A signed PUT target for the zip: a PSD package reaches 250 MB, too big to carry as base64. */
-    upload: z
-      .object({ url: z.url(), headers: z.record(z.string(), z.string()).optional() })
-      .strict(),
+    upload: forgeUploadTargetSchema,
   })
   .strict();
 export type ForgeDesignImportRequest = z.infer<typeof forgeDesignImportRequestSchema>;
 
-/** `POST /api/ai-studio/templates/:assetId/import-design` — a Library PSD/AI as a Forge template. */
-export const designImportRequestSchema = z.object({ brandId: z.uuid() }).strict();
+/**
+ * `POST /v1/aep/import-design` for a Premiere Pro project. `packageUrl` is a signed GET of the
+ * Library's file: a `.prproj`, or a zip of one top-level folder holding `<name>.prproj`, `media/…`
+ * and `media.json` (`{ version: 1, media: [{ path, file }] }`). The forge answers like a design
+ * import, plus `unmapped`: what the project holds that the template does not carry. It refuses
+ * (422) with `premiere_package_invalid`, `premiere_media_missing`, `premiere_media_offline`,
+ * `premiere_no_sequences` or `PARSE_FAILED`.
+ */
+export const forgePremiereImportRequestSchema = z
+  .object({
+    version: z.literal(1),
+    source: z.literal('premiere'),
+    title: z.string().min(1),
+    design: z.object({ packageUrl: z.url() }).strict(),
+    upload: forgeUploadTargetSchema,
+  })
+  .strict();
+export type ForgePremiereImportRequest = z.infer<typeof forgePremiereImportRequestSchema>;
+
+/**
+ * `POST /api/ai-studio/templates/:assetId/import-design` — a Library PSD/AI/Premiere project as a
+ * Forge template. `revisionOf` names a template of the same brand: the import becomes its next
+ * revision (answered with that template's id and `status: 'revised'`) instead of a new template.
+ */
+export const designImportRequestSchema = z
+  .object({ brandId: z.uuid(), revisionOf: z.uuid().optional() })
+  .strict();
 export type DesignImportRequest = z.infer<typeof designImportRequestSchema>;
 
 export const designImportResponseSchema = z
@@ -251,7 +283,7 @@ export const designImportResponseSchema = z
     /** The Library asset holding the authored package — the Forge template's source. */
     assetId: z.string().min(1),
     parseState: z.string().min(1),
-    status: z.enum(['created', 'exists']),
+    status: z.enum(['created', 'exists', 'revised']),
   })
   .strict();
 export type DesignImportResponse = z.infer<typeof designImportResponseSchema>;
@@ -276,7 +308,7 @@ export type DesignArrangement = z.infer<typeof designArrangementSchema>;
 /** `GET /api/ai-studio/templates/:assetId/design-layers` — what a design-import template stacks. */
 export const designLayersResponseSchema = z
   .object({
-    source: designImportSourceSchema,
+    source: layeredDesignSourceSchema,
     /** The source file's artboards; a document without artboards is one canvas with id null. */
     artboards: z.array(
       z
@@ -333,7 +365,7 @@ export const forgeArtworkRepairRequestSchema = z
         z
           .object({
             file: z.string().min(1),
-            source: designImportSourceSchema,
+            source: layeredDesignSourceSchema,
             width: z.number().int().positive(),
             height: z.number().int().positive(),
             layers: z.array(

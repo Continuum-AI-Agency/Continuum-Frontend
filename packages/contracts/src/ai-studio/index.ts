@@ -16,6 +16,7 @@ export * from './canvas-graph-change';
 export * from './canvas-media-signing';
 export * from './canvas-publishing';
 export * from './canvas-render';
+export * from './color-lenient';
 export * from './contact-sheet';
 export * from './design-grounding';
 export * from './editor-clip-edits';

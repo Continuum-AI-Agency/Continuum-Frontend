@@ -559,6 +559,12 @@ export type AdminBrandAccess = z.infer<typeof adminBrandAccessSchema>;
 /** The largest Canvas-credit grant one admin action may make. */
 export const ADMIN_CREDIT_GRANT_MAX_USD = 1000;
 
+/**
+ * A grant at or above this many credits ($100) is called out as large before it is
+ * confirmed, on the admin page and in the admin MCP, so an extra zero is caught.
+ */
+export const ADMIN_CREDIT_LARGE_GRANT_CREDITS = 10_000;
+
 /** What "Full access" turns on: every product, Trends Pro, and the providers Trends Pro uses. */
 export const FULL_ACCESS_ADDONS = ['provider_exa', 'provider_serpapi', 'provider_apify'] as const;
 

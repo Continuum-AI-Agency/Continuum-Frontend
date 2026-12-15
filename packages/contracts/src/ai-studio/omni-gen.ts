@@ -14,6 +14,12 @@ export const OMNI_GEN_MODEL_ID = 'gemini-omni-flash' as const;
 // The actual Interactions API model the Backend calls.
 export const OMNI_GEN_BACKEND_MODEL = 'gemini-omni-1.2-flash' as const;
 
+// reference_to_video takes one to three images; past that Omni switches to image_to_video
+// and the first image becomes the opening frame, so an Element's identity is no longer held.
+export const OMNI_MAX_REFERENCE_IMAGES = 3;
+// Lengths Omni is measured to honour (3 s came back 3.008 s); past 8 s is untested.
+export const OMNI_DURATION_SECONDS = { min: 3, max: 8 } as const;
+
 export const omniAspectRatioSchema = z.enum(['16:9', '9:16']);
 export type OmniAspectRatio = z.infer<typeof omniAspectRatioSchema>;
 
@@ -66,6 +72,17 @@ export const omniGenRequestSchema = z
     resolution: omniResolutionSchema.optional(),
     // Reference images seed the FIRST generate only (v1); edits are text-only.
     references: z.array(omniReferenceImageSchema).max(6).optional(),
+    // Saved Elements (character, wardrobe, location…) for a generate turn. The Backend reads
+    // each one's reference image from this brand's Library, sends it ahead of `references`,
+    // and names it by position in the prompt, so the browser never ships Element bytes.
+    elementIds: z.array(z.string().min(1)).max(OMNI_MAX_REFERENCE_IMAGES).optional(),
+    // Clip length in whole seconds for a generate turn; absent lets Omni pick (3–10 s).
+    durationSeconds: z
+      .number()
+      .int()
+      .min(OMNI_DURATION_SECONDS.min)
+      .max(OMNI_DURATION_SECONDS.max)
+      .optional(),
     // The clip an edit/extend turn acts on when it is not threading a prior
     // interaction — i.e. a video wired into the node from elsewhere on the canvas.
     sourceVideo: omniSourceVideoSchema.optional(),
@@ -83,6 +100,25 @@ export const omniGenRequestSchema = z
     previousInteractionId: z.string().min(1).optional(),
   })
   .strict()
+  .refine(
+    (value) =>
+      !value.elementIds?.length ||
+      value.elementIds.length + (value.references?.length ?? 0) <= OMNI_MAX_REFERENCE_IMAGES,
+    {
+      message: `Omni keeps a subject's identity across at most ${OMNI_MAX_REFERENCE_IMAGES} reference images; send fewer Elements or references`,
+      path: ['elementIds'],
+    },
+  )
+  .refine(
+    (value) =>
+      value.turn === 'generate' ||
+      (!value.elementIds?.length && value.durationSeconds === undefined),
+    {
+      message:
+        'elementIds and durationSeconds apply to a generate turn; an edit or extend keeps the clip it acts on',
+      path: ['turn'],
+    },
+  )
   .refine(
     (value) =>
       value.turn === 'generate' ||

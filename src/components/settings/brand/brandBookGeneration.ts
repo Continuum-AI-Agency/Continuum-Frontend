@@ -193,6 +193,7 @@ export async function waitForBrandBookRefresh<Book extends RebuiltBook>(params: 
 export function reanalysisOutcome(params: {
   fresh: RebuiltBook | null;
   commitError: string | null;
+  saveState: import('@continuum/contracts').PreviewSaveState | undefined;
   keptEdits: boolean;
   discardRequested: boolean;
 }): {
@@ -205,14 +206,20 @@ export function reanalysisOutcome(params: {
     | 'brandDnaReanalyzeDoneDescription';
   variant: 'success' | 'info' | 'error';
 } {
-  if (!params.fresh && params.commitError) {
+  if (
+    params.commitError ||
+    params.saveState === 'failed' ||
+    params.saveState === 'superseded' ||
+    params.saveState === 'draft' ||
+    params.saveState === 'none'
+  ) {
     return {
       title: 'brandDnaReanalyzeFailed',
       description: 'brandDnaReanalyzeNotSaved',
       variant: 'error',
     };
   }
-  if (!params.fresh) {
+  if (!params.fresh || params.saveState !== 'saved') {
     return {
       title: 'brandDnaReanalyzeFinished',
       description: 'brandDnaReanalyzeDoneLater',

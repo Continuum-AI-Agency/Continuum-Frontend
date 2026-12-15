@@ -34,7 +34,7 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:studio:e2e:bench — Forge Studio (/forge) proven in a REAL Chrome.
@@ -46,7 +46,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //
 // Two modes, chosen by env (see playwright.forge-studio.config.ts):
 //
-//   FIXTURES (default) — every /api/ai-studio/** call is answered in the browser by typed
+//   FORGE_STUDIO_LIVE=hosted-fixtures — every /api/ai-studio/** call is answered in the browser by typed
 //     fixtures parsed through the real @continuum/contracts schemas, and the backend URL is a
 //     dead port, so every assertion provably came from the fixtures. Proves D1 D2 D3 D5 D7 D9
 //     D10 D13 D14 D15 D16 against the landed components. It does NOT exercise the Fastify backend,
@@ -67,7 +67,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //     FORGE_STUDIO_SLACK_DESTINATION=<chat_destinations id> bun run forge:studio:e2e:bench
 // ---------------------------------------------------------------------------
 
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const FIRE = LIVE && process.env.FORGE_STUDIO_FIRE === '1';

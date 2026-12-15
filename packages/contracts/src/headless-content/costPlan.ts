@@ -8,7 +8,7 @@
  * is what the brand is charged for it (× BILLING_MARKUP, the studio bucket's rule).
  */
 import { z } from 'zod';
-import { BILLING_MARKUP } from '../billing/usage';
+import { billedCreditsForBaseCost } from '../billing/usage';
 
 /**
  * Unit prices of the models a headless plan calls, keyed by billing id. They mirror
@@ -18,6 +18,7 @@ import { BILLING_MARKUP } from '../billing/usage';
 export const HEADLESS_MEDIA_PRICES = {
   'gemini-omni-flash': { unit: 'second', usd: 0.1 },
   'nano-banana-2@512px': { unit: 'image', usd: 0.045 },
+  'nano-banana-2@1k': { unit: 'image', usd: 0.067 },
   'nano-banana-2@4k': { unit: 'image', usd: 0.151 },
   'nano-banana-3@1k': { unit: 'image', usd: 0.0336 },
   'nano-banana-3@2k': { unit: 'image', usd: 0.0504 },
@@ -63,7 +64,8 @@ export type MediaCostPlan = z.infer<typeof mediaCostPlanSchema>;
 const cents = (value: number) => Math.round(value * 100) / 100;
 /** Lines keep sub-cent precision so a plan's total is not off by a cent per line. */
 const mills = (value: number) => Math.round(value * 10_000) / 10_000;
-const billed = (value: number) => cents(value * BILLING_MARKUP);
+/** What the brand is billed, as `record_usage_event` rounds it: up to the cent. */
+const billed = (value: number) => billedCreditsForBaseCost(value) / 100;
 
 /** One line at its model's list price. */
 export function mediaCostLine(
@@ -95,7 +97,8 @@ export function mediaCostPlan(
     expectedUsd,
     capUsd: cents(capUsd),
     billedExpectedUsd: billed(expectedUsd),
-    billedCapUsd: billed(capUsd),
+    // From the cap as quoted, so a `max_usd` of billedCapUsd always covers capUsd.
+    billedCapUsd: billed(cents(capUsd)),
     videoSeconds: lines
       .filter((line) => line.unit === 'second')
       .reduce((sum, line) => sum + line.quantity, 0),

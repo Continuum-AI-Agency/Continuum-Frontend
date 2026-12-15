@@ -77,6 +77,9 @@ import {
   buildNanoGenPayload,
   buildVeoPayload,
   collectReferenceAssetIds,
+  isSavedRecord,
+  savedDocuments,
+  savedString,
   toBackendExtendVideoPayload,
   toBackendPayload,
 } from './buildNodePayload';
@@ -241,7 +244,7 @@ type NodeReadiness = {
   awaiting?: boolean;
 };
 
-const normalizeText = (value?: string | null): string | undefined => {
+const normalizeText = (value: unknown): string | undefined => {
   const trimmed = typeof value === 'string' ? value.trim() : '';
   return trimmed.length ? trimmed : undefined;
 };
@@ -260,7 +263,6 @@ const resolveTextInput = (
   edge: Edge,
   resolvedOutputs: Map<string, NodeOutput>,
   nodeById: Map<string, StudioNode>,
-  allEdges: Edge[],
 ): string | undefined => {
   const output = resolvedOutputs.get(edge.source);
   if (output?.type === 'text') {
@@ -272,23 +274,11 @@ const resolveTextInput = (
   // output. Same trap as the Element on a reference port (#290) — a source type the
   // resolvers were never taught reads as an empty wire.
   if (sourceNode?.type === 'designRef' && edge.sourceHandle === DESIGN_REF_TEXT_OUTPUT_HANDLE) {
-    return normalizeText((sourceNode.data as Record<string, unknown>).tokenSummary as string);
+    return normalizeText(sourceNode.data.tokenSummary);
   }
 
-  if (sourceNode?.type === 'string') {
-    const sourceRequiresExecution = getStringExternalInputEdges(allEdges, sourceNode.id).length > 0;
-    if (sourceRequiresExecution) {
-      const existingValue = normalizeText((sourceNode.data as any).value);
-      if (existingValue) {
-        return existingValue;
-      }
-      return undefined;
-    }
-    return normalizeText((sourceNode.data as any).value);
-  }
-
-  if (sourceNode?.type === 'videoDecode') {
-    return normalizeText((sourceNode.data as any).value);
+  if (sourceNode?.type === 'string' || sourceNode?.type === 'videoDecode') {
+    return normalizeText(sourceNode.data.value);
   }
 
   return undefined;
@@ -324,14 +314,14 @@ const resolveImageInput = (
   if (sourceNode?.type === 'designRef' && edge.sourceHandle === DESIGN_REF_IMAGE_OUTPUT_HANDLE) {
     // `buildNodePayload` already resolves this specimen; readiness could not see it, so
     // a design reference on a generator parked the run on "missing" (#290's sibling).
-    const specimen = (sourceNode.data as Record<string, unknown>).specimenUrl as string | undefined;
+    const specimen = savedString(sourceNode.data.specimenUrl);
     const parsed = parseDataUrl(specimen);
     if (parsed?.base64) return { base64: parsed.base64, mimeType: parsed.mimeType };
     if (isHttpUrl(specimen)) return { base64: '', mimeType: 'image/png' };
   }
 
   if (sourceNode?.type === 'image') {
-    const value = (sourceNode.data as any).image as string | undefined;
+    const value = savedString(sourceNode.data.image);
     const parsed = parseDataUrl(value);
     if (parsed?.base64) {
       return { base64: parsed.base64, mimeType: parsed.mimeType };
@@ -364,7 +354,7 @@ const resolveVideoInput = (
 
   const sourceNode = nodeById.get(edge.source);
   if (sourceNode?.type === 'video') {
-    const rawVideo = (sourceNode.data as any).video as string | undefined;
+    const rawVideo = savedString(sourceNode.data.video);
     const parsed = parseDataUrl(rawVideo);
     if (parsed?.base64) {
       return { base64: parsed.base64, mimeType: parsed.mimeType };
@@ -389,8 +379,8 @@ const resolveVideoInput = (
       sourceNode?.type === 'action' ||
       sourceNode?.type === 'router')
   ) {
-    const generatedVideo = (sourceNode.data as any).generatedVideo as string | undefined;
-    const generatedVideoUrl = (sourceNode.data as any).generatedVideoUrl as string | undefined;
+    const generatedVideo = savedString(sourceNode.data.generatedVideo);
+    const generatedVideoUrl = savedString(sourceNode.data.generatedVideoUrl);
     const parsed = parseDataUrl(generatedVideo);
     if (parsed?.base64) {
       return { base64: parsed.base64, mimeType: parsed.mimeType };
@@ -412,7 +402,7 @@ const resolveAudioInput = (
 ): { base64: string; mimeType: string } | undefined => {
   const sourceNode = nodeById.get(edge.source);
   if (sourceNode?.type === 'audio') {
-    const parsed = parseDataUrl((sourceNode.data as any).audio as string | undefined);
+    const parsed = parseDataUrl(savedString(sourceNode.data.audio));
     if (parsed?.base64) {
       return { base64: parsed.base64, mimeType: parsed.mimeType };
     }
@@ -420,53 +410,11 @@ const resolveAudioInput = (
   return undefined;
 };
 
-type ResolvedDocumentEntry = {
-  name: string;
-  type: 'pdf' | 'txt';
-  extractedText?: string;
-  sourceUrl?: string;
-  sourceDocumentId?: string;
-  content?: string;
-};
-
-const resolveDocumentInput = (
-  edge: Edge,
-  nodeById: Map<string, StudioNode>,
-): ResolvedDocumentEntry[] | undefined => {
-  const sourceNode = nodeById.get(edge.source);
-  if (sourceNode?.type !== 'document') return undefined;
-  const documents = ((sourceNode.data as any).documents ?? []) as Array<Record<string, unknown>>;
-  const validDocuments = documents
-    .map((doc): ResolvedDocumentEntry | null => {
-      const hasSource =
-        (typeof doc.extractedText === 'string' && doc.extractedText.trim()) ||
-        (typeof doc.sourceUrl === 'string' && doc.sourceUrl.trim()) ||
-        (typeof doc.sourceDocumentId === 'string' && doc.sourceDocumentId.trim()) ||
-        (typeof doc.content === 'string' && doc.content.trim());
-      if (!hasSource) return null;
-      const name = typeof doc.name === 'string' && doc.name.trim() ? doc.name : 'document';
-      const type: 'pdf' | 'txt' = doc.type === 'pdf' ? 'pdf' : 'txt';
-      return {
-        name,
-        type,
-        extractedText: typeof doc.extractedText === 'string' ? doc.extractedText : undefined,
-        sourceUrl: typeof doc.sourceUrl === 'string' ? doc.sourceUrl : undefined,
-        sourceDocumentId:
-          typeof doc.sourceDocumentId === 'string' ? doc.sourceDocumentId : undefined,
-        content: typeof doc.content === 'string' ? doc.content : undefined,
-      };
-    })
-    .filter((doc): doc is ResolvedDocumentEntry => doc !== null);
-
-  return validDocuments.length > 0 ? validDocuments : undefined;
-};
-
 const getPromptValue = (
   node: StudioNode,
   incomingEdges: Edge[],
   resolvedOutputs: Map<string, NodeOutput>,
   nodeById: Map<string, StudioNode>,
-  allEdges: Edge[],
 ): { value?: string; fromEdge: boolean; fromCollection?: boolean; blockedNodeId?: string } => {
   const promptHandles =
     isVideoGeneratorNodeType(node.type) ||
@@ -480,7 +428,7 @@ const getPromptValue = (
 
   if (promptEdges.length > 0) {
     const edgePrompt = promptEdges
-      .map((edge) => resolveTextInput(edge, resolvedOutputs, nodeById, allEdges))
+      .map((edge) => resolveTextInput(edge, resolvedOutputs, nodeById))
       .find(Boolean);
     // A batch on the PROMPT port is unwrapped one item per run by the generation
     // fan-out, exactly as `feedsCollection` already taught the reference ports. Judging
@@ -504,8 +452,8 @@ const getPromptValue = (
 
   const inlinePrompt =
     node.type === 'nanoGen'
-      ? normalizeText((node.data as any).positivePrompt)
-      : normalizeText((node.data as any).prompt);
+      ? normalizeText(node.data.positivePrompt)
+      : normalizeText(node.data.prompt);
 
   return { value: inlinePrompt, fromEdge: false };
 };
@@ -662,7 +610,6 @@ const findMissingOptionalInput = (
   allIncomingEdges: Edge[],
   resolvedOutputs: Map<string, NodeOutput>,
   nodeById: Map<string, StudioNode>,
-  allEdges: Edge[],
 ): MissingOptionalInput | undefined => {
   const incomingEdges = allIncomingEdges.filter(
     (edge) => !contributesWithoutDemanding(edge, nodeById),
@@ -695,7 +642,7 @@ const findMissingOptionalInput = (
       const handle = edge.targetHandle ?? '';
       if (feedsCollection(edge, resolvedOutputs)) continue;
       if (handle === 'negative') {
-        if (!resolveTextInput(edge, resolvedOutputs, nodeById, allEdges)) {
+        if (!resolveTextInput(edge, resolvedOutputs, nodeById)) {
           return unresolved(edge, handle);
         }
       } else if (handle === 'ref-image' || handle === 'ref-images') {
@@ -864,7 +811,7 @@ const resolveActionInputsFor = async (
       }
 
       if (port.modality === 'text') {
-        const text = resolveTextInput(edge, resolvedOutputs, nodeById, edges);
+        const text = resolveTextInput(edge, resolvedOutputs, nodeById);
         if (text === undefined) {
           throw unresolvedInputError(port.handle, nodeById.get(edge.source), resolvedOutputs);
         }
@@ -1028,7 +975,7 @@ const getNodeReadiness = (
   if (node.type === 'string') {
     const externalInputEdges = getStringExternalInputEdges(edges, node.id);
     if (externalInputEdges.length === 0) {
-      return normalizeText((node.data as any).value)
+      return normalizeText(node.data.value)
         ? { ready: true }
         : {
             ready: false,
@@ -1047,7 +994,7 @@ const getNodeReadiness = (
             : targetHandle === 'video'
               ? Boolean(resolveVideoInput(edge, resolvedOutputs, nodeById, { allowUri: false }))
               : targetHandle === 'document'
-                ? Boolean(resolveDocumentInput(edge, nodeById))
+                ? savedDocuments(nodeById.get(edge.source)).length > 0
                 : false;
 
       if (!inputAvailable) {
@@ -1157,7 +1104,7 @@ const getNodeReadiness = (
     const promptEdges = incomingEdges.filter((edge) => edge.targetHandle === 'prompt');
     if (promptEdges.length > 0) {
       const promptValue = promptEdges
-        .map((edge) => resolveTextInput(edge, resolvedOutputs, nodeById, edges))
+        .map((edge) => resolveTextInput(edge, resolvedOutputs, nodeById))
         .find(Boolean);
       if (!promptValue) {
         return {
@@ -1277,7 +1224,7 @@ const getNodeReadiness = (
         uiFailure: workflowFailure('workflow_hyperframes_agent_is_still_wor_64cf8ed7'),
       };
     }
-    const prompt = getPromptValue(node, incomingEdges, resolvedOutputs, nodeById, edges);
+    const prompt = getPromptValue(node, incomingEdges, resolvedOutputs, nodeById);
     if (!prompt.value && !prompt.fromCollection) {
       if (!prompt.fromEdge)
         return {
@@ -1336,7 +1283,7 @@ const getNodeReadiness = (
         const available =
           resolvedOutputs.get(edge.source)?.type === 'collection' ||
           (port.modality === 'text'
-            ? resolveTextInput(edge, resolvedOutputs, nodeById, edges) !== undefined
+            ? resolveTextInput(edge, resolvedOutputs, nodeById) !== undefined
             : port.modality === 'image'
               ? Boolean(resolveImageInput(edge, resolvedOutputs, nodeById))
               : Boolean(resolveVideoInput(edge, resolvedOutputs, nodeById, { allowUri: true })));
@@ -1420,7 +1367,7 @@ const getNodeReadiness = (
   // runtime has not shipped. Parking them would hang the run instead.
   if (UNIMPLEMENTED_RUNNABLE_TYPES[node.type as StudioNodeType]) return { ready: true };
 
-  const prompt = getPromptValue(node, incomingEdges, resolvedOutputs, nodeById, edges);
+  const prompt = getPromptValue(node, incomingEdges, resolvedOutputs, nodeById);
   // `fromCollection` is a batch on the prompt port: the fan-out unwraps it to one item
   // per run, so there is no single string to find here and there never will be (#300).
   if (!prompt.value && !prompt.fromCollection) {
@@ -1441,13 +1388,7 @@ const getNodeReadiness = (
     };
   }
 
-  const missingOptional = findMissingOptionalInput(
-    node,
-    incomingEdges,
-    resolvedOutputs,
-    nodeById,
-    edges,
-  );
+  const missingOptional = findMissingOptionalInput(node, incomingEdges, resolvedOutputs, nodeById);
   if (missingOptional) {
     return {
       ready: false,
@@ -1535,7 +1476,7 @@ const resolveExecutableNodes = (
 const nodeHasUsableOutput = (node: StudioNode): boolean => {
   const data = node.data as Record<string, unknown>;
   if (node.type === 'string' || node.type === 'videoDecode') {
-    return normalizeText(data.value as string | undefined) !== undefined;
+    return normalizeText(data.value) !== undefined;
   }
   // Routers and batches are cheap pass-throughs. Actions are signature-tracked and may
   // reuse their Library output; forcing them to rerun discarded the durable pointer and
@@ -1543,7 +1484,7 @@ const nodeHasUsableOutput = (node: StudioNode): boolean => {
   if (node.type === 'router' || node.type === 'batch') return false;
   if (data.error) return false;
   if (node.type === 'action' && actionOutputModality(data.actionId) === 'text') {
-    return normalizeText(data.value as string | undefined) !== undefined;
+    return normalizeText(data.value) !== undefined;
   }
   if (node.type === 'action' && Array.isArray(data.collectionAssets)) {
     return data.collectionAssets.length > 0;
@@ -2044,14 +1985,14 @@ export async function executeWorkflow(
 
   for (const node of nodes) {
     if (node.type === 'string') {
-      const value = normalizeText((node.data as any).value);
+      const value = normalizeText(node.data.value);
       if (value) {
         resolvedOutputs.set(node.id, { type: 'text', value });
       }
     }
 
     if (node.type === 'videoDecode') {
-      const value = normalizeText((node.data as any).value);
+      const value = normalizeText(node.data.value);
       if (value) {
         resolvedOutputs.set(node.id, { type: 'text', value });
       }
@@ -2132,7 +2073,7 @@ export async function executeWorkflow(
             mimeType: 'image/png',
             url: imageData.image,
             storagePath: imageData.sourcePath,
-            storageBucket: (imageData as any).bucket,
+            storageBucket: imageData.bucket,
             ...assetRef,
           });
         } else if (isHttpUrl(imageData.sourceUrl)) {
@@ -2146,7 +2087,7 @@ export async function executeWorkflow(
             mimeType: 'image/png',
             url: imageData.sourceUrl,
             storagePath: imageData.sourcePath,
-            storageBucket: (imageData as any).bucket,
+            storageBucket: imageData.bucket,
             ...assetRef,
           });
         }
@@ -2209,68 +2150,46 @@ export async function executeWorkflow(
         node.type === 'layerEditor' ||
         reusableActionModality === 'image'
       ) {
-        const genImage = (node.data as any).generatedImage as string | undefined;
-        const genImageUrl = (node.data as any).generatedImageUrl as string | undefined;
+        const genImage = savedString(node.data.generatedImage);
+        const genImageUrl = savedString(node.data.generatedImageUrl);
         const durableImageUrl = isHttpUrl(genImage) ? genImage : genImageUrl;
-        const genImages = (node.data as any).generatedImages as
-          | GeneratedImageVariation[]
-          | undefined;
-        // A saved 4-variation node must come back as `images`, or every edge on an
-        // image-N handle would silently resolve to variation 0 after a reload.
-        if (genImages && genImages.length > 1) {
-          const items = genImages.map((variation) => {
-            const parsed = parseDataUrl(variation.preview);
+        const genImages: unknown = node.data.generatedImages;
+        // Keep empty slots in place so a malformed entry never renumbers image-N handles.
+        if (Array.isArray(genImages) && genImages.length > 1) {
+          const items = genImages.map((variation: unknown) => {
+            if (!isSavedRecord(variation)) return { mimeType: 'image/png' };
+            const preview = savedString(variation.preview);
+            const parsed = parseDataUrl(preview);
             return {
               base64: parsed?.base64,
               mimeType: parsed?.mimeType ?? 'image/png',
-              url: variation.url ?? (isHttpUrl(variation.preview) ? variation.preview : undefined),
-              storagePath: variation.storagePath,
-              storageBucket: variation.storageBucket,
-              assetId: variation.assetId,
-              assetVersionId: variation.assetVersionId,
+              url: savedString(variation.url) ?? (isHttpUrl(preview) ? preview : undefined),
+              storagePath: savedString(variation.storagePath),
+              storageBucket: savedString(variation.storageBucket),
+              assetId: savedString(variation.assetId),
+              assetVersionId: savedString(variation.assetVersionId),
             };
           });
           if (items.some((item) => item.base64 || item.url)) {
             resolvedOutputs.set(node.id, { type: 'images', items });
           }
-        } else if (genImage) {
+        } else {
           const parsed = parseDataUrl(genImage);
-          if (parsed?.base64) {
+          if (parsed?.base64 || durableImageUrl) {
             resolvedOutputs.set(node.id, {
               type: 'image',
-              base64: parsed.base64,
-              mimeType: parsed.mimeType,
-              url: genImageUrl,
-              storagePath: (node.data as any).generatedImageStoragePath,
-              storageBucket: (node.data as any).generatedImageBucket,
-              assetId: (node.data as any).renderOutputAssetId,
-              assetVersionId: (node.data as any).renderOutputAssetVersionId,
-            });
-          } else if (durableImageUrl) {
-            resolvedOutputs.set(node.id, {
-              type: 'image',
-              base64: '',
-              mimeType: 'image/png',
-              url: durableImageUrl,
-              storagePath: (node.data as any).generatedImageStoragePath,
-              storageBucket: (node.data as any).generatedImageBucket,
-              assetId: (node.data as any).renderOutputAssetId,
-              assetVersionId: (node.data as any).renderOutputAssetVersionId,
-              shaderStack: (node.data as any).shaderStack,
+              base64: parsed?.base64 ?? '',
+              mimeType: parsed?.mimeType ?? 'image/png',
+              url: parsed?.base64 ? genImageUrl : durableImageUrl,
+              storagePath: savedString(node.data.generatedImageStoragePath),
+              storageBucket: savedString(node.data.generatedImageBucket),
+              assetId: savedString(node.data.renderOutputAssetId),
+              assetVersionId: savedString(node.data.renderOutputAssetVersionId),
+              shaderStack: parsed?.base64
+                ? undefined
+                : shaderStackV1Schema.safeParse(node.data.shaderStack).data,
             });
           }
-        } else if (durableImageUrl) {
-          resolvedOutputs.set(node.id, {
-            type: 'image',
-            base64: '',
-            mimeType: 'image/png',
-            url: durableImageUrl,
-            storagePath: (node.data as any).generatedImageStoragePath,
-            storageBucket: (node.data as any).generatedImageBucket,
-            assetId: (node.data as any).renderOutputAssetId,
-            assetVersionId: (node.data as any).renderOutputAssetVersionId,
-            shaderStack: (node.data as any).shaderStack,
-          });
         }
       } else if (
         isVideoGeneratorNodeType(node.type) ||
@@ -2283,21 +2202,20 @@ export async function executeWorkflow(
         reusableActionModality === 'video'
       ) {
         const genVideo =
-          ((node.data as any).generatedVideo as string | undefined) ??
-          ((node.data as any).generatedVideoUrl as string | undefined);
+          normalizeText(node.data.generatedVideo) ?? normalizeText(node.data.generatedVideoUrl);
         if (genVideo) {
           resolvedOutputs.set(node.id, {
             type: 'video',
             url: genVideo,
-            storagePath: (node.data as any).generatedVideoStoragePath,
-            storageBucket: (node.data as any).generatedVideoBucket,
-            assetId: (node.data as any).renderOutputAssetId,
-            assetVersionId: (node.data as any).renderOutputAssetVersionId,
+            storagePath: savedString(node.data.generatedVideoStoragePath),
+            storageBucket: savedString(node.data.generatedVideoBucket),
+            assetId: savedString(node.data.renderOutputAssetId),
+            assetVersionId: savedString(node.data.renderOutputAssetVersionId),
           });
         }
       } else if (node.type === 'string') {
         // Already handled above, but just in case logic changes
-        const val = (node.data as any).value;
+        const val = savedString(node.data.value);
         if (val && !resolvedOutputs.has(node.id)) {
           resolvedOutputs.set(node.id, { type: 'text', value: val });
         }
@@ -2542,11 +2460,11 @@ export async function executeWorkflow(
       const updatedNode = useStudioStore.getState().nodes.find((node) => node.id === nodeId);
       console.info('[studio] generatedImage set', {
         nodeId,
-        hasGeneratedImage: Boolean((updatedNode?.data as any)?.generatedImage),
-        hasGeneratedImageUrl: Boolean((updatedNode?.data as any)?.generatedImageUrl),
+        hasGeneratedImage: Boolean(updatedNode?.data.generatedImage),
+        hasGeneratedImageUrl: Boolean(updatedNode?.data.generatedImageUrl),
         previewPrefix:
-          typeof (updatedNode?.data as any)?.generatedImage === 'string'
-            ? (updatedNode?.data as any).generatedImage.slice(0, 48)
+          typeof updatedNode?.data.generatedImage === 'string'
+            ? updatedNode.data.generatedImage.slice(0, 48)
             : undefined,
       });
       if (registerLibrary && (!output.assetId || !output.assetVersionId)) {
@@ -2685,7 +2603,7 @@ export async function executeWorkflow(
           if (!data.delta) return;
           const currentNodes = useStudioStore.getState().nodes;
           const node = currentNodes.find((n) => n.id === nodeId);
-          const currentVal = (node?.data as any).value || '';
+          const currentVal = savedString(node?.data.value) ?? '';
           const nextValue = hasReceivedPartialUpdate ? `${currentVal}${data.delta}` : data.delta;
           hasReceivedPartialUpdate = true;
           useStudioStore.getState().updateNodeData(nodeId, { value: nextValue });
@@ -2708,7 +2626,7 @@ export async function executeWorkflow(
             );
             return false;
           }
-          setNodeOutput(nodeId, { type: 'text', value: (node.data as any).value || '' });
+          setNodeOutput(nodeId, { type: 'text', value: savedString(node.data.value) ?? '' });
           return true;
         }
 
@@ -2759,7 +2677,10 @@ export async function executeWorkflow(
           resolvedOutputs,
           onJob: (jobId, inputHash) => {
             const store = useStudioStore.getState();
-            store.updateNodeData(nodeId, { lipSyncPendingJobId: jobId ?? undefined, lipSyncPendingInputHash: inputHash });
+            store.updateNodeData(nodeId, {
+              lipSyncPendingJobId: jobId ?? undefined,
+              lipSyncPendingInputHash: inputHash,
+            });
             store.triggerSave();
           },
           onProgress: (completed, total) =>
@@ -2789,7 +2710,7 @@ export async function executeWorkflow(
 
       if (node.type === 'omniGen') {
         const incoming = getIncomingEdges(edges, nodeId);
-        const promptResult = getPromptValue(node, incoming, resolvedOutputs, nodeById, edges);
+        const promptResult = getPromptValue(node, incoming, resolvedOutputs, nodeById);
         const prompt = promptResult.value?.trim();
         if (!prompt) {
           updateNodeStatus(
