@@ -23,4 +23,22 @@ describe('onboarding starter kit', () => {
     expect(onboardingStarterRunSchema.safeParse({ ...run, fundedBy: 'user' }).success).toBe(false);
     expect(starterSlotSchema.safeParse({ ...slots.product, attempts: 3 }).success).toBe(false);
   });
+
+  test('a stored slot without an error code still parses, and a failed one carries its code', () => {
+    const { errorCode: _code, errorReason: _reason, ...legacy } = emptyStarterSlots().character;
+    expect(starterSlotSchema.parse({ ...legacy, status: 'failed' })).toMatchObject({
+      errorCode: null,
+      errorReason: null,
+    });
+    const failed = starterSlotSchema.parse({
+      ...legacy,
+      status: 'failed',
+      errorCode: 'credits_exhausted',
+      errorReason: 'billing:credits_exhausted',
+    });
+    expect(failed.errorCode).toBe('credits_exhausted');
+    expect(starterSlotSchema.safeParse({ ...failed, errorCode: 'provider_said_x' }).success).toBe(
+      false,
+    );
+  });
 });

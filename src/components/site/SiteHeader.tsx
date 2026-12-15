@@ -48,7 +48,7 @@ export function SiteHeader() {
                 {uiText('start_now_9ff3a61')}
               </Link>
               <Link
-                href="mailto:hello@continuum.ai"
+                href="mailto:ops@trycontinuum.ai"
                 className={buttonVariants({ variant: 'outline' })}
               >
                 {uiText('contact_sales_604abea')}

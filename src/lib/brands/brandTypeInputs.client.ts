@@ -16,6 +16,7 @@ import type { BrandTypeInputs } from '@continuum/contracts';
 import { fetchBrandKit } from './brandKit.client';
 import { fetchDesignSystem } from './designSystem.client';
 import { fetchBrandBookClient } from './useBrandBook.client';
+import { editableTemplateFonts } from '../library/templateSources';
 
 const attempt = async <T>(read: () => Promise<T | null>): Promise<T | null> => {
   try {
@@ -27,12 +28,23 @@ const attempt = async <T>(read: () => Promise<T | null>): Promise<T | null> => {
 
 export async function loadBrandTypeInputs(brandId: string | undefined): Promise<BrandTypeInputs> {
   if (!brandId) return {};
-  const [designSystem, book, kit] = await Promise.all([
+  const [designSystem, book, kit, fonts] = await Promise.all([
     attempt(async () => (await fetchDesignSystem(brandId)).design_system),
     attempt(() => fetchBrandBookClient(brandId)),
     attempt(() => fetchBrandKit(brandId)),
+    attempt(() => editableTemplateFonts(brandId)),
   ]);
-  return { designSystem, brandMd: book?.brand_tokens ?? null, brandKit: kit };
+  // The brand's own uploaded faces, the rung the server render reads too (shared fonts are not
+  // the brand's choice). A face with no weight is filed as 400, as the font store does.
+  const uploads = (fonts ?? [])
+    .filter((font) => font.brandId === brandId)
+    .map((font) => ({ family: font.family, weight: font.weight ?? 400 }));
+  return {
+    designSystem,
+    brandMd: book?.brand_tokens ?? null,
+    brandKit: kit,
+    ...(uploads.length ? { uploads } : {}),
+  };
 }
 
 export const brandTypeInputsQueryKey = (brandId?: string) =>
