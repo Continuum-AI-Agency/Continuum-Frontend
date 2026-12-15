@@ -577,7 +577,7 @@ function InteractiveCarouselMediaArea({
     fallbackActions.push({
       key: 'generate',
       label: uiText('generate_media_279349a'),
-      busyLabel: 'Generating media…',
+      busyLabel: uiText('generating_media_progress'),
       title: uiText('let_the_agent_realize_final_media_for_this_dr_57bdea7'),
       icon: <Wand2 className="h-4 w-4" />,
       busy: isGenerating,
@@ -588,7 +588,7 @@ function InteractiveCarouselMediaArea({
     fallbackActions.push({
       key: 'enrich',
       label: uiText('enrich_sketch_first_96d7f36'),
-      busyLabel: 'Sketching blueprint…',
+      busyLabel: uiText('sketchingBlueprint'),
       title: uiText('sketch_a_low_cost_blueprint_first_then_approv_d1d4a58'),
       icon: <PencilRuler className="h-4 w-4" />,
       busy: isEnriching,
@@ -687,12 +687,13 @@ function ReadOnlyCarouselMediaArea({
 }
 
 const LIFECYCLE_STEPS = [
-  { key: 'draft', label: 'Draft' },
-  { key: 'scheduled', label: 'Scheduled' },
-  { key: 'posted', label: 'Posted' },
+  { key: 'draft', label: 'draft_ebf12ef' },
+  { key: 'scheduled', label: 'scheduled_4724f34' },
+  { key: 'posted', label: 'posted_afd80c5' },
 ] as const;
 
 function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
+  const uiText = useTranslations('organic');
   const activeIndex = status === 'published' ? 2 : status === 'scheduled' ? 1 : 0;
 
   return (
@@ -718,7 +719,7 @@ function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
                         : 'border border-border/50 bg-muted/40 text-muted-foreground/60',
               )}
             >
-              {step.label}
+              {uiText(step.label)}
             </span>
           </React.Fragment>
         );
@@ -1603,7 +1604,7 @@ export function OrganicDraftPreview({
             caption:
               lightboxSlides.length > 1
                 ? uiText('slideOfTotal', { number: index + 1, total: lightboxSlides.length })
-                : 'Creative',
+                : uiText('creative_2c7e633'),
           }))
         : [];
 
@@ -1706,12 +1707,14 @@ export function OrganicDraftPreview({
   const whenLabel = formatScheduleWithZone(dayId, draft.timeLabel, brandTimeZone, uiLocale);
   const formatLabel =
     plan?.verb === 'text'
-      ? 'Text post'
-      : frameFormatLabel(
-          toPublishFormat(plan?.format ?? draft.format),
-          framePlatform,
-          previewFrame.kind,
-        );
+      ? uiText('textPost')
+      : uiText('frameFormat', {
+          format: frameFormatLabel(
+            toPublishFormat(plan?.format ?? draft.format),
+            framePlatform,
+            previewFrame.kind,
+          ),
+        });
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
   const { accounts: publishAccounts, isLoading: accountsLoading } = usePublishAccountsState(
@@ -1724,7 +1727,9 @@ export function OrganicDraftPreview({
   const frameAccount = findAccount(frameAccounts, draft.targetAccountId);
   // The post's poster is its account; with none chosen the frame says so, never the brand.
   const frameAccountName =
-    frameAccount?.handle?.replace(/^@/, '') || frameAccount?.displayName || 'No account chosen';
+    frameAccount?.handle?.replace(/^@/, '') ||
+    frameAccount?.displayName ||
+    uiText('publishNoAccount');
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -1750,7 +1755,7 @@ export function OrganicDraftPreview({
           if (brandProfileId && !isHyperframeFormat) setMediaSelectOpen(true);
           return;
         case 'format':
-          panel?.querySelector<HTMLButtonElement>('[aria-label="Change format"]')?.click();
+          panel?.querySelector<HTMLButtonElement>('[data-format-picker]')?.click();
           return;
         case 'account': {
           // Choosing is the identity row's picker; only a platform with nothing connected
@@ -1791,16 +1796,16 @@ export function OrganicDraftPreview({
           ? {
               label: ladder.actionLabel,
               onSelect: ladder.run,
-              disabledReason: ladder.isBusy ? 'Working on it…' : ladder.disabledReason,
+              disabledReason: ladder.isBusy ? uiText('workingOnIt') : ladder.disabledReason,
             }
           : undefined
       }
       renderAction={
         onStitch && reelComposition?.composition && reelComposition.generated !== true
           ? {
-              label: isStitching ? 'Rendering video…' : 'Render video',
+              label: isStitching ? uiText('renderingVideo') : uiText('renderVideo'),
               onSelect: () => onStitch(draft.id),
-              disabledReason: isStitching ? 'Already rendering.' : null,
+              disabledReason: isStitching ? uiText('alreadyRendering') : null,
             }
           : undefined
       }
@@ -1824,18 +1829,18 @@ export function OrganicDraftPreview({
   const blocked = readinessItems.length > 0;
   // Scheduling and publishing now meet the same gate, so both say why they are unavailable.
   const actionBlockedReason = isUploading
-    ? 'Uploading your media…'
+    ? uiText('uploading_your_media_f8efe09')
     : blocked
       ? uiText('issuesToFix', { count: readinessItems.length })
       : null;
   const approveVerb = isMultiPlatform
     ? uiText('approveForPlatforms', { count: selectedPlatforms.length })
-    : 'Approve & schedule';
+    : uiText('approveAndSchedule');
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
           label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
-          busyLabel: 'Approving…',
+          busyLabel: uiText('approving'),
           busy: isApproving,
           disabledReason: actionBlockedReason,
           onClick: () => void handleApprove(),
@@ -1942,12 +1947,12 @@ export function OrganicDraftPreview({
           // no row for a new platform to copy.
           disabledReason={
             !storedDraft.backendDraftId || membership.isSaving
-              ? 'Saving…'
+              ? uiText('saving_23e3929')
               : accountsLoading
-                ? 'Loading accounts…'
+                ? uiText('loadingAccounts')
                 : // A platform added to a scheduled post would be a draft row nobody schedules.
                   storedDraft.status === 'scheduled'
-                  ? 'Move it back to draft to change its platforms'
+                  ? uiText('platformsLockedWhileScheduled')
                   : null
           }
         />
@@ -2095,7 +2100,7 @@ export function OrganicDraftPreview({
           onClose={() => setOptionsOpen(false)}
         >
           <div className="flex flex-col gap-3">
-            {platformSwitch('Options for')}
+            {platformSwitch(uiText('optionsFor'))}
             <PublishOptionsPanel
               draft={draftForPreview}
               publishOptions={publishOptions}
@@ -2205,7 +2210,7 @@ export function OrganicDraftPreview({
       )}
 
       {selectedPlatforms.length > 1 && (
-        <div className="shrink-0">{platformSwitch('See it on')}</div>
+        <div className="shrink-0">{platformSwitch(uiText('seeItOn'))}</div>
       )}
     </>
   );
@@ -2227,9 +2232,11 @@ export function OrganicDraftPreview({
           accounts={frameAccounts}
           selectedAccountId={draft.targetAccountId ?? null}
           onSelectAccount={editable && draft.backendDraftId ? handleSelectAccount : undefined}
-          pickerDisabledReason={fieldEditor.savingFields.has('account') ? 'Saving…' : null}
+          pickerDisabledReason={
+            fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
+          }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? 'Not scheduled'].join(' · ')}
+          summary={[formatLabel, whenLabel ?? uiText('notScheduled')].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

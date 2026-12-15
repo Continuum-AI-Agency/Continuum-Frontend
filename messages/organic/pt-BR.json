@@ -1655,5 +1655,22 @@
   "captionGuard": {
     "framing": "As linhas que começam com {labels} seriam publicadas como estão. Remova esses títulos para que só o texto do post seja publicado.",
     "brief": "Esta legenda parece um briefing de produção ({labels}). Aqui vai só o texto que as pessoas devem ler."
-  }
+  },
+  "sketchingBlueprint": "Esboçando o plano…",
+  "frameFormat": "{format, select, Reel {Reel} Short {Short} Video {Vídeo} Carousel {Carrossel} Story {Story} other {Publicação}}",
+  "textPost": "Publicação de texto",
+  "workingOnIt": "Trabalhando nisso…",
+  "renderVideo": "Renderizar vídeo",
+  "renderingVideo": "Renderizando vídeo…",
+  "alreadyRendering": "Já está sendo renderizado.",
+  "approveAndSchedule": "Aprovar e agendar",
+  "approving": "Aprovando…",
+  "loadingAccounts": "Carregando contas…",
+  "platformsLockedWhileScheduled": "Volte para rascunho para alterar as plataformas",
+  "optionsFor": "Opções para",
+  "seeItOn": "Ver em",
+  "notScheduled": "Não agendado",
+  "newPlatformPost": "Nova publicação para {platform}",
+  "newPost": "Nova publicação",
+  "contentIdea": "Ideia de conteúdo"
 }

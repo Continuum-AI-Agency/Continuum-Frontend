@@ -1655,5 +1655,22 @@
   "captionGuard": {
     "framing": "Lines starting with {labels} would be posted as written. Remove those headings so only the post text goes out.",
     "brief": "This caption reads like a production brief ({labels}). Only the text people should read belongs here."
-  }
+  },
+  "sketchingBlueprint": "Sketching blueprint…",
+  "frameFormat": "{format, select, Reel {Reel} Short {Short} Video {Video} Carousel {Carousel} Story {Story} other {Post}}",
+  "textPost": "Text post",
+  "workingOnIt": "Working on it…",
+  "renderVideo": "Render video",
+  "renderingVideo": "Rendering video…",
+  "alreadyRendering": "Already rendering.",
+  "approveAndSchedule": "Approve & schedule",
+  "approving": "Approving…",
+  "loadingAccounts": "Loading accounts…",
+  "platformsLockedWhileScheduled": "Move it back to draft to change its platforms",
+  "optionsFor": "Options for",
+  "seeItOn": "See it on",
+  "notScheduled": "Not scheduled",
+  "newPlatformPost": "New {platform} post",
+  "newPost": "New post",
+  "contentIdea": "Content idea"
 }

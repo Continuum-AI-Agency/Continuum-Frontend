@@ -76,7 +76,6 @@ import { BulkActionToolbar } from './BulkActionToolbar';
 import { CalendarDndContext } from './CalendarDndContext';
 import { CalendarDraftCard } from './CalendarDraftCard';
 import { CalendarToolbar } from './CalendarToolbar';
-import { DraftsTrashControls } from './DraftsTrashControls';
 import {
   buildDayRange,
   buildWeekDays,
@@ -85,6 +84,8 @@ import {
   formatWeekRange,
   localizeCalendarDay,
   makeCalendarDay,
+  placeholderTitler,
+  postsNotOnCalendar,
   sliceWeekDays,
   startOfWeek,
   UNSCHEDULED_DAY_ID,
@@ -94,6 +95,7 @@ import {
   DraftDeletionConfirmationProvider,
   useDraftDeletionConfirmation,
 } from './DraftDeletionConfirmation';
+import { DraftsTrashControls } from './DraftsTrashControls';
 import { MissingDraftPanel } from './MissingDraftPanel';
 import { PlannerAttentionDock } from './PlannerAttentionDock';
 import { ListViewSkeleton, MonthGridSkeleton, PlannerViewSkeleton } from './PlannerViewSkeletons';
@@ -587,9 +589,7 @@ function OrganicCalendarWorkspaceInner({
           onClick: () => {
             void restoreDrafts(brandProfileId, backendIds)
               .then(() => refetchAfterRestoreRef.current())
-              .catch(() =>
-                show({ title: uiText('draftsTrash.restoreError'), variant: 'error' }),
-              );
+              .catch(() => show({ title: uiText('draftsTrash.restoreError'), variant: 'error' }));
           },
         },
       });
@@ -767,8 +767,12 @@ function OrganicCalendarWorkspaceInner({
   // the banner and the toolbar's counts honest while a lens is on.
   const showPlanned = useCalendarStore((state) => state.showPlanned);
   const gridDays = React.useMemo(() => {
+    const titleOf = placeholderTitler({
+      newPost: uiText('newPost'),
+      newPlatformPost: (platform) => uiText('newPlatformPost', { platform }),
+    });
     const localizedDays = calendarDays.map((day) =>
-      localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02')),
+      localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
     if (isViewCleared) return localizedDays.map((day) => ({ ...day, slots: [] }));
     if (showPlanned) return localizedDays;
@@ -777,6 +781,11 @@ function OrganicCalendarWorkspaceInner({
       slots: day.slots.filter((slot) => !slot.contentPlanId),
     }));
   }, [calendarDays, isViewCleared, showPlanned, uiLocale, uiText]);
+  // A published draft and its platform post are one post on the grid, counted once.
+  const gridPostedContent = React.useMemo(
+    () => postsNotOnCalendar(postedContent, gridDays),
+    [postedContent, gridDays],
+  );
 
   // Week VIEW MODEL: exactly the 7 days of the current week, sliced from the full
   // loaded set (synthesizing any missing day) so the grid stays 7 columns wide.
@@ -1142,8 +1151,8 @@ function OrganicCalendarWorkspaceInner({
         clientKey: draftId,
         title:
           status === 'placeholder'
-            ? 'Content idea'
-            : `New ${PUBLISH_PLATFORM_LABELS[selectedPlatform]} post`,
+            ? uiText('contentIdea')
+            : uiText('newPlatformPost', { platform: PUBLISH_PLATFORM_LABELS[selectedPlatform] }),
         summary: '',
         timeLabel: targetDay.suggestedTimes[0] ?? '9:00 AM',
         dateLabel: `${targetDay.label}, ${targetDay.dateLabel}`,
@@ -1167,7 +1176,7 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(draftId, false);
       return draftId;
     },
-    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId],
+    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId, uiText],
   );
 
   // "Create with AI" composer (direction + tagged creatives + trends → durable job).
@@ -1885,7 +1894,7 @@ function OrganicCalendarWorkspaceInner({
                           <TimeGridCanvas
                             days={visibleWeekDays}
                             platforms={plannerPlatforms}
-                            postedContent={postedContent}
+                            postedContent={gridPostedContent}
                             selectedDraftId={selectedId}
                             selectedDraftIds={selectedIds}
                             selectedPostId={selectedPostId}
@@ -1917,7 +1926,7 @@ function OrganicCalendarWorkspaceInner({
                             plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? undefined
                           }
                           platforms={plannerPlatforms}
-                          postedContent={postedContent}
+                          postedContent={gridPostedContent}
                           selectedDraftId={selectedId}
                           selectedDraftIds={selectedIds}
                           selectedPostId={selectedPostId}
