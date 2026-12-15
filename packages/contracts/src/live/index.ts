@@ -21,6 +21,7 @@ export * from './filters';
 export * from './format';
 export * from './http';
 export * from './jaina';
+export * from './library';
 export * from './listening';
 export * from './mapper';
 export * from './module';
