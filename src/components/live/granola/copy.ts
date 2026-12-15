@@ -75,6 +75,7 @@ export type GranolaMineCopy = {
   loadFailed: string;
   apiKey: string;
   apiKeyHint: string;
+  apiKeyPlaceholder: string;
   folder: string;
   folderHint: string;
   consent: string;
@@ -174,6 +175,7 @@ const ES: GranolaCopy = {
     apiKey: 'Tu API key personal de Granola',
     apiKeyHint:
       'Empieza con grn_. La creas en la configuración de Granola (requiere plan Business o Enterprise). Se guarda cifrada; después solo se ven sus últimos 4 caracteres.',
+    apiKeyPlaceholder: 'Pega tu key grn_…',
     folder: 'Carpeta de Granola (opcional)',
     folderHint: 'El ID de una carpeta, para leer solo las notas de esa carpeta.',
     consent:
@@ -281,6 +283,7 @@ const EN: GranolaCopy = {
     apiKey: 'Your personal Granola API key',
     apiKeyHint:
       'It starts with grn_. Create it in Granola settings (Business or Enterprise plan). Stored encrypted; afterwards only its last 4 characters show.',
+    apiKeyPlaceholder: 'Paste your grn_… key',
     folder: 'Granola folder (optional)',
     folderHint: "A folder's ID, to read only the notes in that folder.",
     consent:
