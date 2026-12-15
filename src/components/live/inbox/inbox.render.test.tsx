@@ -37,6 +37,7 @@ const failedReceipt = history.actions.find((a) => a.status === 'failed' && a.err
 type Call = { path: string; method: string; body: Record<string, unknown> | undefined };
 const calls: Call[] = [];
 let readOnly = false;
+let broadcast: ((row: Record<string, string>) => void) | undefined;
 /** What the pre-launch review answers for the target a card sends. */
 let reviewAnswer: PrelaunchResult = prelaunchResultSchema.parse(recordedReviews.paidBlockedByName);
 
@@ -60,11 +61,13 @@ mock.module('@/lib/api/http', () => ({
     const [route, query = ''] = path.split('?');
     const params = new URLSearchParams(query);
     const brand = params.get('brandId') ?? String(body?.brandId ?? '');
+    if (route === '/api/live/actions/sync' && method === 'POST')
+      return { sources: (brand === OWNER_BRAND ? optimizerList : targetList).sources };
     if (route === '/api/live/actions/count')
       return { pending: (brand === OWNER_BRAND ? optimizerList : targetList).pending };
     if (route === '/api/live/actions') {
       if (params.get('view') === 'history') return withAccess(history);
-      return withAccess(brand === OWNER_BRAND ? optimizerList : targetList);
+      return { ...withAccess(brand === OWNER_BRAND ? optimizerList : targetList), sources: [] };
     }
     if (route === '/api/live/actions/bulk') {
       const ids = (body?.ids ?? []) as string[];
@@ -99,7 +102,16 @@ mock.module('@/lib/api/http', () => ({
 }));
 
 mock.module('@/lib/supabase/realtime', () => ({
-  subscribeToRowBroadcasts: () => () => undefined,
+  subscribeToRowBroadcasts: ({
+    bindings,
+  }: {
+    bindings: { onRow: (row: Record<string, string>) => void }[];
+  }) => {
+    broadcast = bindings[0]?.onRow;
+    return () => {
+      broadcast = undefined;
+    };
+  },
 }));
 
 let Inbox: typeof InboxModule;
@@ -146,6 +158,21 @@ describe('InboxCounter', () => {
 });
 
 describe('ActionInbox — pending', () => {
+  it('syncs once on open and only reads stored proposals after an update', async () => {
+    render(
+      <Providers>
+        <Inbox.InboxCounter brandId={OWNER_BRAND} />
+        <Inbox.ActionInbox brandId={OWNER_BRAND} open onOpenChange={() => undefined} />
+      </Providers>,
+    );
+    await screen.findAllByTestId('inbox-action');
+    broadcast?.({ _table: 'live_actions', brand_id: OWNER_BRAND });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path.includes('view=pending'))).toHaveLength(2),
+    );
+    expect(calls.filter((c) => c.path.endsWith('/sync'))).toHaveLength(1);
+  });
+
   it("lists the Optimizer's real pending recommendations with target, before → after and impact", async () => {
     render(
       <Providers>
@@ -235,9 +262,7 @@ describe('ActionInbox — pending', () => {
       target: { value: 'Esperemos al cierre de mes' },
     });
     fireEvent.click(screen.getByTestId('inbox-bulk-reject-confirm'));
-    await waitFor(() =>
-      expect(calls.some((c) => c.path === '/api/live/actions/bulk')).toBe(true),
-    );
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/live/actions/bulk')).toBe(true));
     const bulk = calls.find((c) => c.path === '/api/live/actions/bulk');
     expect(bulk?.body?.decision).toBe('reject');
     expect(bulk?.body?.note).toBe('Esperemos al cierre de mes');

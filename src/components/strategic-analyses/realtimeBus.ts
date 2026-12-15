@@ -1,20 +1,16 @@
 type CatchUpHandler = () => Promise<void> | void;
 
-const registry = new Map<string, CatchUpHandler>();
+const registry = new Map<string, Set<CatchUpHandler>>();
 
 export function registerStrategicRunsCatchUp(brandId: string, handler: CatchUpHandler): () => void {
-  registry.set(brandId, handler);
+  const handlers = registry.get(brandId) ?? new Set<CatchUpHandler>();
+  handlers.add(handler);
+  registry.set(brandId, handlers);
   return () => {
-    const current = registry.get(brandId);
-    if (current === handler) {
-      registry.delete(brandId);
-    }
+    if (handlers.delete(handler) && handlers.size === 0) registry.delete(brandId);
   };
 }
 
 export async function requestStrategicRunsCatchUp(brandId: string): Promise<void> {
-  const handler = registry.get(brandId);
-  if (handler) {
-    await handler();
-  }
+  await Promise.all(Array.from(registry.get(brandId) ?? [], (handler) => handler()));
 }

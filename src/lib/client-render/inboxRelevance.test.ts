@@ -53,7 +53,11 @@ describe('shouldRefreshForRow', () => {
 
   // The inbox now filters every service lane server-side, server reels and the Experimental
   // Renderer's leases included, so their ticks are as silent as an ingest's.
-  it.each(['server_reel', 'forge_micro'])('never refreshes for a %s row', (kind) => {
+  it.each([
+    'server_reel',
+    'forge_micro',
+    'scene_render',
+  ])('never refreshes for a %s row', (kind) => {
     const service = row({ id: OTHER_ID, kind });
     expect(shouldRefreshForRow(service, [held()], false)).toBe(false);
     expect(shouldRefreshForRow(service, [held()], true)).toBe(false);

@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { coalesceRefresh } from '@/lib/supabase/coalesceRefresh';
+import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { registerStrategicRunsCatchUp } from './realtimeBus';
 
 type Props = {
@@ -18,7 +20,7 @@ type ActiveRunRow = { id: string; status: string | null; started_at: string | nu
 
 async function fetchActiveRun(brandId: string): Promise<ActiveRunRow | null> {
   const supabase = createSupabaseBrowserClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .schema('brand_trends' as never)
     .from('strategic_analysis_runs')
     .select('id, status, started_at')
@@ -27,6 +29,7 @@ async function fetchActiveRun(brandId: string): Promise<ActiveRunRow | null> {
     .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) throw error;
   return (data as ActiveRunRow | null) ?? null;
 }
 
@@ -34,10 +37,14 @@ export function StrategicAnalysisStatusPill({ brandId }: Props) {
   const uiText = useTranslations('common');
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => ['strategic-analysis-active', brandId] as const, [brandId]);
+  const [pushed, setPushed] = useState(false);
   const { data: activeRun } = useQuery({
     queryKey,
     queryFn: () => fetchActiveRun(brandId),
-    refetchInterval: (q) => (q.state.data ? 5_000 : 30_000),
+    refetchInterval: (q) => {
+      if (pushed && !q.state.error) return q.state.data ? 60_000 : 300_000;
+      return q.state.data ? 5_000 : 30_000;
+    },
     staleTime: 0,
   });
   const [hidden, setHidden] = useState(false);
@@ -47,9 +54,35 @@ export function StrategicAnalysisStatusPill({ brandId }: Props) {
   }, [activeRun?.id]);
 
   useEffect(() => {
-    return registerStrategicRunsCatchUp(brandId, async () => {
-      await queryClient.invalidateQueries({ queryKey });
+    let active = true;
+    const refresh = coalesceRefresh(async () => {
+      // Wait for an older mount or fallback read before checking a newly committed change.
+      if (queryClient.isFetching({ queryKey })) {
+        await queryClient.refetchQueries({ queryKey }, { cancelRefetch: false });
+      }
+      if (active) await queryClient.invalidateQueries({ queryKey });
     });
+    const unregister = registerStrategicRunsCatchUp(brandId, refresh);
+    const unsubscribe = subscribeToRowBroadcasts({
+      topic: `strategic_analysis_runs:${brandId}`,
+      bindings: [
+        { event: 'INSERT', onRow: refresh },
+        {
+          event: 'UPDATE',
+          onRow: (row, meta) => {
+            if (row.status !== meta.old.status) void refresh();
+          },
+        },
+      ],
+      onStatus: (status) => setPushed(status === 'SUBSCRIBED'),
+      onSubscribed: refresh,
+    });
+    return () => {
+      active = false;
+      setPushed(false);
+      unregister();
+      unsubscribe();
+    };
   }, [brandId, queryClient, queryKey]);
 
   const visible = Boolean(activeRun) && !hidden;
