@@ -100,8 +100,8 @@ function fixture(): BrainDoc {
 // Save what the editor would save, then read it back the way the Backend does.
 function saved(doc: BrainDoc) {
   const markdown = writeBrainDoc(doc);
-  expect(canSaveBrandMd(markdown)).toBe(true);
   const parsed = parseBrandMd(markdown);
+  expect(canSaveBrandMd(parsed)).toBe(true);
   if (!parsed.tokens) throw new Error('saved brand.md lost its front matter');
   return { markdown, tokens: parsed.tokens, body: parsed.body };
 }

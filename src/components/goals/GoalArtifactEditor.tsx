@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { GoalArtifactView } from '@/lib/goals/models';

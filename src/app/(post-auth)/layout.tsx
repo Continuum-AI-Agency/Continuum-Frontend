@@ -21,6 +21,8 @@ export const metadata: Metadata = {
 };
 
 async function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
+  // Product news is independent of brand selection. Redirects need only the brand result.
+  const changelog = getServerChangelog();
   const { activeBrandId, brandSummaries, user, permissions, brandAccess } =
     await getActiveBrandContext();
 
@@ -33,7 +35,7 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
     redirect(`/onboarding?brand=${activeBrandId}`);
   }
 
-  const changelogEntries = await getServerChangelog();
+  const changelogEntries = await changelog;
   const automationEnvironment = resolveAutomationDeploymentEnvironment({
     nodeEnv: process.env.NODE_ENV,
     vercelEnv: process.env.VERCEL_ENV,

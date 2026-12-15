@@ -91,18 +91,16 @@ describe('dirty-guard logic', () => {
 
 describe('save guard', () => {
   it('allows prose-only documents', () => {
-    expect(canSaveBrandMd('# Brand story')).toBe(true);
+    expect(canSaveBrandMd(parseBrandMd('# Brand story'))).toBe(true);
   });
 
   it('allows documents with valid canonical front matter', () => {
-    expect(canSaveBrandMd('---\nschema_version: 1\nbrand_name: Acme\n---\n# Brand story')).toBe(
-      true,
-    );
+    const parsed = parseBrandMd('---\nschema_version: 1\nbrand_name: Acme\n---\n# Brand story');
+    expect(canSaveBrandMd(parsed)).toBe(true);
   });
 
   it('blocks invalid front matter before it can erase structured brand tokens', () => {
-    expect(canSaveBrandMd('---\nschema_version: 2\nbrand_name: Acme\n---\n# Brand story')).toBe(
-      false,
-    );
+    const parsed = parseBrandMd('---\nschema_version: 2\nbrand_name: Acme\n---\n# Brand story');
+    expect(canSaveBrandMd(parsed)).toBe(false);
   });
 });

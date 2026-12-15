@@ -22,7 +22,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
-import { getBrandMenuItemLabel } from '@/lib/brands/brand-switcher-utils';
+import { getBrandMenuLabels } from '@/lib/brands/brand-switcher-utils';
 
 export function BrandSwitcher() {
   const { isMobile } = useSidebar();
@@ -31,13 +31,16 @@ export function BrandSwitcher() {
   const [isCreating, startCreate] = React.useTransition();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
-  const brands = brandSummaries.map((brand) => ({
-    name: getBrandMenuItemLabel(brand, brandSummaries),
-    logo: brand.logoUrl ? brand.logoUrl : Layers,
-    id: brand.id,
-    completed: brand.completed,
-    isPending: brand.isPending,
-  }));
+  const brands = React.useMemo(() => {
+    const labels = getBrandMenuLabels(brandSummaries);
+    return brandSummaries.map((brand, index) => ({
+      name: labels[index],
+      logo: brand.logoUrl || Layers,
+      id: brand.id,
+      completed: brand.completed,
+      isPending: brand.isPending,
+    }));
+  }, [brandSummaries]);
 
   const activeTeam = brands.find((b) => b.id === activeBrandId) || brands[0];
 
@@ -105,46 +108,47 @@ export function BrandSwitcher() {
               <CommandList>
                 <CommandEmpty>No brands found.</CommandEmpty>
                 <CommandGroup heading="Brands">
-                  {brands.map((brand) => (
-                    <CommandItem
-                      key={brand.id}
-                      // An invite is not membership: the RLS check on
-                      // user_brand_preferences rejects a pending brand, so selecting one
-                      // could only ever produce a "Switch failed" toast.
-                      disabled={brand.isPending}
-                      onSelect={() => handleBrandSelect(brand.id)}
-                      className="gap-2 p-2 text-[var(--popover-foreground)] data-[selected=true]:bg-[color-mix(in_srgb,var(--ring)_12%,transparent)] data-[selected=true]:text-[var(--popover-foreground)]"
-                    >
-                      <div className="flex size-6 items-center justify-center rounded-sm border overflow-hidden">
-                        {typeof brand.logo === 'string' ? (
-                          <Avatar className="size-6 rounded-sm">
-                            <AvatarImage
-                              src={brand.logo}
-                              alt={brand.name}
-                              className="object-cover"
-                            />
-                            <AvatarFallback className="text-2xs">
-                              {brand.name.slice(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                        ) : (
-                          <brand.logo className="size-4 shrink-0" />
+                  {menuOpen &&
+                    brands.map((brand) => (
+                      <CommandItem
+                        key={brand.id}
+                        // An invite is not membership: the RLS check on
+                        // user_brand_preferences rejects a pending brand, so selecting one
+                        // could only ever produce a "Switch failed" toast.
+                        disabled={brand.isPending}
+                        onSelect={() => handleBrandSelect(brand.id)}
+                        className="gap-2 p-2 text-[var(--popover-foreground)] data-[selected=true]:bg-[color-mix(in_srgb,var(--ring)_12%,transparent)] data-[selected=true]:text-[var(--popover-foreground)]"
+                      >
+                        <div className="flex size-6 items-center justify-center rounded-sm border overflow-hidden">
+                          {typeof brand.logo === 'string' ? (
+                            <Avatar className="size-6 rounded-sm">
+                              <AvatarImage
+                                src={brand.logo}
+                                alt={brand.name}
+                                className="object-cover"
+                              />
+                              <AvatarFallback className="text-2xs">
+                                {brand.name.slice(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                          ) : (
+                            <brand.logo className="size-4 shrink-0" />
+                          )}
+                        </div>
+                        <span className="flex-1 truncate text-[0.8rem]">{brand.name}</span>
+                        {!brand.completed && (
+                          <AlertTriangle
+                            className="size-3.5 shrink-0 text-amber-500"
+                            aria-label="Onboarding incomplete"
+                          />
                         )}
-                      </div>
-                      <span className="flex-1 truncate text-[0.8rem]">{brand.name}</span>
-                      {!brand.completed && (
-                        <AlertTriangle
-                          className="size-3.5 shrink-0 text-amber-500"
-                          aria-label="Onboarding incomplete"
-                        />
-                      )}
-                      {brand.isPending && (
-                        <span className="text-2xs bg-amber-500/20 text-amber-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
-                          Pending
-                        </span>
-                      )}
-                    </CommandItem>
-                  ))}
+                        {brand.isPending && (
+                          <span className="text-2xs bg-amber-500/20 text-amber-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
+                            Pending
+                          </span>
+                        )}
+                      </CommandItem>
+                    ))}
                 </CommandGroup>
                 <CommandSeparator />
                 <CommandGroup>
