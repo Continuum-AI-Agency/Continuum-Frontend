@@ -1273,7 +1273,7 @@
   "live_all_subtitle": "Every module Live can place, and the question each one answers.",
   "live_all_search": "Search modules",
   "live_all_add": "Add to Now",
-  "live_all_added": "Added",
+  "live_all_added": "Added · see it on Now",
   "live_all_empty": "No module matches.",
   "live_all_back": "Back to Live",
   "live_all_count": "{count, plural, one {# module} other {# modules}}",

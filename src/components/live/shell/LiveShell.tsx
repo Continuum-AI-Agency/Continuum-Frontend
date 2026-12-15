@@ -362,7 +362,14 @@ export function LiveShell({
           canvasId,
           op: { op: 'place', module: { type, params, ...(reason ? { reason } : {}) } },
         },
-        { onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }) },
+        {
+          // A person's module lands in their layer, under the shared base: show them where.
+          onSuccess: (response) => {
+            const placed = response.modules.find((module) => module.type === type);
+            if (placed) flashModuleWhenThere(placed.id, 300);
+          },
+          onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }),
+        },
       ),
     [canvasId, placeOp, t, toast],
   );

@@ -1273,7 +1273,7 @@
   "live_all_subtitle": "Cada módulo que o Live pode colocar, e a pergunta que ele responde.",
   "live_all_search": "Buscar módulos",
   "live_all_add": "Adicionar a Agora",
-  "live_all_added": "Adicionado",
+  "live_all_added": "Adicionado · ver no Agora",
   "live_all_empty": "Nenhum módulo corresponde.",
   "live_all_back": "Voltar para o Live",
   "live_all_count": "{count, plural, one {# módulo} other {# módulos}}",
