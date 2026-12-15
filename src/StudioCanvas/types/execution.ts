@@ -181,6 +181,8 @@ export interface GenerationPayload {
   // exactly the payload it always has.
   numImages?: number;
   durationSeconds?: number;
+  /** Veo only. `false` leaves sound out; absent keeps the provider default (sound on). */
+  generateAudio?: false;
   referenceImages?: Array<{
     data?: string;
     imageUrl?: string;

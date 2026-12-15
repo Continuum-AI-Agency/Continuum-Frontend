@@ -330,6 +330,8 @@ export interface VideoGenNodeData extends BaseNodeData {
   aspectRatio?: '16:9' | '9:16';
   resolution?: '720p' | '1080p' | '2K' | '4K' | '4k';
   durationSeconds?: 4 | 6 | 8;
+  /** Veo's sound switch. Only `false` is stored; absent renders with sound, as Veo always has. */
+  generateAudio?: false;
   referenceMode?: 'images' | 'frames' | 'omni';
   frameList?: FrameSlot[];
   generatedVideo?: string | Blob;

@@ -25,6 +25,7 @@ import {
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { VideoGenNodeData } from '../../types';
+import { videoModelHasSoundSwitch } from '../../utils/videoModel';
 import { InspectorNote, InspectorSection, OptionRow } from './controls';
 
 type Resolution = NonNullable<VideoGenNodeData['resolution']>;
@@ -83,7 +84,12 @@ export function VideoGenSection({
               value: option,
               label: VIDEO_GENERATOR_MODEL_LABELS[option],
             }))}
-            onChange={(value) => onPatch({ model: value })}
+            onChange={(value) =>
+              onPatch({
+                model: value,
+                ...(videoModelHasSoundSwitch(value) ? {} : { generateAudio: undefined }),
+              })
+            }
           />
         ))}
       </InspectorSection>
@@ -151,6 +157,17 @@ export function VideoGenSection({
             ) : null}
           </>
         )}
+        {videoModelHasSoundSwitch(model) ? (
+          <OptionRow<'on' | 'off'>
+            label={translateUi('video_sound')}
+            value={data.generateAudio === false ? 'off' : 'on'}
+            options={[
+              { value: 'on', label: translateUi('video_sound_on') },
+              { value: 'off', label: translateUi('video_sound_off') },
+            ]}
+            onChange={(value) => onPatch({ generateAudio: value === 'off' ? false : undefined })}
+          />
+        ) : null}
       </InspectorSection>
     </>
   );
