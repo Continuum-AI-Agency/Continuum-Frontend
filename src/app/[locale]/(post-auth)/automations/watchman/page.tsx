@@ -18,7 +18,7 @@ export default async function WatchmanPage() {
         <p className="text-xs font-medium uppercase tracking-[0.16em] text-violet-500">
           {uiText('automations_ad1fb9e')}
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Watchman</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Scout</h1>
         <p className="mt-2 mb-8 max-w-2xl text-sm text-muted-foreground">
           {uiText('the_brand_s_always_on_agent_what_it_may_do_on_ae852ae')}
         </p>

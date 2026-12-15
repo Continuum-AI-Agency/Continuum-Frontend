@@ -102,8 +102,8 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'Meta funnel',
   },
   'watchman-paid-alert': {
-    es: 'Alerta de Watchman',
-    en: 'Watchman alert',
+    es: 'Alerta de Scout',
+    en: 'Scout alert',
   },
   'paid-result-hero': {
     es: 'Resultados',
@@ -1238,20 +1238,20 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'Inbox',
   },
   'watchman-organic': {
-    es: 'Watchman orgánico',
-    en: 'Organic Watchman',
+    es: 'Scout orgánico',
+    en: 'Organic Scout',
   },
   'watchman-tasks': {
-    es: 'Tareas del Watchman',
-    en: 'Watchman tasks',
+    es: 'Tareas de Scout',
+    en: 'Scout tasks',
   },
   'watchman-reports': {
     es: 'Reportes retenidos',
     en: 'Held reports',
   },
   'watchman-budget': {
-    es: 'Presupuesto del Watchman',
-    en: 'Watchman budget',
+    es: 'Presupuesto de Scout',
+    en: 'Scout budget',
   },
   'report-schedule': {
     es: 'Envío del reporte',

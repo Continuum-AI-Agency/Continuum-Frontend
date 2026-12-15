@@ -215,7 +215,7 @@ describe('SinceLastVisit', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.textContent).toBe('Sin cambios desde tu última visita.');
     expect(screen.getByTestId('since-last-visit-unread').textContent).toContain(
-      'las alertas de Watchman',
+      'las alertas de Scout',
     );
   });
 
