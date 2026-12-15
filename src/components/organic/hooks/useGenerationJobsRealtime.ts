@@ -1,10 +1,13 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { generationSummariesQueryKey } from '@/lib/organic/generationSummaries';
 import { subscribeToPostgresChanges } from '@/lib/supabase/realtime';
+
+type Feed = { subscribers: number; stop: () => void };
+const feeds = new WeakMap<QueryClient, Map<string, Feed>>();
 
 /**
  * Keeps the live generations ticker authoritative with the server: subscribes to
@@ -23,30 +26,52 @@ export function useGenerationJobsRealtime(brandId?: string | null) {
   React.useEffect(() => {
     if (!brandId) return;
 
-    let debounce: ReturnType<typeof setTimeout> | null = null;
-    const handleChange = () => {
-      if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => {
-        void queryClient.invalidateQueries({ queryKey: generationSummariesQueryKey(brandId) });
-      }, 400);
-    };
-
-    const unsubscribe = subscribeToPostgresChanges({
-      label: `organic-post-generation-jobs-${brandId}`,
-      bindings: [
-        {
-          event: '*',
-          schema: 'organic',
-          table: 'post_generation_jobs',
-          filter: `brand_id=eq.${brandId}`,
-          onRow: handleChange,
-        },
-      ],
-    });
-
+    // The header and workspace may follow different brands during a switch.
+    let brands = feeds.get(queryClient);
+    if (!brands) {
+      brands = new Map<string, Feed>();
+      feeds.set(queryClient, brands);
+    }
+    let feed = brands.get(brandId);
+    if (!feed) {
+      feed = { subscribers: 0, stop: watchBrand(queryClient, brandId) };
+      brands.set(brandId, feed);
+    }
+    feed.subscribers++;
     return () => {
-      if (debounce) clearTimeout(debounce);
-      unsubscribe();
+      feed.subscribers--;
+      if (feed.subscribers === 0) {
+        brands.delete(brandId);
+        feed.stop();
+      }
     };
   }, [brandId, queryClient]);
+}
+
+function watchBrand(queryClient: QueryClient, brandId: string) {
+  let debounce: ReturnType<typeof setTimeout> | null = null;
+  const handleChange = () => {
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      void queryClient.invalidateQueries({ queryKey: generationSummariesQueryKey(brandId) });
+    }, 400);
+  };
+
+  const unsubscribe = subscribeToPostgresChanges({
+    label: `organic-post-generation-jobs-${brandId}`,
+    bindings: [
+      {
+        event: '*',
+        schema: 'organic',
+        table: 'post_generation_jobs',
+        filter: `brand_id=eq.${brandId}`,
+        onRow: handleChange,
+      },
+    ],
+  });
+
+  return () => {
+    if (debounce) clearTimeout(debounce);
+    unsubscribe();
+  };
 }
