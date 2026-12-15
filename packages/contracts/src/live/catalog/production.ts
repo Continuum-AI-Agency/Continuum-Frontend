@@ -52,7 +52,7 @@ export const LIVE_PRODUCTION_CATALOG: readonly LiveCatalogEntry[] = [
     size: 'L',
     kind: 'read',
     source: forge('jobs'),
-    params: ['templateKey', 'locale'],
+    params: ['templateKey', 'setId', 'locale'],
     requires: FORGE_PLAN,
   },
   {

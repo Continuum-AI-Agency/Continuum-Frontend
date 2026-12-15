@@ -10,6 +10,7 @@
 import {
   JAINA_UI_DATA_PART,
   type LiveCanvasReceipt,
+  type LiveChatReference,
   type LiveLocalized,
   type LiveModule,
   type LiveNowResponse,
@@ -27,6 +28,8 @@ export type ChatTurn = {
   selection?: LiveSelection;
   /** What Live already narrowed the selection to (POST /api/live/ask/scope), told to the agent. */
   scope?: string;
+  /** Ads the person attached (dragged in or "Ask Jaina"), told to the agent as typed fields. */
+  references?: LiveChatReference[];
   /** Null while routing or while the person picks between the two chips. */
   agent: LiveRoutedAgent | null;
   /** The router's answer; null while it runs or when the person picked the agent. */
