@@ -401,6 +401,28 @@ describe('LiveChat', () => {
     expect(screen.getByTestId('live-chat-new').textContent).toBe('Start fresh');
   });
 
+  it('draws the pointed-at module beside the answer, from the canvas the page holds', async () => {
+    const selection = POINTED?.selection as LiveSelection;
+    const drawable = RECORDED.find(
+      (entry) => entry.type === 'paid-cheapest-placements' && entry.envelope.status === 'ready',
+    ) as RecordedEntry;
+    const pointed = moduleOf(drawable, { id: selection.moduleId });
+    renderChat({
+      canvasAt: () => ({
+        canvas: { ...nowOf(pointed), moduleIds: [pointed.id] },
+        modules: [pointed],
+      }),
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(Composer.LIVE_ASK_EVENT, { detail: { selection, text: POINTED?.text } }),
+      );
+    });
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    const figure = await screen.findByTestId('live-chat-pointed-figure');
+    expect(figure.getAttribute('data-module-id')).toBe(pointed.id);
+  });
+
   it('turns a Jaina answer into a line of it and a receipt: the modules it placed as chips', async () => {
     const base = moduleOf(RECORDED[0] as RecordedEntry);
     const canvas = (modules: LiveModule[]): LiveNowResponse => ({

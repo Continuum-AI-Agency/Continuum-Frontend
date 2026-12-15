@@ -58,6 +58,7 @@ import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
 import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaBuilding, JainaReceipt, onPhone } from './JainaReceipt';
+import { PointedFigure } from './PointedFigure';
 import { fetchChatHistory, organicMessagesOf, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
 import {
@@ -339,7 +340,9 @@ function JainaTurn({
   const [beside, setBeside] = useState(false);
   const copy = useChatCopy();
   if (!answer || answer.streaming) return <JainaBuilding />;
-  const short = modules.length > 0 ? shortAnswer(answer.text) : answer.text;
+  // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
+  // drawn beside it (PointedFigure) and the rest unfolds on demand.
+  const short = modules.length > 0 || turn.selection ? shortAnswer(answer.text) : answer.text;
   const folds = short.trim() !== answer.text.trim();
   const text = folds && unfolded ? answer.text : short;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
@@ -914,6 +917,15 @@ export function LiveChat({
                       locale={locale}
                       onSwitch={(agent) => switchTurn(line, agent)}
                     />
+                    {line.selection && line.status === 'sent' ? (
+                      <PointedFigure
+                        canvases={[viewed.canvasId, line.canvasId ?? null, null].map(
+                          (canvasId) => canvasAt?.(canvasId)?.modules ?? [],
+                        )}
+                        onShowModule={(moduleId) => showModule(line, moduleId)}
+                        selection={line.selection}
+                      />
+                    ) : null}
                     {line.status === 'failed' ? (
                       <p className="text-xs text-destructive" role="alert">
                         {line.error ?? copy.failed}
