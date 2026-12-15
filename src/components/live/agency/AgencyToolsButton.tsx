@@ -3,7 +3,7 @@
 // The Live header's agency tool: one button that opens a sheet with the agency's views — the brand
 // portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38), a call
 // in progress (F38 during the call, V3) and the network benchmarks (F42, V3: agency only until legal
-// signs off), and, for Continuum staff, the Granola call picker. Entering another brand from the
+// signs off), and the Granola call picker (each person's own calls; Continuum staff also the team's). Entering another brand from the
 // portfolio switches the active brand and opens its dashboard (Live for a beta brand, the classic
 // Home otherwise); a canvas a view built opens on the page behind the sheet.
 
@@ -166,7 +166,7 @@ function AgencyTools({
   const words = WORDS[useAgencyLocale()];
   const switchBrand = useSwitchBrand();
   const router = useRouter();
-  // Continuum staff only (the Backend checks again on every Granola call).
+  // Continuum staff also get the team's Granola picker (the Backend checks again on every call).
   const staff = useIsContinuumAdmin();
   const enterBrand = async (target: string) => {
     onClose();
@@ -175,7 +175,7 @@ function AgencyTools({
   };
   return (
     <Tabs value={tab} onValueChange={(next) => onTab(String(next))} className="px-4 pb-6">
-      {/* Six views (seven for Continuum staff): the list wraps at phone width instead of scrolling the sheet sideways. */}
+      {/* Seven views: the list wraps at phone width instead of scrolling the sheet sideways. */}
       <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="brands">{words.brands}</TabsTrigger>
         <TabsTrigger value="handoff">{words.handoff}</TabsTrigger>
@@ -183,7 +183,7 @@ function AgencyTools({
         <TabsTrigger value="call">{words.call}</TabsTrigger>
         <TabsTrigger value="live-call">{words.liveCall}</TabsTrigger>
         <TabsTrigger value="network">{words.network}</TabsTrigger>
-        {staff ? <TabsTrigger value="granola">{words.granola}</TabsTrigger> : null}
+        <TabsTrigger value="granola">{words.granola}</TabsTrigger>
       </TabsList>
       <TabsContent value="brands" className="pt-3">
         <AgencyPortfolio
@@ -207,11 +207,9 @@ function AgencyTools({
       <TabsContent value="network" className="pt-3">
         <NetworkBenchmarks brandId={brandId} />
       </TabsContent>
-      {staff ? (
-        <TabsContent value="granola" className="pt-3">
-          <GranolaPanel brandId={brandId} />
-        </TabsContent>
-      ) : null}
+      <TabsContent value="granola" className="pt-3">
+        <GranolaPanel brandId={brandId} staff={staff} />
+      </TabsContent>
     </Tabs>
   );
 }

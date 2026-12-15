@@ -1,6 +1,8 @@
 'use client';
 
-// The Granola call picker (Continuum staff only; the Backend refuses anyone else). Calls the team
+// The Granola call picker, in two scopes. "Mine" (every person): their own Granola connection
+// (the card) and their own calls, sent only to brands they administer. "Team" (Continuum staff
+// only; the Backend refuses anyone else): calls the team
 // recorded in Granola arrive as metadata — title, date, who was there — and staff decide, one call
 // at a time, which brand each feeds: assign it (the brand matching its attendees' company is
 // suggested, never applied), hold it for a brand that does not exist yet, or ignore it. Held calls
@@ -24,14 +26,27 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { type GranolaApi, granolaApi } from './api';
+import {
+  type GranolaApi,
+  granolaApi,
+  type MyGranolaApi,
+  myGranolaApi,
+  myGranolaPickerApi,
+} from './api';
 import { type GranolaCopy, granolaCopy, useGranolaLocale } from './copy';
+import { GranolaConnectionCard } from './GranolaConnectionCard';
+
+export type GranolaScope = 'team' | 'mine';
 
 export type GranolaPanelProps = {
   /** The brand open behind the sheet: held calls that look like it are shown first. */
   brandId: string;
+  /** Continuum staff also see the team's picker; everyone else sees only their own calls. */
+  staff?: boolean;
   /** Tests pass their own; the page uses the Backend. */
   api?: GranolaApi;
+  /** The person's own connection and picker (tests pass their own). */
+  mine?: { connection: MyGranolaApi; picker: GranolaApi };
   className?: string;
 };
 
@@ -57,7 +72,108 @@ function day(iso: string, locale: 'es' | 'en'): string {
   });
 }
 
-export function GranolaPanel({ brandId, api = granolaApi, className }: GranolaPanelProps) {
+export function GranolaPanel({
+  brandId,
+  staff = false,
+  api = granolaApi,
+  mine = { connection: myGranolaApi, picker: myGranolaPickerApi },
+  className,
+}: GranolaPanelProps) {
+  const locale = useGranolaLocale();
+  const copy = granolaCopy(locale);
+  const [scope, setScope] = useState<GranolaScope>(staff ? 'team' : 'mine');
+  const current: GranolaScope = staff ? scope : 'mine';
+
+  return (
+    <section
+      className={cn('flex flex-col gap-3', className)}
+      aria-labelledby="granola-title"
+      data-testid="granola-panel"
+      data-scope={current}
+    >
+      <header className="flex flex-col gap-1">
+        <h2 id="granola-title" className="text-lg font-semibold">
+          {copy.title}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {current === 'team' ? copy.description : copy.mineDescription}
+        </p>
+      </header>
+      {staff ? (
+        <fieldset className="flex flex-wrap gap-1 border-0 p-0" aria-label={copy.title}>
+          {(['team', 'mine'] as const).map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              variant={current === s ? 'secondary' : 'ghost'}
+              aria-pressed={current === s}
+              onClick={() => setScope(s)}
+            >
+              {copy.scope[s]}
+            </Button>
+          ))}
+        </fieldset>
+      ) : null}
+      {current === 'team' ? (
+        <TeamPicker api={api} brandId={brandId} />
+      ) : (
+        <MinePicker api={mine.picker} connectionApi={mine.connection} brandId={brandId} />
+      )}
+    </section>
+  );
+}
+
+/** A person's own calls: their connection card, then (once connected) their picker. */
+function MinePicker({
+  api,
+  connectionApi,
+  brandId,
+}: {
+  api: GranolaApi;
+  connectionApi: MyGranolaApi;
+  brandId: string;
+}) {
+  const locale = useGranolaLocale();
+  const copy = granolaCopy(locale);
+  const [connections, setConnections] = useState<GranolaConnection[] | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    connectionApi
+      .mine()
+      .then(({ connection }) => {
+        if (!cancelled) setConnections(connection ? [connection] : []);
+      })
+      .catch(() => {
+        if (!cancelled) setConnections([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [connectionApi, version]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <GranolaConnectionCard api={connectionApi} onChange={() => setVersion((v) => v + 1)} />
+      {connections && connections.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{copy.mine.connectFirst}</p>
+      ) : connections ? (
+        <Picker
+          key={version}
+          api={api}
+          copy={copy}
+          locale={locale}
+          brandId={brandId}
+          connections={connections}
+          scope="mine"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function TeamPicker({ api, brandId }: { api: GranolaApi; brandId: string }) {
   const locale = useGranolaLocale();
   const copy = granolaCopy(locale);
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -82,17 +198,7 @@ export function GranolaPanel({ brandId, api = granolaApi, className }: GranolaPa
   }, [reload]);
 
   return (
-    <section
-      className={cn('flex flex-col gap-3', className)}
-      aria-labelledby="granola-title"
-      data-testid="granola-panel"
-    >
-      <header className="flex flex-col gap-1">
-        <h2 id="granola-title" className="text-lg font-semibold">
-          {copy.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{copy.description}</p>
-      </header>
+    <>
       {load.kind === 'not_deployed' ? (
         <p className="text-sm text-muted-foreground">{copy.notDeployed}</p>
       ) : load.kind === 'staff_only' ? (
@@ -108,9 +214,10 @@ export function GranolaPanel({ brandId, api = granolaApi, className }: GranolaPa
           locale={locale}
           brandId={brandId}
           connections={load.connections}
+          scope="team"
         />
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -214,12 +321,14 @@ function Picker({
   locale,
   brandId,
   connections,
+  scope,
 }: {
   api: GranolaApi;
   copy: GranolaCopy;
   locale: 'es' | 'en';
   brandId: string;
   connections: GranolaConnection[];
+  scope: GranolaScope;
 }) {
   const [status, setStatus] = useState<StatusFilter>('held');
   const [q, setQ] = useState('');
@@ -268,7 +377,10 @@ function Picker({
     setSyncNote(null);
     try {
       let total = 0;
-      for (const connection of connections) total += (await api.sync(connection.id)).synced;
+      for (const connection of connections) {
+        if (connection.status === 'broken') continue;
+        total += (await api.sync(connection.id)).synced;
+      }
       setSyncNote(copy.synced(total));
       await refresh();
     } catch {
@@ -283,7 +395,7 @@ function Picker({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {connections.map((c) => (
+        {(scope === 'team' ? connections : []).map((c) => (
           <span key={c.id}>
             {copy.connection(c.label, c.keyLast4)} ·{' '}
             {c.syncedThrough ? copy.syncedAt(day(c.syncedThrough, locale)) : copy.neverSynced}
@@ -309,6 +421,7 @@ function Picker({
               api={api}
               copy={copy}
               locale={locale}
+              canHold={scope === 'team'}
               onChanged={changed}
             />
           ))}
@@ -371,7 +484,14 @@ function Picker({
       <ul className="flex flex-col gap-2">
         {(calls ?? []).map((call) => (
           <li key={call.id}>
-            <CallRow call={call} api={api} copy={copy} locale={locale} onChanged={changed} />
+            <CallRow
+              call={call}
+              api={api}
+              copy={copy}
+              locale={locale}
+              canHold={scope === 'team'}
+              onChanged={changed}
+            />
           </li>
         ))}
       </ul>
@@ -384,12 +504,15 @@ function CallRow({
   api,
   copy,
   locale,
+  canHold,
   onChanged,
 }: {
   call: GranolaCall;
   api: GranolaApi;
   copy: GranolaCopy;
   locale: 'es' | 'en';
+  /** Hold for a new brand is the team's (a prospect without a brand); a person's own call is not. */
+  canHold: boolean;
   onChanged: (note: string | null) => void;
 }) {
   const [mode, setMode] = useState<'idle' | 'pick' | 'hold'>('idle');
@@ -531,13 +654,15 @@ function CallRow({
           >
             {copy.pickBrand}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setMode(mode === 'hold' ? 'idle' : 'hold')}
-          >
-            {copy.hold}
-          </Button>
+          {canHold ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setMode(mode === 'hold' ? 'idle' : 'hold')}
+            >
+              {copy.hold}
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="ghost"

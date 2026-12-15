@@ -27,6 +27,18 @@ export const GRANOLA_PATHS = {
   matches: '/api/live/granola/brands/:id/matches',
   /** POST (a brand's operator) build the canvas of a call imported without one. */
   callSession: '/api/live/calls/:id/session',
+  /** GET my own Granola connection · POST connect (or replace) my key · DELETE disconnect. */
+  mine: '/api/live/granola/me',
+  /** POST sync my own connection now (otherwise every 15 minutes). */
+  mySync: '/api/live/granola/me/sync',
+  /** GET the calls of my own connection (filters in the query). */
+  myCalls: '/api/live/granola/me/calls',
+  /** POST assign one of my calls to a brand where I am owner or admin. */
+  myAssign: '/api/live/granola/me/calls/:id/assign',
+  /** POST ignore one of my calls. */
+  myIgnore: '/api/live/granola/me/calls/:id/ignore',
+  /** GET the brands my calls may go to (owner or admin), with their domains. */
+  myBrands: '/api/live/granola/me/brands',
 } as const;
 export type GranolaPathName = keyof typeof GRANOLA_PATHS;
 
@@ -37,6 +49,31 @@ export function granolaPath(name: GranolaPathName, id?: string): string {
 
 /** The version of the consent text staff accept when connecting (stored on the connection). */
 export const GRANOLA_CONSENT_VERSION = '2026-12-15';
+
+/**
+ * The version of the consent text a person accepts when connecting their OWN Granola (stored on
+ * their connection). Bump it when the text changes; an older version is refused at connect.
+ */
+export const GRANOLA_USER_CONSENT_VERSION = '2026-12-15';
+
+/**
+ * Why a connection stopped syncing (`lastError`): Granola refused the key (revoked, mistyped), or
+ * the key's plan has no API access (Granola's API needs Business or Enterprise).
+ */
+export const granolaConnectionErrorSchema = z.enum(['key_invalid', 'no_api_access']);
+export type GranolaConnectionError = z.infer<typeof granolaConnectionErrorSchema>;
+
+/** The error codes POST /me answers with (400), besides invalid_request. */
+export const GRANOLA_CONNECT_ERRORS = {
+  /** Not shaped like a Granola API key (grn_…). Nothing was sent to Granola. */
+  keyFormat: 'granola_key_format',
+  /** Granola did not accept the key. */
+  keyInvalid: 'granola_key_invalid',
+  /** The key is valid but its Granola plan has no API access. */
+  noApiAccess: 'granola_no_api_access',
+  /** The consent text changed since the page loaded. */
+  consentOutdated: 'granola_consent_outdated',
+} as const;
 
 export const granolaCallStatusSchema = z.enum(['held', 'assigned', 'ignored']);
 export type GranolaCallStatus = z.infer<typeof granolaCallStatusSchema>;
@@ -53,13 +90,21 @@ export type GranolaSuggestion = z.infer<typeof granolaSuggestionSchema>;
 
 export const granolaConnectionSchema = z.object({
   id: uuid,
-  kind: z.enum(['internal', 'brand']),
+  /** 'internal': Continuum's team key · 'brand': a brand's key (not built) · 'user': one person's own. */
+  kind: z.enum(['internal', 'brand', 'user']),
   brandId: uuid.nullable(),
   label: z.string(),
   keyLast4: z.string(),
   ownDomains: z.array(z.string()),
   syncedThrough: z.string().nullable(),
   createdAt: z.string(),
+  /** The person a 'user' connection belongs to. Optional: older Backends do not send it. */
+  ownerUserId: uuid.nullable().optional(),
+  /** 'broken': Granola refused the key on the last sync (lastError says why); absent = ok. */
+  status: z.enum(['ok', 'broken']).optional(),
+  lastError: granolaConnectionErrorSchema.nullable().optional(),
+  /** Sync only this Granola folder (its id), or every note the key sees. */
+  folderId: z.string().nullable().optional(),
 });
 export type GranolaConnection = z.infer<typeof granolaConnectionSchema>;
 
@@ -96,6 +141,14 @@ export const granolaConnectInputSchema = z.object({
 });
 export type GranolaConnectInput = z.infer<typeof granolaConnectInputSchema>;
 
+/** A person connects their own Granola: a personal API key, an optional folder, their consent. */
+export const granolaUserConnectInputSchema = z.object({
+  apiKey: z.string().trim().min(8).max(500),
+  folderId: z.string().trim().min(1).max(100).nullable().default(null),
+  consentVersion: z.string().min(1).max(40),
+});
+export type GranolaUserConnectInput = z.input<typeof granolaUserConnectInputSchema>;
+
 export const granolaCallsQuerySchema = z.object({
   status: granolaCallStatusSchema.optional(),
   q: z.string().trim().max(200).optional(),
@@ -125,6 +178,16 @@ export const granolaConnectionsResponseSchema = z.object({
 export type GranolaConnectionsResponse = z.infer<typeof granolaConnectionsResponseSchema>;
 
 export const granolaConnectionResponseSchema = z.object({ connection: granolaConnectionSchema });
+
+/** GET /me: my own connection, or null; `deployed: false` while per-user Granola is not deployed. */
+export const granolaMyConnectionResponseSchema = z.object({
+  deployed: z.boolean(),
+  connection: granolaConnectionSchema.nullable(),
+});
+export type GranolaMyConnectionResponse = z.infer<typeof granolaMyConnectionResponseSchema>;
+
+export const granolaDisconnectResponseSchema = z.object({ disconnected: z.boolean() });
+export type GranolaDisconnectResponse = z.infer<typeof granolaDisconnectResponseSchema>;
 export type GranolaConnectionResponse = z.infer<typeof granolaConnectionResponseSchema>;
 
 export const granolaSyncResponseSchema = z.object({

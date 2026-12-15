@@ -4,15 +4,17 @@
 // and a staff-imported call without a canvas can be built by the brand's operator.
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { GranolaCall, LiveCall } from '@continuum/contracts';
+import type { GranolaCall, GranolaConnection, LiveCall } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import { ApiError } from '@/lib/api/errors';
 import commonEn from '../../../../messages/common/en.json';
 import { callsQueryKeys } from '../calls/api';
 import { RecentCalls } from '../calls/RecentCalls';
-import type { GranolaApi } from './api';
+import type { GranolaApi, MyGranolaApi } from './api';
+import { GranolaConnectionCard } from './GranolaConnectionCard';
 import { GranolaPanel } from './GranolaPanel';
 
 afterEach(cleanup);
@@ -124,7 +126,7 @@ describe('GranolaPanel', () => {
     const { api, log } = fakeApi({ deployed: false });
     render(
       <Providers>
-        <GranolaPanel brandId={BRAND} api={api} />
+        <GranolaPanel brandId={BRAND} staff api={api} />
       </Providers>,
     );
     expect(await screen.findByText(/not switched on in this environment/)).toBeTruthy();
@@ -135,7 +137,7 @@ describe('GranolaPanel', () => {
     const { api, log } = fakeApi({ connected: false });
     render(
       <Providers>
-        <GranolaPanel brandId={BRAND} api={api} />
+        <GranolaPanel brandId={BRAND} staff api={api} />
       </Providers>,
     );
     await screen.findByTestId('granola-connect');
@@ -157,7 +159,7 @@ describe('GranolaPanel', () => {
     const { api, log } = fakeApi();
     render(
       <Providers>
-        <GranolaPanel brandId={OTHER} api={api} />
+        <GranolaPanel brandId={OTHER} staff api={api} />
       </Providers>,
     );
     expect(await screen.findByText('Suggested: Example Shop')).toBeTruthy();
@@ -174,7 +176,7 @@ describe('GranolaPanel', () => {
     const { api, log } = fakeApi({ matches: [heldCall] });
     render(
       <Providers>
-        <GranolaPanel brandId={BRAND} api={api} />
+        <GranolaPanel brandId={BRAND} staff api={api} />
       </Providers>,
     );
     expect(await screen.findByText('1 held call looks like this brand')).toBeTruthy();
@@ -190,6 +192,180 @@ describe('GranolaPanel', () => {
     await waitFor(() => expect(log).toContain(`hold:${CALL_ROW}:Prospect Co`));
     fireEvent.click(screen.getAllByRole('button', { name: 'Ignore' })[1] as HTMLElement);
     await waitFor(() => expect(log).toContain(`ignore:${CALL_ROW}`));
+  });
+});
+
+const PERSON = '00000000-0000-4000-8000-0000000000d5';
+const MY_CONN = '00000000-0000-4000-8000-0000000000e2';
+
+function myConnection(over: Partial<GranolaConnection> = {}): GranolaConnection {
+  return {
+    id: MY_CONN,
+    kind: 'user',
+    brandId: null,
+    label: 'Granola',
+    keyLast4: '5678',
+    ownDomains: [],
+    syncedThrough: null,
+    createdAt: '2026-12-10T00:00:00.000Z',
+    ownerUserId: PERSON,
+    status: 'ok',
+    lastError: null,
+    folderId: null,
+    ...over,
+  };
+}
+
+function fakeMine(
+  opts: { connection?: GranolaConnection | null; refuse?: string; deployed?: boolean } = {},
+) {
+  const log: string[] = [];
+  let connection = opts.connection ?? null;
+  const api: MyGranolaApi = {
+    mine: async () => ({ deployed: opts.deployed ?? true, connection }),
+    connect: async (body) => {
+      log.push(`connect:${body.consentVersion}:${body.folderId ?? ''}`);
+      if (opts.refuse)
+        throw new ApiError('refused', 400, undefined, { error: opts.refuse } as never);
+      connection = myConnection({ keyLast4: body.apiKey.slice(-4) });
+      return { connection };
+    },
+    disconnect: async () => {
+      log.push('disconnect');
+      connection = null;
+      return { disconnected: true };
+    },
+  };
+  return { api, log };
+}
+
+async function pasteKey(key: string) {
+  await screen.findByTestId('granola-key-form');
+  fireEvent.change(screen.getByLabelText('Your personal Granola API key'), {
+    target: { value: key },
+  });
+  fireEvent.click(screen.getByRole('checkbox'));
+  const connect = screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement;
+  await waitFor(() => expect(connect.disabled).toBe(false));
+  fireEvent.click(connect);
+}
+
+describe('GranolaConnectionCard (a person connects their own Granola)', () => {
+  it('connects after consent, then shows only the last 4 characters', async () => {
+    const { api, log } = fakeMine();
+    render(
+      <Providers>
+        <GranolaConnectionCard api={api} />
+      </Providers>,
+    );
+    await pasteKey('grn_personal_key_5678');
+    await waitFor(() => expect(log).toEqual(['connect:2026-12-15:']));
+    expect((await screen.findByTestId('granola-connection-summary')).textContent).toContain(
+      'Key ···5678',
+    );
+    expect(document.body.textContent).not.toContain('grn_personal');
+  });
+
+  it('tells a wrong key from a plan without API access', async () => {
+    for (const [code, words] of [
+      ['granola_key_invalid', /Granola did not accept this key/],
+      ['granola_no_api_access', /plan does not include the API/],
+    ] as const) {
+      const { api } = fakeMine({ refuse: code });
+      render(
+        <Providers>
+          <GranolaConnectionCard api={api} />
+        </Providers>,
+      );
+      await pasteKey('grn_personal_key_5678');
+      expect((await screen.findByTestId('granola-key-error')).textContent).toMatch(words);
+      cleanup();
+    }
+  });
+
+  it('a broken key says why and asks for a new one; disconnect needs a confirming click', async () => {
+    const { api, log } = fakeMine({
+      connection: myConnection({ status: 'broken', lastError: 'no_api_access' }),
+    });
+    render(
+      <Providers>
+        <GranolaConnectionCard api={api} />
+      </Providers>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no longer has API access/);
+    expect(screen.getByTestId('granola-connection-card').getAttribute('data-status')).toBe(
+      'broken',
+    );
+    expect(screen.getByTestId('granola-key-form')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(log).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: disconnect' }));
+    await waitFor(() => expect(log).toEqual(['disconnect']));
+    expect(await screen.findByTestId('granola-key-form')).toBeTruthy();
+  });
+
+  it('says so while per-user Granola is not deployed', async () => {
+    const { api } = fakeMine({ deployed: false });
+    render(
+      <Providers>
+        <GranolaConnectionCard api={api} />
+      </Providers>,
+    );
+    expect(await screen.findByText(/not available in this environment yet/)).toBeTruthy();
+  });
+});
+
+describe('GranolaPanel — my own calls', () => {
+  it('a person (not staff) sees only their own calls: no team picker, no hold', async () => {
+    const team = fakeApi();
+    const picker = fakeApi();
+    const { api: connection } = fakeMine({ connection: myConnection() });
+    render(
+      <Providers>
+        <GranolaPanel brandId={OTHER} api={team.api} mine={{ connection, picker: picker.api }} />
+      </Providers>,
+    );
+    expect(await screen.findByText('Suggested: Example Shop')).toBeTruthy();
+    expect(screen.getByTestId('granola-panel').getAttribute('data-scope')).toBe('mine');
+    expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hold for a new brand' })).toBeNull();
+    expect(team.log).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Assign to Example Shop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: assign to Example Shop' }));
+    await waitFor(() => expect(picker.log).toContain(`assign:${CALL_ROW}:${BRAND}`));
+  });
+
+  it('without a connection, the card asks for a key and no calls are read', async () => {
+    const picker = fakeApi();
+    const { api: connection } = fakeMine();
+    render(
+      <Providers>
+        <GranolaPanel brandId={BRAND} mine={{ connection, picker: picker.api }} />
+      </Providers>,
+    );
+    expect(await screen.findByText('Connect your Granola to see your calls here.')).toBeTruthy();
+    expect(screen.getByTestId('granola-key-form')).toBeTruthy();
+    expect(picker.log).toEqual([]);
+  });
+
+  it('staff switch between the team and their own calls', async () => {
+    const team = fakeApi();
+    const picker = fakeApi();
+    const { api: connection } = fakeMine({ connection: myConnection() });
+    render(
+      <Providers>
+        <GranolaPanel
+          brandId={BRAND}
+          staff
+          api={team.api}
+          mine={{ connection, picker: picker.api }}
+        />
+      </Providers>,
+    );
+    await waitFor(() => expect(team.log.length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Mine' }));
+    await waitFor(() => expect(picker.log.length).toBeGreaterThan(0));
+    expect(screen.getByTestId('granola-panel').getAttribute('data-scope')).toBe('mine');
   });
 });
 

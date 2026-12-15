@@ -13,6 +13,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
@@ -30,6 +31,14 @@ import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
 import type { BrandMember } from '@/lib/onboarding/state';
 import { BrandConnectionsBoard } from './BrandConnectionsBoard';
 import { buildConnectionBoard } from './connectionBoard';
+
+// The person's own Granola (every user): loaded on its own so /settings' first load does not
+// carry Live's contracts.
+const GranolaConnectionCard = dynamic(
+  () =>
+    import('@/components/live/granola/GranolaConnectionCard').then((m) => m.GranolaConnectionCard),
+  { ssr: false },
+);
 
 type BrandIntegrationsSwitcherProps = {
   initialSummary?: BrandIntegrationSummary;
@@ -139,6 +148,7 @@ export function BrandIntegrationsSwitcher({
         assignDisabled={!activeBrandId || isLoading}
         teammateName={(userId) => String(getMemberDisplayName(members, userId))}
       />
+      <GranolaConnectionCard className="mt-3" />
 
       {activeBrandId ? (
         <AssignmentsDialog
