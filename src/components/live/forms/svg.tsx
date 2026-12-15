@@ -94,6 +94,16 @@ export function partColor(index: number, label?: string): string {
 /** A number rounded to one decimal for SVG attributes. */
 export const n1 = (value: number): string => String(Math.round(value * 10) / 10);
 
+/**
+ * A drawing gives up height before anything drawn beside it does. A form often draws its chart and
+ * then HTML under it (a legend, a row of figures) in the card's chart slot, a column: the chart
+ * took the slot's whole height (`max-h-full`, its fitted height) and, as a flex item that never
+ * shrinks below its content, pushed the legend past the card, where the module's body cut it
+ * (a donut's legend, grouped columns' legend). Shrinkable, the drawing scales down inside its
+ * viewBox (`meet`) and whatever sits with it keeps its own height.
+ */
+const SHRINKS = 'min-h-0 shrink';
+
 export function Chart({
   height,
   width,
@@ -117,8 +127,8 @@ export function Chart({
       aria-label={label}
       className={`${
         fitted
-          ? 'block h-auto max-h-full w-full overflow-visible [&_text]:pointer-events-none'
-          : 'mx-auto block h-auto max-h-full w-full max-w-[34rem] overflow-visible [&_text]:pointer-events-none'
+          ? `${SHRINKS} block h-auto max-h-full w-full overflow-visible [&_text]:pointer-events-none`
+          : `${SHRINKS} mx-auto block h-auto max-h-full w-full max-w-[34rem] overflow-visible [&_text]:pointer-events-none`
       } ${HOVER_DIM_CLASS}`}
       // A fixed form takes at most about half the piece's height, so the hero, the line and
       // "Ver datos" always fit under it. A fitted form was drawn to the slot's own height.
@@ -283,7 +293,7 @@ export function pctOf(part: number, whole: number): number {
 export function Legend({ entries }: { entries: ReadonlyArray<{ label: string; color: string }> }) {
   return (
     <div
-      className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs"
+      className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs"
       data-testid="live-form-legend"
     >
       {entries.map((entry) => (

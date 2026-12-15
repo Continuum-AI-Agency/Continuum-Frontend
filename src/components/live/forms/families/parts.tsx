@@ -160,8 +160,14 @@ function DonutChart({ shape, locale }: FormChartProps<'items'>) {
     );
   }
   return (
-    <div className="flex min-w-0 items-center gap-4" data-testid="live-form-donut-beside">
-      <div className="min-w-0 shrink-0 basis-[42%]">{ring}</div>
+    // The row takes the slot's height and the ring's column that whole height, so the ring (drawn
+    // as tall as the slot) is held to it: with no height of its own the column let a wide card's
+    // ring grow past the card.
+    <div
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-4"
+      data-testid="live-form-donut-beside"
+    >
+      <div className="flex h-full min-h-0 min-w-0 shrink-0 basis-[42%] items-center">{ring}</div>
       <div className="min-w-0 flex-1">{partsLegend(parts, total)}</div>
     </div>
   );
