@@ -16,7 +16,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
-import { useConnectionHealth } from '@/components/live/suggest/api';
+import { useConnectionHealth } from '@/components/live/suggest/connectionHealth';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

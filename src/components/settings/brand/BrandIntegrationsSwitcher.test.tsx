@@ -43,7 +43,7 @@ mock.module('@/components/integrations/AssignmentsDialog', () => ({
 }));
 
 let lights: Array<{ platform: string; status: string }> | null = null;
-mock.module('@/components/live/suggest/api', () => ({
+mock.module('@/components/live/suggest/connectionHealth', () => ({
   useConnectionHealth: () => ({ data: lights ? { lights, affectedModules: [] } : undefined }),
 }));
 
