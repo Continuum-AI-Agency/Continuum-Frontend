@@ -9,7 +9,7 @@
 import { LIVE_DEFAULT_BOARD_VISIBILITY, type LiveBoardVisibility } from '@continuum/contracts';
 import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useSaveLiveCanvas } from '@/lib/live/api';
+import { UseCasePicker } from '../usecases/UseCasePicker';
 import { BoardPrivacyChoice, useIsClientReader } from './BoardPrivacy';
 
 export type CanvasNameDialogProps = {
@@ -37,6 +38,8 @@ export type CanvasNameDialogProps = {
   withPrivacy?: boolean;
   pending: boolean;
   onSubmit: (name: string, locked: boolean, boardVisibility: LiveBoardVisibility) => void;
+  /** Drawn above the name field (the panel picker's use cases). */
+  lead?: ReactNode;
 };
 
 export function CanvasNameDialog({
@@ -49,6 +52,7 @@ export function CanvasNameDialog({
   withPrivacy = false,
   pending,
   onSubmit,
+  lead,
 }: CanvasNameDialogProps) {
   const t = useTranslations('dashboard');
   const [name, setName] = useState(initialName);
@@ -75,6 +79,7 @@ export function CanvasNameDialog({
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
           </DialogHeader>
+          {lead}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="live-canvas-name">{t('live_canvases_name')}</Label>
             <Input
@@ -119,17 +124,23 @@ export function CanvasNameDialog({
   );
 }
 
-/** "Guardar este lienzo": names the canvas being viewed, saves it, and opens the saved copy. */
+/**
+ * "Guardar este lienzo": names the canvas being viewed, saves it, and opens the saved copy. As the
+ * "Nuevo panel" picker it first offers the use-case panels (../usecases): picking one opens it,
+ * making it when the brand has none yet. `withUseCases={false}` keeps it a plain save.
+ */
 export function SaveCanvasDialog({
   brandId,
   open,
   onOpenChange,
   onSaved,
+  withUseCases = true,
 }: {
   brandId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (canvasId: string) => void;
+  withUseCases?: boolean;
 }) {
   const t = useTranslations('dashboard');
   const toast = useToastContext();
@@ -145,6 +156,24 @@ export function SaveCanvasDialog({
       withLock
       withPrivacy={!client}
       pending={save.isPending}
+      lead={
+        withUseCases && !client ? (
+          <>
+            <UseCasePicker
+              brandId={brandId}
+              onOpened={(canvasId) => {
+                onOpenChange(false);
+                onSaved(canvasId);
+              }}
+            />
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {t('live_usecases_or_save')}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        ) : null
+      }
       onSubmit={(name, locked, boardVisibility) =>
         save.mutate(
           { name, locked, boardVisibility },

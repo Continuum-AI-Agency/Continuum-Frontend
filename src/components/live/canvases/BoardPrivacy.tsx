@@ -32,6 +32,7 @@ import {
   TopbarMenuTrigger,
 } from '../header/TopbarMenu';
 import { topbarChip } from '../header/topbarStyles';
+import { FatigueAction } from '../usecases/FatigueAction';
 
 const BOARD_VISIBILITIES: readonly LiveBoardVisibility[] = ['private', 'account'];
 
@@ -164,7 +165,13 @@ export function BoardPrivacyChip({
   const isClient = useIsClientReader(brandId);
   if (isClient) return null;
   if (!canvas || canvas.kind !== 'saved') return <NowPrivacyChip className={className} />;
-  return <SavedPrivacyChip brandId={brandId} canvas={canvas} className={className} />;
+  return (
+    <>
+      <SavedPrivacyChip brandId={brandId} canvas={canvas} className={className} />
+      {/* A use-case panel's own action ("Fatiga creativa" → a new creative), team readers only. */}
+      <FatigueAction brandId={brandId} canvas={canvas} />
+    </>
+  );
 }
 
 const PRIVACY_ICON: Record<LiveBoardVisibility, typeof Lock> = { private: Lock, account: Users };

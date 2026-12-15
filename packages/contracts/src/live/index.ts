@@ -45,6 +45,7 @@ export * from './suggest';
 export * from './suggestions';
 export * from './tokens';
 export * from './trends';
+export * from './usecases';
 export * from './view/index';
 export * from './visibility';
 export * from './voice';
