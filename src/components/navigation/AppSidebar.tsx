@@ -2,7 +2,7 @@
 
 import type { ProductCode } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Lock, LogOut, Search } from 'lucide-react';
+import { ChevronRight, Lock, Search } from 'lucide-react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -12,7 +12,6 @@ import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { Pill } from '@/components/kibo-ui/pill';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
-import { useTheme } from '@/components/theme-provider';
 import { buttonVariants } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -45,17 +44,21 @@ import { isBrandOwner } from '@/lib/billing/billingViewModel';
 import { useLowCreditsNudge } from '@/lib/billing/lowCreditsNudge';
 import { PLAN_NAME_FOR_PRODUCT } from '@/lib/billing/productAccess';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
-import { openTopUp } from '@/lib/billing/topUp';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
+import type { ChangelogEntry } from '@/lib/changelog/schema';
+import { useClientRenderQueueIfMounted } from '@/lib/client-render/ClientRenderProvider';
 import { intentProps } from '@/lib/intent';
 import { cn } from '@/lib/utils';
+import { TOPBAR_COUNT_DOT, TOPBAR_NEWS_DOT } from '../live/header/topbarStyles';
 import { BrandSwitcher } from './BrandSwitcher';
 import { useCommandPalette } from './CommandPaletteProvider';
+import { ProfileMenu } from './ProfileMenu';
 import { runRouteLoader } from './routeLoaders';
 import { type AppNavigationItem, isRouteActive } from './routes';
-import { SidebarBillingWidget, sidebarOpensTopUp } from './SidebarBillingWidget';
-import { ThemeToggleGlyph, ThemeToggleText } from './ThemeToggleGlyph';
 import { useNavigation } from './useNavigation';
+
+/** The Forge entry, whose icon carries the render inbox's count. */
+const FORGE_HREF = '/forge';
 
 type NavBadgeTone = NonNullable<NonNullable<AppNavigationItem['badge']>['tone']>;
 
@@ -141,12 +144,22 @@ type AppSidebarProps = {
   automationEnvironment: AutomationDeploymentEnvironment;
   /** Products the active brand lacks (computed server-side). Empty until billing is live. */
   lockedProducts: readonly ProductCode[];
-  /** The bottom-left plan + credits widget (computed server-side). Null until billing is live. */
+  /** The active brand's plan + credits (computed server-side). Null until billing is live. */
   billing: SidebarBillingView | null;
+  /** The product changelog behind the profile menu's Novedades. */
+  changelogEntries: ChangelogEntry[];
 };
 
-function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: AppSidebarProps) {
-  const { groups: APP_NAVIGATION_GROUPS, footer: APP_NAVIGATION_FOOTER } = useNavigation();
+function AppSidebarInner({
+  automationEnvironment,
+  lockedProducts,
+  billing,
+  changelogEntries,
+}: AppSidebarProps) {
+  const { groups: APP_NAVIGATION_GROUPS, footer: APP_NAVIGATION_FOOTER, hasLive } = useNavigation();
+  // Forge's render inbox: its count rides on the Forge icon, and the icon opens it.
+  const renderQueue = useClientRenderQueueIfMounted();
+  const rendersReady = renderQueue?.readyCount ?? 0;
   const uiText = useTranslations('navigation');
   const commonText = useTranslations('common');
   const pathname = usePathname();
@@ -171,7 +184,6 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
     section: searchParams.get('section'),
     navigate: router.push,
   });
-  const { appearance, toggle } = useTheme();
   const { setOpen: openPalette } = useCommandPalette();
   const reduce = useReducedMotion();
   const isAdmin = isAdminUser(user);
@@ -467,8 +479,17 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
         >
           <Link
             href={item.href}
-            aria-label={lockedLabel}
+            aria-label={
+              item.href === FORGE_HREF && rendersReady > 0
+                ? uiText('forge_renders_ready', { label: item.label, count: rendersReady })
+                : lockedLabel
+            }
             data-locked={lockedBy ? 'true' : undefined}
+            onClick={
+              item.href === FORGE_HREF && rendersReady > 0
+                ? () => renderQueue?.setInboxOpen(true)
+                : undefined
+            }
           >
             {active ? (
               <ActiveMarker layoutId="nav-active-marker" animate={!reduce} className="h-4 w-0.5" />
@@ -491,6 +512,16 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
               {item.badge.label}
             </Pill>
           </SidebarMenuBadge>
+        ) : null}
+        {item.href === FORGE_HREF && rendersReady > 0 ? (
+          // A sibling, not a child: the button's overflow would clip a corner badge.
+          <span
+            aria-hidden="true"
+            className={cn(TOPBAR_COUNT_DOT, 'top-[1px] right-auto left-[11px] z-10')}
+            data-testid="forge-renders-ready"
+          >
+            {rendersReady > 99 ? '99+' : rendersReady}
+          </span>
         ) : null}
       </SidebarMenuItem>
     );
@@ -575,16 +606,6 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
           </SidebarContent>
 
           <SidebarFooter className="px-1.5 pb-3">
-            {billing ? (
-              <SidebarBillingWidget
-                view={billing}
-                onTopUp={
-                  sidebarOpensTopUp(billing, owner)
-                    ? () => openTopUp('sidebar', () => router.push(billing.href))
-                    : undefined
-                }
-              />
-            ) : null}
             <SidebarMenu className="gap-1">
               {APP_NAVIGATION_FOOTER.map((item) => {
                 if (item.adminOnly && !isAdmin) return null;
@@ -620,63 +641,46 @@ function AppSidebarInner({ automationEnvironment, lockedProducts, billing }: App
                   </SidebarMenuItem>
                 );
               })}
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={uiText('sign_out_48f0d3d')}
-                  size="default"
-                  disabled={isPending}
-                  onClick={() => logout()}
-                  className="group btn-fill [--btn-fill:var(--sidebar-destructive-bg)] text-[var(--destructive)] hover:text-[var(--destructive)]"
-                >
-                  <LogOut className="!h-[18px] !w-[18px] stroke-[1.8]" />
-                  <span className="group-data-[collapsible=icon]:invisible text-[0.78rem] font-medium tracking-[0.01em]">
-                    {isPending ? uiText('signing_out_0436231') : uiText('sign_out_48f0d3d')}
-                  </span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
             </SidebarMenu>
 
             <SidebarSeparator className="my-2 bg-[var(--color-border)]" />
-            {/* The 32px avatar is wider than the icon column, so its row drops the padding: centred on the column. */}
-            <div className="flex flex-col gap-1">
-              <SidebarMenu className="gap-1">
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    tooltip={
-                      appearance === 'dark'
-                        ? uiText('switch_to_light_mode_c22ea81')
-                        : uiText('switch_to_dark_mode_82de2f8')
-                    }
-                    size="default"
-                    onClick={toggle}
-                    className="group btn-fill [--btn-fill:var(--sidebar-hover-bg)] text-[var(--sidebar-muted)] hover:text-[var(--sidebar-foreground)]"
-                  >
-                    <ThemeToggleGlyph appearance={appearance} reduce={reduce} />
-                    <span className="group-data-[collapsible=icon]:invisible text-[0.78rem] font-medium tracking-[0.01em]">
-                      <ThemeToggleText appearance={appearance} />
-                    </span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-              <SidebarMenu className="gap-1">
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    size="lg"
-                    className="btn-fill [--btn-fill:var(--sidebar-hover-bg)] px-0 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                  >
-                    <div className="flex w-8 items-center justify-center">
-                      <CurrentUserAvatar size={32} />
-                    </div>
-                    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:invisible">
-                      <span className="truncate text-[0.78rem] font-medium tracking-[0.01em]">
-                        {userDisplayName}
-                      </span>
-                    </div>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </div>
+            {/* The 32px avatar is wider than the icon column, so its row drops the padding: centred
+                on the column. It opens the profile menu (Novedades, Idioma, Agencia, Plan y
+                créditos, Salir); a dot on it says Novedades has something new. */}
+            <SidebarMenu className="gap-1">
+              <SidebarMenuItem>
+                <ProfileMenu
+                  name={userDisplayName}
+                  brandId={activeBrandId}
+                  hasLive={hasLive}
+                  billing={billing}
+                  owner={owner}
+                  changelogEntries={changelogEntries}
+                  onSignOut={() => logout()}
+                  signingOut={isPending}
+                  renderTrigger={(newsUnread) => (
+                    <SidebarMenuButton
+                      size="lg"
+                      aria-label={uiText('profile_menu')}
+                      className="btn-fill [--btn-fill:var(--sidebar-hover-bg)] px-0 data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
+                      data-testid="profile-menu-trigger"
+                    >
+                      <div className="relative flex w-8 items-center justify-center">
+                        <CurrentUserAvatar size={32} />
+                        {newsUnread ? (
+                          <span className={TOPBAR_NEWS_DOT} data-testid="profile-news-dot" />
+                        ) : null}
+                      </div>
+                      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:invisible">
+                        <span className="truncate text-[0.78rem] font-medium tracking-[0.01em]">
+                          {userDisplayName}
+                        </span>
+                      </div>
+                    </SidebarMenuButton>
+                  )}
+                />
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarFooter>
         </LayoutGroup>
       </Sidebar>

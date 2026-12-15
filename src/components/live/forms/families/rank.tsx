@@ -1,6 +1,7 @@
 // Ranking: what comes first and what comes last. Items ranked by one metric; the best one (lowest
 // for a cost, highest otherwise) takes the accent, the rest stay quiet.
 
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
 import {
   Chart,
@@ -462,22 +463,18 @@ function PodiumChart({ shape, locale }: FormChartProps<'items'>) {
             key={item.key}
             style={{ height: PODIUM_HEIGHT[column] }}
           >
-            {item.thumbnailUrl ? (
-              // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-              <img
-                alt=""
-                className="h-full min-h-0 w-full rounded-lg object-cover"
-                loading="lazy"
-                src={item.thumbnailUrl}
-              />
-            ) : (
-              <div
-                className="flex min-h-0 min-w-0 items-end overflow-hidden rounded-lg bg-muted p-1.5 text-left text-xs"
-                title={item.label}
-              >
-                <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
-              </div>
-            )}
+            <LiveThumbnail
+              className="h-full min-h-0 w-full rounded-lg object-cover"
+              fallback={
+                <div
+                  className="flex min-h-0 min-w-0 items-end overflow-hidden rounded-lg bg-muted p-1.5 text-left text-xs"
+                  title={item.label}
+                >
+                  <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+                </div>
+              }
+              src={item.thumbnailUrl}
+            />
             <span className="truncate font-mono font-semibold text-[13px] tabular-nums">
               {fmt(shape.metric, item.value, locale)}
             </span>

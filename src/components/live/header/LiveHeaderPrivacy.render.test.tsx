@@ -1,9 +1,8 @@
-// Who sees the open board, beside its name in the Live header (owner decision 2026-12-13). Its
-// maker switches Privado / Toda la cuenta right there, through the same canvas-ops route the rail
-// uses; anyone else reads the state as plain text; Now shows nothing. A frozen board's chip wears a
-// snowflake and says "Frozen", never the privacy lock. Stand-ins: the HTTP client (serves the
-// canvas read and canvas-ops, holds every other read open), the brand-role read, realtime and the
-// brand switcher.
+// Who sees the open panel: the first chip of the Live header's second bar (owner-approved mockup,
+// 2026-12-14). Its maker opens it and switches Private / Team through the same canvas-ops route
+// the tab menu uses; anyone else reads the state as plain text; Now is always the team's; a
+// client-role reader sees nothing. Stand-ins: the HTTP client (serves the canvas read and
+// canvas-ops, holds every other read open), the brand-role read, realtime and the brand switcher.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,13 +16,12 @@ const BOARD_ID = '00000000-0000-4000-8000-0000000000c9';
 const READER = '00000000-0000-4000-8000-0000000000d9';
 
 let mine = true;
-let frozen = false;
 const board = (boardVisibility: 'private' | 'account', updatedAt = '2026-12-13T00:00:00.000Z') => ({
   id: BOARD_ID,
   brandId: BRAND_ID,
   name: 'Weekly review',
   kind: 'saved' as const,
-  locked: frozen,
+  locked: false,
   moduleIds: [],
   turn: 1,
   createdBy: READER,
@@ -87,7 +85,6 @@ afterEach(() => {
   cleanup();
   sent.length = 0;
   mine = true;
-  frozen = false;
   role = 'operator';
 });
 
@@ -97,39 +94,35 @@ function Page({ canvasId }: { canvasId: string | null }) {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
-        <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: frozen }}>
-          <LiveHeader
-            brandId={BRAND_ID}
-            brandName="Brand A"
-            canvasName={canvasId ? 'Weekly review' : null}
-          />
+        <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
+          <LiveHeader brandId={BRAND_ID} />
         </LiveContextProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
 }
 
-describe('LiveHeader — who sees the open board', () => {
-  it('lets its maker switch it to the whole account through canvas-ops', async () => {
+describe('LiveHeader — who sees the open panel', () => {
+  it('lets its maker switch it to the team through canvas-ops', async () => {
     render(<Page canvasId={BOARD_ID} />);
     const control = await screen.findByTestId('live-header-privacy');
-    expect(control.getAttribute('data-editable')).toBe('true');
-    expect(control.getAttribute('aria-label')).toBe(dashboard.live_board_privacy_label);
-    const privateChoice = screen.getByTestId('live-header-privacy-private');
-    const accountChoice = screen.getByTestId('live-header-privacy-account');
-    expect(privateChoice.getAttribute('aria-pressed')).toBe('true');
-    expect(accountChoice.textContent).toBe(dashboard.live_board_privacy_account);
-
-    // The current choice is a no-op: nothing is sent.
-    fireEvent.click(privateChoice);
-    expect(sent.some((r) => r.path === '/api/live/canvas-ops')).toBe(false);
-
+    await waitFor(() => expect(control.getAttribute('data-editable')).toBe('true'));
+    expect(control.getAttribute('data-visibility')).toBe('private');
+    expect(control.textContent).toBe(dashboard.live_topbar_privacy_private);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-privacy'));
+    });
+    const accountChoice = await screen.findByTestId('live-header-privacy-account');
+    expect(screen.getByTestId('live-header-privacy-private').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(accountChoice.textContent).toContain(dashboard.live_topbar_privacy_account);
     await act(async () => {
       fireEvent.click(accountChoice);
     });
     await waitFor(() =>
-      expect(screen.getByTestId('live-header-privacy-account').getAttribute('aria-pressed')).toBe(
-        'true',
+      expect(screen.getByTestId('live-header-privacy').getAttribute('data-visibility')).toBe(
+        'account',
       ),
     );
     expect(sent.find((r) => r.path === '/api/live/canvas-ops')).toEqual({
@@ -146,40 +139,56 @@ describe('LiveHeader — who sees the open board', () => {
     mine = false;
     render(<Page canvasId={BOARD_ID} />);
     const control = await screen.findByTestId('live-header-privacy');
+    await waitFor(() => expect(control.getAttribute('data-visibility')).toBe('private'));
     expect(control.getAttribute('data-editable')).toBe('false');
-    expect(control.getAttribute('data-visibility')).toBe('private');
-    expect(control.textContent).toBe(dashboard.live_board_privacy_private);
-    expect(control.querySelector('button')).toBeNull();
-    expect(screen.queryByTestId('live-header-privacy-account')).toBeNull();
+    expect(control.tagName).toBe('SPAN');
+    expect(control.textContent).toBe(dashboard.live_topbar_privacy_private);
   });
 
-  it('shows nothing on Now', async () => {
+  it("says Now is the team's, with nothing to press", async () => {
     render(<Page canvasId={null} />);
-    await waitFor(() => expect(screen.getByTestId('live-source-chip').dataset.source).toBe('now'));
-    expect(screen.queryByTestId('live-header-privacy')).toBeNull();
+    const control = await screen.findByTestId('live-header-privacy');
+    expect(control.getAttribute('data-editable')).toBe('false');
+    expect(control.getAttribute('data-visibility')).toBe('account');
+    expect(control.textContent).toBe(dashboard.live_topbar_privacy_account);
   });
 
   it('shows a client-role reader nothing', async () => {
     role = 'client';
     render(<Page canvasId={BOARD_ID} />);
     await waitFor(() =>
-      expect(screen.getByTestId('live-source-chip').dataset.source).toBe('saved'),
+      expect(sent.some((r) => r.path.startsWith(`/api/live/canvases/${BOARD_ID}`))).toBe(true),
     );
     expect(screen.queryByTestId('live-header-privacy')).toBeNull();
   });
 });
 
-describe('LiveHeader — a frozen board', () => {
-  it('wears a snowflake and says Frozen, not the privacy lock', async () => {
-    frozen = true;
+describe('LiveHeader — "…" → Más de este panel', () => {
+  it('holds the saved panel actions its tab menu has: rename, template, link and who sees it', async () => {
     render(<Page canvasId={BOARD_ID} />);
     await waitFor(() =>
-      expect(screen.getByTestId('live-source-chip').dataset.source).toBe('frozen'),
+      expect(screen.getByTestId('live-header-privacy').getAttribute('data-editable')).toBe('true'),
     );
-    const chip = screen.getByTestId('live-source-chip');
-    expect(chip.textContent).toBe(dashboard.live_canvases_locked_note);
-    expect(dashboard.live_canvases_locked_note.startsWith('Frozen')).toBe(true);
-    expect(chip.querySelector('svg.lucide-snowflake')).toBeTruthy();
-    expect(chip.querySelector('svg.lucide-lock, svg.lucide-lock-keyhole')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId('live-menu-panel-more'));
+    });
+    const submenu = await screen.findByTestId('live-menu-panel-more-menu');
+    expect(submenu.textContent).toContain(dashboard.live_canvases_rename);
+    expect(submenu.textContent).toContain(dashboard.live_canvases_use_as_template);
+    expect(screen.getByTestId('live-menu-share-link')).toBeTruthy();
+    expect(screen.getByTestId('live-board-privacy-account')).toBeTruthy();
+  });
+
+  it('is not offered on Now', async () => {
+    render(<Page canvasId={null} />);
+    await screen.findByTestId('live-header-privacy');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await screen.findByTestId('live-header-menu-panel');
+    expect(screen.queryByTestId('live-menu-panel-more')).toBeNull();
   });
 });

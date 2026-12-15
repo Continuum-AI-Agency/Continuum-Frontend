@@ -2,8 +2,8 @@
 
 // Who sees a saved board (owner decision 2026-12-13): `private` — only the person who made it (every
 // new board starts here) — or `account` — everyone on the brand. The maker, or an admin / the
-// owner, switches it from the board's row menu ("Privado / Toda la cuenta") or beside the open
-// board's name in the Live header; anyone else's switch is refused by the Backend, whose own
+// owner, switches it from the board's tab menu ("Privado / Toda la cuenta") or from the chip that
+// opens the Live header's second bar; anyone else's switch is refused by the Backend, whose own
 // sentence is what the person reads. A client-role reader only ever sees the account's boards, so the control never shows for them. The role is read for
 // presentation only: the Backend decides.
 
@@ -12,7 +12,7 @@ import {
   type LiveCanvas,
   liveBoardVisibilityOf,
 } from '@continuum/contracts';
-import { Check, LockKeyhole, Users } from 'lucide-react';
+import { Check, ChevronDown, Lock, LockKeyhole, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   DropdownMenuGroup,
@@ -24,6 +24,14 @@ import { ApiError } from '@/lib/api/errors';
 import { useBrandRole } from '@/lib/library/useBrandRole';
 import { useSetLiveBoardVisibility } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import {
+  TopbarMenu,
+  TopbarMenuContent,
+  TopbarMenuRadioGroup,
+  TopbarMenuRadioItem,
+  TopbarMenuTrigger,
+} from '../header/TopbarMenu';
+import { topbarChip } from '../header/topbarStyles';
 
 const BOARD_VISIBILITIES: readonly LiveBoardVisibility[] = ['private', 'account'];
 
@@ -139,68 +147,116 @@ export function BoardPrivacyMenuItems({
 }
 
 /**
- * The same choice beside the open board's name in the Live header (owner decision 2026-12-13):
- * two quiet words for whoever may switch it (the rail's rule), the current state as plain text
- * for anyone else. A client-role reader only ever sees the account's boards, so nothing shows.
+ * Who sees the open panel, first in the Live header's second bar (owner-approved mockup,
+ * 2026-12-14): a quiet chip, "Privado" or "Equipo", that opens the choice for whoever may switch
+ * it (the tab menu's rule) and is plain text for anyone else. Now is always the team's: its base is
+ * shared and each reader's own questions stay theirs. A client-role reader sees nothing here.
  */
-export function BoardPrivacyHeaderControl({
+export function BoardPrivacyChip({
   brandId,
   canvas,
+  className,
+}: {
+  brandId: string;
+  canvas: LiveCanvas | null;
+  className?: string;
+}) {
+  const isClient = useIsClientReader(brandId);
+  if (isClient) return null;
+  if (!canvas || canvas.kind !== 'saved') return <NowPrivacyChip className={className} />;
+  return <SavedPrivacyChip brandId={brandId} canvas={canvas} className={className} />;
+}
+
+const PRIVACY_ICON: Record<LiveBoardVisibility, typeof Lock> = { private: Lock, account: Users };
+
+function NowPrivacyChip({ className }: { className?: string }) {
+  const t = useTranslations('dashboard');
+  return (
+    <span
+      className={topbarChip('ghost', cn('cursor-default hover:bg-transparent', className))}
+      title={t('live_topbar_privacy_now_hint')}
+      data-testid="live-header-privacy"
+      data-editable="false"
+      data-visibility="account"
+    >
+      <Users aria-hidden="true" />
+      <span className="max-sm:sr-only">{t('live_topbar_privacy_account')}</span>
+    </span>
+  );
+}
+
+function SavedPrivacyChip({
+  brandId,
+  canvas,
+  className,
 }: {
   brandId: string;
   canvas: LiveCanvas;
+  className?: string;
 }) {
   const t = useTranslations('dashboard');
   const canSet = useCanSetBoardPrivacy(brandId, canvas);
-  const isClient = useIsClientReader(brandId);
   const { current, choose } = useSwitchBoardPrivacy(brandId, canvas);
-  if (isClient) return null;
   const label = (visibility: LiveBoardVisibility) =>
-    visibility === 'private' ? t('live_board_privacy_private') : t('live_board_privacy_account');
+    visibility === 'private' ? t('live_topbar_privacy_private') : t('live_topbar_privacy_account');
+  const Icon = PRIVACY_ICON[current];
   if (!canSet) {
     return (
       <span
-        className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground"
+        className={topbarChip('ghost', cn('cursor-default hover:bg-transparent', className))}
         title={t('live_board_privacy_label')}
         data-testid="live-header-privacy"
         data-editable="false"
         data-visibility={current}
       >
-        <VisibilityGlyph visibility={current} className="size-3" />
-        {label(current)}
+        <Icon aria-hidden="true" />
+        <span className="max-sm:sr-only">{label(current)}</span>
       </span>
     );
   }
   return (
-    <fieldset
-      aria-label={t('live_board_privacy_label')}
-      className="m-0 inline-flex shrink-0 items-center gap-2.5 border-0 p-0 text-[11.5px]"
-      data-testid="live-header-privacy"
-      data-editable="true"
-      data-visibility={current}
-    >
-      {BOARD_VISIBILITIES.map((visibility) => {
-        const on = visibility === current;
-        return (
-          <button
-            key={visibility}
-            type="button"
-            aria-pressed={on}
-            data-testid={`live-header-privacy-${visibility}`}
-            onClick={() => choose(visibility)}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              on
-                ? 'font-medium text-[var(--live-primary)]'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <VisibilityGlyph visibility={visibility} className="size-3" />
-            {label(visibility)}
-          </button>
-        );
-      })}
-    </fieldset>
+    <TopbarMenu>
+      <TopbarMenuTrigger
+        className={topbarChip('ghost', className)}
+        aria-label={`${t('live_board_privacy_label')}: ${label(current)}`}
+        data-testid="live-header-privacy"
+        data-editable="true"
+        data-visibility={current}
+      >
+        <Icon aria-hidden="true" />
+        <span className="max-sm:sr-only">{label(current)}</span>
+        <ChevronDown aria-hidden="true" />
+      </TopbarMenuTrigger>
+      <TopbarMenuContent align="start" className="w-[260px]" data-testid="live-header-privacy-menu">
+        <TopbarMenuRadioGroup
+          value={current}
+          onValueChange={(value) => choose(value as LiveBoardVisibility)}
+        >
+          {BOARD_VISIBILITIES.map((visibility) => {
+            const Glyph = PRIVACY_ICON[visibility];
+            return (
+              <TopbarMenuRadioItem
+                key={visibility}
+                value={visibility}
+                data-testid={`live-header-privacy-${visibility}`}
+              >
+                <span className="flex items-center gap-[9px]">
+                  <Glyph className="text-[var(--live-chrome-ink-muted)]" aria-hidden="true" />
+                  <span className="flex flex-col">
+                    <span>{label(visibility)}</span>
+                    <span className="text-[11px] text-[var(--live-chrome-ink-muted)]">
+                      {visibility === 'private'
+                        ? t('live_board_privacy_private_hint')
+                        : t('live_board_privacy_account_hint')}
+                    </span>
+                  </span>
+                </span>
+              </TopbarMenuRadioItem>
+            );
+          })}
+        </TopbarMenuRadioGroup>
+      </TopbarMenuContent>
+    </TopbarMenu>
   );
 }
 

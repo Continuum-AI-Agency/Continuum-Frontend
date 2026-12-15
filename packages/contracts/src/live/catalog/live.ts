@@ -378,8 +378,8 @@ export const LIVE_HOME_CATALOG: readonly LiveCatalogEntry[] = [
     type: 'watchman-paid-alert',
     product: 'watchman',
     archetype: 'alert',
-    title: { es: 'Alerta de Watchman', en: 'Watchman alert' },
-    question: { es: '¿Qué regla de Watchman se disparó?', en: 'Which Watchman rule fired?' },
+    title: { es: 'Alerta de Scout', en: 'Scout alert' },
+    question: { es: '¿Qué regla de Scout se disparó?', en: 'Which Scout rule fired?' },
     size: 'M',
     kind: 'alert',
     source: { surface: 'http', endpoint: '/api/live/watchman/alerts' },
@@ -410,6 +410,8 @@ export const LIVE_HOME_TILE_TYPES: Record<HomeTileId, string> = {
  */
 export const LIVE_DEFAULT_NOW_TYPES: readonly string[] = [
   'home-brief',
+  // The approval queue (catalog/actions.ts): what the AI recommends, approved here.
+  'actions-recommended',
   'home-opportunities',
   'home-overnight',
   'home-health',

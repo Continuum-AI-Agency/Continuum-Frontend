@@ -3,6 +3,7 @@
 
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { prefer } from '../prefers';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
@@ -66,19 +67,15 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
             key={item.key}
             title={item.label}
           >
-            {item.thumbnailUrl ? (
-              // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-              <img
-                alt=""
-                className="absolute inset-0 size-full object-cover"
-                loading="lazy"
-                src={item.thumbnailUrl}
-              />
-            ) : (
-              <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
-                {item.label}
-              </span>
-            )}
+            <LiveThumbnail
+              className="absolute inset-0 size-full object-cover"
+              fallback={
+                <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
+                  {item.label}
+                </span>
+              }
+              src={item.thumbnailUrl}
+            />
             <span
               className={cn(
                 'absolute bottom-1.5 left-1.5 rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',

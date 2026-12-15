@@ -159,8 +159,10 @@
 
   /* App chrome heights — single source of truth for viewport scroll math.
      The header is DashboardHeader (consumes --app-header-h). Pages that fill
-     the viewport use --app-content-h instead of a magic per-page offset. */
-  --app-header-h: 3rem;
+     the viewport use --app-content-h instead of a magic per-page offset.
+     43px is the top bar's measured 42px plus its line (Live top bars, 2026-12-14);
+     a phone's or a touch screen's is 49px so its 44px targets fit (the block below). */
+  --app-header-h: 43px;
   /* Must also subtract the shell's bottom pad, or every h-[var(--app-content-h)]
      surface overshoots its scroll container by exactly that much. */
   --app-content-h: calc(100dvh - var(--app-header-h) - var(--shell-stack-gap));
@@ -209,6 +211,12 @@
   --dashboard-chart-min-height: 16rem;
   --dashboard-chart-fixed-height: clamp(15rem, 36svh, 28rem);
   --dashboard-side-rail-width: 20rem;
+}
+
+@media (max-width: 639.98px), (pointer: coarse) {
+  :root {
+    --app-header-h: 49px;
+  }
 }
 
 html {

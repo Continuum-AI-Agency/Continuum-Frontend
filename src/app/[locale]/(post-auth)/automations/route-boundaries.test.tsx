@@ -338,7 +338,7 @@ describe('automations index page', () => {
 
     expect(view.getByText('No workflows yet')).toBeTruthy();
     expect(container.querySelectorAll(WORKFLOW_CARD).length).toBe(0);
-    expect(view.getByRole('link', { name: 'Watchman' }).getAttribute('href')).toBe(
+    expect(view.getByRole('link', { name: 'Scout' }).getAttribute('href')).toBe(
       '/automations/watchman',
     );
     expect(view.getByTestId('template-gallery').getAttribute('data-brand-id')).toBe(

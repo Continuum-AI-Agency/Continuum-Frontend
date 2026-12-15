@@ -68,6 +68,7 @@ export * from './prompts/index';
 export * from './reels/presentation';
 export * from './reels/templates';
 export * from './render-approvals/index';
+export * from './scout/index';
 export * from './shared/parseRows';
 export * from './skills/index';
 export * from './storage/transfer';

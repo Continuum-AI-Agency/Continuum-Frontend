@@ -253,3 +253,54 @@ describe('CompetitionButton', () => {
     );
   });
 });
+
+describe('a wall ad handed to the Live chat', () => {
+  it('"Preguntar a Jaina" sends the ad as a typed reference, and the card drags the same reference', async () => {
+    const { LIVE_REFERENCE_EVENT } = await import('../composer/references');
+    const { LIVE_REFERENCE_MIME, parseLiveReference } = await import('@continuum/contracts');
+    const sent: unknown[] = [];
+    const listen = (event: Event) => sent.push((event as CustomEvent).detail);
+    window.addEventListener(LIVE_REFERENCE_EVENT, listen);
+    try {
+      render(
+        <Providers>
+          <Competition.CompetitionWallView
+            filters={{}}
+            onFilters={() => undefined}
+            wall={SYNTHETIC_WALL}
+          />
+        </Providers>,
+      );
+      const card = screen.getAllByTestId('competition-ad')[0] as HTMLElement;
+      fireEvent.click(within(card).getByTestId('competition-ask-jaina'));
+      const reference = parseLiveReference(sent[0]);
+      expect(reference).toMatchObject({
+        kind: 'competitor_ad',
+        brandId: SYNTHETIC_WALL.brandId,
+        id: SYNTHETIC_WALL.ads[0]?.id,
+        daysActive: 120,
+        probableWinner: true,
+      });
+
+      expect(card.getAttribute('draggable')).toBe('true');
+      const carried: Record<string, string> = {};
+      fireEvent.dragStart(card, {
+        dataTransfer: {
+          setData: (type: string, value: string) => {
+            carried[type] = value;
+          },
+          effectAllowed: 'none',
+        },
+      });
+      expect(parseLiveReference(carried[LIVE_REFERENCE_MIME])).toEqual(reference);
+      // No link rides on the drag: a link dropped on the canvas would start a remake.
+      expect(Object.keys(carried)).toEqual([LIVE_REFERENCE_MIME]);
+
+      const own = screen.getAllByTestId('competition-own-ad')[0] as HTMLElement;
+      fireEvent.click(within(own).getByTestId('competition-ask-jaina'));
+      expect(parseLiveReference(sent[1])).toMatchObject({ kind: 'own_ad' });
+    } finally {
+      window.removeEventListener(LIVE_REFERENCE_EVENT, listen);
+    }
+  });
+});

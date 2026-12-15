@@ -53,8 +53,33 @@ export type LivePlatform = (typeof LIVE_PLATFORMS)[number];
 export const LIVE_SERIES_NAMES = ['blue', 'orange', 'aqua', 'yellow', 'magenta'] as const;
 export type LiveSeriesName = (typeof LIVE_SERIES_NAMES)[number];
 
+/**
+ * The Live top bars and their menus (owner-approved mockup, 2026-12-14). Each value is the
+ * mockup's where no neutral/primary token above came within CIEDE2000 3.5 of it (line, ink,
+ * muted, faint, accent, accent ink, warn); dark mode is derived from the dark tokens above.
+ * `inkFaint` paints section labels and the frozen-tab lock, as the mockup does, and sits below
+ * AA on purpose (an owner decision kept as approved).
+ */
+export interface LiveChromeTokens {
+  /** Bar 2, the open tab and the canvas side of the bars. */
+  app: string;
+  line: string;
+  ink: string;
+  inkMuted: string;
+  inkFaint: string;
+  accent: string;
+  onAccent: string;
+  /** Text and icons on `accentSoft`. */
+  accentInk: string;
+  accentSoft: string;
+  warn: string;
+  /** The colour of a floating menu's shadow. */
+  shadow: string;
+}
+
 export interface LiveColorTokens {
   neutral: LiveNeutralTokens;
+  chrome: LiveChromeTokens;
   primary: { base: string; onPrimary: string };
   good: LiveToneTokens;
   bad: LiveToneTokens;
@@ -76,6 +101,19 @@ export const LIVE_COLORS: Readonly<Record<LiveTheme, LiveColorTokens>> = {
       inkFaint: '#6b6a88',
       line: '#e4e2f7',
       lineSoft: '#efedfb',
+    },
+    chrome: {
+      app: '#ffffff',
+      line: '#e9e7f0',
+      ink: '#18171f',
+      inkMuted: '#6f6c7e',
+      inkFaint: '#a3a0b3',
+      accent: '#6a4fe0',
+      onAccent: '#ffffff',
+      accentInk: '#4f37c4',
+      accentSoft: '#eeecfc',
+      warn: '#c27a1a',
+      shadow: 'rgba(20, 10, 60, 0.35)',
     },
     primary: { base: '#5a48f9', onPrimary: '#ffffff' },
     good: { fill: '#16a34a', ink: '#15803d' },
@@ -107,6 +145,19 @@ export const LIVE_COLORS: Readonly<Record<LiveTheme, LiveColorTokens>> = {
       inkFaint: '#7c879b',
       line: 'rgba(255, 255, 255, 0.1)',
       lineSoft: 'rgba(255, 255, 255, 0.06)',
+    },
+    chrome: {
+      app: '#020617',
+      line: 'rgba(255, 255, 255, 0.1)',
+      ink: '#e5e7eb',
+      inkMuted: '#94a3b8',
+      inkFaint: '#7c879b',
+      accent: '#7c6fff',
+      onAccent: '#0b1020',
+      accentInk: '#aaa1ff',
+      accentSoft: 'rgba(124, 111, 255, 0.18)',
+      warn: '#fbbf24',
+      shadow: 'rgba(0, 0, 0, 0.7)',
     },
     primary: { base: '#7c6fff', onPrimary: '#0b1020' },
     good: { fill: '#34d399', ink: '#34d399' },
@@ -230,6 +281,8 @@ function kebab(name: string): string {
 function liveColorVariables(colors: LiveColorTokens): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(colors.neutral)) vars[`--live-${kebab(key)}`] = value;
+  for (const [key, value] of Object.entries(colors.chrome))
+    vars[`--live-chrome-${kebab(key)}`] = value;
   vars['--live-primary'] = colors.primary.base;
   vars['--live-on-primary'] = colors.primary.onPrimary;
   for (const tone of ['good', 'bad', 'warn', 'info'] as const) {

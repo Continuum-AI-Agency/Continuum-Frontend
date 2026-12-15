@@ -6,10 +6,10 @@
 
 import type { LiveMediaItem } from '@continuum/contracts';
 import { ImageOff, Images, Play } from 'lucide-react';
-import { useState } from 'react';
 import { mediaItemElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import {
@@ -26,35 +26,25 @@ const ITEMS_BY_SIZE: Record<ArchetypeSize, number> = { S: 2, M: 4, L: 6, XL: 12 
 
 function Thumbnail({ item }: { item: LiveMediaItem }) {
   const copy = useArchetypeCopy();
-  const [failed, setFailed] = useState(false);
   const KindIcon = item.kind === 'video' ? Play : item.kind === 'carousel' ? Images : null;
   return (
     <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
-      {item.thumbnailUrl && !failed ? (
-        // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-        <img
-          alt={item.caption ?? item.entity?.name ?? ''}
-          className="size-full object-cover"
-          loading="lazy"
-          onError={() => setFailed(true)}
-          // A server-rendered thumbnail can fail before React attaches onError (an expired signed
-          // URL): caught here, or the browser's broken-image glyph and alt text stay on screen.
-          ref={(image) => {
-            if (image?.complete && image.naturalWidth === 0) setFailed(true);
-          }}
-          src={item.thumbnailUrl}
-        />
-      ) : (
-        // The placeholder is an icon: its sentence is the tooltip, not text on every tile.
-        <div
-          className="flex size-full items-center justify-center text-muted-foreground"
-          data-no-thumbnail=""
-          title={copy.noThumbnail}
-        >
-          <ImageOff aria-hidden="true" className="size-5" />
-          <span className="sr-only">{copy.noThumbnail}</span>
-        </div>
-      )}
+      <LiveThumbnail
+        alt={item.caption ?? item.entity?.name ?? ''}
+        className="size-full object-cover"
+        fallback={
+          // The placeholder is an icon: its sentence is the tooltip, not text on every tile.
+          <div
+            className="flex size-full items-center justify-center text-muted-foreground"
+            data-no-thumbnail=""
+            title={copy.noThumbnail}
+          >
+            <ImageOff aria-hidden="true" className="size-5" />
+            <span className="sr-only">{copy.noThumbnail}</span>
+          </div>
+        }
+        src={item.thumbnailUrl}
+      />
       {KindIcon ? (
         <span
           className="absolute top-1.5 right-1.5 rounded-full bg-background/80 p-1 backdrop-blur"

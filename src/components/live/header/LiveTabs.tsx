@@ -1,0 +1,645 @@
+'use client';
+
+// Bar 1's panel tabs (owner-approved mockup, 2026-12-14): "Ahora", then the brand's starter panels
+// (Pagos, Orgánico, Creativos — the Backend's LIVE_STARTER_CANVASES, frozen and maker-less), then
+// its saved canvases. They replace the canvas column that used to sit left of the canvas.
+//
+//   - A frozen panel wears a lock after its name (the mockup's sign for it).
+//   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
+//     On a phone the row scrolls sideways instead.
+//   - "+" opens a new panel or the module library, and holds the places the column used to keep:
+//     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
+//   - A saved panel's own actions (rename, freeze, who sees it, share its link, use it as a
+//     template, archive) are its tab's menu: a right-click, or the keyboard's menu key.
+//
+// The row lives in the app header (bar 1): it is portalled into the slot the header leaves for a
+// page's own controls, as the Performance+ bar is. Without that slot it stands on its own.
+
+import { type LiveCanvas, liveCanvasIsArchived } from '@continuum/contracts';
+import {
+  Archive,
+  ChevronDown,
+  Copy,
+  History,
+  Images,
+  LayoutGrid,
+  Library,
+  Link2,
+  Lock,
+  Megaphone,
+  Pencil,
+  Plus,
+  Radio,
+  Share2,
+  Snowflake,
+  Sprout,
+  Sun,
+} from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useShareCopy } from '@/components/live/share/copy';
+import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
+import { useToastContext } from '@/components/ui/ToastProvider';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useRouter } from '@/i18n/navigation';
+import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
+import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
+import { cn } from '@/lib/utils';
+import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
+import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
+import { useNavCopy } from '../canvases/navCopy';
+import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
+import { useLiveContext } from '../shell/LiveContext';
+import {
+  TopbarContextMenu,
+  TopbarContextMenuContent,
+  TopbarContextMenuTrigger,
+  TopbarMenu,
+  TopbarMenuContent,
+  TopbarMenuItem,
+  TopbarMenuSeparator,
+  TopbarMenuTrigger,
+} from './TopbarMenu';
+import { topbarTab } from './topbarStyles';
+
+const ShareDialogPart = lazyPart('ShareDialog', () =>
+  import('@/components/live/share/ShareDialog').then((loaded) => loaded.ShareDialog),
+);
+const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
+  import('@/components/live/recipe/UseAsTemplateDialog').then(
+    (loaded) => loaded.UseAsTemplateDialog,
+  ),
+);
+const SaveCanvasDialogPart = lazyPart('SaveCanvasDialog', () =>
+  import('../canvases/CanvasNameDialog').then((loaded) => loaded.SaveCanvasDialog),
+);
+const ArchiveDialogPart = lazyPart('ArchiveDialog', () =>
+  import('../canvases/ArchiveDialog').then((loaded) => loaded.ArchiveDialog),
+);
+preloadWhenIdle([ShareDialogPart, TemplateDialogPart, SaveCanvasDialogPart, ArchiveDialogPart]);
+
+/** The phone layout: the tabs scroll sideways and every target is 44px tall. */
+export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
+
+export type StarterKind = 'paid' | 'organic' | 'creative';
+
+const STARTER_NAMES: Record<StarterKind, readonly string[]> = {
+  paid: ['pagos', 'paid'],
+  organic: ['organico', 'organic'],
+  creative: ['creativos', 'creative'],
+};
+const STARTER_ORDER: readonly StarterKind[] = ['paid', 'organic', 'creative'];
+
+const fold = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+/**
+ * Which starter panel a canvas is: one the Backend made (no maker) under a starter's name, in
+ * either language. A board a person named "Pagos" is theirs, not a starter.
+ */
+export function starterKindOf(canvas: Pick<LiveCanvas, 'name' | 'createdBy'>): StarterKind | null {
+  if (canvas.createdBy !== null) return null;
+  const name = fold(canvas.name);
+  for (const kind of STARTER_ORDER) if (STARTER_NAMES[kind].includes(name)) return kind;
+  return null;
+}
+
+/** The saved panels the tabs list, starters first in their own order: archived ones wait in the Archivo. */
+export function tabCanvases(canvases: readonly LiveCanvas[] | undefined): LiveCanvas[] {
+  const saved = (canvases ?? []).filter(
+    (canvas) => canvas.kind === 'saved' && !liveCanvasIsArchived(canvas),
+  );
+  const rank = (canvas: LiveCanvas) => {
+    const kind = starterKindOf(canvas);
+    return kind ? STARTER_ORDER.indexOf(kind) : STARTER_ORDER.length;
+  };
+  return saved
+    .map((canvas, index) => ({ canvas, index }))
+    .sort((a, b) => rank(a.canvas) - rank(b.canvas) || a.index - b.index)
+    .map(({ canvas }) => canvas);
+}
+
+/**
+ * How many tabs fit before "N más": the open one always stays, taking the last visible place when
+ * it would otherwise fall into the list. Widths are the tabs' own, measured; `room` is the row
+ * minus "+" (and minus "N más" once something overflows).
+ */
+export function fitTabs(
+  widths: readonly number[],
+  room: number,
+  moreWidth: number,
+  activeIndex: number,
+): { visible: number[]; hidden: number[] } {
+  const all = widths.map((_, index) => index);
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  if (total <= room) return { visible: all, hidden: [] };
+  const budget = room - moreWidth;
+  const visible: number[] = [];
+  let used = 0;
+  for (const index of all) {
+    const width = widths[index] ?? 0;
+    if (used + width > budget) break;
+    visible.push(index);
+    used += width;
+  }
+  if (activeIndex >= 0 && !visible.includes(activeIndex)) {
+    const activeWidth = widths[activeIndex] ?? 0;
+    while (visible.length > 0 && used + activeWidth > budget) {
+      const dropped = visible.pop() ?? 0;
+      used -= widths[dropped] ?? 0;
+    }
+    visible.push(activeIndex);
+  }
+  return { visible, hidden: all.filter((index) => !visible.includes(index)) };
+}
+
+type Tab = {
+  id: string | null;
+  label: string;
+  icon: ReactNode;
+  locked: boolean;
+  canvas: LiveCanvas | null;
+};
+
+const STARTER_ICON: Record<StarterKind, ReactNode> = {
+  paid: <Megaphone aria-hidden="true" />,
+  organic: <Sprout aria-hidden="true" />,
+  creative: <Images aria-hidden="true" />,
+};
+
+function TabLabel({
+  tab,
+  frozenLabel,
+  measure = false,
+}: {
+  tab: Tab;
+  frozenLabel: string;
+  /** The invisible copy that is only measured: no name, no test id. */
+  measure?: boolean;
+}) {
+  return (
+    <>
+      {tab.icon}
+      <span className="max-w-[180px] truncate">{tab.label}</span>
+      {tab.locked ? (
+        <Lock
+          className="text-[var(--live-chrome-ink-faint)]"
+          {...(measure
+            ? { 'aria-hidden': true }
+            : { 'aria-label': frozenLabel, role: 'img', 'data-testid': 'live-tab-frozen' })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A saved panel's own menu, on its tab. */
+function SavedTabMenu({
+  canvas,
+  active,
+  onOpenCanvas,
+  onRename,
+  onShare,
+  onTemplate,
+}: {
+  canvas: LiveCanvas;
+  active: boolean;
+  onOpenCanvas: (canvasId: string | null) => void;
+  onRename: (canvas: LiveCanvas) => void;
+  onShare: (canvas: LiveCanvas) => void;
+  onTemplate: (canvas: LiveCanvas) => void;
+}) {
+  const t = useTranslations('dashboard');
+  const shareCopy = useShareCopy();
+  const nav = useNavCopy();
+  const toast = useToastContext();
+  const { brandId } = useLiveContext();
+  const lock = useSetLiveCanvasLock(brandId);
+  const archive = useSetLiveCanvasArchived(brandId);
+  const canSetPrivacy = useCanSetBoardPrivacy(brandId, canvas);
+  return (
+    <TopbarContextMenuContent className="w-[240px]" data-testid="live-tab-menu">
+      <TopbarMenuItem icon={<Pencil />} onClick={() => onRename(canvas)}>
+        {t('live_canvases_rename')}
+      </TopbarMenuItem>
+      <TopbarMenuItem
+        icon={canvas.locked ? <Sun /> : <Snowflake />}
+        onClick={() =>
+          lock.mutate(
+            { canvasId: canvas.id, locked: !canvas.locked },
+            {
+              onError: () => toast?.show({ title: t('live_canvases_failed'), variant: 'error' }),
+            },
+          )
+        }
+      >
+        {canvas.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
+      </TopbarMenuItem>
+      {canSetPrivacy ? (
+        <>
+          <TopbarMenuSeparator />
+          <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} />
+        </>
+      ) : null}
+      <TopbarMenuSeparator />
+      <TopbarMenuItem
+        icon={<Share2 />}
+        onClick={() => onShare(canvas)}
+        data-testid="live-tab-share"
+      >
+        {shareCopy.share}
+      </TopbarMenuItem>
+      <TopbarMenuItem
+        icon={<Copy />}
+        onClick={() => onTemplate(canvas)}
+        data-testid="live-tab-template"
+      >
+        {t('live_canvases_use_as_template')}
+      </TopbarMenuItem>
+      <TopbarMenuSeparator />
+      <TopbarMenuItem
+        icon={<Archive />}
+        data-testid="live-tab-archive"
+        onClick={() =>
+          archive.mutate(
+            { canvasId: canvas.id, archived: true },
+            {
+              onSuccess: () => {
+                toast?.show({ title: nav.archived(canvas.name) });
+                if (active) onOpenCanvas(null);
+              },
+              onError: (error) =>
+                toast?.show({
+                  title: isArchiveUnavailable(error) ? nav.archiveUnavailable : nav.archiveFailed,
+                  variant: 'error',
+                }),
+            },
+          )
+        }
+      >
+        {nav.archiveBoard}
+      </TopbarMenuItem>
+    </TopbarContextMenuContent>
+  );
+}
+
+export type LiveTabsProps = {
+  onOpenCanvas: (canvasId: string | null) => void;
+  onShowSessions?: () => void;
+  onRemake?: () => void;
+  /** Sessions is on screen instead of a panel: no tab is the open one. */
+  inSessions?: boolean;
+  /** Overrides the list read (the dev harness draws a fixed set). */
+  canvases?: readonly LiveCanvas[];
+};
+
+export function LiveTabs({
+  onOpenCanvas,
+  onShowSessions,
+  onRemake,
+  inSessions = false,
+  canvases,
+}: LiveTabsProps) {
+  const t = useTranslations('dashboard');
+  const nav = useNavCopy();
+  const router = useRouter();
+  const toast = useToastContext();
+  const { brandId, canvasId } = useLiveContext();
+  const read = useLiveCanvases(brandId, canvases === undefined);
+  const rename = useRenameLiveCanvas(brandId);
+  const phone = useMediaQuery(TOPBAR_PHONE_QUERY);
+  const [renaming, setRenaming] = useState<LiveCanvas | null>(null);
+  const [sharing, setSharing] = useState<LiveCanvas | null>(null);
+  const [templating, setTemplating] = useState<LiveCanvas | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const tabs = useMemo<Tab[]>(() => {
+    const saved = tabCanvases(canvases ?? read.data);
+    return [
+      {
+        id: null,
+        label: t('live_canvases_now'),
+        icon: <Radio aria-hidden="true" />,
+        locked: false,
+        canvas: null,
+      },
+      ...saved.map((canvas) => {
+        const kind = starterKindOf(canvas);
+        return {
+          id: canvas.id,
+          label: canvas.name,
+          icon: kind ? STARTER_ICON[kind] : <LayoutGrid aria-hidden="true" />,
+          locked: canvas.locked,
+          canvas,
+        };
+      }),
+    ];
+  }, [canvases, read.data, t]);
+  const activeIndex = inSessions ? -1 : tabs.findIndex((tab) => tab.id === canvasId);
+
+  // Overflow: every tab is measured once in an invisible copy of the row, then as many as fit
+  // are drawn; the rest go to "N más". A phone scrolls the row instead.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  const [widths, setWidths] = useState<number[]>([]);
+  const [extras, setExtras] = useState({ more: 0, plus: 0 });
+  useLayoutEffect(() => {
+    const measure = measureRef.current;
+    if (!measure) return;
+    const cells = [...measure.querySelectorAll<HTMLElement>('[data-measure-tab]')];
+    // 2px between tabs (the mockup's gap) is part of each tab's place.
+    setWidths(cells.map((cell) => cell.getBoundingClientRect().width + 2));
+    const more = measure.querySelector<HTMLElement>('[data-measure-more]');
+    const plus = measure.querySelector<HTMLElement>('[data-measure-plus]');
+    setExtras({
+      more: (more?.getBoundingClientRect().width ?? 0) + 2,
+      plus: plus?.getBoundingClientRect().width ?? 0,
+    });
+  }, [tabs]);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const update = () => setRoom(row.getBoundingClientRect().width);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+  const { visible, hidden } = useMemo(() => {
+    // Not laid out yet (or no layout at all): everything shows until the row has a width.
+    if (phone || room === null || room <= 0 || widths.length !== tabs.length) {
+      return { visible: tabs.map((_, index) => index), hidden: [] as number[] };
+    }
+    return fitTabs(widths, room - extras.plus, extras.more, activeIndex);
+  }, [phone, room, widths, tabs, extras, activeIndex]);
+
+  const frozenLabel = t('live_canvases_locked');
+  const openTab = useCallback((tab: Tab) => onOpenCanvas(tab.id), [onOpenCanvas]);
+
+  const tabButton = (tab: Tab, index: number) => {
+    const active = index === activeIndex;
+    const button = (
+      <button
+        key={tab.id ?? 'now'}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={() => openTab(tab)}
+        className={topbarTab(active)}
+        data-testid={tab.id ? 'live-tab' : 'live-tab-now'}
+        data-canvas-id={tab.id ?? undefined}
+        data-active={active ? 'true' : undefined}
+      >
+        <TabLabel tab={tab} frozenLabel={frozenLabel} />
+      </button>
+    );
+    if (!tab.canvas) return button;
+    const canvas = tab.canvas;
+    return (
+      <TopbarContextMenu key={tab.id}>
+        <TopbarContextMenuTrigger render={button} />
+        <SavedTabMenu
+          canvas={canvas}
+          active={active}
+          onOpenCanvas={onOpenCanvas}
+          onRename={setRenaming}
+          onShare={setSharing}
+          onTemplate={setTemplating}
+        />
+      </TopbarContextMenu>
+    );
+  };
+
+  const plusMenu = (
+    <TopbarMenu>
+      <TopbarMenuTrigger
+        aria-label={t('live_topbar_new')}
+        title={t('live_topbar_new')}
+        className={topbarTab(false, 'data-[popup-open]:text-[var(--live-chrome-ink)]')}
+        data-testid="live-tab-new"
+      >
+        <Plus aria-hidden="true" />
+      </TopbarMenuTrigger>
+      <TopbarMenuContent align="start" className="w-[260px]" data-testid="live-tab-new-menu">
+        <TopbarMenuItem
+          icon={<Plus />}
+          onClick={() => setCreating(true)}
+          data-testid="live-new-panel"
+        >
+          {t('live_topbar_new_panel')}
+        </TopbarMenuItem>
+        <TopbarMenuItem
+          icon={<Library />}
+          onClick={() => router.push('/dashboard/modules')}
+          data-testid="live-all-modules-link"
+        >
+          {t('live_topbar_library')}
+        </TopbarMenuItem>
+        <TopbarMenuSeparator />
+        {onShowSessions ? (
+          <TopbarMenuItem
+            icon={<History />}
+            onClick={onShowSessions}
+            data-testid="live-menu-sessions"
+          >
+            {t('live_topbar_sessions')}
+          </TopbarMenuItem>
+        ) : null}
+        <TopbarMenuItem
+          icon={<Archive />}
+          onClick={() => setArchiveOpen(true)}
+          data-testid="live-canvas-archive-open"
+        >
+          {nav.archive}
+        </TopbarMenuItem>
+        {onRemake ? (
+          <TopbarMenuItem icon={<Link2 />} onClick={onRemake} data-testid="live-menu-remake">
+            {t('live_topbar_remake')}
+          </TopbarMenuItem>
+        ) : null}
+      </TopbarMenuContent>
+    </TopbarMenu>
+  );
+
+  return (
+    <div className="relative flex h-full min-w-0 flex-1 items-end" data-testid="live-tabs-bar">
+      {/* The invisible copy every tab is measured in. */}
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute top-0 left-0 flex items-end gap-[2px]"
+      >
+        {tabs.map((tab, index) => (
+          <span key={tab.id ?? 'now'} data-measure-tab className={topbarTab(index === activeIndex)}>
+            <TabLabel tab={tab} frozenLabel={frozenLabel} measure />
+          </span>
+        ))}
+        <span data-measure-more className={topbarTab(false)}>
+          <ChevronDown />
+          {t('live_topbar_more', { count: 99 })}
+        </span>
+        <span data-measure-plus className={topbarTab(false)}>
+          <Plus />
+        </span>
+      </div>
+      <div
+        ref={rowRef}
+        className="flex h-full min-w-0 flex-1 items-end max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+      >
+        <div
+          role="tablist"
+          aria-label={t('live_topbar_tabs')}
+          className="flex h-full shrink-0 items-end gap-[2px]"
+          data-testid="live-tabs"
+        >
+          {visible.map((index) => {
+            const tab = tabs[index];
+            return tab ? tabButton(tab, index) : null;
+          })}
+        </div>
+        {hidden.length > 0 ? (
+          <TopbarMenu>
+            <TopbarMenuTrigger
+              className={topbarTab(
+                false,
+                'ml-[2px] data-[popup-open]:text-[var(--live-chrome-ink)]',
+              )}
+              data-testid="live-tabs-more"
+            >
+              <ChevronDown aria-hidden="true" />
+              {t('live_topbar_more', { count: hidden.length })}
+            </TopbarMenuTrigger>
+            <TopbarMenuContent
+              align="start"
+              className="w-[260px]"
+              data-testid="live-tabs-more-menu"
+            >
+              {hidden.map((index) => {
+                const tab = tabs[index];
+                if (!tab) return null;
+                return (
+                  <TopbarMenuItem
+                    key={tab.id ?? 'now'}
+                    icon={tab.icon}
+                    onClick={() => openTab(tab)}
+                    trail={tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined}
+                  >
+                    {tab.label}
+                  </TopbarMenuItem>
+                );
+              })}
+            </TopbarMenuContent>
+          </TopbarMenu>
+        ) : null}
+        <span className="ml-[2px] flex h-full shrink-0 items-end">{plusMenu}</span>
+      </div>
+
+      {archiveOpen ? (
+        <Suspense fallback={null}>
+          <ArchiveDialogPart.Component
+            brandId={brandId}
+            open
+            onOpenChange={setArchiveOpen}
+            onOpenCanvas={(id) => onOpenCanvas(id)}
+          />
+        </Suspense>
+      ) : null}
+      {creating || SaveCanvasDialogPart.loaded() ? (
+        <Suspense fallback={null}>
+          <SaveCanvasDialogPart.Component
+            brandId={brandId}
+            open={creating}
+            onOpenChange={setCreating}
+            onSaved={onOpenCanvas}
+          />
+        </Suspense>
+      ) : null}
+      {sharing ? (
+        <Suspense fallback={null}>
+          <ShareDialogPart.Component
+            brandId={brandId}
+            canvasId={sharing.id}
+            canvasName={sharing.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) setSharing(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {templating ? (
+        <Suspense fallback={null}>
+          <TemplateDialogPart.Component
+            brandId={brandId}
+            canvasId={templating.id}
+            canvasName={templating.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) setTemplating(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+      <CanvasNameDialog
+        open={renaming !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenaming(null);
+        }}
+        title={t('live_canvases_rename_title')}
+        initialName={renaming?.name ?? ''}
+        withLock={false}
+        pending={rename.isPending}
+        onSubmit={(name) => {
+          if (!renaming) return;
+          rename.mutate(
+            { canvasId: renaming.id, name },
+            {
+              onSuccess: () => setRenaming(null),
+              onError: () => toast?.show({ title: t('live_canvases_failed'), variant: 'error' }),
+            },
+          );
+        }}
+      />
+    </div>
+  );
+}
+
+type SlotLookup =
+  | { status: 'pending' }
+  | { status: 'found'; slot: HTMLElement }
+  | { status: 'none' };
+
+/**
+ * The tabs in the app header's slot (bar 1). Without a header (a host that renders none) they
+ * stand as the page's own first row, in the same bar, so nothing they carry is lost.
+ */
+export function LiveTabsInHeader(props: LiveTabsProps) {
+  const [lookup, setLookup] = useState<SlotLookup>({ status: 'pending' });
+  useEffect(() => {
+    const slot = document.getElementById(APP_HEADER_MODULE_SLOT_ID);
+    setLookup(slot ? { status: 'found', slot } : { status: 'none' });
+  }, []);
+  if (lookup.status === 'pending') return null;
+  const tabs = <LiveTabs {...props} />;
+  if (lookup.status === 'found') return createPortal(tabs, lookup.slot);
+  return (
+    <div
+      className={cn(
+        'flex h-[43px] shrink-0 items-end border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
+      )}
+    >
+      {tabs}
+    </div>
+  );
+}

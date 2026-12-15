@@ -7,12 +7,13 @@
 //                                          → LiveCreativesBody: the whole wall, the life bars, the upsell
 //   a ready scenario or a timeseries with a Watchman threshold (lane M)
 //                                          → MoneyModuleBody: apply the scenario, drag the threshold
+//   Recommended actions (the approval queue) → RecommendedActions: approve one, several or all, Undo
 //   Jaina's brief, ready                    → BriefHeadline: the canvas's title line and key figures,
 //                                             then its three prompts (questions or approve-first actions)
 // Everything else is the archetype body (MoneyModuleBody falls back to it). Read-only surfaces (a
 // shared snapshot, the presentation, the gallery) keep ArchetypeBody, so they never offer a write.
 
-import type { LiveModule } from '@continuum/contracts';
+import { LIVE_RECOMMENDED_ACTIONS_TYPE, type LiveModule } from '@continuum/contracts';
 import { Suspense } from 'react';
 import { LIVE_BOARD_TYPE } from '@/components/live/board/contracts';
 import { HomeBriefPrompts } from '@/components/live/brief/HomeBriefModule';
@@ -21,7 +22,12 @@ import { MoneyModuleBody } from '@/components/live/money/MoneyModuleBody';
 import { LIVE_ORGANIC_WEEK_BOARD_TYPE } from '@/components/live/organic/contracts';
 import { LiveShimmer } from '../states/LiveStates';
 import { BriefHeadline, briefDataOf } from './BriefHeadline';
-import { CampaignBoardPart, CreativesBodyPart, WeekCalendarPart } from './moduleBodies';
+import {
+  CampaignBoardPart,
+  CreativesBodyPart,
+  RecommendedActionsPart,
+  WeekCalendarPart,
+} from './moduleBodies';
 
 /** Holds the body's place while its chunk loads (the same placeholder an archetype draws). */
 function BodyPlaceholder() {
@@ -46,6 +52,13 @@ export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandI
         <BriefHeadline brandId={brandId} data={brief} />
         <HomeBriefPrompts module={module} data={module.envelope.data} size={module.size} />
       </div>
+    );
+  // The approval queue reads and decides live through the inbox routes, not its stored read.
+  if (module.type === LIVE_RECOMMENDED_ACTIONS_TYPE)
+    return (
+      <Suspense fallback={<BodyPlaceholder />}>
+        <RecommendedActionsPart.Component brandId={brandId} />
+      </Suspense>
     );
   if (module.type === LIVE_BOARD_TYPE)
     return (

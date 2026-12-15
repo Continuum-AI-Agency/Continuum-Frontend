@@ -1,6 +1,6 @@
 // Who sees a saved board, drawn as a person meets it: saving starts private (the request says so),
-// the rail marks a private board with a small lock, and its row menu switches it to the whole
-// account through the canvas-ops route, after which the rail drops the lock. A Backend refusal is
+// and its tab menu switches it to the whole account through the canvas-ops route, after which the
+// menu reads the new state. A Backend refusal is
 // read out in its own words. A client-role reader is offered neither the menu choice nor the
 // save-dialog choice. The HTTP client and the brand-role read are the only stand-ins.
 
@@ -74,11 +74,11 @@ mock.module('@/components/ui/ToastProvider', () => ({
   useToastContext: () => ({ show: (toast: { title: string }) => toasts.push(toast) }),
 }));
 
-let CanvasRail: typeof import('./CanvasRail').CanvasRail;
+let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
 let SaveCanvasDialog: typeof import('./CanvasNameDialog').SaveCanvasDialog;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
 beforeAll(async () => {
-  ({ CanvasRail } = await import('./CanvasRail'));
+  ({ LiveTabs } = await import('../header/LiveTabs'));
   ({ SaveCanvasDialog } = await import('./CanvasNameDialog'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
 }, COLD_IMPORT_TIMEOUT_MS);
@@ -112,10 +112,11 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
 
+/** A saved panel's own menu: a right-click on its tab. */
 async function openRowMenu() {
-  const trigger = await screen.findByRole('button', { name: dashboard.live_canvases_actions });
+  const tab = await screen.findByTestId('live-tab');
   await act(async () => {
-    fireEvent.click(trigger);
+    fireEvent.contextMenu(tab);
   });
 }
 
@@ -166,15 +167,17 @@ describe('saving a board', () => {
   });
 });
 
-describe('the rail and a private board', () => {
-  it('marks it with a lock, and switching to the whole account calls canvas-ops and drops the lock', async () => {
+describe('the tab menu and a private board', () => {
+  it('switching to the whole account calls canvas-ops', async () => {
     render(
       <Providers>
-        <CanvasRail onOpenCanvas={() => {}} />
+        <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
-    expect(await screen.findByTestId('live-canvas-private')).toBeTruthy();
     await openRowMenu();
+    expect(
+      (await screen.findByTestId('live-board-privacy-private')).getAttribute('aria-checked'),
+    ).toBe('true');
     const account = await screen.findByTestId('live-board-privacy-account');
     await act(async () => {
       fireEvent.click(account);
@@ -182,7 +185,6 @@ describe('the rail and a private board', () => {
     // Polling the DOM while the menu's positioner is mounted crashes Bun's test runtime; the op
     // answers at once here, so one settled tick is enough.
     await settle();
-    expect(screen.queryByTestId('live-canvas-private')).toBeNull();
     expect(sent.find((r) => r.path === '/api/live/canvas-ops')).toEqual({
       path: '/api/live/canvas-ops',
       method: 'POST',
@@ -197,10 +199,9 @@ describe('the rail and a private board', () => {
     opAnswer = 'refuse';
     render(
       <Providers>
-        <CanvasRail onOpenCanvas={() => {}} />
+        <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
-    await screen.findByTestId('live-canvas-private');
     await openRowMenu();
     await act(async () => {
       fireEvent.click(await screen.findByTestId('live-board-privacy-account'));
@@ -210,20 +211,19 @@ describe('the rail and a private board', () => {
         'Only its maker or an admin changes who sees this board.',
       ]),
     );
-    expect(screen.getByTestId('live-canvas-private')).toBeTruthy();
   });
 });
 
 describe('a client-role reader', () => {
-  it('is offered no privacy control in the row menu', async () => {
+  it('is offered no privacy control in the tab menu', async () => {
     role = 'client';
     render(
       <Providers>
-        <CanvasRail onOpenCanvas={() => {}} />
+        <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
     await openRowMenu();
-    expect(await screen.findByTestId('live-canvas-share')).toBeTruthy();
+    expect(await screen.findByTestId('live-tab-share')).toBeTruthy();
     expect(screen.queryByTestId('live-board-privacy')).toBeNull();
     expect(screen.queryByTestId('live-board-privacy-account')).toBeNull();
   });

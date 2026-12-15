@@ -81,6 +81,7 @@ import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
 import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '@/components/live/recipe/chatNote';
 import { RecipeHighlight } from '@/components/live/recipe/RecipeHighlight';
+import { ScoutModuleWatch, ScoutWatchMenuItem } from '@/components/live/scout/ScoutModuleWatch';
 import { ModuleConnectionNotice } from '@/components/live/suggest/ModuleConnectionNotice';
 import { ModuleSuggestion } from '@/components/live/suggest/ModuleSuggestion';
 import { ModuleSuggestionMarker } from '@/components/live/suggestions/SuggestionsStrip';
@@ -402,6 +403,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
             </button>
           ))}
         </fieldset>
+        <ScoutWatchMenuItem module={module} className={MENU_ITEM} onChosen={() => setOpen(false)} />
         <button
           type="button"
           className={cn(MENU_ITEM, 'text-destructive [&_svg]:text-destructive')}
@@ -677,6 +679,7 @@ function ModuleFrame({
         </header>
         <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
+          <ScoutModuleWatch module={module} />
           <FilterSkipMarker
             brandId={brandId}
             canvasId={shownCanvasId ?? null}

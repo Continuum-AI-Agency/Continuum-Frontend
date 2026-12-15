@@ -15,6 +15,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { memo, useId, useState } from 'react';
 import { LiveFilterBar } from '@/components/live/filters/LiveFilterBar';
+import { ScoutOvernight } from '@/components/live/scout/ScoutOvernight';
 import { SuggestionsStrip } from '@/components/live/suggestions/SuggestionsStrip';
 import { useHeldLiveFilter } from '@/lib/live/filters';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ import { useLiveContext } from '../shell/LiveContext';
 export const CanvasLede = memo(function CanvasLede() {
   const t = useTranslations('dashboard');
   const reduce = useReducedMotion();
-  const { brandId, shownCanvasId, offline } = useLiveContext();
+  const { brandId, canvasId: openedCanvasId, shownCanvasId, offline } = useLiveContext();
   const canvasId = shownCanvasId ?? null;
   const held = useHeldLiveFilter(brandId, canvasId);
   const [open, setOpen] = useState(false);
@@ -68,6 +69,10 @@ export const CanvasLede = memo(function CanvasLede() {
         >
           <LiveFilterBar brandId={brandId} canvasId={canvasId} />
         </div>
+      ) : null}
+      {/* Scout's "Qué cambió anoche" leads the Now canvas only (an opened canvas is a snapshot). */}
+      {openedCanvasId === null && !offline ? (
+        <ScoutOvernight brandId={brandId} className="order-first mb-4 basis-full" />
       ) : null}
       <SuggestionsStrip
         brandId={brandId}

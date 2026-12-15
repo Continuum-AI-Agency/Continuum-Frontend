@@ -488,13 +488,13 @@
   {
     "file": "src/app/[locale]/(post-auth)/automations/page.tsx",
     "kind": "text",
-    "text": "Watchman",
+    "text": "Scout",
     "reason": "Product name, identical in every UI language."
   },
   {
     "file": "src/app/[locale]/(post-auth)/automations/watchman/page.tsx",
     "kind": "text",
-    "text": "Watchman",
+    "text": "Scout",
     "reason": "Product name, identical in every UI language."
   },
   {

@@ -258,5 +258,11 @@
   "roleViewer": "Lector",
   "reviewer": "Revisor",
   "sharedCollectionDefault": "Colección compartida",
-  "sharedAssetDefault": "Archivo compartido"
+  "sharedAssetDefault": "Archivo compartido",
+  "liveHandoffTitle": "Este tablero de Live pertenece a otra cuenta",
+  "liveHandoffSignedInAs": "Iniciaste sesión en Continuum como {email}, y esta cuenta no puede abrir la marca a la que pertenece este tablero.",
+  "liveHandoffSignedInUnknown": "La cuenta de Continuum con la que iniciaste sesión aquí no puede abrir la marca a la que pertenece este tablero.",
+  "liveHandoffSwitchHint": "Es posible que Claude esté conectado con otra cuenta de Continuum. Cierra sesión, entra con esa cuenta y vuelve a abrir el enlace desde Claude.",
+  "liveHandoffSwitchAccount": "Cambiar de cuenta",
+  "liveHandoffStay": "Quedarme en mi panel"
 }

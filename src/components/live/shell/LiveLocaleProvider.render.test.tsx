@@ -5,7 +5,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider, useFormatter, useTranslations } from 'next-intl';
 import { BRAND_ID } from './__fixtures__/canvas';
 
@@ -40,14 +40,14 @@ const ES = await catalogs('es');
 
 let LiveLocaleProvider: typeof import('./LiveLocaleProvider').LiveLocaleProvider;
 let LiveHeader: typeof import('../header/LiveHeader').LiveHeader;
-let CanvasRail: typeof import('../canvases/CanvasRail').CanvasRail;
+let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
 let LiveContextProvider: typeof import('./LiveContext').LiveContextProvider;
 let useChatCopy: typeof import('../composer/copy').useChatCopy;
 let liveLocaleHeaders: typeof import('@/lib/live/requestLocale').liveLocaleHeaders;
 beforeAll(async () => {
   ({ LiveLocaleProvider } = await import('./LiveLocaleProvider'));
   ({ LiveHeader } = await import('../header/LiveHeader'));
-  ({ CanvasRail } = await import('../canvases/CanvasRail'));
+  ({ LiveTabs } = await import('../header/LiveTabs'));
   ({ LiveContextProvider } = await import('./LiveContext'));
   ({ useChatCopy } = await import('../composer/copy'));
   ({ liveLocaleHeaders } = await import('@/lib/live/requestLocale'));
@@ -78,14 +78,8 @@ function Page({ brandLocale }: { brandLocale: 'es' | 'en' }) {
         <AccountChrome />
         <LiveLocaleProvider locale={brandLocale} messages={brandLocale === 'es' ? ES : EN}>
           <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-            <LiveHeader
-              brandId={BRAND_ID}
-              brandName="Brand A"
-              onOpenCanvas={() => {}}
-              onChatOpenChange={() => {}}
-              onShowSessions={() => {}}
-            />
-            <CanvasRail onOpenCanvas={() => {}} />
+            <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} />
+            <LiveHeader brandId={BRAND_ID} onOpenCanvas={() => {}} onChatOpenChange={() => {}} />
             <LiveProbe />
           </LiveContextProvider>
         </LiveLocaleProvider>
@@ -101,21 +95,23 @@ describe('LiveLocaleProvider', () => {
     render(<Page brandLocale="es" />);
     // Outside Live: the account's English.
     expect(text('account-chrome')).toBe('Now');
-    // The header line, its tools and its "…" menu. The bell mounts once the page goes idle.
-    expect(text('live-header-title')).toBe('Brand A · Ahora');
+    // The panel tabs, bar 2's tools and its "…" menu. The actions count mounts once the page is idle.
+    expect(text('live-tab-now')).toBe('Ahora');
+    expect(screen.getByTestId('live-tabs').getAttribute('aria-label')).toBe('Paneles');
     expect((await screen.findByTestId('inbox-counter')).getAttribute('aria-label')).toBe(
-      'Bandeja: 0 cambios pendientes',
+      'Acciones: ninguna espera tu aprobación',
     );
     expect(screen.getByTestId('live-header-tools').getAttribute('aria-label')).toBe(
       'Herramientas de Live',
     );
-    const menu = screen.getByTestId('live-header-menu-panel');
-    expect(within(menu).getByTestId('live-menu-save').textContent).toBe('Guardar este lienzo');
-    expect(within(menu).getByTestId('live-all-modules-link').textContent).toBe('Todos los módulos');
-    expect(within(menu).getByTestId('live-menu-sessions').textContent).toBe('Sesiones');
-    // The sidebar.
-    expect(text('live-canvas-now')).toContain('Ahora');
-    expect(screen.getByTestId('live-canvas-rail').getAttribute('aria-label')).toBe('Lienzos');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    const menu = await screen.findByTestId('live-header-menu-panel');
+    expect(within(menu).getByTestId('live-menu-save').textContent).toBe('Guardar una copia');
+    expect(within(menu).getByTestId('live-menu-add-module').textContent).toBe(
+      'Agregar móduloBiblioteca',
+    );
     // A copy hook and a number, as a card reads them.
     expect(text('live-probe')).toBe('Empezar de cero · 12.345,5');
   });
@@ -133,7 +129,7 @@ describe('LiveLocaleProvider', () => {
 
   it('an English brand reads Live in English', () => {
     render(<Page brandLocale="en" />);
-    expect(text('live-header-title')).toBe('Brand A · Now');
+    expect(text('live-tab-now')).toBe('Now');
     expect(text('live-probe')).toBe('Start fresh · 12,345.5');
     expect(liveLocaleHeaders('/api/live/now')).toEqual({ 'Accept-Language': 'en' });
   });

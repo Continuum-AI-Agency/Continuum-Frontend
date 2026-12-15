@@ -1,15 +1,17 @@
-// The header never competes with the canvas's first paint. On mount it reads only the canvas the
-// page already holds; the meter and the bell read once the browser goes idle (behind placeholders
-// of their size); the tools in the "…" menu (connection lights, competition's fresh count,
-// listening) read nothing until the person reaches for the menu. Stand-ins: the HTTP client (records every call
-// and holds it open), realtime, and the brand switcher.
+// Bar 2 of Live (owner-approved mockup, 2026-12-14) never competes with the canvas's first paint.
+// On mount it reads only the canvas the page already holds; the context meter and the actions
+// count read once the browser goes idle (behind same-size placeholders); the "…" menu's badges
+// (Scout's findings, the connection lights, competition's fresh count) read nothing until the
+// person reaches for it. Its rows are the mockup's, in its order. Stand-ins: the HTTP client
+// (records every call and holds it open), realtime, and the brand role read.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
   LIVE_COMPETITION_HTTP_PATHS,
-  LIVE_LISTENING_HTTP_PATHS,
+  LIVE_SUGGEST_PATHS,
   liveActionsHttpPath,
   liveHttpPath,
+  SCOUT_HTTP_PATHS,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -27,15 +29,9 @@ mock.module('@/lib/api/http', () => {
   return { request, http: { request } };
 });
 mock.module('@/lib/supabase/realtime', () => ({ subscribeToRowBroadcasts: () => () => {} }));
-mock.module('@/hooks/useSwitchBrand', () => ({
-  useSwitchBrand: () => async (brandId: string) => ({
-    switched: false,
-    prevBrandId: brandId,
-    redirected: false,
-  }),
-}));
+mock.module('@/lib/library/useBrandRole', () => ({ useBrandRole: () => 'owner' }));
 
-const NAMESPACES = ['common', 'navigation', 'organic', 'scale', 'dashboard', 'competitor'] as const;
+const NAMESPACES = ['common', 'navigation', 'dashboard'] as const;
 const messages = Object.fromEntries(
   await Promise.all(
     NAMESPACES.map(async (ns) => [
@@ -44,6 +40,7 @@ const messages = Object.fromEntries(
     ]),
   ),
 );
+const dashboard = messages.dashboard as Record<string, string>;
 
 let LiveHeader: typeof import('./LiveHeader').LiveHeader;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
@@ -61,13 +58,7 @@ function Page() {
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-          <LiveHeader
-            brandId={BRAND_ID}
-            brandName="Brand A"
-            onOpenCanvas={() => {}}
-            onChatOpenChange={() => {}}
-            onShowSessions={() => {}}
-          />
+          <LiveHeader brandId={BRAND_ID} onOpenCanvas={() => {}} onChatOpenChange={() => {}} />
         </LiveContextProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -79,68 +70,90 @@ const METER = liveHttpPath('contextMeter');
 const INBOX = liveActionsHttpPath('count');
 const COMPETITION = '/api/live/competition/fresh-count';
 const WALL = LIVE_COMPETITION_HTTP_PATHS.wall;
-const LISTENING = LIVE_LISTENING_HTTP_PATHS.feed;
+const HEALTH = LIVE_SUGGEST_PATHS.health;
+const SCOUT = SCOUT_HTTP_PATHS.overnight;
+
+async function openMenu() {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('live-header-menu'));
+  });
+  return screen.findByTestId('live-header-menu-panel');
+}
 
 describe('LiveHeader — what it reads, and when', () => {
-  it('reads only the canvas on mount, the badges once idle, the menu tools when reached', async () => {
+  it('reads only the canvas on mount, the meter and actions once idle, the badges when reached', async () => {
     render(<Page />);
     expect(sent.filter((path) => path !== CANVAS)).toEqual([]);
     expect(screen.getByTestId('inbox-counter-placeholder')).toBeTruthy();
-    expect(screen.getByTestId('context-meter-placeholder')).toBeTruthy();
 
-    await screen.findByTestId('inbox-counter');
-    await waitFor(() => expect(sent).toContain(METER));
+    // Idle comes after the first paint; under a loaded test runner that can take a while.
+    await screen.findByTestId('inbox-counter', undefined, { timeout: 5_000 });
+    await waitFor(() => expect(sent).toContain(METER), { timeout: 5_000 });
     expect(sent).toContain(INBOX);
-    expect(screen.queryByTestId('competition-button')).toBeNull();
     expect(sent).not.toContain(COMPETITION);
-    expect(sent).not.toContain(LISTENING);
+    expect(sent).not.toContain(HEALTH);
+    expect(sent.some((path) => path.startsWith(SCOUT))).toBe(false);
 
-    // The tools are a chunk of their own, loaded on that reach: the act waits for it to land.
     await act(async () => {
       fireEvent.pointerEnter(screen.getByTestId('live-header-menu'));
     });
-    await screen.findByTestId('competition-button');
     await waitFor(() => expect(sent).toContain(COMPETITION));
-    expect(sent).toContain(LISTENING);
+    expect(sent).toContain(HEALTH);
+    expect(sent.some((path) => path.startsWith(SCOUT))).toBe(true);
     // The badge reads one count; the wall loads only when its sheet opens.
     expect(sent).not.toContain(WALL);
   });
+});
 
-  it('gives every header control a 44px target on a touch screen', async () => {
-    const { COARSE_TAP } = await import('../now/touchTarget');
-    const coarse = (node: Element) =>
-      COARSE_TAP.split(' ').every((c) => node.classList.contains(c));
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
-          <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-            <LiveHeader
-              brandId={BRAND_ID}
-              brandName="Brand A"
-              onOpenCanvas={() => {}}
-              onChatOpenChange={() => {}}
-              onRemake={() => {}}
-              onShowSessions={() => {}}
-              onSidebarOpenChange={() => {}}
-            />
-          </LiveContextProvider>
-        </NextIntlClientProvider>
-      </QueryClientProvider>,
+describe('LiveHeader — the "…" menu', () => {
+  it('holds the mockup sections and rows, in order', async () => {
+    render(<Page />);
+    const panel = await openMenu();
+    const labels = [...panel.querySelectorAll('[role="group"] > div:first-child')].map(
+      (node) => node.textContent,
     );
-    fireEvent.click(screen.getByTestId('live-header-menu'));
+    expect(labels).toEqual([
+      dashboard.live_topbar_section_panel,
+      dashboard.live_topbar_section_tools,
+    ]);
+    const rows = [...panel.querySelectorAll('[role="menuitem"]')].map((node) =>
+      node.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    // Now (not a saved panel): no Freeze or Archive; Present and Share with a client need the
+    // canvas read, which the stand-in holds open.
+    expect(rows.slice(0, 3)).toEqual([
+      `${dashboard.live_topbar_add_module}${dashboard.live_topbar_library_short}`,
+      dashboard.live_topbar_save_copy,
+      `${dashboard.live_backdrop_title}${dashboard.live_backdrop_dots}`,
+    ]);
+    expect(rows.slice(3)).toEqual([
+      dashboard.live_topbar_scout,
+      dashboard.live_topbar_competition,
+      dashboard.live_topbar_trends,
+      dashboard.live_topbar_listening,
+      dashboard.live_topbar_dates,
+      dashboard.live_topbar_connections,
+    ]);
+  });
+
+  it('opening it without a hover (keyboard, touch) still reads its badges', async () => {
+    render(<Page />);
+    await openMenu();
+    await waitFor(() => expect(sent).toContain(COMPETITION));
+  });
+
+  it('gives every bar control a 44px target on a phone and on a touch screen', async () => {
+    render(<Page />);
     const controls = [
-      screen.getByTestId('live-sidebar-toggle'),
       screen.getByTestId('live-chat-toggle'),
       screen.getByTestId('live-header-menu'),
       await screen.findByTestId('inbox-counter'),
-      await screen.findByTestId('live-menu-remake'),
+      screen.getByTestId('context-meter-button'),
     ];
-    for (const control of controls) expect(coarse(control)).toBe(true);
-  });
-
-  it('opening the menu without a hover (keyboard, touch) still mounts its tools', async () => {
-    render(<Page />);
-    fireEvent.click(screen.getByTestId('live-header-menu'));
-    expect(await screen.findByTestId('competition-button')).toBeTruthy();
+    for (const control of controls) {
+      const classes = control.className;
+      expect(classes).toMatch(/max-sm:(h|size|min-h)-\[44px\]/);
+      expect(classes).toMatch(/pointer-coarse:(h|min-h)-\[44px\]/);
+    }
   });
 });

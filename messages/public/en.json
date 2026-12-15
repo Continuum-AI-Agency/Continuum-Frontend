@@ -258,5 +258,11 @@
   "roleViewer": "Viewer",
   "reviewer": "Reviewer",
   "sharedCollectionDefault": "Shared collection",
-  "sharedAssetDefault": "Shared asset"
+  "sharedAssetDefault": "Shared asset",
+  "liveHandoffTitle": "This Live board belongs to another account",
+  "liveHandoffSignedInAs": "You're signed in to Continuum as {email}, and this account can't open the brand this board belongs to.",
+  "liveHandoffSignedInUnknown": "The Continuum account signed in here can't open the brand this board belongs to.",
+  "liveHandoffSwitchHint": "Claude may be connected with a different Continuum account. Sign out, sign in with that account, then open the link from Claude again.",
+  "liveHandoffSwitchAccount": "Switch account",
+  "liveHandoffStay": "Stay on my dashboard"
 }

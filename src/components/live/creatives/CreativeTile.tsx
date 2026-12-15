@@ -3,14 +3,17 @@
 // One piece of the wall: its real thumbnail as the tile, its border the performance against the
 // wall's average (good / about average / bad), desaturated when its life bar is in the red zone.
 // A video plays muted while the cursor rests on it (its source is asked for on the first hover);
-// clicking opens the piece's sheet.
+// clicking opens the piece's sheet. Dragged onto the Live chat, it attaches as a typed reference.
 
 import type { CreativePiece, LiveTone } from '@continuum/contracts';
 import { Film, ImageOff, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { referenceDragProps } from '../composer/references';
+import { LiveThumbnail } from '../media/LiveThumbnail';
 import { useCreativeMedia } from './api';
 import { type CreativesLocale, useCreativesCopy } from './copy';
+import { pieceReference } from './reference';
 
 /** The border each verdict draws (semantic tokens, both themes). */
 export const TONE_BORDER: Record<LiveTone, string> = {
@@ -41,8 +44,11 @@ export function CreativeTile({ piece, brandId, locale, onOpen, className }: Crea
   return (
     <button
       type="button"
+      {...referenceDragProps(pieceReference(brandId, piece))}
       className={cn(
         'group/tile relative h-full w-full overflow-hidden rounded-md border-2 bg-muted text-left',
+        // The drag is the tile's (a typed reference), never its image's URL.
+        '[&_img]:pointer-events-none',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         TONE_BORDER[tone],
         className,
@@ -60,25 +66,21 @@ export function CreativeTile({ piece, brandId, locale, onOpen, className }: Crea
       onMouseLeave={() => setHovered(false)}
       onFocus={() => video && setAsked(true)}
     >
-      {piece.thumbnailUrl ? (
-        // biome-ignore lint/performance/noImgElement: platform CDN URLs, not optimizable assets
-        <img
-          src={piece.thumbnailUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className={cn(
-            'absolute inset-0 size-full object-cover transition-[filter,opacity] duration-300',
-            piece.fatigued && 'opacity-80 grayscale',
-            playing && 'opacity-0',
-          )}
-          data-testid="creative-tile-thumb"
-        />
-      ) : (
-        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-          <ImageOff className="size-5" aria-hidden />
-        </span>
-      )}
+      <LiveThumbnail
+        src={piece.thumbnailUrl}
+        decoding="async"
+        className={cn(
+          'absolute inset-0 size-full object-cover transition-[filter,opacity] duration-300',
+          piece.fatigued && 'opacity-80 grayscale',
+          playing && 'opacity-0',
+        )}
+        data-testid="creative-tile-thumb"
+        fallback={
+          <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+            <ImageOff className="size-5" aria-hidden />
+          </span>
+        }
+      />
       {playing ? (
         <video
           src={source}

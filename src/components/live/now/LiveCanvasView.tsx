@@ -15,7 +15,7 @@
 import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, Suspense, useMemo } from 'react';
+import { type ReactNode, Suspense, useMemo, useState } from 'react';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -23,6 +23,8 @@ import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
+import { OriginTally } from '../library/OriginTag';
+import { groupRepeatedModules } from '../library/overload';
 import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -96,6 +98,9 @@ export function LiveCanvasView({
     () => (layered ? splitLayers(modules, order) : null),
     [layered, modules, order],
   );
+  // Many MCP calls of one kind fold into their newest module (display only, library/overload.ts).
+  const [unfolded, setUnfolded] = useState(false);
+  const folding = useMemo(() => (layers ? groupRepeatedModules(layers.personal) : null), [layers]);
   const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
   const personal =
     layers && live(layers.personal) ? (
@@ -110,7 +115,17 @@ export function LiveCanvasView({
         >
           {t('live_now_layer_personal')}
         </h2>
-        <CanvasLayer modules={layers.personal} order={layers.personalOrder} />
+        <OriginTally
+          className="px-3.5"
+          modules={layers.personal}
+          hidden={folding?.hidden ?? 0}
+          expanded={unfolded}
+          onToggle={() => setUnfolded((now) => !now)}
+        />
+        <CanvasLayer
+          modules={unfolded || !folding ? layers.personal : folding.visible}
+          order={layers.personalOrder}
+        />
       </section>
     ) : undefined;
 

@@ -1,27 +1,34 @@
 'use client';
 
-// The inbox button in the Live header — the demo's bell: how many changes wait for a decision, live
-// (it follows the `live_actions` broadcasts on the brand's topic), as a badge on the bell. Pressing
-// it opens the inbox. When Live is not enabled for the brand the count answers 403 and the bell
-// shows no number.
+// "Acciones" in the Live header's second bar (owner-approved mockup, 2026-12-14): the recommended
+// actions waiting for a decision, as a count beside the word, live (it follows the `live_actions`
+// broadcasts on the brand's topic). Pressing it opens the approval queue — the same queue the
+// canvas's "Acciones recomendadas" module and the MCP list — in its sheet. When Live is not
+// enabled for the brand the count answers 403 and the chip shows no number.
+//
+// The sheet is a chunk of its own, loaded on the first open (or when idle), never with the canvas.
 
 import type { LiveSessionRef } from '@continuum/contracts';
-import { Bell } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { COARSE_TAP } from '../now/touchTarget';
-import { ActionInbox } from './ActionInbox';
+import { ListChecks } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Suspense, useState } from 'react';
+import { TOPBAR_CHIP_COUNT, topbarChip } from '../header/topbarStyles';
+import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useInboxCount, useInboxRealtime } from './api';
-import { useInboxCopy } from './copy';
+
+const ActionInboxPart = lazyPart('ActionInbox', () =>
+  import('./ActionInbox').then((loaded) => loaded.ActionInbox),
+);
+preloadWhenIdle([ActionInboxPart]);
 
 export type InboxCounterProps = {
   brandId: string;
   currentUserId?: string;
   onOpenSession?: (sessionRef: LiveSessionRef) => void;
-  /** Controlled open state, for a page that opens the inbox from elsewhere too. */
+  /** Controlled open state, for a page that opens the queue from elsewhere too. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  className?: string;
 };
 
 export function InboxCounter({
@@ -30,8 +37,9 @@ export function InboxCounter({
   onOpenSession,
   open: controlledOpen,
   onOpenChange,
+  className,
 }: InboxCounterProps) {
-  const copy = useInboxCopy();
+  const t = useTranslations('dashboard');
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlledOpen ?? ownOpen;
   const setOpen = (next: boolean) => {
@@ -44,40 +52,40 @@ export function InboxCounter({
 
   return (
     <>
-      <Button
-        size="icon-sm"
-        variant="outline"
-        className={cn('relative', COARSE_TAP)}
+      <button
+        type="button"
+        className={topbarChip('solid', className)}
         onClick={() => setOpen(true)}
-        aria-label={copy.buttonAria(pending ?? 0)}
-        title={copy.button}
+        aria-label={t('live_topbar_actions_aria', { count: pending ?? 0 })}
         data-testid="inbox-counter"
         data-pending={pending ?? undefined}
       >
-        <Bell className="size-4" aria-hidden="true" />
+        <ListChecks aria-hidden="true" />
+        {t('live_topbar_actions')}
         {pending !== null && pending > 0 ? (
-          <span
-            className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold tabular-nums leading-4 text-primary-foreground"
-            data-testid="inbox-counter-badge"
-          >
+          <span className={TOPBAR_CHIP_COUNT} data-testid="inbox-counter-badge">
             {pending > 99 ? '99+' : pending}
           </span>
         ) : null}
-      </Button>
-      <ActionInbox
-        brandId={brandId}
-        open={open}
-        onOpenChange={setOpen}
-        {...(currentUserId ? { currentUserId } : {})}
-        {...(onOpenSession
-          ? {
-              onOpenSession: (ref: LiveSessionRef) => {
-                setOpen(false);
-                onOpenSession(ref);
-              },
-            }
-          : {})}
-      />
+      </button>
+      {open || ActionInboxPart.loaded() ? (
+        <Suspense fallback={null}>
+          <ActionInboxPart.Component
+            brandId={brandId}
+            open={open}
+            onOpenChange={setOpen}
+            {...(currentUserId ? { currentUserId } : {})}
+            {...(onOpenSession
+              ? {
+                  onOpenSession: (ref: LiveSessionRef) => {
+                    setOpen(false);
+                    onOpenSession(ref);
+                  },
+                }
+              : {})}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

@@ -5,18 +5,36 @@
 // activity first, each session once. Opening one shows the modules it placed on Now (filtered from
 // the same Now query, so they stay live), and lets the person carry on: a Jaina or Organic session
 // continues in Live's chat, a Claude one continues in Claude.
+//
+// Where it was saved (demo 2026-12-14): each row says which canvases the conversation's answers
+// went to (Now, where a person's own questions sit in "Tus preguntas", or a saved board), and a
+// conversation can be archived (the person's own Archivo, at the foot of the rail; nothing is
+// deleted). Archived conversations leave this list.
 
-import type { LiveAgent, LiveSession } from '@continuum/contracts';
-import { ArrowLeft, Bot, ChevronRight, MessagesSquare, Sparkles, Sprout } from 'lucide-react';
+import type { LiveAgent, LiveSession, LiveSessionCanvas } from '@continuum/contracts';
+import {
+  Archive,
+  ArrowLeft,
+  Bot,
+  ChevronRight,
+  LayoutGrid,
+  MessagesSquare,
+  Radio,
+  Sparkles,
+  Sprout,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
 import { SessionReplay } from '@/components/live/events/SessionReplay';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { useToastContext } from '@/components/ui/ToastProvider';
 import { Link } from '@/i18n/navigation';
 import { useLiveCanvas, useLiveSessions } from '@/lib/live/api';
+import { isArchiveUnavailable, useSetLiveSessionArchived } from '@/lib/live/archive';
 import { relativeTime } from '@/lib/live/format';
 import { cn } from '@/lib/utils';
+import { type NavCopy, useNavCopy } from '../canvases/navCopy';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { useLiveContext } from '../shell/LiveContext';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
@@ -88,6 +106,40 @@ function AgentIcons({ session, className }: { session: LiveSession; className?: 
   );
 }
 
+/** How a canvas a conversation wrote to is named: Now is where the person's own questions sit. */
+export function savedInName(canvas: LiveSessionCanvas, copy: NavCopy): string {
+  const name = canvas.kind === 'now' ? copy.savedInNowMine : canvas.name;
+  return canvas.archived ? `${name} (${copy.archivedTag})` : name;
+}
+
+/** "Respuestas en Ahora · Tus preguntas, Pagos": where the conversation's answers went. */
+export function SavedIn({ session, className }: { session: LiveSession; className?: string }) {
+  const copy = useNavCopy();
+  const canvases = session.canvases ?? [];
+  if (canvases.length === 0) return null;
+  return (
+    <span
+      className={cn('flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground', className)}
+      data-testid="live-session-saved-in"
+    >
+      <span className="shrink-0">{copy.wroteTo}</span>
+      {canvases.map((canvas) => {
+        const Icon = canvas.kind === 'now' ? Radio : LayoutGrid;
+        return (
+          <span
+            key={canvas.id}
+            className="inline-flex min-w-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-foreground/80"
+            data-canvas-id={canvas.id}
+          >
+            <Icon className="size-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{savedInName(canvas, copy)}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function agentLabel(session: LiveSession, labelOf: (agent: LiveAgent) => string): string {
   return agentsOf(session).map(labelOf).join(' + ');
 }
@@ -127,6 +179,7 @@ export function SessionRow({
           {session.preview ? (
             <span className="block truncate text-xs text-muted-foreground">{session.preview}</span>
           ) : null}
+          <SavedIn session={session} className="mt-0.5" />
         </span>
         <span className="hidden shrink-0 flex-col items-end gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
           <span>{agentLabel(session, (agent) => t(`live_origin_${AGENT_ORIGIN[agent]}`))}</span>
@@ -152,7 +205,8 @@ export function SessionsList({
   onOpen: (session: LiveSession) => void;
 }) {
   const t = useTranslations('dashboard');
-  if (sessions.length === 0) {
+  const listed = sessions.filter((session) => !session.archivedAt);
+  if (listed.length === 0) {
     return (
       <LiveEmpty
         className="py-16"
@@ -163,7 +217,7 @@ export function SessionsList({
       />
     );
   }
-  const ordered = unifySessions(sessions).sort((a, b) =>
+  const ordered = unifySessions(listed).sort((a, b) =>
     a.lastActivityAt < b.lastActivityAt ? 1 : -1,
   );
   return (
@@ -187,9 +241,11 @@ function SessionActions({
 }) {
   const t = useTranslations('dashboard');
   const agents = agentsOf(session);
+  const archive = <ArchiveSessionButton session={session} />;
   if (agents.includes('jaina') || agents.includes('organic')) {
     return (
       <div className="flex flex-wrap items-center gap-2">
+        {archive}
         <Button size="sm" onClick={() => onContinue(session)} data-testid="live-session-continue">
           <MessagesSquare className="size-3.5" />
           {t('live_sessions_continue')}
@@ -208,10 +264,48 @@ function SessionActions({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      <Bot className="size-3.5" />
-      {t('live_sessions_in_claude')}
-    </span>
+    <div className="flex flex-wrap items-center gap-2">
+      {archive}
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Bot className="size-3.5" />
+        {t('live_sessions_in_claude')}
+      </span>
+    </div>
+  );
+}
+
+/** Moves the conversation to the person's Archivo (or back); nothing of it is deleted. */
+function ArchiveSessionButton({ session }: { session: LiveSession }) {
+  const copy = useNavCopy();
+  const toast = useToastContext();
+  const { brandId } = useLiveContext();
+  const archive = useSetLiveSessionArchived(brandId);
+  const archived = !!session.archivedAt;
+  const name = session.title || session.preview || copy.archiveConversations;
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={archive.isPending}
+      onClick={() =>
+        archive.mutate(
+          { sessionId: session.id, archived: !archived },
+          {
+            onSuccess: () =>
+              toast?.show({ title: archived ? copy.restored(name) : copy.archived(name) }),
+            onError: (error) =>
+              toast?.show({
+                title: isArchiveUnavailable(error) ? copy.archiveUnavailable : copy.archiveFailed,
+                variant: 'error',
+              }),
+          },
+        )
+      }
+      data-testid="live-session-archive"
+    >
+      <Archive className="size-3.5" />
+      {archived ? copy.restore : copy.archiveConversation}
+    </Button>
   );
 }
 
@@ -274,6 +368,7 @@ export function SessionDetail({
                 {session.preview}
               </p>
             ) : null}
+            <SavedIn session={session} className="mt-1.5 flex-wrap" />
           </div>
         </div>
         <SessionActions session={session} onContinue={onContinue} />

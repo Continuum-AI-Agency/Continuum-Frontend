@@ -63,8 +63,8 @@ export const LIVE_MONEY_CATALOG: readonly LiveCatalogEntry[] = [
     archetype: 'timeseries',
     title: { es: 'Costo por resultado y alertas', en: 'Cost per result and alerts' },
     question: {
-      es: '¿Cómo va el costo por resultado contra mis alertas de Watchman?',
-      en: 'How is cost per result tracking against my Watchman alerts?',
+      es: '¿Cómo va el costo por resultado contra mis alertas de Scout?',
+      en: 'How is cost per result tracking against my Scout alerts?',
     },
     size: 'M',
     kind: 'read',

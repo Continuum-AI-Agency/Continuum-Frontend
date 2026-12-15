@@ -5,6 +5,7 @@
 
 import { rankedItemElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import { barPercent, maxMeasured } from '../format';
@@ -54,12 +55,10 @@ export function RankedListView({ module, data, size }: ArchetypeViewProps<'ranke
                 >
                   {index + 1}
                 </span>
-                {showThumbs && item.thumbnailUrl ? (
-                  // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-                  <img
-                    alt=""
+                {showThumbs ? (
+                  <LiveThumbnail
                     className="size-9 shrink-0 rounded-md object-cover"
-                    loading="lazy"
+                    fallback={null}
                     src={item.thumbnailUrl}
                   />
                 ) : null}

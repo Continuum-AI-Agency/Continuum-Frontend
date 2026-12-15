@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { ClientsDialog } from '../clients/ClientsDialog';
 import { ClientLinksDialog } from './ClientLinksDialog';
 import { useShareCopy } from './copy';
@@ -42,12 +43,7 @@ export function CanvasShareActions({
 }: CanvasShareActionsProps) {
   const copy = useShareCopy();
   const t = useTranslations('dashboard');
-  const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
-  const [presenting, setPresenting] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [pulsing, setPulsing] = useState(false);
-  const [clientLinks, setClientLinks] = useState(false);
-  const [clients, setClients] = useState(false);
+  const [dialog, setDialog] = useState<CanvasShareDialog>(null);
   return (
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
@@ -60,7 +56,7 @@ export function CanvasShareActions({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => setPresenting(true)}
+          onClick={() => setDialog('present')}
           data-testid="live-present"
         >
           <Presentation />
@@ -70,7 +66,7 @@ export function CanvasShareActions({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => setSharing(true)}
+          onClick={() => setDialog('share')}
           data-testid="live-share"
         >
           <Share2 />
@@ -80,7 +76,7 @@ export function CanvasShareActions({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => setClientLinks(true)}
+          onClick={() => setDialog('clientLinks')}
           data-testid="live-client-links"
         >
           <UserRoundCheck />
@@ -90,7 +86,7 @@ export function CanvasShareActions({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => setClients(true)}
+          onClick={() => setDialog('clients')}
           data-testid="live-clients"
         >
           <UsersRound />
@@ -113,7 +109,7 @@ export function CanvasShareActions({
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-xs"
-            onClick={() => setPulsing(true)}
+            onClick={() => setDialog('pulse')}
             title={liveCanvasIsFixed(canvas) ? copy.pulseTitle : copy.pulseNotFixed}
             data-testid="live-pulse"
           >
@@ -122,37 +118,80 @@ export function CanvasShareActions({
           </Button>
         ) : null}
       </div>
+      <CanvasShareDialogs
+        brandId={brandId}
+        userId={userId}
+        canvas={canvas}
+        modules={modules}
+        open={dialog}
+        onOpenChange={setDialog}
+      />
+    </div>
+  );
+}
+
+/** Which of the canvas's share dialogs is open (one at a time). */
+export type CanvasShareDialog = 'present' | 'share' | 'clientLinks' | 'clients' | 'pulse' | null;
+
+/**
+ * The share dialogs of a canvas, opened by whoever holds `open`: the toolbar above, and the Live
+ * header's "Compartir" and "…" menus, which close before a dialog opens.
+ */
+export function CanvasShareDialogs({
+  brandId,
+  userId,
+  canvas,
+  modules,
+  open,
+  onOpenChange,
+}: {
+  brandId: string;
+  userId: string | null;
+  canvas: LiveCanvas;
+  modules: readonly LiveModule[];
+  open: CanvasShareDialog;
+  onOpenChange: (open: CanvasShareDialog) => void;
+}) {
+  const copy = useShareCopy();
+  const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
+  // A client presents what a client may see, with no switch to turn it off.
+  const clientReader = useIsClientReader(brandId);
+  const toggle = (which: Exclude<CanvasShareDialog, null>) => (next: boolean) =>
+    onOpenChange(next ? which : null);
+  return (
+    <>
       <PresentationMode
-        open={presenting}
-        onClose={() => setPresenting(false)}
+        open={open === 'present'}
+        onClose={() => onOpenChange(null)}
         title={canvasName}
         modules={modules}
         order={canvas.moduleIds}
+        clientSafe={clientReader}
       />
       <ShareDialog
         brandId={brandId}
         canvasId={canvas.id}
         canvasName={canvasName}
-        open={sharing}
-        onOpenChange={setSharing}
+        open={open === 'share'}
+        onOpenChange={toggle('share')}
       />
       <ClientLinksDialog
         brandId={brandId}
         canvasId={canvas.id}
         canvasName={canvasName}
-        open={clientLinks}
-        onOpenChange={setClientLinks}
+        open={open === 'clientLinks'}
+        onOpenChange={toggle('clientLinks')}
       />
-      <ClientsDialog brandId={brandId} open={clients} onOpenChange={setClients} />
+      <ClientsDialog brandId={brandId} open={open === 'clients'} onOpenChange={toggle('clients')} />
       {userId && canvas.kind === 'saved' ? (
         <PulseScheduleDialog
           brandId={brandId}
           canvas={canvas}
           userId={userId}
-          open={pulsing}
-          onOpenChange={setPulsing}
+          open={open === 'pulse'}
+          onOpenChange={toggle('pulse')}
         />
       ) : null}
-    </div>
+    </>
   );
 }
