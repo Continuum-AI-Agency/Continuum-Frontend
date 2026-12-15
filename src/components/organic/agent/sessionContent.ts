@@ -22,9 +22,21 @@ function shorten(text: string): string {
  * Reads pipeline cards AND durable jobs, the same pair the in-flight feed mirrors: a job can carry
  * a draftId with no pipeline card behind it.
  */
+export type SessionContentLabels = {
+  group: string;
+  /** A caption-less draft's chip: `details` is "<format> <platform>", or "" when neither is known. */
+  draft: (details: string) => string;
+};
+
+const ENGLISH_LABELS: SessionContentLabels = {
+  group: 'This session',
+  draft: (details) => (details ? `${details} draft` : 'draft'),
+};
+
 export function organicSessionContent(
   pipeline: Readonly<Record<string, PipelineCardState>>,
   jobs: Readonly<Record<string, AgentJobState>>,
+  labels: SessionContentLabels = ENGLISH_LABELS,
 ): AgentMentionSuggestion[] {
   const jobIds = [...Object.keys(pipeline), ...Object.keys(jobs).filter((id) => !pipeline[id])];
   const byDraft = new Map<string, AgentMentionSuggestion>();
@@ -40,7 +52,7 @@ export function organicSessionContent(
     const status = card?.status ?? job?.status;
     const label = caption
       ? shorten(caption)
-      : [format, platform, 'draft'].filter(Boolean).join(' ');
+      : labels.draft([format, platform].filter(Boolean).join(' '));
     const reference = {
       id: draftId,
       type: 'draft',
@@ -61,7 +73,7 @@ export function organicSessionContent(
       label,
       type: 'draft',
       source: 'organic',
-      group: 'This session',
+      group: labels.group,
       // A failed card can still hold a real draft (text landed, media did not) — "fix this one"
       // is exactly the iteration this tray is for, so it stays, labelled.
       description: [platform, format, status === 'completed' ? null : status]

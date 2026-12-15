@@ -19,6 +19,7 @@ import { z } from 'zod';
 import type { CalendarPlacement } from '@/lib/organic/calendar-generation';
 import { friendlyStreamError } from '@/lib/organic/streamErrorMessage';
 import { headlessBatchStatusReader } from '@/lib/organic-agent/headlessBatch';
+import { AGENT_NOTICE_TEXT } from './agentNotices';
 import type {
   AgentJobState,
   CheckpointState,
@@ -253,10 +254,10 @@ function parseJobUpdate(type: string, event: Record<string, unknown>) {
           ? {
               code: readNonEmptyString(payload.error.code) ?? undefined,
               message: friendlyStreamError(
-                readNonEmptyString(payload.error.message) ?? 'Job failed',
+                readNonEmptyString(payload.error.message) ?? AGENT_NOTICE_TEXT.job_failed,
               ),
             }
-          : { message: 'Job failed' },
+          : { message: AGENT_NOTICE_TEXT.job_failed },
       };
     case 'job.cancelled':
       return {
@@ -488,7 +489,7 @@ function parsePipelineCard(
       ? {
           code: readNonEmptyString(payload.error.code) ?? undefined,
           message: friendlyStreamError(
-            readNonEmptyString(payload.error.message) ?? 'Pipeline failed',
+            readNonEmptyString(payload.error.message) ?? AGENT_NOTICE_TEXT.pipeline_failed,
           ),
         }
       : undefined,
