@@ -13446,6 +13446,147 @@ export type Database = {
         }
       }
       watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
+      watchman_advance_schedule: {
+        Args: { p_expected_next: string; p_next: string; p_schedule_id: string }
+        Returns: boolean
+      }
+      watchman_advance_task: {
+        Args: { p_expected_next: string; p_next: string; p_task_id: string }
+        Returns: boolean
+      }
+      watchman_bot_secret: { Args: { p_watchman_id: string }; Returns: string }
+      watchman_budget: { Args: { p_watchman_id: string }; Returns: Json }
+      watchman_claim_due_schedules: {
+        Args: { p_limit?: number }
+        Returns: {
+          active: boolean
+          created_at: string
+          created_by: string
+          cron: string | null
+          id: string
+          kind: string
+          last_fired_at: string | null
+          last_skipped_at: string | null
+          next_run_at: string
+          note: string
+          run_at: string | null
+          skipped_count: number
+          watchman_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "watchman_schedules"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      watchman_claim_wake: {
+        Args: { p_lease_seconds?: number; p_wake_id: string }
+        Returns: {
+          attempt: number
+          completed_at: string | null
+          cost_usd: number
+          created_at: string
+          dispatched_at: string | null
+          error: string | null
+          escalation_reason: string | null
+          id: string
+          lease_until: string | null
+          note_to_self: string | null
+          reason: string
+          started_at: string | null
+          status: string
+          tier_max: string | null
+          timing: Json | null
+          usage: NonNullable<Json>
+          watchman_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "watchman_wakes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      watchman_emit_event: {
+        Args: {
+          p_brand_id: string
+          p_event_type: string
+          p_idempotency_key: string
+          p_payload: Json
+        }
+        Returns: undefined
+      }
+      watchman_eval_tasks: {
+        Args: { p_limit?: number }
+        Returns: {
+          condition_type: string
+          fired: boolean
+          fired_for: string
+          task_id: string
+          watchman_id: string
+        }[]
+      }
+      watchman_finish_wake: {
+        Args: {
+          p_base_version: number
+          p_cost_usd: number
+          p_error: string
+          p_escalation_reason: string
+          p_memory: string
+          p_note: string
+          p_status: string
+          p_tier_max: string
+          p_timing?: Json
+          p_usage: Json
+          p_wake_id: string
+        }
+        Returns: Json
+      }
+      watchman_ingest_events: { Args: { p_limit?: number }; Returns: number }
+      watchman_open_wakes: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempt: number
+          completed_at: string | null
+          cost_usd: number
+          created_at: string
+          dispatched_at: string | null
+          error: string | null
+          escalation_reason: string | null
+          id: string
+          lease_until: string | null
+          note_to_self: string | null
+          reason: string
+          started_at: string | null
+          status: string
+          tier_max: string | null
+          timing: Json | null
+          usage: NonNullable<Json>
+          watchman_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "watchman_wakes"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      watchman_reap_wakes: { Args: Record<PropertyKey, never>; Returns: number }
+      watchman_set_bot_secret: {
+        Args: { p_password: string; p_watchman_id: string }
+        Returns: undefined
+      }
+      watchman_task_recipients: {
+        Args: { p_task_id: string }
+        Returns: {
+          email: string
+        }[]
+      }
+      worker_due_ms: {
+        Args: { p_env?: string; p_lease_ttl_sec?: number; p_queue: string }
+        Returns: number
+      }
     }
     Enums: {
       automation_run_status: "queued" | "running" | "completed" | "failed"
@@ -24745,6 +24886,16 @@ export type Database = {
           project: Json
         }[]
       }
+      read_client_render_jobs: {
+        Args: {
+          p_brand_id?: string
+          p_client_id?: string
+          p_job_id?: string
+          p_kinds: string[]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       reap_expired_client_render_leases: { Args: never; Returns: number }
       reap_expired_forge_micro_render_jobs: { Args: never; Returns: number }
       reap_expired_preview_jobs: { Args: never; Returns: Json }
@@ -25229,6 +25380,169 @@ export type Database = {
   }
   organic: {
     Tables: {
+      aeo_opportunities: {
+        Row: {
+          brand_id: string
+          created_at: string
+          handoff_target: string
+          id: string
+          metadata: NonNullable<Json>
+          opportunity_type: string
+          priority: string
+          rationale: string
+          snapshot_id: string
+          source_prompts: string[]
+          suggested_action: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          handoff_target?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          opportunity_type: string
+          priority: string
+          rationale: string
+          snapshot_id: string
+          source_prompts?: string[]
+          suggested_action: string
+          title: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          handoff_target?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          opportunity_type?: string
+          priority?: string
+          rationale?: string
+          snapshot_id?: string
+          source_prompts?: string[]
+          suggested_action?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aeo_opportunities_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "aeo_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aeo_prompt_results: {
+        Row: {
+          answer: string
+          brand_id: string
+          brand_mentioned: boolean
+          brand_position: number | null
+          citations: NonNullable<Json>
+          competitors_mentioned: string[]
+          created_at: string
+          engine: string
+          id: string
+          metadata: NonNullable<Json>
+          narrative_themes: string[]
+          prompt: string
+          sentiment: string
+          snapshot_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          brand_id: string
+          brand_mentioned?: boolean
+          brand_position?: number | null
+          citations?: NonNullable<Json>
+          competitors_mentioned?: string[]
+          created_at?: string
+          engine?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          narrative_themes?: string[]
+          prompt: string
+          sentiment?: string
+          snapshot_id: string
+        }
+        Update: {
+          answer?: string
+          brand_id?: string
+          brand_mentioned?: boolean
+          brand_position?: number | null
+          citations?: NonNullable<Json>
+          competitors_mentioned?: string[]
+          created_at?: string
+          engine?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          narrative_themes?: string[]
+          prompt?: string
+          sentiment?: string
+          snapshot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aeo_prompt_results_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "aeo_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aeo_snapshots: {
+        Row: {
+          brand_id: string
+          created_at: string
+          created_by: string | null
+          engine: string
+          error: Json | null
+          id: string
+          metadata: NonNullable<Json>
+          prompt_count: number
+          share_of_voice: number
+          status: string
+          summary: NonNullable<Json>
+          updated_at: string
+          visibility_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          created_by?: string | null
+          engine?: string
+          error?: Json | null
+          id?: string
+          metadata?: NonNullable<Json>
+          prompt_count?: number
+          share_of_voice?: number
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+          visibility_score?: number
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          created_by?: string | null
+          engine?: string
+          error?: Json | null
+          id?: string
+          metadata?: NonNullable<Json>
+          prompt_count?: number
+          share_of_voice?: number
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+          visibility_score?: number
+        }
+        Relationships: []
+      }
       autopilot_settings: {
         Row: {
           accounts: Json
@@ -30848,18 +31162,24 @@ export type Database = {
         Row: {
           brand_id: string
           config: Json
+          funnel_revision: string
+          funnel_snapshot: Json | null
           updated_at: string
           updated_by: string | null
         }
         Insert: {
           brand_id: string
           config: Json
+          funnel_revision?: string
+          funnel_snapshot?: Json | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           brand_id?: string
           config?: Json
+          funnel_revision?: string
+          funnel_snapshot?: Json | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -32746,6 +33066,10 @@ export type Database = {
           p_target_minor: number
         }
         Returns: Json
+      }
+      live_reconcile_proposals: {
+        Args: { p_brand_id: string; p_changes: Json }
+        Returns: undefined
       }
       mark_brand_insight_as_selected: {
         Args: { p_item_id: string; p_item_type: string }

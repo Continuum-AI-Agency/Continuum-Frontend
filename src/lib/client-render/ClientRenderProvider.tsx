@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useSession } from '@/hooks/useSession';
 import type * as ClientRenderJobsApi from '@/lib/api/clientRenderJobs.client';
 import { useStudioRenderQueue } from '@/lib/studio-render/StudioRenderProvider';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { coalesceRefresh } from '@/lib/supabase/coalesceRefresh';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { probeClientRenderCapabilities } from './capabilities';
 import { getClientId } from './clientId';
@@ -44,6 +44,7 @@ const HEARTBEAT_MS = 20_000;
 const OPEN_INBOX_EVENT = 'continuum:client-render:open-inbox';
 
 type ClientRenderContextValue = {
+  viewerId?: string;
   jobs: ClientRenderJob[];
   readyCount: number;
   inboxOpen: boolean;
@@ -98,7 +99,12 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
   const viewerId = user?.id;
   const studioQueue = useStudioRenderQueue();
   const { show } = useToast();
-  const [jobs, setJobs] = useState<ClientRenderJob[]>([]);
+  const account = useMemo(() => ({ viewerId }), [viewerId]);
+  const [inbox, setInbox] = useState<{ account: typeof account; jobs: ClientRenderJob[] }>({
+    account,
+    jobs: [],
+  });
+  const jobs = inbox.account === account ? inbox.jobs : [];
   const [inboxOpen, setInboxOpen] = useState(false);
   const [pushed, setPushed] = useState(false);
   const localJobIds = useRef(new Map<string, string>());
@@ -123,73 +129,60 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
   // Account-scoped on purpose: every stuck job in production was enqueued under a brand
   // that was not the selected one, so a queue filtered by the brand chip could neither
   // show them nor count them (Airtable #296).
-  const refresh = useCallback(async () => {
-    try {
-      const { listClientRenderJobs } = await jobsApi();
-      const result = await listClientRenderJobs(undefined, getClientId());
-      setJobs(result.jobs);
-    } catch {
-      // Viewers intentionally cannot inspect the operator queue. The route is
-      // fail-closed; keeping the chrome quiet avoids presenting a broken bell.
-      setJobs([]);
-    }
-  }, []);
+  const refresh = useMemo(
+    () =>
+      coalesceRefresh(async () => {
+        if (!account.viewerId) return;
+        let rows: ClientRenderJob[];
+        try {
+          const { listClientRenderJobs } = await jobsApi();
+          rows = (await listClientRenderJobs(undefined, getClientId())).jobs;
+        } catch {
+          // Fail closed when operator access has changed.
+          rows = [];
+        }
+        setInbox((current) => (current.account === account ? { account, jobs: rows } : current));
+      }),
+    [account],
+  );
 
-  // The push channel: the viewer's own `client_render_jobs:<user>` topic. The
-  // client_render_jobs_broadcast trigger fans each INSERT and UPDATE out to every operator of
-  // the job's brand — the queue deliberately spans every brand this person operates — under
-  // the same rules as the table's RLS (no ingest jobs; a forge_web_component job only to its
-  // creator). Deletes are not sent.
   useEffect(() => {
+    setInbox({ account, jobs: [] });
     if (!viewerId) return;
-    let debounce: ReturnType<typeof setTimeout> | null = null;
-    let unsubscribe: (() => void) | null = null;
-    let cancelled = false;
-
+    // Give the private channel one debounce window to join. Blocked sockets still get
+    // a mount read, and every late join closes the gap since that read.
+    const mount = setTimeout(() => void refresh(), 400);
+    let debounce: ReturnType<typeof setTimeout> | undefined;
     const onRow = (row: Record<string, unknown>) => {
       if (!shouldRefreshForRow(row, jobsRef.current, inboxOpenRef.current)) return;
-      if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => void refresh(), 400);
+      if (debounce) return;
+      debounce = setTimeout(() => {
+        debounce = undefined;
+        void refresh();
+      }, 400);
     };
-
-    // Push the viewer's token onto the socket BEFORE joining. The join payload only carries
-    // an access token if the client already has one resolved, and a subscription created
-    // without it is registered as `anon` — which the `to authenticated` policy never
-    // matches. The channel still reports SUBSCRIBED and then delivers nothing until the
-    // next 30-second heartbeat repairs it. Measured, not theorised: the queue bench sat at
-    // zero events for exactly that long until this await was added on its side too.
-    void createSupabaseBrowserClient()
-      .realtime.setAuth()
-      .catch(() => undefined)
-      .then(() => {
-        if (cancelled) return;
-        unsubscribe = subscribeToRowBroadcasts({
-          topic: `client_render_jobs:${viewerId}`,
-          bindings: [
-            { event: 'INSERT', onRow },
-            { event: 'UPDATE', onRow },
-          ],
-          onSubscribed: refresh,
-          onStatus: (status) => setPushed(status === 'SUBSCRIBED'),
-        });
-      });
-
+    const unsubscribe = subscribeToRowBroadcasts({
+      topic: `client_render_jobs:${viewerId}`,
+      bindings: [
+        { event: 'INSERT', onRow },
+        { event: 'UPDATE', onRow },
+      ],
+      onSubscribed: () => {
+        clearTimeout(mount);
+        return refresh();
+      },
+      onStatus: (status) => setPushed(status === 'SUBSCRIBED'),
+    });
     return () => {
-      cancelled = true;
-      if (debounce) clearTimeout(debounce);
+      clearTimeout(mount);
+      clearTimeout(debounce);
       setPushed(false);
-      unsubscribe?.();
+      unsubscribe();
     };
-  }, [refresh, viewerId]);
-
-  // The mount read stays unconditional. If `onSubscribed` were the only backfill, a browser
-  // whose channel never joins — WebSocket blocked, publication missing in an environment —
-  // would show a bell that reads zero forever, which is Airtable #296 all over again.
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  }, [account, refresh, viewerId]);
 
   useEffect(() => {
+    if (!viewerId) return;
     const every = pushed
       ? PUSHED_SAFETY_NET_MS
       : inboxOpen
@@ -197,7 +190,7 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
         : FALLBACK_IDLE_POLL_MS;
     const interval = window.setInterval(() => void refresh(), every);
     return () => window.clearInterval(interval);
-  }, [inboxOpen, pushed, refresh]);
+  }, [inboxOpen, pushed, refresh, viewerId]);
 
   const readyCount = jobs.filter((job) => job.state === 'ready').length;
   useEffect(() => {
@@ -214,12 +207,19 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
 
   // No brand filter: the queue spans every brand this person operates, and dropping an
   // update because it belongs to another brand would strand the job it describes.
-  const replaceJob = useCallback((next: ClientRenderJob) => {
-    setJobs((current) => {
-      const exists = current.some((job) => job.id === next.id);
-      return exists ? current.map((job) => (job.id === next.id ? next : job)) : [...current, next];
-    });
-  }, []);
+  const replaceJob = useCallback(
+    (next: ClientRenderJob) => {
+      setInbox((current) => {
+        if (current.account !== account) return current;
+        const exists = current.jobs.some((job) => job.id === next.id);
+        const jobs = exists
+          ? current.jobs.map((job) => (job.id === next.id ? next : job))
+          : [...current.jobs, next];
+        return { account, jobs };
+      });
+    },
+    [account],
+  );
 
   const run = useCallback(
     async (job: ClientRenderJob) => {
@@ -373,11 +373,18 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
     [replaceJob],
   );
 
-  const dismiss = useCallback(async (job: ClientRenderJob) => {
-    const { dismissClientRenderJob } = await jobsApi();
-    await dismissClientRenderJob(job.id, job.brandId);
-    setJobs((current) => current.filter((entry) => entry.id !== job.id));
-  }, []);
+  const dismiss = useCallback(
+    async (job: ClientRenderJob) => {
+      const { dismissClientRenderJob } = await jobsApi();
+      await dismissClientRenderJob(job.id, job.brandId);
+      setInbox((current) =>
+        current.account === account
+          ? { account, jobs: current.jobs.filter((entry) => entry.id !== job.id) }
+          : current,
+      );
+    },
+    [account],
+  );
 
   const stop = useCallback(
     async (job: ClientRenderJob) => {
@@ -412,6 +419,7 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ClientRenderContextValue>(
     () => ({
+      viewerId,
       jobs,
       readyCount,
       inboxOpen,
@@ -425,7 +433,7 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
       isRunningLocally: (job) => localJobIds.current.has(job.id),
       willAutoRun,
     }),
-    [dismiss, inboxOpen, jobs, readyCount, refresh, retry, run, stop, willAutoRun],
+    [dismiss, inboxOpen, jobs, readyCount, refresh, retry, run, stop, viewerId, willAutoRun],
   );
 
   return <ClientRenderContext.Provider value={value}>{children}</ClientRenderContext.Provider>;
