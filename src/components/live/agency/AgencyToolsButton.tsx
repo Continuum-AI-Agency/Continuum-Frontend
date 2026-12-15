@@ -3,9 +3,9 @@
 // The Live header's agency tool: one button that opens a sheet with the agency's views — the brand
 // portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38), a call
 // in progress (F38 during the call, V3) and the network benchmarks (F42, V3: agency only until legal
-// signs off). Entering another brand from the portfolio switches the active brand and opens its
-// dashboard (Live for a beta brand, the classic Home otherwise); a canvas a view built opens on the
-// page behind the sheet.
+// signs off), and, for Continuum staff, the Granola call picker. Entering another brand from the
+// portfolio switches the active brand and opens its dashboard (Live for a beta brand, the classic
+// Home otherwise); a canvas a view built opens on the page behind the sheet.
 
 import { BriefcaseBusiness } from 'lucide-react';
 import { useState } from 'react';
@@ -23,6 +23,9 @@ import { useRouter } from '@/i18n/navigation';
 import { CallLiveIndicator } from '../calllive/CallLiveIndicator';
 import { CallLivePanel } from '../calllive/CallLivePanel';
 import { CallImport } from '../calls/CallImport';
+import { RecentCalls } from '../calls/RecentCalls';
+import { GranolaPanel } from '../granola/GranolaPanel';
+import { useIsContinuumAdmin } from '../granola/useIsContinuumAdmin';
 import { NetworkBenchmarks } from '../network/NetworkBenchmarks';
 import { AgencyPortfolio } from './AgencyPortfolio';
 import { useAgencyLocale } from './copy';
@@ -40,6 +43,7 @@ const WORDS = {
     rule: 'Regla',
     call: 'Llamada',
     liveCall: 'En vivo',
+    granola: 'Granola',
     network: 'Red',
   },
   en: {
@@ -51,6 +55,7 @@ const WORDS = {
     rule: 'Rule',
     call: 'Call',
     liveCall: 'Live call',
+    granola: 'Granola',
     network: 'Network',
   },
 } as const;
@@ -135,6 +140,8 @@ function AgencyTools({
   const words = WORDS[useAgencyLocale()];
   const switchBrand = useSwitchBrand();
   const router = useRouter();
+  // Continuum staff only (the Backend checks again on every Granola call).
+  const staff = useIsContinuumAdmin();
   const enterBrand = async (target: string) => {
     onClose();
     if (target !== brandId) await switchBrand(target);
@@ -142,7 +149,7 @@ function AgencyTools({
   };
   return (
     <Tabs value={tab} onValueChange={(next) => onTab(String(next))} className="px-4 pb-6">
-      {/* Six views: the list wraps at phone width instead of scrolling the sheet sideways. */}
+      {/* Six views (seven for Continuum staff): the list wraps at phone width instead of scrolling the sheet sideways. */}
       <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="brands">{words.brands}</TabsTrigger>
         <TabsTrigger value="handoff">{words.handoff}</TabsTrigger>
@@ -150,6 +157,7 @@ function AgencyTools({
         <TabsTrigger value="call">{words.call}</TabsTrigger>
         <TabsTrigger value="live-call">{words.liveCall}</TabsTrigger>
         <TabsTrigger value="network">{words.network}</TabsTrigger>
+        {staff ? <TabsTrigger value="granola">{words.granola}</TabsTrigger> : null}
       </TabsList>
       <TabsContent value="brands" className="pt-3">
         <AgencyPortfolio
@@ -165,6 +173,7 @@ function AgencyTools({
       </TabsContent>
       <TabsContent value="call" className="pt-3">
         <CallImport brandId={brandId} onOpenSession={onOpenCanvas} />
+        <RecentCalls brandId={brandId} onOpenSession={onOpenCanvas} className="mt-6" />
       </TabsContent>
       <TabsContent value="live-call" className="pt-3">
         <CallLivePanel brandId={brandId} onOpenCanvas={onOpenCanvas} />
@@ -172,6 +181,11 @@ function AgencyTools({
       <TabsContent value="network" className="pt-3">
         <NetworkBenchmarks brandId={brandId} />
       </TabsContent>
+      {staff ? (
+        <TabsContent value="granola" className="pt-3">
+          <GranolaPanel brandId={brandId} />
+        </TabsContent>
+      ) : null}
     </Tabs>
   );
 }

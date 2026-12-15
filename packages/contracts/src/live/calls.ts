@@ -12,7 +12,10 @@
 
 import { z } from 'zod';
 
-export const liveCallSourceSchema = z.enum(['paste', 'upload']);
+// The Granola call picker's contracts ride with the calls (they become calls).
+export * from './granola';
+
+export const liveCallSourceSchema = z.enum(['paste', 'upload', 'granola']);
 export type LiveCallSource = z.infer<typeof liveCallSourceSchema>;
 
 export const liveCallFormatSchema = z.enum(['txt', 'vtt', 'srt', 'docx']);

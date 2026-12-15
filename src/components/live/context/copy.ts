@@ -119,6 +119,7 @@ const ES: ContextCopy = {
     mcp: 'Claude (MCP)',
     onboarding: 'Onboarding',
     user: 'Editado',
+    call: 'De una llamada (aprobado)',
   },
   answerFailed: 'No se pudo guardar. Inténtalo de nuevo.',
 };
@@ -178,6 +179,7 @@ const EN: ContextCopy = {
     mcp: 'Claude (MCP)',
     onboarding: 'Onboarding',
     user: 'Edited',
+    call: 'From a call (approved)',
   },
   answerFailed: 'Could not save. Try again.',
 };

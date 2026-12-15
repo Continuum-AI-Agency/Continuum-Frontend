@@ -38,6 +38,12 @@ export type CallsCopy = {
   shareHint: string;
   at: (clock: string) => string;
   none: string;
+  recentTitle: string;
+  fromGranola: string;
+  buildCanvas: string;
+  building: string;
+  buildFailed: string;
+  noCanvasYet: string;
 };
 
 const ES: CallsCopy = {
@@ -70,6 +76,12 @@ const ES: CallsCopy = {
   shareHint: 'Revisa la sesión antes de compartirla.',
   at: (clock) => `min ${clock}`,
   none: 'Nada en esta llamada.',
+  recentTitle: 'Llamadas recientes',
+  fromGranola: 'Granola',
+  buildCanvas: 'Armar el lienzo',
+  building: 'Armando el lienzo…',
+  buildFailed: 'No pudimos armar el lienzo. Un operador o un admin de la marca lo arma.',
+  noCanvasYet: 'El equipo de Continuum importó esta llamada; su lienzo todavía no está armado.',
 };
 
 const EN: CallsCopy = {
@@ -102,6 +114,12 @@ const EN: CallsCopy = {
   shareHint: 'Review the session before sharing it.',
   at: (clock) => `min ${clock}`,
   none: 'Nothing on this call.',
+  recentTitle: 'Recent calls',
+  fromGranola: 'Granola',
+  buildCanvas: 'Build the canvas',
+  building: 'Building the canvas…',
+  buildFailed: 'We could not build the canvas. A brand operator or admin builds it.',
+  noCanvasYet: 'The Continuum team imported this call; its canvas is not built yet.',
 };
 
 export function callsCopy(locale: CallsLocale): CallsCopy {
