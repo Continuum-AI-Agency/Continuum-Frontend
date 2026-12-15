@@ -11,7 +11,7 @@ import { type KeyboardEvent, useState } from 'react';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { DrawIn, Grow } from '../motion';
 import { prefer } from '../prefers';
-import { moveBetweenSlots, Readout, slotProps } from '../readout';
+import { moveBetweenSlots, Readout, slotProps, useSlotTouch } from '../readout';
 import type { DrawableFlow, FlowsShape } from '../shape';
 import {
   Chart,
@@ -204,6 +204,7 @@ export function FlowChart({
   const height = fitHeight(box, 190, 150, 340);
   const { nodes, links, columns } = layoutFlows(shape, width, height);
   const [at, setAt] = useState<number | null>(null);
+  const touch = useSlotTouch(at, setAt);
   const names = new Map(shape.nodes.map((node) => [node.key, node.label]));
   const flows = new Map(shape.flows.map((flow) => [flow.key, flow]));
   const name = (key: string) => names.get(key) ?? key;
@@ -217,7 +218,8 @@ export function FlowChart({
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the bands inside are the controls; the group only moves focus between them */}
         <g
           onKeyDown={(event: KeyboardEvent<SVGGElement>) => moveBetweenSlots(event, links.length)}
-          onPointerLeave={() => setAt(null)}
+          onPointerLeave={touch.onPointerLeave}
+          ref={touch.ref}
         >
           {links.map((link, index) => {
             const label = `${name(link.from)} → ${name(link.to)}`;
@@ -234,6 +236,7 @@ export function FlowChart({
                 key={link.key}
                 onBlur={() => setAt(null)}
                 onFocus={() => setAt(index)}
+                onPointerDown={() => setAt(index)}
                 onPointerEnter={() => setAt(index)}
                 stroke={partColor(0)}
                 strokeOpacity={strong ? 0.55 : 0.25}

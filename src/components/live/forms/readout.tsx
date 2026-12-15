@@ -4,7 +4,12 @@
 // (a muted title, then values in mono), kept inside the drawing. And the keys that walk a chart's
 // marks: a chart is one tab stop, the arrows move between its marks (`data-form-slot`).
 
-import type { KeyboardEvent } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+} from 'react';
 import { clip, INK, n1, textWidth } from './svg';
 
 const LINE = 14;
@@ -96,4 +101,26 @@ export function slotProps(index: number, label: string, decorative: boolean) {
     role: 'button' as const,
     tabIndex: index === 0 ? 0 : -1,
   };
+}
+
+/**
+ * A slot form's reading under a finger: a touch or pen leave (the finger lifting) keeps it, and a
+ * tap anywhere outside the drawing lets it go. Spread `ref` and `onPointerLeave` on the slots' group.
+ */
+export function useSlotTouch(at: number | null, setAt: (at: number | null) => void) {
+  const ref = useRef<SVGGElement>(null);
+  useEffect(() => {
+    if (at === null) return;
+    const away = (event: globalThis.PointerEvent) => {
+      const drawing = ref.current?.ownerSVGElement ?? ref.current;
+      if (!(event.target instanceof Node) || !drawing?.contains(event.target)) setAt(null);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [at, setAt]);
+  const onPointerLeave = (event: ReactPointerEvent) => {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+    setAt(null);
+  };
+  return { ref, onPointerLeave };
 }

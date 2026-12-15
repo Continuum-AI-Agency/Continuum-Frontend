@@ -230,6 +230,55 @@ function anchorFor(width: number, x: number): 'start' | 'middle' | 'end' {
   return x < 70 ? 'start' : x > width - 70 ? 'end' : 'middle';
 }
 
+// --- reference line --------------------------------------------------------------------------
+
+/** The read's horizontal reference (a target CPA, a daily budget), when it carries a value. */
+function referenceOf(shape: SeriesShape): { value: number; label: string } | null {
+  const value = shape.reference?.value;
+  if (value == null || !Number.isFinite(value)) return null;
+  return { value, label: shape.reference?.label ?? '' };
+}
+
+/** The values a trend's scale must reach so its reference line is drawn inside the chart. */
+function referenceExtent(shape: SeriesShape): number[] {
+  const reference = referenceOf(shape);
+  return reference ? [reference.value] : [];
+}
+
+/** A dashed line across the chart at the reference, named at its start ("CPA objetivo 12 US$"). */
+function ReferenceLine({
+  shape,
+  locale,
+  y,
+  width,
+}: {
+  shape: SeriesShape;
+  locale: ArchetypeLocale;
+  y: (value: number) => number;
+  width: number;
+}) {
+  const reference = referenceOf(shape);
+  if (!reference) return null;
+  const at = y(reference.value);
+  const words = `${reference.label || say(locale, 'meta', 'target')} ${fmt(shape.metric, reference.value, locale)}`;
+  return (
+    <g data-form-reference={reference.value} pointerEvents="none">
+      <line
+        stroke={INK.muted}
+        strokeDasharray="6 4"
+        strokeWidth={1.25}
+        x1={0}
+        x2={width}
+        y1={n1(at)}
+        y2={n1(at)}
+      />
+      <Label halo max={30} x={2} y={at < 16 ? at + 12 : at - 4}>
+        {words}
+      </Label>
+    </g>
+  );
+}
+
 // --- multi-line ------------------------------------------------------------------------------
 
 function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
@@ -237,7 +286,7 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
   const W = box.w;
   const height = fitHeight(box, 130, 110, 280);
   const lines = shape.series.map((series) => measuredPoints(series.points));
-  const all = lines.flat().map((point) => point.value);
+  const all = [...lines.flat().map((point) => point.value), ...referenceExtent(shape)];
   const min = Math.min(...all);
   const max = Math.max(...all);
   const span = max - min || 1;
@@ -250,6 +299,7 @@ function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
     <>
       <Chart interactive width={W} height={height} label={shape.metric.label}>
         <line stroke={INK.line} x1={0} x2={W} y1={height - 20} y2={height - 20} />
+        <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
         <LineLayer
           height={height}
           lines={lines.map((points, i) => ({
@@ -336,7 +386,11 @@ function AreaPeakChart({ shape, locale, size }: FormChartProps<'series'>) {
   const projected = formProjection(shape);
   const { plotted } = projected.plan;
   const total = Math.max(plotted.length - 1, 1);
-  const values = [...points.map((point) => point.value), ...projectionExtent(projected.plan)];
+  const values = [
+    ...points.map((point) => point.value),
+    ...projectionExtent(projected.plan),
+    ...referenceExtent(shape),
+  ];
   const max = Math.max(...values);
   const min = Math.min(0, ...values);
   const span = max - min || 1;
@@ -355,6 +409,7 @@ function AreaPeakChart({ shape, locale, size }: FormChartProps<'series'>) {
   return (
     <Chart interactive width={W} height={height} label={shape.metric.label}>
       <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
       {first && lastCoord ? (
         <LineLayer
           height={height}
@@ -448,7 +503,7 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
   const length = series?.points.length ?? 1;
   const points = firstPoints(shape);
   const values = points.map((point) => point.value);
-  const max = Math.max(...values, 0) || 1;
+  const max = Math.max(...values, ...referenceExtent(shape), 0) || 1;
   const mean = meanOf(values);
   const best = bestOf(shape, points);
   const bw = W / length;
@@ -479,6 +534,7 @@ function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
       <Label anchor="end" x={W} y={y(mean) - 5}>
         {`${say(locale, 'promedio', 'average')} ${fmt(shape.metric, mean, locale)}`}
       </Label>
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
       {series?.points[0] ? (
         <Label x={0} y={height - 4}>
           {pointLabel(series.points[0].t, shape.granularity, locale)}
@@ -567,7 +623,11 @@ function BandChart({ shape, locale, size }: FormChartProps<'series'>) {
   const { points, lo, hi } = bandOf(shape);
   const projected = formProjection(shape);
   const length = Math.max(projected.plan.plotted.length - 1, 1);
-  const values = [...points.map((point) => point.value), ...projectionExtent(projected.plan)];
+  const values = [
+    ...points.map((point) => point.value),
+    ...projectionExtent(projected.plan),
+    ...referenceExtent(shape),
+  ];
   const max = Math.max(...values, hi);
   const min = Math.min(...values, lo, 0);
   const span = max - min || 1;
@@ -591,6 +651,7 @@ function BandChart({ shape, locale, size }: FormChartProps<'series'>) {
         x={0}
         y={n1(y(hi))}
       />
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
       <LineLayer
         height={height}
         lines={[

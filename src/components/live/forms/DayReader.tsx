@@ -36,14 +36,28 @@ const LINE = 14;
 export const DENSE_SLOTS = 600;
 
 /** The day being read anywhere on the page, and which reader reads it. */
-type SharedDay = { day: string; reader: symbol } | null;
+export type SharedDay = { day: string; reader: symbol } | null;
 let sharedDay: SharedDay = null;
 const listeners = new Set<() => void>();
-const dayOfInstant = (t: string) => t.slice(0, 10);
+export const dayOfInstant = (t: string) => t.slice(0, 10);
 
 function shareDay(next: SharedDay): void {
   sharedDay = next;
   for (const listener of listeners) listener();
+}
+
+/** Any other reader of a trend's days (a calendar, a scatter, read by pointing.ts) shares the day
+ *  it reads the same way: `t` an instant, or null to let go of what that reader shared. */
+export function shareReadDay(t: string | null, reader: symbol): void {
+  if (t && /^\d{4}-\d{2}-\d{2}/.test(t)) shareDay({ day: dayOfInstant(t), reader });
+  else if (sharedDay?.reader === reader) shareDay(null);
+}
+
+/** Hears every change of the day being read; returns its removal. */
+export function onSharedDay(listener: (day: SharedDay) => void): () => void {
+  const heard = () => listener(sharedDay);
+  listeners.add(heard);
+  return () => listeners.delete(heard);
 }
 
 function useSharedDay(): SharedDay {
@@ -135,6 +149,21 @@ export function DayReader({
     },
     [reader],
   );
+  // A finger's reading stays after it lifts (a touch leave is ignored): a tap anywhere outside the
+  // chart lets it go.
+  const days = useRef<SVGGElement>(null);
+  useEffect(() => {
+    if (at === null) return;
+    const elsewhere = (event: globalThis.PointerEvent) => {
+      const drawing = days.current?.ownerSVGElement ?? days.current;
+      if (!(event.target instanceof Node) || !drawing?.contains(event.target)) {
+        setAt(null);
+        setHot(null);
+      }
+    };
+    document.addEventListener('pointerdown', elsewhere);
+    return () => document.removeEventListener('pointerdown', elsewhere);
+  }, [at, setHot]);
   if (instants.length < 2) return null;
   const dense = instants.length > DENSE_SLOTS;
   const echo =
@@ -234,7 +263,7 @@ export function DayReader({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the slots inside are the controls; the group only moves focus between them
-    <g data-testid="live-form-days" onKeyDown={move} onPointerLeave={leave}>
+    <g data-testid="live-form-days" onKeyDown={move} onPointerLeave={leave} ref={days}>
       {echo >= 0 ? (
         <g data-testid="live-form-day-echo" opacity={0.6} pointerEvents="none">
           <line

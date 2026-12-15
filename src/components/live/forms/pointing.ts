@@ -17,10 +17,11 @@ import type {
   LiveSelectionElement,
   TimeseriesData,
 } from '@continuum/contracts';
-import { type RefObject, useEffect, useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import { useLiveSelectionContext } from '../ask/context';
 import { timeseriesInstantElements } from '../ask/elements';
+import { dayOfInstant, onSharedDay, type SharedDay, shareReadDay } from './DayReader';
 import { type PointRead, pointName, pointReads } from './pointRead';
 import type { VisualShape } from './shape';
 
@@ -263,21 +264,30 @@ export function useFormPointing(
       const mark = markOf(node, event.target);
       if (mark) show(mark);
     };
-    const onLeave = () => {
+    // A finger lifting fires a leave: the reading stays until the next tap lands elsewhere.
+    const onLeave = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
       if (!node.contains(document.activeElement)) show(null);
     };
     const onFocusOut = (event: FocusEvent) => {
       if (!markOf(node, event.relatedTarget)) show(null);
     };
+    const onTapElsewhere = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || !node.contains(event.target)) show(null);
+    };
     node.addEventListener('pointerover', onOver);
+    node.addEventListener('pointerdown', onOver);
     node.addEventListener('focusin', onOver);
     node.addEventListener('pointerleave', onLeave);
     node.addEventListener('focusout', onFocusOut);
+    document.addEventListener('pointerdown', onTapElsewhere);
     return () => {
       node.removeEventListener('pointerover', onOver);
+      node.removeEventListener('pointerdown', onOver);
       node.removeEventListener('focusin', onOver);
       node.removeEventListener('pointerleave', onLeave);
       node.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('pointerdown', onTapElsewhere);
     };
   }, [root, active, reads]);
 
@@ -322,6 +332,41 @@ export function useFormPointing(
       node.removeEventListener('keydown', onKey);
     };
   }, [root, context, active, elements, module]);
+
+  // One date across the canvas: a day read here (a calendar cell, a scatter dot) is marked on every
+  // other trend covering it, and a day read on another trend is marked on this form's marks.
+  const reader = useRef(Symbol('form-pointing')).current;
+  const readsDays = shape.kind === 'series';
+  const readDay = active && readsDays ? (reading?.key ?? null) : null;
+  useEffect(() => {
+    if (!readsDays) return;
+    shareReadDay(readDay, reader);
+  }, [readDay, readsDays, reader]);
+  useEffect(() => () => shareReadDay(null, reader), [reader]);
+  useEffect(() => {
+    const node = root.current;
+    if (!node || !active || !readsDays) return;
+    const mark = (shared: SharedDay) => {
+      const day = shared && shared.reader !== reader ? shared.day : null;
+      for (const element of node.querySelectorAll<HTMLElement | SVGElement>(OWN_MARKS)) {
+        const tag = element.getAttribute('data-form-item') ?? '';
+        const echo = day !== null && dayOfInstant(tag) === day;
+        if (echo === element.hasAttribute('data-form-echo')) continue;
+        if (echo) {
+          element.setAttribute('data-form-echo', '');
+          element.style.stroke = 'var(--foreground)';
+          element.style.strokeWidth = '1.5';
+          element.style.strokeDasharray = '2 2';
+        } else {
+          element.removeAttribute('data-form-echo');
+          element.style.stroke = '';
+          element.style.strokeWidth = '';
+          element.style.strokeDasharray = '';
+        }
+      }
+    };
+    return onSharedDay(mark);
+  }, [root, active, readsDays, reader]);
 
   return active ? reading : null;
 }

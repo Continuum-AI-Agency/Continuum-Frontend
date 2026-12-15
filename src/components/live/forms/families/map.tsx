@@ -12,7 +12,7 @@ import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatAxisValue, formatFigureValue } from '../../archetypes/format';
 import { duration, easing, staggerOf, useEntrance } from '../motion';
 import { prefer } from '../prefers';
-import { moveBetweenSlots, Readout, slotProps } from '../readout';
+import { moveBetweenSlots, Readout, slotProps, useSlotTouch } from '../readout';
 import type { BubblesShape } from '../shape';
 import {
   Chart,
@@ -86,6 +86,7 @@ export function BubbleChart({
   const width = box.w;
   const height = fitHeight(box, 210, 170, 360);
   const [at, setAt] = useState<number | null>(null);
+  const touch = useSlotTouch(at, setAt);
   const xs = shape.placed.map((placed) => placed.x);
   const ys = shape.placed.map((placed) => placed.y);
   const xTicks = niceTicks(Math.min(...xs), Math.max(...xs));
@@ -201,7 +202,8 @@ export function BubbleChart({
         onKeyDown={(event: KeyboardEvent<SVGGElement>) =>
           moveBetweenSlots(event, shape.placed.length)
         }
-        onPointerLeave={() => setAt(null)}
+        onPointerLeave={touch.onPointerLeave}
+        ref={touch.ref}
       >
         {shape.placed.map((placed, index) => {
           const cx = px(placed.x);
@@ -223,6 +225,7 @@ export function BubbleChart({
                 fillOpacity={placed.bubble.owner === 'own' ? 0.7 : 0.5}
                 onBlur={() => setAt(null)}
                 onFocus={() => setAt(index)}
+                onPointerDown={() => setAt(index)}
                 onPointerEnter={() => setAt(index)}
                 r={n1(r)}
                 stroke={at === index ? INK.text : color}

@@ -375,6 +375,33 @@ describe('every chart can be pointed at', () => {
           );
         });
 
+        it(`${form.id}: a finger reads a mark, the reading outlasts the lift, a tap elsewhere ends it`, () => {
+          const view = draw(form, drawn);
+          const marks = view.container.querySelectorAll<HTMLElement>(
+            '[data-form-item][role="button"]',
+          );
+          const mark = marks[marks.length - 1] as HTMLElement;
+          const touch = { pointerType: 'touch' };
+          fireEvent.pointerDown(mark, touch);
+          fireEvent.pointerOver(mark, touch);
+          fireEvent.pointerEnter(mark, touch);
+          expect(readout(view.container)).not.toBeNull();
+          // The finger lifts: the browser sends leave and out events up the drawing.
+          for (
+            let node: Element | null = mark;
+            node && node !== view.container;
+            node = node.parentElement
+          ) {
+            fireEvent.pointerOut(node, touch);
+            fireEvent.pointerLeave(node, touch);
+          }
+          expect(readout(view.container)).not.toBeNull();
+          act(() => {
+            fireEvent.pointerDown(document.body, touch);
+          });
+          expect(readout(view.container)).toBeNull();
+        });
+
         it(`${form.id}: a click attaches the point with its figure`, () => {
           const view = draw(form, drawn);
           const mark = view.container.querySelector<HTMLElement>('[data-form-item][role="button"]');
@@ -428,5 +455,60 @@ describe('the point readout', () => {
     expect(point).toContain('Leads');
     expect(point).toContain('target');
     expect(mark?.getAttribute('data-live-select')).toBe('card');
+  });
+});
+
+describe('one date across the canvas', () => {
+  const formOf = (id: string) => {
+    const form = LIVE_FORMS.find((candidate) => candidate.id === id);
+    const drawn = form && caseFor(form);
+    if (!form || !drawn) throw new Error(`${id} draws`);
+    return { form, drawn };
+  };
+
+  it('a day read on a calendar or a scatter is marked on a line trend, and let go', () => {
+    for (const id of ['week-heat', 'weekday-rose', 'histogram', 'month-pace', 'scatter']) {
+      const source = formOf(id);
+      const line = formOf('area-peak');
+      const a = draw(source.form, source.drawn);
+      const b = draw(line.form, line.drawn);
+      const mark = a.container.querySelector<HTMLElement>('[data-form-item][role="button"]');
+      if (!mark) throw new Error(`${id}: no pointable mark`);
+      act(() => {
+        fireEvent.pointerOver(mark);
+      });
+      const day = (mark.getAttribute('data-form-item') ?? '').slice(0, 10);
+      const covers =
+        line.drawn.shape.kind === 'series' &&
+        line.drawn.shape.series[0]?.points.some((point) => point.t.slice(0, 10) === day);
+      if (covers)
+        expect(b.container.querySelector('[data-testid="live-form-day-echo"]')).not.toBeNull();
+      act(() => {
+        fireEvent.pointerLeave(mark.closest('[data-form-reading], [class]') ?? mark);
+        fireEvent.pointerDown(document.body);
+      });
+      expect(b.container.querySelector('[data-testid="live-form-day-echo"]')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('a day read on a line trend marks the same day on a calendar', () => {
+    const line = formOf('area-peak');
+    const heat = formOf('week-heat');
+    const a = draw(line.form, line.drawn);
+    const b = draw(heat.form, heat.drawn);
+    const slot = a.container.querySelector<SVGElement>('[data-form-slot="3"]');
+    if (!slot) throw new Error('no day slot');
+    act(() => {
+      fireEvent.pointerEnter(slot);
+    });
+    const day = (slot.getAttribute('data-form-item') ?? '').slice(0, 10);
+    const echoed = b.container.querySelectorAll('[data-form-echo]');
+    expect(echoed.length).toBe(1);
+    expect(echoed[0]?.getAttribute('data-form-item')?.slice(0, 10)).toBe(day);
+    act(() => {
+      fireEvent.pointerDown(document.body);
+    });
+    expect(b.container.querySelectorAll('[data-form-echo]')).toHaveLength(0);
   });
 });

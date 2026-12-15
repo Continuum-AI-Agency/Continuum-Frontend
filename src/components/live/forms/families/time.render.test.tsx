@@ -185,6 +185,50 @@ describe('time forms: draw', () => {
   });
 });
 
+describe('time forms: the reference line', () => {
+  const withReference = (shape: SeriesShape, value: number): SeriesShape => ({
+    ...shape,
+    reference: { label: 'Target CPA', value, unit: 'currency', currency: 'USD' },
+  });
+
+  for (const [id, lines] of [
+    ['multi-line', 2],
+    ['area-peak', 1],
+    ['daily-columns', 1],
+    ['band', 1],
+  ] as const) {
+    it(`${id} draws the reference inside the chart and names it`, () => {
+      const Chart = form(id).Chart;
+      // Far above every point: the scale must reach it, or the line would sit outside the drawing.
+      const shape = withReference(series(30, { lines }), 900);
+      const { container } = render(<Chart locale="en" shape={shape} size="L" />);
+      const reference = container.querySelector('[data-form-reference]');
+      expect(reference?.getAttribute('data-form-reference')).toBe('900');
+      const line = reference?.querySelector('line');
+      const y = Number(line?.getAttribute('y1'));
+      const height = Number(
+        container.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[3] ?? Number.NaN,
+      );
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(height);
+      expect(reference?.textContent).toContain('Target CPA');
+    });
+  }
+
+  it('draws nothing without a reference, or with an unmeasured one', () => {
+    const Chart = form('area-peak').Chart;
+    const plain = render(<Chart locale="en" shape={series(30)} size="L" />);
+    expect(plain.container.querySelector('[data-form-reference]')).toBeNull();
+    cleanup();
+    const unmeasured: SeriesShape = {
+      ...series(30),
+      reference: { label: 'Target', value: null, unit: 'count' },
+    };
+    const none = render(<Chart locale="en" shape={unmeasured} size="L" />);
+    expect(none.container.querySelector('[data-form-reference]')).toBeNull();
+  });
+});
+
 describe('time forms: anomalies and long series', () => {
   const anomaly = {
     t: '',
