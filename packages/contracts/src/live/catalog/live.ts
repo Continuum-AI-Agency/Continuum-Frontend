@@ -410,6 +410,8 @@ export const LIVE_HOME_TILE_TYPES: Record<HomeTileId, string> = {
  */
 export const LIVE_DEFAULT_NOW_TYPES: readonly string[] = [
   'home-brief',
+  // The approval queue (catalog/actions.ts): what the AI recommends, approved here.
+  'actions-recommended',
   'home-opportunities',
   'home-overnight',
   'home-health',

@@ -448,6 +448,7 @@ export const LIVE_FAMILY_TYPES: Readonly<
   operations: [
     'account-topology',
     'accounts-list',
+    'actions-recommended',
     'ad-accounts',
     'add-knowledge',
     'agent-skills',

@@ -86,6 +86,9 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   'watchman-paid-alert': {
     size: 'M',
   },
+  'actions-recommended': {
+    size: 'L',
+  },
   'paid-result-hero': {
     size: 'M',
   },

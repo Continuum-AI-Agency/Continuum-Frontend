@@ -7,6 +7,7 @@
 
 import type { LiveCatalogEntry } from '../catalog';
 import { LIVE_ACCOUNT_CATALOG } from './account';
+import { LIVE_ACTIONS_CATALOG } from './actions';
 import { LIVE_AGENCY_CATALOG } from './agency';
 import { LIVE_BOARD_CATALOG } from './board';
 import { LIVE_CALLLIVE_CATALOG } from './calllive';
@@ -31,6 +32,7 @@ import { LIVE_TRACKING_CATALOG } from './tracking';
 import { LIVE_TRENDS_CATALOG } from './trends';
 
 export { LIVE_ACCOUNT_CATALOG } from './account';
+export { LIVE_ACTIONS_CATALOG, LIVE_RECOMMENDED_ACTIONS_TYPE } from './actions';
 export { LIVE_AGENCY_CATALOG } from './agency';
 export { LIVE_BOARD_CATALOG } from './board';
 export { LIVE_CALLLIVE_CATALOG } from './calllive';
@@ -86,6 +88,7 @@ export const LIVE_CATALOG_PARTS = {
   tracking: LIVE_TRACKING_CATALOG,
   goals: LIVE_GOALS_CATALOG,
   composed: LIVE_COMPOSED_CATALOG,
+  actions: LIVE_ACTIONS_CATALOG,
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
 
@@ -123,6 +126,7 @@ export function liveCatalogOffers(entry: Pick<LiveCatalogEntry, 'type'>): boolea
 
 export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_HOME_CATALOG,
+  ...LIVE_ACTIONS_CATALOG,
   ...LIVE_PERFORMANCE_CORE_CATALOG,
   ...LIVE_PERFORMANCE_OPS_CATALOG,
   ...LIVE_ORGANIC_CATALOG,

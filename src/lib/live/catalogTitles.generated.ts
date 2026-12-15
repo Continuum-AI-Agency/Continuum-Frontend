@@ -105,6 +105,10 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     es: 'Alerta de Scout',
     en: 'Scout alert',
   },
+  'actions-recommended': {
+    es: 'Acciones recomendadas',
+    en: 'Recommended actions',
+  },
   'paid-result-hero': {
     es: 'Resultados',
     en: 'Results',
