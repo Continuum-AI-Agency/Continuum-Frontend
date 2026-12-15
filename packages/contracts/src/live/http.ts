@@ -30,7 +30,10 @@ export const LIVE_HTTP_PATHS = {
   ops: '/api/live/ops',
   /** POST {brandId} → LiveModuleResponse. `:id` is the module id. */
   refreshModule: '/api/live/modules/:id/refresh',
-  /** GET ?brandId= → LiveCanvasesResponse; POST LiveSaveCanvasRequest → LiveCanvasResponse. */
+  /**
+   * GET ?brandId= → LiveCanvasesResponse (the rail: archived boards left out; `&archived=1` lists
+   * only the Archivo's); POST LiveSaveCanvasRequest → LiveCanvasResponse.
+   */
   canvases: '/api/live/canvases',
   /**
    * GET ?brandId= → LiveNowResponse (that canvas and its modules);
@@ -41,14 +44,17 @@ export const LIVE_HTTP_PATHS = {
   /** POST {brandId, locked} → LiveCanvasResponse. */
   canvasLock: '/api/live/canvases/:id/lock',
   /**
-   * POST LiveCanvasOpRequest → LiveCanvasResponse: one canvas op (`set_board_visibility`). The
-   * maker of the board, or an admin / the owner, switches who sees it; Now answers 409.
+   * POST LiveCanvasOpRequest → LiveCanvasResponse: one canvas op (`set_board_visibility`,
+   * `set_archived`). The maker of the board, or an admin / the owner, switches who sees it;
+   * anyone who may change the board archives or restores it. Now answers 409 to both.
    */
   canvasOps: '/api/live/canvas-ops',
   /** GET ?brandId= → LiveSessionsResponse. */
   sessions: '/api/live/sessions',
   /** GET ?brandId= → LiveOpsResponse: the modules on Now that session produced. `:id` is the session id. */
   sessionModules: '/api/live/sessions/:id/modules',
+  /** POST LiveSessionArchiveRequest → LiveSessionArchiveResponse: the reader's own Archivo. */
+  sessionArchive: '/api/live/sessions/:id/archive',
   /** GET ?brandId= → LiveContextMeterResponse. */
   contextMeter: '/api/live/context/meter',
   /** GET ?brandId=&locale= → LiveContextQuestionsResponse. */
@@ -172,6 +178,12 @@ export const liveCanvasOpSchema = z.discriminatedUnion('op', [
     canvasId: z.string().uuid(),
     boardVisibility: liveBoardVisibilitySchema,
   }),
+  /** Moves a saved board to the Archivo (`true`) or back to the rail (`false`). Never deletes. */
+  z.object({
+    op: z.literal('set_archived'),
+    canvasId: z.string().uuid(),
+    archived: z.boolean(),
+  }),
 ]);
 export type LiveCanvasOp = z.infer<typeof liveCanvasOpSchema>;
 export type LiveCanvasOpKind = LiveCanvasOp['op'];
@@ -190,6 +202,19 @@ export const liveCanvasLockRequestSchema = z.object({
 export type LiveCanvasLockRequest = z.infer<typeof liveCanvasLockRequestSchema>;
 
 export const liveSessionsResponseSchema = z.object({ sessions: z.array(liveSessionSchema) });
+
+/** POST LIVE_HTTP_PATHS.sessionArchive: moves a conversation to the reader's Archivo or back. */
+export const liveSessionArchiveRequestSchema = z.object({
+  brandId: brandIdSchema,
+  archived: z.boolean(),
+});
+export type LiveSessionArchiveRequest = z.infer<typeof liveSessionArchiveRequestSchema>;
+
+export const liveSessionArchiveResponseSchema = z.object({
+  sessionId: z.string().min(1),
+  archivedAt: z.string().nullable(),
+});
+export type LiveSessionArchiveResponse = z.infer<typeof liveSessionArchiveResponseSchema>;
 export type LiveSessionsResponse = z.infer<typeof liveSessionsResponseSchema>;
 
 export const liveContextMeterResponseSchema = z.object({ meter: contextMeterSchema });

@@ -54,6 +54,13 @@ export const liveCanvasSchema = z.object({
   boardVisibility: liveBoardVisibilitySchema.optional(),
   /** The reader made it. Per reader: the Backend stamps it on every answer; absent is false. */
   mine: z.boolean().optional(),
+  /**
+   * When the board went to the Archivo (null or absent = it is in the rail). Archiving hides a
+   * saved board from the rail and from agents; nothing is deleted and it can be restored. Now is
+   * never archived. Column `archived_at` (20261214190000_live_canvas_archive.sql); a table without
+   * it reads as never archived.
+   */
+  archivedAt: z.string().nullable().optional(),
 });
 export type LiveCanvas = z.infer<typeof liveCanvasSchema>;
 
@@ -64,3 +71,7 @@ export const liveBoardVisibilityOf = (
 ): LiveBoardVisibility => canvas.boardVisibility ?? 'account';
 
 export const LIVE_NOW_CANVAS_NAME = 'Now';
+
+/** Whether a canvas is in the Archivo (absent `archivedAt`, an older payload, reads as not). */
+export const liveCanvasIsArchived = (canvas: Pick<LiveCanvas, 'archivedAt'>): boolean =>
+  typeof canvas.archivedAt === 'string' && canvas.archivedAt.length > 0;

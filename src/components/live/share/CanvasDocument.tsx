@@ -44,7 +44,7 @@ function formatDay(value: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
 }
 
-function useWindowLabel() {
+export function useWindowLabel() {
   const t = useTranslations('dashboard');
   const locale = useLocale();
   return (window: ModuleWindow | null): string | null => {
@@ -77,7 +77,7 @@ export function useSourceLabel() {
   };
 }
 
-function useSectionTitle() {
+export function useSectionTitle() {
   const t = useTranslations('dashboard');
   return (section: CanvasDocumentSection): string =>
     section.kind === 'kpis'
@@ -87,7 +87,7 @@ function useSectionTitle() {
         : t(`live_section_${section.family ?? 'other'}`);
 }
 
-function DocumentModule({ module, mode }: { module: LiveModule; mode: CanvasDocumentMode }) {
+export function DocumentModule({ module, mode }: { module: LiveModule; mode: CanvasDocumentMode }) {
   const windowLabel = useWindowLabel();
   const sourceLabel = useSourceLabel();
   const t = useTranslations('dashboard');

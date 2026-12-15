@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { ClientsDialog } from '../clients/ClientsDialog';
 import { ClientLinksDialog } from './ClientLinksDialog';
 import { useShareCopy } from './copy';
@@ -48,6 +49,8 @@ export function CanvasShareActions({
   const [pulsing, setPulsing] = useState(false);
   const [clientLinks, setClientLinks] = useState(false);
   const [clients, setClients] = useState(false);
+  // A client presents what a client may see, with no switch to turn it off.
+  const clientReader = useIsClientReader(brandId);
   return (
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
@@ -128,6 +131,7 @@ export function CanvasShareActions({
         title={canvasName}
         modules={modules}
         order={canvas.moduleIds}
+        clientSafe={clientReader}
       />
       <ShareDialog
         brandId={brandId}

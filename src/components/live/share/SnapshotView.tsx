@@ -62,6 +62,7 @@ export function SnapshotView({ snapshot }: { snapshot: LiveSnapshotPublicRespons
         modules={payload.modules}
         order={payload.canvas.moduleIds}
         frozenAt={snapshot.snapshot.frozenAt}
+        clientSafe={snapshot.snapshot.visibility === 'client'}
       />
     </div>
   );

@@ -15,9 +15,14 @@
 // "Privado" and "Toda la cuenta" for its maker or an admin / the owner (BoardPrivacy.tsx).
 //
 // Reading the list, a failed read and no saved canvas yet are the shared Live states (states/).
+//
+// The Archivo (demo 2026-12-14): a saved canvas's menu archives it (it leaves the rail, nothing is
+// deleted); "Archivo" at the foot of the rail lists archived canvases and conversations, to open
+// or restore (ArchiveDialog).
 
-import { type LiveCanvas, liveBoardVisibilityOf } from '@continuum/contracts';
+import { type LiveCanvas, liveBoardVisibilityOf, liveCanvasIsArchived } from '@continuum/contracts';
 import {
+  Archive,
   Copy,
   LayoutGrid,
   MoreHorizontal,
@@ -40,12 +45,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
+import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { cn } from '@/lib/utils';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
+import { ArchiveDialog } from './ArchiveDialog';
 import { BoardPrivacyMenuItems, PrivateBoardGlyph, useCanSetBoardPrivacy } from './BoardPrivacy';
 import { CanvasNameDialog } from './CanvasNameDialog';
+import { useNavCopy } from './navCopy';
 
 // The share and template dialogs open from a saved canvas's row: chunks of their own, loaded on
 // the first open (or when idle), never with the canvas.
@@ -58,6 +66,10 @@ const TemplateDialogPart = lazyPart('UseAsTemplateDialog', () =>
   ),
 );
 preloadWhenIdle([ShareDialogPart, TemplateDialogPart]);
+
+/** The saved canvases the rail lists: archived ones wait in the Archivo. */
+export const railCanvases = (canvases: readonly LiveCanvas[] | undefined): LiveCanvas[] =>
+  (canvases ?? []).filter((canvas) => canvas.kind === 'saved' && !liveCanvasIsArchived(canvas));
 
 const ROW =
   'group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
@@ -72,7 +84,7 @@ function SavedCanvasRow({
 }: {
   canvas: LiveCanvas;
   active: boolean;
-  onOpen: (canvasId: string) => void;
+  onOpen: (canvasId: string | null) => void;
   onRename: (canvas: LiveCanvas) => void;
   onTemplate: (canvas: LiveCanvas) => void;
   onShare: (canvas: LiveCanvas) => void;
@@ -82,6 +94,8 @@ function SavedCanvasRow({
   const { brandId } = useLiveContext();
   const toast = useToastContext();
   const lock = useSetLiveCanvasLock(brandId);
+  const archive = useSetLiveCanvasArchived(brandId);
+  const nav = useNavCopy();
   const canSetPrivacy = useCanSetBoardPrivacy(brandId, canvas);
   return (
     <li
@@ -159,6 +173,31 @@ function SavedCanvasRow({
             <Copy />
             {t('live_canvases_use_as_template')}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() =>
+              archive.mutate(
+                { canvasId: canvas.id, archived: true },
+                {
+                  onSuccess: () => {
+                    toast?.show({ title: nav.archived(canvas.name) });
+                    if (active) onOpen(null);
+                  },
+                  onError: (error) =>
+                    toast?.show({
+                      title: isArchiveUnavailable(error)
+                        ? nav.archiveUnavailable
+                        : nav.archiveFailed,
+                      variant: 'error',
+                    }),
+                },
+              )
+            }
+            data-testid="live-canvas-archive"
+          >
+            <Archive />
+            {nav.archiveBoard}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -179,8 +218,10 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
   const [renaming, setRenaming] = useState<LiveCanvas | null>(null);
   const [templating, setTemplating] = useState<LiveCanvas | null>(null);
   const [sharing, setSharing] = useState<LiveCanvas | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const nav = useNavCopy();
   const failed = () => toast?.show({ title: t('live_canvases_failed'), variant: 'error' });
-  const saved = (canvases.data ?? []).filter((canvas) => canvas.kind === 'saved');
+  const saved = railCanvases(canvases.data);
 
   return (
     <nav
@@ -250,6 +291,27 @@ export function CanvasRail({ onOpenCanvas, className }: CanvasRailProps) {
         )}
       </div>
 
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-border/50 pt-2">
+        <button
+          type="button"
+          onClick={() => setArchiveOpen(true)}
+          className={cn(ROW, 'text-muted-foreground hover:bg-muted/60')}
+          title={nav.archiveHint}
+          data-testid="live-canvas-archive-open"
+        >
+          <Archive className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">{nav.archive}</span>
+        </button>
+      </div>
+      {archiveOpen ? (
+        <ArchiveDialog
+          brandId={brandId}
+          open
+          onOpenChange={setArchiveOpen}
+          onOpenCanvas={(id) => onOpenCanvas(id)}
+        />
+      ) : null}
+
       {sharing ? (
         <Suspense fallback={null}>
           <ShareDialogPart.Component
@@ -308,7 +370,7 @@ export function CanvasChips({
   const t = useTranslations('dashboard');
   const { brandId, canvasId } = useLiveContext();
   const canvases = useLiveCanvases(brandId);
-  const saved = (canvases.data ?? []).filter((canvas) => canvas.kind === 'saved');
+  const saved = railCanvases(canvases.data);
   const chip = (active: boolean) =>
     cn(
       'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors',

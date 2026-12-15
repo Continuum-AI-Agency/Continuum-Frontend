@@ -60,6 +60,8 @@ export const liveCanvasRowSchema = z.object({
   visibility: z.string().nullable().optional(),
   /** Who sees the board (`private` / `account`). Absent before 20261213230000: `account`. */
   board_visibility: z.string().nullable().optional(),
+  /** When the board went to the Archivo. Absent before 20261214190000: never archived. */
+  archived_at: z.string().nullable().optional(),
 });
 export type LiveCanvasRow = z.infer<typeof liveCanvasRowSchema>;
 
@@ -171,6 +173,7 @@ export function liveCanvasFromRow(raw: unknown, readerId?: string): Parsed<LiveC
     ...(r.visibility ? { visibility: r.visibility } : {}),
     boardVisibility: r.board_visibility ?? 'account',
     mine: readerId !== undefined && r.created_by === readerId,
+    archivedAt: r.archived_at ?? null,
   });
   return parsed.success ? { ok: true, value: parsed.data } : fail(parsed.error);
 }

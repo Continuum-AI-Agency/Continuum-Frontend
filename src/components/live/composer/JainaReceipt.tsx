@@ -6,9 +6,12 @@
 // canvas itself and what it could not, one Undo for the whole turn, and a link to the full answer
 // in Jaina's own chat.
 // While the turn runs, one quiet line says the canvas is being built — never the streamed text.
+// "Guardado en …" (demo 2026-12-14: "it's hard to understand where answers land") names the
+// canvas the modules landed on — Now's "Tus preguntas" for a person's own question, or the saved
+// board — and opens it with the first module ringed.
 
 import type { LiveCanvasAction, LiveCanvasReceipt, LiveModule } from '@continuum/contracts';
-import { ArrowUpRight, LayoutGrid, Sparkles, Undo2 } from 'lucide-react';
+import { ArrowUpRight, LayoutGrid, MapPin, Sparkles, Undo2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { type ChatLocale, useChatCopy, useChatLocale } from './copy';
 
@@ -142,7 +145,10 @@ export function JainaReceipt({
   onShowModule,
   onGoToNow,
   onUndo,
+  savedIn,
 }: {
+  /** Where the modules landed, and a way to open that canvas on the first of them. */
+  savedIn?: { label: string; name: string; onOpen?: () => void };
   /** The modules this turn placed or updated, in canvas order. */
   modules: readonly Pick<LiveModule, 'id' | 'title'>[];
   /** Which of them the turn placed (the rest it updated). */
@@ -191,6 +197,27 @@ export function JainaReceipt({
           >
             {copy.goToNow}
           </button>
+        </p>
+      ) : null}
+      {savedIn && modules.length > 0 && !undone ? (
+        <p
+          className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground"
+          data-testid="live-chat-saved-in"
+        >
+          <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="shrink-0">{savedIn.label}</span>
+          {savedIn.onOpen ? (
+            <button
+              className="min-w-0 truncate font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              data-testid="live-chat-saved-in-open"
+              onClick={savedIn.onOpen}
+              type="button"
+            >
+              {savedIn.name}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate font-medium text-foreground">{savedIn.name}</span>
+          )}
         </p>
       ) : null}
       {changes && !undone ? (
