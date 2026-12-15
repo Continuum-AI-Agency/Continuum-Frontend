@@ -94,6 +94,7 @@ import { cn } from '@/lib/utils';
 import type { LiveEffectiveState } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
+import { useRemoveModule } from '../shell/useRemoveModule';
 import { ChangeThis } from './ChangeThis';
 import { LiveModuleBody } from './LiveModuleBody';
 import { lazyPart, preloadWhenIdle } from './lazyPart';
@@ -158,14 +159,16 @@ export function LiveOriginChip({
     <span
       className={cn(
         'inline-flex shrink-0 items-center gap-1 rounded-full text-[10.5px] leading-4 text-muted-foreground',
-        compact ? 'p-0' : 'bg-muted/70 px-1.5 py-px',
+        // On a narrow card (a phone, the rail) the chip is its icon and the name is for screen
+        // readers: the label ate ~80px of the title there. From 24rem up it reads in full.
+        compact ? 'p-0' : 'bg-muted/70 px-1 py-px @[24rem]:px-1.5',
       )}
-      title={compact ? label : undefined}
+      title={label}
       data-testid="live-origin-chip"
       data-origin={origin}
     >
       <Icon className="size-3" aria-hidden="true" />
-      {compact ? <span className="sr-only">{label}</span> : label}
+      <span className={compact ? 'sr-only' : 'sr-only @[24rem]:not-sr-only'}>{label}</span>
     </span>
   );
 }
@@ -307,6 +310,8 @@ function ModuleMenu({ module }: { module: LiveModule }) {
   const toast = useToastContext();
   const op = useLiveOp(brandId);
   const refresh = useRefreshLiveModule(brandId);
+  // Removing offers Undo (a toast), the same revive the chat's turn Undo relies on.
+  const removeModule = useRemoveModule();
   const [open, setOpen] = useState(false);
   const failed = () => toast?.show({ title: t('live_module_failed'), variant: 'error' });
   const run = (input: Parameters<typeof op.mutate>[0]) => {
@@ -408,7 +413,10 @@ function ModuleMenu({ module }: { module: LiveModule }) {
           type="button"
           className={cn(MENU_ITEM, 'text-destructive [&_svg]:text-destructive')}
           disabled={canvasLocked || module.locked}
-          onClick={() => run({ canvasId, op: { op: 'remove', moduleId: module.id } })}
+          onClick={() => {
+            removeModule(module);
+            setOpen(false);
+          }}
         >
           <Trash2 />
           {t('live_module_remove')}
