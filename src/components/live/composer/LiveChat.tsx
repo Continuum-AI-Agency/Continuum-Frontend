@@ -22,11 +22,13 @@
 import {
   describeLiveSelection,
   type LiveCanvasReceipt,
+  type LiveChatReference,
   type LiveModule,
   type LiveNowResponse,
   type LiveRoutedAgent,
   type LiveRouteResponse,
   type LiveSelection,
+  liveModuleLayerOf,
 } from '@continuum/contracts';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
@@ -52,8 +54,17 @@ import { Link } from '@/i18n/navigation';
 import { jainaSessionHref } from '@/lib/jaina/deepLink';
 import { isLiveNotEnabled } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { useNavCopy } from '../canvases/navCopy';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
+import {
+  DropOverlay,
+  ReferenceChips,
+  referencesWire,
+  referenceWords,
+  TurnReferences,
+  useChatReferences,
+} from './ChatReferences';
 import { type ChatLocale, say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
 import { FullAnswerSheet } from './FullAnswer';
@@ -324,7 +335,9 @@ function JainaTurn({
   present,
   onOpenCanvas,
   onUndo,
+  savedIn,
 }: {
+  savedIn?: { label: string; name: string; onOpen?: () => void };
   answer: TurnAnswer | null;
   turn: ChatTurn;
   href: string;
@@ -400,6 +413,7 @@ function JainaTurn({
         }
         onShowModule={onShowModule}
         onUndo={onUndo}
+        savedIn={savedIn}
         undone={(turn.undone ?? false) || takenBack}
       />
       {answer.error ? (
@@ -431,6 +445,7 @@ export function LiveChat({
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
+  const nav = useNavCopy();
   const locale = useChatLocale();
   const [sessionId, setSessionId] = useState<string>(() => requestedSessionId ?? newId());
   const [lines, setLines] = useState<ChatLine[]>([]);
@@ -522,11 +537,15 @@ export function LiveChat({
       routing: LiveRouteResponse | null,
       picked: boolean,
     ) => {
-      const wire = turn.selection
+      const asked = turn.selection
         ? [turn.text, '', describeLiveSelection(turn.selection, locale), turn.scope]
             .filter((part) => part !== undefined)
             .join('\n')
         : turn.text;
+      // An attached ad travels as typed fields under the question, never as its image.
+      const wire = turn.references?.length
+        ? `${asked}\n\n${referencesWire(turn.references, locale)}`
+        : asked;
       // The answer lands on the canvas on screen; a locked one sends it to Now (the Backend holds
       // the same rule on the canvas it reads).
       const { canvasId: onScreen, locked } = viewedRef.current;
@@ -626,7 +645,12 @@ export function LiveChat({
   );
 
   const ask = useCallback(
-    async (question: string, selection?: LiveSelection, scope?: string) => {
+    async (
+      question: string,
+      selection?: LiveSelection,
+      scope?: string,
+      references?: LiveChatReference[],
+    ) => {
       const lastAgent = lastAgentOf(linesRef.current);
       const turn: ChatTurn = {
         kind: 'turn',
@@ -634,6 +658,7 @@ export function LiveChat({
         text: question,
         ...(selection ? { selection } : {}),
         ...(scope ? { scope } : {}),
+        ...(references?.length ? { references } : {}),
         agent: null,
         routing: null,
         picked: false,
@@ -651,7 +676,9 @@ export function LiveChat({
         else updateTurn(turn.id, { status: 'asking', error: why });
         return;
       }
-      if (routing.agent === 'ask') updateTurn(turn.id, { status: 'asking', routing });
+      // An attached ad is a paid creative: with nothing else to go on, Jaina answers it.
+      if (routing.agent === 'ask' && references?.length) dispatchTo(turn, 'jaina', routing, false);
+      else if (routing.agent === 'ask') updateTurn(turn.id, { status: 'asking', routing });
       else dispatchTo(turn, routing.agent, routing, false);
     },
     [brandId, copy.notEnabled, copy.routeFailed, dispatchTo, locale, updateTurn],
@@ -677,6 +704,15 @@ export function LiveChat({
     },
     [dispatchTo],
   );
+
+  // A creative dragged onto the chat, or sent with "Ask Jaina", waits above the composer.
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const chatReferences = useChatReferences(brandId, {
+    onArrive: (focus) => {
+      setOpen(true);
+      if (focus) window.setTimeout(() => inputRef.current?.focus(), 0);
+    },
+  });
 
   const startFresh = useCallback(() => {
     organic.detach();
@@ -785,6 +821,31 @@ export function LiveChat({
       });
   };
 
+  /**
+   * Where a turn's modules landed: Now ("Tus preguntas" when they are the person's own layer) or
+   * the saved board, by the canvas the first module sits on.
+   */
+  const savedInOf = (
+    turn: ChatTurn,
+    modules: readonly LiveModule[],
+  ): { label: string; name: string; onOpen?: () => void } | undefined => {
+    const first = modules[0];
+    if (!first) return undefined;
+    const nowId = canvasAt?.(null)?.canvas.id;
+    const onNow = first.canvasId === nowId || (!turn.restored && !turn.canvasId);
+    const mine = modules.some((module) => liveModuleLayerOf(module) === 'personal');
+    const name = onNow
+      ? mine
+        ? nav.savedInNowMine
+        : nav.now
+      : (canvasAt?.(first.canvasId)?.canvas.name ?? nav.now);
+    return {
+      label: nav.savedIn,
+      name,
+      onOpen: onOpenCanvas ? () => showModule(turn, first.id) : undefined,
+    };
+  };
+
   /** Brings a module of a turn into view, opening its canvas first when another one is on screen. */
   const showModule = (turn: ChatTurn, moduleId: string) => {
     const there = (canvasAt?.(viewed.canvasId)?.modules ?? []).some((m) => m.id === moduleId);
@@ -796,10 +857,12 @@ export function LiveChat({
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    const question = text.trim();
+    const attached = chatReferences.references;
+    const question = text.trim() || (attached.length ? referenceWords(locale).defaultQuestion : '');
     if (!question || busy) return;
     setText('');
-    void ask(question);
+    chatReferences.clear();
+    void ask(question, undefined, undefined, attached.length ? attached : undefined);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -816,7 +879,8 @@ export function LiveChat({
 
   return (
     <div
-      className={cn('flex h-full min-h-0 flex-col bg-background', className)}
+      className={cn('relative flex h-full min-h-0 flex-col bg-background', className)}
+      {...chatReferences.dropProps}
       data-testid="live-chat"
       data-session-id={sessionId}
       data-open={open ? 'true' : 'false'}
@@ -894,6 +958,7 @@ export function LiveChat({
                       {line.selection.elements.map((element) => element.label).join(', ')}
                     </p>
                   ) : null}
+                  <TurnReferences locale={locale} references={line.references} />
                 </div>
                 {line.status === 'routing' ? (
                   <p className="text-xs text-muted-foreground">{copy.routing}</p>
@@ -947,6 +1012,7 @@ export function LiveChat({
                         }
                         onOpenCanvas={onOpenCanvas}
                         onUndo={undoOf(line, answerOf(line))}
+                        savedIn={savedInOf(line, receiptModules(line))}
                       />
                     ) : (
                       <Answer answer={answerOf(line)} agent={line.agent} />
@@ -978,6 +1044,12 @@ export function LiveChat({
         ) : null}
       </section>
 
+      <DropOverlay active={chatReferences.dragging} locale={locale} />
+      <ReferenceChips
+        locale={locale}
+        onRemove={chatReferences.remove}
+        references={chatReferences.references}
+      />
       <form
         onSubmit={submit}
         className="mx-3 mb-3 flex shrink-0 items-end gap-1.5 rounded-xl border border-border bg-background p-1.5 pl-2.5 focus-within:border-primary/60"
@@ -988,11 +1060,14 @@ export function LiveChat({
           <Sprout className="size-3.5 text-primary/70" />
         </span>
         <Textarea
+          ref={inputRef}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder={copy.placeholder}
+          placeholder={
+            chatReferences.references.length ? referenceWords(locale).placeholder : copy.placeholder
+          }
           aria-label={copy.placeholder}
           className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[13px] shadow-none focus-visible:ring-0"
           data-testid="live-chat-input"
@@ -1005,7 +1080,12 @@ export function LiveChat({
           }
           disabled={busy}
         />
-        <Button type="submit" size="icon-sm" disabled={busy || !text.trim()} aria-label={copy.send}>
+        <Button
+          type="submit"
+          size="icon-sm"
+          disabled={busy || (!text.trim() && chatReferences.references.length === 0)}
+          aria-label={copy.send}
+        >
           <Send className="size-4" />
         </Button>
       </form>

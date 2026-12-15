@@ -592,3 +592,81 @@ describe('LiveChat', () => {
     await waitFor(() => expect(screen.getByTestId('live-chat-full-answer')).toBeTruthy());
   });
 });
+
+describe('LiveChat: an ad attached as a typed reference', () => {
+  const competitorAd = {
+    kind: 'competitor_ad' as const,
+    brandId: BRAND,
+    id: 'lib-1',
+    competitor: 'Competitor A',
+    hook: 'Try it free',
+    body: null,
+    cta: null,
+    format: 'Video',
+    angle: 'Free trial',
+    daysActive: 45,
+    probableWinner: true,
+    mediaType: 'video' as const,
+    adLibraryUrl: 'https://www.facebook.com/ads/library/?id=1',
+    thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+  };
+
+  const sendReference = async (reference: unknown) => {
+    const { LIVE_REFERENCE_EVENT } = await import('./references');
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(LIVE_REFERENCE_EVENT, { detail: reference }));
+    });
+  };
+
+  it('"Ask Jaina" attaches the ad above the composer, and the turn sends it to Jaina as fields, never as the image', async () => {
+    const opened: boolean[] = [];
+    renderChat({ open: false, onOpenChange: (next) => opened.push(next) });
+    await sendReference(competitorAd);
+    expect(opened).toContain(true);
+    const chip = screen.getByTestId('live-chat-reference');
+    expect(chip.textContent).toContain('Competitor A · 45 días');
+
+    // The router cannot tell from the words alone; an attached ad goes to Jaina.
+    await askText('¿Cómo vamos?');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(jainaSent[0]?.displayText).toBe('¿Cómo vamos?');
+    expect(jainaSent[0]?.query).toContain('competitor_ad_id: lib-1');
+    expect(jainaSent[0]?.query).toContain('hook: "Try it free"');
+    expect(jainaSent[0]?.query).not.toContain('thumb.jpg');
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
+    expect(screen.getByTestId('live-chat-turn-references').textContent).toContain('Competitor A');
+  });
+
+  it('takes an ad dropped on the chat, and sends with a default question when nothing is typed', async () => {
+    renderChat();
+    const { LIVE_REFERENCE_MIME } = await import('@continuum/contracts');
+    const dataTransfer = {
+      types: [LIVE_REFERENCE_MIME],
+      getData: (type: string) => (type === LIVE_REFERENCE_MIME ? JSON.stringify(competitorAd) : ''),
+      dropEffect: 'none',
+    };
+    const chat = screen.getByTestId('live-chat');
+    fireEvent.dragOver(chat, { dataTransfer });
+    expect(screen.getByTestId('live-chat-drop')).toBeTruthy();
+    await act(async () => {
+      fireEvent.drop(chat, { dataTransfer });
+    });
+    expect(screen.queryByTestId('live-chat-drop')).toBeNull();
+    expect(screen.getAllByTestId('live-chat-reference')).toHaveLength(1);
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('live-chat-form'));
+    });
+    expect(routeSent[0]?.text).toBe(
+      '¿Por qué funciona este anuncio y cómo hacemos nuestra versión de su ángulo?',
+    );
+  });
+
+  it('ignores an ad of another brand, and lets the person remove one', async () => {
+    renderChat();
+    await sendReference({ ...competitorAd, brandId: '00000000-0000-4000-8000-0000000000ff' });
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
+    await sendReference(competitorAd);
+    fireEvent.click(screen.getByTestId('live-chat-reference-remove'));
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
+  });
+});
