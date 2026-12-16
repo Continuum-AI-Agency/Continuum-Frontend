@@ -50,9 +50,11 @@ const renderCard = () =>
   );
 
 describe('BrandIntegrationsManager Meta row', () => {
-  it('starts Business Login for Instagram from "Instagram only"', async () => {
+  it('starts Business Login for Instagram from the read-only "Instagram only" button', async () => {
     renderCard();
-    fireEvent.click(screen.getByRole('button', { name: 'Instagram only' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: "Instagram only (can't publish, read-only)" }),
+    );
     await waitFor(() => expect(startMetaSync).toHaveBeenCalledTimes(1));
     expect(startMetaSync.mock.calls[0]?.[0]).toMatchObject({ mode: 'instagram' });
   });
