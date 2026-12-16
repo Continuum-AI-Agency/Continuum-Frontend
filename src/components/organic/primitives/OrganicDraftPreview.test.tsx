@@ -1912,6 +1912,30 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
     });
   };
 
+  it('keeps a discrete option on Instagram when switching frames during a pending save', async () => {
+    let finish: (value: unknown) => void = () => {};
+    heldSave = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const draft = { ...groupCard(), format: 'Reel', publishingAssets: [clip()] };
+    render(<OrganicDraftPreview draft={draft} brandProfileId="brand-1" />);
+    act(() => menuProps.onPlatformOptions?.());
+    fireEvent.change(screen.getByLabelText('First comment'), { target: { value: 'For IG' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Show on main grid' }));
+    expect(fieldCalls()).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'TikTok' })[0] as HTMLElement);
+    expect(screen.getByLabelText('Edit TikTok caption')).toBeTruthy();
+    await act(async () => {
+      heldSave = null;
+      finish({ updated_at: 'T-ig-saved' });
+    });
+    await waitFor(() => expect(fieldCalls()).toHaveLength(2));
+    expect(fieldCalls()[1]?.path).toBe('/api/organic/calendar/drafts/be-ig/fields');
+    expect(fieldCalls()[1]?.body).toMatchObject({
+      publishOptions: { instagram: { firstComment: 'For IG', shareToFeed: false } },
+    });
+  });
+
   it('(b) a caption typed on the TikTok frame PATCHes the TikTok row and never the Instagram one', async () => {
     render(<OrganicDraftPreview draft={groupCard()} brandProfileId="brand-1" />);
     fireEvent.click(screen.getByRole('button', { name: 'TikTok' }));

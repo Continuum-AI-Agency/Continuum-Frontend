@@ -1176,14 +1176,19 @@ export function OrganicDraftPreview({
       void fieldEditor
         .flush()
         .then(
-          (ok) => ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }),
+          (ok) =>
+            ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }, draft),
         )
         .then((saved) => {
-          if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
+          if (!saved) {
+            setWrittenOptions((current) =>
+              current?.map === next ? { draftId: draft.id, map: previous ?? {} } : current,
+            );
+          }
         })
         .finally(() => setSavingOptionsFor((id) => (id === draft.id ? null : id)));
     },
-    [draft.id, fieldEditor, publishOptions],
+    [draft, fieldEditor, publishOptions],
   );
 
   // Coalesced, not per-keystroke: a caption is typed, not picked.

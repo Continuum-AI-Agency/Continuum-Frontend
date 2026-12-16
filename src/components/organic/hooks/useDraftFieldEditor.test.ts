@@ -210,6 +210,55 @@ describe('editField', () => {
     expect(result.current.saveError).not.toBeNull();
   });
 
+  it('uses the initiating member’s latest version and rolls back only that row on failure', async () => {
+    const original = draft({ id: 'member', backendDraftId: 'srv-ig', updatedAt: 'T0' });
+    const saved = { instagram: { firstComment: 'Typed on Instagram' } };
+    const card = draft({
+      publishOptions: { tiktok: { aiGenerated: true } },
+      groupMembers: [
+        { backendDraftId: 'srv-1', platform: 'tiktok', status: 'draft', accountId: null },
+        {
+          backendDraftId: 'srv-ig',
+          platform: 'instagram',
+          status: 'draft',
+          accountId: null,
+          draft: { ...original, updatedAt: 'T1', publishOptions: saved },
+        },
+      ],
+    });
+    seed(card);
+    requestImpl = async () => {
+      throw new ApiError('refused', 422);
+    };
+    const { result } = renderHook(() => useDraftFieldEditor(card));
+    const patch = { publishOptions: { instagram: { ...saved.instagram, shareToFeed: false } } };
+    await act(async () => {
+      expect(await result.current.editField(patch, ['publishOptions'], patch, original)).toBe(
+        false,
+      );
+    });
+    expect(requestCalls[0]?.path).toBe('/api/organic/calendar/drafts/srv-ig/fields');
+    expect(requestCalls[0]?.body?.expected_updated_at).toBe('T1');
+    expect(storedDraft()?.groupMembers?.[1]?.draft?.publishOptions).toEqual(saved);
+    expect(storedDraft()?.publishOptions).toEqual(card.publishOptions);
+  });
+
+  it('refuses a deferred save if the same platform was removed and added back as a new row', async () => {
+    const original = draft({ id: 'group::instagram', backendDraftId: 'srv-old' });
+    const replacement = { ...original, backendDraftId: 'srv-new' };
+    seed(replacement);
+    const { result } = renderHook(() => useDraftFieldEditor(replacement));
+    const patch = { publishOptions: { instagram: { shareToFeed: false } } };
+    await act(async () => {
+      expect(await result.current.editField(patch, ['publishOptions'], patch, original)).toBe(
+        false,
+      );
+    });
+    expect(requestCalls).toHaveLength(0);
+    expect(storeState.writes).toBe(0);
+    expect(storeState.refetchRequests).toBe(1);
+  });
+
   // C5: a group is one post, so its time moves every member row, each with its own token.
   it('moves every member of a group when the time changes, each against its own row', async () => {
     const member = draft({ id: 'local-1::tiktok', backendDraftId: 'srv-tt', updatedAt: 'T-tt' });

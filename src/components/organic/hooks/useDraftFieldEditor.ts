@@ -15,7 +15,12 @@ import type { OrganicCalendarDraft } from '@/components/organic/primitives/types
 import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
-import { groupMemberDrafts, groupRowsToFill, isGroup } from '@/lib/organic/groupDraft';
+import {
+  findDraftInDays,
+  groupMemberDrafts,
+  groupRowsToFill,
+  isGroup,
+} from '@/lib/organic/groupDraft';
 import { type DraftEditField, useCalendarStore } from '@/lib/organic/store';
 
 /**
@@ -160,6 +165,8 @@ export type UseDraftFieldEditorResult = {
     patch: PlannerDraftFieldPatch,
     fields: readonly DraftEditField[],
     localPatch?: Partial<OrganicCalendarDraft>,
+    /** A deferred edit belongs to the frame that initiated it, even after a switch. */
+    target?: OrganicCalendarDraft,
   ) => Promise<boolean>;
   /**
    * A text edit (caption, creative direction): shown at once through `draft`, written to the
@@ -282,11 +289,7 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       };
       setSavingFields((current) => new Set([...current, ...fields]));
 
-      // The freshest CAS token: an edit that settled while this one waited moved it on.
-      const result = await persistDraftFields(
-        draftRef.current.id === draftId ? draftRef.current : target,
-        patch,
-      );
+      const result = await persistDraftFields(target, patch);
 
       clearDraftEditPending(draftId, fields);
       setSavingFields((current) => {
@@ -359,10 +362,11 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
 
   const snapshotFor = React.useCallback(
     (
+      card: OrganicCalendarDraft,
       localPatch: Partial<OrganicCalendarDraft> | undefined,
     ): Partial<OrganicCalendarDraft> | null => {
       if (!localPatch) return null;
-      const current = draftRef.current as Record<string, unknown>;
+      const current = card as Record<string, unknown>;
       const snapshot: Record<string, unknown> = {};
       for (const key of Object.keys(localPatch)) snapshot[key] = current[key];
       return snapshot as Partial<OrganicCalendarDraft>;
@@ -375,9 +379,23 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
       patch: PlannerDraftFieldPatch,
       fields: readonly DraftEditField[],
       localPatch?: Partial<OrganicCalendarDraft>,
+      target?: OrganicCalendarDraft,
     ): Promise<boolean> => {
-      const card = draftRef.current;
-      const snapshot = snapshotFor(localPatch);
+      // flush() may have advanced this row's version while another frame took focus.
+      const card = target
+        ? (findDraftInDays(useCalendarStore.getState().days, target.id) ??
+          (draftRef.current.id === target.id ? draftRef.current : target))
+        : draftRef.current;
+      if (target?.backendDraftId && target.backendDraftId !== card.backendDraftId) {
+        show({
+          title: uiText('this_post_changed_elsewhere_fcb1a90'),
+          description: uiText('reloading_the_latest_version_81891d3'),
+          variant: 'error',
+        });
+        requestCalendarRefetch();
+        return false;
+      }
+      const snapshot = snapshotFor(card, localPatch);
       if (localPatch) {
         updateDraft(card.id, (current) => ({ ...current, ...localPatch }));
       }
@@ -439,7 +457,11 @@ export function useDraftFieldEditor(draft: OrganicCalendarDraft): UseDraftFieldE
     }
     const queued = queuedRef.current;
     queuedRef.current = null;
-    if (queued) void send(queued.target, queued.patch, queued.fields, null, queued.localPatch);
+    if (queued) {
+      // A coalesced burst can outlive the render it began on. Use the latest version of its row.
+      const target = draftRef.current.id === queued.target.id ? draftRef.current : queued.target;
+      void send(target, queued.patch, queued.fields, null, queued.localPatch);
+    }
     // A burst whose timer already fired, and a format or time picked a moment ago, are on the
     // wire, not queued: approving without them sends what the row held before.
     const saved = await Promise.all(inFlightRef.current);
