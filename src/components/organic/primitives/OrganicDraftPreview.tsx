@@ -1150,6 +1150,9 @@ export function OrganicDraftPreview({
   // composed from the newest one — and the `draft` prop was observed (organic:ship bench,
   // a deep-linked draft) still lacking a first comment saved seconds earlier, which made
   // the next cover pick overwrite it. Composing from what this panel wrote cannot lag.
+  // A discrete change writes the entire map. Lock its siblings through the typing flush
+  // and the write, but keep the comment focused while its own keystrokes autosave.
+  const [savingOptionsFor, setSavingOptionsFor] = React.useState<string | null>(null);
   const [writtenOptions, setWrittenOptions] = React.useState<{
     draftId: string;
     map: PublishOptionsByPlatform;
@@ -1169,6 +1172,7 @@ export function OrganicDraftPreview({
         fieldEditor.queueFieldEdit(patch, ['publishOptions'], { publishOptions: next });
         return;
       }
+      setSavingOptionsFor(draft.id);
       void fieldEditor
         .flush()
         .then(
@@ -1176,7 +1180,8 @@ export function OrganicDraftPreview({
         )
         .then((saved) => {
           if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
-        });
+        })
+        .finally(() => setSavingOptionsFor((id) => (id === draft.id ? null : id)));
     },
     [draft.id, fieldEditor, publishOptions],
   );
@@ -2123,9 +2128,8 @@ export function OrganicDraftPreview({
               format={publishFormat}
               brandId={brandProfileId}
               disabled={!editable}
-              musicSaving={
-                fieldEditor.savingFields.has('publishOptions') ||
-                fieldEditor.savingFields.has('account')
+              optionsSaving={
+                savingOptionsFor === draft.id || fieldEditor.savingFields.has('account')
               }
               onChange={handlePublishOptionsChange}
             />

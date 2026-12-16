@@ -118,6 +118,25 @@ describe('PublishOptionsPanel', () => {
     expect(onChange).toHaveBeenLastCalledWith({ instagram: { shareToFeed: true } }, 'discrete');
   });
 
+  it('locks the shared option map while saving a song', () => {
+    const onChange = mock();
+    render(
+      <PublishOptionsPanel
+        draft={draft()}
+        publishOptions={undefined}
+        platform="instagram"
+        format="REEL"
+        optionsSaving
+        onChange={onChange}
+      />,
+    );
+    const placement = screen.getByRole('switch', { name: 'Show on main grid' });
+    expect(placement.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('textbox').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(placement);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('disables grid placement when the draft cannot be edited', () => {
     const onChange = mock();
     render(
@@ -372,7 +391,9 @@ describe('PublishOptionsPanel', () => {
       screen.getByRole('switch', { name: 'Promotional content' }).getAttribute('aria-checked'),
     ).toBe('true');
     expect(screen.queryByRole('button', { name: 'Decide from the caption' })).toBeNull();
-    expect(screen.getByRole('note').textContent).toContain('TikTok penalises explicit calls to action');
+    expect(screen.getByRole('note').textContent).toContain(
+      'TikTok penalises explicit calls to action',
+    );
     cleanup();
 
     render(

@@ -40,7 +40,7 @@ type Props = {
   format: PublishFormat;
   brandId?: string;
   disabled?: boolean;
-  musicSaving?: boolean;
+  optionsSaving?: boolean;
   onChange: PublishOptionsChange;
 };
 
@@ -80,11 +80,12 @@ export function PublishOptionsPanel({
   platform,
   format,
   brandId,
-  disabled,
-  musicSaving,
+  disabled: readOnly,
+  optionsSaving,
   onChange,
 }: Props) {
   const uiText = useTranslations('organic');
+  const disabled = readOnly || optionsSaving;
   const can = PLATFORM_CAPABILITIES[platform].publishOptions;
   const label = POST_PLATFORMS[platform].label;
   const saved = publishOptions?.[platform] ?? {};
@@ -151,7 +152,7 @@ export function PublishOptionsPanel({
             accountId={draft.targetAccountId}
             brandId={brandId}
             value={saved.audio}
-            disabled={disabled || musicSaving || draft.status !== 'draft' || !draft.backendDraftId}
+            disabled={disabled || draft.status !== 'draft' || !draft.backendDraftId}
             canSelect={isVideo}
             onChange={(audio) => save({ ...saved, audio }, 'discrete')}
           />

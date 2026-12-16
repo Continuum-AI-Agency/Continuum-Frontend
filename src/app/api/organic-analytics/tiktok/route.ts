@@ -61,6 +61,8 @@ export async function POST(request: Request) {
       return organicEdgeErrorResponse(error, 'Failed to fetch TikTok organic analytics');
     }
 
+    // The shared schema also accepts legacy reports. This endpoint uses the account-scoped
+    // reporting function, which echoes both IDs. Never serve an unverifiable cached report.
     const report = organicMetricsResponseSchema.safeParse(data);
     if (
       !report.success ||

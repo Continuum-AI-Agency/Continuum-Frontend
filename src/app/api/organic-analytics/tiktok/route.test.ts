@@ -189,6 +189,8 @@ describe('POST /api/organic-analytics/tiktok', () => {
   it('rejects malformed or mismatched reports instead of presenting empty metrics', async () => {
     for (const fields of [
       { platform: 'instagram' },
+      { brandId: undefined },
+      { integrationAccountId: undefined },
       { brandId: 'other-brand' },
       { integrationAccountId: 'another-account' },
       { metrics: { views: 'invalid' } },
