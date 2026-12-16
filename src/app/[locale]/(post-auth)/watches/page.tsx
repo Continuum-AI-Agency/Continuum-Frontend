@@ -28,7 +28,7 @@ export default async function WatchesPage({
           {uiText('watch_page_title')}
         </h1>
         <WatchesHome
-          key={prefill ? JSON.stringify(prefill) : 'home'}
+          key={JSON.stringify([activeBrandId, prefill])}
           brandId={activeBrandId}
           prefill={prefill}
         />

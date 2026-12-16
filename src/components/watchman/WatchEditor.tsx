@@ -144,13 +144,14 @@ export function WatchEditor({
   const [draft, setDraft] = useState<AutomationDraft>(initial);
   const [saved, setSaved] = useState<AutomationWatch | null>(watch);
   const [dirty, setDirty] = useState(watch === null);
-  const [step, setStep] = useState<'edit' | 'review'>('edit');
   const [preview, setPreview] = useState<AutomationResult | null>(null);
   const [review, setReview] = useState<AutomationResult | null>(null);
   const [refusal, setRefusal] = useState<string[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
 
   const update = (next: AutomationDraft) => {
+    if (busy) return;
+    setFailure(null);
     setDraft(next);
     setDirty(true);
     setPreview(null);
@@ -204,10 +205,7 @@ export function WatchEditor({
   });
   const validate = useMutation({
     mutationFn: () => runAutomation(brandId, { op: 'validate', draft }),
-    onSuccess: (result) => {
-      setReview(result);
-      setStep('review');
-    },
+    onSuccess: setReview,
     onError: (error) => setFailure(errorText(error)),
   });
   const persist = async (): Promise<AutomationWatch> => {
@@ -257,7 +255,7 @@ export function WatchEditor({
   };
 
   return (
-    <div className="space-y-4">
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
       <Card>
         <CardHeader>
           <Label htmlFor={nameId} className="text-xs text-muted-foreground">
@@ -445,7 +443,7 @@ export function WatchEditor({
         </p>
       ) : null}
 
-      {step === 'edit' ? (
+      {!review ? (
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
@@ -477,7 +475,7 @@ export function WatchEditor({
 
       {preview ? <PreviewCard labels={labels} result={preview} draft={draft} /> : null}
 
-      {step === 'review' && review ? (
+      {review ? (
         <TurnOnCard
           labels={labels}
           draft={draft}
@@ -485,11 +483,14 @@ export function WatchEditor({
           refusal={refusal}
           scopeName={selectedScope?.name ?? draft.entityId}
           busy={busy}
-          onBack={() => setStep('edit')}
+          onBack={() => {
+            setReview(null);
+            setRefusal([]);
+          }}
           onTurnOn={() => act(() => activate.mutate())}
         />
       ) : null}
-    </div>
+    </fieldset>
   );
 }
 

@@ -69943,7 +69943,6 @@
         "dashboardWelcomeDescription",
         "dismiss_48845bf",
         "done_11a6767",
-        "edit",
         "emailNotConfirmed",
         "failed_031a8f0",
         "generate_or_add_media_in_ai_studio_2986c09",
@@ -70169,6 +70168,7 @@
         "toggle_sidebar_1d4c17d",
         "top_up_79f52e0",
         "total_c9b3c38",
+        "try_again_d8b8392",
         "unexpectedError",
         "unknown",
         "unnamedUser",
@@ -70199,6 +70199,9 @@
         "view_source_6ee818a",
         "waiting_for_an_operator_55735fa",
         "your_payment_went_through_refresh_in_a_minute_2ad8837"
+      ],
+      "competitor": [
+        "try_again_d8b8392"
       ],
       "forge": [
         "1_other_variant_da69703f",
@@ -73061,7 +73064,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "try_again_d8b8392"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -73100,6 +73104,7 @@
         "sync_starts_automatically_once_an_ad_account__848d5ec",
         "syncing_campaign_data_8d628bd",
         "this_ad_account_is_assigned_to_the_active_bra_166e06e",
+        "try_again_d8b8392",
         "we_couldn_t_confirm_ad_account_access_this_is_bbc1afd",
         "we_re_pulling_the_latest_campaigns_and_spend__d212f63"
       ],

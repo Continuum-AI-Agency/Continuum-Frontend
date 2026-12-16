@@ -157,6 +157,7 @@ const FINDING = {
 const backend = {
   owner: true,
   refuseActivation: false,
+  catalogUnavailable: false,
   watches: [] as Array<Record<string, unknown>>,
   checks: [] as Array<Record<string, unknown>>,
   decisions: [] as Array<Record<string, unknown>>,
@@ -165,6 +166,7 @@ const backend = {
 function resetBackend() {
   backend.owner = true;
   backend.refuseActivation = false;
+  backend.catalogUnavailable = false;
   backend.watches = [];
   backend.checks = [];
   backend.decisions = [];
@@ -197,6 +199,7 @@ async function answer(_brand: string, cmd: Cmd): Promise<unknown> {
     case 'dashboard':
       return { watches: backend.watches, checks: backend.checks, decisions: backend.decisions };
     case 'capabilities':
+      if (backend.catalogUnavailable) throw new ApiError('Forbidden', 403);
       return {
         catalog: {
           scopes: [
@@ -374,6 +377,44 @@ describe('Watches', () => {
     await screen.findByRole('tab', { name: 'What happened' });
     await screen.findByText('It has not checked yet.');
     expect(backend.watches[0]).toMatchObject({ state: 'active', revision: 2 });
+  });
+
+  it('keeps editing and saving available when the reviewed name changes', async () => {
+    backend.watches = [storedWatch(1, 'draft', generatingDraft)];
+    mountWatches();
+    fireEvent.click(await screen.findByRole('button', { name: /Head start on fatigue/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review and turn on' }));
+    await screen.findByRole('button', { name: 'Turn on' });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New name' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    await screen.findByText('It has not checked yet.');
+    expect(backend.watches[0]).toMatchObject({ draft: { name: 'New name' }, revision: 2 });
+  });
+
+  it('keeps an activation refusal visible after saving an existing watch', async () => {
+    backend.refuseActivation = true;
+    backend.watches = [storedWatch(1, 'draft', generatingDraft)];
+    mountWatches();
+    fireEvent.click(await screen.findByRole('button', { name: /Head start on fatigue/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review and turn on' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    await screen.findByText('Reconnect Meta to check this ad');
+    expect(backend.watches[0]).toMatchObject({ state: 'draft', revision: 2 });
+  });
+
+  it('retries a failed catalog without telling the user to connect an account', async () => {
+    backend.catalogUnavailable = true;
+    mountWatches();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByText(/Connect a Meta ad account/)).toBeNull();
+    backend.catalogUnavailable = false;
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'New watch' }) as HTMLButtonElement).disabled).toBe(false),
+    );
   });
 
   it('shows a capability refusal on the turn-on step and leaves the watch a saved draft', async () => {

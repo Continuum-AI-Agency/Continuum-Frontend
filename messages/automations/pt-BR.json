@@ -775,7 +775,7 @@
   "watch_broken": "{name} não conseguiu verificar: {error}",
   "watch_list_title": "Suas vigilâncias",
   "watch_removed": "Uma vigilância removida",
-  "watch_empty": "Ainda não há vigilâncias. Comece por um pedido comum ou abra um anúncio e escolha Vigiar este anúncio.",
+  "watch_empty": "Ainda não há alertas. Escolha o que deseja monitorar.",
   "watch_no_scopes": "Conecte uma conta de anúncios da Meta a esta marca antes de criar uma vigilância.",
   "watch_starter_fatigue": "Prepare substituições para anúncios cansados",
   "watch_starter_fatigue_detail": "Procura novos sinais de desgaste e diz qual anúncio e por quê.",
