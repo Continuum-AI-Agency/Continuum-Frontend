@@ -2,6 +2,7 @@
 // and chip labels arrive from the Backend in both languages and are picked here by locale.
 
 import type {
+  ChatActionPriority,
   LiveCanvasAction,
   LiveCanvasRefusal,
   LiveLocalized,
@@ -67,6 +68,17 @@ type ChatCopy = {
   shortAnswer: string;
   /** The answer whole in a panel beside the canvas, inside Live. */
   openBeside: string;
+  /** The rows an answer's recommended actions are drawn as, and their button to Ejecutar. */
+  actions: {
+    label: string;
+    priority: Record<ChatActionPriority, string>;
+    send: string;
+    sending: string;
+    sent: string;
+    failed: string;
+    /** The owner a filed action starts with, until someone takes it in Ejecutar. */
+    unassigned: string;
+  };
   besideTitle: string;
   /** The turn changed the canvas itself and placed nothing. */
   jainaChangedCanvas: string;
@@ -135,6 +147,15 @@ const ES: ChatCopy = {
   fullAnswer: 'Ver respuesta completa',
   shortAnswer: 'Ver menos',
   openBeside: 'Abrir al lado',
+  actions: {
+    label: 'Acciones recomendadas',
+    priority: { high: 'Alta', medium: 'Media', low: 'Baja' },
+    send: 'A Ejecutar',
+    sending: 'Enviando…',
+    sent: 'Ver en Ejecutar',
+    failed: 'No se pudo enviar. Inténtalo de nuevo.',
+    unassigned: 'Por asignar',
+  },
   besideTitle: 'Respuesta de Jaina',
   jainaChangedCanvas: 'Jaina cambió el lienzo',
   canvasDid: {
@@ -212,6 +233,15 @@ const EN: ChatCopy = {
   fullAnswer: 'See the full answer',
   shortAnswer: 'Show less',
   openBeside: 'Open beside',
+  actions: {
+    label: 'Recommended actions',
+    priority: { high: 'High', medium: 'Medium', low: 'Low' },
+    send: 'To Execute',
+    sending: 'Sending…',
+    sent: 'View in Execute',
+    failed: "Couldn't send it. Try again.",
+    unassigned: 'Unassigned',
+  },
   besideTitle: 'Jaina’s answer',
   jainaChangedCanvas: 'Jaina changed the canvas',
   canvasDid: {

@@ -20,6 +20,7 @@
 // "Empezar de cero" starts a new session id and asks the shell to clear the canvas too.
 
 import {
+  type ChatAction,
   describeLiveSelection,
   type LiveCanvasReceipt,
   type LiveChatReference,
@@ -29,6 +30,8 @@ import {
   type LiveRouteResponse,
   type LiveSelection,
   liveModuleLayerOf,
+  splitChatActions,
+  stripChatActions,
 } from '@continuum/contracts';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
@@ -47,7 +50,6 @@ import { askScopeLines } from '@/components/live/ask/prompt';
 import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { Textarea } from '@/components/ui/textarea';
 import { useJainaChat } from '@/hooks/useJainaChat';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
@@ -59,6 +61,7 @@ import { useNavCopy } from '../canvases/navCopy';
 import { lazyPart } from '../now/lazyPart';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
+import { ChatAnswer } from './ChatAnswer';
 import {
   DropOverlay,
   ReferenceChips,
@@ -271,7 +274,23 @@ function AskChips({
   );
 }
 
-function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoutedAgent }) {
+/** An answer's prose and its action lines apart, as `ChatAnswer` takes them. */
+function answerProse(markdown: string): { text: string; actions: ChatAction[] } {
+  const { body, actions } = splitChatActions(markdown);
+  return { text: body, actions };
+}
+
+function Answer({
+  answer,
+  agent,
+  brandId,
+  turnKey,
+}: {
+  answer: TurnAnswer | null;
+  agent: LiveRoutedAgent;
+  brandId: string;
+  turnKey: string;
+}) {
   const copy = useChatCopy();
   if (!answer || (!answer.text && answer.tools.length === 0 && !answer.error)) {
     return (
@@ -297,9 +316,12 @@ function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoute
         </ul>
       ) : null}
       {answer.text ? (
-        <div className="text-sm leading-relaxed text-foreground">
-          <SafeMarkdown content={answer.text} mode={answer.streaming ? 'streaming' : 'static'} />
-        </div>
+        <ChatAnswer
+          {...answerProse(answer.text)}
+          brandId={brandId}
+          mode={answer.streaming ? 'streaming' : 'static'}
+          turnKey={turnKey}
+        />
       ) : null}
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
@@ -334,6 +356,7 @@ function stillTrue(
  */
 function JainaTurn({
   answer,
+  brandId,
   turn,
   href,
   modules,
@@ -346,6 +369,7 @@ function JainaTurn({
 }: {
   savedIn?: { label: string; name: string; onOpen?: () => void };
   answer: TurnAnswer | null;
+  brandId: string;
   turn: ChatTurn;
   href: string;
   modules: readonly LiveModule[];
@@ -362,9 +386,11 @@ function JainaTurn({
   if (!answer || answer.streaming) return <JainaBuilding />;
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
   // drawn beside it (PointedFigure) and the rest unfolds on demand.
-  const short = modules.length > 0 || turn.selection ? shortAnswer(answer.text) : answer.text;
-  const folds = short.trim() !== answer.text.trim();
-  const text = folds && unfolded ? answer.text : short;
+  // The actions are drawn as rows under the text, folded or not.
+  const { body, actions } = splitChatActions(answer.text);
+  const short = modules.length > 0 || turn.selection ? shortAnswer(body) : body;
+  const folds = short.trim() !== body.trim();
+  const text = folds && unfolded ? body : short;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -373,9 +399,9 @@ function JainaTurn({
     modules.length === 0;
   return (
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
-      {text ? (
-        <div className="text-foreground text-sm leading-relaxed" data-testid="live-chat-jaina-text">
-          <SafeMarkdown content={text} mode="static" variant="answer" />
+      {text || actions.length > 0 ? (
+        <div data-testid="live-chat-jaina-text">
+          <ChatAnswer actions={actions} brandId={brandId} text={text} turnKey={turn.id} />
         </div>
       ) : null}
       {folds ? (
@@ -405,7 +431,7 @@ function JainaTurn({
         onShowModule={onShowModule}
         open={beside}
         question={turn.text}
-        text={answer.text}
+        text={stripChatActions(answer.text)}
       />
       <JainaReceipt
         changes={changes}
@@ -1010,6 +1036,7 @@ export function LiveChat({
                     ) : line.agent === 'jaina' ? (
                       <JainaTurn
                         answer={answerOf(line)}
+                        brandId={brandId}
                         turn={line}
                         href={agentHref('jaina', sessionId, adAccountId)}
                         modules={receiptModules(line)}
@@ -1027,7 +1054,12 @@ export function LiveChat({
                         savedIn={savedInOf(line, receiptModules(line))}
                       />
                     ) : (
-                      <Answer answer={answerOf(line)} agent={line.agent} />
+                      <Answer
+                        agent={line.agent}
+                        answer={answerOf(line)}
+                        brandId={brandId}
+                        turnKey={line.id}
+                      />
                     )}
                   </div>
                 ) : null}

@@ -776,7 +776,9 @@ export type ProseMarkTone = (typeof PROSE_MARK_TONES)[number];
 
 export type ProseSegment =
   | { kind: 'text'; value: string }
-  | { kind: 'mark'; tone: ProseMarkTone; value: string };
+  /** `change`: what a judged figure moved against its comparison, written after ` | `
+   *  (`[risk: $168 MXN | +18%]`); absent when the mark carries none. */
+  | { kind: 'mark'; tone: ProseMarkTone; value: string; change?: string };
 
 const PROSE_MARK_SOURCE = String.raw`\[(risk|watch|positive|neutral|window):\s*([^\[\]\n]+?)\s*\]`;
 
@@ -794,15 +796,31 @@ export function parseProseMarks(text: string): ProseSegment[] {
     if (match.index > lastIndex) {
       segments.push({ kind: 'text', value: text.slice(lastIndex, match.index) });
     }
-    segments.push({ kind: 'mark', tone: match[1] as ProseMarkTone, value: match[2] });
+    const tone = match[1] as ProseMarkTone;
+    const [value = '', ...change] = (match[2] ?? '').split(MARK_CHANGE_SEPARATOR);
+    const moved = tone === 'window' ? '' : change.join(' | ').trim();
+    segments.push(
+      moved
+        ? { kind: 'mark', tone, value: value.trim(), change: moved }
+        : { kind: 'mark', tone, value: tone === 'window' ? (match[2] ?? '') : value.trim() },
+    );
     lastIndex = match.index + match[0].length;
   }
   if (lastIndex < text.length) segments.push({ kind: 'text', value: text.slice(lastIndex) });
   return segments;
 }
 
+/** A figure's change follows its value after a spaced bar: `$168 MXN | +18%`. */
+const MARK_CHANGE_SEPARATOR = /\s+\|\s+/u;
+
 /** The prose with every mark replaced by its inner text — exports, previews, any surface without a renderer. */
-export const stripProseMarks = (text: string): string => text.replace(proseMarkPattern(), '$2');
+export const stripProseMarks = (text: string): string =>
+  text.replace(proseMarkPattern(), (_mark, tone: string, inner: string) => {
+    if (tone === 'window') return inner;
+    const [value = '', ...change] = inner.split(MARK_CHANGE_SEPARATOR);
+    const moved = change.join(' | ').trim();
+    return moved ? `${value.trim()} (${moved})` : value.trim();
+  });
 
 // ---------------------------------------------------------------------------
 // Recommendation basis — what a recommendation is expected to do and how sure the turn is.

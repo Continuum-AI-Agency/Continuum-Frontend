@@ -1,6 +1,10 @@
 'use client';
 
-import type { MediaSearchResultsFrame } from '@continuum/contracts';
+import {
+  type MediaSearchResultsFrame,
+  stripChatActions,
+  stripProseMarks,
+} from '@continuum/contracts';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
@@ -43,6 +47,9 @@ import type {
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
 import type { BulkRunRef } from './useOrganicAgentReducer';
+
+/** A reply written for the Live chat (marks, action lines) read as plain prose on this page. */
+const plainChatGrammar = (content: string): string => stripChatActions(stripProseMarks(content));
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
 // scroll inside their own box. Anything else and the bubble either clips the answer or the
@@ -240,7 +247,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           {msg.role === 'assistant' ? (
             msg.content ? (
               <SafeMarkdown
-                content={presentAgentMessage(msg.content, uiText)}
+                content={presentAgentMessage(plainChatGrammar(msg.content), uiText)}
                 className={ASSISTANT_MARKDOWN_CLASS}
                 mode={isStreamingRow ? 'streaming' : 'static'}
                 isAnimating={isStreamingRow}

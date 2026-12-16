@@ -6,8 +6,11 @@
 // screenshots and audits (e2e/live-visual). Query params narrow it:
 //   ?lang=en|es   one language (default both) · ?kind=archetype|form · ?state=<gallery state>
 //   ?only=<substring of an item id> · ?kind=canvas  only the whole invented canvas (canvas.ts)
+//   ?kind=chat  the chat answers, Jaina's and the Organic agent's (chat.ts) — only there: the
+//   canvas draws the sections near the viewport, so anything added to the default page moves
+//   which ones its screenshot holds
 
-import type { LiveSize } from '@continuum/contracts';
+import { type LiveSize, splitChatActions } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
@@ -16,6 +19,7 @@ import { liveFilterQueryKeys } from '@/lib/live/filters';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
+import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
 import { formById, shapeOfModule, VisualCard } from '../forms';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
@@ -25,6 +29,7 @@ import {
   LiveFrameHarness,
 } from '../shell/LiveFrameHarness';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
+import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
 import { type GalleryItem, galleryItems } from './items';
 import '../tokens.generated.css';
@@ -132,16 +137,54 @@ function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
   );
 }
 
+/** An answer in the Live chat, at the chat's width: the question, then the answer as drawn. */
+function GalleryChat({ locale }: { locale: GalleryLocale }) {
+  return (
+    <>
+      {galleryChatAnswers(locale).map((entry) => {
+        const { body, actions } = splitChatActions(entry.answer);
+        return (
+          <figure
+            className="flex min-w-0 flex-col gap-1.5"
+            data-gallery-item={`${locale}.chat.${entry.id}`}
+            key={entry.id}
+          >
+            <figcaption className="font-mono text-[11px] text-muted-foreground">
+              chat · {entry.agent} · {locale}
+            </figcaption>
+            <div
+              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5"
+              style={{ width: 400, maxWidth: 'calc(100vw - 32px)' }}
+            >
+              <p className="self-end rounded-xl rounded-br-sm bg-muted px-3 py-2 text-sm">
+                {entry.question}
+              </p>
+              <ChatAnswer
+                actions={actions}
+                brandId={LIVE_HARNESS_BRAND_ID}
+                text={body}
+                turnKey={`gallery-${locale}-${entry.id}`}
+              />
+            </div>
+          </figure>
+        );
+      })}
+    </>
+  );
+}
+
 function LocaleSection({
   locale,
   messages,
   filter,
   canvas,
+  chat,
 }: {
   locale: GalleryLocale;
   messages: AbstractIntlMessages;
   filter: (item: GalleryItem) => boolean;
   canvas: boolean;
+  chat: boolean;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
   const shown = items.filter(filter);
@@ -167,6 +210,11 @@ function LocaleSection({
           ))}
         </div>
         {canvas ? <GalleryCanvas locale={locale} /> : null}
+        {chat ? (
+          <div className="flex flex-wrap items-start gap-4">
+            <GalleryChat locale={locale} />
+          </div>
+        ) : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -188,7 +236,7 @@ export function LiveGallery({
   // never catches a loading placeholder.
   useEffect(() => {
     let live = true;
-    void preloadArchetypes().then(() => {
+    void Promise.all([preloadArchetypes(), preloadChatActions()]).then(() => {
       if (live) setMounted(true);
     });
     return () => {
@@ -200,6 +248,7 @@ export function LiveGallery({
   const state = params.get('state');
   const only = params.get('only');
   const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
+  const chat = kind === 'chat';
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
     (!state || item.state === state) &&
@@ -217,6 +266,7 @@ export function LiveGallery({
           {locales.map((locale) => (
             <LocaleSection
               canvas={canvas}
+              chat={chat}
               filter={filter}
               key={locale}
               locale={locale}
