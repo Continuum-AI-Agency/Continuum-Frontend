@@ -1275,6 +1275,7 @@
   "audiencePeak": "Máximo <band>{label}</band> · {share}",
   "alsoMakeVariations": "Crear variantes también",
   "confidenceValue": "conf. <value>{confidence}</value>",
+  "useTopTrendingTrack": "Usar la canción más popular en tendencias",
   "trendingTitle": "En tendencia: {title}",
   "groundedSignals": "{count, plural, one {Basado en # señal} other {Basado en # señales}}",
   "needsReconnecting": "Necesita reconectarse",

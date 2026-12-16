@@ -1275,6 +1275,7 @@
   "audiencePeak": "Peak <band>{label}</band> · {share}",
   "alsoMakeVariations": "Also make variations",
   "confidenceValue": "conf <value>{confidence}</value>",
+  "useTopTrendingTrack": "Use top trending track",
   "trendingTitle": "Trending: {title}",
   "groundedSignals": "{count, plural, one {Grounded in # signal} other {Grounded in # signals}}",
   "needsReconnecting": "Needs reconnecting",

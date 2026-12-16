@@ -3171,6 +3171,8 @@
     "hookRate": "Tasa de retención inicial",
     "metricEngagements": "Interacciones",
     "metricImpressions": "Impresiones",
+    "musicMixSummary": "Música {song, number} · Video original {video, number}",
+    "music_6eb00b4": "Música",
     "noticeAspectRange": "Instagram acepta imágenes en el feed entre 4:5 y 1,91:1. Una imagen está fuera de ese rango y se enviará sin recortar, por lo que Instagram podría rechazarla.",
     "noticeCaptionNotSent": "Una historia no tiene texto. Este texto no se publicará.",
     "noticeHashtagsDropped": "{count, plural, one {# hashtag no se publica} other {# hashtags no se publican}} ({platform} conserva {maximum, number} en {characters, number} caracteres): {hashtags}",

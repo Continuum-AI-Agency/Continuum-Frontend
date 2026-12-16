@@ -1150,6 +1150,9 @@ export function OrganicDraftPreview({
   // composed from the newest one — and the `draft` prop was observed (organic:ship bench,
   // a deep-linked draft) still lacking a first comment saved seconds earlier, which made
   // the next cover pick overwrite it. Composing from what this panel wrote cannot lag.
+  // A discrete change writes the entire map. Lock its siblings through the typing flush
+  // and the write, but keep the comment focused while its own keystrokes autosave.
+  const [savingOptionsFor, setSavingOptionsFor] = React.useState<string | null>(null);
   const [writtenOptions, setWrittenOptions] = React.useState<{
     draftId: string;
     map: PublishOptionsByPlatform;
@@ -1169,16 +1172,23 @@ export function OrganicDraftPreview({
         fieldEditor.queueFieldEdit(patch, ['publishOptions'], { publishOptions: next });
         return;
       }
+      setSavingOptionsFor(draft.id);
       void fieldEditor
         .flush()
         .then(
-          (ok) => ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }),
+          (ok) =>
+            ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }, draft),
         )
         .then((saved) => {
-          if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
-        });
+          if (!saved) {
+            setWrittenOptions((current) =>
+              current?.map === next ? { draftId: draft.id, map: previous ?? {} } : current,
+            );
+          }
+        })
+        .finally(() => setSavingOptionsFor((id) => (id === draft.id ? null : id)));
     },
-    [draft.id, fieldEditor, publishOptions],
+    [draft, fieldEditor, publishOptions],
   );
 
   // Coalesced, not per-keystroke: a caption is typed, not picked.
@@ -2098,6 +2108,17 @@ export function OrganicDraftPreview({
         </ContextualPanel>
       )}
 
+      {!optionsOpen && framePlatform === 'instagram' && publishOptions?.instagram?.audio && (
+        <div className="px-3 text-xs">
+          <p className="break-words font-medium">
+            {uiText('music_6eb00b4')} · {publishOptions.instagram.audio.title} ·{' '}
+            {publishOptions.instagram.audio.artist || uiText('unknown_artist_398b9d3')}
+          </p>
+          <p className="text-muted-foreground">
+            {uiText('this_preview_uses_original_audio_selected_mus_4c4d71a')}
+          </p>
+        </div>
+      )}
       {optionsOpen && isPostPlatform(framePlatform) && (
         <ContextualPanel
           title={uiText('platform_options_71c8f32')}
@@ -2112,6 +2133,9 @@ export function OrganicDraftPreview({
               format={publishFormat}
               brandId={brandProfileId}
               disabled={!editable}
+              optionsSaving={
+                savingOptionsFor === draft.id || fieldEditor.savingFields.has('account')
+              }
               onChange={handlePublishOptionsChange}
             />
           </div>
