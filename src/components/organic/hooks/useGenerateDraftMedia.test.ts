@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  DEFAULT_REEL_VIDEO_BATCH_MAX,
   mediaExpandResponseSchema,
   mediaRealizeFrameSchema,
   reelVideoBatchFrameSchema,
@@ -8,7 +9,7 @@ import {
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { patchUnlessUserSupplied } from './attachWinsGuard';
 import { formatMediaReadyToast } from './mediaToastCopy';
-import { friendlyReelError, isReelFormat, reelProgressLabel } from './useGenerateDraftMedia';
+import { friendlyReelError, isReelFormat, mediaGenerationBatch, reelProgressLabel } from './useGenerateDraftMedia';
 
 // Unit test: verify that the NDJSON schemas correctly parse frames that
 // useGenerateDraftMedia would receive from each endpoint.
@@ -239,6 +240,19 @@ describe('useGenerateDraftMedia — contract schema coverage', () => {
   describe('format dispatch routing', () => {
     const REEL_FORMATS = ['reel', 'video', 'Short', ' SHORT '];
     const IMAGE_FORMATS = ['post', 'carousel', 'story', 'hyperframe'];
+
+    it('limits Shorts to one approved video batch without losing image selections', () => {
+      const shorts = Array.from({ length: DEFAULT_REEL_VIDEO_BATCH_MAX + 1 }, (_, i) => ({
+        feId: String(i),
+        backendDraftId: String(i),
+        format: 'Short',
+        previewRevision: 'rev-1',
+      }));
+      const image = { feId: 'photo', backendDraftId: 'photo', format: 'post', previewRevision: 'rev-2' };
+      const { reelTargets, imageTargets } = mediaGenerationBatch([...shorts, image]);
+      expect(reelTargets).toEqual(shorts.slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX));
+      expect(imageTargets).toEqual([image]);
+    });
 
     it('routes reel/video formats to the reel endpoint', () => {
       for (const format of REEL_FORMATS) {

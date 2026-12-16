@@ -1452,34 +1452,34 @@ function OrganicCalendarWorkspaceInner({
       }));
   }, [drafts, selectedIds]);
 
-  const handleGenerateReels = React.useCallback(() => {
-    if (!brandProfileId || reelTargets.length === 0) return;
-    // Cap the batch client-side (the backend also enforces this) so the user
-    // gets clear feedback instead of an opaque 400.
-    const capped = reelTargets.slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX);
-    if (typeof window !== 'undefined') {
-      const approxClips = capped.length * 4;
-      const confirmed = window.confirm(
+  const confirmReelBatch = React.useCallback(
+    (selected: number) => {
+      const count = Math.min(selected, DEFAULT_REEL_VIDEO_BATCH_MAX);
+      return typeof window === 'undefined' || window.confirm(
         uiText('reelBatchConfirmation', {
-          count: capped.length,
-          clips: approxClips,
-          hasOverflow: reelTargets.length > capped.length ? 'yes' : 'no',
-          selected: reelTargets.length,
+          count,
+          clips: count * 4,
+          hasOverflow: selected > count ? 'yes' : 'no',
+          selected,
           maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
         }),
       );
-      if (!confirmed) return;
-    }
+    },
+    [uiText],
+  );
+
+  const handleGenerateReels = React.useCallback(() => {
+    if (!brandProfileId || !reelTargets.length || !confirmReelBatch(reelTargets.length)) return;
     void generateDraftMedia(
       brandProfileId,
-      capped.map((t) => ({
+      reelTargets.map((t) => ({
         feId: t.id,
         backendDraftId: t.backendDraftId,
         format: 'reel',
         previewRevision: t.previewRevision,
       })),
     );
-  }, [brandProfileId, reelTargets, generateDraftMedia, uiText]);
+  }, [brandProfileId, reelTargets, generateDraftMedia, confirmReelBatch]);
 
   const mediaGenerationTargets = React.useMemo(() => {
     const selected = new Set(selectedIds);
@@ -1505,8 +1505,10 @@ function OrganicCalendarWorkspaceInner({
 
   const handleBulkGenerateMedia = React.useCallback(() => {
     if (!brandProfileId || mediaGenerationTargets.length === 0) return;
+    const videoCount = mediaGenerationTargets.filter((d) => isReelFormat(d.format)).length;
+    if (videoCount > DEFAULT_REEL_VIDEO_BATCH_MAX && !confirmReelBatch(videoCount)) return;
     void generateDraftMedia(brandProfileId, mediaGenerationTargets);
-  }, [brandProfileId, mediaGenerationTargets, generateDraftMedia]);
+  }, [brandProfileId, mediaGenerationTargets, generateDraftMedia, confirmReelBatch]);
 
   // Bulk "Attach creative…" — open a library picker once, apply the selection to
   // all selected drafts. The picker's onAttach gives us a resolved PublishingAsset[]
