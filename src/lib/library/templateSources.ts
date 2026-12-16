@@ -256,7 +256,7 @@ export const readForgeReflog = (brandId: string, assetId: string) =>
 
 /** Versions whose message, author or changed comp, layer or property names hold every word of `q`. */
 export const searchForgeHistory = (brandId: string, assetId: string, q: string) =>
-  readForgeHistory<{ results: ForgeSearchHit[] }>(brandId, assetId, 'search', { q });
+  readForgeHistory<{ results: ForgeSearchHit[]; pathsTruncated?: boolean }>(brandId, assetId, 'search', { q });
 
 export const readForgeStashes = (brandId: string, assetId: string) =>
   readForgeHistory<{ stashes: ForgeStash[] }>(brandId, assetId, 'stashes');

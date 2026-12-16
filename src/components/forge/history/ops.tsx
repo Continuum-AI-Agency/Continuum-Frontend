@@ -21,11 +21,14 @@ import {
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { type ForgeBranchRow, reachable, useForgeBranches } from './branches';
-import { ChangeList, changesOf, diffChanges, type ForgeDiff } from './changes';
+import { ChangeList, changesOf } from './changes';
+import { CompareVersions } from './core';
 import { HistoryFold } from './fold';
 import { ConflictPicker } from './merge-revert';
 import { Refusal } from './refusals';
 import {
+  ask,
+  FOCUS_RING,
   type ForgeChange,
   type ForgeConflict,
   type ForgeGraphVersion,
@@ -33,6 +36,8 @@ import {
   type HistoryScope,
   short,
   shown,
+  useFocusOn,
+  useFocusRequest,
   useHistoryKeys,
   who,
 } from './shared';
@@ -62,6 +67,11 @@ const MATCH_FIELDS = {
   layer: 'layer_ac9ffcb2',
   property: 'property_40040cb1',
   target: 'part_8570a2e1',
+  path: 'part_8570a2e1',
+  part: 'part_8570a2e1',
+  branch: 'branch_52656e81',
+  tag: 'history_tag',
+  ref: 'history_ref',
 } as const;
 
 /**
@@ -849,12 +859,16 @@ function SearchHistory({
     enabled: q.length > 0,
   });
   const results = hits.data?.results ?? [];
+  const request = useFocusRequest();
+  const answer = useFocusOn<HTMLDivElement>(hits.isSuccess && hits.dataUpdatedAt, request);
   return (
     <div className="flex flex-col gap-2">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          ask(request);
+          if (q === typed.trim()) void hits.refetch();
           setQ(typed.trim());
         }}
       >
@@ -869,20 +883,25 @@ function SearchHistory({
           {translateUi('search_49c266ba')}
         </Button>
       </form>
+      <p className="text-muted-foreground text-xs">{translateUi('history_search_hint')}</p>
+      {hits.isFetching && <p role="status">{translateUi('loading_dc380888')}</p>}
       {hits.error ? (
-        <Refusal error={hits.error} request={null} onRefresh={() => hits.refetch()} />
+        <Refusal error={hits.error} request={request} onRefresh={() => hits.refetch()} />
       ) : null}
-      {results.length ? (
-        <ul className="flex flex-col divide-y rounded-md border">
-          {results.map((hit) => (
-            <SearchHitRow key={hit.versionId} scope={scope} hit={hit} nameOf={nameOf} />
-          ))}
-        </ul>
-      ) : hits.isSuccess ? (
-        <p className="text-muted-foreground text-sm">
-          {translateUi('no_version_matches_e3896c8b')}
-        </p>
-      ) : null}
+      <div ref={answer} tabIndex={-1} className={FOCUS_RING} aria-live="polite">
+        {hits.data?.pathsTruncated && <p role="status">{translateUi('history_partial')}</p>}
+        {results.length ? (
+          <ul className="flex flex-col divide-y rounded-md border">
+            {results.map((hit) => (
+              <SearchHitRow key={hit.versionId} scope={scope} hit={hit} nameOf={nameOf} />
+            ))}
+          </ul>
+        ) : hits.isSuccess ? (
+          <p className="text-muted-foreground text-sm">
+            {translateUi('no_version_matches_e3896c8b')}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -898,6 +917,8 @@ function SearchHitRow({
 }) {
   const translateUi = useUiTranslations('forge');
   const [open, setOpen] = useState(false);
+  const request = useFocusRequest();
+  const action = translateUi(open ? 'hide_ac20a57b' : 'open_ed077f3d');
   return (
     <li data-history-row="" className="flex flex-col gap-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -912,8 +933,17 @@ function SearchHitRow({
           {who(hit.by)} · {when(hit.at)}
         </span>
         {hit.parent ? (
-          <Button size="sm" variant="outline" onClick={() => setOpen((now) => !now)}>
-            {translateUi(open ? 'hide_ac20a57b' : 'open_ed077f3d')}
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={open}
+            aria-label={[action, hit.message, short(hit.versionId)].filter(Boolean).join(' ')}
+            onClick={() => {
+              if (!open) ask(request);
+              setOpen(!open);
+            }}
+          >
+            {action}
           </Button>
         ) : null}
       </div>
@@ -926,22 +956,8 @@ function SearchHitRow({
           .join(' · ')}
       </p>
       {open && hit.parent ? (
-        <HitChanges scope={scope} from={hit.parent} to={hit.versionId} />
+        <CompareVersions {...scope} from={hit.parent} to={hit.versionId} request={request} />
       ) : null}
     </li>
   );
-}
-
-/**
- * What a search hit changed. Read under its own key: the visual compare follows the compare's
- * `diff` reads (history/visual.tsx), and a search result must not change what it shows.
- */
-function HitChanges({ scope, from, to }: { scope: HistoryScope; from: string; to: string }) {
-  const { key } = useHistoryKeys(scope);
-  const diff = useQuery({
-    queryKey: key('search-diff', from, to),
-    queryFn: () => readForgeHistory<ForgeDiff>(scope.brandId, scope.assetId, 'diff', { from, to }),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-  return <ChangeList changes={diffChanges(diff.data)} />;
 }
