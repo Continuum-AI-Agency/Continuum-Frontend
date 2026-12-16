@@ -13,7 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {

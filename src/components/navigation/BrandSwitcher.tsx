@@ -23,7 +23,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
-import { getBrandMenuItemLabel } from '@/lib/brands/brand-switcher-utils';
+import { getBrandMenuLabels } from '@/lib/brands/brand-switcher-utils';
 import { cn } from '@/lib/utils';
 import { TOPBAR_FOCUS, TOPBAR_ICONS } from '../live/header/topbarStyles';
 
@@ -48,13 +48,16 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
   const [isCreating, startCreate] = React.useTransition();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
-  const brands = brandSummaries.map((brand) => ({
-    name: getBrandMenuItemLabel(brand, brandSummaries),
-    logo: brand.logoUrl ? brand.logoUrl : Layers,
-    id: brand.id,
-    completed: brand.completed,
-    isPending: brand.isPending,
-  }));
+  const brands = React.useMemo(() => {
+    const labels = getBrandMenuLabels(brandSummaries);
+    return brandSummaries.map((brand, index) => ({
+      name: labels[index],
+      logo: brand.logoUrl || Layers,
+      id: brand.id,
+      completed: brand.completed,
+      isPending: brand.isPending,
+    }));
+  }, [brandSummaries]);
 
   // No arbitrary fallback: if the server-confirmed activeBrandId is not in
   // the summaries (stale cache, deleted brand, refresh race), render nothing
