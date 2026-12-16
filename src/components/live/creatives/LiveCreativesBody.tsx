@@ -12,12 +12,7 @@ import { CreativeLifeList } from './CreativeLifeList';
 import { CreativeWall } from './CreativeWall';
 import { ModuleUpsell } from './UpsellCard';
 
-export function hasCreativesBody(module: LiveModule): boolean {
-  if (module.envelope.status === 'missing' && module.envelope.reasonCode === 'needs_plan')
-    return true;
-  if (module.envelope.status !== 'ready') return false;
-  return module.type === 'creative-wall' || module.type === 'creative-life';
-}
+export { hasCreativesBody } from './creativesBodyFor';
 
 export function LiveCreativesBody({ module, brandId }: { module: LiveModule; brandId: string }) {
   if (module.envelope.status === 'missing' && module.envelope.reasonCode === 'needs_plan')

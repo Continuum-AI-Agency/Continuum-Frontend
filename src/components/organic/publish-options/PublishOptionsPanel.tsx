@@ -239,11 +239,10 @@ export function PublishOptionsPanel({
   );
 }
 
-const GRADUATION_LABEL: Record<NonNullable<PublishOptions['trial']>['graduationStrategy'], string> =
-  {
-    MANUAL: 'I share it to followers myself',
-    SS_PERFORMANCE: 'Instagram shares it if it performs',
-  };
+// Each strategy's words come from `trialGraduationStrategy`.
+const GRADUATION_STRATEGIES: ReadonlyArray<
+  NonNullable<PublishOptions['trial']>['graduationStrategy']
+> = ['MANUAL', 'SS_PERFORMANCE'];
 
 function TrialReelToggle({
   trial,
@@ -284,9 +283,9 @@ function TrialReelToggle({
           }
           className="h-8 rounded-md border border-input bg-background px-2 text-xs"
         >
-          {Object.entries(GRADUATION_LABEL).map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
+          {GRADUATION_STRATEGIES.map((strategy) => (
+            <option key={strategy} value={strategy}>
+              {uiText('trialGraduationStrategy', { strategy })}
             </option>
           ))}
         </select>

@@ -8,7 +8,15 @@
 import { z } from 'zod';
 import { liveLocalizedSchema } from './catalog';
 
-export const learnedFactSourceSchema = z.enum(['answer', 'jaina', 'organic', 'mcp', 'onboarding', 'user']);
+export const learnedFactSourceSchema = z.enum([
+  'answer',
+  'jaina',
+  'organic',
+  'mcp',
+  'onboarding',
+  'user',
+  'call',
+]);
 export type LearnedFactSource = z.infer<typeof learnedFactSourceSchema>;
 
 export const learnedFactSchema = z.object({

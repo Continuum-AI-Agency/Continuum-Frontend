@@ -4,7 +4,10 @@ export * from './template-authoring-mutation';
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/i);
 const safeFontName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(ttf|otf)$/i);
-const point = z.tuple([z.number().finite().min(-100_000).max(100_000), z.number().finite().min(-100_000).max(100_000)]);
+const point = z.tuple([
+  z.number().finite().min(-100_000).max(100_000),
+  z.number().finite().min(-100_000).max(100_000),
+]);
 
 export const templateAuthoringTextCreateOperationSchema = z
   .object({
@@ -19,7 +22,11 @@ export const templateAuthoringTextCreateOperationSchema = z
       .object({
         fontPostScriptName: z.string().trim().min(1).max(200),
         fontSize: z.number().finite().min(1).max(1000),
-        fillColor: z.tuple([z.number().finite().min(0).max(1), z.number().finite().min(0).max(1), z.number().finite().min(0).max(1)]),
+        fillColor: z.tuple([
+          z.number().finite().min(0).max(1),
+          z.number().finite().min(0).max(1),
+          z.number().finite().min(0).max(1),
+        ]),
       })
       .strict(),
     position: point,
@@ -28,7 +35,9 @@ export const templateAuthoringTextCreateOperationSchema = z
   })
   .strict()
   .refine((value) => value.outSec > value.inSec, 'outSec must be after inSec');
-export type TemplateAuthoringTextCreateOperation = z.infer<typeof templateAuthoringTextCreateOperationSchema>;
+export type TemplateAuthoringTextCreateOperation = z.infer<
+  typeof templateAuthoringTextCreateOperationSchema
+>;
 
 export const templateAuthoringTextFontSchema = z
   .object({
@@ -50,7 +59,9 @@ export const templateAuthoringTextCreateRequestSchema = z
     operation: templateAuthoringTextCreateOperationSchema,
   })
   .strict();
-export type TemplateAuthoringTextCreateRequest = z.infer<typeof templateAuthoringTextCreateRequestSchema>;
+export type TemplateAuthoringTextCreateRequest = z.infer<
+  typeof templateAuthoringTextCreateRequestSchema
+>;
 
 export const templateAuthoringTextReadbackSchema = z
   .object({
@@ -73,7 +84,11 @@ export const templateAuthoringTextCreateResponseSchema = z
     outputSha256: sha256,
     inlineBase64: z.string().min(1),
     mapping: z
-      .object({ draftNodeId: z.string().uuid(), persistedUid: z.number().int().positive(), compId: z.number().int().positive() })
+      .object({
+        draftNodeId: z.string().uuid(),
+        persistedUid: z.number().int().positive(),
+        compId: z.number().int().positive(),
+      })
       .strict(),
     readback: templateAuthoringTextReadbackSchema,
     proof: z
@@ -91,9 +106,13 @@ export const templateAuthoringTextCreateResponseSchema = z
         existingSerializedLayerPayloadsPreserved: z.literal(true),
         unchangedPackageDependencies: z.literal(true),
         pythonMeasuredNewLayer: z.literal(true),
-        nativeAfterEffects: z.object({ status: z.literal('unverified'), reason: z.string().min(1) }).strict(),
+        nativeAfterEffects: z
+          .object({ status: z.literal('unverified'), reason: z.string().min(1) })
+          .strict(),
       })
       .strict(),
   })
   .strict();
-export type TemplateAuthoringTextCreateResponse = z.infer<typeof templateAuthoringTextCreateResponseSchema>;
+export type TemplateAuthoringTextCreateResponse = z.infer<
+  typeof templateAuthoringTextCreateResponseSchema
+>;

@@ -56,7 +56,7 @@ export function useStartFresh(): () => void {
       return;
     }
     if (!held) return;
-    const cleared = modulesToClear(held.modules, held.canvas.moduleIds);
+    const cleared = modulesToClear(held.modules, held.canvas.moduleIds, held.canvas.kind);
     if (cleared.length === 0) return;
     const stayed =
       held.modules.filter((module) => module.state !== 'removed').length - cleared.length;

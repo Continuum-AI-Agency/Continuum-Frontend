@@ -1,0 +1,230 @@
+'use client';
+
+// The Live gallery (dev only, /[locale]/live-gallery): every archetype in every state and every
+// visual form, in English and Spanish, each in a fixed slot the size of a canvas cell, drawn by
+// the real components (<ArchetypeBody/>, <VisualCard/>). It is the surface the visual safety net
+// screenshots and audits (e2e/live-visual). Query params narrow it:
+//   ?lang=en|es   one language (default both) · ?kind=archetype|form · ?state=<gallery state>
+//   ?only=<substring of an item id> · ?kind=canvas  only the whole invented canvas (canvas.ts)
+
+import type { LiveSize } from '@continuum/contracts';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
+import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { liveFilterQueryKeys } from '@/lib/live/filters';
+import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
+import { ArchetypeBody } from '../archetypes/ArchetypeBody';
+import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
+import { formById, shapeOfModule, VisualCard } from '../forms';
+import { LiveCanvasView } from '../now/LiveCanvasView';
+import { LiveModuleFrame } from '../now/LiveModuleFrame';
+import {
+  createHarnessQueryClient,
+  LIVE_HARNESS_BRAND_ID,
+  LiveFrameHarness,
+} from '../shell/LiveFrameHarness';
+import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
+import type { GalleryLocale } from './fixtures';
+import { type GalleryItem, galleryItems } from './items';
+import '../tokens.generated.css';
+
+/** Canvas cells: S/M sit in the rail (4 of 12 columns), L/XL in the focus zone. */
+const SLOT: Record<LiveSize, { width: number; height: number }> = {
+  S: { width: 300, height: 288 },
+  M: { width: 380, height: 288 },
+  L: { width: 620, height: 352 },
+  XL: { width: 820, height: 352 },
+};
+
+const LOCALES: readonly GalleryLocale[] = ['en', 'es'];
+
+function formatAsOf(asOf: string | undefined, locale: GalleryLocale): string | null {
+  if (!asOf) return null;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(asOf),
+  );
+}
+
+function ItemBody({ item }: { item: GalleryItem }) {
+  const { module } = item;
+  if (item.kind === 'archetype') return <ArchetypeBody module={module} />;
+  const form = item.formId ? formById(item.formId) : undefined;
+  const shape = shapeOfModule(module);
+  if (!form || !shape) return <ArchetypeBody module={module} />;
+  const Renderer = LIVE_ARCHETYPES[module.archetype];
+  const data = module.envelope.status === 'ready' ? module.envelope.data : undefined;
+  return (
+    <div className="@container/body h-full min-w-0">
+      <VisualCard
+        dataView={<Renderer data={data} module={module} size={module.size} />}
+        form={form}
+        module={module}
+        shape={shape}
+        size={module.size}
+      />
+    </div>
+  );
+}
+
+function GallerySlot({ item }: { item: GalleryItem }) {
+  const t = useTranslations('dashboard');
+  const slot = SLOT[item.module.size];
+  const asOf = item.state === 'stale' ? formatAsOf(item.module.envelope.asOf, item.locale) : null;
+  const label =
+    item.kind === 'form'
+      ? `${item.formId} · ${item.archetype}`
+      : `${item.archetype} · ${item.state}`;
+  // The real frame (read-only, in the harness); the gallery only chooses the body it draws.
+  const renderBody = useCallback(() => <ItemBody item={item} />, [item]);
+  return (
+    <figure className="flex min-w-0 flex-col gap-1.5" data-gallery-item={item.id}>
+      <figcaption className="flex min-w-0 items-baseline justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+        <span className="truncate">{label}</span>
+        <span className="shrink-0">
+          {asOf ? (
+            <span data-gallery-as-of="">{t('live_module_as_of', { time: asOf })} · </span>
+          ) : null}
+          {item.module.size} · {item.locale}
+        </span>
+      </figcaption>
+      <div
+        className="[container-type:size] [container-name:piece]"
+        style={{ width: slot.width, maxWidth: 'calc(100vw - 32px)', height: slot.height }}
+      >
+        <LiveModuleFrame module={item.module} renderBody={renderBody} state="active" />
+      </div>
+    </figure>
+  );
+}
+
+/** A whole canvas, drawn by the real canvas view and frames in a read-only harness, with its lede
+ *  (filter line, suggestions) seeded into the cache: the harness is offline, nothing is read. */
+function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
+  const { modules, order } = useMemo(() => galleryCanvas(locale), [locale]);
+  const client = useQueryClient();
+  const canvasId = galleryCanvasId(locale);
+  useState(() => {
+    const lede = galleryLede(locale, modules);
+    // Held as never stale: the filter's own read must not reach for a Backend the gallery lacks.
+    const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
+    client.setQueryData(liveFilterQueryKeys.state(LIVE_HARNESS_BRAND_ID, canvasId), lede.filter, {
+      updatedAt,
+    });
+    client.setQueryData(
+      liveSuggestionsQueryKeys.list(LIVE_HARNESS_BRAND_ID, locale),
+      lede.suggestions,
+      { updatedAt },
+    );
+    return true;
+  });
+  const caption = `${locale}.canvas · ${modules.length}`;
+  return (
+    <figure
+      className="flex w-full max-w-[1280px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.canvas`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">{caption}</figcaption>
+      <LiveFrameHarness canvasTurn={GALLERY_CANVAS_TURN} client={client} shownCanvasId={canvasId}>
+        <LiveCanvasView lede modules={modules} order={order} />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+function LocaleSection({
+  locale,
+  messages,
+  filter,
+  canvas,
+}: {
+  locale: GalleryLocale;
+  messages: AbstractIntlMessages;
+  filter: (item: GalleryItem) => boolean;
+  canvas: boolean;
+}) {
+  const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
+  const shown = items.filter(filter);
+  return (
+    <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
+      <section
+        aria-label={`Live gallery (${locale})`}
+        className="flex flex-col gap-4"
+        data-gallery-locale={locale}
+        lang={locale}
+      >
+        <h2 className="font-semibold text-foreground text-lg">
+          {locale === 'es' ? 'Español' : 'English'} · {shown.length}
+        </h2>
+        {uncoveredForms.length > 0 ? (
+          <p className="text-destructive text-sm" data-gallery-uncovered={uncoveredForms.join(',')}>
+            No fixture fits: {uncoveredForms.join(', ')}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-start gap-4">
+          {shown.map((item) => (
+            <GallerySlot item={item} key={item.id} />
+          ))}
+        </div>
+        {canvas ? <GalleryCanvas locale={locale} /> : null}
+      </section>
+    </NextIntlClientProvider>
+  );
+}
+
+export function LiveGallery({
+  messages,
+}: {
+  messages: Record<GalleryLocale, AbstractIntlMessages>;
+}) {
+  const params = useSearchParams();
+  // Executable forms preview through React Query mutations, as they do on the canvas; queries wait
+  // to be asked, so a drawn frame reads nothing from the network.
+  const [queryClient] = useState(createHarnessQueryClient);
+  // Drawn in the browser only: relative times ("2 hours ago") read the clock, and the specs freeze
+  // the browser's clock, so a server render would disagree with the first client paint.
+  const [mounted, setMounted] = useState(false);
+  // Heavy renderers load lazily on the canvas; the gallery waits for all of them, so a screenshot
+  // never catches a loading placeholder.
+  useEffect(() => {
+    let live = true;
+    void preloadArchetypes().then(() => {
+      if (live) setMounted(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const lang = params.get('lang');
+  const kind = params.get('kind');
+  const state = params.get('state');
+  const only = params.get('only');
+  const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
+  const filter = (item: GalleryItem) =>
+    (!kind || item.kind === kind) &&
+    (!state || item.state === state) &&
+    (!only || item.id.includes(only));
+  const locales = LOCALES.filter((locale) => !lang || locale === lang);
+  if (!mounted) return null;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LiveFrameHarness client={queryClient}>
+        <main
+          className="flex min-h-screen flex-col gap-10 bg-background p-4 text-foreground sm:p-6"
+          data-testid="live-gallery"
+        >
+          <h1 className="font-semibold text-xl">Live gallery</h1>
+          {locales.map((locale) => (
+            <LocaleSection
+              canvas={canvas}
+              filter={filter}
+              key={locale}
+              locale={locale}
+              messages={messages[locale]}
+            />
+          ))}
+        </main>
+      </LiveFrameHarness>
+    </QueryClientProvider>
+  );
+}

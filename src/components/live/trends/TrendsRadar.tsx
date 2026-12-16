@@ -20,10 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { openInbox } from '../organic/api';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useRequestCreative, useTrendsRadar } from './api';
 import type {
   LiveTrendItem,
@@ -222,7 +222,7 @@ function TrendRow({
               <span
                 className={cn(
                   'inline-flex items-center gap-1 font-semibold text-sm tabular-nums',
-                  growing && 'text-emerald-600 dark:text-emerald-400',
+                  growing && 'text-success-ink',
                 )}
               >
                 {growing ? <ArrowUpRight className="size-3.5" /> : null}
@@ -282,14 +282,12 @@ export function TrendsRadarView({
   return (
     <div className="flex flex-col gap-3" data-testid="trends-radar" data-status={radar.status}>
       {radar.status === 'empty' ? (
-        <div
-          className="flex flex-col items-center gap-2 py-8 text-center"
+        <LiveEmpty
           data-testid="trends-empty"
-        >
-          <TrendingUp className="size-6 text-muted-foreground" />
-          <p className="font-medium text-sm">{copy.emptyTitle}</p>
-          <p className="max-w-prose text-muted-foreground text-sm">{radar.reason}</p>
-        </div>
+          icon={<TrendingUp />}
+          message={radar.reason}
+          title={copy.emptyTitle}
+        />
       ) : (
         <>
           <ul className="flex flex-col gap-2" data-testid="trends-rows">
@@ -332,31 +330,21 @@ export function TrendsRadar({ brandId, enabled = true }: { brandId: string; enab
   if (radar.isError) {
     const notEnabled = radar.error instanceof ApiError && radar.error.status === 403;
     return (
-      <div className="flex flex-col items-center gap-3 py-8 text-center" data-testid="trends-error">
-        <p className="text-muted-foreground text-sm">
-          {notEnabled ? copy.notEnabled : copy.failed}
-        </p>
-        {notEnabled ? null : (
-          <Button onClick={() => radar.refetch()} size="sm" variant="outline">
-            {copy.retry}
-          </Button>
-        )}
-      </div>
+      <LiveError
+        data-testid="trends-error"
+        onRetry={notEnabled ? undefined : () => void radar.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   if (!radar.data) {
     return (
-      <div
-        aria-busy="true"
-        aria-label={copy.loading}
-        className="flex flex-col gap-2"
-        data-testid="trends-loading"
-        role="status"
-      >
+      <LiveLoading className="gap-2" data-testid="trends-loading" label={copy.loading}>
         {[0, 1, 2, 3].map((slot) => (
-          <Skeleton className="h-16 w-full" key={slot} />
+          <LiveShimmer className="h-16 w-full" key={slot} />
         ))}
-      </div>
+      </LiveLoading>
     );
   }
   return <TrendsRadarView brandId={brandId} radar={radar.data} />;

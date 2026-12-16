@@ -42,10 +42,7 @@ export function QuestionCard({
         data-question-key={question.key}
         data-state="saved"
       >
-        <Check
-          aria-hidden="true"
-          className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
-        />
+        <Check aria-hidden="true" className="size-4 shrink-0 text-success-ink" />
         <span className="min-w-0 truncate">
           <span className="font-medium text-foreground">{answerMutation.variables?.answer}</span>
           <span aria-hidden="true"> · </span>

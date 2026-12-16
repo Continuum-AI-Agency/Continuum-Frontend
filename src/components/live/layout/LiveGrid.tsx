@@ -1,30 +1,68 @@
 'use client';
 
-// Draws a canvas stream (solver.ts): the headline across the top, then one section per turn,
-// newest first, each a 12-column grid that adds rows as modules arrive. The canvas scrolls down;
-// it never scrolls sideways. On a stage (Now, an opened canvas) the grid is its own scroller and
-// returns to the top when a newer section arrives, so the latest answer is in view; elsewhere (a
-// session's modules) the page scrolls.
+// Draws a canvas stream (solver.ts) as an open, editorial page (owner decision, stage 4): no boxes
+// — modules are separated by space and named sections. Top to bottom: the headline (Jaina's brief)
+// across the page, the key-figure band, the protagonists, then the named sections (Performance,
+// Content, Competition, Operations). Sections sit in bands; two short sections can share a band,
+// side by side, each with its own title. The canvas scrolls down; it never scrolls sideways. On a
+// stage (Now, an opened canvas) the grid is its own scroller and returns to the top when a newer
+// answer arrives, so the latest answer is in view; elsewhere (a session's modules) the page scrolls.
 //
 // Every module cell is the demo's `.piece`: a size container named `piece` with a fixed height
-// (a short row for S and M modules, a tall one for L and XL), so what a module draws fits the cell
-// it was given (container units, archetypes.module.css and the forms' height caps). Narrower than
-// the canvas breakpoint, cells stack one per row at the same heights.
+// (a short row, or a tall one when the module needs it — solver.ts), so what a module draws fits the
+// cell it was given. A module whose drawing has a height of its own (figures, a feed, an alert, a
+// week: solver `flow`) is as tall as it draws instead, up to a short row; a row of only those is
+// as tall as its tallest, so no fixed row leaves a band of empty canvas under them. Narrower than the canvas breakpoint everything stacks in one column, in
+// reading order: the brief and the key figures first, charts full width.
 //
-// Each cell is keyed by module id, so a module that updates, transforms or moves to a newer
-// section keeps its DOM node and changes in place.
+// Under the headline, before the key-figure band, the canvas's lede (`lede`: the filter line and
+// Jaina's open suggestions) reads as the brief's last lines, not as a section of its own.
+//
+// After the last band, `after` draws inside the same scroller: Now's personal layer (the reader's
+// own questions, below the shared base). It is its own stream, so it never moves the base.
+//
+// Motion (../motion): on first paint modules enter staggered in reading order (up to the stagger
+// cap and only on screen: the rest are drawn at rest); a module that changes place glides; one that
+// arrives later as the latest answer enters with a brief violet glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
+// does not move. Under prefers-reduced-motion nothing moves. (No AnimatePresence: it clones its
+// children on every render, which would redraw every module body on each realtime fold.)
 
 import type { LiveModule } from '@continuum/contracts';
-import { motion, useReducedMotion } from 'motion/react';
-import { useLocale, useTranslations } from 'next-intl';
-import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
+import { motion } from 'motion/react';
+import { useTranslations } from 'next-intl';
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { cn } from '@/lib/utils';
-import { whyChip } from '../now/LiveModuleFrame';
-import type { LivePlacement, LiveRowHeight, LiveStream, LiveStreamSection } from './solver';
+import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
+import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
+import '../tokens.generated.css';
+import {
+  isSeeded,
+  type LivePlacement,
+  type LiveRowHeight,
+  type LiveStream,
+  type LiveStreamSection,
+  streamOrder,
+} from './solver';
+import { LIVE_TYPE } from './typeScale';
 
 type CellStyle = CSSProperties & Record<'--c' | '--s' | '--r', number>;
 
-const ROW_HEIGHT: Record<LiveRowHeight, string> = { short: '18rem', tall: '22rem' };
+/** A row's track: a fixed height a chart fills, or (`fit`) its tallest content up to a short row. */
+const ROW_HEIGHT: Record<LiveRowHeight, string> = {
+  fit: 'fit-content(18rem)',
+  short: '18rem',
+  tall: '22rem',
+};
+/** The key-figure band reads as a band: its rows are compact, whatever the figure. */
+const KPI_ROW = '14rem';
+const KPI_FIT_ROW = 'fit-content(14rem)';
 
 /** Grid placement applies only once the canvas is wide; narrower, cells stack. */
 const PLACED_CELL =
@@ -32,6 +70,34 @@ const PLACED_CELL =
 
 /** The demo's piece: a size container, so a module's content can use the cell's height. */
 const PIECE = '[container-type:size] [container-name:piece]';
+/** A module drawn in flow (solver `flow`) is as tall as what it draws: an inline-size piece (a
+ *  size container would have no height of its own) and a column whose frame shrinks to the cap,
+ *  where its body scrolls. Placed in a row, the grid stretches it to the row. */
+const FLOW_PIECE =
+  '[container-type:inline-size] [container-name:piece] flex flex-col [&>*:not(span)]:min-h-0 [&>*:not(span)]:shrink';
+
+/** A row's height in rem, for a section's size while the browser skips drawing it. */
+const ROW_REM: Record<LiveRowHeight, number> = { fit: 18, short: 18, tall: 22 };
+/** gap-y-7 between rows; the section title and its gap-3 above the grid. */
+const ROW_GAP_REM = 1.75;
+const TITLE_REM = 2.5;
+
+/**
+ * A named section off screen is not laid out or painted until it nears the viewport
+ * (content-visibility: auto): a 50-module canvas lays out only what is in view on its first frame.
+ * Its height while skipped is estimated from its rows (`auto` then remembers the drawn one), and the
+ * clip margin keeps a cell's glow and focus ring, which reach past the section, from being cut.
+ */
+const SKIPPED_OFF_SCREEN =
+  '[content-visibility:auto] [overflow-clip-margin:1rem] [contain-intrinsic-size:auto_var(--section-h)]';
+
+function estimatedHeight(rows: readonly LiveRowHeight[]): string {
+  const rem = rows.reduce((sum, row) => sum + ROW_REM[row], 0);
+  return `${rem + Math.max(0, rows.length - 1) * ROW_GAP_REM + TITLE_REM}rem`;
+}
+
+/** The space between modules: the open canvas separates them by air, not by borders. */
+const GAP = 'gap-x-8 gap-y-7';
 
 export type RenderLiveModule = (module: LiveModule, options: { headline: boolean }) => ReactNode;
 
@@ -41,102 +107,154 @@ type LiveGridProps = {
   /** The grid fills a stage and scrolls inside it (Now, an opened canvas). */
   scroll?: boolean;
   renderModule: RenderLiveModule;
+  /** Quiet lines under the headline, before the key-figure band (the filter, the suggestions). */
+  lede?: ReactNode;
+  /** Drawn after the last band, in the same scroller (Now's personal layer). */
+  after?: ReactNode;
 };
 
-const SECTION_COPY = {
-  es: { open: 'Al abrir', now: 'ahora' },
-  en: { open: 'On open', now: 'just now' },
-} as const;
+type Motion = ReturnType<typeof useCanvasMotion>;
 
-/** "hace 5 min" / "5 min ago", from an ISO time; empty when it cannot be read. */
-function relativeTime(iso: string, locale: 'es' | 'en', now = Date.now()): string {
-  const at = Date.parse(iso);
-  if (Number.isNaN(at)) return '';
-  const seconds = Math.round((at - now) / 1000);
-  if (Math.abs(seconds) < 45) return SECTION_COPY[locale].now;
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
-  const minutes = Math.round(seconds / 60);
-  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute');
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return format.format(hours, 'hour');
-  return format.format(Math.round(hours / 24), 'day');
+/** A brief violet glow around a module that just arrived as the latest answer. */
+function ArrivalGlow() {
+  return (
+    <motion.span
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-2 rounded-[calc(var(--live-radius-lg)+6px)] shadow-[0_0_0_1.5px_var(--live-primary),0_0_28px_4px_color-mix(in_oklab,var(--live-primary)_30%,transparent)]"
+      data-testid="live-cell-glow"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 1, 0] }}
+      transition={{
+        duration: LIVE_GLOW.hold * 2 + LIVE_GLOW.fade,
+        times: [0, 0.2, 0.45, 1],
+        ease: LIVE_EASE.glide,
+      }}
+    />
+  );
 }
 
-/** The one line that names where a section came from, and when. */
-export function sectionLabel(
-  section: Pick<LiveStreamSection, 'turn' | 'updatedAt'>,
-  lead: Pick<LiveModule, 'reason'> | undefined,
-  locale: 'es' | 'en',
-  now?: number,
-): string {
-  const where =
-    section.turn === null ? SECTION_COPY[locale].open : whyChip(lead?.reason ?? '').trim();
-  const when = relativeTime(section.updatedAt, locale, now);
-  return [where, when].filter(Boolean).join(' · ');
+/** A module's cell: it plays its entrance once when it mounts (../motion useCellEntrance). */
+function Cell({
+  entrance,
+  ...props
+}: ComponentProps<typeof motion.div> & { entrance: LiveEntrance }) {
+  const cell = useRef<HTMLDivElement>(null);
+  useCellEntrance(cell, entrance);
+  return <motion.div ref={cell} {...props} />;
 }
 
 function Section({
   section,
   byId,
   renderModule,
-  locale,
-  reduceMotion,
+  motionOf,
+  readingIndex,
+  latest,
 }: {
   section: LiveStreamSection;
   byId: ReadonlyMap<string, LiveModule>;
   renderModule: RenderLiveModule;
-  locale: 'es' | 'en';
-  reduceMotion: boolean;
+  motionOf: Motion;
+  readingIndex: ReadonlyMap<string, number>;
+  latest: (module: LiveModule) => boolean;
 }) {
-  const label = sectionLabel(section, byId.get(section.leadId), locale);
-  const sizeOf = (placement: LivePlacement) => byId.get(placement.id)?.size ?? 'M';
-  const rows = section.rows.map((row) => ROW_HEIGHT[row]).join(' ');
+  const t = useTranslations('dashboard');
+  const title =
+    section.kind === 'kpis'
+      ? t('live_section_kpis')
+      : section.kind === 'lead'
+        ? t('live_section_lead')
+        : t(`live_section_${section.family ?? 'other'}`);
+  const named = section.kind === 'family';
+  // A module's own height when cells stack: what the solver says it needs; by its size otherwise.
+  const tallCell = (placement: LivePlacement) => {
+    if (placement.tall !== undefined) return placement.tall;
+    const size = byId.get(placement.id)?.size ?? 'M';
+    return size === 'L' || size === 'XL';
+  };
+  const kpis = section.kind === 'kpis';
+  const rows = section.rows
+    .map((row) => (kpis ? (row === 'fit' ? KPI_FIT_ROW : KPI_ROW) : ROW_HEIGHT[row]))
+    .join(' ');
   return (
     <section
-      aria-label={label}
-      className="flex flex-col gap-2"
-      data-section-turn={section.turn ?? 'open'}
+      aria-label={title}
+      className={cn(
+        'flex min-w-0 flex-col gap-3',
+        '@4xl/live-canvas:[grid-column:var(--sc)/span_var(--ss)]',
+        named && SKIPPED_OFF_SCREEN,
+      )}
+      data-section={section.key}
+      data-section-kind={section.kind}
       data-testid="live-canvas-section"
+      style={
+        {
+          '--sc': section.col,
+          '--ss': section.columns,
+          '--section-h': estimatedHeight(section.rows),
+        } as CSSProperties
+      }
     >
       <h2
-        className="truncate px-0.5 text-[11.5px] font-medium text-muted-foreground"
+        // In line with the modules' own titles (their frame's inner padding).
+        className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
         data-testid="live-canvas-section-label"
-        title={label}
       >
-        {label}
+        {title}
       </h2>
       <div
-        className="grid grid-cols-1 gap-4 @4xl/live-canvas:grid-cols-12 @4xl/live-canvas:[grid-template-rows:var(--rows)]"
-        style={{ '--rows': rows } as CSSProperties}
+        className={cn(
+          'grid grid-cols-1',
+          GAP,
+          '@4xl/live-canvas:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] @4xl/live-canvas:[grid-template-rows:var(--rows)]',
+        )}
+        style={{ '--rows': rows, '--cols': section.columns } as CSSProperties}
       >
         {[...section.placements]
           .sort((a, b) => a.row - b.row || a.col - b.col)
           .map((placement) => {
             const module = byId.get(placement.id);
             if (!module) return null;
-            const tall = sizeOf(placement) === 'L' || sizeOf(placement) === 'XL';
+            const tall = tallCell(placement);
             const style: CellStyle = {
               '--c': placement.col,
               '--s': placement.colSpan,
               '--r': placement.row,
             };
+            const entrance = motionOf.entranceOf(
+              module.id,
+              readingIndex.get(module.id) ?? 0,
+              latest(module),
+            );
             return (
-              <motion.div
-                animate={{ opacity: 1, y: 0 }}
-                className={cn('min-w-0', PIECE, tall ? 'h-[22rem]' : 'h-[18rem]', PLACED_CELL)}
+              <Cell
+                className={cn(
+                  'relative min-w-0',
+                  placement.flow
+                    ? cn(FLOW_PIECE, kpis ? 'max-h-[14rem]' : 'max-h-[18rem]')
+                    : cn(PIECE, kpis ? 'h-[14rem]' : tall ? 'h-[22rem]' : 'h-[18rem]'),
+                  PLACED_CELL,
+                  placement.flow && '@4xl/live-canvas:max-h-none',
+                )}
+                data-flow={placement.flow ? 'true' : undefined}
                 data-col={placement.col}
+                data-latest={latest(module) ? 'true' : undefined}
                 data-module-id={placement.id}
                 data-row={placement.row}
                 data-section={section.key}
                 data-span={placement.colSpan}
                 data-testid="live-cell"
-                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                entrance={entrance}
                 key={placement.id}
+                // A module that changes place (the person or Jaina moved it) glides there; a read
+                // landing changes no place, so it never moves anything.
+                layout={motionOf.reduce ? false : 'position'}
                 style={style}
-                transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}
+                transition={{ layout: motionOf.glideTransition }}
               >
+                {entrance.glow ? <ArrivalGlow /> : null}
                 {renderModule(module, { headline: false })}
-              </motion.div>
+              </Cell>
             );
           })}
       </div>
@@ -144,15 +262,26 @@ function Section({
   );
 }
 
-export function LiveGrid({ stream, modules, scroll = false, renderModule }: LiveGridProps) {
+export function LiveGrid({
+  stream,
+  modules,
+  scroll = false,
+  renderModule,
+  lede,
+  after,
+}: LiveGridProps) {
   const t = useTranslations('dashboard');
-  const locale = useLocale().toLowerCase().startsWith('es') ? 'es' : 'en';
-  const reduceMotion = useReducedMotion() ?? false;
+  const motionOf = useCanvasMotion();
   const byId = useMemo(() => new Map(modules.map((module) => [module.id, module])), [modules]);
+  const order = useMemo(() => streamOrder(stream), [stream]);
+  const readingIndex = useMemo(() => new Map(order.map((id, index) => [id, index])), [order]);
+  motionOf.settle(order);
   const root = useRef<HTMLDivElement>(null);
+  const latest = (module: LiveModule) =>
+    stream.latestTurn !== null && !isSeeded(module) && module.turn === stream.latestTurn;
 
-  // A newer section arriving at the top brings the scroller back up to it.
-  const top = stream.sections[0]?.key ?? null;
+  // A newer answer arriving brings the scroller back up to the protagonists.
+  const top = stream.latestTurn;
   const lastTop = useRef(top);
   useLayoutEffect(() => {
     if (top === lastTop.current) return;
@@ -160,12 +289,22 @@ export function LiveGrid({ stream, modules, scroll = false, renderModule }: Live
     if (scroll && root.current) root.current.scrollTop = 0;
   }, [top, scroll]);
 
+  const bands = useMemo(() => {
+    const out: LiveStreamSection[][] = [];
+    for (const section of stream.sections) {
+      const band = out[section.band] ?? [];
+      band.push(section);
+      out[section.band] = band;
+    }
+    return out.filter(Boolean);
+  }, [stream.sections]);
+
   const headline = stream.headline ? byId.get(stream.headline) : undefined;
   return (
     <div
       className={cn(
-        '@container/live-canvas flex min-w-0 flex-col gap-5 overflow-x-hidden',
-        scroll && 'p-4 md:h-full md:overflow-y-auto md:overscroll-contain',
+        '@container/live-canvas flex min-w-0 flex-col gap-12 overflow-x-hidden',
+        scroll && 'px-4 pt-5 pb-16 md:h-full md:overflow-y-auto md:overscroll-contain md:px-8',
       )}
       data-scroll={scroll ? 'true' : 'false'}
       data-testid="live-grid"
@@ -173,26 +312,40 @@ export function LiveGrid({ stream, modules, scroll = false, renderModule }: Live
     >
       {headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
-          <div
+          <Cell
             className="min-w-0 [container-type:inline-size] [container-name:piece]"
             data-module-id={headline.id}
             data-section="headline"
             data-testid="live-cell"
+            entrance={motionOf.entranceOf(headline.id, 0, false)}
           >
             {renderModule(headline, { headline: true })}
-          </div>
+          </Cell>
+          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
         </section>
+      ) : lede ? (
+        <div className="min-w-0">{lede}</div>
       ) : null}
-      {stream.sections.map((section) => (
-        <Section
-          byId={byId}
-          key={section.key}
-          locale={locale}
-          reduceMotion={reduceMotion}
-          renderModule={renderModule}
-          section={section}
-        />
+      {bands.map((band) => (
+        <div
+          className={cn('grid min-w-0 grid-cols-1 gap-y-12 @4xl/live-canvas:grid-cols-12', GAP)}
+          data-testid="live-canvas-band"
+          key={band.map((section) => section.key).join('+')}
+        >
+          {band.map((section) => (
+            <Section
+              byId={byId}
+              key={section.key}
+              latest={latest}
+              motionOf={motionOf}
+              readingIndex={readingIndex}
+              renderModule={renderModule}
+              section={section}
+            />
+          ))}
+        </div>
       ))}
+      {after}
     </div>
   );
 }

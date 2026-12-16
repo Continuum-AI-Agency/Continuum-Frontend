@@ -61,12 +61,12 @@ import { cn } from '@/lib/utils';
 import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { formatWallClockLabel, UNSCHEDULED_DAY_ID } from './calendar-utils';
 import { CardTargets, StatusBadge, useCardCaption } from './DraftCardBadges';
-import { PublishFailureNotice } from './PublishFailureNotice';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { isReelMissingVideo, MediaStagePill, resolveDraftMediaStage } from './DraftLifecycle';
 import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { cardVariants, draftStatusPresentation } from './draft-card-styles';
+import { PublishFailureNotice } from './PublishFailureNotice';
 import type { OrganicCalendarDraft } from './types';
 import type { DraftDragActivatorAttributes, DraftDragHandle } from './useDraftDragHandle';
 
@@ -338,13 +338,13 @@ export function CalendarDraftCard({
   const applyCustomTime = React.useCallback(() => {
     const normalized = normalizeTimeLabel(pendingTime.trim());
     if (!normalized) {
-      setTimeError('Use format like 9:00 AM or 14:00');
+      setTimeError(uiText('use_format_like_9_00_am_or_14_00_8838815'));
       return;
     }
     setTimeError(null);
     changeTime(normalized);
     setTimePickerOpen(false);
-  }, [changeTime, pendingTime]);
+  }, [changeTime, pendingTime, uiText]);
 
   const triggerButton = (
     <Popover open={timePickerOpen} onOpenChange={setTimePickerOpen}>

@@ -51,10 +51,7 @@ function Question({
             className="inline-flex min-w-0 items-center gap-1 text-muted-foreground text-xs"
             data-answered=""
           >
-            <Check
-              aria-hidden="true"
-              className="size-3 shrink-0 text-emerald-700 dark:text-emerald-300"
-            />
+            <Check aria-hidden="true" className="size-3 shrink-0 text-success-ink" />
             <span className="sr-only">{copy.answered}</span>
             <span className="truncate">{saved}</span>
           </span>
@@ -71,7 +68,7 @@ function Question({
         <span>{question.question}</span>
         {saved ? (
           <span
-            className="inline-flex shrink-0 items-center gap-1 font-normal text-emerald-700 text-xs dark:text-emerald-300"
+            className="inline-flex shrink-0 items-center gap-1 font-normal text-success-ink text-xs"
             data-answered=""
           >
             <Check aria-hidden="true" className="size-3" />

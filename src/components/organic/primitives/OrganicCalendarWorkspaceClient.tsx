@@ -57,7 +57,10 @@ import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
 import { useCalendarDnD } from '../hooks/useCalendarDnD';
 import { useCalendarDraftPersistence } from '../hooks/useCalendarDraftPersistence';
-import { useCalendarPostedContent } from '../hooks/useCalendarPostedContent';
+import {
+  POSTED_CONTENT_LOAD_ERROR,
+  useCalendarPostedContent,
+} from '../hooks/useCalendarPostedContent';
 import { useCalendarRealtimeSync } from '../hooks/useCalendarRealtimeSync';
 import {
   findSelectionFocusTarget,
@@ -1653,7 +1656,9 @@ function OrganicCalendarWorkspaceInner({
     handleGoDraft();
   }, [closePreview, handleGoDraft]);
 
-  const previewLabel = previewPost ? 'Published post preview' : 'Draft preview';
+  const previewLabel = previewPost
+    ? uiText('published_post_preview_67bae87')
+    : uiText('draft_preview_91b829a');
   const previewWhen =
     previewDraft?.dateLabel || (previewPost ? formatPostedWhen(previewPost.post, uiLocale) : '');
   const previewContent = isPreviewOpen ? (
@@ -1929,7 +1934,11 @@ function OrganicCalendarWorkspaceInner({
                             onToday={handleToday}
                             onNextWeek={handleNextWeek}
                             isLoadingPostedContent={isLoadingPostedContent}
-                            postedContentError={postedContentError}
+                            postedContentError={
+                              postedContentError === POSTED_CONTENT_LOAD_ERROR
+                                ? uiText('unable_to_load_posted_content_acce70c')
+                                : postedContentError
+                            }
                             onRetryPostedContent={retryPostedContent}
                             onCreatePost={handleGoDraft}
                             onSelectDraft={handleSelectDraft}

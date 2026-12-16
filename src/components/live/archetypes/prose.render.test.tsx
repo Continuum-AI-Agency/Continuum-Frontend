@@ -21,6 +21,9 @@ const COLD_IMPORT_TIMEOUT_MS = 30_000;
 let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
 beforeAll(async () => {
   ({ ArchetypeBody } = await import('./ArchetypeBody'));
+  // The heavy renderers (table among them) are their own chunks: load them so every draw is
+  // synchronous, as the canvas does once a body is on screen.
+  await (await import('./registry')).preloadArchetypes();
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 

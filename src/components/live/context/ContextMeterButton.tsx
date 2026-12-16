@@ -37,9 +37,7 @@ export function MeterRing({ score, className }: { score: number | null; classNam
         strokeDashoffset={CIRCUMFERENCE * (1 - filled)}
         className={cn(
           'transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none',
-          score !== null && score >= 80
-            ? 'stroke-emerald-600 dark:stroke-emerald-400'
-            : 'stroke-primary',
+          score !== null && score >= 80 ? 'stroke-success' : 'stroke-primary',
         )}
       />
     </svg>

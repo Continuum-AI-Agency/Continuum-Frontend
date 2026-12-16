@@ -3,11 +3,11 @@
 // F39 — "cualquier Canvas se puede compartir como link de solo lectura … El snapshot congela los
 // datos con fecha y hora y respeta la vista cliente."
 //
-// Creates a snapshot of a canvas (who it is for, how much it explains, when it expires), shows the
-// link to copy, and lists the canvas's links with a switch to turn each one off. A client link is
-// always explained for the client (the Backend enforces it; the control says so).
+// Creates a snapshot of a canvas (when it expires), shows the link to copy, and lists the canvas's
+// links with a switch to turn each one off. One way of writing for everyone (owner decision): the
+// link draws every module as written, so the dialog asks for no audience and no explanation level.
 
-import type { LiveExplainLevel, LiveSnapshot, LiveVisibility } from '@continuum/contracts';
+import type { LiveSnapshot } from '@continuum/contracts';
 import { Check, Copy, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -21,8 +21,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ApiError } from '@/lib/api/errors';
 import { useCreateSnapshot, useRevokeSnapshot, useSnapshots } from './api';
@@ -72,8 +70,6 @@ export function ShareDialog({
   const snapshots = useSnapshots(brandId, open);
   const create = useCreateSnapshot(brandId);
   const revoke = useRevokeSnapshot(brandId);
-  const [visibility, setVisibility] = useState<LiveVisibility>('client');
-  const [explain, setExplain] = useState<LiveExplainLevel>('client');
   const [expiry, setExpiry] = useState<ExpiryChoice>('30');
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -86,7 +82,6 @@ export function ShareDialog({
     setError(null);
   }, [open]);
 
-  const level: LiveExplainLevel = visibility === 'client' ? 'client' : explain;
   const mine = (snapshots.data ?? []).filter((snapshot) => snapshot.canvasId === canvasId);
   const now = Date.now();
 
@@ -95,8 +90,6 @@ export function ShareDialog({
     create.mutate(
       {
         canvasId,
-        visibility,
-        explain: level,
         ...(expiry === 'never' ? {} : { expiresInDays: Number(expiry) }),
       },
       {
@@ -126,49 +119,6 @@ export function ShareDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-xs font-medium">{copy.shareWho}</legend>
-            <RadioGroup
-              value={visibility}
-              onValueChange={(value) => {
-                if (value === 'client' || value === 'agency') setVisibility(value);
-              }}
-            >
-              {(['client', 'agency'] as const).map((value) => (
-                <Label key={value} className="flex items-center gap-2 text-sm font-normal">
-                  <RadioGroupItem value={value} data-testid={`live-share-who-${value}`} />
-                  {value === 'client' ? copy.shareWhoClient : copy.shareWhoAgency}
-                </Label>
-              ))}
-            </RadioGroup>
-          </fieldset>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium">{copy.shareLevel}</span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label={copy.shareLevel}
-              value={level}
-              onValueChange={(value) => {
-                const next: string = value;
-                if (next === 'expert' || next === 'client') setExplain(next);
-              }}
-            >
-              <ToggleGroupItem value="expert" disabled={visibility === 'client'}>
-                {copy.expert}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="client" disabled={visibility === 'client'}>
-                {copy.client}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {visibility === 'client' ? (
-              <p className="text-[11px] text-muted-foreground">{copy.shareLevelForced}</p>
-            ) : null}
-          </div>
-
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium">{copy.shareExpiry}</span>
             <ToggleGroup
@@ -229,8 +179,7 @@ export function ShareDialog({
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1 truncate">
-                        {copy.frozenAt(formatWhen(snapshot.frozenAt, locale))} ·{' '}
-                        {snapshot.visibility === 'client' ? copy.client : copy.agencyView}
+                        {copy.frozenAt(formatWhen(snapshot.frozenAt, locale))}
                       </span>
                       {state ? (
                         <Badge variant="muted" className="h-5 text-[10px]">

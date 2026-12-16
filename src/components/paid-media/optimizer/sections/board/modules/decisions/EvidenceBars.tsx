@@ -6,6 +6,7 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { useBoardText } from '../../boardText';
 import { BOARD_COLOR } from '../../palette';
 import type { EvidenceBar } from './evidenceBarsModel';
 
@@ -18,6 +19,7 @@ function widthPct(fill: number): number {
 
 export function EvidenceBars({ bars }: { bars: readonly EvidenceBar[] }) {
   const reduce = useReducedMotion();
+  const word = useBoardText();
   if (bars.length === 0) return null;
   return (
     // One grid for every row, so the tracks start and end at the same x whatever each label and
@@ -33,8 +35,8 @@ export function EvidenceBars({ bars }: { bars: readonly EvidenceBar[] }) {
           data-tone={bar.tone}
           key={`${bar.label}·${bar.value}`}
         >
-          <span className="min-w-0 truncate text-muted-foreground" title={bar.label}>
-            {bar.label}
+          <span className="min-w-0 truncate text-muted-foreground" title={word(bar.label)}>
+            {word(bar.label)}
           </span>
           <span aria-hidden="true" className="relative h-2 rounded-full bg-muted-foreground/[0.07]">
             {/* The mid tone is the palette's neutral, close to the track's own grey: an edge keeps
@@ -61,7 +63,9 @@ export function EvidenceBars({ bars }: { bars: readonly EvidenceBar[] }) {
               />
             ) : null}
           </span>
-          <span className="text-right font-medium text-foreground tabular-nums">{bar.value}</span>
+          <span className="text-right font-medium text-foreground tabular-nums">
+            {word(bar.value)}
+          </span>
         </li>
       ))}
     </ul>

@@ -22,6 +22,7 @@ const SurveyBlock = lazy(() => import('./SurveyBlock'));
 const StepsBlock = lazy(() => import('./StepsBlock'));
 const TemplateBlock = lazy(() => import('../templates/TemplateBlock'));
 const CampaignStructureBlock = lazy(() => import('./CampaignStructureBlock'));
+const LiveModuleBlock = lazy(() => import('./LiveModuleBlock'));
 
 const BLOCK_REGISTRY: Record<
   string,
@@ -40,6 +41,7 @@ const BLOCK_REGISTRY: Record<
   steps: StepsBlock,
   answer_template: TemplateBlock,
   campaign_structure: CampaignStructureBlock,
+  live_module: LiveModuleBlock,
 } as Record<
   string,
   React.LazyExoticComponent<React.ComponentType<{ block: never; isStreaming: boolean }>>

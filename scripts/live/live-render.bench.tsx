@@ -14,9 +14,7 @@
  *   - Sessions: the list, the module counts, an opened session's own modules;
  *   - realtime: a broadcast row transforms its module in place (same DOM node), a truncated row
  *     refetches, a saved canvas opens;
- *   - V2: the agency tools sheet opens its four views from the header, and the client view (F40)
- *     takes every agency surface off the page (header tools, rail, brief, Sessions, chat, and each
- *     frame's menu, Recipe, suggestion and share controls) and puts it back when switched off.
+ *   - V2: the agency tools sheet opens its views (the profile menu's Agencia).
  * Two boundaries are stood in for, and only these: the HTTP client answers the recorded /api/live
  * responses (any other route answers 404, "not deployed"), and the realtime transport is captured
  * so the bench can deliver rows the way the trigger would.
@@ -31,7 +29,6 @@ import {
   type LiveModule,
   type LiveSession,
   liveCanvasesResponseSchema,
-  liveClientView,
   liveModuleToRow,
   liveNowResponseSchema,
   liveSessionsResponseSchema,
@@ -39,7 +36,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import recording from './fixtures/live-recorded.json';
 
 // ---------------------------------------------------------------------------------------------
@@ -307,34 +304,38 @@ for (const locale of ['en', 'es'] as const) {
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         dash(locale, 'live_title'),
       );
-      // The demo's one header line: brand · canvas, then the tools; Sessions, saving and the
-      // gallery are entries of the "…" menu, not tabs or sidebar buttons.
-      expect(screen.getByTestId('live-header-title').textContent).toBe(
-        `Brand A · ${dash(locale, 'live_canvases_now')}`,
-      );
-      expect(screen.queryAllByRole('tab')).toHaveLength(0);
-      const menu = screen.getByTestId('live-header-menu-panel');
-      expect(within(menu).getByTestId('live-menu-sessions').textContent).toBe(
-        dash(locale, 'live_tab_sessions'),
-      );
-      expect(within(menu).getByTestId('live-menu-save').textContent).toBe(
-        dash(locale, 'live_canvases_save_title'),
-      );
-      expect(within(menu).getByTestId('live-all-modules-link').textContent).toBe(
-        dash(locale, 'live_canvases_all_modules'),
-      );
-      expect(screen.getByTestId('live-canvas-now').textContent).toContain(
+      // The top bars (owner-approved mockup, 2026-12-14): bar 1's panel tabs (with no app header
+      // here they stand as the page's own row) hold Ahora and every saved canvas; "+" holds the
+      // places the old column kept (Conversaciones, the module library); "…" saves a copy.
+      const tabs = await screen.findByTestId('live-tabs', undefined, { timeout: 10_000 });
+      expect(within(tabs).getByTestId('live-tab-now').textContent).toBe(
         dash(locale, 'live_canvases_now'),
       );
-      // The sidebar is Ahora and the saved canvases, nothing else.
-      const sidebar = screen.getByTestId('live-canvas-rail');
-      expect(within(sidebar).queryByTestId('live-all-modules-link')).toBeNull();
-      expect(within(sidebar).queryByTestId('live-canvas-save')).toBeNull();
-      expect(within(sidebar).queryAllByRole('link')).toHaveLength(0);
-      for (const canvas of canvases.filter((c) => c.kind === 'saved')) {
-        expect(within(screen.getByTestId('live-canvas-rail')).getByText(canvas.name)).toBeTruthy();
-        expect(within(screen.getByTestId('live-canvas-chips')).getByText(canvas.name)).toBeTruthy();
+      for (const canvas of canvases.filter((c) => c.kind === 'saved' && !c.archivedAt)) {
+        expect(within(tabs).getByText(canvas.name)).toBeTruthy();
       }
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('live-tab-new'));
+      });
+      expect((await screen.findByTestId('live-menu-sessions')).textContent).toBe(
+        dash(locale, 'live_topbar_sessions'),
+      );
+      expect(screen.getByTestId('live-all-modules-link').textContent).toBe(
+        dash(locale, 'live_topbar_library'),
+      );
+      await act(async () => {
+        fireEvent.keyDown(screen.getByTestId('live-tab-new-menu'), { key: 'Escape' });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('live-header-menu'));
+      });
+      const menu = await screen.findByTestId('live-header-menu-panel');
+      expect(within(menu).getByTestId('live-menu-save').textContent).toBe(
+        dash(locale, 'live_topbar_save_copy'),
+      );
+      await act(async () => {
+        fireEvent.keyDown(menu, { key: 'Escape' });
+      });
 
       await waitFor(() =>
         expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
@@ -397,9 +398,14 @@ for (const locale of ['en', 'es'] as const) {
 
     test('Sessions: the list, module counts, and an opened session shows its own modules', async () => {
       const { view } = renderShell(locale);
-      fireEvent.click(screen.getByTestId('live-menu-sessions'));
+      await act(async () => {
+        fireEvent.click(await screen.findByTestId('live-tab-new'));
+      });
+      await act(async () => {
+        fireEvent.click(await screen.findByTestId('live-menu-sessions'));
+      });
       expect(screen.getByTestId('live-header-title').textContent).toBe(
-        `Brand A · ${dash(locale, 'live_tab_sessions')}`,
+        dash(locale, 'live_topbar_sessions'),
       );
       await waitFor(() =>
         expect(screen.getAllByTestId('live-session-row').length).toBe(sessions.length),
@@ -445,17 +451,24 @@ describe('the Live tools are mounted on the page', () => {
   test('header tools, the Recipe on every module, the chat box, and point-and-ask reaching the chat', async () => {
     const { view } = renderShell('es');
     const tools = screen.getByTestId('live-header-tools');
-    for (const id of [
-      'inbox-counter',
-      'watchman-button',
-      'context-meter-button',
-      // V2: the competition wall (F27), the brand's dates (F33), the agency tools (F41–F44, F38).
-      'competition-button',
-      'brand-dates-button',
-      'agency-tools-button',
-    ]) {
-      expect(within(tools).getByTestId(id)).toBeTruthy();
+    // Bar 2: Contexto; Scout, the competition wall (F27) and the brand's dates (F33) are rows of
+    // its "…" menu (Herramientas). The agency tools moved to the profile menu. "Acciones" left the
+    // bar with Ejecutar (2026-12-15), a panel tab of its own.
+    expect(within(tools).queryByTestId('inbox-counter')).toBeNull();
+    expect(
+      await screen.findByTestId('live-tab-execute', undefined, { timeout: 5_000 }),
+    ).toBeTruthy();
+    expect(within(tools).getByTestId('context-meter-button')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    const menu = await screen.findByTestId('live-header-menu-panel');
+    for (const id of ['watchman-button', 'competition-button', 'brand-dates-button']) {
+      expect(within(menu).getByTestId(id)).toBeTruthy();
     }
+    await act(async () => {
+      fireEvent.keyDown(menu, { key: 'Escape' });
+    });
     await waitFor(() => expect(moduleEls(view.container).length).toBe(visible(now.modules).length));
     // Every module sits inside its Recipe glow (F07); every full one carries its Recipe (F03),
     // which says nothing here because the bench serves no Recipe route.
@@ -489,11 +502,26 @@ describe('the Live tools are mounted on the page', () => {
   });
 });
 
-describe('V2: the agency tools and the client view on the real page', () => {
-  test('the header opens the agency sheet with its Brands, Handoff, Rule, Call, Live call and Network views', async () => {
-    renderShell('es');
-    fireEvent.click(
-      within(screen.getByTestId('live-header-tools')).getByTestId('agency-tools-button'),
+describe('V2: the agency tools on the real page', () => {
+  test('the agency sheet (the profile menu Agencia) opens its Brands, Handoff, Rule, Call, Live call and Network views', async () => {
+    const { AgencySheet } = await import('@/components/live/agency/AgencyToolsButton');
+    function Agency() {
+      const [tab, setTab] = useState('brands');
+      return (
+        <AgencySheet
+          brandId={BRAND_ID}
+          open
+          onOpenChange={() => {}}
+          tab={tab}
+          onTab={setTab}
+          onOpenCanvas={() => {}}
+        />
+      );
+    }
+    render(
+      <Providers locale="es" queryClient={client()}>
+        <Agency />
+      </Providers>,
     );
     const sheet = await screen.findByRole('dialog');
     const tabs = within(sheet).getAllByRole('tab');
@@ -512,122 +540,6 @@ describe('V2: the agency tools and the client view on the real page', () => {
     expect(await within(sheet).findByText('Sesión desde una llamada')).toBeTruthy();
     expect(within(sheet).getByTestId('call-file-pick').textContent).toContain('Subir archivo');
   });
-
-  // Agency surfaces by test id: none may be on the page in the client view.
-  const AGENCY_TEST_IDS = [
-    'inbox-counter',
-    'watchman-button',
-    'connection-lights',
-    'context-meter-button',
-    'brand-dates-button',
-    'agency-tools-button',
-    // V3: the trend radar, live listening and the remake drop zone are the team's.
-    'trends-button',
-    'listening-button',
-    'remake-dropzone',
-    // V3.1: the header's remake entry, the chat toggle and the sidebar are the team's too.
-    'live-menu-remake',
-    'live-chat-toggle',
-    'live-sidebar',
-    'live-menu-sessions',
-    'live-menu-save',
-    'live-all-modules-link',
-    'live-canvas-rail',
-    'live-canvas-chips',
-    'live-now-brief',
-    'since-last-visit',
-    'suggested-questions',
-    'recipe-bar',
-    'recipe-bar-loading',
-    'module-suggestion',
-    'module-connection-notice',
-    'funnel-sales-offer',
-    'live-module-share-controls',
-    'live-module-visibility',
-    'live-explain-toggle',
-    'live-share',
-    'live-pulse',
-    'live-canvas-visibility',
-  ] as const;
-
-  for (const locale of ['en', 'es'] as const) {
-    test(`the client view hides every agency surface and the switch brings them back (${locale})`, async () => {
-      // Mark every module client-visible: the client view then draws exactly the client-safe ones.
-      const marked = {
-        ...now,
-        modules: now.modules.map((module) => ({ ...module, visibility: 'client' as const })),
-      };
-      const clientSafe = liveClientView(visible(marked.modules), locale);
-      expect(clientSafe.length).toBeGreaterThan(0);
-      const { view } = renderShell(locale, client(), marked);
-      await waitFor(() =>
-        expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
-      );
-      // The agency view carries its tools.
-      expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
-      expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
-      expect(screen.getByTestId('trends-button')).toBeTruthy();
-      expect(screen.getByTestId('listening-button')).toBeTruthy();
-      // V3.1: the remake gesture is a header-menu entry (and a drop on the canvas); a module's
-      // share controls live in its "…" menu.
-      expect(screen.getByTestId('live-menu-remake')).toBeTruthy();
-      expect(screen.getByTestId('live-chat-toggle')).toBeTruthy();
-      const menus = screen.getAllByLabelText(dash(locale, 'live_module_menu'));
-      expect(menus.length).toBeGreaterThan(0);
-      act(() => {
-        fireEvent.click(menus[0] as HTMLElement);
-      });
-      expect((await screen.findAllByTestId('live-module-share-controls')).length).toBeGreaterThan(
-        0,
-      );
-      act(() => {
-        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-      });
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
-
-      const toggle = screen.getByTestId('live-client-view').querySelector('[role="switch"]');
-      if (!toggle) throw new Error('no client view switch');
-      act(() => {
-        fireEvent.click(toggle);
-      });
-      await waitFor(() => expect(moduleEls(view.container).length).toBe(clientSafe.length));
-
-      for (const id of AGENCY_TEST_IDS) expect(screen.queryAllByTestId(id)).toHaveLength(0);
-      expect(screen.queryAllByLabelText(dash(locale, 'live_module_menu'))).toHaveLength(0);
-      // The chat keeps its conversation but is off the page.
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeTruthy();
-      // What a client may see stays: the title, the competition wall, Present, the way back.
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-        dash(locale, 'live_title'),
-      );
-      expect(screen.getByTestId('competition-button')).toBeTruthy();
-      expect(screen.getByTestId('live-present')).toBeTruthy();
-      expect(screen.getByTestId('live-client-view')).toBeTruthy();
-      for (const el of moduleEls(view.container)) {
-        expect(el.getAttribute('data-client-view')).toBe('true');
-        const explained = el.querySelector('[data-testid="live-explained-module"]');
-        if (el.querySelector('[data-testid="live-module-body"]'))
-          expect(explained?.getAttribute('data-explain-level')).toBe('client');
-        // Nothing in a client frame offers to act: no row action, no envelope fix. An unavailable
-        // read keeps its Retry (an `op: refresh`, a re-read that writes nothing).
-        expect(el.querySelectorAll('[data-action-kind]:not([data-action-kind="op"])')).toHaveLength(
-          0,
-        );
-      }
-
-      act(() => {
-        fireEvent.click(toggle);
-      });
-      await waitFor(() =>
-        expect(moduleEls(view.container).length).toBe(visible(now.modules).length),
-      );
-      expect(screen.getByTestId('inbox-counter')).toBeTruthy();
-      expect(screen.getByTestId('live-menu-sessions')).toBeTruthy();
-      expect(screen.getByTestId('live-canvas-rail')).toBeTruthy();
-      expect(screen.getByTestId('live-chat-form').closest('[hidden]')).toBeNull();
-    });
-  }
 });
 
 describe('realtime keeps the page live', () => {
@@ -713,14 +625,15 @@ describe('canvases', () => {
   test('opening the saved canvas reads it and names it locked', async () => {
     const { view } = renderShell('es');
     const saved = canvases.find((c) => c.kind === 'saved') as LiveCanvas;
-    fireEvent.click(within(screen.getByTestId('live-canvas-rail')).getByText(saved.name));
+    fireEvent.click(within(await screen.findByTestId('live-tabs')).getByText(saved.name));
     await waitFor(() => expect(calls).toContain(`GET /api/live/canvases/${saved.id}`));
     await waitFor(() =>
       expect(moduleEls(view.container).length).toBe(visible(savedCanvas.modules).length),
     );
-    if (saved.locked)
-      expect(view.container.textContent).toContain(dash('es', 'live_canvases_locked_note'));
-    expect(screen.getByTestId('live-header-title').textContent).toBe(`Brand A · ${saved.name}`);
+    const tab = within(screen.getByTestId('live-tabs')).getByText(saved.name).closest('[role=tab]');
+    expect(tab?.getAttribute('aria-selected')).toBe('true');
+    // A frozen panel wears the lock after its name on its tab.
+    if (saved.locked) expect(tab?.querySelector('[data-testid="live-tab-frozen"]')).toBeTruthy();
   });
 
   test('aged and shelved modules stay on the canvas, drawn in full', async () => {

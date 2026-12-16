@@ -9,6 +9,7 @@
 import type { BoardData, LiveBoardCard, LiveSelectionElement } from '@continuum/contracts';
 import { SelectableMark } from '@/components/live/ask';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
 import {
@@ -137,7 +138,7 @@ export function BoardView({ module, data, size }: ArchetypeViewProps<'board'>) {
               <span className="text-muted-foreground text-xs tabular-nums">{total(column)}</span>
             </header>
             {column.cards.length === 0 ? (
-              <p className="px-0.5 text-muted-foreground text-xs">{copy.emptyColumn}</p>
+              <LiveEmpty className="px-0.5" inline message={copy.emptyColumn} />
             ) : null}
             {column.cards.slice(0, limit).map((card) => (
               <BoardCard card={card} dense={!wide} key={card.id} module={module} />

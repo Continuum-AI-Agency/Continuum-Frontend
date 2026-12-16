@@ -38,10 +38,7 @@ export function ExpiringFactPrompt({
       aria-label={copy.confirmTitle}
     >
       <p className="flex items-start gap-1.5 text-xs font-medium text-foreground">
-        <Clock
-          aria-hidden="true"
-          className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-300"
-        />
+        <Clock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <span>{item.confirmPrompt[locale]}</span>
       </p>
       <div className="flex flex-wrap gap-2">

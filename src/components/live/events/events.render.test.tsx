@@ -10,6 +10,8 @@ import { CalendarDays } from 'lucide-react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import {
   COUNTRY_FROM_TIMEZONE,
   COUNTRY_UNSET,
@@ -98,7 +100,12 @@ function Providers({ locale = 'es', children }: { locale?: string; children: Rea
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <NextIntlClientProvider
+        locale={locale}
+        // The shared Live states (states/) speak from the dashboard catalog.
+        messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+        timeZone="UTC"
+      >
         {children}
       </NextIntlClientProvider>
     </QueryClientProvider>

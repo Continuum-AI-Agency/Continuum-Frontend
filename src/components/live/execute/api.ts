@@ -1,0 +1,231 @@
+'use client';
+
+// Ejecutar — reads and writes over the Backend's /api/live/execute/executions routes
+// (LIVE_EXECUTIONS_HTTP_PATHS), every answer parsed against the contracts schema.
+//
+// There is no realtime for Executions: a list polls every 10s while something in it is running,
+// and otherwise re-reads when the window regains focus and after every write. Until the
+// migration is applied every route answers 503 not_deployed; that is a state the tab draws
+// calmly, never retried.
+
+import {
+  type Execution,
+  type ExecutionApproveRequest,
+  type ExecutionEditRequest,
+  type ExecutionListResponse,
+  type ExecutionListView,
+  type ExecutionProposal,
+  type ExecutionResponse,
+  executionListResponseSchema,
+  executionResponseSchema,
+  liveExecutionsHttpPath,
+} from '@continuum/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/lib/api/errors';
+import { request } from '@/lib/api/http';
+import { executeQueryKeys } from './keys';
+
+export { executeQueryKeys };
+
+const RUNNING_POLL_MS = 10_000;
+
+const withQuery = (path: string, params: Record<string, string>) =>
+  `${path}?${new URLSearchParams(params).toString()}`;
+
+/** What the Backend answered a refused call with, as the tab tells it apart. */
+export type ExecuteErrorCode =
+  | 'not_deployed'
+  | 'needs_exception'
+  | 'insufficient_credits'
+  | 'not_yet'
+  | 'invalid_transition'
+  | 'cannot_approve'
+  | 'failed';
+
+const KNOWN: readonly ExecuteErrorCode[] = [
+  'not_deployed',
+  'needs_exception',
+  'insufficient_credits',
+  'not_yet',
+  'invalid_transition',
+  'cannot_approve',
+];
+
+export function executeErrorOf(error: unknown): ExecuteErrorCode {
+  if (!(error instanceof ApiError)) return 'failed';
+  const said = error.payload?.error;
+  const code = typeof said === 'string' ? said : error.code;
+  return KNOWN.find((known) => known === code) ?? 'failed';
+}
+
+/** The Backend's own sentence for a refusal (the credits short by how much, the scheduled time). */
+export function executeErrorDetail(error: unknown): string | null {
+  return error instanceof ApiError && typeof error.payload?.message === 'string'
+    ? error.payload.message
+    : null;
+}
+
+export const isNotDeployed = (error: unknown) => executeErrorOf(error) === 'not_deployed';
+
+export const executeApi = {
+  list: (brandId: string, view: ExecutionListView) =>
+    request<ExecutionListResponse>({
+      path: withQuery(liveExecutionsHttpPath('list'), { brandId, view }),
+      schema: executionListResponseSchema,
+    }),
+  get: (brandId: string, id: string) =>
+    request<ExecutionResponse>({
+      path: withQuery(liveExecutionsHttpPath('one', id), { brandId }),
+      schema: executionResponseSchema,
+    }),
+  create: (brandId: string, proposal: ExecutionProposal, submit = true) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('list'),
+      method: 'POST',
+      body: { brandId, proposal, submit },
+      schema: executionResponseSchema,
+    }),
+  edit: (brandId: string, id: string, patch: Omit<ExecutionEditRequest, 'brandId'>) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('one', id),
+      method: 'PATCH',
+      body: { brandId, ...patch },
+      schema: executionResponseSchema,
+    }),
+  submit: (brandId: string, id: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('submit', id),
+      method: 'POST',
+      body: { brandId },
+      schema: executionResponseSchema,
+    }),
+  approve: (brandId: string, id: string, body: Omit<ExecutionApproveRequest, 'brandId'>) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('approve', id),
+      method: 'POST',
+      body: { brandId, ...body },
+      schema: executionResponseSchema,
+    }),
+  execute: (brandId: string, id: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('execute', id),
+      method: 'POST',
+      body: { brandId, dryRun: false },
+      schema: executionResponseSchema,
+    }),
+  undo: (brandId: string, id: string, stepIds?: string[]) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('undo', id),
+      method: 'POST',
+      body: { brandId, ...(stepIds ? { stepIds } : {}) },
+      schema: executionResponseSchema,
+    }),
+  measure: (brandId: string, id: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('measure', id),
+      method: 'POST',
+      body: { brandId },
+      schema: executionResponseSchema,
+    }),
+  retry: (brandId: string, id: string, stepId: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('retry', id, stepId),
+      method: 'POST',
+      body: { brandId, dryRun: false },
+      schema: executionResponseSchema,
+    }),
+  complete: (brandId: string, id: string, stepId: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('complete', id, stepId),
+      method: 'POST',
+      body: { brandId },
+      schema: executionResponseSchema,
+    }),
+};
+
+const somethingRuns = (executions: readonly Execution[] | undefined) =>
+  (executions ?? []).some(
+    (execution) =>
+      execution.status === 'running' || execution.steps.some((step) => step.status === 'running'),
+  );
+
+/** One view of the tab: polled while something in it runs, re-read on focus otherwise. */
+export function useExecutions(brandId: string, view: ExecutionListView, enabled = true) {
+  return useQuery({
+    queryKey: executeQueryKeys.list(brandId, view),
+    queryFn: () => executeApi.list(brandId, view),
+    enabled: enabled && Boolean(brandId),
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      somethingRuns(query.state.data?.executions) ? RUNNING_POLL_MS : false,
+    retry: (failures, error) => !isNotDeployed(error) && failures < 2,
+  });
+}
+
+/** One Execution with its log, for the detail sheet. */
+export function useExecution(brandId: string, id: string | null) {
+  return useQuery({
+    queryKey: executeQueryKeys.one(brandId, id ?? ''),
+    queryFn: () => executeApi.get(brandId, id ?? ''),
+    enabled: Boolean(brandId && id),
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.execution && somethingRuns([query.state.data.execution])
+        ? RUNNING_POLL_MS
+        : false,
+    retry: (failures, error) => !isNotDeployed(error) && failures < 2,
+  });
+}
+
+export type ExecuteAction =
+  | { kind: 'approve'; id: string; execute: boolean; exceptionNote?: string }
+  | { kind: 'submit'; id: string }
+  | { kind: 'execute'; id: string }
+  | { kind: 'undo'; id: string; stepIds?: string[] }
+  | { kind: 'measure'; id: string }
+  | { kind: 'retry'; id: string; stepId: string }
+  | { kind: 'complete'; id: string; stepId: string }
+  | { kind: 'edit'; id: string; patch: Omit<ExecutionEditRequest, 'brandId'> };
+
+export function runExecuteAction(brandId: string, action: ExecuteAction) {
+  switch (action.kind) {
+    case 'approve':
+      return executeApi.approve(brandId, action.id, {
+        execute: action.execute,
+        ...(action.exceptionNote ? { exceptionNote: action.exceptionNote } : {}),
+      });
+    case 'submit':
+      return executeApi.submit(brandId, action.id);
+    case 'execute':
+      return executeApi.execute(brandId, action.id);
+    case 'undo':
+      return executeApi.undo(brandId, action.id, action.stepIds);
+    case 'measure':
+      return executeApi.measure(brandId, action.id);
+    case 'retry':
+      return executeApi.retry(brandId, action.id, action.stepId);
+    case 'complete':
+      return executeApi.complete(brandId, action.id, action.stepId);
+    case 'edit':
+      return executeApi.edit(brandId, action.id, action.patch);
+  }
+}
+
+/** Every write: the tab's views and the one Execution are read again afterwards, also on a refusal
+ *  (an invalid_transition means the screen is behind). */
+export function useExecuteAction(brandId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (action: ExecuteAction) => runExecuteAction(brandId, action),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+  });
+}
+
+export function useCreateExecution(brandId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (proposal: ExecutionProposal) => executeApi.create(brandId, proposal, true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+  });
+}

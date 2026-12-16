@@ -16,6 +16,10 @@
 //            module comes back with its receipt, and Undo when the platform (or the previous value)
 //            allows it — Undo is itself previewed, then sent to the inbox.
 //
+// The preview and the receipt are the one action flow's (contracts actionFlow.ts, inbox
+// ActionPreview.tsx): this form reads its stored preview through liveActionPreviewOfExecutable and
+// draws the same changes, spend effect and revert line the inbox card draws.
+//
 // Used by the executable_form archetype renderer and by Sessions. The module may arrive from a
 // canvas query or stand alone, so the newest copy (the route's answer) is the one drawn.
 
@@ -25,6 +29,8 @@ import {
   type LiveExecFieldValue,
   type LiveInboxAction,
   type LiveModule,
+  liveActionPreviewOfExecutable,
+  liveActionReceiptOfExecutable,
 } from '@continuum/contracts';
 import {
   ArrowRight,
@@ -41,6 +47,13 @@ import {
   prelaunchOfAction,
   useProposeFromExecute,
 } from '@/components/live/inbox';
+import {
+  ActionApprovalNote,
+  ActionAudit,
+  ActionChanges,
+  ActionRevert,
+  ActionSpend,
+} from '@/components/live/inbox/ActionPreview';
 import {
   PrelaunchChecklist,
   type PrelaunchChecklistState,
@@ -270,7 +283,7 @@ export function ExecutableFormBody(props: BodyProps) {
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 px-2.5 py-1.5 text-red-700 text-xs dark:text-red-300"
+          className="rounded-md border border-destructive/30 px-2.5 py-1.5 text-destructive-ink text-xs"
         >
           {errorMessage(error, copy)}
         </p>
@@ -291,6 +304,7 @@ export function ExecutableFormBody(props: BodyProps) {
                 {copy.sentWithNote} <span className="text-foreground">{sentNote}</span>
               </p>
             ) : null}
+            <ActionAudit entries={proposed.audit} />
           </div>
         ) : showPreview && data.preview ? (
           <>
@@ -348,10 +362,7 @@ function Warnings({ items }: { items: string[] }) {
   return (
     <ul className="flex flex-col gap-1" data-testid="executable-warnings">
       {unique.map((warning) => (
-        <li
-          key={warning}
-          className="flex items-start gap-1.5 text-amber-800 text-xs dark:text-amber-300"
-        >
+        <li key={warning} className="flex items-start gap-1.5 text-warning text-xs">
           <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
           <span>{warning}</span>
         </li>
@@ -399,7 +410,7 @@ function PreviewPanel({
   copy: ExecutableCopy;
   minutes: number | null;
 }) {
-  const preview = data.preview;
+  const preview = liveActionPreviewOfExecutable(data);
   if (!preview) return null;
   return (
     <section
@@ -416,38 +427,16 @@ function PreviewPanel({
           </span>
         ) : null}
       </div>
-      <table className="w-full table-fixed text-xs">
-        <tbody>
-          {preview.diff.map((row, index) => (
-            <tr
-              key={`${row.label}-${index}`}
-              className="border-border/50 border-t first:border-t-0"
-              data-testid="executable-diff-row"
-            >
-              <th
-                scope="row"
-                className="w-2/5 py-1 pr-2 text-left font-normal text-muted-foreground align-top"
-              >
-                {row.label}
-              </th>
-              <td className="py-1 align-top">
-                {row.from !== null ? (
-                  <span className="mr-1.5 tabular-nums text-muted-foreground line-through decoration-muted-foreground/60 break-words">
-                    {row.from}
-                  </span>
-                ) : null}
-                <span className="font-medium tabular-nums break-words">{row.to ?? '—'}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ActionChanges changes={preview.changes} rowTestId="executable-diff-row" />
+      <ActionSpend spend={preview.spend} />
+      <ActionRevert revert={preview.revert} />
       {preview.requiresAdmin ? (
-        <p className="flex items-start gap-1.5 text-red-700 text-xs dark:text-red-300">
+        <p className="flex items-start gap-1.5 text-destructive-ink text-xs">
           <ShieldAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
           {copy.adminNeeded}
         </p>
       ) : null}
+      {preview.writesPlatform ? <ActionApprovalNote /> : null}
     </section>
   );
 }
@@ -464,7 +453,7 @@ function Receipt({
   onUndo: () => void;
 }) {
   const locale = useExecutableLocale();
-  const receipt = data.receipt;
+  const receipt = liveActionReceiptOfExecutable(data);
   if (!receipt) return null;
   const at = new Date(receipt.at);
   const time = Number.isNaN(at.getTime())
@@ -479,7 +468,7 @@ function Receipt({
       data-testid="executable-receipt"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-1.5 font-medium text-emerald-700 text-xs dark:text-emerald-300">
+        <h4 className="flex items-center gap-1.5 font-medium text-success-ink text-xs">
           <Check className="size-3.5" aria-hidden />
           {copy.receiptTitle}
         </h4>
@@ -487,14 +476,14 @@ function Receipt({
       </div>
       <p className="text-xs leading-snug">{receipt.summary}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {receipt.operationId ? (
+        {receipt.platformRef ? (
           <span className="font-mono text-[11px] text-muted-foreground">
-            {copy.operation(receipt.operationId)}
+            {copy.operation(receipt.platformRef)}
           </span>
         ) : (
           <span />
         )}
-        {receipt.undoable ? (
+        {receipt.revert.status === 'available' ? (
           <Button
             size="sm"
             variant="outline"
@@ -506,7 +495,7 @@ function Receipt({
             {copy.undo}
           </Button>
         ) : (
-          <span className="text-muted-foreground text-xs">{copy.undoUnavailable}</span>
+          <ActionRevert revert={receipt.revert} />
         )}
       </div>
     </section>
@@ -560,7 +549,7 @@ function FieldControl({
         invalid={problem !== null}
       />
       {problem && !(problem === copy.required && value === null) ? (
-        <span className="text-[11px] text-red-700 dark:text-red-300">{problem}</span>
+        <span className="text-[11px] text-destructive-ink">{problem}</span>
       ) : field.help ? (
         <span className="text-[11px] text-muted-foreground leading-snug">{field.help}</span>
       ) : null}

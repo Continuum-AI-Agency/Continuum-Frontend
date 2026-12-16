@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { ArchetypeBody } from '../archetypes';
+import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { type RemakeSource, useConfirmRemake, useInspection, useStartInspection } from './api';
 import type { RemakeInspectionResponse } from './contract';
 import { type RemakeLocale, useRemakeCopy, useRemakeLocale } from './copy';

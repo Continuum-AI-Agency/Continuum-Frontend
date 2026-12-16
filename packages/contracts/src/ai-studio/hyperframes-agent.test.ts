@@ -6,8 +6,10 @@ import {
   hyperframesAgentNodeDataSchema,
   hyperframesAgentTurnRequestSchema,
   hyperframesBrowserReviewRequestSchema,
+  hyperframesStoryPlanRequestSchema,
   hyperframesTemporalMetricsSchema,
 } from './hyperframes-agent';
+import { createNodeData } from './workflow-graph';
 
 describe('HyperFrames agent contracts', () => {
   it('defaults a new node to the first benchmark model and browser render settings', () => {
@@ -25,6 +27,20 @@ describe('HyperFrames agent contracts', () => {
       resolution: '1080p',
       status: 'idle',
     });
+  });
+
+  // A node fresh from createNodeData sends `energy: data.energy` to story-plan; without a
+  // seeded default the first request was a 400 "Invalid HyperFrames request".
+  it('seeds energy on a new node and defaults it on a story-plan request', () => {
+    expect(createNodeData('hyperframesAgent').data.energy).toBe('balanced');
+    const parsed = hyperframesStoryPlanRequestSchema.safeParse({
+      brandId: '00000000-0000-4000-8000-000000000000',
+      prompt: 'Launch',
+      aspectRatio: '16:9',
+      durationSeconds: 10,
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.energy).toBe('balanced');
   });
 
   it('loads saved nodes from the previous model without changing the active model', () => {

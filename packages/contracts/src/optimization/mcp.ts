@@ -10,6 +10,7 @@
 // MCP surface never drifts from the HTTP boundary the dashboard uses.
 
 import { z } from 'zod';
+import { clientReportStatusSchema, weeklyClientReportSchema } from '../client-report/weekly';
 import {
   AdsetBudgetSchema,
   AngleMatrixCellSchema,
@@ -53,6 +54,7 @@ export const OptimizerQueryActionSchema = z.enum([
   'status', // compact agent status for one portfolio
   'insight', // plain-language rephrasing of one recommendation's reason
   'renewal_tasks', // the brand's open renewal work items (opened when a rec is approved)
+  'weekly_report', // the latest weekly client performance report (Performance → Reports)
 ]);
 export type OptimizerQueryAction = z.infer<typeof OptimizerQueryActionSchema>;
 
@@ -108,6 +110,7 @@ export const OptimizerQueryInputSchema = z.discriminatedUnion('action', [
     brand_id: z.string().uuid(),
     status: RenewalTaskStatusSchema.optional(), // defaults to 'open' server-side
   }),
+  z.object({ action: z.literal('weekly_report'), brand_id: z.string().uuid() }),
 ]);
 export type OptimizerQueryInput = z.infer<typeof OptimizerQueryInputSchema>;
 
@@ -163,6 +166,12 @@ export const OptimizerQueryOutputSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('renewal_tasks'),
     tasks: z.array(RenewalTaskSchema),
+  }),
+  /** The latest weekly client report the caller may see: reviewed, or a flagged draft for staff. */
+  z.object({
+    action: z.literal('weekly_report'),
+    status: clientReportStatusSchema.nullable(),
+    report: weeklyClientReportSchema.nullable(),
   }),
 ]);
 export type OptimizerQueryOutput = z.infer<typeof OptimizerQueryOutputSchema>;
@@ -304,14 +313,19 @@ export type CreateFromSuggestionRequest = z.infer<typeof CreateFromSuggestionReq
  *  (active | paused | archived) and `optimizer_update_portfolio` writes only
  *  `optimizer.portfolios` columns — pausing a portfolio stops optimization cycles
  *  and never touches Meta ad delivery. Ad pause stays HUMAN-ONLY and is exposed
- *  nowhere on the MCP surface. The one escalation the patch DOES admit is
- *  `apply_mode:'autopilot'` (arming autonomous budget writes); the MCP tool
- *  refuses that value — arming autonomy is a dashboard act. */
+ *  nowhere on the MCP surface. The escalations the patch DOES admit are
+ *  `apply_mode:'autopilot'` (arming autonomous budget writes), `autopilot_scopes`
+ *  and `autogen`; the MCP tool lets only an owner/admin set them, preview → confirm. */
 export const UpdatePortfolioRequestSchema = z.object({
   portfolio_id: z.string().uuid(),
   patch: UpdatePortfolioPatchSchema,
 });
 export type UpdatePortfolioRequest = z.infer<typeof UpdatePortfolioRequestSchema>;
+
+/** The MCP arm: the same request plus the confirm_token an autonomy-widening patch needs. */
+export const UpdatePortfolioMcpRequestSchema = UpdatePortfolioRequestSchema.extend({
+  confirm_token: z.string().optional(),
+});
 
 /** Archive a portfolio (soft — stops future cycles, keeps history). */
 export const ArchivePortfolioRequestSchema = z.object({
@@ -338,6 +352,8 @@ export const RunCycleMcpRequestSchema = z.object({
   portfolio_id: z.string().uuid(),
   brandId: z.string().uuid().optional(),
   accountId: z.string().optional(),
+  /** Required to run a cycle on an armed autopilot portfolio (preview → confirm). */
+  confirm_token: z.string().optional(),
 });
 export type RunCycleMcpRequest = z.infer<typeof RunCycleMcpRequestSchema>;
 
@@ -374,7 +390,7 @@ export const OptimizerManageInputSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('update_portfolio'),
-    payload: UpdatePortfolioRequestSchema,
+    payload: UpdatePortfolioMcpRequestSchema,
   }),
   z.object({
     action: z.literal('archive_portfolio'),

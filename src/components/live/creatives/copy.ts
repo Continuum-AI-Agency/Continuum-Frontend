@@ -30,6 +30,7 @@ export type CreativesCopy = {
   vsAverage: (ratio: string) => string;
   openPiece: (name: string) => string;
   askAbout: string;
+  askJaina: string;
   viewOnPlatform: string;
   metrics: string;
   performance: string;
@@ -81,6 +82,7 @@ const ES: CreativesCopy = {
   vsAverage: (ratio) => `${ratio} el promedio`,
   openPiece: (name) => `Abrir la ficha de ${name}`,
   askAbout: 'Preguntar sobre esto',
+  askJaina: 'Preguntar a Jaina',
   viewOnPlatform: 'Ver la publicación',
   metrics: 'Métricas (7 días)',
   performance: 'Contra el promedio',
@@ -135,6 +137,7 @@ const EN: CreativesCopy = {
   vsAverage: (ratio) => `${ratio} the average`,
   openPiece: (name) => `Open ${name}`,
   askAbout: 'Ask about this',
+  askJaina: 'Ask Jaina',
   viewOnPlatform: 'View the post',
   metrics: 'Metrics (7 days)',
   performance: 'Against the average',

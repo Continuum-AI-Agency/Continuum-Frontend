@@ -197,13 +197,6 @@ export type OrganicAgentMentionContext = {
   }>;
 };
 
-const STARTER_PROMPTS = [
-  "Plan this week's posts",
-  'Run an AEO snapshot',
-  'Show me trending topics',
-  'Draft an Instagram reel',
-];
-
 // Lane-neutral on purpose. The old example ("Plan me 3 posts this week on the beauty trend")
 // was an EXECUTE-lane instruction in English shown to every brand, which primed generation
 // even when the reader only wanted to know how last week went.
@@ -574,8 +567,12 @@ export function OrganicAgentPanel({
     [state.messages, state.pipeline, uiText],
   );
   const sessionContent = useMemo(
-    () => organicSessionContent(state.pipeline, state.jobs),
-    [state.pipeline, state.jobs],
+    () =>
+      organicSessionContent(state.pipeline, state.jobs, {
+        group: uiText('this_session_6da6530'),
+        draft: (details) => uiText('sessionDraftChipLabel', { details: details || 'none' }),
+      }),
+    [state.pipeline, state.jobs, uiText],
   );
 
   // A restored page carries more than messages: the cards and bulk runs it replays have to reach
@@ -791,7 +788,7 @@ export function OrganicAgentPanel({
       if (isSessionStreaming(sessionId)(useAgentRunStore.getState())) return;
       if (
         typeof window !== 'undefined' &&
-        !window.confirm('Delete this conversation? This cannot be undone.')
+        !window.confirm(uiText('delete_this_conversation_this_cannot_be_undon_3b1a3c1'))
       ) {
         return;
       }
@@ -800,13 +797,13 @@ export function OrganicAgentPanel({
         await deleteSession(sessionId);
       } catch {
         if (typeof window !== 'undefined')
-          window.alert('Could not delete the conversation. Please try again.');
+          window.alert(uiText('could_not_delete_the_conversation_please_try_4f3baca'));
         return;
       }
       // If the open conversation was removed, reset to a fresh empty session.
       if (wasActive) handleNewSession();
     },
-    [state.sessionId, activeSessionId, deleteSession, handleNewSession],
+    [state.sessionId, activeSessionId, deleteSession, handleNewSession, uiText],
   );
 
   const handleSubmit = useCallback(
@@ -904,12 +901,15 @@ export function OrganicAgentPanel({
         });
       }
 
-      const decisionContent =
-        decision.decision === 'approve'
-          ? decision.itemId
-            ? 'Create copy draft'
-            : 'Create copy drafts'
-          : 'Dismiss plan';
+      // Shown as the reader's own chat turn; the decision itself rides on `planApproval`.
+      const decisionContent = uiText('planDecisionMessage', {
+        decision:
+          decision.decision === 'approve'
+            ? decision.itemId
+              ? 'approve_one'
+              : 'approve_all'
+            : 'dismiss',
+      });
 
       // Returned so the card that asked can stop waiting once the decision is answered.
       return startControl({
@@ -1809,15 +1809,16 @@ export function OrganicAgentPanel({
                 </p>
                 <DisabledControl hint={composerHint}>
                   <div className="flex flex-wrap justify-center gap-1.5">
-                    {STARTER_PROMPTS.map((s, index) => (
+                    {/* The starter is sent as written, so the chat shows it in the reader's language. */}
+                    {STARTER_PROMPT_LABELS.map((labelKey) => (
                       <Suggestion
-                        key={s}
-                        suggestion={s}
+                        key={labelKey}
+                        suggestion={uiText(labelKey)}
                         disabled={inputDisabled}
                         onClick={(text) => handleSubmit(text)}
                         className="h-auto px-3 py-1 text-sm font-normal text-muted-foreground"
                       >
-                        {uiText(STARTER_PROMPT_LABELS[index])}
+                        {uiText(labelKey)}
                       </Suggestion>
                     ))}
                   </div>
@@ -1920,7 +1921,7 @@ export function OrganicAgentPanel({
               }
               attachments={attachments}
               inlinePastedText
-              attachmentOnlyPrompt="Use the attached media as context for this organic task."
+              attachmentOnlyPrompt={uiText('use_the_attached_media_as_context_for_this_or_0d6b64e')}
               disabled={inputDisabled}
               isStreaming={composerBusy}
               onStop={handleStop}

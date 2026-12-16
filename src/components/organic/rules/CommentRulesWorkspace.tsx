@@ -61,10 +61,15 @@ export function CommentRulesWorkspace({
   // A new object every render would reset the form on every keystroke, so the
   // defaults are memoised on what actually identifies the edit.
   const defaultValues = React.useMemo<RuleFormValues | null>(() => {
-    if (editing.kind === 'new') return emptyRuleForm();
+    if (editing.kind === 'new')
+      return emptyRuleForm([
+        uiText('sent_you_a_dm_4798705'),
+        uiText('check_your_inbox_4ee2c02'),
+        uiText('just_messaged_you_ae3ddc3'),
+      ]);
     if (editing.kind === 'existing') return ruleToForm(editing.rule);
     return null;
-  }, [editing]);
+  }, [editing, uiText]);
 
   const handleSubmit = React.useCallback(
     (values: RuleFormValues) => {

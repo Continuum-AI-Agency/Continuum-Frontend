@@ -5,8 +5,10 @@
 import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
+import { Grow } from '../motion';
+import { listPrefers, prefer } from '../prefers';
 import { metricOf, type SubjectsShape } from '../shape';
-import { Chart, clip, fmt, INK, Label, Legend, n1, partColor, VIEW_W } from '../svg';
+import { Chart, clip, fmt, INK, Label, Legend, n1, partColor, useChartBox, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const fv = (figure: LiveFigure, locale: ArchetypeLocale) =>
@@ -98,7 +100,7 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
               <i
                 aria-hidden="true"
                 className="size-2 shrink-0 rounded-full"
-                style={{ background: partColor(index) }}
+                style={{ background: partColor(index, subject.label) }}
               />
               <span className="truncate">{subject.label}</span>
             </span>
@@ -107,7 +109,7 @@ function SideBySideChart({ shape, locale }: FormChartProps<'subjects'>) {
                 <span className="truncate text-muted-foreground text-xs">{lead.label}</span>
                 <span
                   className="truncate font-mono font-semibold text-xl tabular-nums leading-none"
-                  style={wins ? { color: INK.good } : undefined}
+                  style={wins ? { color: INK.goodText } : undefined}
                 >
                   {lead.value != null ? fmt(metricOf(lead), lead.value, locale) : fv(lead, locale)}
                 </span>
@@ -138,6 +140,7 @@ const sideBySide = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 100,
+  prefers: (shape) => prefer(shape.subjects.length + 1, shape.subjects.length * 2, 'none'),
   fits: (shape) =>
     shape.subjects.length >= 2 &&
     shape.subjects.length <= 4 &&
@@ -185,11 +188,12 @@ function oneUnitLabels(shape: SubjectsShape): string[] {
 const fitsChars = (width: number) => Math.floor(width / 5.9);
 
 function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
+  const W = useChartBox().w;
   const labels = oneUnitLabels(shape);
   const subjects = shape.subjects.slice(0, 4);
   const height = 150;
   const base = height - 22;
-  const groupW = VIEW_W / Math.max(labels.length, 1);
+  const groupW = W / Math.max(labels.length, 1);
   const gap = 4;
   const colW = Math.min(34, (groupW - 12) / subjects.length - gap);
   // Each metric is scaled on its own: spend and cost per click share a currency, not a range,
@@ -198,8 +202,8 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
     Math.max(...subjects.map((subject) => figureOf(subject, label)?.value ?? 0), 0);
   return (
     <>
-      <Chart height={height} label={say(locale, 'Columnas agrupadas', 'Grouped columns')}>
-        <line stroke={INK.line} x1={0} x2={VIEW_W} y1={base} y2={base} />
+      <Chart width={W} height={height} label={say(locale, 'Columnas agrupadas', 'Grouped columns')}>
+        <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
         {labels.map((label, li) => {
           const groupX = li * groupW + groupW / 2 - (subjects.length * (colW + gap) - gap) / 2;
           const max = maxOf(label);
@@ -219,14 +223,16 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
                 const x = groupX + si * (colW + gap);
                 return (
                   <g data-form-item={`${subject.key}:${label}`} key={subject.key}>
-                    <rect
-                      fill={partColor(si)}
-                      height={n1(Math.max(base - y(value), 1))}
-                      rx={3}
-                      width={n1(colW)}
-                      x={n1(x)}
-                      y={n1(y(value))}
-                    />
+                    <Grow from="bottom" index={li * subjects.length + si}>
+                      <rect
+                        fill={partColor(si, subject.label)}
+                        height={n1(Math.max(base - y(value), 1))}
+                        rx={3}
+                        width={n1(colW)}
+                        x={n1(x)}
+                        y={n1(y(value))}
+                      />
+                    </Grow>
                     {eachFits && values[si] ? (
                       <Label
                         anchor="middle"
@@ -262,7 +268,7 @@ function GroupedColumnsChart({ shape, locale }: FormChartProps<'subjects'>) {
       <Legend
         entries={subjects.map((subject, index) => ({
           label: subject.label,
-          color: partColor(index),
+          color: partColor(index, subject.label),
         }))}
       />
     </>
@@ -274,6 +280,8 @@ const groupedColumns = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 90,
+  prefers: (shape) =>
+    prefer(4, oneUnitLabels(shape).length * Math.min(shape.subjects.length, 4) > 8 ? 8 : 6, 'x'),
   fits: (shape) => shape.subjects.length >= 2 && oneUnitLabels(shape).length >= 2,
   Chart: GroupedColumnsChart,
   read: (shape, locale) => ({ take: winsTake(shape, oneUnitLabels(shape), locale) }),
@@ -342,7 +350,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
         {shape.subjects.map((subject, si) => (
           <polygon
             data-form-item={subject.key}
-            fill={partColor(si)}
+            fill={partColor(si, subject.label)}
             fillOpacity={0.2}
             key={subject.key}
             points={labels
@@ -352,7 +360,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
                   .join(','),
               )
               .join(' ')}
-            stroke={partColor(si)}
+            stroke={partColor(si, subject.label)}
             strokeWidth={2}
           />
         ))}
@@ -360,7 +368,7 @@ function RadarChart({ shape, locale }: FormChartProps<'subjects'>) {
       <Legend
         entries={shape.subjects.map((subject, index) => ({
           label: subject.label,
-          color: partColor(index),
+          color: partColor(index, subject.label),
         }))}
       />
     </>
@@ -372,6 +380,7 @@ const radar = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 80,
+  prefers: () => prefer(4, 4, 'none', true),
   fits: (shape) =>
     shape.subjects.length >= 2 && shape.subjects.length <= 3 && radarLabels(shape).length >= 3,
   Chart: RadarChart,
@@ -381,6 +390,7 @@ const radar = defineForm({
 // --- dumbbell --------------------------------------------------------------------------------
 
 function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
+  const W = useChartBox().w;
   const labels = sharedLabels(shape).slice(0, 6);
   const [a, b] = shape.subjects;
   if (!a || !b) return null;
@@ -390,7 +400,7 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
   const height = labels.length * rowH;
   return (
     <>
-      <Chart height={height} label={say(locale, 'Mancuerna', 'Dumbbell')}>
+      <Chart width={W} height={height} label={say(locale, 'Mancuerna', 'Dumbbell')}>
         {labels.map((label, index) => {
           const fa = figureOf(a, label) as LiveFigure;
           const fb = figureOf(b, label) as LiveFigure;
@@ -400,10 +410,10 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
           const x = (value: number) => labelW + (Math.max(value, 0) / rowMax) * (plotEnd - labelW);
           const y = index * rowH + 14;
           const winner = winnerOn(shape, label);
-          const lineColor = winner < 0 ? INK.dim : partColor(winner);
+          const lineColor = winner < 0 ? INK.dim : partColor(winner, shape.subjects[winner]?.label);
           return (
             <g data-form-item={label} key={label}>
-              <Label max={15} tone="text" x={0} y={y + 4}>
+              <Label fit={labelW - 8} tone="text" x={0} y={y + 4}>
                 {label}
               </Label>
               <line
@@ -414,9 +424,9 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
                 y1={y}
                 y2={y}
               />
-              <circle cx={n1(x(va))} cy={y} fill={partColor(0)} r={5.5} />
-              <circle cx={n1(x(vb))} cy={y} fill={partColor(1)} r={5.5} />
-              <Label anchor="end" size={10} tone="value" x={VIEW_W} y={y + 4}>
+              <circle cx={n1(x(va))} cy={y} fill={partColor(0, a.label)} r={5.5} />
+              <circle cx={n1(x(vb))} cy={y} fill={partColor(1, b.label)} r={5.5} />
+              <Label anchor="end" size={10} tone="value" x={W} y={y + 4}>
                 {`${clip(fv(fa, locale), 9)} / ${clip(fv(fb, locale), 9)}`}
               </Label>
             </g>
@@ -425,8 +435,8 @@ function DumbbellChart({ shape, locale }: FormChartProps<'subjects'>) {
       </Chart>
       <Legend
         entries={[
-          { label: a.label, color: partColor(0) },
-          { label: b.label, color: partColor(1) },
+          { label: a.label, color: partColor(0, a.label) },
+          { label: b.label, color: partColor(1, b.label) },
         ]}
       />
     </>
@@ -438,6 +448,7 @@ const dumbbell = defineForm({
   kind: 'subjects' as const,
   family: 'compare',
   rank: 70,
+  prefers: (shape) => listPrefers(sharedLabels(shape), 6),
   fits: (shape) => shape.subjects.length === 2 && sharedLabels(shape).length >= 2,
   Chart: DumbbellChart,
   read: (shape, locale) => ({ take: winsTake(shape, sharedLabels(shape).slice(0, 6), locale) }),

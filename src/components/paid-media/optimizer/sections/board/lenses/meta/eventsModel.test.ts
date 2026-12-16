@@ -6,6 +6,7 @@ import {
   PORTFOLIOS,
   TOP_CAMPAIGNS,
 } from './__fixtures__/easyFitMeta';
+import { scaleEn } from './__fixtures__/scaleEn';
 import { buildEvents, flagText } from './eventsModel';
 import { rankRowOf } from './metaLensModel';
 
@@ -32,7 +33,7 @@ describe('buildEvents on Easy Fit (Oct 3 – Nov 2)', () => {
       since: '2026-10-15T16:58:32.02+00:00',
     });
     if (!tours?.flag) throw new Error('expected a flag');
-    expect(flagText(tours.flag, 'purchases')).toBe('Lost its 3 ad sets on Oct 15');
+    expect(flagText(tours.flag, 'purchases', scaleEn)).toBe('Lost its 3 ad sets on Oct 15');
     // The ranking row carries no conversation count: unknown is not zero, so nothing is flagged.
     expect(model.events.find((e) => e.portfolioId === PORTFOLIO_IDS.conversaciones)?.flag).toBe(
       null,
@@ -77,7 +78,7 @@ describe('buildEvents without the campaign read, or with an event gone quiet', (
     const flag = model.events[0]?.flag;
     expect(flag).toEqual({ kind: 'silent' });
     if (!flag) throw new Error('expected a flag');
-    expect(flagText(flag, 'leads')).toBe('No leads on the account in 30 days');
+    expect(flagText(flag, 'leads', scaleEn)).toBe('No leads on the account in 30 days');
   });
 
   it('says what a goaled event optimizes when nothing carries a value', () => {

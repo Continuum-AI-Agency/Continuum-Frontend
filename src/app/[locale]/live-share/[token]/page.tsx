@@ -4,7 +4,7 @@
 
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { SnapshotUnavailable, SnapshotView } from '@/components/live/share';
+import { SnapshotUnavailable, SnapshotView } from '@/components/live/share/SnapshotView';
 import { loadLiveSnapshot } from './loadSnapshot.server';
 
 // cacheComponents is on: the token read uses request data (headers, a no-store fetch), so it

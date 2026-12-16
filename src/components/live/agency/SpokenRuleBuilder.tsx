@@ -21,7 +21,7 @@ import { RuleDiagram } from './RuleDiagram';
 function cellTone(value: number | null): string {
   if (value === null)
     return 'bg-[repeating-linear-gradient(45deg,var(--muted)_0_3px,transparent_3px_6px)]';
-  return value === 1 ? 'bg-red-500' : 'bg-muted';
+  return value === 1 ? 'bg-destructive' : 'bg-muted';
 }
 
 function Strip({

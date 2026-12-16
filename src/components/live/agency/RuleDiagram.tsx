@@ -242,7 +242,7 @@ export function RuleDiagram({ rule, onChange, disabled = false }: RuleDiagramPro
         ))}
       </ul>
       {rule.unresolved.length > 0 ? (
-        <figcaption className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+        <figcaption className="mt-2 text-xs text-warning">
           {copy.rulesUnresolved} {rule.unresolved.join(' · ')}
         </figcaption>
       ) : null}

@@ -35,6 +35,7 @@ import {
   useGoogleCustomer,
 } from '../../../google/views/lensParts';
 import { completeDaysWindow, windowRangeLabel } from '../../../platforms/googleAdsOverviewModel';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { ModuleFrame } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import { BOARD_MODULE_TITLES } from '../../registry';
@@ -131,6 +132,7 @@ function QualityBody({
   size: BoardModuleSize;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   if (model.kind === 'empty') {
     return (
       <LensNote testId="quality-empty">
@@ -194,13 +196,13 @@ function QualityBody({
         <LensNote testId="quality-scope">
           {model.average === null
             ? uiText('range_days_plural_one_complete_day_other_comp_e991bf0', {
-                range: windowRangeLabel(model.window.since, model.window.until),
+                range: windowRangeLabel(model.window.since, model.window.until, uiLocale),
                 days: daysIn(model.window),
                 total: model.total,
                 scored: model.scored,
               })
             : uiText('range_days_plural_one_complete_day_other_comp_429d8eb', {
-                range: windowRangeLabel(model.window.since, model.window.until),
+                range: windowRangeLabel(model.window.since, model.window.until, uiLocale),
                 days: daysIn(model.window),
                 total: model.total,
                 scored: model.scored,
@@ -328,8 +330,9 @@ function Histogram({
 
 function ComponentRow({ split }: { split: ComponentSplit }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const reduce = useReducedMotion();
-  const label = QS_COMPONENT_LABEL[split.component];
+  const label = word(QS_COMPONENT_LABEL[split.component]);
   if (split.rated <= 0) {
     return (
       <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-xs">
@@ -347,7 +350,7 @@ function ComponentRow({ split }: { split: ComponentSplit }) {
     >
       <span className="truncate text-foreground">{label}</span>
       <span
-        aria-label={`${label}: ${RATINGS.map((rating) => `${RATING_LABEL[rating]} ${pct(split.spend[rating] / split.rated)}`).join(', ')}`}
+        aria-label={`${label}: ${RATINGS.map((rating) => `${word(RATING_LABEL[rating])} ${pct(split.spend[rating] / split.rated)}`).join(', ')}`}
         className="flex h-2 w-full gap-0.5"
         role="img"
       >
@@ -359,7 +362,7 @@ function ComponentRow({ split }: { split: ComponentSplit }) {
             initial={reduce ? false : { scaleX: 0 }}
             key={rating}
             style={{ backgroundColor: RATING_COLOR[rating], flexGrow: split.spend[rating] }}
-            title={`${RATING_LABEL[rating]} · ${pct(split.spend[rating] / split.rated)}`}
+            title={`${word(RATING_LABEL[rating])} · ${pct(split.spend[rating] / split.rated)}`}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
@@ -377,6 +380,7 @@ function ComponentRow({ split }: { split: ComponentSplit }) {
 /** How Google rates the low-score spend on its three components; all keywords when none is low. */
 function Components({ model }: { model: ReadModel }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const low = model.low.keywords > 0;
   const splits = low ? model.lowComponents : model.components;
   return (
@@ -398,7 +402,7 @@ function Components({ model }: { model: ReadModel }) {
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs">
         {RATINGS.map((rating) => (
           <LegendKey color={RATING_COLOR[rating]} key={rating}>
-            {RATING_LABEL[rating]}
+            {word(RATING_LABEL[rating])}
           </LegendKey>
         ))}
       </div>
@@ -414,13 +418,14 @@ const CHIP_TONE: Record<Rating, string> = {
 
 function RatingChips({ keyword }: { keyword: LowKeyword }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   return (
     <span className="inline-flex gap-0.5">
       {QS_COMPONENTS.map((component) => {
         const rating = keyword.ratings[component];
         const text = uiText('component_rating_8112277', {
-          component: QS_COMPONENT_LABEL[component],
-          rating: rating ? RATING_LABEL[rating] : uiText('not_rated_5425c43'),
+          component: word(QS_COMPONENT_LABEL[component]),
+          rating: rating ? word(RATING_LABEL[rating]) : uiText('not_rated_5425c43'),
         });
         return (
           <span

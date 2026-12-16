@@ -45,7 +45,10 @@ export function ModuleSuggestion({ brandId, module, onApply, className }: Module
       title={`${kind}: ${reason}\n${suggestion.apply.question[locale]}`}
     >
       <Lightbulb className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-foreground/90" data-testid="module-suggestion-line">
+      <span
+        className="min-w-0 flex-1 truncate text-foreground/90"
+        data-testid="module-suggestion-line"
+      >
         {reason}
       </span>
       <Button

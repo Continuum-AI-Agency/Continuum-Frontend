@@ -14,6 +14,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import type { UiLocale } from '@/i18n/config';
 import { cn } from '@/lib/utils';
 import { type FigureWindow, figureProps, formatCurrency } from '../../../../format';
 import { useGoogleCampaigns } from '../../../google/googleReads';
@@ -22,6 +23,7 @@ import {
   type GoogleAdsOverviewState,
   useGoogleAdsOverview,
 } from '../../../platforms/useGoogleAdsOverview';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import { ModuleFrame, type ModuleFrameState } from '../../ModuleFrame';
 import { BOARD_COLOR } from '../../palette';
 import type { BoardModuleProps } from '../../types';
@@ -105,12 +107,14 @@ export function mixLensState({
   cards,
   campaigns,
   goal,
+  uiLocale = 'en',
 }: {
   google: GoogleAdsOverviewState;
   cards: LensCards;
   /** Null when the split by type stands without it. */
   campaigns: CampaignRead | null;
   goal: number | null;
+  uiLocale?: UiLocale;
 }): MixLensState {
   if (cards.status === 'loading') return { status: 'loading' };
   const lineCard =
@@ -148,13 +152,14 @@ export function mixLensState({
       goal: resultBucket ? goal : null,
     }),
     currency: account.currency,
-    scope: `${windowRangeLabel(overview.since, overview.until)} · what Google reports`,
+    scope: `${windowRangeLabel(overview.since, overview.until, uiLocale)} · what Google reports`,
     figureWindow: figureWindowOf(overview.days),
     windowDays: overview.days,
   };
 }
 
 export default function MixLens({ ctx, slot }: BoardModuleProps) {
+  const uiLocale = useBoardLocale();
   const readWindow = useLensWindow();
   const google = useGoogleAdsOverview(ctx.brandId, readWindow);
   const cards = useLensCards(ctx.brandId);
@@ -171,6 +176,7 @@ export default function MixLens({ ctx, slot }: BoardModuleProps) {
     cards,
     campaigns: wantsCampaigns ? campaigns : null,
     goal: ctx.reading.result.goal,
+    uiLocale,
   });
   return <MixLensView reason={slot.reason} size={slot.size} state={state} />;
 }
@@ -205,10 +211,11 @@ export function MixLensView({
 }
 
 function MixBody({ state, size }: { state: MixLensState; size: BoardModuleSize }) {
+  const word = useBoardText();
   if (state.status === 'loading') return <LensLoading size={size} testId="mix" />;
-  if (state.status !== 'ready') return <LensEmpty testId="mix-empty">{state.line}</LensEmpty>;
+  if (state.status !== 'ready') return <LensEmpty testId="mix-empty">{word(state.line)}</LensEmpty>;
   const { model, currency, scope, figureWindow } = state;
-  if (model.kind === 'empty') return <LensEmpty testId="mix-empty">{model.reason}</LensEmpty>;
+  if (model.kind === 'empty') return <LensEmpty testId="mix-empty">{word(model.reason)}</LensEmpty>;
   const small = isSmall(size);
   const takeaway = small ? null : mixTakeaway(model, currency);
   return (
@@ -220,7 +227,7 @@ function MixBody({ state, size }: { state: MixLensState; size: BoardModuleSize }
       ) : (
         <CampaignView currency={currency} small={small} split={model} figureWindow={figureWindow} />
       )}
-      {small ? null : <LensScope>{scope}</LensScope>}
+      {small ? null : <LensScope>{word(scope)}</LensScope>}
       {takeaway ? <LensTakeaway testId="mix-takeaway">{takeaway}</LensTakeaway> : null}
     </div>
   );
@@ -298,10 +305,11 @@ function costLine(
 }
 
 function GoalBadge({ standing }: { standing: GoalStanding }) {
+  const word = useBoardText();
   if (standing.side === 'on') {
     return (
       <Badge data-testid="mix-goal" variant="secondary">
-        {standing.label}
+        {word(standing.label)}
       </Badge>
     );
   }
@@ -309,7 +317,7 @@ function GoalBadge({ standing }: { standing: GoalStanding }) {
   return (
     <Badge data-testid="mix-goal" variant={under ? 'success' : 'destructive'}>
       {under ? <CheckIcon aria-hidden="true" /> : <AlertTriangleIcon aria-hidden="true" />}
-      {standing.label}
+      {word(standing.label)}
     </Badge>
   );
 }

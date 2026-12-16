@@ -96,5 +96,14 @@
   "settings_74a883a": "Configurações",
   "actions_ff8059d": "Ações",
   "upgradeRequiredFallback": "um plano superior",
-  "lockedItemLabel": "{label} (requer {plan})"
+  "lockedItemLabel": "{label} (requer {plan})",
+  "profile_menu": "Seu perfil",
+  "profile_whats_new": "Novidades",
+  "profile_whats_new_unread": "Há novidades",
+  "profile_language": "Idioma",
+  "profile_agency": "Agência",
+  "profile_billing": "Plano e créditos",
+  "profile_sign_out": "Sair",
+  "forge_renders_ready": "{label}: {count, plural, one {# render pronto} other {# renders prontos}}",
+  "profile_billing_top_up": "Comprar créditos"
 }

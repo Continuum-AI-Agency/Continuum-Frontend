@@ -6,6 +6,7 @@
 // `adsQuery.ts` and `media/metadataSearch.ts`.
 
 import { z } from "zod";
+import { type CompetitorCreativeTags, competitorCreativeTagsSchema } from "./adsQuery";
 import type { CompetitorOrganicPost } from "./index";
 import { recommendedCompetitorSchema } from "./recommended";
 
@@ -54,6 +55,8 @@ export const competitorOrganicPostSummarySchema = z.object({
   engagement: z.number().nullable(),
   // engagement ÷ the account's median engagement; null below 12 scorable posts.
   outlierScore: z.number().nullable().optional(),
+  // The same tag taxonomy paid ads carry (see adsQuery.ts); null when untagged.
+  tags: competitorCreativeTagsSchema.nullable(),
 });
 export type CompetitorOrganicPostSummary = z.infer<typeof competitorOrganicPostSummarySchema>;
 
@@ -76,9 +79,19 @@ export interface CompetitorOrganicListQuery {
   limit?: number;
 }
 
+// Keys a post's tags by `${competitorId}:${postId}` — a media id is only unique per account.
+export const organicPostTagKey = (competitorId: string, postId: string): string =>
+  `${competitorId}:${postId}`;
+
 export interface CompetitorOrganicQueryDeps {
   // Reads the tracked competitors' organic Instagram posts. Injected by the runtime.
   listTrackedInstagramPosts: (query: CompetitorOrganicListQuery) => Promise<CompetitorOrganicPost[]>;
+  // Reads the tagger's classes for these posts, keyed by organicPostTagKey. Optional:
+  // without it every post reports tags: null.
+  listPostTags?: (
+    brandId: string,
+    posts: ReadonlyArray<{ competitorId: string; postId: string }>,
+  ) => Promise<Map<string, CompetitorCreativeTags>>;
   // Same prefer-pre-tagged resolver contract as the ads core.
   resolveCompetitorId?: (
     brandId: string,
@@ -93,7 +106,10 @@ function deriveEngagement(likeCount: number | null, commentsCount: number | null
   return (likeCount ?? 0) + (commentsCount ?? 0);
 }
 
-function toPostSummary(row: CompetitorOrganicPost): CompetitorOrganicPostSummary {
+function toPostSummary(
+  row: CompetitorOrganicPost,
+  tags: CompetitorCreativeTags | null,
+): CompetitorOrganicPostSummary {
   const post = row.post;
   const likeCount = post.likeCount ?? null;
   const commentsCount = post.commentsCount ?? null;
@@ -113,6 +129,7 @@ function toPostSummary(row: CompetitorOrganicPost): CompetitorOrganicPostSummary
     mediaCount: post.mediaCount,
     engagement: deriveEngagement(likeCount, commentsCount),
     outlierScore: post.outlierScore ?? null,
+    tags,
   };
 }
 
@@ -136,6 +153,15 @@ export async function runCompetitorOrganicQuery(
     deps.countTrackedCompetitors(input.brandId),
   ]);
 
-  const posts = rows.map(toPostSummary);
+  const tags =
+    deps.listPostTags && rows.length > 0
+      ? await deps.listPostTags(
+          input.brandId,
+          rows.map((row) => ({ competitorId: row.competitorId, postId: row.post.id })),
+        )
+      : new Map<string, CompetitorCreativeTags>();
+  const posts = rows.map((row) =>
+    toPostSummary(row, tags.get(organicPostTagKey(row.competitorId, row.post.id)) ?? null),
+  );
   return { count: posts.length, posts, trackedCompetitorCount };
 }

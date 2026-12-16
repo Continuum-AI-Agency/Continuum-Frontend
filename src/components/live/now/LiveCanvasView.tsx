@@ -4,30 +4,46 @@
 // turn, newest first) and every module renders in its frame. Used for Now and an opened saved
 // canvas (the grid scrolls inside the stage), and for the modules one session produced (the page
 // scrolls).
+//
+// Now has two layers (owner decision 2026-12-13): the shared BASE, the same for everyone on the
+// brand, and below it the reader's PERSONAL layer, the answers to their own questions, which only
+// they see. `layered` draws them as two streams in one scroller: the base first, then "Tus
+// preguntas" with the personal modules, each in its own canvas order. The section is drawn only
+// when the reader has personal modules, and a personal module landing never moves the base: the
+// base is solved from its own modules alone.
 
-import type { LiveModule } from '@continuum/contracts';
+import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
-import {
-  ComparePair,
-  useClientViewModules,
-  useComparePairing,
-  useExplainLevels,
-  useShareCopy,
-} from '@/components/live/share';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
+import { type ReactNode, Suspense, useMemo, useState } from 'react';
+import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
+import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
+import { LIVE_TYPE } from '../layout/typeScale';
+import { OriginTally } from '../library/OriginTag';
+import { groupRepeatedModules } from '../library/overload';
+import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
+import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
+import { lazyPart, type Preloadable, preloadWhenIdle } from './lazyPart';
+import { moduleBodyPartsToLoad } from './moduleBodies';
+
+// A compared pair (F10) is drawn only once someone compares: Compare is a chunk of its own.
+const ComparePairPart = lazyPart('ComparePair', () =>
+  import('@/components/live/share/Compare').then((loaded) => loaded.ComparePair),
+);
+preloadWhenIdle([ComparePairPart]);
+
+/** The chunks these modules draw with that have not loaded yet: lane bodies and a compared pair. */
+export function canvasPartsToLoad(modules: readonly LiveModule[]): Preloadable[] {
+  const parts = moduleBodyPartsToLoad(modules);
+  const paired = comparePairing(modules).modules.length < modules.length;
+  if (paired && !ComparePairPart.loaded()) parts.push(ComparePairPart);
+  return parts;
+}
 
 type LiveCanvasViewProps = {
   modules: readonly LiveModule[];
@@ -37,7 +53,36 @@ type LiveCanvasViewProps = {
   emptyBody?: string;
   /** The canvas fills a stage and scrolls inside it (Now); otherwise the page scrolls. */
   scroll?: boolean;
+  /** A whole canvas (Now, an opened one): its filter line and Jaina's suggestions under the brief. */
+  lede?: boolean;
+  /** Draw the shared base, then the reader's personal layer under its own label (Now). */
+  layered?: boolean;
 };
+
+type Layers = {
+  base: LiveModule[];
+  baseOrder: string[] | undefined;
+  personal: LiveModule[];
+  personalOrder: string[] | undefined;
+};
+
+/** Splits a canvas into its base and personal layers, each keeping the canvas order. */
+export function splitLayers(modules: readonly LiveModule[], order?: readonly string[]): Layers {
+  const base: LiveModule[] = [];
+  const personal: LiveModule[] = [];
+  for (const module of modules) {
+    (liveModuleLayerOf(module) === 'personal' ? personal : base).push(module);
+  }
+  const idsOf = (list: readonly LiveModule[]) => new Set(list.map((module) => module.id));
+  const baseIds = idsOf(base);
+  const personalIds = idsOf(personal);
+  return {
+    base,
+    baseOrder: order?.filter((id) => baseIds.has(id)),
+    personal,
+    personalOrder: order?.filter((id) => personalIds.has(id)),
+  };
+}
 
 export function LiveCanvasView({
   modules,
@@ -45,16 +90,71 @@ export function LiveCanvasView({
   emptyTitle,
   emptyBody,
   scroll = false,
+  lede = false,
+  layered = false,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
-  // The client view (F40) keeps only client-marked, client-safe modules; a compared copy (F10)
-  // is drawn with its original as one pair.
-  const visible = useClientViewModules(modules);
-  const { clientView } = useExplainLevels();
-  const shareCopy = useShareCopy();
-  // The client view hid every module: say why, not that the canvas is empty.
-  const hiddenByClientView = clientView && visible.length === 0 && modules.length > 0;
-  const pairing = useComparePairing(visible);
+  const layers = useMemo(
+    () => (layered ? splitLayers(modules, order) : null),
+    [layered, modules, order],
+  );
+  // Many MCP calls of one kind fold into their newest module (display only, library/overload.ts).
+  const [unfolded, setUnfolded] = useState(false);
+  const folding = useMemo(() => (layers ? groupRepeatedModules(layers.personal) : null), [layers]);
+  const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
+  const personal =
+    layers && live(layers.personal) ? (
+      <section
+        aria-label={t('live_now_layer_personal')}
+        className="flex min-w-0 flex-col gap-6"
+        data-testid="live-now-personal-layer"
+      >
+        <h2
+          className={cn(LIVE_TYPE.note, 'px-3.5 uppercase tracking-wide')}
+          data-testid="live-now-personal-label"
+        >
+          {t('live_now_layer_personal')}
+        </h2>
+        <OriginTally
+          className="px-3.5"
+          modules={layers.personal}
+          hidden={folding?.hidden ?? 0}
+          expanded={unfolded}
+          onToggle={() => setUnfolded((now) => !now)}
+        />
+        <CanvasLayer
+          modules={unfolded || !folding ? layers.personal : folding.visible}
+          order={layers.personalOrder}
+        />
+      </section>
+    ) : undefined;
+
+  return (
+    <CanvasLayer
+      modules={layers ? layers.base : modules}
+      order={layers ? layers.baseOrder : order}
+      emptyTitle={emptyTitle}
+      emptyBody={emptyBody}
+      scroll={scroll}
+      lede={lede}
+      after={personal}
+    />
+  );
+}
+
+/** One stream of modules drawn on the open canvas; `after` follows it in the same scroller. */
+function CanvasLayer({
+  modules,
+  order,
+  emptyTitle,
+  emptyBody,
+  scroll = false,
+  lede = false,
+  after,
+}: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
+  const t = useTranslations('dashboard');
+  // A compared copy (F10) is drawn with its original as one pair.
+  const pairing = useComparePairing(modules);
   // A pair draws two sides in its original's slot, so that slot is at least L wide.
   const laidOut = useMemo(
     () =>
@@ -65,7 +165,14 @@ export function LiveCanvasView({
       ),
     [pairing],
   );
-  const stream = useMemo(() => solveLiveStream(laidOut, order), [laidOut, order]);
+  // A paired original keeps the width its pair needs: its content alone would size it smaller.
+  const stream = useMemo(
+    () =>
+      solveLiveStream(laidOut, order, (module) =>
+        pairing.pairOf(module.id) ? null : contentSizeOf(module),
+      ),
+    [laidOut, order, pairing],
+  );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
     const byId = new Map(laidOut.map((module) => [module.id, module]));
@@ -73,31 +180,15 @@ export function LiveCanvasView({
   }, [laidOut, stream]);
 
   const placed = streamCount(stream);
-  if (placed === 0) {
+  if (placed === 0 && !after) {
     return (
-      <Empty
-        className={cn(
-          'rounded-xl border border-dashed border-border/80 py-16',
-          scroll && 'm-4 md:absolute md:inset-0 md:m-6 md:border-transparent',
-        )}
+      <LiveEmpty
+        className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
         data-testid="live-empty"
-      >
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <LayoutGrid className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle>
-            {hiddenByClientView
-              ? shareCopy.clientViewEmptyTitle
-              : (emptyTitle ?? t('live_now_empty_title'))}
-          </EmptyTitle>
-          <EmptyDescription>
-            {hiddenByClientView
-              ? shareCopy.clientViewEmptyBody
-              : (emptyBody ?? t('live_now_empty_body'))}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+        icon={<LayoutGrid />}
+        message={emptyBody ?? t('live_now_empty_body')}
+        title={emptyTitle ?? t('live_now_empty_title')}
+      />
     );
   }
 
@@ -108,12 +199,26 @@ export function LiveCanvasView({
         stream={stream}
         modules={laidOut}
         scroll={scroll}
+        lede={lede ? <CanvasLede /> : undefined}
+        after={after}
         renderModule={(module, { headline }) => {
           const pair = pairing.pairOf(module.id);
           return pair ? (
             // A cell has a fixed height: the pair scrolls inside it, as a module body does.
             <div className="h-full min-h-0 overflow-y-auto">
-              <ComparePair original={pair.original} copy={pair.copy} link={pair.link} />
+              <Suspense
+                fallback={
+                  <div aria-hidden="true" data-testid="live-archetype-loading">
+                    <LiveShimmer className="h-full min-h-36 w-full" />
+                  </div>
+                }
+              >
+                <ComparePairPart.Component
+                  original={pair.original}
+                  copy={pair.copy}
+                  link={pair.link}
+                />
+              </Suspense>
             </div>
           ) : (
             <LiveModuleFrame

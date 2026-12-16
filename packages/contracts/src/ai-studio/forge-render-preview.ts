@@ -21,6 +21,12 @@ export const forgeRenderPreviewRequestSchema = z
     brandId: z.string().uuid(),
     environment: z.string().min(1),
     templateKey: z.string().min(1),
+    /**
+     * The workspace binding the key belongs to. A key is a number per binding, and a brand can
+     * hold two bindings in one sub-app, so `environment` alone can name the wrong template.
+     * Omitted, the template is found by `environment` as before.
+     */
+    bindingId: z.string().uuid().optional(),
     /** The format, as the tab names it: its ratio and, when the contract measured it, its comp. */
     format: z
       .object({
@@ -41,33 +47,30 @@ export const forgeRenderPreviewRequestSchema = z
   .strict();
 export type ForgeRenderPreviewRequest = z.infer<typeof forgeRenderPreviewRequestSchema>;
 
-export const forgeRenderPreviewSchema = z
-  .object({
-    /** The composed frame, `data:image/webp;base64,…`. */
-    image: z.string().startsWith('data:image/'),
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    comp: z.string().min(1),
-    /** Seconds into the comp the frame is taken at. */
-    at: z.number().nonnegative(),
-    /** `render`: a real render with the row's changes painted over it. `template`: drawn whole. */
-    source: z.enum(['render', 'template']),
-    basedOn: z
-      .object({
-        jobId: z.string().uuid(),
-        label: z.string().nullable(),
-        finishedAt: z.string().nullable(),
-      })
-      .strict()
-      .nullable(),
-    /** What the picture cannot match, each said once: "Description: resize rig not simulated". */
-    notes: z.array(z.string()),
-    /** Variables that changed but could not be drawn, by label. */
-    notPreviewed: z.array(z.string()),
-    /** Text the parser composed past its box, by label. */
-    overflows: z.array(z.string()),
-  })
-  .strict();
+export const forgeRenderPreviewSchema = z.object({
+  /** The composed frame, `data:image/webp;base64,…`. */
+  image: z.string().startsWith('data:image/'),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  comp: z.string().min(1),
+  /** Seconds into the comp the frame is taken at. */
+  at: z.number().nonnegative(),
+  /** `render`: a real render with the row's changes painted over it. `template`: drawn whole. */
+  source: z.enum(['render', 'template']),
+  basedOn: z
+    .object({
+      jobId: z.string().uuid(),
+      label: z.string().nullable(),
+      finishedAt: z.string().nullable(),
+    })
+    .nullable(),
+  /** What the picture cannot match, each said once: "Description: resize rig not simulated". */
+  notes: z.array(z.string()),
+  /** Variables that changed but could not be drawn, by label. */
+  notPreviewed: z.array(z.string()),
+  /** Text the parser composed past its box, by label. */
+  overflows: z.array(z.string()),
+});
 export type ForgeRenderPreview = z.infer<typeof forgeRenderPreviewSchema>;
 
 // The animation sketch: the same row and format, drawn from the template at every instant of the
@@ -83,20 +86,18 @@ export const forgeRenderSketchRequestSchema = forgeRenderPreviewRequestSchema
   .strict();
 export type ForgeRenderSketchRequest = z.infer<typeof forgeRenderSketchRequestSchema>;
 
-export const forgeRenderSketchSchema = z
-  .object({
-    /** `data:video/mp4;base64,…`, H.264, silent. */
-    video: z.string().startsWith('data:video/mp4;base64,'),
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    comp: z.string().min(1),
-    /** The seconds of the comp the clip covers: where the row's own layers are on screen. */
-    window: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
-    fps: z.number().positive(),
-    frames: z.number().int().positive(),
-    notes: z.array(z.string()),
-  })
-  .strict();
+export const forgeRenderSketchSchema = z.object({
+  /** `data:video/mp4;base64,…`, H.264, silent. */
+  video: z.string().startsWith('data:video/mp4;base64,'),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  comp: z.string().min(1),
+  /** The seconds of the comp the clip covers: where the row's own layers are on screen. */
+  window: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+  fps: z.number().positive(),
+  frames: z.number().int().positive(),
+  notes: z.array(z.string()),
+});
 export type ForgeRenderSketch = z.infer<typeof forgeRenderSketchSchema>;
 
 // The LIVE preview: the template's scene for one format, fetched once and repainted in the browser
@@ -108,41 +109,42 @@ export type ForgeRenderSketch = z.infer<typeof forgeRenderSketchSchema>;
 export const API_RENDER_PREVIEW_LIVE_ROUTE = '/api/ai-studio/renders/preview/live';
 
 export const forgeRenderLiveRequestSchema = forgeRenderPreviewRequestSchema
-  .pick({ brandId: true, environment: true, templateKey: true, format: true, atSec: true })
+  .pick({
+    brandId: true,
+    environment: true,
+    templateKey: true,
+    bindingId: true,
+    format: true,
+    atSec: true,
+  })
   .strict();
 export type ForgeRenderLiveRequest = z.infer<typeof forgeRenderLiveRequestSchema>;
 
 /** A picture ready to draw: a data URI and its natural size, which a fit rig's clamp reads. */
-export const forgeScenePictureSchema = z
-  .object({
-    uri: z.string().startsWith('data:image/'),
-    width: z.number().positive(),
-    height: z.number().positive(),
-  })
-  .strict();
+export const forgeScenePictureSchema = z.object({
+  uri: z.string().startsWith('data:image/'),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
 
-export const forgeRenderLiveSchema = z
-  .object({
-    scene: forgeSceneSchema,
-    /** The template's variables and the layers each writes, as the Exact preview joins them. */
-    variables: z.array(
-      z
-        .object({
-          key: z.string(),
-          label: z.string(),
-          kind: apiRenderVariableKindSchema,
-          reserved: z.boolean(),
-          layerIds: z.array(z.number()),
-        })
-        .strict(),
-    ),
-    /** What Continuum's own slot shows — the brand's mark — when the template has one. */
-    brandMark: forgeScenePictureSchema.nullable(),
-    comp: z.string().min(1),
-    at: z.number().nonnegative(),
-    notes: z.array(z.string()),
-  })
-  .strict();
+export const forgeRenderLiveSchema = z.object({
+  scene: forgeSceneSchema,
+  /** The template's variables and the layers each writes, as the Exact preview joins them. */
+  variables: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      kind: apiRenderVariableKindSchema,
+      reserved: z.boolean(),
+      layerIds: z.array(z.number()),
+    }),
+  ),
+  /** What Continuum's own slot shows — the brand's mark — when the template has one. */
+  brandMark: forgeScenePictureSchema.nullable(),
+  comp: z.string().min(1),
+  at: z.number().nonnegative(),
+  notes: z.array(z.string()),
+});
 export type ForgeRenderLive = z.infer<typeof forgeRenderLiveSchema>;
 
 export const API_RENDER_PREVIEW_PICTURES_ROUTE = '/api/ai-studio/renders/preview/pictures';
@@ -160,9 +162,9 @@ export const forgeRenderPicturesRequestSchema = z
   .strict();
 export type ForgeRenderPicturesRequest = z.infer<typeof forgeRenderPicturesRequestSchema>;
 
-export const forgeRenderPicturesSchema = z
-  .object({ pictures: z.array(forgeScenePictureSchema.nullable()) })
-  .strict();
+export const forgeRenderPicturesSchema = z.object({
+  pictures: z.array(forgeScenePictureSchema.nullable()),
+});
 export type ForgeRenderPictures = z.infer<typeof forgeRenderPicturesSchema>;
 
 type DiffVariable = Pick<ApiRenderVariable, 'key' | 'kind' | 'reserved'>;

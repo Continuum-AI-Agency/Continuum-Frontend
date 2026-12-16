@@ -154,7 +154,7 @@ export function localDateFromRow(raw: unknown): Parsed<LocalDate> {
 const SOURCE_WORDS: Record<LiveEventSource, { es: string; en: string }> = {
   inbox: { es: 'Bandeja', en: 'Inbox' },
   optimizer: { es: 'Optimizer', en: 'Optimizer' },
-  watchman: { es: 'Watchman', en: 'Watchman' },
+  watchman: { es: 'Scout', en: 'Scout' },
   jaina: { es: 'Jaina', en: 'Jaina' },
   organic: { es: 'Agente orgánico', en: 'Organic agent' },
   mcp: { es: 'Claude (MCP)', en: 'Claude (MCP)' },

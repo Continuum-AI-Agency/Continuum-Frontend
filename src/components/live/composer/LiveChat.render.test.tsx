@@ -9,9 +9,13 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
   describeLiveSelection,
+  type LiveCanvas,
+  type LiveModule,
+  type LiveNowResponse,
   type LiveSelection,
   liveRouteResponseSchema,
 } from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type Dispatch, type ReactNode, useCallback, useState } from 'react';
@@ -19,6 +23,9 @@ import { ApiError } from '@/lib/api/errors';
 import { moduleOf, RECORDED, type RecordedEntry } from '../archetypes/__fixtures__';
 import recordedJson from './__fixtures__/route.recorded.json';
 import type * as ComposerModule from './index';
+
+// The composer's push-to-talk button reads through React Query, as the app's shell provides.
+const queryClient = new QueryClient();
 
 /** The first import compiles the module graph, which is slow when many files run at once. */
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
@@ -64,7 +71,13 @@ mock.module('@/lib/api/http', () => ({
 }));
 
 // ---- Agents: their own clients, stubbed at the hook --------------------------------------------
-type JainaSent = { query: string; displayText?: string; sessionId?: string; adAccountId: string };
+type JainaSent = {
+  query: string;
+  displayText?: string;
+  sessionId?: string;
+  adAccountId: string;
+  live?: unknown;
+};
 const jainaSent: JainaSent[] = [];
 type UiMessage = { id: string; role: 'user' | 'assistant'; parts: Array<Record<string, unknown>> };
 mock.module('@/hooks/useJainaChat', () => ({
@@ -94,7 +107,7 @@ mock.module('@/hooks/useJainaChat', () => ({
       },
       [sessionId],
     );
-    return { messages, status: 'ready', error: undefined, sendTurn };
+    return { messages, status: 'ready', error: undefined, sendTurn, setMessages };
   },
 }));
 
@@ -145,15 +158,17 @@ afterEach(() => {
 
 function renderChat(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 'es') {
   return render(
-    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
-      <Composer.LiveChat
-        brandId={BRAND}
-        brandName="Brand A"
-        userId="user-1"
-        adAccountId="act_100000000000001"
-        {...props}
-      />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+        <Composer.LiveChat
+          brandId={BRAND}
+          brandName="Brand A"
+          userId="user-1"
+          adAccountId="act_100000000000001"
+          {...props}
+        />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -164,6 +179,20 @@ async function askText(text: string) {
     fireEvent.submit(screen.getByTestId('live-chat-form'));
   });
 }
+
+const nowOf = (module: LiveModule): LiveCanvas =>
+  ({
+    id: module.canvasId ?? '00000000-0000-4000-8000-0000000000c0',
+    brandId: BRAND,
+    name: 'Now',
+    kind: 'now',
+    locked: false,
+    moduleIds: [],
+    turn: 1,
+    createdBy: null,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  }) as LiveCanvas;
 
 const turns = () => screen.getAllByTestId('live-chat-turn');
 const sessionOf = () => screen.getByTestId('live-chat').getAttribute('data-session-id');
@@ -198,16 +227,15 @@ describe('LiveChat', () => {
         .getByTestId('live-chat-agent-chip')
         .getAttribute('data-agent'),
     ).toBe('jaina');
-    // Jaina's answer shapes the canvas: the chat shows the receipt, never the answer itself.
+    // An answer that put no module on the canvas is printed whole, over its receipt.
     const paidAnswer = within(paid as HTMLElement).getByTestId('live-chat-answer');
-    expect(paidAnswer.textContent).not.toContain('Jaina responde #1');
+    expect(paidAnswer.textContent).toContain('Jaina responde #1');
     expect(within(paid as HTMLElement).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
     expect(within(paid as HTMLElement).queryByTestId('live-chat-tool')).toBeNull();
-    expect(
-      within(paid as HTMLElement)
-        .getByTestId('live-chat-open-jaina')
-        .getAttribute('href'),
-    ).toBe(`/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`);
+    // The full answer opens inside Live (a panel beside the canvas), never in another tab.
+    const openFull = within(paid as HTMLElement).getByTestId('live-chat-open-jaina');
+    expect(openFull.tagName).toBe('BUTTON');
+    expect(openFull.getAttribute('href')).toBeNull();
     expect(
       within(organic as HTMLElement)
         .getByTestId('live-chat-agent-chip')
@@ -223,10 +251,8 @@ describe('LiveChat', () => {
     const links = screen
       .getAllByTestId('live-chat-open-full')
       .map((link) => link.getAttribute('href'));
-    expect(links).toContain(
-      `/scale?tab=jaina&sessionId=${session}&adAccountId=act_100000000000001`,
-    );
-    expect(links).toContain(`/organic?tab=agent&sessionId=${session}`);
+    // Jaina's answer reads whole inside Live; only the Organic agent's own page is a link out.
+    expect(links).toEqual([`/organic?tab=agent&sessionId=${session}`]);
   });
 
   it("routes a follow-up with the previous agent and answers it as that agent's next turn", async () => {
@@ -238,7 +264,7 @@ describe('LiveChat', () => {
     expect(routeSent[1]?.lastAgent).toBe('jaina');
     const second = turns()[1] as HTMLElement;
     expect(within(second).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
-    expect(second.textContent).not.toContain('Jaina responde');
+    expect(second.textContent).toContain('Jaina responde #2');
   });
 
   it("shows the router's reason on the chip and switches the question to the other agent", async () => {
@@ -375,12 +401,40 @@ describe('LiveChat', () => {
     expect(screen.getByTestId('live-chat-new').textContent).toBe('Start fresh');
   });
 
-  it('turns a Jaina answer into a receipt: the modules it placed as chips, a link to Jaina', async () => {
+  it('draws the pointed-at module beside the answer, from the canvas the page holds', async () => {
+    const selection = POINTED?.selection as LiveSelection;
+    const drawable = RECORDED.find(
+      (entry) => entry.type === 'paid-cheapest-placements' && entry.envelope.status === 'ready',
+    ) as RecordedEntry;
+    const pointed = moduleOf(drawable, { id: selection.moduleId });
+    renderChat({
+      canvasAt: () => ({
+        canvas: { ...nowOf(pointed), moduleIds: [pointed.id] },
+        modules: [pointed],
+      }),
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(Composer.LIVE_ASK_EVENT, { detail: { selection, text: POINTED?.text } }),
+      );
+    });
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    const figure = await screen.findByTestId('live-chat-pointed-figure');
+    expect(figure.getAttribute('data-module-id')).toBe(pointed.id);
+  });
+
+  it('turns a Jaina answer into a line of it and a receipt: the modules it placed as chips', async () => {
     const base = moduleOf(RECORDED[0] as RecordedEntry);
-    const view = renderChat({ modules: [] });
+    const canvas = (modules: LiveModule[]): LiveNowResponse => ({
+      canvas: { ...nowOf(base), moduleIds: modules.map((module) => module.id) },
+      modules,
+    });
+    let held = canvas([]);
+    const view = renderChat({ canvasAt: () => held });
     const session = sessionOf() ?? '';
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(jainaSent[0]?.live).toEqual({ canvasId: null, locale: 'es' });
 
     // The turn's answer lands on the canvas: one module of this session, one of another session.
     const placed = {
@@ -396,20 +450,23 @@ describe('LiveChat', () => {
       origin: 'mcp' as const,
       sessionRef: { agent: 'mcp' as const, sessionId: 'another-session' },
     };
+    held = canvas([placed, elsewhere]);
     view.rerender(
-      <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
-        <Composer.LiveChat
-          brandId={BRAND}
-          brandName="Brand A"
-          userId="user-1"
-          adAccountId="act_100000000000001"
-          modules={[placed, elsewhere]}
-        />
-      </NextIntlClientProvider>,
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+            canvasAt={() => held}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
     );
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
     expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
-    expect(receipt.textContent).not.toContain('Jaina responde #1');
+    expect(screen.getByTestId('live-chat-jaina-text').textContent).toBe('Jaina responde #1');
     const chips = within(receipt).getAllByTestId('live-chat-module-chip');
     expect(chips.map((chip) => chip.getAttribute('data-module-id'))).toEqual([placed.id]);
     expect(chips[0]?.textContent).toBe('Module Anuevo');
@@ -433,15 +490,183 @@ describe('LiveChat', () => {
     target.remove();
   });
 
+  it('takes the whole turn back with one Undo, and only the latest turn', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const before: LiveNowResponse = { canvas: nowOf(base), modules: [] };
+    let held = before;
+    const undone: Array<ReadonlySet<string>> = [];
+    const props = {
+      canvasAt: () => held,
+      onUndoTurn: async (
+        _canvasId: string | null,
+        _before: LiveNowResponse,
+        touched: ReadonlySet<string>,
+      ) => {
+        undone.push(touched);
+        return true;
+      },
+    };
+    const view = renderChat(props);
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    const placed = {
+      ...base,
+      id: '00000000-0000-4000-8000-0000000000b1',
+      sessionRef: { agent: 'jaina' as const, sessionId: sessionOf() ?? '' },
+    };
+    held = { canvas: { ...before.canvas, moduleIds: [placed.id] }, modules: [placed] };
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+            {...props}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-chat-turn-undo'));
+    });
+    expect(undone).toEqual([new Set([placed.id])]);
+    await waitFor(() =>
+      expect(screen.getByTestId('live-chat-jaina-receipt').getAttribute('data-undone')).toBe(
+        'true',
+      ),
+    );
+    expect(screen.queryByTestId('live-chat-turn-undo')).toBeNull();
+  });
+
+  it('sends the answer of a locked canvas to Now, and says so', async () => {
+    renderChat({ viewed: { canvasId: '00000000-0000-4000-8000-0000000000c1', locked: true } });
+    await askText(PAID?.text ?? '');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(jainaSent[0]?.live).toEqual({
+      canvasId: '00000000-0000-4000-8000-0000000000c1',
+      locale: 'es',
+    });
+  });
+
+  it("puts a conversation back after a reload, from the agents' own history", async () => {
+    const realFetch = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      asked.push(String(input));
+      return new Response(
+        JSON.stringify({
+          sessions: [],
+          uiMessages: [
+            { id: 'u', role: 'user', parts: [{ type: 'text', text: '¿Cuánto gastamos ayer?' }] },
+            { id: 'a', role: 'assistant', parts: [{ type: 'text', text: 'Gastamos 1,200 MXN.' }] },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    try {
+      renderChat({ sessionId: 'session-held-1' });
+      const turn = await screen.findByTestId('live-chat-turn');
+      expect(turn.textContent).toContain('¿Cuánto gastamos ayer?');
+      expect(within(turn).getByTestId('live-chat-jaina-text').textContent).toBe(
+        'Gastamos 1,200 MXN.',
+      );
+      expect(asked[0]).toContain('sessionId=session-held-1');
+      expect(within(turn).queryByTestId('live-chat-turn-undo')).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {
-    renderChat({ modules: [] });
+    renderChat();
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
     expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
     expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
-    expect(within(receipt).getByTestId('live-chat-open-jaina').getAttribute('target')).toBe(
-      '_blank',
+    expect(within(receipt).queryByTestId('live-chat-turn-undo')).toBeNull();
+    fireEvent.click(within(receipt).getByTestId('live-chat-open-jaina'));
+    await waitFor(() => expect(screen.getByTestId('live-chat-full-answer')).toBeTruthy());
+  });
+});
+
+describe('LiveChat: an ad attached as a typed reference', () => {
+  const competitorAd = {
+    kind: 'competitor_ad' as const,
+    brandId: BRAND,
+    id: 'lib-1',
+    competitor: 'Competitor A',
+    hook: 'Try it free',
+    body: null,
+    cta: null,
+    format: 'Video',
+    angle: 'Free trial',
+    daysActive: 45,
+    probableWinner: true,
+    mediaType: 'video' as const,
+    adLibraryUrl: 'https://www.facebook.com/ads/library/?id=1',
+    thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+  };
+
+  const sendReference = async (reference: unknown) => {
+    const { LIVE_REFERENCE_EVENT } = await import('./references');
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(LIVE_REFERENCE_EVENT, { detail: reference }));
+    });
+  };
+
+  it('"Ask Jaina" attaches the ad above the composer, and the turn sends it to Jaina as fields, never as the image', async () => {
+    const opened: boolean[] = [];
+    renderChat({ open: false, onOpenChange: (next) => opened.push(next) });
+    await sendReference(competitorAd);
+    expect(opened).toContain(true);
+    const chip = screen.getByTestId('live-chat-reference');
+    expect(chip.textContent).toContain('Competitor A · 45 días');
+
+    // The router cannot tell from the words alone; an attached ad goes to Jaina.
+    await askText('¿Cómo vamos?');
+    await waitFor(() => expect(jainaSent).toHaveLength(1));
+    expect(jainaSent[0]?.displayText).toBe('¿Cómo vamos?');
+    expect(jainaSent[0]?.query).toContain('competitor_ad_id: lib-1');
+    expect(jainaSent[0]?.query).toContain('hook: "Try it free"');
+    expect(jainaSent[0]?.query).not.toContain('thumb.jpg');
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
+    expect(screen.getByTestId('live-chat-turn-references').textContent).toContain('Competitor A');
+  });
+
+  it('takes an ad dropped on the chat, and sends with a default question when nothing is typed', async () => {
+    renderChat();
+    const { LIVE_REFERENCE_MIME } = await import('@continuum/contracts');
+    const dataTransfer = {
+      types: [LIVE_REFERENCE_MIME],
+      getData: (type: string) => (type === LIVE_REFERENCE_MIME ? JSON.stringify(competitorAd) : ''),
+      dropEffect: 'none',
+    };
+    const chat = screen.getByTestId('live-chat');
+    fireEvent.dragOver(chat, { dataTransfer });
+    expect(screen.getByTestId('live-chat-drop')).toBeTruthy();
+    await act(async () => {
+      fireEvent.drop(chat, { dataTransfer });
+    });
+    expect(screen.queryByTestId('live-chat-drop')).toBeNull();
+    expect(screen.getAllByTestId('live-chat-reference')).toHaveLength(1);
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('live-chat-form'));
+    });
+    expect(routeSent[0]?.text).toBe(
+      '¿Por qué funciona este anuncio y cómo hacemos nuestra versión de su ángulo?',
     );
+  });
+
+  it('ignores an ad of another brand, and lets the person remove one', async () => {
+    renderChat();
+    await sendReference({ ...competitorAd, brandId: '00000000-0000-4000-8000-0000000000ff' });
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
+    await sendReference(competitorAd);
+    fireEvent.click(screen.getByTestId('live-chat-reference-remove'));
+    expect(screen.queryByTestId('live-chat-reference')).toBeNull();
   });
 });

@@ -1,25 +1,30 @@
 'use client';
 
 // The canvas-level controls of lane S, in one toolbar: present (F39), share a read-only link
-// (F39), turn a fixed canvas into the email report (F39), the agency / client view and the
-// canvas's own visibility (F40). And the module-level ones, in one row: compare (F10), the
-// expert / client level (F11) and the module's visibility (F40).
+// (F39) and turn a fixed canvas into the email report (F39). The module-level one, compare (F10),
+// is ModuleShareControls. One way of writing for everyone (owner decision): no expert / client level, no client
+// view and no per-module or per-canvas visibility.
 //
-// In the client view the toolbar keeps the switch back and Present; the canvas's visibility, the
-// share link and the email report are the agency's and step out.
+// Stage 7: "Compartir con cliente" (ClientLinksDialog: an expiring, revocable read-only link that
+// shows only the client's modules) and "Descargar PDF" (opens the print view, which prints itself
+// once every chart is drawn).
+// "Clientes" (../clients ClientsDialog): invite the brand's client to Live with the client role,
+// list and revoke them, and pick the weekly summary's Slack room.
 
 import { type LiveCanvas, type LiveModule, liveCanvasIsFixed } from '@continuum/contracts';
-import { Mail, Presentation, Share2 } from 'lucide-react';
+import { FileDown, Mail, Presentation, Share2, UserRoundCheck, UsersRound } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { CompareMenu } from './Compare';
+import { useIsClientReader } from '../canvases/BoardPrivacy';
+import { ClientsDialog } from '../clients/ClientsDialog';
+import { ClientLinksDialog } from './ClientLinksDialog';
 import { useShareCopy } from './copy';
-import { ExplainToggle, useExplainLevels } from './ExplainLevel';
+import { livePrintHref } from './LivePrintCanvas';
 import { PresentationMode } from './PresentationMode';
 import { PulseScheduleDialog } from './PulseScheduleDialog';
 import { ShareDialog } from './ShareDialog';
-import { CanvasVisibilitySwitch, ClientViewSwitch, ModuleVisibilitySwitch } from './Visibility';
 
 export type CanvasShareActionsProps = {
   brandId: string;
@@ -37,11 +42,8 @@ export function CanvasShareActions({
   className,
 }: CanvasShareActionsProps) {
   const copy = useShareCopy();
-  const { clientView } = useExplainLevels();
-  const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
-  const [presenting, setPresenting] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [pulsing, setPulsing] = useState(false);
+  const t = useTranslations('dashboard');
+  const [dialog, setDialog] = useState<CanvasShareDialog>(null);
   return (
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
@@ -49,39 +51,65 @@ export function CanvasShareActions({
       aria-label={copy.share}
       data-testid="live-share-actions"
     >
-      <ClientViewSwitch />
-      {canvas.kind === 'saved' && !clientView ? (
-        <CanvasVisibilitySwitch brandId={brandId} canvas={canvas} />
-      ) : null}
       <div className="ml-auto flex items-center gap-1">
         <Button
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => setPresenting(true)}
+          onClick={() => setDialog('present')}
           data-testid="live-present"
         >
           <Presentation />
           {copy.present}
         </Button>
-        {clientView ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() => setDialog('share')}
+          data-testid="live-share"
+        >
+          <Share2 />
+          {copy.share}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() => setDialog('clientLinks')}
+          data-testid="live-client-links"
+        >
+          <UserRoundCheck />
+          {t('live_client_links_open')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() => setDialog('clients')}
+          data-testid="live-clients"
+        >
+          <UsersRound />
+          {t('live_clients_open')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() =>
+            window.open(livePrintHref(canvas.kind === 'now' ? null : canvas.id), '_blank')
+          }
+          data-testid="live-download-pdf"
+        >
+          <FileDown />
+          {t('live_print_download')}
+        </Button>
+        {canvas.kind === 'saved' && userId ? (
           <Button
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-xs"
-            onClick={() => setSharing(true)}
-            data-testid="live-share"
-          >
-            <Share2 />
-            {copy.share}
-          </Button>
-        )}
-        {canvas.kind === 'saved' && userId && !clientView ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => setPulsing(true)}
+            onClick={() => setDialog('pulse')}
             title={liveCanvasIsFixed(canvas) ? copy.pulseTitle : copy.pulseNotFixed}
             data-testid="live-pulse"
           >
@@ -90,51 +118,80 @@ export function CanvasShareActions({
           </Button>
         ) : null}
       </div>
+      <CanvasShareDialogs
+        brandId={brandId}
+        userId={userId}
+        canvas={canvas}
+        modules={modules}
+        open={dialog}
+        onOpenChange={setDialog}
+      />
+    </div>
+  );
+}
+
+/** Which of the canvas's share dialogs is open (one at a time). */
+export type CanvasShareDialog = 'present' | 'share' | 'clientLinks' | 'clients' | 'pulse' | null;
+
+/**
+ * The share dialogs of a canvas, opened by whoever holds `open`: the toolbar above, and the Live
+ * header's "Compartir" and "…" menus, which close before a dialog opens.
+ */
+export function CanvasShareDialogs({
+  brandId,
+  userId,
+  canvas,
+  modules,
+  open,
+  onOpenChange,
+}: {
+  brandId: string;
+  userId: string | null;
+  canvas: LiveCanvas;
+  modules: readonly LiveModule[];
+  open: CanvasShareDialog;
+  onOpenChange: (open: CanvasShareDialog) => void;
+}) {
+  const copy = useShareCopy();
+  const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
+  // A client presents what a client may see, with no switch to turn it off.
+  const clientReader = useIsClientReader(brandId);
+  const toggle = (which: Exclude<CanvasShareDialog, null>) => (next: boolean) =>
+    onOpenChange(next ? which : null);
+  return (
+    <>
       <PresentationMode
-        open={presenting}
-        onClose={() => setPresenting(false)}
+        open={open === 'present'}
+        onClose={() => onOpenChange(null)}
         title={canvasName}
         modules={modules}
         order={canvas.moduleIds}
-        initialLevel={clientView ? 'client' : 'expert'}
+        clientSafe={clientReader}
       />
       <ShareDialog
         brandId={brandId}
         canvasId={canvas.id}
         canvasName={canvasName}
-        open={sharing}
-        onOpenChange={setSharing}
+        open={open === 'share'}
+        onOpenChange={toggle('share')}
       />
+      <ClientLinksDialog
+        brandId={brandId}
+        canvasId={canvas.id}
+        canvasName={canvasName}
+        open={open === 'clientLinks'}
+        onOpenChange={toggle('clientLinks')}
+      />
+      <ClientsDialog brandId={brandId} open={open === 'clients'} onOpenChange={toggle('clients')} />
       {userId && canvas.kind === 'saved' ? (
         <PulseScheduleDialog
           brandId={brandId}
           canvas={canvas}
           userId={userId}
-          open={pulsing}
-          onOpenChange={setPulsing}
+          open={open === 'pulse'}
+          onOpenChange={toggle('pulse')}
         />
       ) : null}
-    </div>
-  );
-}
-
-export function ModuleShareControls({
-  brandId,
-  module,
-  className,
-}: {
-  brandId: string;
-  module: LiveModule;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
-      data-testid="live-module-share-controls"
-    >
-      <ExplainToggle module={module} />
-      <ModuleVisibilitySwitch brandId={brandId} module={module} />
-      <CompareMenu brandId={brandId} module={module} className="ml-auto" />
-    </div>
+    </>
   );
 }

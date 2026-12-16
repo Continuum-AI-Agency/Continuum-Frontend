@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { CAMPAIGN, PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { scaleEn } from './__fixtures__/scaleEn';
 import { buildMix } from './branchesModel';
 import { buildHeadroom, headroomHeadline, niceScale, placeScatterLabels } from './headroomModel';
 import { rankRowOf } from './metaLensModel';
@@ -42,7 +43,7 @@ describe('buildHeadroom on Easy Fit (Oct 3 – Nov 2)', () => {
   });
 
   it('leads a small view with the CPM spread', () => {
-    expect(headroomHeadline(model, mix, 'MXN')).toEqual({
+    expect(headroomHeadline(model, mix, 'MXN', scaleEn)).toEqual({
       figure: '$43.35–$61.10 MXN',
       caption: 'CPM by branch · ALEIRA is the cheapest to reach',
     });

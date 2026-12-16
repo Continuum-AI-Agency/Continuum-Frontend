@@ -14,9 +14,11 @@
 //              technical metrics (frequency, CPM, CPC, CTR, quality rankings) and internal costs
 //              (fees, margins, commissions, credits) are taken out. A module that IS one of them
 //              (its headline is technical) reads as `technical`: the client view leaves it out.
-//   who sees   the client view (F40) shows only modules marked `client`, and never the agency's
-//              own surfaces: executable modules (Actions), context modules (team notes, the
-//              questionnaire), and the inbox / approvals / credits types listed below.
+//   who sees   the client view (F40) never shows the agency's own surfaces: executable modules
+//              (Actions), context modules (team notes, the questionnaire), and the inbox /
+//              approvals / credits types listed below. Since 2026-12-13 (one writing mode) a
+//              module's own `client` / `agency` mark no longer filters, and the client view keeps
+//              the expert copy (trade names); the plain-words level stays for callers that ask.
 
 import {
   type ArchetypeData,
@@ -29,7 +31,7 @@ import {
 import type { LiveLocale, LiveLocalized } from '../catalog';
 import type { LiveEnvelope } from '../envelope';
 import type { LiveModule } from '../module';
-import { LIVE_DEFAULT_VISIBILITY, type LiveExplainLevel } from '../visibility';
+import type { LiveExplainLevel } from '../visibility';
 import { getLiveCatalogEntry } from './index';
 
 // --- the jargon list -----------------------------------------------------------------------------
@@ -206,14 +208,12 @@ export function liveIsClientSafe(module: Pick<LiveModule, 'type' | 'archetype'>)
   return true;
 }
 
-/** The modules the client view shows: marked `client` and client-safe. */
-export function liveClientVisible<T extends Pick<LiveModule, 'type' | 'archetype' | 'visibility'>>(
+/** The modules the client view shows: the client-safe ones (a module's deprecated `visibility`
+ *  mark no longer filters, 2026-12-13). */
+export function liveClientVisible<T extends Pick<LiveModule, 'type' | 'archetype'>>(
   modules: readonly T[],
 ): T[] {
-  return modules.filter(
-    (module) =>
-      (module.visibility ?? LIVE_DEFAULT_VISIBILITY) === 'client' && liveIsClientSafe(module),
-  );
+  return modules.filter((module) => liveIsClientSafe(module));
 }
 
 // --- figures in words ----------------------------------------------------------------------------
@@ -678,13 +678,11 @@ function stripActions<T>(value: T): T {
   return value;
 }
 
-/** The client view of a canvas (F40): client-marked, client-safe modules, each explained for the
- *  client, the technical ones left out. Order kept. */
+/** The client view of a canvas (F40): its client-safe modules in the one writing (the expert
+ *  copy, 2026-12-13). Order kept. */
 export function liveClientView(
   modules: readonly LiveModule[],
   locale: LiveLocale,
 ): LiveExplained[] {
-  return liveClientVisible(modules)
-    .map((module) => liveExplainModule(module, 'client', locale))
-    .filter((explained) => !explained.technical);
+  return liveClientVisible(modules).map((module) => liveExplainModule(module, 'expert', locale));
 }

@@ -119,6 +119,10 @@ const BILLING_MODEL_ALIASES: Readonly<Record<string, string>> = {
   'gemini-omni-flash-preview': 'gemini-omni-flash',
   'gemini-omni-1.1-flash': 'gemini-omni-flash',
   'gemini-omni-1.2-flash': 'gemini-omni-flash',
+
+  // ---- audio ----
+  'gemini-3.8-flash-tts': 'gemini-3.8-flash-tts',
+  'lyria-3.5': 'lyria-3.5',
 };
 
 /**
@@ -148,6 +152,9 @@ const BILLING_MODEL_TIERS: Readonly<Record<string, readonly string[]>> = {
   'pixverse-v6': [],
   'seedance-2.0': [],
   'gemini-omni-flash': [],
+
+  'gemini-3.8-flash-tts': [],
+  'lyria-3.5': [],
 };
 
 /**

@@ -119,16 +119,18 @@ const provenanceSchema = {
   baseVersionId: z.string().min(1).optional(),
 };
 
-const hierarchyGroupSchema = z.object({
-  id: z.string().min(1),
-  artboardId: z.string().min(1).optional(),
-  parentId: z.string().min(1).nullable(),
-  x: z.number(),
-  y: z.number(),
-  scaleX: z.number().positive(),
-  scaleY: z.number().positive(),
-  rotationDeg: z.number(),
-}).strict();
+const hierarchyGroupSchema = z
+  .object({
+    id: z.string().min(1),
+    artboardId: z.string().min(1).optional(),
+    parentId: z.string().min(1).nullable(),
+    x: z.number(),
+    y: z.number(),
+    scaleX: z.number().positive(),
+    scaleY: z.number().positive(),
+    rotationDeg: z.number(),
+  })
+  .strict();
 
 const layerBase = {
   /** `data-hf-id` of the source element — the thread from a Forge slot back to the HTML. */
@@ -261,13 +263,21 @@ export const hyperframesAepLayerSchema = z.discriminatedUnion('kind', [
 export type HyperframesAepLayer = z.infer<typeof hyperframesAepLayerSchema>;
 
 /** Something the page does that the writer has no AE equivalent for yet — named, never dropped silently. */
-const gapSchema = z.object({ elementId: z.string().min(1), artboardId: z.string().min(1).optional(), feature: z.string().min(1) }).strict();
-const editabilityGapSchema = z.object({
-  elementId: z.string().min(1),
-  artboardId: z.string().min(1).optional(),
-  feature: z.string().min(1),
-  reason: z.string().min(1),
-}).strict();
+const gapSchema = z
+  .object({
+    elementId: z.string().min(1),
+    artboardId: z.string().min(1).optional(),
+    feature: z.string().min(1),
+  })
+  .strict();
+const editabilityGapSchema = z
+  .object({
+    elementId: z.string().min(1),
+    artboardId: z.string().min(1).optional(),
+    feature: z.string().min(1),
+    reason: z.string().min(1),
+  })
+  .strict();
 
 export const hyperframesAepSceneSchema = z
   .object({
@@ -277,14 +287,21 @@ export const hyperframesAepSceneSchema = z
     groups: z.array(hierarchyGroupSchema).optional(),
     fullyEditable: z.boolean().optional(),
     /** Explicit source boards; layers/groups/audio refer to these IDs and are authored per board. */
-    artboards: z.array(z.object({
-      sourceId: z.string().min(1),
-      title: z.string().min(1),
-      width: z.number().int().positive(),
-      height: z.number().int().positive(),
-      fps: z.number().positive(),
-      durationSec: z.number().positive(),
-    }).strict()).min(1).optional(),
+    artboards: z
+      .array(
+        z
+          .object({
+            sourceId: z.string().min(1),
+            title: z.string().min(1),
+            width: z.number().int().positive(),
+            height: z.number().int().positive(),
+            fps: z.number().positive(),
+            durationSec: z.number().positive(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .optional(),
     source: z.enum(['hyperframes', 'figma', 'canva']),
     title: z.string().min(1),
     width: z.number().int().positive(),
@@ -356,30 +373,58 @@ export const hyperframesAepMapSchema = z
     version: z.literal(1),
     ...provenanceSchema,
     hierarchyVersion: z.literal(1).optional(),
-    sourceLayers: z.array(z.object({
-      sourceId: z.string().min(1),
-      artboardId: z.string().min(1).optional(),
-      parentId: z.string().min(1).nullable(),
-      compId: z.number().int(),
-      layerUid: z.number().int(),
-      aeParentUid: z.number().int().nullable(),
-    }).strict()).optional(),
+    sourceLayers: z
+      .array(
+        z
+          .object({
+            sourceId: z.string().min(1),
+            artboardId: z.string().min(1).optional(),
+            parentId: z.string().min(1).nullable(),
+            compId: z.number().int(),
+            layerUid: z.number().int(),
+            aeParentUid: z.number().int().nullable(),
+          })
+          .strict(),
+      )
+      .optional(),
     fullyEditable: z.boolean().optional(),
     /** Source features preserved in the native file but locked by Forge's current authoring controls. */
     editabilityGaps: z.array(editabilityGapSchema).optional(),
-    source: z.enum(['hyperframes', 'figma', 'canva', 'photoshop', 'illustrator']),
+    source: z.enum(['hyperframes', 'figma', 'canva', 'photoshop', 'illustrator', 'premiere']),
     aepFileName: z.string().min(1),
     compName: z.string().min(1),
     /** Every delivery comp, when a design import wrote one per artboard. */
     comps: z
-      .array(z.object({ sourceId: z.string().min(1).optional(), compId: z.number().int().optional(), name: z.string().min(1), width: z.number().int(), height: z.number().int(), fps: z.number().positive().optional(), durationSec: z.number().positive().optional() }).strict())
+      .array(
+        z
+          .object({
+            sourceId: z.string().min(1).optional(),
+            compId: z.number().int().optional(),
+            name: z.string().min(1),
+            width: z.number().int(),
+            height: z.number().int(),
+            fps: z.number().positive().optional(),
+            durationSec: z.number().positive().optional(),
+          })
+          .strict(),
+      )
       .optional(),
     /** Stable HTML artboard identity mapped to actual native comp metadata. */
-    artboards: z.array(z.object({
-      sourceId: z.string().min(1), compId: z.number().int(), name: z.string().min(1),
-      width: z.number().int().positive(), height: z.number().int().positive(),
-      fps: z.number().positive(), durationSec: z.number().positive(),
-    }).strict()).optional(),
+    artboards: z
+      .array(
+        z
+          .object({
+            sourceId: z.string().min(1),
+            compId: z.number().int(),
+            name: z.string().min(1),
+            width: z.number().int().positive(),
+            height: z.number().int().positive(),
+            fps: z.number().positive(),
+            durationSec: z.number().positive(),
+          })
+          .strict(),
+      )
+      .optional(),
     variables: z.array(
       z
         .object({

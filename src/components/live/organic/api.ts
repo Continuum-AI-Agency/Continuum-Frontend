@@ -7,7 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { inboxQueryKeys } from '@/components/live/inbox';
+import { inboxQueryKeys } from '@/components/live/inbox/api';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import {

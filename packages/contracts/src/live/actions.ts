@@ -14,7 +14,16 @@
 // runs exactly that call, as the person, under the same role guards. `projectedImpact` is only ever
 // the source's own projection (the Optimizer's estImpactPerDay) — never a figure the inbox made up.
 //
-// Storage: public.live_actions (migration 20261202193000_live_actions.sql). Realtime: every change
+// ONE action flow (Live 1.0 stages 3 + 5). Every change, whoever proposes it (Jaina, a person, an
+// executable module, a source queue), is this shape and walks the same steps: propose → preview
+// (LiveActionPreview: what changes before → after, the source's projected impact, the spend effect
+// when known, whether it can be reverted) → an explicit approval → execute → an audit entry per
+// step (who, when, what, result) → revert when the platform allows, and a stated reason when it
+// does not. Nothing that writes to real ads runs without that approval. The pure helpers that
+// derive the preview, and the adapter from an executable form's own preview, are in actionFlow.ts.
+//
+// Storage: public.live_actions (migration 20261202193000_live_actions.sql); the audit trail and the
+// spend effect ride in its `body`, so no new table. Realtime: every change
 // broadcasts on the brand's private `live:<brandId>` topic with `record._table = 'live_actions'`.
 
 import { z } from 'zod';
@@ -155,6 +164,51 @@ export const liveActionReceiptSchema = z.object({
 });
 export type LiveActionReceipt = z.infer<typeof liveActionReceiptSchema>;
 
+/**
+ * The spend effect of a change, when it is known exactly (a budget field's before and after):
+ * `delta` is after − before in the account currency's major units, per day for a daily budget,
+ * over the whole flight for a lifetime one. Never an estimate: a change with no budget has none.
+ */
+export const liveActionSpendEffectSchema = z.object({
+  label: z.string().min(1),
+  before: z.number().nullable(),
+  after: z.number(),
+  delta: z.number(),
+  currency: z.string().length(3).nullable(),
+  cadence: z.enum(['per_day', 'total']),
+});
+export type LiveActionSpendEffect = z.infer<typeof liveActionSpendEffectSchema>;
+
+/** One step of an Action's audit trail. */
+export const liveActionAuditStepSchema = z.enum([
+  'proposed',
+  'approved',
+  'rejected',
+  'executed',
+  'failed',
+  'refused',
+  'revert_proposed',
+  'reverted',
+]);
+export type LiveActionAuditStep = z.infer<typeof liveActionAuditStepSchema>;
+
+/** Who did a step, when, what it was, and what came of it. Appended, never rewritten. */
+export const liveActionAuditEntrySchema = z.object({
+  step: liveActionAuditStepSchema,
+  /** The agent (or `user`) and the person behind it; userId null for a queue with no person. */
+  actor: z.object({
+    agent: z.enum(['jaina', 'organic', 'mcp', 'optimizer', 'watchman', 'user']),
+    userId: uuid.nullable(),
+  }),
+  at: z.string(),
+  /** One line: the call or the change ("paid_manage update · Daily budget 100 → 150"). */
+  what: z.string().min(1),
+  result: z.enum(['ok', 'refused', 'failed']),
+  /** The refusal code, the failure message, the platform's id for the write. */
+  detail: z.string().nullable(),
+});
+export type LiveActionAuditEntry = z.infer<typeof liveActionAuditEntrySchema>;
+
 /** Where in the source the proposal lives (a recommendation, a proposal row, a draft, a module). */
 export const liveActionSourceRefSchema = z.object({
   id: z.string().min(1),
@@ -201,6 +255,10 @@ export const liveInboxActionSchema = z.object({
   revertedBy: uuid.nullable(),
   /** When the proposal stops being valid (a preview token, a Watchman proposal's expiry). */
   expiresAt: z.string().nullable(),
+  /** The spend effect, when the change sets a budget (absent on Actions filed before it existed). */
+  spendEffect: liveActionSpendEffectSchema.nullable().optional(),
+  /** Every step so far, oldest first (absent on Actions filed before the trail existed). */
+  audit: z.array(liveActionAuditEntrySchema).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   seq: z.number().int(),
@@ -216,6 +274,8 @@ export const LIVE_ACTIONS_HTTP_PATHS = {
   count: '/api/live/actions/count',
   /** POST LiveActionFromExecuteRequest → LiveActionResponse (an executable preview → a proposal). */
   fromExecute: '/api/live/actions/from-execute',
+  /** POST {brandId, proposal} → LiveActionResponse (an audience change → a proposal; never runs). */
+  audience: '/api/live/actions/audience',
   /** POST LiveActionDecideRequest → LiveActionDecisionResponse. `:id` is the action id. */
   approve: '/api/live/actions/:id/approve',
   /** POST LiveActionDecideRequest (note optional) → LiveActionDecisionResponse. */
@@ -383,6 +443,8 @@ export const liveActionBodySchema = liveInboxActionSchema.pick({
   error: true,
   receipt: true,
   revertedBy: true,
+  spendEffect: true,
+  audit: true,
 });
 export type LiveActionBody = z.infer<typeof liveActionBodySchema>;
 
@@ -402,6 +464,8 @@ export function liveActionToRow(action: LiveInboxAction): Omit<LiveActionRow, 's
     error: action.error,
     receipt: action.receipt,
     revertedBy: action.revertedBy,
+    ...(action.spendEffect !== undefined ? { spendEffect: action.spendEffect } : {}),
+    ...(action.audit !== undefined ? { audit: action.audit } : {}),
   };
   return {
     id: action.id,

@@ -39,10 +39,22 @@ mock.module('@/lib/api/http', () => ({
   }) => {
     sent.push({ path, method, body });
     const url = new URL(path, 'http://x');
-    if (method === 'PATCH' && url.pathname.endsWith('/visibility')) {
-      return { module: { ...STRIP, visibility: (body as { visibility: string }).visibility } };
-    }
     if (method === 'GET' && url.pathname === '/api/live/snapshots') return { snapshots: [] };
+    if (method === 'POST' && url.pathname === '/api/live/snapshots') {
+      const snapshot = {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        brandId: BRAND,
+        canvasId: CANVAS,
+        title: 'Reunión',
+        frozenAt: '2026-12-04T12:00:00.000Z',
+        visibility: 'agency',
+        explain: 'expert',
+        token: 'a'.repeat(40),
+        revoked: false,
+        createdBy: null,
+      };
+      return { snapshot, sharePath: `/live-share/${snapshot.token}` };
+    }
     if (url.pathname === `/api/live/canvases/${CANVAS}/pulse`) {
       if (method === 'GET') return { canvasId: CANVAS, schedule: null, canManageSchedule: true };
       if (method === 'PUT')
@@ -144,62 +156,40 @@ function wrap(children: ReactNode, locale: 'es' | 'en' = 'es') {
   );
 }
 
-describe('F11 explanation level', () => {
-  it('switches one module to the client level: plain title, no CPM or frequency, names what it hid', () => {
-    render(
-      wrap(
-        <Share.ExplainLevelProvider>
-          <Share.ExplainToggle module={STRIP} />
-          <Share.ExplainedModule module={STRIP} />
-        </Share.ExplainLevelProvider>,
-      ),
-    );
-    const body = screen.getByTestId('live-explained-module');
-    expect(body.getAttribute('data-explain-level')).toBe('expert');
-    expect(body.textContent).toContain('CPM');
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Cliente' }));
-    });
-    expect(body.getAttribute('data-explain-level')).toBe('client');
-    const removed = screen.getByTestId('live-explain-removed').textContent ?? '';
-    expect(removed).toContain('CPM');
-    expect(removed).toContain('Frecuencia');
-    const figures = within(body).queryAllByText('CPM');
-    expect(figures).toHaveLength(0);
-    expect(body.textContent).toContain('Costo por resultado');
-    expect(screen.getByTestId('live-reading-sentence').textContent).toContain('Inversión');
-  });
-
-  it('a technical module says the client view leaves it out instead of drawing it', () => {
-    const cpm = moduleOf({
-      id: '44444444-4444-4444-8444-444444444444',
-      archetype: 'metric_hero',
-      envelope: ready({ figure: { label: 'CPM', value: 85, unit: 'currency', currency: 'MXN' } }),
-    });
-    render(
-      wrap(
-        <Share.ExplainLevelProvider initialClientView>
-          <Share.ExplainedModule module={cpm} />
-        </Share.ExplainLevelProvider>,
-      ),
-    );
-    expect(screen.getByTestId('live-explain-technical')).toBeTruthy();
-  });
-});
-
-describe('F40 visibility', () => {
-  it('the module switch writes the visibility through the Backend', async () => {
-    render(wrap(<Share.ModuleVisibilitySwitch brandId={BRAND} module={STRIP} />));
-    const row = screen.getByTestId('live-module-visibility');
-    expect(row.getAttribute('data-visibility')).toBe('agency');
+describe('F39 the share dialog (one way of writing for everyone)', () => {
+  it('asks for no audience or level and freezes every module as written', async () => {
     await act(async () => {
-      fireEvent.click(within(row).getByRole('switch'));
+      render(
+        wrap(
+          <Share.ShareDialog
+            brandId={BRAND}
+            canvasId={CANVAS}
+            canvasName="Reunión"
+            open
+            onOpenChange={() => undefined}
+          />,
+        ),
+      );
     });
-    expect(sent.at(-1)).toMatchObject({
-      method: 'PATCH',
-      path: `/api/live/modules/${STRIP.id}/visibility`,
-      body: { brandId: BRAND, visibility: 'client' },
+    const dialog = screen.getByTestId('live-share-dialog');
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(within(dialog).queryByText('Experto')).toBeNull();
+    expect(within(dialog).queryByText('Cliente')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-share-create'));
     });
+    const post = sent.find((call) => call.method === 'POST');
+    expect(post?.path).toBe('/api/live/snapshots');
+    expect(post?.body).toEqual({
+      brandId: BRAND,
+      canvasId: CANVAS,
+      expiresInDays: 30,
+      visibility: 'agency',
+      explain: 'expert',
+    });
+    expect((await screen.findByTestId('live-share-link')).querySelector('input')?.value).toContain(
+      '/live-share/',
+    );
   });
 });
 
@@ -284,7 +274,7 @@ describe('F39 presentation and the shared link', () => {
     envelope: ready({ rankedBy: 'Dinero', items: [] }),
   });
 
-  it('presents one module per screen with its reading sentence, moving with the keyboard', () => {
+  it('presents every module as written, one per screen, moving with the keyboard', () => {
     const onClose = mock(() => undefined);
     render(
       wrap(
@@ -303,12 +293,9 @@ describe('F39 presentation and the shared link', () => {
       fireEvent.keyDown(deck, { key: 'ArrowRight' });
     });
     expect(deck.getAttribute('data-slide')).toBe('2');
-    act(() => {
-      fireEvent.click(within(deck).getByRole('button', { name: 'Cliente' }));
-    });
-    // The client level: only the client-marked, client-safe module is a slide.
-    expect(deck.getAttribute('data-slides')).toBe('1');
-    expect(screen.getByTestId('live-presentation-reading').textContent).toContain('$150');
+    // No expert / client switch: the trade's names stay.
+    expect(within(deck).queryByRole('button', { name: 'Cliente' })).toBeNull();
+    expect(within(deck).getByTestId('live-presentation-slide').textContent).toContain('Resultado');
     act(() => {
       fireEvent.keyDown(deck, { key: 'Escape' });
     });
@@ -344,7 +331,11 @@ describe('F39 presentation and the shared link', () => {
       },
     });
     render(wrap(<Share.SnapshotView snapshot={snapshot} />));
-    expect(screen.getAllByTestId('live-snapshot-module')).toHaveLength(1);
+    // The open-canvas document: one section, its one module, and no module actions.
+    expect(screen.getAllByTestId('live-doc-module')).toHaveLength(1);
+    expect(screen.getAllByTestId('live-doc-section')).toHaveLength(1);
+    expect(screen.queryByTestId('live-module-menu')).toBeNull();
+    expect(screen.queryByTestId('live-doc-source')).toBeNull();
     expect(screen.getByTestId('live-snapshot-frozen-at').textContent).toContain('2026');
     expect(screen.getByText('Compartido por Marca de prueba')).toBeTruthy();
   });

@@ -20,7 +20,9 @@
 //
 // Two renderers, one grammar:
 //   `JainaProse`  — long prose (summary, narrative body, a chat turn). Text runs go through
-//                   `SafeMarkdown`; marks and `[cite:id]` chips are React spans between them.
+//                   `SafeMarkdown` in its `answer` variant (small section labels, plain inline
+//                   names, medium-weight bold); marks and `[cite:id]` chips are React spans
+//                   between them.
 //   `InlineProse` — a short structured string (an insight's summary, an action's clause).
 //                   No Streamdown: bold, marks and the item's own `highlight`, nothing else.
 
@@ -166,6 +168,10 @@ function segmentParagraph(
 // chip to sit INSIDE the sentence rather than start a new line after it.
 const INLINE_RUNS = '[&>div]:inline [&_p]:m-0 [&_p]:inline';
 
+// A run sits inside a paragraph that already carries the prose's size (the lead's, or the
+// body's); the variant's own 14px body must not reset it mid-sentence.
+const INHERIT_SIZE = 'text-[length:inherit] leading-[inherit]';
+
 const EDGE_SPACE = /^(\s*)([\s\S]*?)(\s*)$/u;
 
 /**
@@ -186,7 +192,13 @@ function TextRun({
   return (
     <>
       {lead ? ' ' : null}
-      <SafeMarkdown content={body} mode={mode} isAnimating={isAnimating} />
+      <SafeMarkdown
+        content={body}
+        className={INHERIT_SIZE}
+        mode={mode}
+        isAnimating={isAnimating}
+        variant="answer"
+      />
       {body && trail ? ' ' : null}
     </>
   );
@@ -231,6 +243,7 @@ export function JainaProse({
         className={cn(ENTITY_INK, className)}
         mode={mode}
         isAnimating={isAnimating}
+        variant="answer"
       />
     );
   }

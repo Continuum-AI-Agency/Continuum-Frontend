@@ -114,15 +114,12 @@ import {
   latestNumericDate,
   nextPostPage,
   POST_GALLERY_MAX_DAYS,
-  POST_HISTORY_ACCOUNT_STANDIN_COPY,
-  POST_HISTORY_EMPTY_COPY,
   POST_HISTORY_TRACKED_DAYS,
   POST_PAGE_LIMIT,
   type PostMetricKey,
   type PostPageCursor,
   type PostSeriesPoint,
   type PostSortKey,
-  postHistoryProgressCopy,
   postPageRange,
   postPeriodComparisons,
   resolveReportViewState,
@@ -249,10 +246,6 @@ const RANGE_OPTIONS: OrganicDateRangePreset[] = [
   'last_month',
 ];
 
-const RANGE_LABEL_OVERRIDES: Partial<Record<OrganicDateRangePreset, string>> = {
-  today: 'Today (24h)',
-};
-
 type KpiMetric = { key: OrganicMetricId; label: string; format?: 'count' | 'percent' };
 
 function getKpiConfig(
@@ -339,10 +332,6 @@ const POST_METRIC_LABELS: Record<PostMetricKey, string> = {
   engagement: 'Engagement',
   comments: 'Comments',
 };
-
-function rangeLabel(preset: OrganicDateRangePreset) {
-  return RANGE_LABEL_OVERRIDES[preset] ?? preset.replace(/_/g, ' ');
-}
 
 function mergePosts(existing: OrganicPost[], incoming: OrganicPost[]) {
   const map = new Map(existing.map((post) => [post.id, post]));
@@ -669,14 +658,12 @@ function PostGalleryCard({
   );
 }
 
-const TRIAL_STATUS_PILL: Record<
-  TrialStatus,
-  { label: string; variant: 'success' | 'teal' | 'muted' }
-> = {
-  winner: { label: 'Winner', variant: 'success' },
-  measuring: { label: 'Measuring', variant: 'teal' },
-  loser: { label: 'Missed', variant: 'muted' },
-  unmeasured: { label: 'Too little data', variant: 'muted' },
+// The pill's words come from `trialStateLabel`; this table only picks its tone.
+const TRIAL_STATUS_PILL: Record<TrialStatus, { variant: 'success' | 'teal' | 'muted' }> = {
+  winner: { variant: 'success' },
+  measuring: { variant: 'teal' },
+  loser: { variant: 'muted' },
+  unmeasured: { variant: 'muted' },
 };
 
 /** A trial is judged against the account's ordinary reels on hook rate, never on raw reach. */
@@ -3015,7 +3002,7 @@ export function OrganicMetricsDashboard({
     if (viewMode === 'compare' && compareSelection.length > 1) {
       return {
         reason: uiText('oneAccountReport', { count: compareSelection.length }),
-        unlocks: 'CSV, HTML, and Continuum Report email for a single account',
+        unlocks: uiText('csv_html_and_continuum_report_email_for_a_sin_dcff4c6'),
       };
     }
     return describeExportBlock(

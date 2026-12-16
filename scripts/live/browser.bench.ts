@@ -27,7 +27,7 @@
  *     open" section last); every module the Backend holds that is not removed is drawn in full
  *     (nothing ages off to a shelf); on desktop the canvas scrolls down inside its stage and never
  *     sideways.
- *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
+ *   - The header: Ejecutar shows the Backend's own pending count (when deployed), the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
  *     opens its drawer, "Chat" opens the chat drawer, and (desktop) the first button hides the
  *     Ahora / Lienzos column so the canvas takes its width.
@@ -989,22 +989,43 @@ async function benchVariant(
       );
     }
 
-    // Header tools.
-    const inbox = page.getByTestId('inbox-counter');
-    await inbox.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    const shownPending = await page
-      .waitForFunction(
-        () => document.querySelector('[data-testid="inbox-counter"]')?.getAttribute('data-pending'),
-        null,
-        { timeout: 30_000 },
-      )
-      .then((handle) => handle.jsonValue())
-      .catch(() => null);
-    check(
-      `${tag}: the inbox counter shows the Backend's pending count (${expected.pending})`,
-      shownPending !== null && Number(shownPending) === expected.pending,
-      `page ${shownPending ?? 'nothing'}`,
-    );
+    // The recommended actions waiting for a decision: since Ejecutar (2026-12-15) their count is
+    // Ejecutar's "N por decidir" (bar 2's "Acciones" chip is gone). Read there when the tab is
+    // deployed; before the migration the tab says it is not available and this check says so.
+    await page
+      .getByTestId('live-tab-execute')
+      .click()
+      .catch(() => undefined);
+    const executeState = await Promise.race([
+      page
+        .getByTestId('execute-view')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'ready' as const),
+      page
+        .getByTestId('execute-not-deployed')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'not_deployed' as const),
+    ]).catch(() => 'missing' as const);
+    if (executeState === 'ready') {
+      const shownPending = await page
+        .getByTestId('execute-open-inbox')
+        .textContent({ timeout: 10_000 })
+        .then((text) => Number(/\d+/.exec(text ?? '')?.[0] ?? '0'))
+        .catch(() => 0);
+      check(
+        `${tag}: Ejecutar shows the Backend's pending count (${expected.pending})`,
+        shownPending === expected.pending,
+        `page ${shownPending}`,
+      );
+    } else {
+      console.log(
+        `[browser.bench] ${tag}: Ejecutar is ${executeState}; the pending count was not read there`,
+      );
+    }
+    await page
+      .getByTestId('live-tab-now')
+      .click()
+      .catch(() => undefined);
     const shownScore = await page
       .waitForFunction(
         () =>
@@ -1055,7 +1076,12 @@ async function benchVariant(
       const sidebarToggle = page.getByTestId('live-sidebar-toggle');
       const sidebar = page.getByTestId('live-sidebar');
       const canvasWidth = async () =>
-        (await page.getByTestId('live-canvas').boundingBox().catch(() => null))?.width ?? 0;
+        (
+          await page
+            .getByTestId('live-canvas')
+            .boundingBox()
+            .catch(() => null)
+        )?.width ?? 0;
       const before = await canvasWidth();
       await sidebarToggle.click().catch(() => undefined);
       await sleep(700);
@@ -1461,7 +1487,7 @@ async function benchV2Surfaces(
     }
 
     // S — the canvas toolbar (V3.1: in the header's "…" menu), a module's share controls (V3.1:
-    // in its own "…" menu), compare, explain level, client view.
+    // in its own "…" menu) and compare.
     await attempt(`${tag}: the canvas share toolbar is in the header menu`, async () => {
       await openHeaderMenu(page);
       const bar = page.getByTestId('live-share-actions');
@@ -1484,47 +1510,6 @@ async function benchV2Surfaces(
       await v2Shot(page, `${tag}-compare-menu.png`);
       check(`${tag}: a module's compare menu opens`, menu);
       await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the explain toggle redraws a module at the client level`, async () => {
-      await page.keyboard.press('Escape');
-      await sleep(300);
-      const { frame, content } = await openModuleMenu(page);
-      // The toggle's items are buttons (expert, client), whatever role the primitive gives them.
-      await content
-        .getByTestId('live-explain-toggle')
-        .locator('button')
-        .nth(1)
-        .click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      const level = await frame
-        .locator('[data-testid="live-explained-module"][data-explain-level="client"]')
-        .waitFor({ state: 'attached', timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      await sleep(400);
-      await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-explain-client.png`) });
-      check(`${tag}: the explain toggle redraws a module at the client level`, level);
-      const back = await openModuleMenu(page);
-      await back.content.getByTestId('live-explain-toggle').locator('button').first().click();
-      await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the client view keeps only client-visible modules`, async () => {
-      const before = (await readModules(page)).length;
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      await sleep(1_000);
-      const after = (await readModules(page)).length;
-      await v2Shot(page, `${tag}-client-view.png`);
-      check(
-        `${tag}: the client view keeps only client-visible modules`,
-        after <= before,
-        `${before} → ${after} modules`,
-      );
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click();
-      await page.keyboard.press('Escape');
-      await sleep(600);
     });
     await attempt(`${tag}: presentation mode opens`, async () => {
       await v2Overlay(

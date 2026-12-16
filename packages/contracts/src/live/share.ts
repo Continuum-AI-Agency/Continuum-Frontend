@@ -5,9 +5,9 @@
 // a client can open it read-only through an unguessable `token`, without an account. Rows live in
 // `public.live_snapshots` (20261204000200_live_v2_snapshots.sql): brand members read them, only the
 // Backend writes them, and the public read goes through the Backend by token (never PostgREST).
-// A `client` snapshot carries only modules whose visibility is `client`; an `agency` one carries
-// every module. The visibility and explain enums live in visibility.ts (a leaf, so module.ts and
-// canvas.ts can use them too).
+// Every snapshot carries the same thing (owner decision 2026-12-13): the canvas's shared modules
+// that are client-safe, cleaned of internal things, in the one (expert) writing. `visibility` and
+// `explain` are deprecated: still stored and accepted, never deciding what is frozen.
 
 import { z } from 'zod';
 import { liveCanvasSchema } from './canvas';
@@ -90,14 +90,12 @@ export function liveSnapshotFromRow(
   return { ok: true, value: { snapshot: snapshot.data, payload: payload.data } };
 }
 
-/** The modules a snapshot of this visibility may carry (V1 modules without one count as agency). */
-export function snapshotModulesFor<T extends { visibility?: LiveVisibility }>(
-  modules: readonly T[],
-  visibility: LiveVisibility,
-): T[] {
-  return visibility === 'agency'
-    ? [...modules]
-    : modules.filter((module) => (module.visibility ?? 'agency') === 'client');
+/**
+ * The modules a snapshot may carry: every one. @deprecated 2026-12-13 — a module's visibility no
+ * longer filters (what leaves is decided by liveIsClientSafe and the Backend's cleaning).
+ */
+export function snapshotModulesFor<T>(modules: readonly T[], _visibility?: LiveVisibility): T[] {
+  return [...modules];
 }
 
 // --- HTTP ------------------------------------------------------------------------------------
@@ -108,8 +106,10 @@ const brandIdSchema = z.string().uuid();
 export const liveSnapshotCreateRequestSchema = z.object({
   brandId: brandIdSchema,
   canvasId: z.string().uuid(),
-  visibility: liveVisibilitySchema,
-  explain: liveExplainLevelSchema,
+  /** @deprecated 2026-12-13 — accepted, ignored. */
+  visibility: liveVisibilitySchema.optional(),
+  /** @deprecated 2026-12-13 — accepted, ignored: every snapshot is written in the expert copy. */
+  explain: liveExplainLevelSchema.optional(),
   /** 1–90 days; omit for a link that lasts until revoked. */
   expiresInDays: z.number().int().min(1).max(90).optional(),
 });
@@ -134,7 +134,11 @@ export const liveSnapshotPublicResponseSchema = z.object({
 });
 export type LiveSnapshotPublicResponse = z.infer<typeof liveSnapshotPublicResponseSchema>;
 
-/** PATCH a module or canvas's visibility (F40). */
+/**
+ * PATCH a module's or a canvas's retired agency / client mark (@deprecated 2026-12-13: accepted
+ * so an older Frontend keeps working; it decides nothing). Who sees a board is the
+ * `set_board_visibility` canvas op.
+ */
 export const liveVisibilityUpdateRequestSchema = z.object({
   brandId: brandIdSchema,
   visibility: liveVisibilitySchema,

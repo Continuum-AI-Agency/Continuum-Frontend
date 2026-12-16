@@ -164,14 +164,17 @@ function isHttpUrl(raw: string): boolean {
 
 export type RuleFormValues = z.infer<typeof ruleFormSchema>;
 
-export function emptyRuleForm(): RuleFormValues {
+/** `publicReplies` are the starter replies a new rule posts under a comment, in the reader's language. */
+export function emptyRuleForm(
+  publicReplies: string[] = ['Sent you a DM!', 'Check your inbox', 'Just messaged you'],
+): RuleFormValues {
   return {
     postScope: 'all_posts',
     platformPostIds: [],
     keywords: [],
     matchMode: 'contains_word',
     replyMessage: '',
-    publicReplyMessages: ['Sent you a DM!', 'Check your inbox', 'Just messaged you'],
+    publicReplyMessages: [...publicReplies],
     linkButtonLabel: '',
     destinationUrl: '',
     enabled: true,

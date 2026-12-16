@@ -2,7 +2,11 @@
  * yellow, magenta. Validated with the dataviz validator (adjacent pairs, light and dark): worst
  * adjacent CVD ΔE 9.1 light / 8.4 dark, normal-vision ΔE 19.6 / 19.3. Aqua, yellow and magenta sit
  * under 3:1 on the light card, so every chart that uses them ships a legend with direct labels and
- * a table view. Text never takes a series colour. */
+ * a table view. Text never takes a series colour. The values come from the one Live token source
+ * (packages/contracts/src/live/tokens.ts); the block below is generated, see tokens.generated.test.ts. */
+/* @generated live-series:start */
+/* GENERATED from packages/contracts/src/live/tokens.ts — do not edit. Regenerate with
+ * UPDATE_LIVE_TOKENS=1 bun test src/components/live/tokens.generated.test.ts (Continuum-Frontend). */
 .palette {
   --live-series-1: #2a78d6;
   --live-series-2: #eb6834;
@@ -10,9 +14,7 @@
   --live-series-4: #eda100;
   --live-series-5: #e87ba4;
 }
-
-/* The app sets `.dark` and `data-theme="dark"` together on <html>; the class is enough. */
-/* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme class lives outside this module) */
+/* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme lives on <html>) */
 :global(.dark) .palette {
   --live-series-1: #3987e5;
   --live-series-2: #d95926;
@@ -20,6 +22,25 @@
   --live-series-4: #c98500;
   --live-series-5: #d55181;
 }
+/* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme lives on <html>) */
+:global([data-theme="dark"]) .palette {
+  --live-series-1: #3987e5;
+  --live-series-2: #d95926;
+  --live-series-3: #199e70;
+  --live-series-4: #c98500;
+  --live-series-5: #d55181;
+}
+@media (prefers-color-scheme: dark) {
+  /* biome-ignore lint/correctness/noUnknownPseudoClass: :global is CSS Modules syntax (the theme lives on <html>) */
+  :global(:root:not([data-theme]):not(.light)) .palette {
+    --live-series-1: #3987e5;
+    --live-series-2: #d95926;
+    --live-series-3: #199e70;
+    --live-series-4: #c98500;
+    --live-series-5: #d55181;
+  }
+}
+/* @generated live-series:end */
 
 /* V3.1 — the demo's pieces. On the fitted Live canvas every cell is a size container named `piece`
  * (LiveGrid), and what a module draws grows with the rectangle it was given, as the demo's

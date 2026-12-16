@@ -10,26 +10,46 @@
 //
 // Pure: the shell's hook (useStartFresh) sends these envelopes and folds the answers.
 
-import type { LiveModule, LiveModuleDraft, LiveOp } from '@continuum/contracts';
+import {
+  LIVE_DEFAULT_NOW_TYPES,
+  type LiveCanvasKind,
+  type LiveModule,
+  type LiveModuleDraft,
+  type LiveOp,
+  liveModuleLayerOf,
+} from '@continuum/contracts';
 
 /** The op envelope's own cap (liveOpEnvelopeSchema: `ops` max 20). */
 export const LIVE_OPS_PER_ENVELOPE = 20;
 
-const isLive = (module: LiveModule) => module.state !== 'shelved' && module.state !== 'removed';
+// The canvas draws every module that is not removed, whatever its age, so starting over clears them all.
+const isLive = (module: LiveModule) => module.state !== 'removed';
+
+/** Now's shared base: the same for everyone on the brand, so one person starting over keeps it. */
+const NOW_BASE_TYPES: ReadonlySet<string> = new Set([...LIVE_DEFAULT_NOW_TYPES, 'home-setup']);
+
+const isNowBase = (module: LiveModule) =>
+  liveModuleLayerOf(module) === 'base' && NOW_BASE_TYPES.has(module.type);
 
 /**
- * Live on the canvas (not shelved, not removed) and free to go: not pinned, not locked, and not the
+ * On the canvas (not removed) and free to go: not pinned, not locked, and not the
  * headline — the first live module of the canvas order, which the demo keeps fixed on top while the
- * canvas under it starts over.
+ * canvas under it starts over. On Now, the shared base (Resumen de Jaina and the Home modules
+ * under it) stays too: starting over is the person's conversation, not what the whole team sees.
  */
 export function modulesToClear(
   modules: readonly LiveModule[],
   order: readonly string[],
+  kind: LiveCanvasKind = 'now',
 ): LiveModule[] {
   const live = new Map(modules.filter(isLive).map((module) => [module.id, module]));
   const headline = order.find((id) => live.has(id));
   return [...live.values()].filter(
-    (module) => module.id !== headline && !module.pinned && !module.locked,
+    (module) =>
+      module.id !== headline &&
+      !module.pinned &&
+      !module.locked &&
+      !(kind === 'now' && isNowBase(module)),
   );
 }
 
@@ -46,7 +66,8 @@ export function clearOps(modules: readonly LiveModule[]): LiveOp[] {
   return modules.map((module) => ({ op: 'remove', moduleId: module.id }));
 }
 
-function restoreDraft(module: LiveModule): LiveModuleDraft {
+/** The `place` that puts a module back as it was, with the read it showed. */
+export function restoreDraft(module: LiveModule): LiveModuleDraft {
   return {
     id: module.id,
     type: module.type,
@@ -82,4 +103,15 @@ export function restoreOps(
       ? ordered.reverse()
       : [ordered[0] as LiveModule, ...ordered.slice(1).reverse()];
   return sequence.map((module) => ({ op: 'place', module: restoreDraft(module) }));
+}
+
+/**
+ * Undo for removing one module (Wave 1.6): the same revive-by-`place` as starting over (its own
+ * id, so the removed row comes back with its read), then a `move` to the place it held in the
+ * canvas order, since a place lands under the headline.
+ */
+export function undoRemoveOps(module: LiveModule, order: readonly string[]): LiveOp[] {
+  const place: LiveOp = { op: 'place', module: restoreDraft(module) };
+  const position = order.indexOf(module.id);
+  return position < 0 ? [place] : [place, { op: 'move', moduleId: module.id, position }];
 }

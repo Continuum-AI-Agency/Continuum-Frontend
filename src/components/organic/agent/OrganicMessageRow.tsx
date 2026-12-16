@@ -15,11 +15,11 @@ import { mediaFromPersistedAttachments } from '@/components/chat/media/media';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { AgentButton } from '@/components/shared/agent-cards/agentCardKit';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
-import { friendlyStreamError } from '@/lib/organic/streamErrorMessage';
 import { useOpenPlannerDraft } from '../openPlannerDraft';
 import { ActiveStagesPanel } from './ActiveStagesPanel';
 import { AeoSnapshotCard } from './AeoSnapshotCard';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
+import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ConceptPlan } from './ConceptPlan';
@@ -474,7 +474,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           {msg.role === 'assistant' && msg.error && !autoRetryPending ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
               <span className="min-w-0 text-sm text-destructive">
-                {friendlyStreamError(msg.error, uiText)}
+                {presentAgentError(msg.error, uiText)}
               </span>
               {/* A reply to an approval has no prompt of its own: a retry would re-send the one before. */}
               {msg.approvalReply ? null : (
@@ -498,7 +498,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           ) : null}
         </div>
       </ChatMessage>
-      {milestonesForMessage(msg, pipeline).map((milestone) => (
+      {milestonesForMessage(msg, pipeline, uiText).map((milestone) => (
         <ChatMarker key={milestone.id} id={milestone.id} kind="milestone" label={milestone.label} />
       ))}
     </>
