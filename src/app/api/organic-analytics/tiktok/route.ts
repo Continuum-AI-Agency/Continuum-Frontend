@@ -4,121 +4,28 @@ import { organicEdgeErrorResponse } from '@/lib/organic-metrics/edgeErrorRespons
 import {
   organicAnalyticsScopeSchema,
   organicDateRangePresetSchema,
+  organicMetricsResponseSchema,
 } from '@/lib/schemas/organicMetrics';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const requestSchema = z.object({
-  brandId: z.string(),
-  integrationAccountId: z.string(),
-  range: z.object({
-    preset: organicDateRangePresetSchema,
-    custom: z
-      .object({
-        from: z.string(),
-        to: z.string(),
-      })
-      .optional(),
-  }),
-  forceRefresh: z.boolean().optional(),
-  scope: organicAnalyticsScopeSchema.optional(),
-  selectedPostId: z.string().optional(),
+  brandId: z.string().min(1),
+  integrationAccountId: z.string().min(1),
+  range: z
+    .object({
+      preset: organicDateRangePresetSchema,
+      custom: z.object({ from: z.iso.date(), to: z.iso.date() }).optional(),
+    })
+    .refine(
+      ({ preset, custom }) => preset !== 'custom' || (custom && custom.from <= custom.to),
+      'Custom range requires ordered dates',
+    ),
+  forceRefresh: z.boolean().default(false),
+  scope: organicAnalyticsScopeSchema.default('all'),
+  selectedPostId: z.string().min(1).optional(),
+  postsLimit: z.number().int().min(1).max(25).optional(),
+  commentsLimit: z.number().int().min(1).max(50).optional(),
 });
-
-type TikTokUserInfo = {
-  open_id: string;
-  display_name?: string;
-  username?: string;
-  avatar_url?: string;
-  bio_description?: string;
-  profile_deep_link?: string;
-  is_verified?: boolean;
-  follower_count?: number;
-  following_count?: number;
-  likes_count?: number;
-  video_count?: number;
-};
-
-type TikTokVideo = {
-  id: string;
-  create_time: number;
-  cover_image_url?: string;
-  share_url?: string;
-  video_description?: string;
-  like_count?: number;
-  comment_count?: number;
-  share_count?: number;
-  view_count?: number;
-};
-
-type TikTokEdgeResponse = {
-  platform: 'tiktok';
-  externalAccountId: string;
-  warnings?: string[];
-  userInfo?: TikTokUserInfo | null;
-  videos?: TikTokVideo[];
-};
-
-function normalizeTikTokResponse(
-  data: TikTokEdgeResponse,
-  integrationAccountId: string,
-  rangePreset: string,
-) {
-  const userInfo = data.userInfo ?? null;
-  const videos = data.videos ?? [];
-
-  const totalViews = videos.reduce((sum, v) => sum + (v.view_count ?? 0), 0);
-  const totalComments = videos.reduce((sum, v) => sum + (v.comment_count ?? 0), 0);
-  const totalShares = videos.reduce((sum, v) => sum + (v.share_count ?? 0), 0);
-  const totalLikes = videos.reduce((sum, v) => sum + (v.like_count ?? 0), 0);
-
-  const posts = videos.map((v) => ({
-    id: v.id,
-    caption: v.video_description,
-    mediaUrl: v.cover_image_url ?? null,
-    permalink: v.share_url,
-    timestamp: v.create_time ? new Date(v.create_time * 1000).toISOString() : undefined,
-    mediaType: 'VIDEO',
-    metrics: {
-      likes: v.like_count ?? 0,
-      comments: v.comment_count ?? 0,
-      shares: v.share_count ?? 0,
-      views: v.view_count ?? 0,
-    },
-  }));
-
-  return {
-    platform: 'tiktok' as const,
-    accountId: data.externalAccountId ?? integrationAccountId,
-    integrationAccountId,
-    range: {
-      preset: rangePreset,
-      since: '',
-      until: '',
-    },
-    accountProfile: userInfo
-      ? {
-          displayName: userInfo.display_name ?? null,
-          username: userInfo.username ?? null,
-          avatarUrl: userInfo.avatar_url ?? null,
-          bio: userInfo.bio_description ?? null,
-          profileUrl: userInfo.profile_deep_link ?? null,
-          isVerified: userInfo.is_verified ?? null,
-        }
-      : undefined,
-    metrics: {
-      subscribers: userInfo?.follower_count ?? 0,
-      following: userInfo?.following_count ?? 0,
-      likes: userInfo?.likes_count ?? totalLikes,
-      videoCount: userInfo?.video_count ?? videos.length,
-      views: totalViews,
-      comments: totalComments,
-      shares: totalShares,
-    },
-    comparison: null,
-    posts,
-    warnings: data.warnings ?? [],
-  };
-}
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -140,12 +47,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { data, error } = await supabase.functions.invoke('organic-reporting/tiktok', {
+    const { scope, postsLimit } = parsed.data;
+    const { data, error } = await supabase.functions.invoke('organic-reporting/analytics', {
       body: {
-        brandId: parsed.data.brandId,
-        integrationAccountId: parsed.data.integrationAccountId,
-        scope: 'all',
-        forceRefresh: parsed.data.forceRefresh ?? false,
+        ...parsed.data,
+        platform: 'tiktok',
+        // Gallery and report exports need a full page. KPI requests share the warmed defaults.
+        postsLimit: postsLimit ?? (scope === 'posts' || scope === 'all' ? 25 : undefined),
       },
     });
 
@@ -153,12 +61,18 @@ export async function POST(request: Request) {
       return organicEdgeErrorResponse(error, 'Failed to fetch TikTok organic analytics');
     }
 
-    const normalized = normalizeTikTokResponse(
-      data as TikTokEdgeResponse,
-      parsed.data.integrationAccountId,
-      parsed.data.range.preset,
-    );
-    return NextResponse.json(normalized);
+    // The shared schema also accepts legacy reports. This endpoint uses the account-scoped
+    // reporting function, which echoes both IDs. Never serve an unverifiable cached report.
+    const report = organicMetricsResponseSchema.safeParse(data);
+    if (
+      !report.success ||
+      report.data.platform !== 'tiktok' ||
+      report.data.brandId !== parsed.data.brandId ||
+      report.data.integrationAccountId !== parsed.data.integrationAccountId
+    ) {
+      return NextResponse.json({ error: 'Invalid TikTok analytics response' }, { status: 502 });
+    }
+    return NextResponse.json(report.data);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load TikTok organic analytics';
     return NextResponse.json({ error: message }, { status: 500 });
