@@ -268,8 +268,9 @@ export type LiveInboxAction = z.infer<typeof liveInboxActionSchema>;
 // ── HTTP ─────────────────────────────────────────────────────────────────────────────────────
 
 export const LIVE_ACTIONS_HTTP_PATHS = {
-  /** GET ?brandId=&view=pending|history → LiveActionsListResponse (pending syncs every source). */
+  /** GET ?brandId=&view=pending|history → LiveActionsListResponse (stored proposals only). */
   list: '/api/live/actions',
+  sync: '/api/live/actions/sync',
   /** GET ?brandId= → LiveActionsCountResponse (the header counter; store only, no source reads). */
   count: '/api/live/actions/count',
   /** POST LiveActionFromExecuteRequest → LiveActionResponse (an executable preview → a proposal). */
@@ -313,6 +314,13 @@ export const liveActionSourceStateSchema = z.object({
   reason: z.string().optional(),
 });
 export type LiveActionSourceState = z.infer<typeof liveActionSourceStateSchema>;
+
+export const liveActionsSyncRequestSchema = z.object({ brandId: uuid });
+export const liveActionsSyncResponseSchema = z.object({
+  sources: z.array(liveActionSourceStateSchema),
+});
+
+export type LiveActionsSyncResponse = z.infer<typeof liveActionsSyncResponseSchema>;
 
 export const liveActionsListResponseSchema = z.object({
   actions: z.array(liveInboxActionSchema),

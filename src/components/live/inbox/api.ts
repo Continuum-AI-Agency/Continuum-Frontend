@@ -14,6 +14,7 @@ import {
   type LiveActionResponse,
   type LiveActionsCountResponse,
   type LiveActionsListResponse,
+  type LiveActionsSyncResponse,
   type LiveActionsView,
   liveActionBulkResponseSchema,
   liveActionDecisionResponseSchema,
@@ -21,6 +22,7 @@ import {
   liveActionsCountResponseSchema,
   liveActionsHttpPath,
   liveActionsListResponseSchema,
+  liveActionsSyncResponseSchema,
   liveTopicOf,
   type PrelaunchTarget,
 } from '@continuum/contracts';
@@ -101,13 +103,37 @@ export const inboxApi = {
 };
 
 export function useInboxList(brandId: string, view: LiveActionsView, enabled: boolean) {
-  return useQuery({
+  // Only opening the pending view reconciles sources. Broadcasts invalidate stored reads.
+  const pending = view === 'pending';
+  const sync = useQuery({
+    queryKey: ['live-inbox-sync', brandId],
+    queryFn: () =>
+      request<LiveActionsSyncResponse>({
+        path: liveActionsHttpPath('sync'),
+        method: 'POST',
+        body: { brandId },
+        schema: liveActionsSyncResponseSchema,
+      }),
+    enabled: Boolean(brandId) && enabled && pending,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+  const list = useQuery({
     queryKey: inboxQueryKeys.list(brandId, view),
     queryFn: () => inboxApi.list(brandId, view),
-    enabled: Boolean(brandId) && enabled,
-    staleTime: 15_000,
+    enabled: Boolean(brandId) && enabled && (!pending || (sync.isSuccess && !sync.isFetching)),
+    staleTime: pending ? 0 : 15_000,
     retry: 1,
   });
+  return {
+    data:
+      pending && list.data && sync.data ? { ...list.data, sources: sync.data.sources } : list.data,
+    isLoading: list.isLoading || (pending && sync.isFetching),
+    error: (pending && sync.error) || list.error,
+    refetch: pending && sync.error ? sync.refetch : list.refetch,
+  };
 }
 
 export function useInboxCount(brandId: string) {
