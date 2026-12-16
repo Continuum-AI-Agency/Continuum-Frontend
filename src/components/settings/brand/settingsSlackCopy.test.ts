@@ -37,14 +37,28 @@ for (const [locale, messages] of [
       expect(ROLE_LABEL.ops).toBe('Ops');
     });
     test('translates callback guidance chosen by stable reason and keeps unknown failures safe', () => {
-      const present = (source: string) => integrationCallbackCopy(source, t);
-      const failure = errorMessage('private_provider_message', present);
-      expect(failure).toBe(
+      const present = (source: string, values?: { v0: string }) =>
+        integrationCallbackCopy(source, t, values);
+      expect(errorMessage('Call +1 555 0100 for help', present)).toBe(
         locale === 'en'
           ? 'Connection failed.'
           : locale === 'pt-BR'
             ? 'A conexão falhou.'
             : 'La conexión falló.',
+      );
+      expect(errorMessage('some_new_provider_code', present)).toBe(
+        locale === 'en'
+          ? 'Connection failed. Reason: some_new_provider_code'
+          : locale === 'pt-BR'
+            ? 'Não foi possível conectar. Motivo: some_new_provider_code'
+            : 'No se pudo conectar. Motivo: some_new_provider_code',
+      );
+      expect(errorMessage('internal_error', present)).toBe(
+        locale === 'en'
+          ? 'Something went wrong on our side while saving the connection. Try again, and contact support if it keeps failing.'
+          : locale === 'pt-BR'
+            ? 'Algo deu errado do nosso lado ao salvar a conexão. Tente novamente e fale com o suporte se continuar falhando.'
+            : 'Algo salió mal de nuestro lado al guardar la conexión. Inténtalo de nuevo y contacta a soporte si sigue fallando.',
       );
       expect(successMessage('no_youtube_channels', present)).toContain('YouTube');
       expect(successMessage('meta_missing_publish_permission', present)).toContain('Facebook');

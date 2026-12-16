@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { uiErrorSentence } from './errorMessages';
 
 export {
+  accountAssignDeniedError,
   LocalizedUiError,
   type UiErrorKey,
   uiErrorKey,

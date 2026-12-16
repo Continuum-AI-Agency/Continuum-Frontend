@@ -1459,5 +1459,6 @@
   "disconnectDraftsRelinkCount": "{count, plural, one {# re-links on its own to another login on the brand.} other {# re-link on their own to another login on the brand.}}",
   "disconnectDraftsUnlinkedCount": "{count, plural, one {# will have no account until you pick one.} other {# will have no account until you pick one.}}",
   "disconnectDuplicateLoginNote": "Another of your logins reaches the same accounts, so they stay connected after you remove this one.",
-  "disconnectDraftsRelinkedToast": "{count, plural, one { # draft re-linked to your other login.} other { # drafts re-linked to your other login.}}"
+  "disconnectDraftsRelinkedToast": "{count, plural, one { # draft re-linked to your other login.} other { # drafts re-linked to your other login.}}",
+  "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it."
 }

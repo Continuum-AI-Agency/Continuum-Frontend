@@ -77,6 +77,8 @@ export type OrganicCalendarDraft = {
   // Provenance: "manual" = authored from scratch via the calendar + button;
   // "agent" / undefined = produced by the generation pipeline (legacy default).
   origin?: 'manual' | 'agent';
+  /** Local until the first edit or the user explicitly saves a blank idea. */
+  untouchedQuickDraft?: true;
   // Non-null when this draft belongs to a bulk content plan ("planned" provenance).
   contentPlanId?: string | null;
   /** The plan's direction for this slot (`slot_data.brief`), present before any copy exists. */

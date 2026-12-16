@@ -444,6 +444,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -3718,6 +3719,7 @@
         "a_project_already_has_that_name_5e57cb0",
         "accessRestricted",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -7720,6 +7722,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -10983,6 +10986,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "ad_accounts_f3e56c3",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
@@ -14275,6 +14279,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -18017,6 +18022,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "action_select_approve_approve_failed_other_re_26ebf42",
         "actions_ff8059d",
         "activity_38da150",
@@ -24419,6 +24425,7 @@
         "a_project_already_has_that_name_5e57cb0",
         "accessRestricted",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -27714,6 +27721,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -31421,6 +31429,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -34621,18 +34630,32 @@
         "billingStudio",
         "billingTrends",
         "m_099de33d79",
+        "m_202caaa870",
         "m_2a491fc94f",
+        "m_35a4791a79",
         "m_42db83697a",
         "m_4b8425c313",
+        "m_59028c51a7",
         "m_5ee3c9a5d8",
+        "m_605d85d3bd",
         "m_8640a406f4",
+        "m_87852e2983",
         "m_955fd90b07",
         "m_a395a2eae4",
+        "m_a8c1255a61",
         "m_c01b6a1446",
         "m_c10696156e",
+        "m_c6de98480a",
+        "m_d67e5e118f",
         "m_ef41547622",
         "m_efee455b09",
-        "m_feb81fbe07"
+        "m_feb81fbe07",
+        "providerFacebook",
+        "providerGoogle",
+        "providerLinkedin",
+        "providerOpenai",
+        "providerTiktok",
+        "providerX"
       ],
       "studio": [
         "all_a52ace42",
@@ -34686,6 +34709,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -37938,6 +37962,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "authPopupFailed",
@@ -42234,6 +42259,7 @@
         "a_project_already_has_that_name_5e57cb0",
         "accessRestricted",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "actions_ff8059d",
         "add_9fd728c",
         "add_media_d5d5d26",
@@ -48161,6 +48187,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "actions_ff8059d",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
@@ -52289,6 +52316,7 @@
         "a_project_already_has_that_name_5e57cb0",
         "accessRestricted",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "action_select_approve_approve_failed_other_re_26ebf42",
         "activity_38da150",
         "add_media_d5d5d26",
@@ -60589,6 +60617,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "active_9234069",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
@@ -64478,7 +64507,6 @@
         "m_1f6f173d06",
         "m_1f88c1b3aa",
         "m_1fd38dc522",
-        "m_202caaa870",
         "m_20538e872d",
         "m_20c7c5522f",
         "m_20cfec91c6",
@@ -64558,6 +64586,7 @@
         "m_33fc27cf0a",
         "m_352c56ff4d",
         "m_35761c06ae",
+        "m_35a4791a79",
         "m_35f8f37b92",
         "m_36b9490412",
         "m_36bf799fab",
@@ -64893,7 +64922,6 @@
         "m_9dc8357635",
         "m_9e4a1498dd",
         "m_9e53ace00c",
-        "m_9ed243a97c",
         "m_9f088da791",
         "m_9f0d69d178",
         "m_9f13e3537e",
@@ -65340,6 +65368,7 @@
       "common": [
         "a_project_already_has_that_name_5e57cb0",
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "another_operator_started_this_render_first_15a5275",
         "apply_31e392d",
@@ -69702,6 +69731,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "authenticationRequired",
         "codeExpired",
         "conflictError",
@@ -69821,6 +69851,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "authenticationRequired",
         "codeExpired",
         "conflictError",
@@ -69915,6 +69946,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "authenticationRequired",
         "codeExpired",
         "conflictError",
@@ -69980,6 +70012,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "active_9234069",
         "archived_bdb8650",
         "authenticationRequired",
@@ -71255,6 +71288,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "add_media_d5d5d26",
         "approve_6007acb",
         "attach_files_e697cc1",
@@ -76447,6 +76481,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "authenticationRequired",
         "close_7d9eb7a",
         "codeExpired",
@@ -76787,6 +76822,7 @@
       ],
       "common": [
         "accountAlreadyExists",
+        "accountAssignDenied",
         "authenticationRequired",
         "close_7d9eb7a",
         "codeExpired",

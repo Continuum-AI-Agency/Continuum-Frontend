@@ -76,6 +76,8 @@ function updateSlotDraft(
   });
   if (slot.id === draftId) {
     const card = updater(slot);
+    if (slot.untouchedQuickDraft && card !== slot)
+      return { ...card, untouchedQuickDraft: undefined };
     if (!card.groupMembers) return card;
     return {
       ...card,
@@ -447,7 +449,10 @@ function sanitizePersistedCalendarState(
 
   // Strip large binary blobs (assetBase64) to keep sessionStorage lean.
   const days: OrganicCalendarDay[] = Array.isArray(state?.days)
-    ? state.days.map((day) => ({ ...day, slots: day.slots.map(stripDraftBlobs) }))
+    ? state.days.map((day) => ({
+        ...day,
+        slots: day.slots.filter((draft) => !draft.untouchedQuickDraft).map(stripDraftBlobs),
+      }))
     : [];
 
   const backlogDrafts: OrganicCalendarDraft[] = Array.isArray(state?.backlogDrafts)
@@ -926,6 +931,7 @@ export const useCalendarStore = create<CalendarState>()(
           const clonedId = `draft-${crypto.randomUUID()}`;
           const cloned: OrganicCalendarDraft = {
             ...sourceDraft,
+            untouchedQuickDraft: undefined,
             id: clonedId,
             // A duplicate is a NEW logical post the user now owns: fresh canonical
             // identity (override the spread source's) + manual origin so the autosave

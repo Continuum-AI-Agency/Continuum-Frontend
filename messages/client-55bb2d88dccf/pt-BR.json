@@ -23,6 +23,7 @@
   },
   "common": {
     "accountAlreadyExists": "Já existe uma conta com este e-mail.",
+    "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la.",
     "add_media_d5d5d26": "Adicionar mídia",
     "approve_6007acb": "Aprovar",
     "attach_files_e697cc1": "Anexar arquivos",
