@@ -206,7 +206,7 @@ function Flow({
     if (!focusNodeId) return;
     requestAnimationFrame(() => {
       if (focusedNodeRef.current !== targetNodeId) return;
-      void fitView({ nodes: [target], padding: 0.65, duration: 350 });
+      void fitView({ nodes: [target], padding: 0.65, duration: 300 });
     });
   }, [canvasReady, fitView, focusNodeId, setCenter, targetNodeId, isLoading, nodes, setNodes]);
 
@@ -234,7 +234,7 @@ function Flow({
     if (!key) return;
     const handle = requestAnimationFrame(() => {
       framedArrivalRef.current = key;
-      fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 350 });
+      fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 300 });
     });
     return () => cancelAnimationFrame(handle);
   }, [arrivedNodeIds, nodes, fitView, targetNodeId]);
