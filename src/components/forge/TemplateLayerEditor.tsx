@@ -203,8 +203,6 @@ const EMPTY_DRAFT: LayerDraftSnapshot = {
   exposures: {},
   operations: [],
 };
-/** A composed preview asks the forge to rewrite the file, so it waits for a pause. */
-const PREVIEW_DELAY_MS = 800;
 const EDIT_FIELDS = [
   'fontSize',
   'font',
@@ -516,11 +514,6 @@ export function TemplateLayerEditor({
     }),
     [edits, orders],
   );
-  const [settled, setSettled] = useState<Changes>(NO_CHANGES);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(changes), hasChanges(changes) ? PREVIEW_DELAY_MS : 0);
-    return () => clearTimeout(timer);
-  }, [changes]);
 
   const ready = active && !!effectiveVersionId;
   const restoreDraft = useCallback(
@@ -885,8 +878,11 @@ export function TemplateLayerEditor({
     fontRetry,
   ]);
 
+  const previewScope = JSON.stringify([brandId, assetId, effectiveVersionId, currentRevision?.id, compId]);
+  const [requested, setRequested] = useState<{ scope: string; changes: Changes } | null>(null);
+  const settled = requested?.scope === previewScope ? requested.changes : NO_CHANGES;
   const composed = useQuery({
-    queryKey: ['forge-layer-preview', brandId, assetId, effectiveVersionId, compId, settled],
+    queryKey: ['forge-layer-preview', brandId, assetId, effectiveVersionId, currentRevision?.id, compId, settled],
     queryFn: async () => ({
       view: await previewTemplateRevision(assetId, {
         brandId,
@@ -894,6 +890,7 @@ export function TemplateLayerEditor({
         edits: { layers: settled.edits, orders: settled.orders, slots: [] },
         ...(compId ? { compId } : {}),
       }),
+      scope: previewScope,
       changes: settled,
     }),
     enabled: ready && !workspaceSeed && !!currentRevision && !!inventoryData && hasChanges(settled),
@@ -901,6 +898,14 @@ export function TemplateLayerEditor({
     placeholderData: keepPreviousData,
     retry: false,
   });
+
+  // One composition in flight. When it settles, send only the latest edit on the next frame.
+  useEffect(() => {
+    if (composed.isFetching || changes === settled) return;
+    if (!hasChanges(changes) && !hasChanges(settled)) return;
+    const frame = window.requestAnimationFrame(() => setRequested({ scope: previewScope, changes }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [changes, composed.isFetching, previewScope, settled]);
 
   const layers = useMemo(() => {
     if (!authoringDocument) return inventoryData?.layers ?? NO_LAYERS;
@@ -1090,8 +1095,9 @@ export function TemplateLayerEditor({
   const composedView =
     !workspaceSeed &&
     shownComp !== null &&
-    hasChanges(settled) &&
-    composed.data?.view.compId === shownComp
+    hasChanges(changes) &&
+    composed.data?.scope === previewScope &&
+    composed.data.view.compId === shownComp
       ? composed.data
       : null;
   const shownScene =
