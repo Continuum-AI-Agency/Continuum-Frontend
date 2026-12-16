@@ -1,6 +1,7 @@
 import type { ProductCode } from '@continuum/contracts';
 import {
   Activity,
+  BellRing,
   BookOpen,
   Bot,
   CalendarDays,
@@ -144,6 +145,15 @@ const AUTOMATIONS: AppNavigationItem = {
   accentColor: 'text-violet-500',
   description: 'Build and operate agent workflows.',
 };
+// A brand admin's own watches (plan 079). Outside the production app-admin gate Automations
+// carries: the Backend's owner check is the gate.
+const WATCHES: AppNavigationItem = {
+  label: 'Ad watches',
+  href: '/watches',
+  icon: BellRing,
+  accentColor: 'text-violet-500',
+  description: 'Check ad performance on a schedule and review suggested changes.',
+};
 const LIBRARY: AppNavigationItem = {
   label: 'Library',
   href: '/library',
@@ -208,7 +218,7 @@ const FORGE: AppNavigationItem = {
 // the ads themselves, which feed briefs and angles. It informs paid decisions too, so if it
 // reads better under Performance + it is a one-line move.
 export const APP_NAVIGATION_GROUPS: AppNavigationGroup[] = [
-  { label: null, items: [HOME, AUTOMATIONS] },
+  { label: null, items: [HOME, AUTOMATIONS, WATCHES] },
   { label: 'Organic +', items: ORGANIC_ITEMS },
   { label: 'Performance +', items: SCALE_ITEMS },
   { label: 'Creative +', items: [CANVAS, LIBRARY, BRAND_SPY, FORGE] },
@@ -220,6 +230,7 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
   HOME,
   CANVAS,
   AUTOMATIONS,
+  WATCHES,
   ORGANIC,
   SCALE,
   LIBRARY,

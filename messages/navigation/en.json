@@ -30,6 +30,8 @@
   "navCanvas": "Canvas",
   "navAutomations": "Automations",
   "navAutomationsHint": "Build and operate agent workflows.",
+  "navWatches": "Ad watches",
+  "navWatchesHint": "Check ad performance on a schedule and review suggested changes.",
   "navLibrary": "Library",
   "navLibraryHint": "Media library + competitor inspiration for your brand.",
   "navBrandSpy": "Brand Spy",

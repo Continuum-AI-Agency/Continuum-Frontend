@@ -43,12 +43,20 @@ export default async function AutomationsPage() {
               {uiText('connect_triggers_live_brand_context_agents_lo_bb83e15')}
             </p>
           </div>
-          <Link
-            href="/automations/watchman"
-            className="shrink-0 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
-          >
-            Watchman
-          </Link>
+          <div className="flex shrink-0 gap-2">
+            <Link
+              href="/watches"
+              className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
+            >
+              {uiText('watch_open_watches')}
+            </Link>
+            <Link
+              href="/automations/watchman"
+              className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
+            >
+              {uiText('watch_agents_title')}
+            </Link>
+          </div>
         </div>
         <AutomationTemplateGallery brandId={activeBrandId} />
         {data?.length ? (
