@@ -88,6 +88,8 @@ type ChatCopy = {
   canvasDid: Record<LiveCanvasAction, (titles: string) => string>;
   canvasRefused: Record<LiveCanvasRefusal, (title: string) => string>;
   turnUndo: string;
+  /** A refused change whose module has no title. */
+  aModule: string;
   turnUndone: string;
   turnUndoFailed: string;
   /** The canvas on screen was locked: the answer is on Now. */
@@ -194,6 +196,7 @@ const ES: ChatCopy = {
     failed: (title) => `${title} no se pudo cambiar.`,
   },
   turnUndo: 'Deshacer',
+  aModule: 'Un módulo',
   turnUndone: 'Deshecho: el lienzo volvió a como estaba',
   turnUndoFailed: 'No se pudo deshacer. Inténtalo de nuevo.',
   landedOnNow: 'Este lienzo está bloqueado, así que la respuesta quedó en Ahora.',
@@ -299,6 +302,7 @@ const EN: ChatCopy = {
     failed: (title) => `${title} could not be changed.`,
   },
   turnUndo: 'Undo',
+  aModule: 'A module',
   turnUndone: 'Undone: the canvas is back as it was',
   turnUndoFailed: 'It could not be undone. Try again.',
   landedOnNow: 'This canvas is locked, so the answer went to Now.',

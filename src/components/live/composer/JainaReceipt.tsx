@@ -143,7 +143,7 @@ export function CanvasChanges({
             )}
           >
             <Lock aria-hidden="true" className="size-3" />
-            {item.title ?? (locale === 'es' ? 'Un módulo' : 'A module')}
+            {item.title ?? copy.aModule}
           </li>
         ))}
       </ul>
