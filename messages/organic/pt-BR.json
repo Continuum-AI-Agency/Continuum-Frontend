@@ -1275,6 +1275,7 @@
   "audiencePeak": "Pico <band>{label}</band> · {share}",
   "alsoMakeVariations": "Também criar variações",
   "confidenceValue": "conf. <value>{confidence}</value>",
+  "useTopTrendingTrack": "Usar a música mais popular em alta",
   "trendingTitle": "Em alta: {title}",
   "groundedSignals": "{count, plural, one {Com base em # sinal} other {Com base em # sinais}}",
   "needsReconnecting": "Precisa reconectar",
