@@ -10498,6 +10498,155 @@ export type Database = {
           },
         ]
       }
+      watchman_automations: {
+        Row: {
+          brand_id: string
+          draft: Json
+          id: string
+          lease: string | null
+          lease_until: string | null
+          next_at: string | null
+          owner_id: string
+          revision: number
+          state: string
+        }
+        Insert: {
+          brand_id: string
+          draft: Json
+          id?: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string | null
+          owner_id: string
+          revision?: number
+          state?: string
+        }
+        Update: {
+          brand_id?: string
+          draft?: Json
+          id?: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string | null
+          owner_id?: string
+          revision?: number
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_automations_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "watchman_automations_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watchman_checks: {
+        Row: {
+          checked_at: string
+          error: string | null
+          id: string
+          occurrence: string
+          revision: number
+          scan: Json | null
+          watch_id: string
+        }
+        Insert: {
+          checked_at?: string
+          error?: string | null
+          id?: string
+          occurrence: string
+          revision: number
+          scan?: Json | null
+          watch_id: string
+        }
+        Update: {
+          checked_at?: string
+          error?: string | null
+          id?: string
+          occurrence?: string
+          revision?: number
+          scan?: Json | null
+          watch_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_checks_watch_id_fkey"
+            columns: ["watch_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watchman_decisions: {
+        Row: {
+          check_id: string
+          dedup: string
+          expires_at: string
+          finding: Json
+          id: string
+          mode: string
+          receipt: Json | null
+          reserved: number
+          revision: number
+          started_at: string | null
+          state: string
+          watch_id: string
+        }
+        Insert: {
+          check_id: string
+          dedup: string
+          expires_at?: string
+          finding: Json
+          id?: string
+          mode: string
+          receipt?: Json | null
+          reserved?: number
+          revision: number
+          started_at?: string | null
+          state: string
+          watch_id: string
+        }
+        Update: {
+          check_id?: string
+          dedup?: string
+          expires_at?: string
+          finding?: Json
+          id?: string
+          mode?: string
+          receipt?: Json | null
+          reserved?: number
+          revision?: number
+          started_at?: string | null
+          state?: string
+          watch_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_decisions_check_id_fkey"
+            columns: ["check_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_checks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchman_decisions_watch_id_fkey"
+            columns: ["watch_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       web_push_subscriptions: {
         Row: {
           auth: string
@@ -13296,6 +13445,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
     }
     Enums: {
       automation_run_status: "queued" | "running" | "completed" | "failed"
