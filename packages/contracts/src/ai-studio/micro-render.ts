@@ -163,6 +163,12 @@ export const microRenderResultSchema = z
     probe: microMediaToolSchema,
     renderMs: z.number().int().nonnegative(),
     encodeMs: z.number().int().nonnegative(),
+    /**
+     * A Forge-authored HyperFrames package renders under candidate rules: its reference is the
+     * browser it was authored in, not After Effects, and the answer says so.
+     */
+    aeExact: z.literal(false).optional(),
+    rules: z.literal('candidate').optional(),
   })
   .strict();
 export type MicroRenderResult = z.infer<typeof microRenderResultSchema>;
