@@ -27856,16 +27856,6 @@ export type Database = {
           project: Json
         }[]
       }
-      read_client_render_jobs: {
-        Args: {
-          p_brand_id?: string
-          p_client_id?: string
-          p_job_id?: string
-          p_kinds: string[]
-          p_user_id: string
-        }
-        Returns: Json
-      }
       reap_expired_client_render_leases: {
         Args: Record<PropertyKey, never>
         Returns: number
