@@ -1,14 +1,25 @@
 'use client';
 
-// One answer in the Live chat, Jaina's or the Organic agent's, drawn the same way: the first
-// sentence large (it is the answer), the rest in the chat grammar (`SafeMarkdown` variant `chat`:
-// judged figures with their change, the window and platform names as chips), and the recommended
-// actions as rows with a button to Ejecutar.
+// One answer in the Live chat, Jaina's or the Organic agent's, drawn the same way (the owner's
+// format, 2026-12-16): the first sentence in bold (it is the answer), the rest in the chat grammar
+// (`SafeMarkdown` variant `chat`: judged figures with their change, names in bold, tables, the
+// summary's coloured sections), then the lines the answer lifted out — notices of what could not
+// be read, content ideas as cards, options to tap and the recommended actions as rows with a
+// button to Ejecutar, so a summary's actions sit right under its "Qué sigue" — and last the
+// "Detalle" section, folded.
 
-import type { ChatAction } from '@continuum/contracts';
+import {
+  type ChatAction,
+  type ChatNotice,
+  type ChatPost,
+  dropProcessOpener,
+  splitChatDetail,
+} from '@continuum/contracts';
 import { Suspense } from 'react';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { lazyPart } from '../now/lazyPart';
+import { type AskFromChat, ChatNotices, ChatOptions, ChatPosts } from './ChatLines';
+import { useChatCopy } from './copy';
 import { SENTENCE_END } from './shortAnswer';
 
 /** The action rows, a chunk loaded when an answer carries one. */
@@ -50,37 +61,59 @@ const INHERIT_SIZE = 'text-[length:inherit] leading-[inherit]';
 export function ChatAnswer({
   text,
   actions = [],
+  options = [],
+  notices = [],
+  posts = [],
   mode = 'static',
   brandId,
   turnKey,
+  onAsk,
 }: {
-  /** The answer's prose, its action lines already taken out (`splitChatActions`). */
+  /** The answer's prose, its lifted lines already taken out (`splitChatAnswer`). */
   text: string;
   actions?: readonly ChatAction[];
+  options?: readonly string[];
+  notices?: readonly ChatNotice[];
+  posts?: readonly ChatPost[];
   mode?: 'streaming' | 'static';
   brandId: string;
   turnKey: string;
+  /** Sends a follow-up from the answer itself (an option, a post to the planner). */
+  onAsk?: AskFromChat;
 }) {
-  const { lead, rest } = splitLead(text);
+  const copy = useChatCopy();
+  const { lead, rest } = splitLead(dropProcessOpener(text));
+  const { open, detail } = splitChatDetail(rest);
+  const done = mode === 'static';
   return (
     <div className="flex flex-col gap-2" data-testid="live-chat-answer-text">
       {lead ? (
-        <div
-          className="font-semibold text-[15px] text-foreground leading-snug tracking-[-0.005em]"
-          data-chat-lead=""
-        >
+        <div className="font-semibold text-foreground text-sm leading-snug" data-chat-lead="">
           <SafeMarkdown className={INHERIT_SIZE} content={lead} mode={mode} variant="chat" />
         </div>
       ) : null}
-      {rest ? (
+      {open ? (
         <div className="text-foreground text-sm leading-relaxed" data-chat-body="">
-          <SafeMarkdown content={rest} mode={mode} variant="chat" />
+          <SafeMarkdown content={open} mode={mode} variant="chat" />
         </div>
       ) : null}
-      {actions.length > 0 && mode === 'static' ? (
+      {done ? <ChatNotices brandId={brandId} notices={notices} /> : null}
+      {done ? <ChatPosts onAsk={onAsk} posts={posts} /> : null}
+      {done ? <ChatOptions onAsk={onAsk} options={options} /> : null}
+      {actions.length > 0 && done ? (
         <Suspense fallback={null}>
           <ChatActionsPart.Component actions={actions} brandId={brandId} turnKey={turnKey} />
         </Suspense>
+      ) : null}
+      {detail ? (
+        <details className="border-border border-t pt-1.5" data-chat-detail="">
+          <summary className="cursor-pointer font-medium text-primary text-xs hover:underline">
+            {copy.showDetail}
+          </summary>
+          <div className="mt-1.5 text-muted-foreground text-sm leading-relaxed">
+            <SafeMarkdown content={detail} mode={mode} variant="chat" />
+          </div>
+        </details>
       ) : null}
     </div>
   );

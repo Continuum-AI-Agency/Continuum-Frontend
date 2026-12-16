@@ -1,7 +1,8 @@
 'use client';
 
-// The actions an answer recommended, as rows: priority, what to do, the expected effect, and a
-// button that files it in Ejecutar as a task for the team (free: a task spends no credits). It is
+// The actions an answer recommended, as rows: priority, what to do, the expected effect, the reason
+// folded under "Por qué" (owner, 2026-12-16), and a button that files it in Ejecutar as a task for
+// the team (free: a task spends no credits). It is
 // a chunk of its own, loaded when an answer carries an action line, so the Ejecutar client stays
 // out of the chat's first load.
 //
@@ -37,6 +38,7 @@ export function actionProposal(
 ): ExecutionProposal {
   const title = stripProseMarks(action.text).replace(/`/g, '').slice(0, 200);
   const impact = action.impact ? stripProseMarks(action.impact) : null;
+  const why = action.why ? stripProseMarks(action.why) : null;
   return {
     title,
     ...(impact ? { summary: impact } : {}),
@@ -49,7 +51,7 @@ export function actionProposal(
           kind: 'human_task',
           owner: { userId: null, name: owner, side: 'team' },
           dueAt: new Date(now.getTime() + TASK_DAYS * 86_400_000).toISOString(),
-          instructions: impact ? `${title}\n\n${impact}` : title,
+          instructions: [title, impact, why].filter(Boolean).join('\n\n'),
         },
       },
     ],
@@ -105,6 +107,14 @@ function ActionRow({
           <p className="mt-0.5 text-[11.5px] font-medium text-success-ink" data-chat-impact="">
             {stripProseMarks(action.impact)}
           </p>
+        ) : null}
+        {action.why ? (
+          <details className="mt-0.5 text-[12px] text-muted-foreground" data-chat-why="">
+            <summary className="cursor-pointer font-medium text-[11.5px] text-primary hover:underline">
+              {copy.actionWhy}
+            </summary>
+            <p className="mt-0.5 leading-snug">{stripProseMarks(action.why)}</p>
+          </details>
         ) : null}
         {create.isError ? (
           <p className="mt-0.5 text-[11.5px] text-destructive-ink" role="alert">

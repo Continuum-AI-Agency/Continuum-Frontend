@@ -3,6 +3,8 @@
 
 import type {
   ChatActionPriority,
+  ChatPost,
+  ChatPostFormat,
   LiveCanvasAction,
   LiveCanvasRefusal,
   LiveLocalized,
@@ -93,6 +95,23 @@ type ChatCopy = {
   goToNow: string;
   /** The chat drawer's width handle. */
   resizeChat: string;
+  /** An action row's folded reason. */
+  actionWhy: string;
+  /** The buttons an answer offers when it asks which one. */
+  optionsLabel: string;
+  /** A notice of what could not be read, and its link to make the connection again. */
+  reconnect: (platform: string) => string;
+  /** The content ideas an Organic answer draws as cards, and their way to the planner. */
+  postsLabel: string;
+  postFormat: Record<ChatPostFormat, string>;
+  toPlanner: string;
+  askedPlanner: string;
+  plannerAsk: (post: ChatPost, platform: string, format: string) => string;
+  /** The folded detail at the end of a long summary. */
+  showDetail: string;
+  /** What the agent is reading while it works, and the one line it folds into. */
+  stepsWorking: string;
+  stepsDone: (reads: number) => string;
 };
 
 const ES: ChatCopy = {
@@ -180,6 +199,25 @@ const ES: ChatCopy = {
   landedOnNow: 'Este lienzo está bloqueado, así que la respuesta quedó en Ahora.',
   goToNow: 'Ver en Ahora',
   resizeChat: 'Ancho del chat',
+  actionWhy: 'Por qué',
+  optionsLabel: 'Respuestas sugeridas',
+  reconnect: (platform) => `Reconectar ${platform}`,
+  postsLabel: 'Ideas de contenido',
+  postFormat: {
+    reel: 'Reel',
+    carousel: 'Carrusel',
+    post: 'Post',
+    story: 'Historia',
+    video: 'Video',
+    short: 'Short',
+  },
+  toPlanner: 'Al planner',
+  askedPlanner: 'Pedido al planner',
+  plannerAsk: (post, platform, format) =>
+    `Lleva esta idea al planner como borrador: ${post.hook} (${format} en ${platform}${post.when ? `, ${post.when}` : ''}).`,
+  showDetail: 'Ver detalle',
+  stepsWorking: 'Preparando la respuesta',
+  stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),
 };
 
 const EN: ChatCopy = {
@@ -266,6 +304,25 @@ const EN: ChatCopy = {
   landedOnNow: 'This canvas is locked, so the answer went to Now.',
   goToNow: 'See it on Now',
   resizeChat: 'Chat width',
+  actionWhy: 'Why',
+  optionsLabel: 'Suggested answers',
+  reconnect: (platform) => `Reconnect ${platform}`,
+  postsLabel: 'Content ideas',
+  postFormat: {
+    reel: 'Reel',
+    carousel: 'Carousel',
+    post: 'Post',
+    story: 'Story',
+    video: 'Video',
+    short: 'Short',
+  },
+  toPlanner: 'To the planner',
+  askedPlanner: 'Asked the planner',
+  plannerAsk: (post, platform, format) =>
+    `Put this idea in the planner as a draft: ${post.hook} (${format} on ${platform}${post.when ? `, ${post.when}` : ''}).`,
+  showDetail: 'Show detail',
+  stepsWorking: 'Preparing the answer',
+  stepsDone: (reads) => (reads === 1 ? 'Read 1 source' : `Read ${reads} sources`),
 };
 
 export function chatCopy(locale: ChatLocale): ChatCopy {

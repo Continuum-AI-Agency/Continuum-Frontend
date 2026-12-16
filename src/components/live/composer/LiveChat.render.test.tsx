@@ -227,15 +227,10 @@ describe('LiveChat', () => {
         .getByTestId('live-chat-agent-chip')
         .getAttribute('data-agent'),
     ).toBe('jaina');
-    // An answer that put no module on the canvas is printed whole, over its receipt.
+    // An answer that put no module on the canvas is printed whole, with no receipt over it.
     const paidAnswer = within(paid as HTMLElement).getByTestId('live-chat-answer');
     expect(paidAnswer.textContent).toContain('Jaina responde #1');
-    expect(within(paid as HTMLElement).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
-    expect(within(paid as HTMLElement).queryByTestId('live-chat-tool')).toBeNull();
-    // The full answer opens inside Live (a panel beside the canvas), never in another tab.
-    const openFull = within(paid as HTMLElement).getByTestId('live-chat-open-jaina');
-    expect(openFull.tagName).toBe('BUTTON');
-    expect(openFull.getAttribute('href')).toBeNull();
+    expect(within(paid as HTMLElement).queryByTestId('live-chat-jaina-receipt')).toBeNull();
     expect(
       within(organic as HTMLElement)
         .getByTestId('live-chat-agent-chip')
@@ -244,8 +239,12 @@ describe('LiveChat', () => {
     expect(within(organic as HTMLElement).getByTestId('live-chat-answer').textContent).toContain(
       'El agente orgánico responde #1',
     );
-    expect(within(organic as HTMLElement).getByTestId('live-chat-tool').textContent).toBe(
-      'getTopPosts',
+    // What the agent read folds into one line once it answered, and opens again on a click.
+    const steps = within(organic as HTMLElement).getByTestId('live-chat-steps-toggle');
+    expect(steps.textContent).toBe('Leyó 1 fuente');
+    fireEvent.click(steps);
+    expect(within(organic as HTMLElement).getByTestId('live-chat-step').textContent).toBe(
+      'Leyó publicaciones',
     );
 
     const links = screen
@@ -263,7 +262,7 @@ describe('LiveChat', () => {
     await waitFor(() => expect(jainaSent).toHaveLength(2));
     expect(routeSent[1]?.lastAgent).toBe('jaina');
     const second = turns()[1] as HTMLElement;
-    expect(within(second).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
+    expect(within(second).getByTestId('live-chat-answer').getAttribute('data-agent')).toBe('jaina');
     expect(second.textContent).toContain('Jaina responde #2');
   });
 
@@ -464,15 +463,24 @@ describe('LiveChat', () => {
         </NextIntlClientProvider>
       </QueryClientProvider>,
     );
+    // One line over the conclusion: what it built, and a way to the module.
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
     expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
     expect(screen.getByTestId('live-chat-jaina-text').textContent).toBe('Jaina responde #1');
-    const chips = within(receipt).getAllByTestId('live-chat-module-chip');
-    expect(chips.map((chip) => chip.getAttribute('data-module-id'))).toEqual([placed.id]);
-    expect(chips[0]?.textContent).toBe('Module Anuevo');
-    expect(chips[0]?.getAttribute('data-fresh')).toBe('true');
+    const answer = screen.getByTestId('live-chat-answer');
+    expect(
+      answer.compareDocumentPosition(screen.getByTestId('live-chat-jaina-text')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      receipt.compareDocumentPosition(screen.getByTestId('live-chat-jaina-text')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const open = within(receipt).getByTestId('live-chat-receipt-open');
+    expect(open.getAttribute('data-module-id')).toBe(placed.id);
+    const chips = [open];
 
-    // A chip brings its module into view and rings it.
+    // The line brings its first module into view and rings it.
     const target = document.createElement('div');
     target.setAttribute('data-testid', 'live-module');
     target.setAttribute('data-module-id', placed.id);
@@ -580,16 +588,13 @@ describe('LiveChat', () => {
     }
   });
 
-  it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {
+  it('prints a Jaina answer that touched nothing whole, with no receipt and no Undo', async () => {
     renderChat();
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
-    const receipt = screen.getByTestId('live-chat-jaina-receipt');
-    expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
-    expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
-    expect(within(receipt).queryByTestId('live-chat-turn-undo')).toBeNull();
-    fireEvent.click(within(receipt).getByTestId('live-chat-open-jaina'));
-    await waitFor(() => expect(screen.getByTestId('live-chat-full-answer')).toBeTruthy());
+    expect(screen.queryByTestId('live-chat-jaina-receipt')).toBeNull();
+    expect(screen.queryByTestId('live-chat-turn-undo')).toBeNull();
+    expect(screen.getByTestId('live-chat-jaina-text').textContent).toBe('Jaina responde #1');
   });
 });
 

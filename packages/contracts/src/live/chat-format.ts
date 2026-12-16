@@ -2,26 +2,35 @@
  * How an answer in the Live chat is written, so the chat can draw it: Jaina and the Organic agent
  * answer in the same box (`/api/live/route` picks which), and both write this one grammar.
  *
- * Three things a sentence can carry, on top of markdown:
+ * On top of markdown, a sentence can carry a judged figure with its change — the prose marks of
+ * `jaina-report.ts`, whose value may end in ` | <change>`: `[risk: $168 MXN | +18%]`. The tone is
+ * the judgement (risk = worse for the brand), so a cost that went up reads red. Names (a campaign,
+ * an ad, a post) go in backticks and read bold.
  *
- *   - a judged figure with its change — the prose marks of `jaina-report.ts`, whose value may end
- *     in ` | <change>`: `[risk: $168 MXN | +18%]`. The tone is the judgement (risk = worse for the
- *     brand), so a cost that went up reads red and a cost that went down reads green.
- *   - the window, once: `[window: últimos 7 días]`.
- *   - a recommended action, alone on its line: `[action high: Pausar los 2 anuncios | −$11 MXN por
- *     resultado]`. Priority high, medium or low; after ` | ` the expected effect, when the turn
- *     read one. The chat lifts these lines out of the prose and draws them as rows with a button
- *     that files the action in Ejecutar.
+ * And four kinds of line, each alone on its line, that the chat lifts out of the prose:
  *
- * Names (a campaign, an ad, a post) go in backticks, which the answer renderer already draws as a
- * chip. Platform names (Meta, Google, TikTok) need no mark: the chat recognises them.
+ *   [action high: Pausar los 2 anuncios | −$11 MXN por resultado | why: Llevan 3 semanas]
+ *       a recommended action: a row with its priority, its expected effect, a folded reason and a
+ *       button that files it in Ejecutar.
+ *   [option: Meta · Tienda en línea]
+ *       one answer to the question the agent just asked; a button that sends it.
+ *   [notice reconnect instagram: Instagram necesita reconectarse.]
+ *       what the agent could not read, and why; with `reconnect <platform>` a link to reconnect it.
+ *   [post reel instagram: "5 razones para elegir Sucursal Norte" | why: Repite tu mejor Reel | when: lun 22 · 7 pm]
+ *       a content idea, drawn as a card that can go to the planner.
+ *
+ * Headings named in `CHAT_SECTIONS` ("Lo bueno", "Lo malo", "Qué sigue", "Detalle") are drawn as
+ * coloured sections; the detail one is folded.
  */
 
 export const CHAT_ACTION_PRIORITIES = ['high', 'medium', 'low'] as const;
 export type ChatActionPriority = (typeof CHAT_ACTION_PRIORITIES)[number];
 
-/** The most action rows one answer shows; the rest stay in the prose as plain lines. */
+/** The most rows of each kind one answer shows; any beyond stay in the prose as plain lines. */
 export const CHAT_ACTION_MAX = 3;
+export const CHAT_OPTION_MAX = 4;
+export const CHAT_NOTICE_MAX = 2;
+export const CHAT_POST_MAX = 5;
 
 export type ChatAction = {
   priority: ChatActionPriority;
@@ -29,40 +38,188 @@ export type ChatAction = {
   text: string;
   /** The expected effect, or null when the agent gave none. */
   impact: string | null;
+  /** Why, in one sentence, or null. Folded under the row. */
+  why: string | null;
 };
 
-// A list bullet or number may precede it; nothing else may share its line.
-const ACTION_LINE =
-  /^\s*(?:[-*+]\s+|\d+[.)]\s+)?\[action\s+(high|medium|low):\s*((?:[^[\]\n]|\[[^[\]\n]*\])+?)\s*\]\s*$/u;
+export const CHAT_PLATFORMS = [
+  'meta',
+  'facebook',
+  'instagram',
+  'google',
+  'youtube',
+  'tiktok',
+  'linkedin',
+] as const;
+export type ChatPlatformName = (typeof CHAT_PLATFORMS)[number];
 
-const IMPACT_SEPARATOR = /\s+\|\s+/u;
+export type ChatNotice = {
+  text: string;
+  /** The platform whose connection has to be made again, or null when it is not a connection. */
+  reconnect: ChatPlatformName | null;
+};
+
+export const CHAT_POST_FORMATS = ['reel', 'carousel', 'post', 'story', 'video', 'short'] as const;
+export type ChatPostFormat = (typeof CHAT_POST_FORMATS)[number];
+
+export type ChatPost = {
+  format: ChatPostFormat;
+  platform: ChatPlatformName;
+  /** The hook or title, as the agent wrote it. */
+  hook: string;
+  why: string | null;
+  /** When to publish, as written ("lun 22 · 7 pm"), or null. */
+  when: string | null;
+};
+
+// A list bullet or number may precede a line; nothing else may share it.
+const LEAD_IN = String.raw`^\s*(?:[-*+]\s+|\d+[.)]\s+)?`;
+const BODY = String.raw`((?:[^[\]\n]|\[[^[\]\n]*\])+?)`;
+const line = (head: string) => new RegExp(`${LEAD_IN}\\[${head}:\\s*${BODY}\\s*\\]\\s*$`, 'u');
+
+const ACTION_LINE = line(String.raw`action\s+(high|medium|low)`);
+const OPTION_LINE = line('option');
+const NOTICE_LINE = line(String.raw`notice(?:\s+reconnect\s+([A-Za-z]+))?`);
+const POST_LINE = line(String.raw`post\s+([A-Za-z]+)\s+([A-Za-z]+)`);
+
+const SEPARATOR = /\s+\|\s+/u;
+const LABELLED = /^(why|por\s+qu[eé]|when|cu[aá]ndo)\s*:\s*/iu;
+
+/** The pieces after ` | `: the labelled ones by label, the rest in order. */
+function segments(body: string): { head: string; plain: string[]; why: string; when: string } {
+  const [head = '', ...rest] = body.split(SEPARATOR);
+  const plain: string[] = [];
+  let why = '';
+  let when = '';
+  for (const piece of rest) {
+    const label = LABELLED.exec(piece);
+    const value = piece.replace(LABELLED, '').trim();
+    if (!label) plain.push(piece.trim());
+    else if (/^(when|cu[aá]ndo)$/iu.test(label[1] ?? '')) when = value;
+    else why = value;
+  }
+  return { head: head.trim(), plain: plain.filter(Boolean), why, when };
+}
+
+const isPlatform = (value: string): value is ChatPlatformName =>
+  (CHAT_PLATFORMS as readonly string[]).includes(value);
+
+const POST_FORMAT_ALIASES: Record<string, ChatPostFormat> = {
+  reel: 'reel',
+  carousel: 'carousel',
+  carrusel: 'carousel',
+  post: 'post',
+  story: 'story',
+  historia: 'story',
+  video: 'video',
+  short: 'short',
+};
 
 /** The action a line holds, or null when the line is not an action line. */
-export function parseChatActionLine(line: string): ChatAction | null {
-  const match = ACTION_LINE.exec(line);
+export function parseChatActionLine(text: string): ChatAction | null {
+  const match = ACTION_LINE.exec(text);
   if (!match) return null;
-  const [text = '', ...rest] = (match[2] ?? '').split(IMPACT_SEPARATOR);
-  const impact = rest.join(' | ').trim();
-  if (!text.trim()) return null;
+  const { head, plain, why } = segments(match[2] ?? '');
+  if (!head) return null;
   return {
     priority: match[1] as ChatActionPriority,
-    text: text.trim(),
-    impact: impact || null,
+    text: head,
+    impact: plain.join(' | ') || null,
+    why: why || null,
   };
 }
 
+/** The option a line holds, or null. */
+export function parseChatOptionLine(text: string): string | null {
+  const match = OPTION_LINE.exec(text);
+  const option = match?.[1]?.trim() ?? '';
+  return option || null;
+}
+
+/** The notice a line holds, or null. An unknown platform keeps the notice without its link. */
+export function parseChatNoticeLine(text: string): ChatNotice | null {
+  const match = NOTICE_LINE.exec(text);
+  const body = match?.[2]?.trim() ?? '';
+  if (!match || !body) return null;
+  const platform = (match[1] ?? '').toLowerCase();
+  return { text: body, reconnect: isPlatform(platform) ? platform : null };
+}
+
+/** The content idea a line holds, or null when its format or platform is not one the chat knows. */
+export function parseChatPostLine(text: string): ChatPost | null {
+  const match = POST_LINE.exec(text);
+  if (!match) return null;
+  const format = POST_FORMAT_ALIASES[(match[1] ?? '').toLowerCase()];
+  const platform = (match[2] ?? '').toLowerCase();
+  const { head, plain, why, when } = segments(match[3] ?? '');
+  if (!format || !isPlatform(platform) || !head) return null;
+  return {
+    format,
+    platform,
+    hook: head,
+    why: why || plain.join(' | ') || null,
+    when: when || null,
+  };
+}
+
+export type ChatAnswerParts = {
+  /** The prose, with every lifted line taken out. */
+  body: string;
+  actions: ChatAction[];
+  options: string[];
+  notices: ChatNotice[];
+  posts: ChatPost[];
+};
+
+type Kind = 'actions' | 'options' | 'notices' | 'posts';
+
+const KINDS: readonly { kind: Kind; max: number; parse: (line: string) => unknown }[] = [
+  { kind: 'actions', max: CHAT_ACTION_MAX, parse: parseChatActionLine },
+  { kind: 'options', max: CHAT_OPTION_MAX, parse: parseChatOptionLine },
+  { kind: 'notices', max: CHAT_NOTICE_MAX, parse: parseChatNoticeLine },
+  { kind: 'posts', max: CHAT_POST_MAX, parse: parseChatPostLine },
+];
+
 /**
- * The answer with its action lines taken out, and the actions in the order written (at most
- * `CHAT_ACTION_MAX`; any beyond stay in the body as plain text). A lead-in line that only
+ * The answer with its action, option, notice and post lines taken out, each kind in the order
+ * written and at most its cap; any beyond stay in the body as plain text. A lead-in line that only
  * introduced them ("Te propongo:") is kept: it still reads before the rows.
  */
+export function splitChatAnswer(markdown: string): ChatAnswerParts {
+  const parts: ChatAnswerParts = { body: '', actions: [], options: [], notices: [], posts: [] };
+  const kept: string[] = [];
+  for (const text of markdown.split('\n')) {
+    let lifted = false;
+    for (const { kind, max, parse } of KINDS) {
+      const value = parse(text);
+      if (value === null) continue;
+      const list = parts[kind] as unknown[];
+      if (list.length < max) {
+        list.push(value);
+        lifted = true;
+      } else {
+        kept.push(plainChatLine(text));
+        lifted = true;
+      }
+      break;
+    }
+    if (!lifted) kept.push(text);
+  }
+  parts.body = kept
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return parts;
+}
+
+/** The answer's prose and its action rows apart (the other kinds stay as plain lines). */
 export function splitChatActions(markdown: string): { body: string; actions: ChatAction[] } {
   const actions: ChatAction[] = [];
   const kept: string[] = [];
-  for (const line of markdown.split('\n')) {
-    const action = actions.length < CHAT_ACTION_MAX ? parseChatActionLine(line) : null;
-    if (action) actions.push(action);
-    else kept.push(parseChatActionLine(line) ? plainActionLine(line) : line);
+  for (const text of markdown.split('\n')) {
+    const action = parseChatActionLine(text);
+    if (action && actions.length < CHAT_ACTION_MAX) actions.push(action);
+    else kept.push(action ? plainChatLine(text) : text);
   }
   return {
     body: kept
@@ -73,19 +230,104 @@ export function splitChatActions(markdown: string): { body: string; actions: Cha
   };
 }
 
-/** An action line beyond the cap, read as a plain bullet. */
-function plainActionLine(line: string): string {
-  const action = parseChatActionLine(line);
-  if (!action) return line;
-  return `- ${action.text}${action.impact ? ` (${action.impact})` : ''}`;
+const PLATFORM_LABEL: Record<ChatPlatformName, string> = {
+  meta: 'Meta',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  google: 'Google',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  linkedin: 'LinkedIn',
+};
+
+export const chatPlatformLabel = (platform: ChatPlatformName): string => PLATFORM_LABEL[platform];
+
+/** One lifted line read as plain text, for a surface (or a row past the cap) that draws no row. */
+export function plainChatLine(text: string): string {
+  const action = parseChatActionLine(text);
+  if (action) return `- ${action.text}${action.impact ? ` (${action.impact})` : ''}`;
+  const option = parseChatOptionLine(text);
+  if (option) return `- ${option}`;
+  const notice = parseChatNoticeLine(text);
+  if (notice) return `> ${notice.text}`;
+  const post = parseChatPostLine(text);
+  if (post) {
+    const when = post.when ? `, ${post.when}` : '';
+    const why = post.why ? `: ${post.why}` : '';
+    return `- ${post.hook} (${post.format}, ${PLATFORM_LABEL[post.platform]}${when})${why}`;
+  }
+  return text;
 }
 
-/** The answer with every action line written as plain text — for surfaces that draw no rows. */
+/** The answer with every lifted line written as plain text — for surfaces that draw no rows. */
 export const stripChatActions = (markdown: string): string =>
   markdown
     .split('\n')
-    .map((line) => plainActionLine(line))
+    .map((text) => plainChatLine(text))
     .join('\n');
+
+/** The sections a heading can name, in Spanish and English. */
+export const CHAT_SECTIONS = {
+  good: ['lo bueno', 'good', 'the good'],
+  bad: ['lo malo', 'bad', 'the bad'],
+  next: ['qué sigue', 'que sigue', 'next', "what's next", 'next steps'],
+  detail: ['detalle', 'detail', 'details'],
+} as const;
+export type ChatSection = keyof typeof CHAT_SECTIONS;
+
+/** Which section a heading names, or null for any other heading. */
+export function chatSectionOf(heading: string): ChatSection | null {
+  const name = heading
+    .replace(/[*_:#]/g, '')
+    .trim()
+    .toLowerCase();
+  for (const [section, names] of Object.entries(CHAT_SECTIONS) as [
+    ChatSection,
+    readonly string[],
+  ][]) {
+    if (names.includes(name)) return section;
+  }
+  return null;
+}
+
+const DETAIL_HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
+
+/**
+ * The answer split at its "Detalle" heading: what reads open, and what folds (heading excluded).
+ * An answer with no such heading folds nothing.
+ */
+export function splitChatDetail(markdown: string): { open: string; detail: string } {
+  const lines = markdown.split('\n');
+  const at = lines.findIndex((text) => {
+    const heading = DETAIL_HEADING.exec(text.trim());
+    return heading ? chatSectionOf(heading[1] ?? '') === 'detail' : false;
+  });
+  if (at < 0) return { open: markdown, detail: '' };
+  return {
+    open: lines.slice(0, at).join('\n').trim(),
+    detail: lines
+      .slice(at + 1)
+      .join('\n')
+      .trim(),
+  };
+}
+
+/**
+ * A first sentence that is a step of the agent's process, not the answer: "Voy a revisar…",
+ * "Reviso tus publicaciones…", "Let me check…". The prompt forbids it; the chat drops it if one
+ * still arrives, so the bold first line is always the answer.
+ */
+export const PROCESS_OPENER =
+  /^(?:voy a|vamos a|déjame|dejame|permíteme|permiteme|reviso|consulto|reviso y|estoy revisando|primero,? (?:voy|reviso|consulto)|let me|i'll|i will|i'm going to|checking|first,? (?:i'll|let me))\b[^.!?\n]*[.!?…]?(?:\s+|$)/iu;
+
+/** The answer without a first sentence that only announced a step of the process. */
+export function dropProcessOpener(markdown: string): string {
+  const text = markdown.trimStart();
+  const match = PROCESS_OPENER.exec(text);
+  if (!match) return markdown;
+  const rest = text.slice(match[0].length).trimStart();
+  return rest ? rest : markdown;
+}
 
 export type FigureChangeDirection = 'up' | 'down' | 'flat';
 

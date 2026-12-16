@@ -10,7 +10,7 @@
 //   canvas draws the sections near the viewport, so anything added to the default page moves
 //   which ones its screenshot holds
 
-import { type LiveSize, splitChatActions } from '@continuum/contracts';
+import { type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
@@ -142,7 +142,7 @@ function GalleryChat({ locale }: { locale: GalleryLocale }) {
   return (
     <>
       {galleryChatAnswers(locale).map((entry) => {
-        const { body, actions } = splitChatActions(entry.answer);
+        const { body, ...lines } = splitChatAnswer(entry.answer);
         return (
           <figure
             className="flex min-w-0 flex-col gap-1.5"
@@ -160,7 +160,9 @@ function GalleryChat({ locale }: { locale: GalleryLocale }) {
                 {entry.question}
               </p>
               <ChatAnswer
-                actions={actions}
+                {...lines}
+                // The gallery draws the buttons live; a tap sends nothing.
+                onAsk={() => undefined}
                 brandId={LIVE_HARNESS_BRAND_ID}
                 text={body}
                 turnKey={`gallery-${locale}-${entry.id}`}

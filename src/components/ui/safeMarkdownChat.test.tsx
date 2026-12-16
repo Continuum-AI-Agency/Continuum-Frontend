@@ -14,9 +14,11 @@ describe('encodeChatMarkdown', () => {
     expect(encodeChatMarkdown(text)).toBe(text);
   });
 
-  it('chips a platform name, never a sister product or a word that only contains it', () => {
-    expect(encodeChatMarkdown('Google Analytics y Metadata')).toBe('Google Analytics y Metadata');
-    expect(encodeChatMarkdown('En Meta Ads.')).toContain('platformmetaMeta Ads');
+  it('leaves platform names and the window as plain words', () => {
+    expect(encodeChatMarkdown('En Meta Ads y TikTok.')).toBe('En Meta Ads y TikTok.');
+    expect(encodeChatMarkdown('En [window: últimos 7 días] subió.')).toBe(
+      'En últimos 7 días subió.',
+    );
   });
 });
 
@@ -48,22 +50,42 @@ describe('SafeMarkdown chat variant', () => {
     expect(container.querySelector('[data-chat-change]')).toBeNull();
   });
 
-  it('draws the window and each platform as a chip, inside a list item too', () => {
+  it('draws no chips: the window and platforms read as words, inside a list item too', () => {
     const { container } = renderChat(
-      '- En [window: últimos 7 días] Meta subió y TikTok no gastó.\n- Google estable.',
+      '- En [window: últimos 7 días] Meta subió [risk: 3% | +1 pp].\n- Google estable.',
     );
-    expect(container.querySelector('[data-chat-window]')?.textContent).toBe('últimos 7 días');
-    const platforms = [...container.querySelectorAll('[data-chat-platform]')].map((chip) =>
-      chip.getAttribute('data-chat-platform'),
-    );
-    expect(platforms).toEqual(['meta', 'tiktok', 'google']);
+    expect(container.querySelector('[data-chat-window]')).toBeNull();
+    expect(container.querySelector('[data-chat-platform]')).toBeNull();
+    expect(container.querySelector('li')?.textContent).toContain('En últimos 7 días Meta subió');
+    expect(container.querySelector('li [data-chat-figure="risk"]')).not.toBeNull();
     expect(container.querySelectorAll('li')).toHaveLength(2);
   });
 
-  it('a backticked name is still the entity chip', () => {
+  it('a backticked name reads bold, not as a chip', () => {
     const { container } = renderChat('La campaña `Prospección Video` se cansó.');
-    expect(container.querySelector('[data-answer-code="entity"]')?.textContent).toBe(
-      'Prospección Video',
+    const name = container.querySelector('[data-chat-name]');
+    expect(name?.textContent).toBe('Prospección Video');
+    expect(name?.className).toContain('font-semibold');
+    expect(container.querySelector('[data-answer-code="entity"]')).toBeNull();
+  });
+
+  it('draws the summary headings as coloured sections and leaves other headings alone', () => {
+    const { container } = renderChat(
+      '## Lo bueno\nA\n\n## Lo malo\nB\n\n## Qué sigue\nC\n\n## Otro\nD',
+    );
+    const sections = [...container.querySelectorAll('[data-chat-section]')].map((heading) =>
+      heading.getAttribute('data-chat-section'),
+    );
+    expect(sections).toEqual(['good', 'bad', 'next']);
+    expect(container.querySelector('[data-streamdown="heading-2"]')?.textContent).toBe('Otro');
+  });
+
+  it('a table keeps the figures in its cells', () => {
+    const { container } = renderChat(
+      '| | Meta | Google |\n|---|---|---|\n| Costo | $156 | [positive: $112] |',
+    );
+    expect(container.querySelector('table [data-chat-figure="positive"]')?.textContent).toBe(
+      '$112',
     );
   });
 });

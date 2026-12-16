@@ -30,7 +30,12 @@ describe('actionProposal', () => {
 
   it('files a free team task, due in a week, with the marks read as plain text', () => {
     const proposal = actionProposal(
-      { priority: 'high', text: 'Pausar `Video A` en [risk: $201 MXN]', impact: '−$11 MXN' },
+      {
+        priority: 'high',
+        text: 'Pausar `Video A` en [risk: $201 MXN]',
+        impact: '−$11 MXN',
+        why: 'Su CTR cayó a [risk: 1.2% | -0.7 pp]',
+      },
       { key: 'live-chat:turn-1:0', owner: 'Por asignar', now },
     );
     expect(proposal).toEqual({
@@ -45,7 +50,7 @@ describe('actionProposal', () => {
             kind: 'human_task',
             owner: { userId: null, name: 'Por asignar', side: 'team' },
             dueAt: '2026-12-22T12:00:00.000Z',
-            instructions: 'Pausar Video A en $201 MXN\n\n−$11 MXN',
+            instructions: 'Pausar Video A en $201 MXN\n\n−$11 MXN\n\nSu CTR cayó a 1.2% (-0.7 pp)',
           },
         },
       ],
@@ -55,7 +60,7 @@ describe('actionProposal', () => {
 
   it('an action with no impact files no summary', () => {
     const proposal = actionProposal(
-      { priority: 'low', text: 'Probar un creativo nuevo', impact: null },
+      { priority: 'low', text: 'Probar un creativo nuevo', impact: null, why: null },
       { key: 'live-chat:turn-1:1', owner: 'Unassigned', now },
     );
     expect('summary' in proposal).toBe(false);

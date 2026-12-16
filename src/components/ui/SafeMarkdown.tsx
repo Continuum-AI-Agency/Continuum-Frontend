@@ -80,6 +80,8 @@ export function SafeMarkdown({
       plugins={PLUGINS}
       rehypePlugins={REHYPE_PLUGINS}
       components={chat ? CHAT_COMPONENTS : answer ? ANSWER_COMPONENTS : undefined}
+      // A table in a chat answer is a few rows to read, not a dataset: no copy/download/fullscreen bar.
+      {...(chat ? { controls: { table: false } } : {})}
     >
       {chat
         ? keepAnswerLines(encodeChatMarkdown(content))

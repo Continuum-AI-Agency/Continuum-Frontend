@@ -1,19 +1,21 @@
 // The `chat` variant of `SafeMarkdown`: an answer in the Live chat, Jaina's or the Organic agent's,
-// drawn from the grammar both write (`@continuum/contracts` `chat-format.ts`).
+// drawn from the grammar both write (`@continuum/contracts` `chat-format.ts`). The owner's format
+// (2026-12-16): no chips — names read bold, the window and platforms are plain words —, judged
+// figures in their colour with a pill for their change, and the summary headings ("Lo bueno",
+// "Lo malo", "Qué sigue") as coloured section labels.
 //
 // Marks have to survive markdown anywhere a sentence can be — a list item, a table cell, a lead —
-// so they are not split out around the markdown pass (that is what `JainaProse` does, and it flows
-// every paragraph inline). They are encoded first as inline code carrying a private-use sentinel,
-// which markdown keeps verbatim, and the inline-code override draws them:
-//
-//   [risk: $168 MXN | +18%]   → the figure in its judgement colour and a pill with the change
-//   [window: últimos 7 días]  → a quiet outlined chip
-//   Meta / Google / TikTok    → a chip in the platform's fixed colour
-//
-// Code fences and the model's own inline code are left alone; a backtick name still reads as the
-// answer variant's entity chip.
+// so they are not split out around the markdown pass. They are encoded first as inline code
+// carrying a private-use sentinel, which markdown keeps verbatim, and the inline-code override
+// draws them. Code fences and the model's own inline code are left alone.
 
-import { figureChangeDirection, type ProseMarkTone, parseProseMarks } from '@continuum/contracts';
+import {
+  type ChatSection,
+  chatSectionOf,
+  figureChangeDirection,
+  type ProseMarkTone,
+  parseProseMarks,
+} from '@continuum/contracts';
 import type { ComponentProps, ReactNode } from 'react';
 import type { Streamdown } from 'streamdown';
 import { cn } from '@/lib/utils';
@@ -21,44 +23,19 @@ import { ANSWER_COMPONENTS } from './safeMarkdownAnswer';
 
 type Components = NonNullable<ComponentProps<typeof Streamdown>['components']>;
 
-const OPEN = '';
-const SEP = '';
-
-export type ChatPlatform = 'meta' | 'google' | 'tiktok';
-
-// Longest names first, so "Meta Ads" is one chip rather than "Meta" and a stray "Ads".
-const PLATFORM_NAMES: readonly [string, ChatPlatform][] = [
-  ['Meta Ads', 'meta'],
-  ['Facebook', 'meta'],
-  ['Instagram', 'meta'],
-  ['Meta', 'meta'],
-  ['Google Ads', 'google'],
-  ['YouTube', 'google'],
-  ['Google', 'google'],
-  ['TikTok Ads', 'tiktok'],
-  ['TikTok', 'tiktok'],
-];
-
-const PLATFORM_OF = new Map(PLATFORM_NAMES.map(([name, platform]) => [name, platform]));
-
-// A product of the same company that is not an ad platform keeps its plain name.
-const PLATFORM_PATTERN = new RegExp(
-  `(?<![\\p{L}\\p{N}_@/.-])(${PLATFORM_NAMES.map(([name]) => name).join('|')})(?![\\p{L}\\p{N}_])(?!\\s+(?:Analytics|Sheets|Drive|Docs|Business|Merchant|Tag|Search Console)\\b)`,
-  'gu',
-);
+// Private-use code points: no answer types them, and markdown keeps them verbatim.
+const OPEN = '\uE000';
+const SEP = '\uE001';
 
 const token = (...parts: string[]) => `\`${OPEN}${parts.join(SEP)}\``;
 
-/** Marks and platform names in one run of prose (no code in it) as sentinel inline code. */
+/** The marks in one run of prose (no code in it) as sentinel inline code; windows as plain text. */
 function encodeRun(run: string): string {
   return parseProseMarks(run)
     .map((segment) => {
-      if (segment.kind === 'mark') {
-        return token(segment.tone, segment.value.replace(/`/g, "'"), segment.change ?? '');
-      }
-      return segment.value.replace(PLATFORM_PATTERN, (name: string) =>
-        token('platform', PLATFORM_OF.get(name) ?? 'meta', name),
-      );
+      if (segment.kind !== 'mark') return segment.value;
+      if (segment.tone === 'window') return segment.value;
+      return token(segment.tone, segment.value.replace(/`/g, "'"), segment.change ?? '');
     })
     .join('');
 }
@@ -66,7 +43,7 @@ function encodeRun(run: string): string {
 const FENCE = /^\s*(```|~~~)/;
 const INLINE_CODE = /(`+)[\s\S]*?\1/g;
 
-/** The answer with its marks and platform names encoded; code fences and inline code untouched. */
+/** The answer with its marks encoded; code fences and inline code untouched. */
 export function encodeChatMarkdown(markdown: string): string {
   let fenced = false;
   return markdown
@@ -88,24 +65,20 @@ export function encodeChatMarkdown(markdown: string): string {
     .join('\n');
 }
 
-const FIGURE_TEXT: Record<Exclude<ProseMarkTone, 'window'>, string> = {
+type FigureTone = Exclude<ProseMarkTone, 'window'>;
+
+const FIGURE_TEXT: Record<FigureTone, string> = {
   risk: 'text-destructive-ink',
   watch: 'text-warning',
   positive: 'text-success-ink',
   neutral: 'text-foreground',
 };
 
-const CHANGE_PILL: Record<Exclude<ProseMarkTone, 'window'>, string> = {
+const CHANGE_PILL: Record<FigureTone, string> = {
   risk: 'bg-destructive/10 text-destructive-ink',
   watch: 'bg-warning/10 text-warning',
   positive: 'bg-success/10 text-success-ink',
   neutral: 'bg-muted text-muted-foreground',
-};
-
-export const PLATFORM_CHIP: Record<ChatPlatform, string> = {
-  meta: 'bg-[var(--platform-meta-soft)] text-[var(--platform-meta-fg)]',
-  google: 'bg-[var(--platform-google-soft)] text-[var(--platform-google-fg)]',
-  tiktok: 'bg-[var(--platform-tiktok-soft)] text-[var(--platform-tiktok-fg)]',
 };
 
 const ARROW = { up: '▲', down: '▼', flat: '=' } as const;
@@ -118,29 +91,9 @@ export function changeLabel(change: string): string {
   return `${ARROW[direction]} ${amount}`;
 }
 
-const CHIP =
-  'inline-flex items-center rounded-md px-1.5 py-px text-[12px] font-medium leading-[1.5]';
-
-function ChatToken({ parts }: { parts: string[] }) {
+function ChatFigure({ parts }: { parts: string[] }) {
   const [kind = '', value = '', extra = ''] = parts;
-  if (kind === 'platform') {
-    return (
-      <span
-        className={cn(CHIP, PLATFORM_CHIP[value as ChatPlatform] ?? PLATFORM_CHIP.meta)}
-        data-chat-platform={value}
-      >
-        {extra}
-      </span>
-    );
-  }
-  if (kind === 'window') {
-    return (
-      <span className={cn(CHIP, 'border border-border text-muted-foreground')} data-chat-window="">
-        {value}
-      </span>
-    );
-  }
-  const tone = (kind in FIGURE_TEXT ? kind : 'neutral') as Exclude<ProseMarkTone, 'window'>;
+  const tone = (kind in FIGURE_TEXT ? kind : 'neutral') as FigureTone;
   return (
     <span className="whitespace-nowrap" data-chat-figure={tone}>
       <span className={cn('font-semibold tabular-nums', FIGURE_TEXT[tone])}>{value}</span>
@@ -166,16 +119,60 @@ const textOf = (children: ReactNode): string => {
   return '';
 };
 
-const AnswerInlineCode = ANSWER_COMPONENTS.inlineCode as (props: {
+/** A name in backticks reads bold; a sentinel is a figure. */
+function ChatInlineCode({
+  children,
+}: {
   children?: ReactNode;
   className?: string;
   node?: unknown;
-}) => ReactNode;
-
-function ChatInlineCode(props: { children?: ReactNode; className?: string; node?: unknown }) {
-  const text = textOf(props.children);
-  if (text.startsWith(OPEN)) return <ChatToken parts={text.slice(OPEN.length).split(SEP)} />;
-  return <AnswerInlineCode {...props} />;
+}) {
+  const text = textOf(children);
+  if (text.startsWith(OPEN)) return <ChatFigure parts={text.slice(OPEN.length).split(SEP)} />;
+  return (
+    <span className="font-semibold text-foreground" data-chat-name="">
+      {children}
+    </span>
+  );
 }
 
-export const CHAT_COMPONENTS: Components = { ...ANSWER_COMPONENTS, inlineCode: ChatInlineCode };
+const SECTION_TONE: Record<Exclude<ChatSection, 'detail'>, { text: string; dot: string }> = {
+  good: { text: 'text-success-ink', dot: 'bg-success' },
+  bad: { text: 'text-destructive-ink', dot: 'bg-destructive' },
+  next: { text: 'text-primary', dot: 'bg-primary' },
+};
+
+type HeadingProps = { children?: ReactNode; className?: string; node?: unknown };
+
+/** "Lo bueno", "Lo malo", "Qué sigue" as coloured labels; any other heading as the answer draws it. */
+const chatHeading = (Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') => {
+  const Base = ANSWER_COMPONENTS[Tag] as (props: HeadingProps) => ReactNode;
+  return function ChatHeading(props: HeadingProps) {
+    const section = chatSectionOf(textOf(props.children));
+    if (!section || section === 'detail') return <Base {...props} />;
+    const tone = SECTION_TONE[section];
+    return (
+      <Tag
+        className={cn(
+          'mt-3 mb-0.5 flex items-center gap-1.5 font-semibold text-[11.5px] uppercase tracking-[0.05em]',
+          tone.text,
+        )}
+        data-chat-section={section}
+      >
+        <span aria-hidden="true" className={cn('size-1.5 rounded-full', tone.dot)} />
+        {props.children}
+      </Tag>
+    );
+  };
+};
+
+export const CHAT_COMPONENTS: Components = {
+  ...ANSWER_COMPONENTS,
+  inlineCode: ChatInlineCode,
+  h1: chatHeading('h1'),
+  h2: chatHeading('h2'),
+  h3: chatHeading('h3'),
+  h4: chatHeading('h4'),
+  h5: chatHeading('h5'),
+  h6: chatHeading('h6'),
+};

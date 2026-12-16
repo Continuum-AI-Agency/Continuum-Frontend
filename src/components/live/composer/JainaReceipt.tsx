@@ -1,18 +1,18 @@
 'use client';
 
-// A Jaina turn in the Live chat, after it answers, under a line or two of the answer: how many
-// modules it built and updated, a chip per module (marked new or updated) that takes you to it —
-// it also wears the canvas's purple border while it is the latest turn's —, what it did to the
-// canvas itself and what it could not, one Undo for the whole turn, and a link to the full answer
-// in Jaina's own chat.
+// A Jaina turn in the Live chat, after it answers: one line ABOVE the conclusion saying how many
+// modules it built and updated and where they landed (the canvas name opens it on the first one),
+// with one Undo for the whole turn (owner's format, 2026-12-16: "recibo en una línea y
+// conclusión"). What it did to the canvas itself and what it could not follows as a list when the
+// change is simple, and as before/after chips when it touched more than a few modules.
 // While the turn runs, one quiet line says the canvas is being built — never the streamed text.
 // "Guardado en …" (demo 2026-12-14: "it's hard to understand where answers land") names the
 // canvas the modules landed on — Now's "Tus preguntas" for a person's own question, or the saved
 // board — and opens it with the first module ringed.
 
 import type { LiveCanvasAction, LiveCanvasReceipt, LiveModule } from '@continuum/contracts';
-import { ArrowUpRight, LayoutGrid, MapPin, Sparkles, Undo2 } from 'lucide-react';
-import { Link } from '@/i18n/navigation';
+import { LayoutGrid, Lock, Sparkles, Undo2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { type ChatLocale, useChatCopy, useChatLocale } from './copy';
 
 const FLASH_MS = 1200;
@@ -92,22 +92,65 @@ function titlesText(titles: readonly string[], locale: ChatLocale): string {
   return new Intl.ListFormat(locale, { type: 'conjunction' }).format(named);
 }
 
-/** What Jaina did to the canvas itself, one line per kind, and what it could not do and why. */
-function CanvasChanges({
+/** Past this many changed or refused modules, the changes read as before/after chips. */
+const CHIPS_AFTER = 3;
+
+/** What Jaina did to the canvas itself, and what it could not do and why. */
+export function CanvasChanges({
   changes,
   chips,
 }: {
   changes: LiveCanvasReceipt;
-  /** Modules the receipt already shows as chips ("updated"): their re-read is not said twice. */
+  /** Modules the receipt already counts ("updated"): their re-read is not said twice. */
   chips: ReadonlySet<string>;
 }) {
   const copy = useChatCopy();
   const locale = useChatLocale();
-  const did = new Map<LiveCanvasAction, string[]>();
-  for (const { action, moduleId, title } of changes.changed) {
-    if ((action === 'change' || action === 'refresh') && chips.has(moduleId)) continue;
-    did.set(action, [...(did.get(action) ?? []), title]);
+  const shown = changes.changed.filter(
+    ({ action, moduleId }) =>
+      !((action === 'change' || action === 'refresh') && chips.has(moduleId)),
+  );
+  if (shown.length === 0 && changes.refused.length === 0) return null;
+  if (shown.length + changes.refused.length > CHIPS_AFTER) {
+    return (
+      <ul
+        className="flex flex-wrap gap-1.5"
+        data-mode="chips"
+        data-testid="live-chat-canvas-changes"
+      >
+        {shown.map(({ action, moduleId, title }) => (
+          <li
+            className={cn(
+              'rounded-md border px-1.5 py-px text-[12px]',
+              action === 'remove'
+                ? 'border-border border-dashed text-muted-foreground line-through'
+                : 'border-primary/50 text-primary',
+            )}
+            data-action={action}
+            key={`${action}:${moduleId}`}
+          >
+            {title}
+          </li>
+        ))}
+        {changes.refused.map((item, index) => (
+          <li
+            className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-px text-[12px] text-muted-foreground"
+            data-testid="live-chat-canvas-refused"
+            // biome-ignore lint/suspicious/noArrayIndexKey: refusals of one turn, in order
+            key={`refused:${index}`}
+            title={copy.canvasRefused[item.why](
+              item.title ? `“${item.title}”` : locale === 'es' ? 'Ese módulo' : 'That module',
+            )}
+          >
+            <Lock aria-hidden="true" className="size-3" />
+            {item.title ?? (locale === 'es' ? 'Un módulo' : 'A module')}
+          </li>
+        ))}
+      </ul>
+    );
   }
+  const did = new Map<LiveCanvasAction, string[]>();
+  for (const { action, title } of shown) did.set(action, [...(did.get(action) ?? []), title]);
   const refused = new Set(
     changes.refused.map((item) =>
       copy.canvasRefused[item.why](
@@ -115,9 +158,12 @@ function CanvasChanges({
       ),
     ),
   );
-  if (did.size === 0 && refused.size === 0) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-[12.5px]" data-testid="live-chat-canvas-changes">
+    <ul
+      className="flex flex-col gap-0.5 text-[12.5px]"
+      data-mode="list"
+      data-testid="live-chat-canvas-changes"
+    >
       {[...did].map(([action, titles]) => (
         <li className="text-foreground" data-action={action} key={action}>
           {copy.canvasDid[action](titlesText(titles, locale))}
@@ -133,13 +179,11 @@ function CanvasChanges({
 }
 
 const ACTION =
-  'inline-flex items-center gap-1 self-start font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary';
+  'inline-flex items-center gap-1 font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary';
 
 export function JainaReceipt({
   modules,
   fresh,
-  href,
-  onOpenFull,
   changes,
   undone,
   onShowModule,
@@ -153,10 +197,6 @@ export function JainaReceipt({
   modules: readonly Pick<LiveModule, 'id' | 'title'>[];
   /** Which of them the turn placed (the rest it updated). */
   fresh: ReadonlySet<string>;
-  /** The full answer in Jaina's own chat; only a fallback when the chat cannot show it itself. */
-  href: string;
-  /** Shows the whole answer inside Live (the panel beside the canvas). */
-  onOpenFull?: () => void;
   /** What the turn changed on the canvas itself, when it did. */
   changes?: LiveCanvasReceipt;
   undone: boolean;
@@ -169,6 +209,7 @@ export function JainaReceipt({
   const copy = useChatCopy();
   const placed = modules.filter((module) => fresh.has(module.id)).length;
   const changed = (changes?.changed.length ?? 0) > 0;
+  const first = modules[0];
   const headline = undone
     ? copy.turnUndone
     : modules.length > 0
@@ -176,16 +217,47 @@ export function JainaReceipt({
       : changed
         ? copy.jainaChangedCanvas
         : copy.jainaReceiptNone;
+  // Where it landed: the saved board by name, or the first module on the canvas in view.
+  const open = savedIn?.onOpen ?? (first ? () => onShowModule(first.id) : undefined);
   return (
     <div
-      className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5"
+      className="flex flex-col gap-1.5"
       data-modules={modules.length}
       data-testid="live-chat-jaina-receipt"
       data-undone={undone ? 'true' : 'false'}
     >
-      <p className="flex items-center gap-1.5 font-medium text-[13px] text-foreground">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-muted-foreground">
         <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-        {headline}
+        {open && modules.length > 0 && !undone ? (
+          <button
+            className="min-w-0 text-left text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+            data-module-id={first?.id}
+            data-testid="live-chat-receipt-open"
+            onClick={open}
+            type="button"
+          >
+            {headline}
+            {savedIn ? (
+              <span className="text-muted-foreground" data-testid="live-chat-saved-in">
+                {' · '}
+                {savedIn.label} <span className="font-medium text-primary">{savedIn.name}</span>
+              </span>
+            ) : null}
+          </button>
+        ) : (
+          <span className="text-foreground">{headline}</span>
+        )}
+        {onUndo ? (
+          <button
+            className={ACTION}
+            data-testid="live-chat-turn-undo"
+            onClick={onUndo}
+            type="button"
+          >
+            <Undo2 aria-hidden="true" className="size-3" />
+            {copy.turnUndo}
+          </button>
+        ) : null}
       </p>
       {onGoToNow && !undone ? (
         <p className="text-[12.5px] text-muted-foreground" data-testid="live-chat-on-now">
@@ -199,86 +271,9 @@ export function JainaReceipt({
           </button>
         </p>
       ) : null}
-      {savedIn && modules.length > 0 && !undone ? (
-        <p
-          className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground"
-          data-testid="live-chat-saved-in"
-        >
-          <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="shrink-0">{savedIn.label}</span>
-          {savedIn.onOpen ? (
-            <button
-              className="min-w-0 truncate font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-              data-testid="live-chat-saved-in-open"
-              onClick={savedIn.onOpen}
-              type="button"
-            >
-              {savedIn.name}
-            </button>
-          ) : (
-            <span className="min-w-0 truncate font-medium text-foreground">{savedIn.name}</span>
-          )}
-        </p>
-      ) : null}
       {changes && !undone ? (
         <CanvasChanges changes={changes} chips={new Set(modules.map((module) => module.id))} />
       ) : null}
-      {modules.length > 0 ? (
-        <ul aria-label={copy.jainaReceiptModules} className="flex flex-wrap gap-1.5">
-          {modules.map((module) => (
-            <li key={module.id}>
-              <button
-                className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs hover:border-primary/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                data-fresh={fresh.has(module.id) ? 'true' : 'false'}
-                data-module-id={module.id}
-                data-testid="live-chat-module-chip"
-                onClick={() => onShowModule(module.id)}
-                type="button"
-              >
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
-                <span className="truncate">{module.title}</span>
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">
-                  {fresh.has(module.id) ? copy.jainaReceiptNew : copy.jainaReceiptUpdated}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {onOpenFull ? (
-          <button
-            className={ACTION}
-            data-testid="live-chat-open-jaina"
-            onClick={onOpenFull}
-            type="button"
-          >
-            {copy.openJainaAnswer}
-          </button>
-        ) : (
-          <Link
-            className={ACTION}
-            data-testid="live-chat-open-jaina"
-            href={href}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {copy.openJainaAnswer}
-            <ArrowUpRight aria-hidden="true" className="size-3" />
-          </Link>
-        )}
-        {onUndo ? (
-          <button
-            className={ACTION}
-            data-testid="live-chat-turn-undo"
-            onClick={onUndo}
-            type="button"
-          >
-            <Undo2 aria-hidden="true" className="size-3" />
-            {copy.turnUndo}
-          </button>
-        ) : null}
-      </div>
     </div>
   );
 }
