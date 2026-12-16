@@ -10,6 +10,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 
 import {
   DEFAULT_MEDIA_REALIZE_BATCH_MAX,
+  DEFAULT_REEL_VIDEO_BATCH_MAX,
   mediaExpandResponseSchema,
   mediaRealizeFrameSchema,
   preparePlannerCompositionResponseSchema,
@@ -60,10 +61,17 @@ export type UseGenerateDraftMediaResult = {
   stitchingDraftIds: ReadonlySet<string>;
 };
 
-const REEL_FORMATS = new Set(['reel', 'video']);
+const REEL_FORMATS = new Set(['reel', 'video', 'short']);
 
-function isReelFormat(format: string): boolean {
-  return REEL_FORMATS.has(format.toLowerCase());
+export function isReelFormat(format: string): boolean {
+  return REEL_FORMATS.has(format.trim().toLowerCase());
+}
+
+export function mediaGenerationBatch(drafts: readonly MediaGenerationDraftTarget[]) {
+  return {
+    reelTargets: drafts.filter((d) => isReelFormat(d.format)).slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX),
+    imageTargets: drafts.filter((d) => !isReelFormat(d.format)).slice(0, DEFAULT_MEDIA_REALIZE_BATCH_MAX),
+  };
 }
 
 const REEL_STAGE_LABELS: Record<string, string> = {
@@ -151,11 +159,7 @@ export function useGenerateDraftMedia(): UseGenerateDraftMediaResult {
     async (brandId: string, drafts: MediaGenerationDraftTarget[]) => {
       if (!brandId || drafts.length === 0) return;
 
-      const reelTargets = drafts.filter((d) => isReelFormat(d.format));
-      const imageTargets = drafts
-        .filter((d) => !isReelFormat(d.format))
-        .slice(0, DEFAULT_MEDIA_REALIZE_BATCH_MAX);
-
+      const { reelTargets, imageTargets } = mediaGenerationBatch(drafts);
       if (reelTargets.length === 0 && imageTargets.length === 0) return;
 
       abortRef.current?.abort();
