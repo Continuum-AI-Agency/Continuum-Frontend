@@ -80,11 +80,11 @@ export function WatchDetail({
                 {uiText('watch_pause')}
               </Button>
             </>
-          ) : (
+          ) : tab === 'history' ? (
             <Button size="sm" disabled={command.isPending} onClick={() => setTab('settings')}>
               {uiText('watch_turn_on')}
             </Button>
-          )}
+          ) : null}
           <Button
             size="sm"
             variant="outline"
@@ -128,12 +128,14 @@ export function WatchDetail({
         </TabsContent>
         <TabsContent value="settings" className="pt-4">
           <WatchEditor
-            key={`${watch.id}-${watch.revision}`}
             brandId={brandId}
             initial={watch.draft}
             watch={watch}
             catalog={catalog}
-            onSaved={(saved) => onOpen(saved.id, 'history')}
+            onSaved={(saved) => {
+              setTab('history');
+              onOpen(saved.id, 'history');
+            }}
             onCancel={() => setTab('history')}
           />
         </TabsContent>

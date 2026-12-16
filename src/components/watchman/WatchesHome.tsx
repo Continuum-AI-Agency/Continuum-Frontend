@@ -144,6 +144,14 @@ export function WatchesHome({
         </Button>
       </div>
 
+      {catalog.isError ? (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          <span>{errorText(catalog.error)}</span>
+          <Button variant="outline" disabled={catalog.isFetching} onClick={() => catalog.refetch()}>
+            {uiText('try_again_d8b8392')}
+          </Button>
+        </div>
+      ) : null}
       {groups.length ? (
         <section aria-labelledby="watch-decisions" className="space-y-3">
           <h2 id="watch-decisions" className="text-lg font-semibold">
@@ -219,7 +227,7 @@ export function WatchesHome({
           <Starters
             labels={labels}
             ready={Boolean(firstScope)}
-            loading={catalog.isPending}
+            loaded={catalog.isSuccess}
             onStart={startNew}
           />
         )}
@@ -299,12 +307,12 @@ function WatchRow({
 function Starters({
   labels,
   ready,
-  loading,
+  loaded,
   onStart,
 }: {
   labels: WatchLabels;
   ready: boolean;
-  loading: boolean;
+  loaded: boolean;
   onStart: (detector: WatchDetector) => void;
 }) {
   const { uiText } = labels;
@@ -324,7 +332,7 @@ function Starters({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{uiText('watch_empty')}</p>
-      {!ready && !loading ? (
+      {!ready && loaded ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">{uiText('watch_no_scopes')}</p>
       ) : null}
       <div className="grid gap-3 md:grid-cols-2">

@@ -775,7 +775,7 @@
   "watch_broken": "{name} could not check: {error}",
   "watch_list_title": "Your watches",
   "watch_removed": "A removed watch",
-  "watch_empty": "No watches yet. Start from a familiar request, or open an ad and choose Watch this ad.",
+  "watch_empty": "No watches yet. Choose what you want to track.",
   "watch_no_scopes": "Connect a Meta ad account to this brand before setting up a watch.",
   "watch_starter_fatigue": "Prepare replacements for tired ads",
   "watch_starter_fatigue_detail": "Check for new signs of wear and tell you which ad and why.",
