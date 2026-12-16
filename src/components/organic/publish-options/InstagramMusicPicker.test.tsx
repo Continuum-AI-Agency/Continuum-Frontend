@@ -1,5 +1,5 @@
 import { afterEach, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import { InstagramMusicPicker } from './InstagramMusicPicker';
 import { PublishOptionsPanel } from './PublishOptionsPanel';
@@ -121,4 +121,59 @@ it('never edits a locked post or requests music on opening it', () => {
   expect(screen.queryByText('Remove music')).toBeNull();
   expect(onChange).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
+});
+it('automatically pins the top trend for review without saving a signed URL', async () => {
+  request.mockResolvedValueOnce(catalog);
+  const onChange = mock();
+  render(<InstagramMusicPicker {...props} onChange={onChange} />);
+  fireEvent.click(screen.getByText('Use top trending track'));
+  await screen.findByText('Add music');
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith({
+    accountId: 'ig1',
+    audioId: track.audioId,
+    title: track.title,
+    artist: track.artist,
+    songVolume: 35,
+    videoVolume: 100,
+  });
+});
+it('does not enable music or attach a track when the brand has opted out', async () => {
+  request.mockResolvedValueOnce({ ...catalog, settings: { ...catalog.settings, enabled: false } });
+  const onChange = mock();
+  render(<InstagramMusicPicker {...props} onChange={onChange} />);
+  fireEvent.click(screen.getByText('Use top trending track'));
+  await screen.findByRole('switch');
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(onChange).not.toHaveBeenCalled();
+});
+it('does not apply a trend to a draft locked during lookup', async () => {
+  const pending = Promise.withResolvers<typeof catalog>();
+  request.mockReturnValueOnce(pending.promise);
+  const onChange = mock();
+  const { rerender } = render(<InstagramMusicPicker {...props} onChange={onChange} />);
+  fireEvent.click(screen.getByText('Use top trending track'));
+  rerender(<InstagramMusicPicker {...props} disabled onChange={onChange} />);
+  await act(async () => {
+    pending.resolve(catalog);
+    await pending.promise;
+  });
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('keeps edits made to sibling options while a trend is loading', async () => {
+  const pending = Promise.withResolvers<typeof catalog>();
+  request.mockReturnValueOnce(pending.promise);
+  const before = mock();
+  const after = mock();
+  const { rerender } = render(<InstagramMusicPicker {...props} onChange={before} />);
+  fireEvent.click(screen.getByText('Use top trending track'));
+  rerender(<InstagramMusicPicker {...props} onChange={after} />);
+  await act(async () => {
+    pending.resolve(catalog);
+    await pending.promise;
+  });
+  expect(before).not.toHaveBeenCalled();
+  expect(after).toHaveBeenCalledTimes(1);
 });

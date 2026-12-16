@@ -7,7 +7,7 @@ import {
   organicMusicSettingsSchema,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -40,11 +40,16 @@ export function InstagramMusicPicker({
   const [songVolume, setSongVolume] = useState(value?.songVolume ?? 35);
   const [videoVolume, setVideoVolume] = useState(value?.videoVolume ?? 100);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  // Apply an async pick to the latest options only while the same draft is still editable.
+  const autoPick = useRef<Props['onChange'] | undefined>(undefined);
+  useLayoutEffect(() => {
+    autoPick.current = canSelect && !disabled && !value ? onChange : undefined;
+  });
   const selected = catalog?.tracks[index];
   const eligible = catalog?.settings.enabled && catalog.eligibility.eligible;
 
-  async function load(q: string, enabled?: boolean) {
+  async function load(q: string, action?: boolean | 'top') {
     if (!brandId || !accountId || disabled || busy) return;
     const controller = new AbortController();
     pending.current?.abort();
@@ -52,13 +57,13 @@ export function InstagramMusicPicker({
     setBusy(true);
     setError('');
     setQuery(q);
-    let saving = enabled !== undefined;
+    let saving = typeof action === 'boolean';
     try {
       if (saving) {
         await request({
           method: 'PATCH',
           path: '/api/organic/audio/settings',
-          body: { brandId, enabled },
+          body: { brandId, enabled: action },
           schema: organicMusicSettingsSchema,
         });
         if (controller.signal.aborted) return;
@@ -73,6 +78,11 @@ export function InstagramMusicPicker({
         schema: organicAudioCatalogResponseSchema,
       });
       if (controller.signal.aborted) return;
+      const top = result.tracks[0];
+      if (action === 'top' && result.settings.enabled && result.eligibility.eligible && top) {
+        if (autoPick.current) choose(top, autoPick.current);
+        return;
+      }
       setCatalog(result);
       setIndex(0);
     } catch (e) {
@@ -89,10 +99,10 @@ export function InstagramMusicPicker({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
-  function choose() {
-    if (!accountId || !eligible || !selected || disabled || busy) return;
-    const { audioId, title, artist } = selected;
-    onChange({ accountId, audioId, title, artist, songVolume, videoVolume });
+  function choose(track: OrganicAudioCatalogResponse['tracks'][number], apply = onChange) {
+    if (!accountId || disabled) return;
+    const { audioId, title, artist } = track;
+    apply({ accountId, audioId, title, artist, songVolume, videoVolume });
     setCatalog(undefined);
     setTerm('');
   }
@@ -128,6 +138,11 @@ export function InstagramMusicPicker({
           <p>{t('musicChooseAccount')}</p>
         ) : (
           <>
+            {!value && !catalog && !busy && !error && (
+              <Button type="button" size="sm" onClick={() => void load('', 'top')}>
+                {t('useTopTrendingTrack')}
+              </Button>
+            )}
             {!catalog && !busy && (
               <Button
                 type="button"
@@ -261,7 +276,7 @@ export function InstagramMusicPicker({
                               onChange={(event) => setVideoVolume(Number(event.target.value))}
                             />
                           </label>
-                          <Button type="button" size="sm" onClick={choose}>
+                          <Button type="button" size="sm" onClick={() => choose(selected)}>
                             {t('use_c36d819')}
                           </Button>
                         </>
