@@ -1161,6 +1161,7 @@ function OrganicCalendarWorkspaceInner({
         format: context?.format ?? 'Post',
         objective: isManual ? 'Manual' : 'Draft',
         origin: isManual ? 'manual' : undefined,
+        untouchedQuickDraft: isManual && status === 'draft' ? true : undefined,
         creativeIdea: '',
         captionPreview: '',
         tags: [],
@@ -1687,6 +1688,29 @@ function OrganicCalendarWorkspaceInner({
         </div>
       )}
 
+      {previewDraft?.untouchedQuickDraft && (
+        <div
+          className={cn(
+            'mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground',
+            isWidePlanner && 'pl-7',
+          )}
+        >
+          {uiText('not_saved_yet_35c5fe4')}
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              updateDraftById(previewDraft.id, (draft) => ({
+                ...draft,
+                untouchedQuickDraft: undefined,
+              }))
+            }
+          >
+            {uiText('save_post_idea_80dcded')}
+          </Button>
+        </div>
+      )}
       {previewSaveFailed ? (
         <div
           role="alert"

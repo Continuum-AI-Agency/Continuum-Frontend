@@ -14,39 +14,69 @@ import type { SectionKey } from '@/components/settings/shell/sections';
 // The nav warms a section's imports on intent (warmSection), so its code is usually loaded
 // before the server answers the switch.
 
+// On a slow or flaky connection the first chunk request can fail outright, and a section that
+// fails to import takes the whole Settings route to its error boundary. One retry absorbs that.
+export function retryOnce<T>(importer: () => Promise<T>): () => Promise<T> {
+  return () => importer().catch(() => importer());
+}
+
 const load = {
-  BrandAdNamingSection: () => import('@/components/settings/brand/BrandAdNamingSection'),
-  BrandBookView: () => import('@/components/settings/brand/BrandBookView'),
-  BrandBillingPanel: () => import('@/components/settings/brand/BrandBillingPanel'),
-  BrandDangerZone: () => import('@/components/settings/brand/BrandDangerZone'),
-  BrandDocumentsSection: () => import('@/components/settings/BrandDocumentsSection'),
-  BrandIdentitySection: () => import('@/components/settings/brand/BrandIdentitySection'),
-  BrandIntelligenceWorkspace: () =>
-    import('@/components/settings/brand/BrandIntelligenceWorkspace'),
-  BrandInvitesSection: () => import('@/components/settings/brand/BrandInvitesSection'),
-  BrandMembersSection: () => import('@/components/settings/BrandMembersSection'),
-  BrandPulseSection: () => import('@/components/settings/brand/BrandPulseSection'),
-  BrandSlackRoomsSection: () => import('@/components/settings/brand/BrandSlackRoomsSection'),
-  BrandSlackWorkspacesSection: () =>
-    import('@/components/settings/brand/BrandSlackWorkspacesSection'),
-  ChatConnectionsSection: () => import('@/components/settings/account/ChatConnectionsSection'),
-  DesignSystemSection: () => import('@/components/settings/brand/DesignSystemSection'),
-  ElevenLabsKeySection: () => import('@/components/settings/account/ElevenLabsKeySection'),
-  McpActivityTable: () => import('@/components/settings/account/McpActivityTable'),
-  McpConnectionsSection: () => import('@/components/settings/account/McpConnectionsSection'),
-  NotificationPreferences: () => import('@/components/notifications/NotificationPreferences'),
-  OptimizerNotificationsSection: () =>
-    import('@/components/settings/account/OptimizerNotificationsSection'),
-  ProjectsSettingsSection: () => import('@/components/settings/projects/ProjectsSettingsSection'),
-  PromptsSettingsSection: () => import('@/components/settings/brand/PromptsSettingsSection'),
-  RoleCapabilityLegend: () => import('@/components/settings/RoleCapabilityLegend'),
-  RunStrategicAnalysisButton: () =>
-    import('@/components/strategic-analyses/RunStrategicAnalysisButton'),
-  SignOutEverywhereSection: () => import('@/components/settings/account/SignOutEverywhereSection'),
-  SkillsSettingsSection: () => import('@/components/settings/brand/SkillsSettingsSection'),
-  UserBrandsPanel: () => import('@/components/settings/account/UserBrandsPanel'),
-  UserConnectionsSwitcher: () => import('@/components/settings/account/UserConnectionsSwitcher'),
-  UserProfileSection: () => import('@/components/settings/account/UserProfileSection'),
+  BrandAdNamingSection: retryOnce(() => import('@/components/settings/brand/BrandAdNamingSection')),
+  BrandBookView: retryOnce(() => import('@/components/settings/brand/BrandBookView')),
+  BrandBillingPanel: retryOnce(() => import('@/components/settings/brand/BrandBillingPanel')),
+  BrandDangerZone: retryOnce(() => import('@/components/settings/brand/BrandDangerZone')),
+  BrandDocumentsSection: retryOnce(() => import('@/components/settings/BrandDocumentsSection')),
+  BrandIdentitySection: retryOnce(() => import('@/components/settings/brand/BrandIdentitySection')),
+  BrandIntelligenceWorkspace: retryOnce(
+    () => import('@/components/settings/brand/BrandIntelligenceWorkspace'),
+  ),
+  BrandInvitesSection: retryOnce(() => import('@/components/settings/brand/BrandInvitesSection')),
+  BrandMembersSection: retryOnce(() => import('@/components/settings/BrandMembersSection')),
+  BrandPulseSection: retryOnce(() => import('@/components/settings/brand/BrandPulseSection')),
+  BrandSlackRoomsSection: retryOnce(
+    () => import('@/components/settings/brand/BrandSlackRoomsSection'),
+  ),
+  BrandSlackWorkspacesSection: retryOnce(
+    () => import('@/components/settings/brand/BrandSlackWorkspacesSection'),
+  ),
+  ChatConnectionsSection: retryOnce(
+    () => import('@/components/settings/account/ChatConnectionsSection'),
+  ),
+  DesignSystemSection: retryOnce(() => import('@/components/settings/brand/DesignSystemSection')),
+  ElevenLabsKeySection: retryOnce(
+    () => import('@/components/settings/account/ElevenLabsKeySection'),
+  ),
+  McpActivityTable: retryOnce(() => import('@/components/settings/account/McpActivityTable')),
+  McpConnectionsSection: retryOnce(
+    () => import('@/components/settings/account/McpConnectionsSection'),
+  ),
+  NotificationPreferences: retryOnce(
+    () => import('@/components/notifications/NotificationPreferences'),
+  ),
+  OptimizerNotificationsSection: retryOnce(
+    () => import('@/components/settings/account/OptimizerNotificationsSection'),
+  ),
+  ProjectsSettingsSection: retryOnce(
+    () => import('@/components/settings/projects/ProjectsSettingsSection'),
+  ),
+  PromptsSettingsSection: retryOnce(
+    () => import('@/components/settings/brand/PromptsSettingsSection'),
+  ),
+  RoleCapabilityLegend: retryOnce(() => import('@/components/settings/RoleCapabilityLegend')),
+  RunStrategicAnalysisButton: retryOnce(
+    () => import('@/components/strategic-analyses/RunStrategicAnalysisButton'),
+  ),
+  SignOutEverywhereSection: retryOnce(
+    () => import('@/components/settings/account/SignOutEverywhereSection'),
+  ),
+  SkillsSettingsSection: retryOnce(
+    () => import('@/components/settings/brand/SkillsSettingsSection'),
+  ),
+  UserBrandsPanel: retryOnce(() => import('@/components/settings/account/UserBrandsPanel')),
+  UserConnectionsSwitcher: retryOnce(
+    () => import('@/components/settings/account/UserConnectionsSwitcher'),
+  ),
+  UserProfileSection: retryOnce(() => import('@/components/settings/account/UserProfileSection')),
 };
 
 export const BrandAdNamingSection = dynamic(() =>

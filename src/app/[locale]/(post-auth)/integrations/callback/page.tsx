@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import posthog from 'posthog-js';
 import { useEffect, useMemo } from 'react';
 import { integrationCallbackCopy } from '@/components/settings/account/callbackCopy';
-import { useRouter } from '@/i18n/navigation';
+import { PROVIDER_GROUP_LABELS } from '@/components/settings/shell/platformIcons';
+import { Link, useRouter } from '@/i18n/navigation';
 import { errorMessage, successMessage } from '@/lib/integrations/callbackMessages';
 import { publishOAuthCompletion } from '@/lib/popup';
 
@@ -26,6 +27,19 @@ type PopupErrorPayload = {
   message: string;
   state?: string | null;
 };
+
+// The `provider` the Backend puts on the redirect is its route name (Meta's is `meta`). Only a
+// known one is named: the parameter is anyone's to write into a link.
+const PROVIDER_LABELS: Record<string, string> = {
+  ...PROVIDER_GROUP_LABELS,
+  meta: 'Meta',
+  figma: 'Figma',
+  canva: 'Canva',
+};
+
+function providerLabel(provider: string | null): string | null {
+  return provider && Object.hasOwn(PROVIDER_LABELS, provider) ? PROVIDER_LABELS[provider] : null;
+}
 
 function buildFallbackRedirect(origin: string, status: string, reason?: string | null): string {
   // Integrations now live inside Settings; the dedicated /integrations page is
@@ -70,7 +84,9 @@ export default function IntegrationCallbackPage() {
       type: 'oauth:error',
       provider,
       context,
-      message: errorMessage(reason, (source) => integrationCallbackCopy(source, tUi)),
+      message: errorMessage(reason, (source, values) =>
+        integrationCallbackCopy(source, tUi, values),
+      ),
       state,
     };
     return { payload: errorPayload, status: false, reason };
@@ -104,13 +120,22 @@ export default function IntegrationCallbackPage() {
       window.close();
       return;
     }
-    router.replace(fallback);
+    // A failure stays on screen: Settings does not read the status back, so redirecting there
+    // dropped the platform and the reason the user needed.
+    if (payload.status) router.replace(fallback);
   }, [payload, router]);
 
   const isSuccess = payload.status;
+  const platform = providerLabel(
+    (payload.payload as { provider?: string | null }).provider ?? null,
+  );
   const message = isSuccess
-    ? successMessage(payload.reason, (source) => integrationCallbackCopy(source, tUi))
-    : errorMessage(payload.reason, (source) => integrationCallbackCopy(source, tUi));
+    ? successMessage(payload.reason, (source, values) =>
+        integrationCallbackCopy(source, tUi, values),
+      )
+    : errorMessage(payload.reason, (source, values) =>
+        integrationCallbackCopy(source, tUi, values),
+      );
   return (
     <div
       style={{
@@ -121,8 +146,14 @@ export default function IntegrationCallbackPage() {
       }}
     >
       <div style={{ textAlign: 'center' }}>
+        {isSuccess ? null : (
+          <h1>{platform ? tUi('m_35a4791a79', { v0: platform }) : tUi('m_202caaa870')}</h1>
+        )}
         <p>{message}</p>
         <p>{tUi('m_c01b6a1446')}</p>
+        {isSuccess ? null : (
+          <Link href="/settings?section=integrations">{tUi('m_a8c1255a61')}</Link>
+        )}
       </div>
     </div>
   );

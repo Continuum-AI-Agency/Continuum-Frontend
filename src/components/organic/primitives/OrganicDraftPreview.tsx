@@ -1171,7 +1171,9 @@ export function OrganicDraftPreview({
       }
       void fieldEditor
         .flush()
-        .then(() => fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }))
+        .then(
+          (ok) => ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }),
+        )
         .then((saved) => {
           if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
         });
@@ -1946,14 +1948,16 @@ export function OrganicDraftPreview({
           // The draft gets its row from the autosave within a moment; until then there is
           // no row for a new platform to copy.
           disabledReason={
-            !storedDraft.backendDraftId || membership.isSaving
-              ? uiText('saving_23e3929')
-              : accountsLoading
-                ? uiText('loadingAccounts')
-                : // A platform added to a scheduled post would be a draft row nobody schedules.
-                  storedDraft.status === 'scheduled'
-                  ? uiText('platformsLockedWhileScheduled')
-                  : null
+            storedDraft.untouchedQuickDraft
+              ? uiText('not_saved_yet_35c5fe4')
+              : !storedDraft.backendDraftId || membership.isSaving
+                ? uiText('saving_23e3929')
+                : accountsLoading
+                  ? uiText('loadingAccounts')
+                  : // A platform added to a scheduled post would be a draft row nobody schedules.
+                    storedDraft.status === 'scheduled'
+                    ? uiText('platformsLockedWhileScheduled')
+                    : null
           }
         />
       }

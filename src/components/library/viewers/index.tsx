@@ -19,7 +19,7 @@ import { viewerFamily } from '@continuum/contracts';
 import { Loader2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { persistAssetRendition } from '@/lib/library/assetPreview';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { OverlayPin, SpatialAnnotation } from '../detail/AnnotationOverlay';

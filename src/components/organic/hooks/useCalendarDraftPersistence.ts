@@ -91,7 +91,7 @@ function selectPersistableEntries(calendarDays: OrganicCalendarDay[]): CalendarE
       .flatMap((day) =>
         day.slots
           .filter((draft) => draft.status !== 'streaming')
-          .filter((draft) => draft.origin === 'manual')
+          .filter((draft) => draft.origin === 'manual' && !draft.untouchedQuickDraft)
           // ...and only until it has a row. A row that exists is written only through the
           // backend: the field route for content, platform and time, the status routes for
           // approve and unschedule. This effect used to UPDATE it from the browser after
@@ -152,6 +152,25 @@ export function useCalendarDraftPersistence({
   onScheduleFloored,
   onDraftsTrashed,
 }: UseCalendarDraftPersistenceOptions) {
+  const selectedId = useCalendarStore((state) => state.selectedDraftId);
+  React.useEffect(() => {
+    // The editor flushes queued typing on unmount. Leave that card alone until the edit lands.
+    const { days, pendingDraftEdits } = useCalendarStore.getState();
+    const abandoned = (draft: OrganicCalendarDraft) =>
+      draft.untouchedQuickDraft &&
+      !draft.backendDraftId &&
+      draft.id !== selectedId &&
+      !pendingDraftEdits[draft.id];
+    if (!days.some((day) => day.slots.some(abandoned))) return;
+    useCalendarStore.setState({
+      days: days.map((day) =>
+        day.slots.some(abandoned)
+          ? { ...day, slots: day.slots.filter((draft) => !abandoned(draft)) }
+          : day,
+      ),
+    });
+  }, [selectedId]);
+
   const hydratedKeyRef = React.useRef<string | null>(null);
   // Re-render-visible mirror of hydratedKeyRef so consumers (e.g. the AI Studio
   // apply-on-return effect, selection restore) can wait for the initial fetch-all

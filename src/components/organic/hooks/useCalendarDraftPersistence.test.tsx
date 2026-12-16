@@ -160,6 +160,59 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(2);
   });
 
+  it('keeps a new manual post local until edited and drops only untouched dismissed cards', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(() => {
+      const days = useCalendarStore((state) => state.days);
+      const { setDays, updateDraft } = useCalendarStore.getState();
+      return useCalendarDraftPersistence({
+        brandProfileId: BRAND,
+        calendarDays: days,
+        setCalendarDays: setDays,
+        updateDraftById: updateDraft,
+      });
+    });
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const { addDraft, setSelectedDraftId, updateDraft } = useCalendarStore.getState();
+    const slots = () => useCalendarStore.getState().days.flatMap((day) => day.slots);
+    const open = (id: string) =>
+      act(() => {
+        addDraft(DAY, {
+          ...slots()[0],
+          id,
+          clientKey: id,
+          backendDraftId: undefined,
+          groupMembers: undefined,
+          title: 'New Instagram post',
+          captionPreview: '',
+          untouchedQuickDraft: true,
+        });
+        setSelectedDraftId(id);
+      });
+
+    open('abandoned');
+    await act(settle);
+    expect(upsertCalls).toHaveLength(0);
+    open('edited');
+    expect(slots().map((draft) => draft.title)).toEqual(['Hello', 'New Instagram post']);
+    act(() => {
+      useCalendarStore.getState().markDraftEditPending('edited', ['caption']);
+      setSelectedDraftId(null);
+    });
+    expect(slots().some((slot) => slot.id === 'edited')).toBe(true);
+    act(() => {
+      useCalendarStore.getState().clearDraftEditPending('edited', ['caption']);
+      updateDraft('edited', (draft) => ({ ...draft, captionPreview: 'Keep this' }));
+    });
+    await act(settle);
+    expect(upsertCalls).toHaveLength(1);
+    expect(upsertCalls[0]).toMatchObject({
+      client_key: 'edited',
+      slot_data: { caption: 'Keep this' },
+    });
+    expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]);
+  });
+
   it('a never-persisted manual draft is upserted once and only once', async () => {
     requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
     const { result } = renderHook(useHarness);
