@@ -21,6 +21,7 @@ describe('navigation structure', () => {
       'Home',
       'Canvas',
       'Automations',
+      'Ad watches',
       'Organic +',
       'Performance +',
       'Library',
@@ -31,6 +32,7 @@ describe('navigation structure', () => {
       '/dashboard',
       '/ai-studio',
       '/automations',
+      '/watches',
       '/organic',
       '/scale',
       '/library',
@@ -63,7 +65,7 @@ describe('navigation structure', () => {
     const lead = APP_NAVIGATION_GROUPS[0];
     expect(lead.label).toBeNull();
     // Canvas moved into Creative +; the lead group is what is not a product.
-    expect(lead.items.map((i) => i.href)).toEqual(['/dashboard', '/automations']);
+    expect(lead.items.map((i) => i.href)).toEqual(['/dashboard', '/automations', '/watches']);
     expect(
       APP_NAVIGATION_GROUPS.flatMap((group) => group.items).some((i) => i.href === '/goals'),
     ).toBe(false);
@@ -192,6 +194,7 @@ describe('the landing entry', () => {
     expect(withLanding(APP_NAVIGATION_GROUPS[0].items, false).map((i) => i.label)).toEqual([
       'Home',
       'Automations',
+      'Ad watches',
     ]);
   });
 
@@ -201,6 +204,7 @@ describe('the landing entry', () => {
     expect(withLanding(APP_NAVIGATION_GROUPS[0].items, true).map((i) => i.label)).toEqual([
       'Live',
       'Automations',
+      'Ad watches',
     ]);
     // Only the landing entry changes.
     expect(withLanding(APP_NAVIGATION, true).slice(1)).toEqual(APP_NAVIGATION.slice(1));

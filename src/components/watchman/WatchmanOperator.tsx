@@ -74,6 +74,7 @@ export function WatchmanOperator({ brandId }: { brandId: string }) {
     queryFn: () => watchmanReads.status(brandId),
     retry: (count, error) => !isNotAdmin(error) && count < 2,
   });
+  const [chosenId, setChosenId] = useState<string | null>(null);
 
   if (status.isPending) {
     return <p className="text-sm text-muted-foreground">{uiText('loading_ba3bbbe')}</p>;
@@ -96,7 +97,8 @@ export function WatchmanOperator({ brandId }: { brandId: string }) {
       </Card>
     );
   }
-  const [watchman] = status.data.watchmen;
+  const { watchmen } = status.data;
+  const watchman = watchmen.find((w) => w.id === chosenId) ?? watchmen[0];
   if (!watchman) {
     return (
       <Card>
@@ -109,7 +111,25 @@ export function WatchmanOperator({ brandId }: { brandId: string }) {
       </Card>
     );
   }
-  return <WatchmanPanels brandId={brandId} watchman={watchman} />;
+  return (
+    <div className="space-y-4">
+      {watchmen.length > 1 ? (
+        <Select value={watchman.id} onValueChange={setChosenId}>
+          <SelectTrigger className="w-72" aria-label={uiText('watch_agent_label')}>
+            <SelectValue items={Object.fromEntries(watchmen.map((w) => [w.id, w.name]))} />
+          </SelectTrigger>
+          <SelectContent>
+            {watchmen.map((w) => (
+              <SelectItem key={w.id} value={w.id}>
+                {w.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      <WatchmanPanels key={watchman.id} brandId={brandId} watchman={watchman} />
+    </div>
+  );
 }
 
 function WatchmanPanels({ brandId, watchman }: { brandId: string; watchman: WatchmanStatusView }) {

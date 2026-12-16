@@ -30,6 +30,8 @@
   "navCanvas": "Lienzo",
   "navAutomations": "Automatizaciones",
   "navAutomationsHint": "Crea y administra flujos de trabajo de agentes.",
+  "navWatches": "Monitoreo de anuncios",
+  "navWatchesHint": "Revisa el rendimiento de tus anuncios de forma periódica y evalúa los cambios sugeridos.",
   "navLibrary": "Biblioteca",
   "navLibraryHint": "Biblioteca multimedia e inspiración de competidores para tu marca.",
   "navBrandSpy": "Monitor de marcas",
