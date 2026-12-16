@@ -8,7 +8,7 @@ import {
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { patchUnlessUserSupplied } from './attachWinsGuard';
 import { formatMediaReadyToast } from './mediaToastCopy';
-import { friendlyReelError, reelProgressLabel } from './useGenerateDraftMedia';
+import { friendlyReelError, isReelFormat, reelProgressLabel } from './useGenerateDraftMedia';
 
 // Unit test: verify that the NDJSON schemas correctly parse frames that
 // useGenerateDraftMedia would receive from each endpoint.
@@ -237,20 +237,18 @@ describe('useGenerateDraftMedia — contract schema coverage', () => {
   });
 
   describe('format dispatch routing', () => {
-    const REEL_FORMATS = ['reel', 'video'];
+    const REEL_FORMATS = ['reel', 'video', 'Short', ' SHORT '];
     const IMAGE_FORMATS = ['post', 'carousel', 'story', 'hyperframe'];
 
     it('routes reel/video formats to the reel endpoint', () => {
       for (const format of REEL_FORMATS) {
-        const isReel = ['reel', 'video'].includes(format.toLowerCase());
-        expect(isReel).toBe(true);
+        expect(isReelFormat(format)).toBe(true);
       }
     });
 
     it('routes non-reel formats to the realize endpoint', () => {
       for (const format of IMAGE_FORMATS) {
-        const isReel = ['reel', 'video'].includes(format.toLowerCase());
-        expect(isReel).toBe(false);
+        expect(isReelFormat(format)).toBe(false);
       }
     });
   });

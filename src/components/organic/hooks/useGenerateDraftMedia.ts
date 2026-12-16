@@ -60,10 +60,10 @@ export type UseGenerateDraftMediaResult = {
   stitchingDraftIds: ReadonlySet<string>;
 };
 
-const REEL_FORMATS = new Set(['reel', 'video']);
+const REEL_FORMATS = new Set(['reel', 'video', 'short']);
 
-function isReelFormat(format: string): boolean {
-  return REEL_FORMATS.has(format.toLowerCase());
+export function isReelFormat(format: string): boolean {
+  return REEL_FORMATS.has(format.trim().toLowerCase());
 }
 
 const REEL_STAGE_LABELS: Record<string, string> = {
