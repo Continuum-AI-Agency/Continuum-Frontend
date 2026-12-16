@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { automationCommandSchema, automationResultSchema } from './automation';
+
+export * from './automation';
 
 // Watchman wire contracts (plans/074). A Watchman is a database row; a wake is a
 // short job. Continuum decides WHEN (schedules, inbox, triage, wake rows) and
@@ -341,6 +344,7 @@ export const WATCHMAN_PERSON_ACTIONS = [
   'proposal_list',
   'proposal_decide',
   'wake_list',
+  'automation',
 ] as const;
 
 /**
@@ -397,6 +401,8 @@ export const watchmanManageInputSchema = watchmanModelManageInputSchema
     outcome: z
       .object({ ok: z.boolean(), result: z.unknown().optional(), error: z.string().max(2_000).optional() })
       .optional(),
+    /** automation: a person's own watches (plans/079). Never the bot's. */
+    automation: automationCommandSchema.optional(),
   })
   .strict();
 export type WatchmanManageInput = z.infer<typeof watchmanManageInputSchema>;
@@ -414,6 +420,14 @@ export const watchmanAppManageRequestSchema = z.object({
   ),
 });
 export type WatchmanAppManageRequest = z.infer<typeof watchmanAppManageRequestSchema>;
+
+/** POST WATCHMAN_MANAGE_ROUTE with input {action: 'automation', automation: AutomationCommand}. */
+export const watchmanAutomationResponseSchema = z.object({
+  status: z.literal('ok'),
+  action: z.literal('automation'),
+  result: automationResultSchema,
+});
+export type WatchmanAutomationResponse = z.infer<typeof watchmanAutomationResponseSchema>;
 
 /** A refusal: `needs_role` (not a brand admin) or a watchman_manage error code. */
 export const watchmanAppManageErrorSchema = z.object({
