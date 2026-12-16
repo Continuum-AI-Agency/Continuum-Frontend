@@ -1,36 +1,96 @@
 'use client';
 
+import type { TemplateForgeBundle, TemplateSourceSummary } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
-import { fetchTemplateRun, type TemplateRunRow } from '@/lib/library/templateSources';
+import { fetchTemplateForgeBundle, fetchTemplateRun } from '@/lib/library/templateSources';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 
-/**
- * Watch one template's forge run.
- *
- * A change to the run row (`media.template_source_runs`) is pushed on the brand's row-broadcast
- * topic as a hint carrying only its ids; the fat `parse` blob lives on `media.template_sources`
- * and is re-read through the API.
- */
-export function useForgeRun(brandId: string, assetId: string | null) {
+const PARKED = new Set(['needs_input', 'failed', 'draft_ready', 'review_ready']);
+
+export function bundlePollInterval(
+  bundle: TemplateForgeBundle | null | undefined,
+  pushed: boolean,
+) {
+  if (bundle?.activation?.state === 'published') return false;
+  // Bundle children can advance elsewhere without a broadcast for the mirrored run.
+  if (
+    pushed &&
+    bundle &&
+    !bundle.activation &&
+    bundle.children.every((child) => PARKED.has(child.state))
+  )
+    return 60_000;
+  return 5_000;
+}
+
+function stalePin(error: Error | null) {
+  return error && 'code' in error && error.code === 'template_source_version_stale';
+}
+
+/** The run and its bundle share a pin, a realtime subscription and one invalidation. */
+export function useForgeRun(
+  brandId: string,
+  assetId: string | null,
+  source?: Pick<TemplateSourceSummary, 'versionId' | 'forgeRunId'>,
+  multiDelivery = false,
+) {
   const [pushed, setPushed] = useState(false);
   const queryClient = useQueryClient();
-  const runKey = useMemo(() => forgeQueryKeys.run(brandId, assetId ?? 'none'), [assetId, brandId]);
+  const versionId = source?.versionId;
+  const runId = source?.forgeRunId;
+  const runKey = useMemo(
+    () => forgeQueryKeys.run(brandId, assetId ?? 'none', versionId, runId),
+    [assetId, brandId, versionId, runId],
+  );
   const runQuery = useQuery({
     queryKey: runKey,
-    queryFn: () => fetchTemplateRun(brandId, assetId!),
+    queryFn: ({ signal }) => fetchTemplateRun(brandId, assetId!, source, signal),
     enabled: Boolean(assetId),
     staleTime: FORGE_STALE_MS.active,
-    refetchInterval: assetId ? (pushed ? 120_000 : 30_000) : false,
+    refetchInterval: ({ state }) => {
+      if (!pushed || state.error) return 30_000;
+      return state.data === null || state.data?.done ? 300_000 : 120_000;
+    },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     retry: false,
   });
+  const bundleQuery = useQuery({
+    queryKey: [...runKey, 'bundle'],
+    queryFn: ({ signal }) => fetchTemplateForgeBundle(brandId, assetId!, source, signal),
+    enabled: Boolean(assetId && runId && multiDelivery),
+    refetchInterval: ({ state }) => bundlePollInterval(state.data, pushed && !state.error),
+    retry: false,
+  });
   const refresh = useCallback(async () => {
-    if (assetId) await runQuery.refetch();
-  }, [assetId, runQuery.refetch]);
+    if (!assetId) return;
+    // Invalidation alone joins an unfinished first read, which may predate the write.
+    await queryClient.cancelQueries({ queryKey: runKey });
+    await queryClient.invalidateQueries({ queryKey: runKey });
+  }, [assetId, queryClient, runKey]);
+
+  const moved = stalePin(runQuery.error) || stalePin(bundleQuery.error);
+  // A collaborator moved the head. Let the gallery supply the current pin before using new data.
+  useEffect(() => {
+    if (moved || (versionId && runQuery.data && runQuery.data.run_id !== runId)) {
+      void queryClient.invalidateQueries(
+        { queryKey: forgeQueryKeys.templateSources(brandId), exact: true },
+        { cancelRefetch: false },
+      );
+    }
+  }, [
+    brandId,
+    queryClient,
+    runId,
+    runQuery.data,
+    runQuery.errorUpdatedAt,
+    bundleQuery.errorUpdatedAt,
+    moved,
+    versionId,
+  ]);
 
   useEffect(() => {
     if (!assetId) return;
@@ -47,11 +107,12 @@ export function useForgeRun(brandId: string, assetId: string | null) {
           if (row.asset_id !== assetId || row.brand_id !== brandId || pending) return;
           pending = setTimeout(() => {
             pending = undefined;
-            void queryClient.invalidateQueries({ queryKey: runKey, exact: true });
+            void refresh();
           }, 150);
         },
       })),
-      onSubscribed: () => void queryClient.invalidateQueries({ queryKey: runKey, exact: true }),
+      onSubscribed: () =>
+        queryClient.invalidateQueries({ queryKey: runKey }, { cancelRefetch: false }),
       onStatus: (status) => setPushed(status === 'SUBSCRIBED'),
     });
 
@@ -60,10 +121,11 @@ export function useForgeRun(brandId: string, assetId: string | null) {
       setPushed(false);
       unsubscribe();
     };
-  }, [assetId, brandId, queryClient, runKey]);
+  }, [assetId, brandId, queryClient, refresh, runKey]);
 
   return {
-    run: assetId ? ((runQuery.data ?? null) as TemplateRunRow | null) : null,
+    run: assetId && !moved ? (runQuery.data ?? null) : null,
+    bundle: multiDelivery && !moved ? (bundleQuery.data ?? null) : null,
     pushed,
     loading: runQuery.isFetching,
     refresh,

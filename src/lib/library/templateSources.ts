@@ -81,6 +81,7 @@ import {
   templateSourceEventsResponseSchema,
   templateSourceListResponseSchema,
   templateSourceSchema,
+  templateStatusQuerySchema,
   templateTextMoveResponseSchema,
   templateVariantDefaultsResponseSchema,
   templateVariantSchema,
@@ -365,12 +366,26 @@ export async function fetchTemplateSources(brandId: string): Promise<TemplateSou
   return sources;
 }
 
+type RunPin = Pick<TemplateSourceSummary, 'versionId' | 'forgeRunId'>;
+
+function runParams(brandId: string, pin?: RunPin) {
+  const query = templateStatusQuerySchema.parse({
+    brandId,
+    ...(pin && { versionId: pin.versionId }),
+    ...(pin?.forgeRunId && { forgeRunId: pin.forgeRunId }),
+  });
+  return new URLSearchParams(query);
+}
+
 export async function fetchTemplateForgeBundle(
   brandId: string,
   assetId: string,
+  pin?: RunPin,
+  signal?: AbortSignal,
 ): Promise<TemplateForgeBundle | null> {
   const response = await authorizedFetch(
-    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/bundle?brandId=${encodeURIComponent(brandId)}`,
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/bundle?${runParams(brandId, pin)}`,
+    { signal },
   );
   const body = await unwrap<{ bundle: unknown }>(response, 'Template bundle');
   return body.bundle == null ? null : parseResponse(templateForgeBundleSchema, body.bundle);
@@ -844,9 +859,12 @@ export type TemplateRunRow = {
 export async function fetchTemplateRun(
   brandId: string,
   assetId: string,
+  pin?: RunPin,
+  signal?: AbortSignal,
 ): Promise<TemplateRunRow | null> {
   const response = await authorizedFetch(
-    `/api/ai-studio/templates/${assetId}/run?brandId=${encodeURIComponent(brandId)}`,
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/run?${runParams(brandId, pin)}`,
+    { signal },
   );
   const body = await unwrap<{ run: TemplateRunRow | null }>(response, 'Template run');
   return body.run;

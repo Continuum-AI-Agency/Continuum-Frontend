@@ -103,7 +103,6 @@ import {
   type ForgeLadderAction,
   fetchTemplateFontCandidates,
   fetchTemplateFonts,
-  fetchTemplateForgeBundle,
   fetchTemplateMappingReview,
   fetchTemplateRevisionVariants,
   fetchTemplateVariables,
@@ -330,17 +329,13 @@ export function TemplateDetail({
     variantCatalog?.find((variant) => variant.assetId === assetId)?.rootAssetId ?? assetId;
   const familyVariants =
     variantCatalog?.filter((variant) => variant.rootAssetId === variantRoot) ?? [];
-  const { run, pushed, refresh: refreshRun } = useForgeRun(brandId, assetId);
   const multiDelivery = publicationCompsOfParse(source.parse).length > 1;
-  const bundleKey = ['template-forge-bundle', brandId, assetId, source.versionId];
-  const { data: bundle, refetch: refreshBundle } = useQuery({
-    queryKey: bundleKey,
-    queryFn: () => fetchTemplateForgeBundle(brandId, assetId),
-    enabled: Boolean(source.forgeRunId && multiDelivery),
-    refetchInterval: (query) =>
-      query.state.data?.activation?.state === 'published' ? false : 5000,
-    retry: false,
-  });
+  const {
+    run,
+    bundle,
+    pushed,
+    refresh: refreshRun,
+  } = useForgeRun(brandId, assetId, source, multiDelivery);
   const [bundleBusy, setBundleBusy] = useState<string | null>(null);
   // The formats the file delivers — its parse's comps, else its ratio labels — and the one on screen.
   const formats = useMemo(
@@ -717,7 +712,7 @@ export function TemplateDetail({
       // sub-app. Which one that is, is our deployment topology, not a question for the person
       // naming a template.
       await sendTemplateToForge(brandId, assetId, templateName.trim());
-      await Promise.all([onChanged(), refreshRun(), refreshBundle()]);
+      await Promise.all([onChanged(), refreshRun()]);
       toast.success(translateUi('started_ecbc89cd'));
     } catch (error) {
       toast.error(
@@ -756,7 +751,7 @@ export function TemplateDetail({
     setBundleBusy(action);
     try {
       await advanceTemplateForgeBundle(brandId, assetId, action, options);
-      await Promise.all([refreshBundle(), onChanged()]);
+      await Promise.all([refreshRun(), onChanged()]);
     } catch (error) {
       toast.error(
         error instanceof Error

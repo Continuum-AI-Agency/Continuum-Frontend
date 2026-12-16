@@ -780,6 +780,15 @@ export const templatePreviewSchema = z
   .strict();
 export type TemplatePreview = z.infer<typeof templatePreviewSchema>;
 
+/** Status requests can pin the source shown in the tab across a rebind or a new run. */
+export const templateStatusQuerySchema = z.object({
+  brandId: z.uuid(),
+  versionId: z.uuid().optional(),
+  forgeRunId: z.string().min(1).max(256).optional(),
+}).strict();
+export type TemplateStatusQuery = z.infer<typeof templateStatusQuerySchema>;
+
+
 /** Parse completion and native compilation are independent facts. */
 export const templateNativeIngestStatusSchema = z.object({
   state: z.enum(['pending', 'compiling', 'compiled', 'unsupported', 'failed']),

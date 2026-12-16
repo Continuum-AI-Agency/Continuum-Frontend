@@ -36,6 +36,9 @@ const SOURCE: TemplateSource = {
   forgeState: null,
   templateKey: null,
   displayName: null,
+  aepSha256: null,
+  sourceChecksum: null,
+  house: false,
   parseError: null,
   parsedAt: null,
   createdAt: '2026-09-01T00:00:00Z',
@@ -49,6 +52,11 @@ let fetchedSources: TemplateSource[] = [SOURCE];
 type UploadFinished = (result: { file: File; uploaded: { assetId: string } }) => void;
 let uploadFinished: UploadFinished | undefined;
 const fetchTemplateSources = mock(async () => fetchedSources);
+const fetchTemplateVariables = mock(async () => ({
+  variables: [],
+  edits: [],
+  parseState: 'parsed',
+}));
 const importDesignTemplate = mock(async (_brandId: string, assetId: string) => ({
   assetId,
   parseState: 'parsed',
@@ -89,7 +97,7 @@ mock.module('@/lib/library/templateSources', () => ({
   discoverWorkspaceTemplates,
   loadWorkspaceTemplates: async () => (await discoverWorkspaceTemplates()).items,
   setTemplateAdoption: async () => ({ granted: true }),
-  fetchTemplateVariables: async () => ({ variables: [], edits: [], parseState: 'parsed' }),
+  fetchTemplateVariables,
   saveTemplateVariables: async () => undefined,
   sendTemplateToForge: async () => SOURCE,
   advanceTemplateForgeRun: async () => undefined,
@@ -253,11 +261,7 @@ describe('ForgeWorkbench', () => {
     renderWorkbench();
     await waitFor(() => expect(fetchTemplateSources).toHaveBeenCalledTimes(1));
 
-    let poll: TimerHandler | undefined;
-    const interval = spyOn(window, 'setInterval').mockImplementation((handler) => {
-      poll = handler;
-      return 1;
-    });
+    const interval = spyOn(window, 'setInterval');
     try {
       fetchedSources = [{ ...SOURCE, parseState: 'pending' }];
       uploadFinished?.({ file: new File(['x'], 'promo.aep'), uploaded: { assetId: 'asset-new' } });
@@ -266,11 +270,33 @@ describe('ForgeWorkbench', () => {
       expect(screen.getByLabelText('Search templates')).toBeTruthy();
 
       fetchedSources = [SOURCE];
-      if (typeof poll === 'function') poll();
+      const poll = interval.mock.calls.find(([, delay]) => delay === 3000)?.[0];
+      if (typeof poll !== 'function') throw new Error('Missing pending source poll');
+      poll();
       expect(await screen.findByText('Ready to set up')).toBeTruthy();
       // ONE read: the server merges every binding, so the browser never enumerates workspaces.
       expect(fetchRenderWorkspaces).not.toHaveBeenCalled();
       expect(discoverWorkspaceTemplates).toHaveBeenCalledTimes(1);
+    } finally {
+      interval.mockRestore();
+    }
+  });
+
+  test('opening the only pending AE file leaves the gallery on a slow fallback', async () => {
+    fetchedSources = [{ ...SOURCE, parseState: 'pending' }];
+    fetchTemplateVariables.mockResolvedValueOnce({
+      variables: [],
+      edits: [],
+      parseState: 'pending',
+    });
+    const interval = spyOn(window, 'setInterval');
+    try {
+      renderWorkbench();
+      fireEvent.click(await screen.findByRole('button', { name: 'Open Untitled template' }));
+      await waitFor(() =>
+        expect(interval.mock.calls.some(([, delay]) => delay === 30_000)).toBeTrue(),
+      );
+      expect(fetchTemplateSources).toHaveBeenCalledTimes(1);
     } finally {
       interval.mockRestore();
     }

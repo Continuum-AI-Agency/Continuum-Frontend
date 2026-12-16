@@ -242,21 +242,29 @@ export function ForgeWorkbench({
 
   // Registration creates the pending card; parsing fills that same card a few seconds later.
   // Stop after two minutes so a broken parser does not poll forever—the pending state stays honest.
-  const pendingKey = sources
-    .filter((source) => source.parseState === 'pending')
-    .map((source) => source.assetId)
+  const pendingSources = sources.filter((source) => source.parseState === 'pending');
+  const pendingKey = pendingSources
+    .map((source) => source.versionId)
     .sort()
     .join('|');
+  // TemplateDetail checks the selected file's variables every 3s and refreshes the list on
+  // completion. Keep a fallback in case that request fails, without re-reading every page too.
+  const pending = pendingSources.length === 1 ? pendingSources[0] : undefined;
+  const sourcePollMs =
+    pending?.assetId === selected &&
+    (pending?.family === 'after_effects' || pending?.family === 'after_effects_package')
+      ? 30_000
+      : 3000;
   useEffect(() => {
     if (!pendingKey) return;
     let polls = 0;
     const timer = window.setInterval(() => {
       polls += 1;
-      if (polls >= 40) window.clearInterval(timer);
-      void sourceQuery.refetch();
-    }, 3000);
+      if (polls * sourcePollMs >= 120_000) window.clearInterval(timer);
+      void sourceQuery.refetch({ cancelRefetch: false });
+    }, sourcePollMs);
     return () => window.clearInterval(timer);
-  }, [pendingKey, sourceQuery.refetch]);
+  }, [pendingKey, sourcePollMs, sourceQuery.refetch]);
 
   // A source that turns renderable (a web component's parse, a package's promotion) belongs in the
   // Render picker now, not when the picker's cached list goes stale. Compared on whole lists only.

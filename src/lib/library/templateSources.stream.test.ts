@@ -1,9 +1,16 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import * as supabaseClient from '@/lib/supabase/client';
-import { fetchTemplateSources, streamTemplateSources } from './templateSources';
+import {
+  fetchTemplateForgeBundle,
+  fetchTemplateRun,
+  fetchTemplateSources,
+  streamTemplateSources,
+} from './templateSources';
 
 const BRAND = '22222222-2222-4222-8222-222222222222';
-const [A, B, C] = ['a', 'b', 'c'].map((letter) => `${letter.repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`);
+const [A, B, C] = ['a', 'b', 'c'].map(
+  (letter) => `${letter.repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`,
+);
 
 function summary(assetId: string) {
   return {
@@ -64,4 +71,16 @@ test('the list arrives a page at a time, each read resuming from the cursor befo
 
 test('a caller that needs the whole list gets every page joined', async () => {
   expect((await fetchTemplateSources(BRAND)).map((source) => source.assetId)).toEqual([A, B, C]);
+});
+
+test('Forge reads pin both source and run, and omit an unknown run', async () => {
+  const pin = { versionId: crypto.randomUUID(), forgeRunId: 'run+1' };
+  await fetchTemplateRun(BRAND, A!, pin);
+  await fetchTemplateForgeBundle(BRAND, A!, pin);
+  await fetchTemplateRun(BRAND, A!, { ...pin, forgeRunId: null });
+  expect(requested.map(({ searchParams }) => Object.fromEntries(searchParams))).toEqual([
+    { brandId: BRAND, ...pin },
+    { brandId: BRAND, ...pin },
+    { brandId: BRAND, versionId: pin.versionId },
+  ]);
 });

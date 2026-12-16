@@ -68,7 +68,8 @@ export const forgeQueryKeys = {
   renderSetList: (brandId: string, templateKey?: string) =>
     ['forge', brandId, 'render-sets', templateKey ?? 'all'] as const,
   runs: (brandId: string) => ['forge', brandId, 'runs'] as const,
-  run: (brandId: string, assetId: string) => ['forge', brandId, 'runs', assetId] as const,
+  run: (brandId: string, assetId: string, versionId?: string, runId?: string | null) =>
+    ['forge', brandId, 'runs', assetId, versionId ?? null, runId ?? null] as const,
   lineage: (brandId: string, assetId: string) => ['forge', brandId, 'lineage', assetId] as const,
   mappingReview: (brandId: string, assetId: string, versionId: string, state: string | null) =>
     ['forge', brandId, 'mapping-review', assetId, versionId, state] as const,
