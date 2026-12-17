@@ -1,6 +1,7 @@
 import { getApiBaseUrl } from '@/lib/api/config';
 import { assertOk, markFetchFailure } from '@/lib/api/errors';
 import type { RequestOptions } from '@/lib/api/http.types';
+import { reportApiReach } from '@/lib/api/reachability';
 import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { liveLocaleHeaders } from '@/lib/live/requestLocale';
@@ -46,7 +47,14 @@ export async function request<TResponse = unknown>(
     next,
     signal,
   }).catch((error: unknown) => {
+    reportApiReach({ path, outcome: 'network' });
     throw markFetchFailure(error);
+  });
+  reportApiReach({
+    path,
+    outcome: 'response',
+    status: response.status,
+    contentType: response.headers.get('content-type'),
   });
 
   await assertOk(response);
