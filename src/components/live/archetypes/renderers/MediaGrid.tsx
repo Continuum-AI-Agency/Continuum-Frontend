@@ -89,13 +89,15 @@ export function MediaGridView({ module, data, size }: ArchetypeViewProps<'media_
               module={module}
             >
               {item.mediaUrl ? (
+                // Named by its content (the image, its badge) after the words for what it does: an
+                // aria-label would hide the badge's visible words from the link's name.
                 <a
-                  aria-label={copy.openOriginal}
                   className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
                   href={item.mediaUrl}
                   rel="noreferrer"
                   target="_blank"
                 >
+                  <span className="sr-only">{copy.openOriginal}: </span>
                   <Thumbnail item={item} />
                 </a>
               ) : (

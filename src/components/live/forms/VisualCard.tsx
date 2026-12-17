@@ -111,7 +111,12 @@ export function VisualCard({
         {showData ? (
           <span className="min-w-0" />
         ) : (
-          <p className="line-clamp-2 min-w-0 text-[13px] leading-snug" data-testid="live-form-take">
+          // A name with no spaces (an ad named "BOFU|Offer|…") breaks inside the line instead of
+          // running past the card's edge, where it would be cut with no ellipsis.
+          <p
+            className="line-clamp-2 min-w-0 text-[13px] leading-snug [overflow-wrap:anywhere]"
+            data-testid="live-form-take"
+          >
             {reading.take}
           </p>
         )}

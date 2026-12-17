@@ -22,11 +22,13 @@ import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../s
 import {
   arcPath,
   Chart,
+  clipToWidth,
   fitHeight,
   fmt,
   INK,
   Label,
   Legend,
+  labelWidth,
   n1,
   partColor,
   pctDiff,
@@ -1089,7 +1091,12 @@ const histogram = defineForm({
 
 // --- events-line -----------------------------------------------------------------------------
 
-type TimelineEvent = { t: string; title: string; detail: string; tone: 'accent' | 'good' | 'bad' };
+export type TimelineEvent = {
+  t: string;
+  title: string;
+  detail: string;
+  tone: 'accent' | 'good' | 'bad';
+};
 
 function windowOf(shape: SeriesShape): { from: Date; to: Date } | null {
   const points = shape.series[0]?.points ?? [];
@@ -1116,7 +1123,7 @@ function timelineOf(
   shape: SeriesShape,
   locale: ArchetypeLocale,
 ): { events: TimelineEvent[]; derived: boolean } {
-  const fromPayload = eventsInWindow(shape).slice(0, 4);
+  const fromPayload = eventsInWindow(shape);
   if (fromPayload.length > 0) {
     return {
       derived: false,
@@ -1157,11 +1164,116 @@ function timelineOf(
   return { derived: true, events: events.sort((a, b) => index(a.t) - index(b.t)) };
 }
 
+/** The events of one day, or of neighbouring days whose labels had no room apart: one mark. */
+type EventGroup = { events: TimelineEvent[] };
+
+/** A group with its label placed: the row it sits in and the box it takes. */
+export type PlacedEventGroup = {
+  events: TimelineEvent[];
+  /** Where the group's first event falls, in viewBox units. */
+  x: number;
+  row: 0 | 1;
+  left: number;
+  width: number;
+  title: string;
+  detail: string;
+};
+
+const EVENT_LABEL_SIZE = 11;
+/** Room kept between two labels in one row, and around a mark's leader under a label. */
+const EVENT_LABEL_GAP = 8;
+
+const groupKey = (t: string) => (dayOf(t) ? t.slice(0, 10) : t);
+
+function groupWords(
+  group: EventGroup,
+  locale: ArchetypeLocale,
+  maxWidth: number,
+): { title: string; detail: string } {
+  const first = group.events[0] as TimelineEvent;
+  const last = group.events[group.events.length - 1] as TimelineEvent;
+  const more = group.events.length - 1;
+  const when =
+    groupKey(first.t) === groupKey(last.t)
+      ? first.detail
+      : `${dayOf(first.t) ? shortDay(first.t, locale) : first.t} – ${dayOf(last.t) ? shortDay(last.t, locale) : last.t}`;
+  return {
+    title: clipToWidth(first.title, maxWidth, EVENT_LABEL_SIZE),
+    detail: clipToWidth(
+      more > 0 ? `${when} · +${more} ${say(locale, 'más', 'more')}` : when,
+      maxWidth,
+      EVENT_LABEL_SIZE,
+    ),
+  };
+}
+
+/**
+ * Event labels in two rows over the line, none over another. Events of one day are one mark with
+ * a count ("13 oct · +3 más"); a mark whose label finds no room in either row (nor beside the
+ * leader of a mark in the other row) joins the mark before it, which then names the span.
+ */
+export function placeEventLabels(
+  events: readonly TimelineEvent[],
+  xOf: (t: string) => number,
+  width: number,
+  locale: ArchetypeLocale,
+): PlacedEventGroup[] {
+  let groups: EventGroup[] = [];
+  for (const event of events) {
+    const last = groups[groups.length - 1];
+    const lastEvent = last?.events[last.events.length - 1];
+    if (last && lastEvent && groupKey(lastEvent.t) === groupKey(event.t)) last.events.push(event);
+    else groups.push({ events: [event] });
+  }
+  const maxWidth = Math.min(150, width * 0.46);
+  for (let guard = 0; guard <= events.length; guard += 1) {
+    const placed: PlacedEventGroup[] = [];
+    let clash = -1;
+    for (const [index, group] of groups.entries()) {
+      const words = groupWords(group, locale, maxWidth);
+      const w = Math.max(
+        labelWidth(words.title, EVENT_LABEL_SIZE),
+        labelWidth(words.detail, EVENT_LABEL_SIZE),
+      );
+      const x = xOf((group.events[0] as TimelineEvent).t);
+      const left = Math.min(Math.max(x - w / 2, 2), Math.max(2, width - 2 - w));
+      const free = (row: 0 | 1) =>
+        placed.every((other) => {
+          if (other.row === row)
+            return (
+              left >= other.left + other.width + EVENT_LABEL_GAP ||
+              left + w + EVENT_LABEL_GAP <= other.left
+            );
+          // The upper row's leaders run down through the lower row: no label over one.
+          const [upper, lower] = row === 0 ? [{ x }, other] : [other, { left, width: w }];
+          return (
+            upper.x < lower.left - EVENT_LABEL_GAP / 2 ||
+            upper.x > lower.left + lower.width + EVENT_LABEL_GAP / 2
+          );
+        });
+      const row = free(0) ? 0 : free(1) ? 1 : null;
+      if (row === null) {
+        clash = index;
+        break;
+      }
+      placed.push({ events: group.events, x, row, left, width: w, ...words });
+    }
+    if (clash <= 0) return placed;
+    const before = groups[clash - 1] as EventGroup;
+    const joined = { events: [...before.events, ...(groups[clash] as EventGroup).events] };
+    groups = [...groups.slice(0, clash - 1), joined, ...groups.slice(clash + 1)];
+  }
+  return [];
+}
+
+/** Rows of event labels: a title and its day, then the next row under it. */
+const EVENT_ROW_H = 30;
+const EVENT_TITLE_Y = 11;
+
 function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
   const box = useChartBox();
   const W = box.w;
   const height = fitHeight(box, 130, 110, 240);
-  const mid = 70;
   const { events } = timelineOf(shape, locale);
   const window = windowOf(shape);
   const points = shape.series[0]?.points ?? [];
@@ -1175,39 +1287,86 @@ function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
     const index = points.findIndex((point) => point.t === t);
     return Math.max(index, 0) / total;
   };
+  const xOf = (t: string) => 8 + position(t) * (W - 16);
+  // The metric itself, under the marks: the line the events happened to.
+  const measured = firstPoints(shape);
+  const values = measured.map((point) => point.value);
+  const min = values.length ? Math.min(...values) : 0;
+  const span = values.length ? Math.max(...values) - min || 1 : 1;
+  const base = height - 18;
+  const top = EVENT_ROW_H * 2 + 6;
+  const y = (value: number) => base - ((value - min) / span) * (base - top);
+  const valueAt = new Map(measured.map((point) => [point.t, point.value]));
+  const groups = placeEventLabels(events, xOf, W, locale);
   const color = { accent: INK.accent, good: INK.good, bad: INK.bad } as const;
-  const measured = new Set(firstPoints(shape).map((point) => point.t));
+  const first = points[0]?.t;
+  const last = points[points.length - 1]?.t;
   return (
     <Chart width={W} height={height} label={shape.metric.label}>
-      <line stroke={INK.line} strokeWidth={2} x1={10} x2={W - 10} y1={mid} y2={mid} />
-      {events.map((event, i) => {
-        const x = 10 + position(event.t) * (W - 20);
-        const up = i % 2 === 0;
-        const anchor = anchorFor(W, x);
-        const ty = up ? mid - 44 : mid + 32;
+      <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
+      <LineLayer
+        height={height}
+        lines={[
+          {
+            key: shape.series[0]?.key ?? 'series',
+            color: INK.accent,
+            runs: joinedRuns([measured.map((point) => ({ x: xOf(point.t), y: y(point.value) }))]),
+            fillTo: base,
+            fillOpacity: 0.08,
+          },
+        ]}
+        width={W}
+      />
+      {groups.map((group) => {
+        const lead = group.events[0] as TimelineEvent;
+        const titleY = EVENT_TITLE_Y + group.row * EVENT_ROW_H;
+        const markY = (t: string) => {
+          const value = valueAt.get(t);
+          return value === undefined ? base : y(value);
+        };
         return (
           <g
             data-form-event=""
-            data-form-item={measured.has(event.t) ? event.t : undefined}
-            key={`${event.t}-${event.title}`}
+            data-form-event-count={group.events.length}
+            data-form-item={valueAt.has(lead.t) ? lead.t : undefined}
+            key={`${lead.t}-${lead.title}`}
           >
             <line
-              stroke={color[event.tone]}
-              x1={n1(x)}
-              x2={n1(x)}
-              y1={mid}
-              y2={up ? mid - 18 : mid + 18}
+              stroke={color[lead.tone]}
+              strokeOpacity={0.6}
+              x1={n1(group.x)}
+              x2={n1(group.x)}
+              y1={titleY + 18}
+              y2={n1(markY(lead.t))}
             />
-            <circle cx={n1(x)} cy={mid} fill={color[event.tone]} r={5} />
-            <Label anchor={anchor} max={24} tone="text" x={x} y={ty}>
-              {event.title}
+            {[...new Set(group.events.map((event) => event.t))].map((t) => (
+              <circle
+                cx={n1(xOf(t))}
+                cy={n1(markY(t))}
+                fill={color[lead.tone]}
+                key={t}
+                r={t === lead.t ? 4.5 : 3}
+              />
+            ))}
+            <Label short={group.title} tone="text" x={group.left} y={titleY}>
+              {group.events.map((event) => event.title).join(' · ')}
             </Label>
-            <Label anchor={anchor} max={28} x={x} y={ty + 14}>
-              {event.detail}
+            <Label x={group.left} y={titleY + 14}>
+              {group.detail}
             </Label>
           </g>
         );
       })}
+      {first ? (
+        <Label x={0} y={height - 4}>
+          {pointLabel(first, shape.granularity, locale)}
+        </Label>
+      ) : null}
+      {last ? (
+        <Label anchor="end" x={W} y={height - 4}>
+          {pointLabel(last, shape.granularity, locale)}
+        </Label>
+      ) : null}
     </Chart>
   );
 }

@@ -18,6 +18,7 @@ import {
   n1,
   partColor,
   pctOf,
+  TINT_UNDER_TEXT,
   textWidth,
   useChartBox,
   VIEW_W,
@@ -239,27 +240,31 @@ function TreemapChart({ shape, locale }: FormChartProps<'items'>) {
   return (
     <Chart height={height} label={shape.metric.label} width={box.w}>
       {rects.map((rect) => {
-        const fits = rect.w > 70 && rect.h > 34;
+        const value = fmt(shape.metric, rect.value, locale);
+        // The name and its value are printed only where both fit the tile, cut by their drawn
+        // width: a name in capitals cut by character count ran past its tile, over the next one.
+        const room = rect.w - 14;
+        const fits = rect.h > 38 && room >= Math.max(textWidth(value), 40);
         return (
           <g data-form-item={rect.key} key={rect.key}>
             <rect
               fill={partColor(rect.index)}
-              fillOpacity={0.85}
+              fillOpacity={TINT_UNDER_TEXT}
               height={n1(Math.max(rect.h - 2, 1))}
               rx={5}
               width={n1(Math.max(rect.w - 2, 1))}
               x={n1(rect.x + 1)}
               y={n1(rect.y + 1)}
             >
-              <title>{`${rect.label}: ${fmt(shape.metric, rect.value, locale)}`}</title>
+              <title>{`${rect.label}: ${value}`}</title>
             </rect>
             {fits ? (
               <>
-                <Label max={Math.floor(rect.w / 6.5)} tone="inverse" x={rect.x + 7} y={rect.y + 17}>
+                <Label fit={room} tone="text" x={rect.x + 7} y={rect.y + 17}>
                   {rect.label}
                 </Label>
-                <Label tone="inverse" x={rect.x + 7} y={rect.y + 31}>
-                  {fmt(shape.metric, rect.value, locale)}
+                <Label tone="value" x={rect.x + 7} y={rect.y + 32}>
+                  {value}
                 </Label>
               </>
             ) : null}
@@ -402,6 +407,7 @@ function StackedChart({ shape, locale }: FormChartProps<'items'>) {
               <Grow from="left" index={index}>
                 <rect
                   fill={partColor(index)}
+                  fillOpacity={TINT_UNDER_TEXT}
                   height={40}
                   rx={5}
                   width={n1(Math.max(w - 2, 1))}
@@ -410,7 +416,7 @@ function StackedChart({ shape, locale }: FormChartProps<'items'>) {
                 />
               </Grow>
               {w > 40 ? (
-                <Label tone="inverse" x={x0 + 8} y={25}>
+                <Label tone="value" x={x0 + 8} y={25}>
                   {`${pctOf(part.value, total)}%`}
                 </Label>
               ) : null}

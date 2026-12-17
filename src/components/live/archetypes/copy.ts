@@ -60,6 +60,8 @@ type Copy = {
   readLess: string;
   noThumbnail: string;
   openOriginal: string;
+  /** The header of a table's action column, read by screen readers only. */
+  actions: string;
   rank: string;
   dataTable: string;
   details: string;
@@ -166,6 +168,7 @@ const EN: Copy = {
   readLess: 'Read less',
   noThumbnail: 'No preview from the platform',
   openOriginal: 'Open original',
+  actions: 'Actions',
   rank: 'Rank',
   dataTable: 'Data table',
   details: 'Details',
@@ -276,6 +279,7 @@ const ES: Copy = {
   readLess: 'Leer menos',
   noThumbnail: 'La plataforma no dio vista previa',
   openOriginal: 'Abrir original',
+  actions: 'Acciones',
   rank: 'Posición',
   dataTable: 'Tabla de datos',
   details: 'Detalles',

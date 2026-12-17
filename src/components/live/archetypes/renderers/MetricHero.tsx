@@ -34,7 +34,8 @@ export function MetricHeroView({ data, size }: ArchetypeViewProps<'metric_hero'>
           />
           {figure.delta ? <DeltaChip delta={figure.delta} figure={figure} /> : null}
         </div>
-        <NotMeasuredNote figure={figure} />
+        {/* Its own line, clear of the dash above: a hero figure's glyphs reach past its line. */}
+        <NotMeasuredNote className="mt-1.5" figure={figure} />
       </div>
       {target ? (
         <p

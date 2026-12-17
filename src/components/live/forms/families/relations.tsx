@@ -14,7 +14,17 @@ import {
   type SeriesShape,
   type StagesShape,
 } from '../shape';
-import { Chart, fitHeight, fmt, INK, Label, n1, useChartBox, VIEW_W } from '../svg';
+import {
+  Chart,
+  fitHeight,
+  fmt,
+  INK,
+  Label,
+  n1,
+  TINT_UNDER_TEXT,
+  useChartBox,
+  VIEW_W,
+} from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const isNum = (value: number | null | undefined): value is number =>
@@ -363,6 +373,8 @@ function FunnelChart({ shape, locale }: FormChartProps<'stages'>) {
                   ? INK.accent
                   : 'color-mix(in srgb, var(--live-series-1) 16%, transparent)'
               }
+              // The last stage stands out by a stronger tint, and its words keep the card's ink.
+              fillOpacity={index === last ? TINT_UNDER_TEXT : undefined}
               height={rowH - 8}
               rx={6}
               width={n1(w)}
@@ -372,7 +384,7 @@ function FunnelChart({ shape, locale }: FormChartProps<'stages'>) {
             <Label
               anchor="middle"
               max={Math.max(8, Math.floor(w / 6.5))}
-              tone={index === last ? 'inverse' : 'value'}
+              tone="value"
               x={(VIEW_W - 48) / 2}
               y={y + 21}
             >

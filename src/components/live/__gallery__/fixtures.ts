@@ -541,6 +541,154 @@ export function galleryFixtures(locale: GalleryLocale): GalleryFixture[] {
         delta: { value: -8, kind: 'percent', direction: 'down', good: false, versus },
       }),
     }),
+
+    // Stress variants with the shapes real reads arrive in (items.ts draws a few forms with them):
+    // marks that pile up on one day, ad names with no spaces, more parts than colours, creatives
+    // whose signed thumbnail link has expired. Invented names and figures, like the rest.
+    typed(
+      'timeseries-events',
+      'timeseries',
+      'L',
+      s('Daily cost per result by campaign', 'Costo por resultado diario por campaña'),
+      {
+        unit: 'currency',
+        currency: 'USD',
+        granularity: 'day',
+        series: campaigns.slice(0, 3).map((label, k) => ({
+          key: `cpr${k + 1}`,
+          label,
+          // Days without a result have no cost per result: the line has gaps.
+          points: month.map((t, i) => ({
+            t,
+            value: (i + k) % 4 === 3 ? null : 20 + (((i + 3) * (k + 7)) % 13) + k * 4,
+          })),
+        })),
+        summary: money(s('Cost per result', 'Costo por resultado'), 27.5),
+        eventMarks: {
+          events: [
+            ...[
+              s(
+                'Decision · Messages: 5 recommendations decided',
+                'Decisión · Mensajes: 5 recomendaciones decididas',
+              ),
+              s(
+                'Decision · Scheduled visits: 4 recommendations decided',
+                'Decisión · Visitas agendadas: 4 recomendaciones decididas',
+              ),
+            ].map((label) => ({
+              date: '2026-11-10',
+              type: 'decision' as const,
+              label,
+              source: 'Optimizer',
+            })),
+            ...[
+              s(
+                'Budget · Messages: +15% on Campaign A',
+                'Presupuesto · Mensajes: +15% en Campaña A',
+              ),
+              s(
+                'Budget · Scheduled visits: −10% on Campaign B',
+                'Presupuesto · Visitas agendadas: −10% en Campaña B',
+              ),
+            ].map((label) => ({
+              date: '2026-11-10',
+              type: 'budget_change' as const,
+              label,
+              source: 'Optimizer',
+            })),
+            {
+              date: '2026-11-12',
+              type: 'external_date',
+              label: s('Payday', 'Quincena'),
+              source: s('Calendar', 'Calendario'),
+            },
+            ...days('2026-11-13', 6).map((date) => ({
+              date,
+              type: 'budget_change' as const,
+              label: s(
+                'Budget · Messages: +5% on Campaign C',
+                'Presupuesto · Mensajes: +5% en Campaña C',
+              ),
+              source: 'Optimizer',
+            })),
+            {
+              date: '2026-11-26',
+              type: 'decision',
+              label: s(
+                'Decision · Messages: 2 recommendations decided',
+                'Decisión · Mensajes: 2 recomendaciones decididas',
+              ),
+              source: 'Optimizer',
+            },
+            {
+              date: '2026-11-30',
+              type: 'external_date',
+              label: s('Payday', 'Quincena'),
+              source: s('Calendar', 'Calendario'),
+            },
+          ],
+          thresholds: [],
+        },
+      },
+    ),
+    typed('table-ads', 'table', 'L', s('Ads by spend', 'Anuncios por inversión'), {
+      columns: [
+        { key: 'ad', label: s('Ad', 'Anuncio'), kind: 'entity' },
+        { key: 'spend', label: s('Spend', 'Inversión'), kind: 'figure', align: 'end' },
+      ],
+      rows: [9500, 8700, 2700, 2600, 2000, 1900, 1700, 1500, 1200, 900].map((value, i) => {
+        const name = s(
+          `BOFU|Offer|FirstMonth|Nov26-A${i + 1}-PRICE|Video`,
+          `BOFU|Oferta|PrimerMes|Nov26-A${i + 1}-PRECIO|Video`,
+        );
+        return {
+          key: `ad${i + 1}`,
+          cells: {
+            ad: { entity: { id: `ad${i + 1}`, name, level: 'ad', platform: 'meta' } },
+            spend: { figure: money(s('Spend', 'Inversión'), value) },
+          },
+        };
+      }),
+    }),
+    typed(
+      'media_grid-expired',
+      'media_grid',
+      'L',
+      s('Winning creative by ad set', 'Creativo ganador por ad set'),
+      {
+        orderedBy: s('Lowest cost per result first', 'Menor costo por resultado primero'),
+        items: [27, 30, 33, 36, 38, 50].map((value, i) => {
+          const name = s(
+            [
+              'NORTH // 1 IMAGE FIRST MONTH // NOVEMBER',
+              'CENTER // 2 VIDEO FIRST MONTH // NOVEMBER',
+              'SOUTH // IMAGE 1 FIRST MONTH // NOVEMBER',
+              'NOVEMBER//EAST // 1 VIDEO FIRST MONTH',
+              'WEST // 3 CAROUSEL FIRST MONTH // NOVEMBER',
+              'NORTH // 2 VIDEO THREE MONTHS // NOVEMBER',
+            ][i] ?? '',
+            [
+              'NORTE // 1 IMAGEN PRIMER MES // NOVIEMBRE',
+              'CENTRO // 2 VIDEO PRIMER MES // NOVIEMBRE',
+              'SUR // IMAGEN 1 PRIMER MES // NOVIEMBRE',
+              'NOVIEMBRE//ORIENTE // 1 VIDEO PRIMER MES',
+              'PONIENTE // 3 CARRUSEL PRIMER MES // NOVIEMBRE',
+              'NORTE // 2 VIDEO TRES MESES // NOVIEMBRE',
+            ][i] ?? '',
+          );
+          return {
+            id: `x${i + 1}`,
+            kind: i % 2 === 1 ? ('video' as const) : ('image' as const),
+            // A signed platform link past its end (`oe`, hex seconds, is in 2020): the tile draws
+            // the name instead, without asking the network.
+            thumbnailUrl: `https://scontent.example.fbcdn.net/v/thumb-${i + 1}.jpg?oe=5F000000`,
+            entity: { id: `x${i + 1}`, name, level: 'ad', platform: 'meta' },
+            caption: name,
+            figures: [money(s('Cost per result', 'Costo por resultado'), value)],
+          };
+        }),
+      },
+    ),
   ];
 }
 

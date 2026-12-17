@@ -189,8 +189,14 @@ function Cell({ cell, column }: { cell: LiveTableCell | undefined; column: LiveT
       return cell.entity ? <EntityLabel entity={cell.entity} stacked /> : null;
     default:
       // Prose cells (a decision's "why") hold one line; the whole sentence is the tooltip.
+      // A word with no spaces (an account handle) breaks too, or it widens its column until the
+      // table runs past the card and the last column is cut.
       return cell.text ? (
-        <span className="line-clamp-1" data-table-text="" title={cell.text}>
+        <span
+          className="line-clamp-1 [overflow-wrap:anywhere]"
+          data-table-text=""
+          title={cell.text}
+        >
           {cell.text}
         </span>
       ) : null;
@@ -297,7 +303,13 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                     </TableHead>
                   );
                 })}
-                {hasActions ? <TableHead className="h-8 px-1" /> : null}
+                {hasActions ? (
+                  // The column holds buttons, not a sortable figure: its name is for screen
+                  // readers, so the header is never an empty cell.
+                  <TableHead className="h-8 px-1">
+                    <span className="sr-only">{copy.actions}</span>
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             {windowed ? (
