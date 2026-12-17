@@ -6,6 +6,8 @@ import {
   PSD_STATIC_EXPORT_ROUTE,
   PUBLISH_PROVENANCE_RELEASED,
 } from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useDeliveryExports } from '@/components/delivery/useDeliveryExports';
 import {
   act,
   cleanup,
@@ -479,5 +481,37 @@ describe('AssetDownloadButton — grid card icon', () => {
 
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(clicked).toHaveLength(0);
+  });
+});
+
+describe('AssetDownloadButton — Download as…', () => {
+  function WithExports({ asset }: { asset: MediaAsset }) {
+    const exports = useDeliveryExports({
+      kind: 'version',
+      brandId: 'brand-1',
+      assetId: asset.id,
+      versionId: 'ver-2',
+    });
+    return (
+      <AssetDownloadButton brandId="brand-1" asset={asset} versionId="ver-2" exports={exports} />
+    );
+  }
+
+  it('offers the version in any delivery format when the detail view hands it its exports', async () => {
+    stubRoutes('https://cdn.test/signed');
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WithExports asset={videoAsset()} />
+      </QueryClientProvider>,
+    );
+    await openMenu();
+    expect(screen.getByTestId('download-as').textContent).toContain('Download as…');
+  });
+
+  it('has no Download as… without them', async () => {
+    stubRoutes('https://cdn.test/signed');
+    render(<AssetDownloadButton brandId="brand-1" asset={videoAsset()} />);
+    await openMenu();
+    expect(screen.queryByTestId('download-as')).toBeNull();
   });
 });
