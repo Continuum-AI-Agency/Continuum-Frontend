@@ -18535,6 +18535,7 @@
         "live_board_privacy_label",
         "live_board_privacy_private",
         "live_board_privacy_private_hint",
+        "live_board_privacy_read_only",
         "live_brief_prompt_action",
         "live_brief_prompts_label",
         "live_brief_prompts_loading",
