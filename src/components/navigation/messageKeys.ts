@@ -10,6 +10,8 @@ export const navigationMessageKeys = {
   Canvas: 'navCanvas',
   Automations: 'navAutomations',
   'Build and operate agent workflows.': 'navAutomationsHint',
+  'Ad watches': 'navWatches',
+  'Check ad performance on a schedule and review suggested changes.': 'navWatchesHint',
   Library: 'navLibrary',
   'Media library + competitor inspiration for your brand.': 'navLibraryHint',
   'Brand Spy': 'navBrandSpy',
