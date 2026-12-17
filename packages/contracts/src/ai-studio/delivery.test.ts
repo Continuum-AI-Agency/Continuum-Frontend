@@ -145,6 +145,9 @@ describe('micro-render export wire', () => {
       encodeMs: 1,
     };
     expect(forgeExportResultSchema.safeParse(result).success).toBe(true);
+    // A silent programme (a comp without sound): ebur128's true peak is -inf, answered as null.
+    const silent = { ...result, loudness: { i: -70, tp: null, lra: 0 } };
+    expect(forgeExportResultSchema.safeParse(silent).success).toBe(true);
     const render = {
       timeline: null,
       outputs: [],

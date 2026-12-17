@@ -199,7 +199,15 @@ export const forgeExportProbeSchema = z.object({
 });
 export type ForgeExportProbe = z.infer<typeof forgeExportProbeSchema>;
 
-export const exportLoudnessSchema = z.object({ i: z.number(), tp: z.number(), lra: z.number() });
+/**
+ * The finished file's programme loudness (ebur128). `tp` is null for digital silence: its true
+ * peak is -inf dBTP, which JSON cannot carry, so micro-render answers null (`Option<f64>`).
+ */
+export const exportLoudnessSchema = z.object({
+  i: z.number(),
+  tp: z.number().nullable(),
+  lra: z.number(),
+});
 
 /** Its 200: the file uploaded, hashed and probed. */
 export const forgeExportResultSchema = z.object({
