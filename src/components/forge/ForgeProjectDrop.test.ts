@@ -6,9 +6,9 @@ import {
   templateSourceSummarySchema,
 } from '@continuum/contracts';
 
+import { isForgeDesignFile } from './designFiles';
 import {
   fileSha256,
-  isForgeDesignFile,
   matchDroppedFile,
   partitionForgeProjectFiles,
   uploadRefusal,
@@ -81,20 +81,29 @@ describe('partitionForgeProjectFiles', () => {
       '2f0cf1733d838e005b2ef333cfea82b6.ttf',
       'Brand-Bold.OTF',
     ]);
-    expect(result.rejected.map((item) => item.name)).toEqual(['preview.mov', 'legacy.ppt', 'notes.docx']);
+    expect(result.rejected.map((item) => item.name)).toEqual([
+      'preview.mov',
+      'legacy.ppt',
+      'notes.docx',
+    ]);
   });
 });
 
 test('PowerPoint storage refusals explain the native 64 MB ceiling', () => {
-  const refusal = uploadRefusal({ name: 'pitch.pptx', sizeBytes: 65 * 1024 * 1024 }, 'upload failed (413)');
+  const refusal = uploadRefusal(
+    { name: 'pitch.pptx', sizeBytes: 65 * 1024 * 1024 },
+    'upload failed (413)',
+  );
   expect(refusal).toContain('64 MB');
 });
 
 describe('isForgeDesignFile', () => {
-  it('is a layered Photoshop or Illustrator file, by extension, any case', () => {
+  it('is a file the design import reads (Photoshop, Illustrator, Premiere), any case', () => {
     expect(isForgeDesignFile('Invitados.psd')).toBe(true);
     expect(isForgeDesignFile('travel.AI')).toBe(true);
     expect(isForgeDesignFile('Invitados.PSD')).toBe(true);
+    expect(isForgeDesignFile('poster.psb')).toBe(true);
+    expect(isForgeDesignFile('cut.prproj')).toBe(true);
     expect(isForgeDesignFile('promo.aep')).toBe(false);
     expect(isForgeDesignFile('psd.zip')).toBe(false);
   });

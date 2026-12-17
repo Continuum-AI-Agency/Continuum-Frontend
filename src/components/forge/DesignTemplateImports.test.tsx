@@ -38,7 +38,7 @@ test('conversion stays visible after upload completion and retries the saved ass
         <button type="button" onClick={() => void start('art.ai', 'saved-source')}>
           Uploaded
         </button>
-        <DesignTemplateImports imports={imports} onRetry={start} />
+        <DesignTemplateImports imports={imports} onStart={start} />
       </>
     );
   }
@@ -53,6 +53,29 @@ test('conversion stays visible after upload completion and retries the saved ass
     ['brand', 'saved-source'],
   ]);
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('an offered design waits for the user, then imports once on Make a template', async () => {
+  function Imports() {
+    const { imports, start, offer } = useDesignTemplateImports('brand', () => undefined);
+    return (
+      <>
+        <button type="button" onClick={() => offer('art.psd', 'saved-source')}>
+          Uploaded
+        </button>
+        <DesignTemplateImports imports={imports} onStart={start} />
+      </>
+    );
+  }
+  render(<Imports />);
+  fireEvent.click(screen.getByRole('button', { name: 'Uploaded' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Uploaded' }));
+  expect(screen.getByRole('status').textContent).toContain('can become an editable template');
+  expect(importDesign).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('button', { name: 'Make a template' })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Make a template' }));
+  await waitFor(() => expect(importDesign.mock.calls).toEqual([['brand', 'saved-source']]));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Make a template' })).toBeNull());
 });
 
 test('in-flight conversion is visible and repeated callbacks do not duplicate it', async () => {
