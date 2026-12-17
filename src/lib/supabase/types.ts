@@ -8510,6 +8510,78 @@ export type Database = {
           },
         ]
       }
+      integration_connect_attempts: {
+        Row: {
+          brand_id: string | null
+          error_reason: string | null
+          finished_at: string | null
+          id: string
+          integration_id: string | null
+          mode: string | null
+          outcome: string | null
+          provider: string
+          started_at: string
+          state_hash: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id?: string | null
+          error_reason?: string | null
+          finished_at?: string | null
+          id?: string
+          integration_id?: string | null
+          mode?: string | null
+          outcome?: string | null
+          provider: string
+          started_at?: string
+          state_hash: string
+          user_id?: string | null
+        }
+        Update: {
+          brand_id?: string | null
+          error_reason?: string | null
+          finished_at?: string | null
+          id?: string
+          integration_id?: string | null
+          mode?: string | null
+          outcome?: string | null
+          provider?: string
+          started_at?: string
+          state_hash?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_connect_attempts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["provider_integration_id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "user_integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invites: {
         Row: {
           accepted_at: string | null
@@ -9292,6 +9364,201 @@ export type Database = {
             columns: ["brand_id"]
             isOneToOne: true
             referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ops_signal_deliveries: {
+        Row: {
+          attempt: number
+          candidate_id: string | null
+          created: boolean | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          idempotency_key: string
+          mapping: string | null
+          outcome: string | null
+          phase: string
+          reconcile: boolean
+          request: NonNullable<Json>
+          response: Json | null
+          signal_id: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt: number
+          candidate_id?: string | null
+          created?: boolean | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key: string
+          mapping?: string | null
+          outcome?: string | null
+          phase: string
+          reconcile?: boolean
+          request: NonNullable<Json>
+          response?: Json | null
+          signal_id: string
+          started_at?: string
+        }
+        Update: {
+          attempt?: number
+          candidate_id?: string | null
+          created?: boolean | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string
+          mapping?: string | null
+          outcome?: string | null
+          phase?: string
+          reconcile?: boolean
+          request?: NonNullable<Json>
+          response?: Json | null
+          signal_id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ops_signal_deliveries_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "ops_signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ops_signal_runs: {
+        Row: {
+          counts: Json | null
+          finished_at: string | null
+          id: string
+          lease_expires_at: string
+          outcome: string
+          owner: string
+          scan: Json | null
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          counts?: Json | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at: string
+          outcome?: string
+          owner: string
+          scan?: Json | null
+          started_at?: string
+        }
+        Update: {
+          counts?: Json | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at?: string
+          outcome?: string
+          owner?: string
+          scan?: Json | null
+          started_at?: string
+        }
+        Relationships: []
+      }
+      ops_signals: {
+        Row: {
+          brand_id: string
+          cp_error: string | null
+          cp_mapping: string | null
+          cp_open_candidate_id: string | null
+          cp_resolved_candidate_id: string | null
+          created_at: string
+          delivery_lease_owner: string | null
+          delivery_lease_until: string | null
+          detected_at: string
+          evidence_url: string
+          first_seen_at: string
+          hold_reason: string | null
+          id: string
+          open_delivery: string
+          previous_episode_id: string | null
+          resolve_delivery: string | null
+          resolve_reason: string | null
+          resolved_at: string | null
+          signal_type: string
+          status: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          cp_error?: string | null
+          cp_mapping?: string | null
+          cp_open_candidate_id?: string | null
+          cp_resolved_candidate_id?: string | null
+          created_at?: string
+          delivery_lease_owner?: string | null
+          delivery_lease_until?: string | null
+          detected_at?: string
+          evidence_url: string
+          first_seen_at?: string
+          hold_reason?: string | null
+          id?: string
+          open_delivery?: string
+          previous_episode_id?: string | null
+          resolve_delivery?: string | null
+          resolve_reason?: string | null
+          resolved_at?: string | null
+          signal_type: string
+          status?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Update: {
+          brand_id?: string
+          cp_error?: string | null
+          cp_mapping?: string | null
+          cp_open_candidate_id?: string | null
+          cp_resolved_candidate_id?: string | null
+          created_at?: string
+          delivery_lease_owner?: string | null
+          delivery_lease_until?: string | null
+          detected_at?: string
+          evidence_url?: string
+          first_seen_at?: string
+          hold_reason?: string | null
+          id?: string
+          open_delivery?: string
+          previous_episode_id?: string | null
+          resolve_delivery?: string | null
+          resolve_reason?: string | null
+          resolved_at?: string | null
+          signal_type?: string
+          status?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ops_signals_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "ops_signals_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ops_signals_previous_episode_id_fkey"
+            columns: ["previous_episode_id"]
+            isOneToOne: false
+            referencedRelation: "ops_signals"
             referencedColumns: ["id"]
           },
         ]
@@ -14461,6 +14728,65 @@ export type Database = {
           p_version_id: string
         }
         Returns: Json
+      }
+      ops_signals_brands: {
+        Args: { p_brand_ids: string[] }
+        Returns: {
+          active: boolean
+          brand_id: string
+          brand_name: string
+          created_at: string
+          internal: boolean
+        }[]
+      }
+      ops_signals_claim_delivery: {
+        Args: { p_lease_seconds?: number; p_owner: string; p_signal_id: string }
+        Returns: {
+          brand_id: string
+          cp_error: string | null
+          cp_mapping: string | null
+          cp_open_candidate_id: string | null
+          cp_resolved_candidate_id: string | null
+          created_at: string
+          delivery_lease_owner: string | null
+          delivery_lease_until: string | null
+          detected_at: string
+          evidence_url: string
+          first_seen_at: string
+          hold_reason: string | null
+          id: string
+          open_delivery: string
+          previous_episode_id: string | null
+          resolve_delivery: string | null
+          resolve_reason: string | null
+          resolved_at: string | null
+          signal_type: string
+          status: string
+          updated_at: string
+          value: NonNullable<Json>
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "ops_signals"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      ops_signals_claim_run: {
+        Args: {
+          p_lease_seconds?: number
+          p_min_interval_seconds?: number
+          p_owner: string
+        }
+        Returns: string
+      }
+      ops_signals_scan: {
+        Args: { p_brand_id?: string; p_now?: string; p_signal: string }
+        Returns: {
+          brand_id: string
+          brand_name: string
+          value: Json
+        }[]
       }
       publish_automation_workflow: {
         Args: {
