@@ -152,12 +152,38 @@ const refusalTexts = (body: unknown): string[] => {
 const queryKeyOf = (query: Record<string, string>) =>
   new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b))).toString();
 
+/**
+ * The History tab's events long-poll (history/events.ts) against a forge where nothing else moves:
+ * the first ask gets a cursor, every later one is held until the panel closes. It is the panel's
+ * background, not an operation's step, so it is neither logged nor counted as busy; `held` counts
+ * the asks still open, which closing the panel must bring to zero.
+ */
+function quietEvents() {
+  const events = { held: 0 };
+  const answer = (href: string, signal: AbortSignal | null | undefined) => {
+    if (!new URL(href, 'http://localhost').searchParams.has('since')) {
+      return Promise.resolve(Response.json({ events: [], next: 'driver.0' }));
+    }
+    events.held += 1;
+    return new Promise<Response>((_, reject) => {
+      const closed = () => {
+        events.held -= 1;
+        reject(new DOMException('The panel closed', 'AbortError'));
+      };
+      if (signal?.aborted) closed();
+      else signal?.addEventListener('abort', closed, { once: true });
+    });
+  };
+  return { events, answer };
+}
+
 /** A fetch that answers from the fixture, in order for a write, and logs every request. */
 function fixtureFetch(fixture: Fixture) {
   const steps: Array<Omit<Step, 'shown'> & { phase: number; refusal?: string[] }> = [];
   const writes: Array<{ method: string; url: string }> = [];
   const cursors = new Map<string, number>();
   const state = { inflight: 0, phase: 0 };
+  const quiet = quietEvents();
   const answerFor = (key: string, write: boolean): Answer | undefined => {
     const entry = fixture.answers[key];
     if (!Array.isArray(entry)) return entry;
@@ -167,6 +193,10 @@ function fixtureFetch(fixture: Fixture) {
     return write ? entry[at] : entry[Math.min(at, entry.length - 1)];
   };
   const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
+    const href = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
+    if (new URL(href, 'http://localhost').pathname.endsWith('/forge/events')) {
+      return quiet.answer(href, init?.signal);
+    }
     state.inflight += 1;
     try {
       const url = new URL(
@@ -215,7 +245,7 @@ function fixtureFetch(fixture: Fixture) {
       state.inflight -= 1;
     }
   };
-  return { fetchStub, steps, writes, state };
+  return { fetchStub, steps, writes, state, events: quiet.events };
 }
 
 const CODE = /\b(?:template_[a-z0-9_]+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g;
@@ -244,7 +274,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       access,
     };
   }
-  const { fetchStub, steps, writes, state } = fixtureFetch(fixture);
+  const { fetchStub, steps, writes, state, events } = fixtureFetch(fixture);
   const realFetch = globalThis.fetch;
   globalThis.fetch = fetchStub as typeof fetch;
   const client = new QueryClient({
@@ -564,6 +594,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     client.clear();
     globalThis.fetch = realFetch;
   }
+  if (!error && events.held) error = `driver: ${events.held} events long-poll(s) outlived the panel`;
   const first = steps[0];
   if (!error && first?.answer.code === 'fixture-missing')
     error = `fixture-missing: ${first.fixtureKey}`;

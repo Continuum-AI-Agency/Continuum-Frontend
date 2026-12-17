@@ -7,6 +7,7 @@ import { BlameView } from './history/blame';
 import { BranchList, type HistoryView, reachable } from './history/branches';
 import { CommentList } from './history/comments';
 import { CoreHistory } from './history/core';
+import { useForgeEvents } from './history/events';
 import { HistoryFold } from './history/fold';
 import { ForkPanel } from './history/fork';
 import { UpstreamInbox } from './history/inbox';
@@ -35,11 +36,13 @@ export {
  * The tab reads the graph alone on open; each region is a fold that reads only once opened
  * (history/fold.tsx). The upstream banner is the one region that shows unasked, and only a fork has
  * one: its graph carries the copies of its parent's refs (`upstream.*`), so a template without them
- * is never asked for an upstream it does not have.
+ * is never asked for an upstream it does not have. While the tab is open, every region refreshes from
+ * forge-store's events (history/events.ts).
  */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
+  useForgeEvents({ brandId, assetId }, graph.isSuccess);
   const [view, setView] = useState<HistoryView | null>(null);
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const proposals = useRef<HTMLDivElement>(null);
