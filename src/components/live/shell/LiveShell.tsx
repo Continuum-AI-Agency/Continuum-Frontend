@@ -91,6 +91,7 @@ import { LiveVitals } from '../vitals/LiveVitals';
 import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
+import { LiveCanvasLanguage, useLiveCanvasLocale } from './LiveLocaleProvider';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
@@ -275,6 +276,8 @@ export function LiveShell({
 }: LiveShellProps) {
   const t = useTranslations('dashboard');
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
+  // What lands on the canvas is in the brand's language, whatever the page is in (2026-12-16).
+  const canvasLocale = useLiveCanvasLocale(locale);
   const toast = useToastContext();
   const [tab, setTab] = useState<LiveTab>(initialTab);
   // Below md the page is one column and the chat is a bottom sheet (../mobile).
@@ -391,11 +394,11 @@ export function LiveShell({
       module: { type: string; params: LiveParams } | null;
     }) => {
       if (question.module) {
-        place(question.module.type, question.module.params, question.because?.[locale]);
+        place(question.module.type, question.module.params, question.because?.[canvasLocale]);
       }
       ask(question.question[locale]);
     },
-    [ask, locale, place],
+    [ask, canvasLocale, locale, place],
   );
   /** A summary line or a brief action: an inbox Action opens the inbox, a module is placed. */
   const openSuggested = useCallback(
@@ -523,7 +526,9 @@ export function LiveShell({
                     {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                        <NowPanel initialNow={canvasId ? null : initialNow} />
+                        <LiveCanvasLanguage>
+                          <NowPanel initialNow={canvasId ? null : initialNow} />
+                        </LiveCanvasLanguage>
                       </div>
                     ) : tab === 'execute' ? (
                       <div

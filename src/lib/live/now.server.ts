@@ -7,8 +7,8 @@ import 'server-only';
 // serve Live yet. Either way the page keeps the classic Home for that brand.
 //
 // Bounded: past LIVE_SERVER_READ_MS the page renders Live and lets the client read Now itself.
-// It asks in the reader's language (readerLocale.server.ts): a first visit seeds Now and the starter
-// canvases with titles in it.
+// It names the reader's language (readerLocale.server.ts) for what the route answers itself; the
+// board, a first visit's seeded Now and starter canvases included, is in the brand's language.
 
 import { type LiveNowResponse, liveHttpPath, liveNowResponseSchema } from '@continuum/contracts';
 import { cache } from 'react';

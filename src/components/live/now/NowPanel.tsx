@@ -6,6 +6,9 @@
 // view) and the locked note live in the header (LiveCanvasMenu, the source chip). Now draws its
 // shared base first and the reader's personal layer below it (LiveCanvasView `layered`).
 //
+// Now stays current while open (useNowStaysCurrent): it asks for its board again every few minutes
+// while visible, which has the Backend read its stale modules again; nothing new is drawn.
+//
 // A change to the canvas (a realtime fold, an op's answer, every module re-read at once) is drawn
 // as a deferred value: React draws it in slices between frames, so a refresh of a 50-module canvas
 // never blocks input or a frame (scripts/live-perf.ts). The first draw is immediate.
@@ -34,6 +37,7 @@ import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
 import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { canvasPartsToLoad, LiveCanvasView } from './LiveCanvasView';
+import { useNowStaysCurrent } from './useNowStaysCurrent';
 
 export function NowSkeleton() {
   return (
@@ -124,6 +128,8 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const context = useLiveContext();
   const query = useLiveCanvas(context.brandId, context.canvasId, initialNow);
   const refused = useRefreshOnLiveRefusal(query.error);
+  // Now (not an opened saved board) asks for its board again while open: its stale reads renew.
+  useNowStaysCurrent(query.refetch, context.canvasId === null && !refused);
   const data = useDeferredValue(query.data);
   const canvasLocked = data?.canvas.locked ?? context.canvasLocked;
   const canvasTurn = data?.canvas.turn;
