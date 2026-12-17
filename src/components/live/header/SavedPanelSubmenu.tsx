@@ -6,8 +6,8 @@
 // Bloquear stay rows of Este panel, as the mockup draws them.
 
 import type { LiveCanvas } from '@continuum/contracts';
-import { Copy, Ellipsis, Pencil, Share2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Copy, Ellipsis, Pencil, Share2 } from '@/components/icons';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { useShareCopy } from '../share/copy';
 import {

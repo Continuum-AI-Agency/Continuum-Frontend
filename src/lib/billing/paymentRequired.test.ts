@@ -59,7 +59,7 @@ describe('paymentRequiredToast', () => {
     });
     expect(paidMedia.message).toContain('Performance Plus');
     toast.action?.onClick();
-    expect(visited).toEqual(['/settings?section=billing&need=paid_media']);
+    expect(visited).toEqual(['/settings/billing?need=paid_media']);
   });
 
   test('credits_exhausted offers Buy credits at the credit-pack section', () => {
@@ -71,7 +71,7 @@ describe('paymentRequiredToast', () => {
       action: { label: 'Buy credits' },
     });
     toast.action?.onClick();
-    expect(visited).toEqual(['/settings?section=billing#credits']);
+    expect(visited).toEqual(['/settings/billing#credits']);
   });
 
   test('the buttons remember the page the refusal happened on', () => {
@@ -80,8 +80,8 @@ describe('paymentRequiredToast', () => {
     paymentRequiredToast(exhausted, navigate, '/studio?room=1').action?.onClick();
     paymentRequiredToast(paidMedia, navigate, '/forge').action?.onClick();
     expect(visited).toEqual([
-      '/settings?section=billing&from=%2Fstudio%3Froom%3D1#credits',
-      '/settings?section=billing&need=paid_media&from=%2Fforge',
+      '/settings/billing?from=%2Fstudio%3Froom%3D1#credits',
+      '/settings/billing?need=paid_media&from=%2Fforge',
     ]);
   });
 

@@ -6,8 +6,8 @@
 // created, edited, paused and removed here — or from any chat, through the same Backend seam.
 
 import type { PaidWatchAlert, PaidWatchRule, WatchPin } from '@continuum/contracts';
-import { EyeIcon, PauseIcon, PencilIcon, PinOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
+import { Eye, Pause, Pencil, PinOff, Plus, Trash2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -107,7 +107,7 @@ function RuleRow({
         ))}
         {!rule.enabled ? (
           <Badge variant="outline" className="gap-1">
-            <PauseIcon className="size-3" />
+            <Pause className="size-3" />
             {copy.paused}
           </Badge>
         ) : null}
@@ -137,11 +137,11 @@ function RuleRow({
         ) : (
           <>
             <Button size="sm" variant="ghost" onClick={onEdit}>
-              <PencilIcon className="size-3.5" />
+              <Pencil className="size-3.5" />
               {copy.edit}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
-              <Trash2Icon className="size-3.5" />
+              <Trash2 className="size-3.5" />
               {copy.remove}
             </Button>
           </>
@@ -185,7 +185,7 @@ function RulesTab({ brandId, open }: { brandId: string; open: boolean }) {
           data-testid="watchman-new-rule"
           disabled={isNotEnabled(rules.error)}
         >
-          <PlusIcon className="size-3.5" />
+          <Plus className="size-3.5" />
           {copy.newRule}
         </Button>
       </div>
@@ -222,7 +222,7 @@ function RulesTab({ brandId, open }: { brandId: string; open: boolean }) {
       )}
       <section className="space-y-2 rounded-lg bg-muted/40 px-3 py-3" data-testid="watchman-alone">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <EyeIcon className="size-3.5" />
+          <Eye className="size-3.5" />
           {copy.aloneTitle}
         </h3>
         <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -324,7 +324,7 @@ function PinsTab({ brandId, open }: { brandId: string; open: boolean }) {
             disabled={remove.isPending}
             onClick={() => remove.mutate(pin.id)}
           >
-            <PinOffIcon className="size-3.5" />
+            <PinOff className="size-3.5" />
             {copy.unpin}
           </Button>
         </li>
@@ -355,7 +355,7 @@ export function WatchmanOverlay({
       >
         <SheetHeader className="border-b border-border/60">
           <SheetTitle className="flex items-center gap-2">
-            <EyeIcon className="size-4" />
+            <Eye className="size-4" />
             {copy.title}
           </SheetTitle>
           <SheetDescription>{copy.description}</SheetDescription>

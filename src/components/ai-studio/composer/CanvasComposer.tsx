@@ -1,6 +1,5 @@
 'use client';
 import type { AgentMentionReference } from '@continuum/contracts';
-import { Gem, MessageCircle, Play, Trash2, TriangleAlert, Wand2, Workflow, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { AgentDelegatedCard } from '@/components/agents/AgentDelegatedCard';
@@ -24,6 +23,16 @@ import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { PromptInput } from '@/components/chat/prompt-input';
 import { TraceStep, type TraceStepStatus } from '@/components/chat/TraceStep';
 import { useChatAttachments } from '@/components/chat/useChatAttachments';
+import {
+  Gem,
+  MessageCircle,
+  Play,
+  Trash2,
+  TriangleAlert,
+  WandSparkles,
+  Workflow,
+  X,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Trace } from '@/components/ui/trace';
@@ -330,7 +339,7 @@ export function CanvasComposer({
         {expanded ? (
           <div className="flex h-[26rem] flex-col rounded-xl border bg-background/95 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2 border-b px-3 py-2">
-              <Wand2 className="size-4 text-muted-foreground" aria-hidden />
+              <WandSparkles className="size-4 text-muted-foreground" aria-hidden />
               <span className="text-sm font-medium">{translateUi('composer_9cb2832c')}</span>
               <Badge variant="secondary">{translateUi('remembers_this_chat_2e375a38')}</Badge>
               <div className="ml-auto">
@@ -351,7 +360,7 @@ export function CanvasComposer({
               <ConversationContent className="flex flex-col gap-3 p-3">
                 {turns.length === 0 ? (
                   <ConversationEmptyState
-                    icon={<Wand2 className="size-10" aria-hidden />}
+                    icon={<WandSparkles className="size-10" aria-hidden />}
                     title={translateUi('compose_on_the_canvas_5684633b')}
                     description={translateUi('prompts_sent_from_here_share_this_c_923f3a02')}
                   />
@@ -575,7 +584,7 @@ function ComposerSteps({ state }: { state: CanvasComposerState }) {
     <Trace>
       <TraceStep
         status={lastStatus}
-        icon={<Wand2 />}
+        icon={<WandSparkles />}
         title={translateUi('value0_step_value1_81a83ce3', { count: Number(steps.length) })}
         open={open ?? running}
         onOpenChange={setOpen}

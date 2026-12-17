@@ -27,7 +27,10 @@
 // apply hook itself, which is what keeps it renderable in a test with no canvas around it.
 
 import type { ActionId, ActionModality, VideoGeneratorModel } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { type KeyboardEvent, useMemo, useState } from 'react';
 import {
+  ArrowDownToLine,
   AudioLines,
   Blocks,
   Braces,
@@ -36,16 +39,15 @@ import {
   Clapperboard,
   Clock,
   Combine,
-  Download,
   FastForward,
   FileImage,
+  FilePlay,
   FileText,
-  FileVideo,
   Film,
   Flame,
   Gem,
   Image,
-  Layers,
+  Layers2 as Layers,
   Layers2,
   ListVideo,
   Maximize2,
@@ -62,12 +64,10 @@ import {
   Type,
   Video,
   Volume2,
-  Wand2,
+  WandSparkles,
   Wrench,
   Zap,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { type KeyboardEvent, useMemo, useState } from 'react';
+} from '@/components/icons';
 import { GoogleIcon, type IconComponent } from '@/components/shared/icons';
 import {
   Command,
@@ -115,7 +115,7 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   videoGen: Video,
   veoDirector: Video,
   veoFast: Video,
-  omniGen: Wand2,
+  omniGen: WandSparkles,
   lipSync: AudioLines,
   extendVideo: FastForward,
   hyperframesAgent: Film,
@@ -131,12 +131,12 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   image: FileImage,
   audio: Volume2,
   document: FileText,
-  video: FileVideo,
+  video: FilePlay,
   videoDecode: Clapperboard,
   frameExtract: Camera,
-  action: Wand2,
+  action: WandSparkles,
   router: Share2,
-  export: Download,
+  export: ArrowDownToLine,
   batch: Table,
   element: Layers,
   designRef: Gem,
@@ -435,7 +435,7 @@ export function AddNodeCommandPalette({
   );
 
   const renderOpGroup = (category: string, opGroup: AddNodeOpGroup) => {
-    const GroupIcon = OP_GROUP_ICONS[opGroup.label] ?? Wand2;
+    const GroupIcon = OP_GROUP_ICONS[opGroup.label] ?? WandSparkles;
     return (
       <ContextMenuSub key={opGroup.key}>
         <ContextMenuSubTrigger inset data-subgroup={opGroup.key}>

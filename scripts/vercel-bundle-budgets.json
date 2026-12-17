@@ -21,8 +21,26 @@
     {
       "name": "settings route",
       "source": "routeFirstLoad",
-      "route": "/settings",
+      "route": "/settings/general",
       "baselineBytes": 2148896
+    },
+    {
+      "name": "settings brand intelligence route",
+      "source": "routeFirstLoad",
+      "route": "/settings/brand-intelligence",
+      "baselineBytes": 2148896
+    },
+    {
+      "name": "settings knowledge route",
+      "source": "routeFirstLoad",
+      "route": "/settings/knowledge",
+      "baselineBytes": 2685482
+    },
+    {
+      "name": "settings messaging route",
+      "source": "routeFirstLoad",
+      "route": "/settings/messaging",
+      "baselineBytes": 2680333
     },
     {
       "name": "library route",

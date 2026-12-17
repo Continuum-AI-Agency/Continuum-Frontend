@@ -13,9 +13,9 @@ import {
   liveCatalogOffers,
   liveText,
 } from '@continuum/contracts';
-import { ArrowLeft, Check, Plus, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { ArrowLeft, Check, Plus, Search } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

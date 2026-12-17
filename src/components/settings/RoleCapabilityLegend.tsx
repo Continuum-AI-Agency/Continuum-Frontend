@@ -6,8 +6,8 @@ import { useTranslations } from 'next-intl';
 // and who can act before they change a role. Copy + tooltip only — the security
 // lane owns the actual RBAC enforcement; this component never changes behaviour.
 
-import { Info, ScrollText } from 'lucide-react';
 import Link from 'next/link';
+import { Info, ScrollText } from '@/components/icons';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -55,7 +55,7 @@ export function RoleCapabilityLegend() {
             {tUi('m_679a25426e')}
           </h3>
           <Link
-            href="/settings?section=activity"
+            href="/settings/apps"
             className="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ScrollText className="size-3" aria-hidden />

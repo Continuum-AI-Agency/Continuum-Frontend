@@ -1063,7 +1063,7 @@ async function runCells(): Promise<void> {
           .catch(() => null);
         await shot(page, 'reauth-account-disabled.png');
         if (disabled !== 'true') problems.push(`FE: acme_old radio aria-disabled=${disabled}`);
-        if (!href?.includes('section=integrations'))
+        if (!href?.includes('/settings/integrations'))
           problems.push(`FE: no Reconnect link to integrations (href ${href})`);
         seen.push(`acme_old radio aria-disabled=${disabled}, Reconnect ${href}`);
       } else {

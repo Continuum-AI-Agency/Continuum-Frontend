@@ -1089,7 +1089,7 @@ describe('OptimizerOverview — the platform tabs', () => {
     const { getByTestId, queryByTestId } = mount();
     const connect = getByTestId('platform-connect-google_ads');
     expect(connect.textContent).toBe('Connect Google Ads');
-    expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toBe('/settings/integrations');
     expect(getByTestId('google-empty-no-connection').textContent).toContain(
       "Google Ads isn't connected.",
     );
@@ -1101,7 +1101,7 @@ describe('OptimizerOverview — the platform tabs', () => {
     const { getByTestId } = mount();
     const connect = getByTestId('platform-connect-tiktok_ads');
     expect(connect.textContent).toBe('Connect TikTok Ads');
-    expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toBe('/settings/integrations');
     expect(getByTestId('tiktok-empty').textContent).toContain("TikTok Ads isn't connected yet");
   });
 

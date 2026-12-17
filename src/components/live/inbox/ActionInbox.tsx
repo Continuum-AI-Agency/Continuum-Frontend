@@ -11,8 +11,8 @@
 // same situation everywhere in Live.
 
 import type { LiveActionOutcome, LiveActionsView, LiveSessionRef } from '@continuum/contracts';
-import { InboxIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Inbox } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -239,7 +239,7 @@ function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
       ) : null}
 
       {groups.length === 0 ? (
-        <LiveEmpty data-testid="inbox-empty" icon={<InboxIcon />} message={copy.emptyPending} />
+        <LiveEmpty data-testid="inbox-empty" icon={<Inbox />} message={copy.emptyPending} />
       ) : null}
 
       {groups.map((group) => (
@@ -328,11 +328,7 @@ function ReceiptsTab({
   const data = list.data;
   if (!data || data.actions.length === 0)
     return (
-      <LiveEmpty
-        data-testid="inbox-receipts-empty"
-        icon={<InboxIcon />}
-        message={copy.emptyReceipts}
-      />
+      <LiveEmpty data-testid="inbox-receipts-empty" icon={<Inbox />} message={copy.emptyReceipts} />
     );
 
   return (
@@ -391,7 +387,7 @@ export function ActionInbox({
       >
         <SheetHeader className="border-b border-border/60">
           <SheetTitle className="flex items-center gap-2">
-            <InboxIcon className="size-4" aria-hidden="true" />
+            <Inbox className="size-4" aria-hidden="true" />
             {copy.title}
           </SheetTitle>
           <SheetDescription>{copy.description}</SheetDescription>

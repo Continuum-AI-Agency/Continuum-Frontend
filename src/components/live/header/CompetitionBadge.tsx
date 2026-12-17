@@ -5,8 +5,8 @@
 // since}), one count the Backend holds a minute, instead of the whole wall. The wall itself loads
 // when the sheet opens. Mounted by the header's "…" menu only once the person reaches for it.
 
-import { MegaphoneIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Megaphone } from '@/components/icons';
 import { CompetitionSheet } from '@/components/live/competition/CompetitionButton';
 import { useCompetitionCopy } from '@/components/live/competition/copy';
 import { Button } from '@/components/ui/button';
@@ -36,7 +36,7 @@ export function CompetitionBadge({ brandId }: { brandId: string }) {
         variant="outline"
       >
         <span className="relative inline-flex">
-          <MegaphoneIcon className="size-4" />
+          <Megaphone className="size-4" />
           {fresh > 0 ? (
             <span
               aria-hidden="true"

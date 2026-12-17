@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Home, Radio } from 'lucide-react';
+import { House, Radio } from '@/components/icons';
 
 import {
   APP_NAVIGATION,
@@ -190,7 +190,7 @@ describe('navigation structure', () => {
 describe('the landing entry', () => {
   it('stays Home with its house for a brand without Live', () => {
     const [landing] = withLanding(APP_NAVIGATION, false);
-    expect(landing).toMatchObject({ label: 'Home', href: '/dashboard', icon: Home });
+    expect(landing).toMatchObject({ label: 'Home', href: '/dashboard', icon: House });
     expect(withLanding(APP_NAVIGATION_GROUPS[0].items, false).map((i) => i.label)).toEqual([
       'Home',
       'Automations',
@@ -212,7 +212,7 @@ describe('the landing entry', () => {
 
   it('lets the header name /dashboard for what the brand lands on', () => {
     expect(headerRouteFor('/dashboard', true)).toMatchObject({ label: 'Live', icon: Radio });
-    expect(headerRouteFor('/dashboard', false)).toMatchObject({ label: 'Home', icon: Home });
+    expect(headerRouteFor('/dashboard', false)).toMatchObject({ label: 'Home', icon: House });
     expect(headerRouteFor('/scale/approvals', true)?.label).toBe('Performance +');
   });
 });

@@ -124,7 +124,7 @@ describe('BrandSourcesPanel', () => {
     render(<BrandSourcesPanel brandBook={book(false)} />);
 
     expect(screen.getByRole('link', { name: 'Manage documents' }).getAttribute('href')).toContain(
-      'section=knowledge',
+      '/settings/knowledge',
     );
     expect(screen.queryByRole('link', { name: /connected accounts/i })).toBeNull();
   });

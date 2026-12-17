@@ -151,7 +151,7 @@ describe('OptimizerNotificationsSection', () => {
 
     expect(await findByText(/No Slack workspace is connected to this brand/)).toBeTruthy();
     expect((await findByRole('link', { name: 'Open Slack settings' })).getAttribute('href')).toBe(
-      '/settings?section=integrations',
+      '/settings/integrations',
     );
   });
 });

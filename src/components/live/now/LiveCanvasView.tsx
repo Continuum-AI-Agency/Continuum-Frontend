@@ -13,9 +13,9 @@
 // base is solved from its own modules alone.
 
 import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
-import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useMemo, useState } from 'react';
+import { LayoutGrid } from '@/components/icons';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';

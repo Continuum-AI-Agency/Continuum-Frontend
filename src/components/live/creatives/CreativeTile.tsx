@@ -6,8 +6,8 @@
 // clicking opens the piece's sheet. Dragged onto the Live chat, it attaches as a typed reference.
 
 import type { CreativePiece, LiveTone } from '@continuum/contracts';
-import { Film, ImageOff, Layers } from 'lucide-react';
 import { useState } from 'react';
+import { Film, ImageOff, Layers2 } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { referenceDragProps } from '../composer/references';
 import { LiveThumbnail } from '../media/LiveThumbnail';
@@ -95,7 +95,7 @@ export function CreativeTile({ piece, brandId, locale, onOpen, className }: Crea
       ) : null}
       <span className="absolute top-1 left-1 flex items-center gap-1 rounded bg-background/80 px-1 py-0.5 text-[10px] text-foreground">
         {piece.format === 'video' ? <Film className="size-3" aria-hidden /> : null}
-        {piece.format === 'carousel' ? <Layers className="size-3" aria-hidden /> : null}
+        {piece.format === 'carousel' ? <Layers2 className="size-3" aria-hidden /> : null}
         <span className="tabular-nums">
           {piece.spend.value === null
             ? '—'

@@ -12,6 +12,8 @@
 // deleted). Archived conversations leave this list.
 
 import type { LiveAgent, LiveSession, LiveSessionCanvas } from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import type { ComponentType } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -22,9 +24,7 @@ import {
   Radio,
   Sparkles,
   Sprout,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import type { ComponentType } from 'react';
+} from '@/components/icons';
 import { SessionReplay } from '@/components/live/events/SessionReplay';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';

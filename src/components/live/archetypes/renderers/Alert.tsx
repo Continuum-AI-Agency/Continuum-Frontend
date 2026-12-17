@@ -4,7 +4,7 @@
 // the evidence is the observed figure against the threshold it crossed, on what entity and when,
 // and up to three actions say what can be done about it. A critical alert is announced.
 
-import { Info, OctagonAlert, TriangleAlert } from 'lucide-react';
+import { Info, OctagonAlert, TriangleAlert } from '@/components/icons';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';

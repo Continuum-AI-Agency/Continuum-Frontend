@@ -33,7 +33,6 @@ import {
   splitChatAnswer,
   stripChatActions,
 } from '@continuum/contracts';
-import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -45,6 +44,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';

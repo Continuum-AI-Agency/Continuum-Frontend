@@ -12,11 +12,11 @@
 // only then the root is marked ready (`data-print-ready`) and, when asked, window.print() runs.
 
 import type { LiveModule } from '@continuum/contracts';
-import { Printer, X } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Printer, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { preloadArchetypes } from '../archetypes/registry';

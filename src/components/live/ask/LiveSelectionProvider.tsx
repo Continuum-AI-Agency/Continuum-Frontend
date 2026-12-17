@@ -7,8 +7,8 @@
 // (POST /api/live/ask/scope), done when the agent or the composer places the answer.
 
 import type { LiveModule, LiveSelectionElement } from '@continuum/contracts';
-import { Send, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { Send, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';

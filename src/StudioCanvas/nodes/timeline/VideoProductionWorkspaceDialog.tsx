@@ -6,9 +6,17 @@ import {
   editorRenderBlockers,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
-import { ArrowLeft, Check, ImageIcon, Loader2, Scissors, Sparkles, Waves } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Image,
+  Scissors,
+  Sparkles,
+  Spinner,
+  WavesHorizontal,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -129,7 +137,7 @@ export function VideoStudioWorkspace({
   if (!project) {
     return (
       <div className="flex h-[var(--app-content-h)] items-center justify-center text-xs text-muted-foreground">
-        <Loader2 className="mr-2 size-4 animate-spin" />{' '}
+        <Spinner className="mr-2 size-4 animate-spin" />{' '}
         {translateUi('opening_the_editor_cc472a43')}
       </div>
     );
@@ -371,7 +379,7 @@ function ProductionStages({
                 disabled={Boolean(busy)}
               >
                 {busy === `${generationKind}:${shot.id}` ? (
-                  <Loader2 className="animate-spin" />
+                  <Spinner className="animate-spin" />
                 ) : (
                   <Sparkles />
                 )}
@@ -617,7 +625,7 @@ function ProductionStages({
                     onClick={() => void generate('style_extract')}
                   >
                     {busy === 'style_extract:project' ? (
-                      <Loader2 className="animate-spin" />
+                      <Spinner className="animate-spin" />
                     ) : (
                       <Sparkles />
                     )}{' '}
@@ -677,7 +685,7 @@ function ProductionStages({
                   </p>
                 </div>
                 <Button variant="outline" onClick={addShot} disabled={Boolean(busy)}>
-                  <ImageIcon /> {translateUi('add_shot_bcfd3d07')}
+                  <Image /> {translateUi('add_shot_bcfd3d07')}
                 </Button>
               </div>
               {takeGrid('frame', 'frame')}
@@ -775,7 +783,7 @@ function ProductionStages({
                       );
                     }}
                   >
-                    <Waves /> {translateUi('beat_sync_e3d70f0e')}
+                    <WavesHorizontal /> {translateUi('beat_sync_e3d70f0e')}
                   </Button>
                 </div>
                 <div className="flex justify-end gap-2 border-t border-border/60 pt-4">

@@ -4,7 +4,7 @@
 // stage, with the conversion from the step before written between them. The stage where the most
 // volume is lost (the read's `leakKey`) is named in words and marked.
 
-import { TrendingDown } from 'lucide-react';
+import { TrendingDown } from '@/components/icons';
 import { funnelStageElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';

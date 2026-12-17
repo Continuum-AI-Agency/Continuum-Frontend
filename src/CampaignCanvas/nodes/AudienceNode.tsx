@@ -1,7 +1,6 @@
 'use client';
 
 import { Position } from '@xyflow/react';
-import { Copy, Layout, Settings, Trash2, Users } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import React, { memo, useCallback } from 'react';
 import {
@@ -11,6 +10,7 @@ import {
   NodeHeader,
   NodeTitle,
 } from '@/components/ai-elements/node';
+import { Copy, PanelsTopLeft, Settings, Trash2, Users } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import {
   ContextMenu,
@@ -219,7 +219,7 @@ export const AudienceNode = memo(({ id, data, selected }: CampaignNodeProps<'aud
           <ContextMenuSub>
             <ContextMenuSubTrigger disabled={isGroup}>
               {uiText.rich('sentence_8a2a4f0c2f53', {
-                v0: () => <Layout className="mr-2 h-4 w-4" />,
+                v0: () => <PanelsTopLeft className="mr-2 h-4 w-4" />,
                 v1: () => (
                   <ContextMenuItemInfo
                     className="ml-2 mr-4"

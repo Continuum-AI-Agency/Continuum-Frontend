@@ -11,7 +11,7 @@
 // board — and opens it with the first module ringed.
 
 import type { LiveCanvasAction, LiveCanvasReceipt, LiveModule } from '@continuum/contracts';
-import { LayoutGrid, Lock, Sparkles, Undo2 } from 'lucide-react';
+import { LayoutGrid, Lock, Sparkles, Undo2 } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { type ChatLocale, useChatCopy, useChatLocale } from './copy';
 

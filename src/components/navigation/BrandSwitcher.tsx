@@ -1,9 +1,16 @@
 'use client';
 
-import { AlertTriangle, ChevronDown, ChevronsUpDown, Layers, Loader2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { createBrandProfileAction } from '@/app/[locale]/(post-auth)/settings/actions';
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  Layers2,
+  Plus,
+  Spinner,
+  TriangleAlert,
+} from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -50,7 +57,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
 
   const brands = brandSummaries.map((brand) => ({
     name: getBrandMenuItemLabel(brand, brandSummaries),
-    logo: brand.logoUrl ? brand.logoUrl : Layers,
+    logo: brand.logoUrl ? brand.logoUrl : Layers2,
     id: brand.id,
     completed: brand.completed,
     isPending: brand.isPending,
@@ -98,7 +105,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
           </span>
           <span className="min-w-0 truncate max-sm:hidden">{activeTeam.name}</span>
           {isSwitching ? (
-            <Loader2 className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
+            <Spinner className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
           ) : (
             <ChevronDown className="text-[var(--live-chrome-ink-muted)]" aria-hidden="true" />
           )}
@@ -130,7 +137,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
                 </span>
               </div>
               {isSwitching ? (
-                <Loader2 className="ml-auto h-4 w-4 animate-spin text-[var(--ring)] group-data-[collapsible=icon]:invisible" />
+                <Spinner className="ml-auto h-4 w-4 animate-spin text-[var(--ring)] group-data-[collapsible=icon]:invisible" />
               ) : (
                 <ChevronsUpDown className="ml-auto text-[color-mix(in_srgb,var(--sidebar-foreground)_64%,transparent)] group-data-[collapsible=icon]:invisible" />
               )}
@@ -176,7 +183,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
                   </div>
                   <span className="flex-1 truncate text-[0.8rem]">{brand.name}</span>
                   {!brand.completed && (
-                    <AlertTriangle
+                    <TriangleAlert
                       className="size-3.5 shrink-0 text-amber-500"
                       aria-label={uiText('onboarding_incomplete_41e5f9a')}
                     />

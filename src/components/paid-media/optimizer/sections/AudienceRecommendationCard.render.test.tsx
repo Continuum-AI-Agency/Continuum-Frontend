@@ -648,7 +648,7 @@ describe('AudienceRecommendationCard — a failed row always says what failed', 
     expect(screen.getByRole('button', { name: 'Retry in Meta' })).toBeTruthy();
     const link = screen.getByTestId('audience-check-connection') as HTMLAnchorElement;
     expect(link.textContent).toBe('Check Meta connection');
-    expect(link.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(link.getAttribute('href')).toBe('/settings/integrations');
   });
 
   it('a partial create says what is left and that a retry picks up from there', () => {

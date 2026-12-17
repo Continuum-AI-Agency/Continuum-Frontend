@@ -7,7 +7,7 @@
 // says plainly that the Optimizer proposes none, or that its task is already open).
 
 import type { CreativeLife, CreativePiece, LiveTone } from '@continuum/contracts';
-import { Inbox, Loader2 } from 'lucide-react';
+import { Inbox, Spinner } from '@/components/icons';
 import {
   FigureValue,
   Sparkline,
@@ -165,7 +165,7 @@ export function RenewalAction({
             onClick={() => renewal.mutate(piece.adId)}
           >
             {renewal.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Spinner className="size-3.5 animate-spin" aria-hidden />
             ) : (
               <Inbox className="size-3.5" aria-hidden />
             )}
