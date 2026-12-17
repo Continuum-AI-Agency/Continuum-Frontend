@@ -9,7 +9,11 @@
 // sheet's and the MCP's (live_manage list_actions / decide_actions / undo_action), decided through
 // the same routes.
 
-import type { LiveActionOutcome, LiveInboxAction } from '@continuum/contracts';
+import type {
+  LiveActionOutcome,
+  LiveApprovalsWaiting,
+  LiveInboxAction,
+} from '@continuum/contracts';
 import { liveActionPreviewOf } from '@continuum/contracts';
 import { CheckIcon, ChevronDownIcon, Undo2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -24,6 +28,7 @@ import { ActionChanges, ActionImpact, ActionRevert, ActionSpend } from './Action
 import {
   useApproveAction,
   useBulkDecide,
+  useInboxCount,
   useInboxList,
   useInboxRealtime,
   useRevertAction,
@@ -38,6 +43,13 @@ const COPY = {
   es: {
     waiting: (n: number) =>
       n === 1 ? '1 acción espera tu aprobación' : `${n} acciones esperan tu aprobación`,
+    made: {
+      posts: ['publicación', 'publicaciones'],
+      optimizer: 'del Optimizer',
+      executions: 'en Ejecutar',
+      other: 'más',
+      and: 'y',
+    },
     nothingChanges: 'Nada cambia en tus cuentas hasta que lo apruebas.',
     approve: 'Aprobar',
     approving: 'Aprobando…',
@@ -54,6 +66,10 @@ const COPY = {
       `La cuenta sigue igual y no se obtiene el impacto estimado (${figure}).`,
     ifNotPlain: 'La cuenta sigue igual: nada cambia sin tu aprobación.',
     empty: 'No hay ninguna acción recomendada esperando tu aprobación.',
+    emptyButExecute: (n: number) =>
+      n === 1
+        ? 'Aquí no queda nada por aprobar. 1 acción espera tu aprobación en Ejecutar.'
+        : `Aquí no queda nada por aprobar. ${n} acciones esperan tu aprobación en Ejecutar.`,
     failed: 'No se pudo leer la cola de aprobación.',
     retry: 'Reintentar',
     applied: 'Aprobadas',
@@ -68,6 +84,13 @@ const COPY = {
   en: {
     waiting: (n: number) =>
       n === 1 ? '1 action waits for your approval' : `${n} actions wait for your approval`,
+    made: {
+      posts: ['post', 'posts'],
+      optimizer: 'from the Optimizer',
+      executions: 'in Execute',
+      other: 'more',
+      and: 'and',
+    },
     nothingChanges: 'Nothing changes on your accounts until you approve it.',
     approve: 'Approve',
     approving: 'Approving…',
@@ -84,6 +107,10 @@ const COPY = {
       `The account stays as it is and the estimated impact (${figure}) is not captured.`,
     ifNotPlain: 'The account stays as it is: nothing changes without your approval.',
     empty: 'No recommended action is waiting for your approval.',
+    emptyButExecute: (n: number) =>
+      n === 1
+        ? 'Nothing left to approve here. 1 action waits for your approval in Execute.'
+        : `Nothing left to approve here. ${n} actions wait for your approval in Execute.`,
     failed: 'The approval queue could not be read.',
     retry: 'Retry',
     applied: 'Approved',
@@ -99,6 +126,21 @@ export type RecommendedActionsCopy = (typeof COPY)[InboxLocale];
 
 export function recommendedActionsCopy(locale: InboxLocale): RecommendedActionsCopy {
   return COPY[locale];
+}
+
+/** What the total is made of: "31 publicaciones, 11 del Optimizer, 2 en Ejecutar y 1 más". */
+export function waitingBreakdown(
+  waiting: LiveApprovalsWaiting,
+  { made }: RecommendedActionsCopy,
+): string {
+  const parts = [
+    waiting.posts > 0 ? `${waiting.posts} ${made.posts[waiting.posts === 1 ? 0 : 1]}` : null,
+    waiting.optimizer > 0 ? `${waiting.optimizer} ${made.optimizer}` : null,
+    waiting.executions > 0 ? `${waiting.executions} ${made.executions}` : null,
+    waiting.other > 0 ? `${waiting.other} ${made.other}` : null,
+  ].filter((part): part is string => part !== null);
+  const last = parts.pop() ?? '';
+  return parts.length > 0 ? `${parts.join(', ')} ${made.and} ${last}` : last;
 }
 
 /** The actions "Approve all" decides: the ones this person may decide that need no per-item review. */
@@ -337,6 +379,7 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
   const inboxCopy = inboxCopyFor(locale);
   useInboxRealtime(brandId);
   const list = useInboxList(brandId, 'pending', true);
+  const waiting = useInboxCount(brandId).data?.waiting;
   const approve = useApproveAction(brandId);
   const bulk = useBulkDecide(brandId);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -401,14 +444,28 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="recommended-actions">
       {data.actions.length === 0 ? (
-        <LiveEmpty className="text-sm" inline message={copy.empty} />
+        <LiveEmpty
+          className="text-sm"
+          inline
+          message={
+            waiting && waiting.executions > 0
+              ? copy.emptyButExecute(waiting.executions)
+              : copy.empty
+          }
+        />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
               <span className="font-medium text-foreground" data-testid="recommended-waiting">
-                {copy.waiting(data.actions.length)}
-              </span>{' '}
+                {copy.waiting(waiting?.total ?? data.pending)}
+              </span>
+              {waiting ? (
+                <span data-testid="recommended-waiting-parts">
+                  {`: ${waitingBreakdown(waiting, copy)}`}
+                </span>
+              ) : null}
+              {'. '}
               {data.access.canApprove ? copy.nothingChanges : copy.readOnly}
             </p>
             {approvable.length > 0 ? (

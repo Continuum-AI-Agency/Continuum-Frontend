@@ -1,13 +1,17 @@
 'use client';
 
-// The "Ejecutar" tab's count: the open items the chosen view sees. It rides in bar 1 on every Live
-// page, so it reads once the page is idle, takes only the two fields it counts (status, source)
+// The "Ejecutar" tab's count: what waits for a person's approval — the same total the brief, the
+// chat's summary and "Acciones recomendadas" say. For the agency: the open proposals plus the
+// Executions waiting for approval; the client view counts only the Executions it can see. It rides
+// in bar 1 on every Live page, so it reads once the page is idle, takes only the fields it counts
 // and never loads the tab's schemas; the tab body's own reads are a chunk of their own.
 // Not deployed (503) or unreadable: no count, the tab stays.
 
-import { EXECUTION_ACTIVE_STATUSES, liveExecutionsHttpPath } from '@continuum/contracts';
+import { LIVE_ACTIONS_HTTP_PATHS, liveExecutionsHttpPath } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { request } from '@/lib/api/http';
+import { inboxQueryKeys } from '../inbox/keys';
+import { useInboxSync } from '../inbox/sync';
 import { executeQueryKeys } from './keys';
 import type { Audience } from './model';
 
@@ -24,11 +28,11 @@ function itemsOf(raw: unknown): CountedItem[] {
   });
 }
 
-export function countOpen(items: readonly CountedItem[], audience: Audience): number {
+/** The Executions waiting for approval that this view shows. */
+export function countWaiting(items: readonly CountedItem[], audience: Audience): number {
   return items.filter(
     (item) =>
-      (EXECUTION_ACTIVE_STATUSES as readonly string[]).includes(item.status) &&
-      (audience === 'agency' || item.source !== 'optimizer'),
+      item.status === 'pending_approval' && (audience === 'agency' || item.source !== 'optimizer'),
   ).length;
 }
 
@@ -37,7 +41,9 @@ export function useExecuteTabCount(
   audience: Audience,
   enabled: boolean,
 ): number | null {
-  const read = useQuery({
+  const on = enabled && Boolean(brandId);
+  const agency = audience === 'agency';
+  const executions = useQuery({
     queryKey: executeQueryKeys.count(brandId),
     queryFn: async () =>
       itemsOf(
@@ -45,10 +51,26 @@ export function useExecuteTabCount(
           path: `${liveExecutionsHttpPath('list')}?${new URLSearchParams({ brandId, view: 'active' })}`,
         }),
       ),
-    enabled: enabled && Boolean(brandId),
+    enabled: on,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     retry: false,
   });
-  return read.data ? countOpen(read.data, audience) : null;
+  useInboxSync(brandId, on && agency);
+  const proposals = useQuery({
+    queryKey: inboxQueryKeys.count(brandId),
+    queryFn: () =>
+      request<{ pending: number }>({
+        path: `${LIVE_ACTIONS_HTTP_PATHS.count}?${new URLSearchParams({ brandId })}`,
+      }),
+    enabled: on && agency,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  if (!executions.data) return null;
+  const waiting = countWaiting(executions.data, audience);
+  if (!agency) return waiting;
+  // A total that misses half of itself would be a different wrong number: no count instead.
+  return proposals.data ? waiting + proposals.data.pending : null;
 }

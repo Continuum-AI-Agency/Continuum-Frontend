@@ -8,7 +8,7 @@ import {
   historyExecutions,
   step,
 } from './__fixtures__/executions';
-import { countOpen } from './count';
+import { countWaiting } from './count';
 import {
   boardColumnOf,
   boardOf,
@@ -57,10 +57,16 @@ describe('the client view', () => {
     expect(openCount(all, 'client')).toBe(openCount(all, 'agency') - 3);
   });
 
-  it('the tab count reads the same from the two fields it keeps', () => {
-    const items = activeExecutions().map(({ status, source }) => ({ status, source }));
-    expect(countOpen(items, 'agency')).toBe(openCount(activeExecutions(), 'agency'));
-    expect(countOpen(items, 'client')).toBe(openCount(activeExecutions(), 'client'));
+  it('the tab counts only what waits for approval, and the client never the Optimizer', () => {
+    const items = [
+      { status: 'pending_approval', source: 'live_chat' },
+      { status: 'pending_approval', source: 'optimizer' },
+      { status: 'running', source: 'live_chat' },
+      { status: 'scheduled', source: 'live_chat' },
+      { status: 'draft', source: 'live_chat' },
+    ];
+    expect(countWaiting(items, 'agency')).toBe(2);
+    expect(countWaiting(items, 'client')).toBe(1);
   });
 });
 

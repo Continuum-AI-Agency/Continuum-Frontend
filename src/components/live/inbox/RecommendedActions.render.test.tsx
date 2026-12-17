@@ -25,6 +25,16 @@ const undoable = history.actions.find(
 
 type Call = { path: string; method: string; body: Record<string, unknown> | undefined };
 const calls: Call[] = [];
+/** How many proposals the sync says it changed, and whether it fails. */
+let syncChanged = 0;
+let syncFails = false;
+const waiting = {
+  total: pending.actions.length + 2,
+  posts: 1,
+  optimizer: pending.actions.length - 1,
+  executions: 2,
+  other: 0,
+};
 /** The reverse changes Undo filed, by id. */
 const reverses = new Set<string>();
 
@@ -41,6 +51,11 @@ mock.module('@/lib/api/http', () => ({
     calls.push({ path, method, body });
     const [route, query = ''] = path.split('?');
     const params = new URLSearchParams(query);
+    if (route === '/api/live/actions/sync') {
+      if (syncFails) throw new Error('sync failed');
+      return { sources: [], changed: syncChanged };
+    }
+    if (route === '/api/live/actions/count') return { pending: pending.actions.length, waiting };
     if (route === '/api/live/actions') return params.get('view') === 'history' ? history : pending;
     if (route === '/api/live/actions/bulk') {
       const ids = (body?.ids ?? []) as string[];
@@ -77,6 +92,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   calls.length = 0;
+  syncChanged = 0;
+  syncFails = false;
 });
 
 function Providers({ children }: { children: ReactNode }) {
@@ -120,12 +137,44 @@ describe('Recommended actions', () => {
     drawn();
     const rows = await screen.findAllByTestId('recommended-action');
     expect(rows).toHaveLength(pending.actions.length);
-    expect(screen.getByTestId('recommended-waiting').textContent).toContain(
-      `${pending.actions.length} acciones`,
+    // The one total every surface says, with what it is made of.
+    await waitFor(() =>
+      expect(screen.getByTestId('recommended-waiting').textContent).toBe(
+        `${waiting.total} acciones esperan tu aprobación`,
+      ),
+    );
+    expect(screen.getByTestId('recommended-waiting-parts').textContent).toBe(
+      `: 1 publicación, ${waiting.optimizer} del Optimizer y 2 en Ejecutar`,
     );
     expect(screen.getByTestId('recommended-actions').textContent).toContain(
       'Nada cambia en tus cuentas hasta que lo apruebas.',
     );
+  });
+
+  it('brings the queue in step once when it opens, and reads it again only if that changed it', async () => {
+    const reads = () => calls.filter((call) => call.path.includes('view=pending')).length;
+    drawn();
+    await screen.findAllByTestId('recommended-action');
+    await waitFor(() => expect(posts('/sync')).toHaveLength(1));
+    expect(posts('/sync')[0]?.body).toEqual({ brandId: BRAND });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reads()).toBe(1);
+
+    cleanup();
+    calls.length = 0;
+    syncChanged = 3;
+    drawn();
+    await waitFor(() => expect(reads()).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(posts('/sync')).toHaveLength(1);
+    expect(reads()).toBe(2);
+  });
+
+  it('keeps the stored queue when the sync fails', async () => {
+    syncFails = true;
+    drawn();
+    await waitFor(() => expect(posts('/sync')).toHaveLength(1));
+    expect(await screen.findAllByTestId('recommended-action')).toHaveLength(pending.actions.length);
   });
 
   it('opens a row to what it does, where, why, the expected effect and what if not done', async () => {

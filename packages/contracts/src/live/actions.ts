@@ -268,8 +268,9 @@ export type LiveInboxAction = z.infer<typeof liveInboxActionSchema>;
 // ── HTTP ─────────────────────────────────────────────────────────────────────────────────────
 
 export const LIVE_ACTIONS_HTTP_PATHS = {
-  /** GET ?brandId=&view=pending|history → LiveActionsListResponse (pending syncs every source). */
+  /** GET ?brandId=&view=pending|history → LiveActionsListResponse (stored proposals only). */
   list: '/api/live/actions',
+  sync: '/api/live/actions/sync',
   /** GET ?brandId= → LiveActionsCountResponse (the header counter; store only, no source reads). */
   count: '/api/live/actions/count',
   /** POST LiveActionFromExecuteRequest → LiveActionResponse (an executable preview → a proposal). */
@@ -314,6 +315,15 @@ export const liveActionSourceStateSchema = z.object({
 });
 export type LiveActionSourceState = z.infer<typeof liveActionSourceStateSchema>;
 
+export const liveActionsSyncRequestSchema = z.object({ brandId: uuid });
+export const liveActionsSyncResponseSchema = z.object({
+  sources: z.array(liveActionSourceStateSchema),
+  /** Proposals this sync filed, updated or dropped. 0 → what a client already read still holds. */
+  changed: z.number().int().nonnegative().optional(),
+});
+
+export type LiveActionsSyncResponse = z.infer<typeof liveActionsSyncResponseSchema>;
+
 export const liveActionsListResponseSchema = z.object({
   actions: z.array(liveInboxActionSchema),
   pending: z.number().int().nonnegative(),
@@ -322,8 +332,24 @@ export const liveActionsListResponseSchema = z.object({
 });
 export type LiveActionsListResponse = z.infer<typeof liveActionsListResponseSchema>;
 
+/**
+ * What waits for a person's approval, counted once for every surface that says a number (the
+ * brief, the chat's summary, Recommended actions, the Ejecutar tab): the open proposals by where
+ * they come from, plus the Executions waiting for approval in Ejecutar.
+ */
+export const liveApprovalsWaitingSchema = z.object({
+  total: z.number().int().nonnegative(),
+  posts: z.number().int().nonnegative(),
+  optimizer: z.number().int().nonnegative(),
+  executions: z.number().int().nonnegative(),
+  other: z.number().int().nonnegative(),
+});
+export type LiveApprovalsWaiting = z.infer<typeof liveApprovalsWaitingSchema>;
+
 export const liveActionsCountResponseSchema = z.object({
+  /** The open proposals only (the inbox's own list). */
   pending: z.number().int().nonnegative(),
+  waiting: liveApprovalsWaitingSchema.optional(),
 });
 export type LiveActionsCountResponse = z.infer<typeof liveActionsCountResponseSchema>;
 
