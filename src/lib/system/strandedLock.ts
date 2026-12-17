@@ -4,7 +4,8 @@
 // body (Radix-style) or `inert` on everything outside it (Base UI's focus manager). If the
 // dialog unmounts on a path that skips its cleanup, the lock stays and EVERY control on the page
 // stops answering — no hover, no spinner, nothing — until a reload. This lifts such a lock, and
-// only when no modal surface is actually open.
+// only when no modal surface is actually open. An element that holds `inert` on purpose (a closed
+// drawer, marked `data-keep-inert`) is its component's state, not a lock: it is left alone.
 
 const OPEN_SURFACES = [
   '[role="dialog"]',
@@ -13,6 +14,9 @@ const OPEN_SURFACES = [
   '[role="listbox"]',
   'dialog[open]',
 ].join(',');
+
+/** Marks an element whose `inert` its own component set and owns (never a stranded lock). */
+export const KEEP_INERT_ATTRIBUTE = 'data-keep-inert';
 
 function isOpen(surface: Element): boolean {
   if (surface.hasAttribute('data-closed') || surface.hasAttribute('hidden')) return false;
@@ -37,7 +41,7 @@ export function releaseStrandedLocks(doc: Document): string[] {
     body.removeAttribute('inert');
     released.push('body inert');
   }
-  for (const element of body.querySelectorAll('[inert]')) {
+  for (const element of body.querySelectorAll(`[inert]:not([${KEEP_INERT_ATTRIBUTE}])`)) {
     element.removeAttribute('inert');
     released.push(`inert on ${describe(element)}`);
   }

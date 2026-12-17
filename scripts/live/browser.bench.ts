@@ -1772,7 +1772,8 @@ async function benchV2Surfaces(
     await attempt(`${tag}: the agency tools open`, async () => {
       await openProfileMenu(page);
       await page.getByTestId('profile-agency').click({ timeout: 10_000 });
-      const sheet = page.getByRole('dialog').first();
+      // On a phone the sidebar is itself a dialog (its drawer): name the agency sheet.
+      const sheet = page.getByRole('dialog', { name: /^(Agencia|Agency)$/ });
       await sheet.waitFor({ state: 'visible', timeout: 15_000 });
       const cards = await page
         .getByTestId('portfolio-card')
@@ -1793,6 +1794,12 @@ async function benchV2Surfaces(
       }
       await page.keyboard.press('Escape');
       await sleep(400);
+      // The agency sheet opened from the phone's sidebar drawer: close the drawer too.
+      const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"]');
+      if (await drawer.isVisible().catch(() => false)) {
+        await page.keyboard.press('Escape');
+        await drawer.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+      }
     });
 
     // X — the knowledge map in the Context drawer.

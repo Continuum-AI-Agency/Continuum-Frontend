@@ -395,6 +395,36 @@ describe('LiveModuleFrame — a finger-sized target on a touch screen', () => {
     for (const size of sizes) expect(has(size, COARSE_TAP)).toBe(true);
   });
 
+  it('a touch card puts the window chips beside its title only when five finger-sized chips fit', () => {
+    // On a phone (390 px, a 361 px card) the five chips, the origin chip, "Cambiar esto" and "…"
+    // sat in the header row: 362 px of controls, the card overflowed and the title shrank to 0 px.
+    // Where hovering is possible the actions float over the header and 24rem stays; on a touch
+    // screen the chips join the title only from 36rem and sit under it below that.
+    const has = (node: Element, classes: string) =>
+      classes.split(' ').every((c) => node.classList.contains(c));
+    render(
+      <Providers>
+        <LiveModuleFrame module={{ ...MODULE, type: 'paid-top-ads', params: {} }} state="active" />
+      </Providers>,
+    );
+    const groups = screen.getAllByTestId('live-window-chips');
+    expect(groups).toHaveLength(2);
+    const [inHeader, underTitle] = groups as [HTMLElement, HTMLElement];
+    expect(inHeader.closest('[data-testid="live-module-actions"]')).not.toBeNull();
+    expect(
+      has(
+        inHeader,
+        'hidden [@media(hover:hover)]:@[24rem]:inline-flex [@media(hover:none)]:@[36rem]:inline-flex',
+      ),
+    ).toBe(true);
+    expect(inHeader.classList.contains('@[24rem]:inline-flex')).toBe(false);
+    const row = underTitle.parentElement as HTMLElement;
+    expect(
+      has(row, 'flex [@media(hover:hover)]:@[24rem]:hidden [@media(hover:none)]:@[36rem]:hidden'),
+    ).toBe(true);
+    expect(row.classList.contains('@[24rem]:hidden')).toBe(false);
+  });
+
   it('"send" on a module with no Recipe carries the 44px coarse-pointer target', async () => {
     const { COARSE_TAP } = await import('./touchTarget');
     const { ChangeThis } = await import('./ChangeThis');

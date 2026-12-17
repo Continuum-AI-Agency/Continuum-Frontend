@@ -165,6 +165,64 @@ describe('before first paint', () => {
     ).toBe('grain');
     host.remove();
   });
+
+  it('a layer mounted in the browser (no server HTML) carries no script and logs no error', () => {
+    // React logs "Encountered a script tag while rendering React component" for a <script> it
+    // creates on the client; the bench saw it on every Live viewport. The boot script is only
+    // for the server's HTML: in the browser the store already reads the stored choice.
+    window.localStorage.setItem(LIVE_BACKDROP_STORAGE_KEY, 'stars');
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+    };
+    try {
+      const { container } = render(<LiveCanvasBackdrop />);
+      expect(container.querySelector('script')).toBeNull();
+      expect(layer().getAttribute('data-live-backdrop')).toBe('stars');
+    } finally {
+      console.error = original;
+    }
+    expect(errors.filter((line) => /script tag/i.test(line))).toEqual([]);
+  });
+
+  it('hydrating the server HTML keeps the stamped choice, then drops the spent script', async () => {
+    window.localStorage.setItem(LIVE_BACKDROP_STORAGE_KEY, 'grain');
+    const html = renderToString(<LiveCanvasBackdrop />);
+    const host = document.createElement('main');
+    host.innerHTML = html;
+    document.body.append(host);
+    const script = host.querySelector('script');
+    Object.defineProperty(document, 'currentScript', { configurable: true, value: script });
+    try {
+      new Function(LIVE_BACKDROP_BOOT_SCRIPT)();
+    } finally {
+      Reflect.deleteProperty(document, 'currentScript');
+    }
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+    };
+    const { hydrateRoot } = await import('react-dom/client');
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    try {
+      await act(async () => {
+        root = hydrateRoot(host, <LiveCanvasBackdrop />);
+      });
+      expect(
+        host
+          .querySelector('[data-testid="live-canvas-backdrop"]')
+          ?.getAttribute('data-live-backdrop'),
+      ).toBe('grain');
+      expect(host.querySelector('script')).toBeNull();
+    } finally {
+      console.error = original;
+      act(() => root?.unmount());
+      host.remove();
+    }
+    expect(errors).toEqual([]);
+  });
 });
 
 describe('the backdrop classes and assets', () => {

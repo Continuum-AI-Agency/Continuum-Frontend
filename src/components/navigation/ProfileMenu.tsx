@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { setUiLocaleAction } from '@/i18n/actions';
 import { type UiLocale, uiLocales } from '@/i18n/config';
 import { useRouter } from '@/i18n/navigation';
@@ -104,13 +105,16 @@ export function ProfileMenuView({
   defaultOpen,
 }: ProfileMenuViewProps) {
   const t = useTranslations('navigation');
+  const phone = useIsMobile();
   return (
     <TopbarMenu {...(defaultOpen ? { defaultOpen } : {})}>
       <TopbarMenuTrigger render={trigger} />
       <TopbarMenuContent
-        side="right"
-        align="end"
-        sideOffset={13}
+        // Beside the sidebar where it is a column; on a phone the sidebar is a narrow drawer with
+        // the avatar at its foot, so the menu opens above it, inside the drawer, on screen.
+        side={phone ? 'top' : 'right'}
+        align={phone ? 'start' : 'end'}
+        sideOffset={phone ? 6 : 13}
         className="w-[234px]"
         data-testid="profile-menu"
       >

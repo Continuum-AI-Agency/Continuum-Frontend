@@ -666,6 +666,50 @@ describe('LiveChat: an ad attached as a typed reference', () => {
     );
   });
 
+  it('hydrates the server HTML without a mismatch, then names the session it will send in', async () => {
+    // The session id is minted per render tree (randomUUID): the server's and the browser's differ,
+    // so the id is written only once hydration settles (the bench saw the mismatch on the page).
+    const { renderToString } = await import('react-dom/server');
+    const { hydrateRoot } = await import('react-dom/client');
+    const tree = (
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(tree);
+    document.body.append(host);
+    expect(host.querySelector('[data-testid="live-chat"]')?.hasAttribute('data-session-id')).toBe(
+      false,
+    );
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+    };
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    try {
+      await act(async () => {
+        root = hydrateRoot(host, tree);
+      });
+    } finally {
+      console.error = original;
+    }
+    expect(errors.filter((line) => /hydrat|did(n't| not) match/i.test(line))).toEqual([]);
+    expect(
+      host.querySelector('[data-testid="live-chat"]')?.getAttribute('data-session-id'),
+    ).toMatch(/^[0-9a-f-]{36}$/);
+    act(() => root?.unmount());
+    host.remove();
+  });
+
   it('ignores an ad of another brand, and lets the person remove one', async () => {
     renderChat();
     await sendReference({ ...competitorAd, brandId: '00000000-0000-4000-8000-0000000000ff' });

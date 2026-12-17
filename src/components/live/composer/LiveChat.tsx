@@ -51,6 +51,7 @@ import { initialPanelState, panelReducer } from '@/components/organic/agent/useO
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useJainaChat } from '@/hooks/useJainaChat';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
 import { Link } from '@/i18n/navigation';
@@ -496,6 +497,7 @@ export function LiveChat({
   const nav = useNavCopy();
   const locale = useChatLocale();
   const [sessionId, setSessionId] = useState<string>(() => requestedSessionId ?? newId());
+  const hydrated = useHydrated();
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState('');
   // Read at call time, so a question opens the drawer without re-creating every callback.
@@ -933,7 +935,8 @@ export function LiveChat({
       className={cn('relative flex h-full min-h-0 flex-col bg-background', className)}
       {...chatReferences.dropProps}
       data-testid="live-chat"
-      data-session-id={sessionId}
+      // Minted per render tree, so the server's id is not the browser's: written once hydrated.
+      data-session-id={hydrated ? sessionId : undefined}
       data-open={open ? 'true' : 'false'}
     >
       <section
