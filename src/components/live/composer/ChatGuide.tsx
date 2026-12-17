@@ -7,10 +7,16 @@
 // nothing changes without the owner's approval. Who answers (Jaina, the Organic agent) is the
 // router's business, not the reader's.
 
-import { LineChart, MessageCircleQuestion, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import {
+  ChartLine,
+  MessageCircleQuestionMark,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from '@/components/icons';
 import type { ChatCopy } from './copy';
 
-const ICON = { paid: TrendingUp, organic: LineChart, decide: Sparkles } as const;
+const ICON = { paid: TrendingUp, organic: ChartLine, decide: Sparkles } as const;
 
 export function ChatGuide({
   copy,
@@ -25,7 +31,10 @@ export function ChatGuide({
     <div className="flex flex-col gap-3 pt-1" data-testid="live-chat-guide">
       <div className="flex flex-col gap-1">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          <MessageCircleQuestion aria-hidden="true" className="size-4 text-[var(--live-primary)]" />
+          <MessageCircleQuestionMark
+            aria-hidden="true"
+            className="size-4 text-[var(--live-primary)]"
+          />
           {copy.title}
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">{copy.intro}</p>

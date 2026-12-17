@@ -121,7 +121,7 @@ test('the floating skill wizard is gone, and the composer picker puts the skill 
   // 2. The composer picker lists the brand skill and offers the Settings deep-link.
   await page.getByRole('button', { name: 'Apply a brand skill' }).click();
   const manageLink = page.getByRole('link', { name: 'Manage skills' });
-  await expect(manageLink).toHaveAttribute('href', '/settings?section=skills');
+  await expect(manageLink).toHaveAttribute('href', '/settings/skills');
 
   await page.getByRole('option', { name: new RegExp(SKILL_NAME, 'i') }).click();
 

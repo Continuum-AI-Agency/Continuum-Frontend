@@ -19,8 +19,14 @@ import {
   isDescribedCompetitorPostAnalysis,
 } from '@continuum/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, ExternalLink, LibraryBig, RotateCw, Sparkles } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import {
+  ArrowRight,
+  LibraryBig,
+  RotateCw,
+  Sparkles,
+  SquareArrowOutUpRight,
+} from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Sheet,
@@ -531,7 +537,7 @@ export function InspirationAnalysePanel({
               rel="noreferrer"
               className="inline-flex items-center gap-1 hover:text-foreground"
             >
-              <ExternalLink className="size-3.5" aria-hidden />
+              <SquareArrowOutUpRight className="size-3.5" aria-hidden />
               {uiText('open_on_instagram_f0672e7')}
             </a>
           </SheetDescription>

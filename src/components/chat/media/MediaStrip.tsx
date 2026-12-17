@@ -1,9 +1,9 @@
 'use client';
 
 import { type ChatMediaItem, type ChatMediaKind, chatMediaRefKey } from '@continuum/contracts';
-import { ExternalLink, Film, Layers } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo, useMemo, useState } from 'react';
+import { Film, Layers2, SquareArrowOutUpRight } from '@/components/icons';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { useChatMediaTiles, useNearViewport } from '@/lib/media/chatMediaRefs';
 import { translateControlLabel } from '@/lib/ui/controlLabels';
@@ -99,7 +99,7 @@ const MediaStripTile = memo(function MediaStripTile({
     item.kind === 'video'
       ? tUi('chatVideoPoster')
       : translateControlLabel(KIND_LABEL[item.kind], tUi);
-  const Glyph = item.kind === 'video' ? Film : item.kind === 'carousel' ? Layers : null;
+  const Glyph = item.kind === 'video' ? Film : item.kind === 'carousel' ? Layers2 : null;
   const body = (
     <>
       {state === 'ready' ? (
@@ -134,7 +134,7 @@ const MediaStripTile = memo(function MediaStripTile({
         aria-label={external}
       >
         {body}
-        <ExternalLink aria-hidden className="absolute bottom-1 right-1 size-3" />
+        <SquareArrowOutUpRight aria-hidden className="absolute bottom-1 right-1 size-3" />
       </a>
     ) : (
       <span role="img" aria-label={name} className={frame}>
@@ -176,7 +176,7 @@ const MediaStripTile = memo(function MediaStripTile({
           aria-label={external}
           className="absolute right-1 bottom-1 rounded-md bg-popover/95 p-1.5 text-popover-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <ExternalLink aria-hidden className="size-3" />
+          <SquareArrowOutUpRight aria-hidden className="size-3" />
         </a>
       ) : null}
     </>

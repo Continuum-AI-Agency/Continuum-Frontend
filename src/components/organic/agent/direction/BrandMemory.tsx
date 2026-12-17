@@ -1,4 +1,4 @@
-import { Bookmark, X } from 'lucide-react';
+import { Bookmark, X } from '@/components/icons';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';

@@ -16,8 +16,8 @@ import {
   type LiveModule,
   planCodeSchema,
 } from '@continuum/contracts';
-import { Loader2, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { Lock, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import {
@@ -137,7 +137,7 @@ export function UpsellCard({ card, brandId }: { card: CreativeUpsellResponse; br
             disabled={busy}
             data-testid="upsell-activate"
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {busy ? <Spinner className="size-3.5 animate-spin" aria-hidden /> : null}
             {copy.activatePlan(card.planName)}
             {card.monthlyPriceUsd !== null
               ? ` · ${copy.perMonth(usd(card.monthlyPriceUsd, locale))}`
@@ -150,7 +150,7 @@ export function UpsellCard({ card, brandId }: { card: CreativeUpsellResponse; br
             disabled={busy}
             data-testid="upsell-credits"
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {busy ? <Spinner className="size-3.5 animate-spin" aria-hidden /> : null}
             {copy.buyCredits} · {card.creditPack.credits} = {usd(card.creditPack.priceUsd, locale)}{' '}
             USD
           </Button>

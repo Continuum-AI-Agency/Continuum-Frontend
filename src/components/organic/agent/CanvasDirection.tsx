@@ -1,12 +1,12 @@
 'use client';
+import { useTranslations } from 'next-intl';
 import {
   ChartNoAxesColumn,
   ChevronDown,
   Clapperboard,
   MousePointer2,
   TrendingUp,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

@@ -7,9 +7,9 @@ import type {
   DraftMediaSkippedItem,
   MediaCostPlan,
 } from '@continuum/contracts';
-import { Check, CircleAlert, ImageIcon, Loader2, TriangleAlert, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
+import { Check, CircleAlert, Image, Spinner, TriangleAlert, X } from '@/components/icons';
 import {
   AgentButton,
   AgentDecisionCard,
@@ -168,8 +168,8 @@ function StateIcon({ state }: { state: DraftMediaProgressItem['state'] }) {
   if (state === 'failed')
     return <CircleAlert className="size-3.5 text-amber-600" aria-hidden="true" />;
   if (state === 'queued')
-    return <ImageIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />;
-  return <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />;
+    return <Image className="size-3.5 text-muted-foreground" aria-hidden="true" />;
+  return <Spinner className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />;
 }
 
 /** Live progress of an approved generate_draft_media run: each draft's state, in place. */

@@ -3,9 +3,9 @@
 // The read-only Planner week support sees through admin-view-as. It renders text, dates,
 // platform, status and images, and deliberately has no control that could change a draft.
 
-import { ImageOff, Video } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { ImageOff, Video } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import type { ViewAsDraft, ViewAsMedia, ViewAsWeek } from './viewAsClient';
 

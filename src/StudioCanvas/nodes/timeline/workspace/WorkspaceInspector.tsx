@@ -22,17 +22,6 @@ import {
   editorTextWithRetainedAnimation,
   resolveNestedSequence,
 } from '@continuum/contracts';
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  Film,
-  Loader2,
-  Music,
-  Type,
-  Wand2,
-  X,
-} from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import {
   type ReactNode,
@@ -44,6 +33,17 @@ import {
   useState,
   useMemo as useUiConfigMemo,
 } from 'react';
+import {
+  Film,
+  Music,
+  Spinner,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignStart,
+  Type,
+  WandSparkles,
+  X,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ColorField } from '@/components/ui/color-field';
 import { Input } from '@/components/ui/input';
@@ -130,9 +130,9 @@ function useLocalAlignmentsMessages() {
   const translateConfig = useUiTranslations('studio');
   return useUiConfigMemo(() => {
     const value = [
-      { id: 'left', label: translateConfig('align_left_eac0f9c3'), Icon: AlignLeft },
-      { id: 'center', label: translateConfig('align_center_e55c7659'), Icon: AlignCenter },
-      { id: 'right', label: translateConfig('align_right_8f4f8efc'), Icon: AlignRight },
+      { id: 'left', label: translateConfig('align_left_eac0f9c3'), Icon: TextAlignStart },
+      { id: 'center', label: translateConfig('align_center_e55c7659'), Icon: TextAlignCenter },
+      { id: 'right', label: translateConfig('align_right_8f4f8efc'), Icon: TextAlignEnd },
     ] as const;
     return value;
   }, [translateConfig]);
@@ -1341,9 +1341,9 @@ function CaptionTrackInspector({
           onClick={() => void autoCaption()}
         >
           {captioning ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
+            <Spinner className="h-3 w-3 animate-spin" />
           ) : (
-            <Wand2 className="h-3 w-3" />
+            <WandSparkles className="h-3 w-3" />
           )}
           {captioning
             ? translateUi('captioning_267eb75a')

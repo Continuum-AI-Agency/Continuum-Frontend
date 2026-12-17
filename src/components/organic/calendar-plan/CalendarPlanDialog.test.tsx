@@ -144,7 +144,7 @@ describe('CalendarPlanDialog', () => {
       ),
     ).toBeTruthy();
     const connect = screen.getByRole('link', { name: 'Connect an account' });
-    expect(connect.getAttribute('href')).toContain('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toContain('/settings/integrations');
     expect(confirmButton().disabled).toBe(true);
     expect(dates()).toEqual([]);
   });

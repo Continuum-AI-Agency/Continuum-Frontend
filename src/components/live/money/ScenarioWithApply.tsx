@@ -13,8 +13,8 @@ import {
   projectLinearScenario,
   type ScenarioData,
 } from '@continuum/contracts';
-import { Send } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Send } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useArchetypeLocale } from '../archetypes/copy';
 import { FigureValue } from '../archetypes/primitives';

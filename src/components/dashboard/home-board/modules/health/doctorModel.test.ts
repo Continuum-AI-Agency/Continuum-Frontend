@@ -50,7 +50,7 @@ describe('doctorView', () => {
     expect(failing.map((check) => check.id)).toEqual(['setup:brand_book']);
     expect(failing[0]?.fix).toEqual({
       label: 'Generate Brand Book',
-      href: '/settings?section=brand-book',
+      href: '/settings/brand-intelligence',
       external: false,
     });
   });
@@ -81,9 +81,9 @@ describe('doctorView', () => {
     const view = ready(
       doctorView(inputs({ googleCards: { status: 'ready', cards: [ONE_DARK_CAMPAIGN] } })),
     );
-    expect(view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`)?.status).toBe(
-      'pass',
-    );
+    expect(
+      view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`)?.status,
+    ).toBe('pass');
   });
 
   it('cannot read delivery for a Google account no portfolio watches', () => {
@@ -111,7 +111,9 @@ describe('doctorView', () => {
     expect(guard?.label).toBe('Marca Uno: The figures cannot be trusted');
     expect(guard?.detail).toBe('Marca Uno: 2 campañas sin eventos registrados, de 5 activas');
     expect(guard?.fix?.href).toBe('/scale?tab=performance&adAccountId=act_700000000001009');
-    expect(view.checks.some((check) => check.id === `measurement:${MARCA_UNO_META.id}`)).toBe(false);
+    expect(view.checks.some((check) => check.id === `measurement:${MARCA_UNO_META.id}`)).toBe(
+      false,
+    );
   });
 
   it('cannot read measurement for an account with no daily read stored', () => {

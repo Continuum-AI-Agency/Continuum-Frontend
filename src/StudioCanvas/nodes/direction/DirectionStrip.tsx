@@ -7,8 +7,8 @@ import {
   type DirectionTransitionType,
   directionTotalSec,
 } from '@continuum/contracts';
-import { Film, Sparkles } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { Film, Sparkles } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { shotSeconds, shotTitle } from './directionDraft';
 

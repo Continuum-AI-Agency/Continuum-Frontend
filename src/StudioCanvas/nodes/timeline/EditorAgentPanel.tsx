@@ -1,10 +1,10 @@
 'use client';
 
 import type { VideoEditorReview } from '@continuum/contracts';
-import { Send } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { appendDictation, DictationButton } from '@/components/dictation/DictationButton';
+import { Send } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { EditorReviewCard } from '@/components/video-studio/agent/EditorReviewCard';

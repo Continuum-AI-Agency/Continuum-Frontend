@@ -16,10 +16,10 @@ import {
   type StudioNodeType,
 } from '@continuum/contracts';
 import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
-import { ChevronDown, ChevronUp, Loader2, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { ChevronDown, ChevronUp, Spinner, WandSparkles } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useCanvasRun } from '../../hooks/useCanvasRun';
 import { useStudioMetadata } from '../../hooks/useStudioMetadata';
@@ -111,7 +111,7 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
         className="size-full overflow-hidden border-border/60 bg-background"
       >
         <NodeTitleBar
-          icon={Wand2}
+          icon={WandSparkles}
           label={def ? metadata(def.label) : translateUi('pick_an_operation_e779937c')}
           title={def ? metadata(def.description) : undefined}
         >
@@ -198,7 +198,7 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={() => void run()}
               >
-                {data.isExecuting ? <Loader2 className="mr-1 size-3 animate-spin" /> : null}{' '}
+                {data.isExecuting ? <Spinner className="mr-1 size-3 animate-spin" /> : null}{' '}
                 {translateUi('run_00d60e31')}
               </Button>
               {/* Every op that lands an image or a clip carries the save; the text ops

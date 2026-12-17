@@ -42,7 +42,7 @@ describe('SetupTile', () => {
     expect(next.textContent).toContain('Connect a provider');
     const start = screen.getByRole('link', { name: /Start/ });
     expect(ctx.board.verb.label).toBe('Start');
-    expect(start.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(start.getAttribute('href')).toBe('/settings/integrations');
     expect(start.className).toContain('hit-area');
   });
 

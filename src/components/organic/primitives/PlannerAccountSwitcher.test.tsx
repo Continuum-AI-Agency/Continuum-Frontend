@@ -107,7 +107,7 @@ describe('PlannerAccountSwitcher', () => {
       ).toBe('true');
       expect(
         within(group).getByRole('link', { name: 'Reconnect @acme_old' }).getAttribute('href'),
-      ).toBe('/settings?section=integrations');
+      ).toBe('/settings/integrations');
     },
     TIMEOUT_MS,
   );

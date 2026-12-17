@@ -80,12 +80,14 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 /** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+const MARCAUNO_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
 /** The other Marca Uno row: it owns the active portfolios on the same ad account. The
  *  Optimizer surfaces render on the first candidate that owns a portfolio. */
-const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const MARCAUNO_LEDGER_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
 
 const SEED = Number.parseInt(process.env.PERFPLUS_CRAWL_SEED ?? '20261009', 10);
@@ -131,10 +133,10 @@ let portfolioId: string | null = null;
  *  (useOptimizerUrlState.ts) so every traversal starts on the view it is named after. */
 const SURFACES: readonly Surface[] = [
   { name: 'Approvals', path: () => '/scale/approvals', brand: 'seeded' },
-  { name: 'Billing', path: () => '/settings?section=billing', brand: 'seeded' },
+  { name: 'Billing', path: () => '/settings/billing', brand: 'seeded' },
   {
     name: 'Billing gate',
-    path: () => '/settings?section=billing&need=scale&from=%2Fscale',
+    path: () => '/settings/billing?need=scale&from=%2Fscale',
     brand: 'seeded',
   },
   {

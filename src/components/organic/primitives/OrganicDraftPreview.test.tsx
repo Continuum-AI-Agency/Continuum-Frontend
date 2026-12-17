@@ -1746,10 +1746,10 @@ describe('OrganicDraftPreview — every publishable platform previews and posts'
   });
 
   for (const [platform, format, label, railIcon] of [
-    ['instagram', 'Reel', 'Reel', 'lucide-send'],
+    ['instagram', 'Reel', 'Reel', 'icon-send'],
     ['facebook', 'Reel', 'Reel', 'lucide-forward'],
-    ['youtube', 'Reel', 'Short', 'lucide-thumbs-down'],
-    ['tiktok', 'Reel', 'Video', 'lucide-bookmark'],
+    ['youtube', 'Reel', 'Short', 'icon-thumbs-down'],
+    ['tiktok', 'Reel', 'Video', 'icon-bookmark'],
   ] as const) {
     it(`calls a ${platform} vertical video a ${label}, with its action rail only once posted`, () => {
       const { container, rerender } = render(
@@ -2153,11 +2153,7 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
       candidate('acct-tt', 'tiktok', 'acme_tt'),
     ];
     const { container } = render(
-      <OrganicDraftPreview
-        draft={groupCard()}
-        brandName="Marca Rosa"
-        brandProfileId="brand-1"
-      />,
+      <OrganicDraftPreview draft={groupCard()} brandName="Marca Rosa" brandProfileId="brand-1" />,
     );
     const account = () => container.querySelector('[data-review-account]')?.textContent;
     await waitFor(() => expect(account()).toBe('@acme_ig'));

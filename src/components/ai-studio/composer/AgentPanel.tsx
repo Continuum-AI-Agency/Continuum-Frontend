@@ -7,9 +7,9 @@ import {
   CANVAS_RUN_CONFIRM_THRESHOLD_MINOR,
   type CanvasRunStartResponse,
 } from '@continuum/contracts';
-import { CircleAlert, PenLine, Play, Plus } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CircleAlert, PenLine, Play, Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { agentRunDecision } from '@/StudioCanvas/components/agent/agentPanel';

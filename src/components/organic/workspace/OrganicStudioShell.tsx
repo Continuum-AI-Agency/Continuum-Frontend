@@ -1,14 +1,5 @@
 'use client';
 
-import {
-  CalendarDays,
-  Columns2,
-  Maximize2,
-  MessageSquare,
-  Minimize2,
-  Shapes,
-  X,
-} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   Fragment,
@@ -21,6 +12,15 @@ import {
   useState,
 } from 'react';
 import type { GroupImperativeHandle, Layout } from 'react-resizable-panels';
+import {
+  CalendarDays,
+  Columns2,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Shapes,
+  X,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';

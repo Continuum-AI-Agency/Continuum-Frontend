@@ -2,8 +2,8 @@
 
 import type { Skill } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Type, Wand2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { BookOpen, Type, WandSparkles } from '@/components/icons';
 import type { BrandBookPiecePresentation } from '@/lib/brands/generationConfigPresentation';
 import { getCreativeAssetsBucket } from '@/lib/creative-assets/config';
 import { createSignedAssetUrl } from '@/lib/creative-assets/storageClient';
@@ -120,7 +120,7 @@ export function SkillConfigPreview({ skill, size = 'row' }: { skill: Skill; size
       role="img"
       aria-label={tUi('m_5123cba2d4', { v0: String(skill.name) })}
     >
-      <Wand2 className="size-3.5" aria-hidden />
+      <WandSparkles className="size-3.5" aria-hidden />
       {skill.tags[0] ? (
         <span className="max-w-full truncate text-[0.55rem] leading-none">{skill.tags[0]}</span>
       ) : null}

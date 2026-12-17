@@ -13,18 +13,18 @@ import {
   type ClientReportSummary,
   type WeeklyClientReport,
 } from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import * as React from 'react';
 import {
-  AlertTriangle,
-  Download,
+  ArrowDownToLine,
   FileText,
   Link2,
   Mail,
   RefreshCw,
   Target,
+  TriangleAlert,
   Undo2,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import * as React from 'react';
+} from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { DeltaBadge } from '@/components/shared/DeltaBadge';
 import { Panel } from '@/components/shared/Panel';
@@ -173,7 +173,7 @@ function StaleSources({ report }: { report: WeeklyClientReport }) {
   if (report.stale_sources.length === 0) return null;
   return (
     <Alert variant="destructive">
-      <AlertTriangle aria-hidden="true" />
+      <TriangleAlert aria-hidden="true" />
       <AlertTitle>{t(K.staleTitle)}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc pl-4">
@@ -524,7 +524,7 @@ export function ClientReportsTab({ brandId }: { brandId: string }) {
             </Button>
           ) : null}
           <Button variant="outline" size="sm" onClick={exportPdf} disabled={!report}>
-            <Download aria-hidden="true" />
+            <ArrowDownToLine aria-hidden="true" />
             {t(K.pdf)}
           </Button>
           {canReview ? (

@@ -16,10 +16,10 @@ import {
 } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { type Edge, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
-import { Plug } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { Plug } from '@/components/icons';
 import {
   AlertDialog,
   AlertDialogAction,

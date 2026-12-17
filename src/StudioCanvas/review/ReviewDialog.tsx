@@ -1,5 +1,8 @@
 import type { CanvasLibraryContext } from '@continuum/contracts';
 import { useReactFlow } from '@xyflow/react';
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,10 +12,7 @@ import {
   Megaphone,
   MessageSquare,
   Play,
-} from 'lucide-react';
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/ToastProvider';

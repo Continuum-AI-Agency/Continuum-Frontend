@@ -19,7 +19,7 @@ import { type LocalBackend, startLocalBackend } from './support/localBackend';
 // within 60s. Graded on the prompt block itself, never on the editor's own state.
 //
 // Real path across real boundaries: real Chrome drives the real settings page
-// (/settings?section=brand-intelligence → Brand DNA), which reads the book through the real
+// (/settings/brand-intelligence → Brand DNA), which reads the book through the real
 // `get-brand-book` edge function; Save goes through the real Backend
 // `POST /onboarding/brand-profiles/:id/brand-md` into the real local Postgres; the real
 // brand-book compose worker (inside the bench-owned Backend) rebuilds the book; and the
@@ -401,7 +401,7 @@ let page: Page;
 let previousActiveBrandId: string | null = null;
 
 async function openBrandBrain(): Promise<void> {
-  await page.goto('/settings?section=brand-intelligence', { waitUntil: 'domcontentloaded' });
+  await page.goto('/settings/brand-intelligence', { waitUntil: 'domcontentloaded' });
   await page.getByRole('tab', { name: 'Brand DNA' }).click({ timeout: 150_000 });
   await expect(page.getByTestId('brand-brain')).toBeVisible({ timeout: 60_000 });
 }

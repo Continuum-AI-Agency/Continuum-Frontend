@@ -16,11 +16,17 @@ import {
   sequenceSoundSettingsSchema,
 } from '@continuum/contracts';
 import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
-import { Film, Music, Sparkles, SquareSplitHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo } from 'react';
-
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import {
+  Film,
+  Music,
+  Sparkles,
+  SquareSplitHorizontal,
+  Volume2,
+  VolumeOff,
+} from '@/components/icons';
 import { NodeVideoPreview } from '../../components/NodeVideoPreview';
 import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
@@ -72,7 +78,7 @@ function SoundRow({
   };
   const gainDb = data.musicGainDb ?? SOUND_DEFAULTS.musicGainDb;
   const muted = (data.clipAudio ?? SOUND_DEFAULTS.clipAudio) === 'mute';
-  const ClipAudioIcon = muted ? VolumeX : Volume2;
+  const ClipAudioIcon = muted ? VolumeOff : Volume2;
   return (
     <div
       data-testid="sequence-music"

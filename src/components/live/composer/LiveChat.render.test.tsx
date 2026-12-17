@@ -153,7 +153,7 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
           planName: 'Organic Plus',
           locale: 'es',
           text: 'Para tu contenido orgánico necesitas Organic Plus.',
-          action: { kind: 'subscribe', href: '/settings?section=billing&need=organic_agent' },
+          action: { kind: 'subscribe', href: '/settings/billing?need=organic_agent' },
         },
       },
     ];
@@ -385,7 +385,7 @@ describe('LiveChat: one Jaina', () => {
     expect(subscribe.getAttribute('data-product')).toBe('organic_agent');
     expect(subscribe.textContent).toBe('Activar Organic Plus');
     expect(subscribe.getAttribute('href')).toBe(
-      '/settings?section=billing&need=organic_agent&from=%2Fdashboard',
+      '/settings/billing?need=organic_agent&from=%2Fdashboard',
     );
     expect(screen.queryByRole('alert')).toBeNull();
   });

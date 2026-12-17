@@ -1,10 +1,10 @@
 'use client';
 
 import { findStampedCandidate, publishAccountLabel } from '@continuum/contracts';
-import { CalendarClock, Check, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { CalendarClock, Check, Spinner, X } from '@/components/icons';
 import {
   AgentButton,
   AgentDecisionCard,
@@ -122,7 +122,7 @@ function ApprovalAccount({
           <p className="text-sm text-amber-700 dark:text-amber-300">
             {uiText('needsReconnecting')} ·{' '}
             <Link
-              href="/settings?section=integrations"
+              href="/settings/integrations"
               className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {uiText('reconnect_bf8a9ea')}
@@ -442,7 +442,7 @@ function Review({
                   >
                     {sending ? (
                       <>
-                        <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                        <Spinner aria-hidden className="size-3.5 animate-spin" />
                         {t('approvalSubmitting')}
                       </>
                     ) : (

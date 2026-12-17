@@ -7,7 +7,7 @@
 // composer asks about this ad and nothing else.
 
 import type { CreativePiece, LiveModule, LiveSelectionElement } from '@continuum/contracts';
-import { ExternalLink, MessageCircleQuestion, Sparkles } from 'lucide-react';
+import { MessageCircleQuestionMark, Sparkles, SquareArrowOutUpRight } from '@/components/icons';
 import { FigureValue, TONE_TEXT } from '@/components/live/archetypes/primitives';
 import { RetentionView } from '@/components/live/archetypes/renderers/Retention';
 import { useLiveSelectionContext } from '@/components/live/ask/context';
@@ -148,7 +148,7 @@ function CardBody({
             className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium"
             data-testid="creative-ask"
           >
-            <MessageCircleQuestion className="size-3.5" aria-hidden />
+            <MessageCircleQuestionMark className="size-3.5" aria-hidden />
             {copy.askAbout}
           </SelectableMark>
         ) : null}
@@ -171,7 +171,7 @@ function CardBody({
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
           >
-            <ExternalLink className="size-3.5" aria-hidden />
+            <SquareArrowOutUpRight className="size-3.5" aria-hidden />
             {copy.viewOnPlatform}
           </a>
         ) : null}

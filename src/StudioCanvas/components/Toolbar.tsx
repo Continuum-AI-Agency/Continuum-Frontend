@@ -1,7 +1,7 @@
-import { History, Play, RotateCw, Square } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { Play, RotateCcwClock, RotateCw, Square } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -96,7 +96,7 @@ export function Toolbar() {
         className="h-8 w-8"
         onClick={() => setHistoryOpen(true)}
       >
-        <History className="w-4 h-4" />
+        <RotateCcwClock className="w-4 h-4" />
       </Button>
       <RunHistoryDrawer open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>

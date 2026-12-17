@@ -10,9 +10,9 @@
 // or transformed is not new and gets no Undo here (the chat's turn Undo restores those exactly).
 
 import { type LiveModule, liveTouchedByLatestTurn } from '@continuum/contracts';
-import { History, Undo2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { RotateCcwClock, Undo2 } from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp } from '@/lib/live/api';
 import { useLiveContext } from '../shell/LiveContext';
@@ -121,7 +121,7 @@ export function ModuleHistory({ module }: { module: LiveModule }) {
         className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
         onClick={() => setOpen((value) => !value)}
       >
-        <History />
+        <RotateCcwClock />
         {t('live_module_history')}
       </button>
       {open ? (

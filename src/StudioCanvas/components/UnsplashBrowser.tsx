@@ -11,9 +11,9 @@
 //     Unsplash. Attribution is a requirement of the API licence, not a caption.
 
 import type { UnsplashOrientation, UnsplashPhoto } from '@continuum/contracts';
-import { Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, useMemo as useUiConfigMemo } from 'react';
+import { Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -43,7 +43,11 @@ interface UnsplashBrowserProps {
   initialQuery?: string;
 }
 
-export function UnsplashBrowser({ brandProfileId, onPick, initialQuery = '' }: UnsplashBrowserProps) {
+export function UnsplashBrowser({
+  brandProfileId,
+  onPick,
+  initialQuery = '',
+}: UnsplashBrowserProps) {
   const ORIENTATIONS = useLocalOrientationsMessages();
 
   const translateUi = useUiTranslations('studio');
@@ -131,7 +135,7 @@ export function UnsplashBrowser({ brandProfileId, onPick, initialQuery = '' }: U
         />
         <Button type="submit" disabled={status === 'loading' || !query.trim()}>
           {status === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
           ) : (
             translateUi('search_49c266ba')
           )}

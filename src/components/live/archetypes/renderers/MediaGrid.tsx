@@ -5,7 +5,7 @@
 // give is said in words, never replaced by a stock image.
 
 import type { LiveMediaItem } from '@continuum/contracts';
-import { ImageOff, Images, Play } from 'lucide-react';
+import { ImageOff, Images, Play } from '@/components/icons';
 import { mediaItemElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';

@@ -14,7 +14,6 @@
 // The trigger is the caller's own element (a button, a link). Its onClick still runs on
 // activation; only a previewing touch tap is held back.
 
-import { FileText, Lock, LockOpen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   cloneElement,
@@ -26,6 +25,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { FileText, Lock, LockOpen } from '@/components/icons';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { cn } from '@/lib/utils';
 import { describeSource, documentFormatLabel, tapIntent } from './previewModel';

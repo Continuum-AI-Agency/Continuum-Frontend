@@ -12,10 +12,10 @@ import {
   type SourceNodeItem,
 } from '@continuum/contracts';
 import { NodeResizer, Position } from '@xyflow/react';
-import type { LucideIcon } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import type { IconComponent } from '@/components/icons';
 import { NumberScrubField } from '@/components/ui/number-field';
 import { useStudioMetadata } from '../../hooks/useStudioMetadata';
 import { useStudioStore } from '../../stores/useStudioStore';
@@ -38,7 +38,7 @@ export function SourceNodeFrame({
   id: string;
   data: Record<string, unknown>;
   selected?: boolean;
-  icon: LucideIcon;
+  icon: IconComponent;
   /** The registry label, translated here. */
   label: string;
   /** What to fetch: the query or the handle. */

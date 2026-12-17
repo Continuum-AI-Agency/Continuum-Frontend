@@ -1,9 +1,9 @@
 'use client';
 
 import type { NodeProps, Node as ReactFlowNode } from '@xyflow/react';
-import { Aperture } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { Aperture } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { useStudioStore } from '../../stores/useStudioStore';
 import { SourceNodeFrame, SourceThumb } from './SourceNodeFrame';

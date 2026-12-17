@@ -1,4 +1,6 @@
+import { useTranslations as useUiTranslations } from 'next-intl';
 import {
+  ArrowUpFromLine,
   FolderOpen,
   ImagePlus,
   Maximize2,
@@ -6,13 +8,11 @@ import {
   Send,
   ShieldCheck,
   Trash2,
-  Upload,
   Video,
   Wrench,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
+} from '@/components/icons';
 import {
   ContextMenuCheckboxItem,
   ContextMenuContent,
@@ -98,7 +98,7 @@ export function CanvasContextMenuContent({
       {/* Never disabled: with nothing selected this saves the whole canvas, which is the
           same act the header's Save button performs. */}
       <ContextMenuItem onSelect={openSave}>
-        <Upload aria-hidden />
+        <ArrowUpFromLine aria-hidden />
         {hasSelection ? translateUi('save_selection_dd183ea6') : translateUi('save_1509f561')}
       </ContextMenuItem>
 

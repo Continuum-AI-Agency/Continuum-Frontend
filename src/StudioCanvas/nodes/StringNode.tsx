@@ -5,7 +5,6 @@ import {
   type Node as ReactFlowNode,
   useNodeConnections,
 } from '@xyflow/react';
-import { Copy, Sparkles, Trash2, Unlink, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,6 +16,7 @@ import {
   NodeTitle,
 } from '@/components/ai-elements/node';
 import { SlashMenu, useSkillSlashOptions, useSlashTextarea } from '@/components/chat/slash-menu';
+import { Copy, Sparkles, Trash2, Unlink, WandSparkles } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -283,7 +283,7 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
                       </div>
                     ) : (
                       <div className="flex items-center gap-1.5">
-                        <Wand2 className="w-3.5 h-3.5 fill-white" />
+                        <WandSparkles className="w-3.5 h-3.5 fill-white" />
                         <span className="font-semibold tracking-wide">
                           {translateUi('enrich_prompt_6cde81df')}
                         </span>
@@ -357,7 +357,7 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
         <ContextMenuLabel>{translateUi('text_block_43c57c1f')}</ContextMenuLabel>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void handleEnrich()}>
-          <Wand2 className="mr-2 h-4 w-4" /> {translateUi('enrich_prompt_6cde81df')}{' '}
+          <WandSparkles className="mr-2 h-4 w-4" /> {translateUi('enrich_prompt_6cde81df')}{' '}
           <ContextMenuShortcut>R</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem onClick={() => duplicateNode(id)}>

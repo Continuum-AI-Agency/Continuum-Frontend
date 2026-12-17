@@ -4,7 +4,7 @@ import type { MeteredSidebarBilling } from './sidebarBilling';
 
 const metered = (patch: Partial<MeteredSidebarBilling>): MeteredSidebarBilling => ({
   kind: 'metered',
-  href: '/settings?section=billing#credits',
+  href: '/settings/billing#credits',
   planLabel: 'Canvas credits',
   remainingCredits: 80,
   includedRemainingCredits: 0,
@@ -46,7 +46,7 @@ describe('decideLowCreditsNudge', () => {
   });
 
   test('unmetered and planless brands are never nudged', () => {
-    expect(decide({ view: { kind: 'managed', href: '/settings?section=billing' } })).toBe('skip');
+    expect(decide({ view: { kind: 'managed', href: '/settings/billing' } })).toBe('skip');
     expect(decide({ view: null })).toBe('skip');
   });
 });

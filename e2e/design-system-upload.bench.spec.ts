@@ -377,7 +377,7 @@ test('design-system upload: an unredeemed invitee and a signed-out browser', asy
 
   if (redeemed) {
     await step('the Design system card uploads as the invitee', async () => {
-      await page.goto(`${APP}/settings?section=brand-intelligence`, NAV);
+      await page.goto(`${APP}/settings/brand-intelligence`, NAV);
       await expect(card).toBeVisible({ timeout: 180_000 });
       const writes: Array<{ method: string; status: number; body: string }> = [];
       page.on('response', (response) => {

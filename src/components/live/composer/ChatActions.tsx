@@ -15,8 +15,8 @@ import {
   type ExecutionProposal,
   stripProseMarks,
 } from '@continuum/contracts';
-import { ArrowUpRight, Check } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowUpRight, Check } from '@/components/icons';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { cn } from '@/lib/utils';
 import { useCreateExecution } from '../execute/api';

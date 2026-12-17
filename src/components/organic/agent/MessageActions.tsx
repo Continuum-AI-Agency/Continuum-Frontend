@@ -1,8 +1,8 @@
 'use client';
 
-import { CheckIcon, CopyIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { Check, Copy as CopyIcon, RefreshCw } from '@/components/icons';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -64,7 +64,7 @@ export function MessageActions({
                 onClick={handleCopy}
               >
                 {copied ? (
-                  <CheckIcon className="size-3.5 text-emerald-500" />
+                  <Check className="size-3.5 text-emerald-500" />
                 ) : (
                   <CopyIcon className="size-3.5" />
                 )}
@@ -89,7 +89,7 @@ export function MessageActions({
                   disabled={disabled}
                   onClick={onRegenerate}
                 >
-                  <RefreshCwIcon className="size-3.5" />
+                  <RefreshCw className="size-3.5" />
                 </Button>
               }
             />

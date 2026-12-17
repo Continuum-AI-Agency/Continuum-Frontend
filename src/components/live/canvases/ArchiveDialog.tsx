@@ -5,8 +5,8 @@
 // or restored to the rail, a conversation restored to the sessions list.
 
 import type { LiveCanvas, LiveSession } from '@continuum/contracts';
-import { Archive, LayoutGrid, MessagesSquare, RotateCcw } from 'lucide-react';
 import { useLocale } from 'next-intl';
+import { Archive, LayoutGrid, MessagesSquare, RotateCcw } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

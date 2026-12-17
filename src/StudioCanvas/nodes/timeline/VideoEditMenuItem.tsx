@@ -1,6 +1,6 @@
-import { Scissors } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext } from 'react';
+import { Scissors } from '@/components/icons';
 import { ContextMenuItem } from '@/components/ui/context-menu';
 
 export const StartContext = createContext<((sourceId?: string) => void) | null>(null);

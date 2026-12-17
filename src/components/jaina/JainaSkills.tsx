@@ -5,7 +5,7 @@
 // page before the first question. A plan the brand has reads as included; one it lacks offers its
 // plan, the same Billing link the chat's polite answer carries.
 
-import { Check, Lock } from 'lucide-react';
+import { Check, Lock } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { billingHref, PLAN_NAME_FOR_PRODUCT } from '@/lib/billing/productAccess';

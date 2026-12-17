@@ -5,8 +5,8 @@
 // whose step is a human task) straight into the plan.
 
 import type { Execution, ExecutionProposal } from '@continuum/contracts';
-import { Calendar, CalendarCheck, CornerDownRight, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { Calendar, CalendarCheck, CornerDownRight, Plus } from '@/components/icons';
 import {
   Dialog,
   DialogContent,
