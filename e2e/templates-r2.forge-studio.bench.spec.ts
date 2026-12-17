@@ -44,7 +44,7 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:studio:e2e:bench · templates r2 — the Templates tab as round 2 left it, in a REAL Chrome:
@@ -71,7 +71,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //     bun run forge:studio:e2e:bench -- e2e/templates-r2.forge-studio.bench.spec.ts
 // ---------------------------------------------------------------------------
 
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = 'duane@continuumai.agency';

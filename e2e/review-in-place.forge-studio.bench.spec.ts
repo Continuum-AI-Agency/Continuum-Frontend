@@ -6,11 +6,11 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // Screenshots of "Review in place": the Library's asset detail opened from a Forge job and from an
 // approval card. Fixture backend; the Library side is a REAL StarCraft asset read from prod (read only).
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 const OWNER_EMAIL = 'duane@continuumai.agency';
 const ASSET = '63db8d43-a823-463f-ad60-249afbd6485e'; // StarCraft image, 1 comment, in_review, 1 version
 const SHOTS = process.env.REVIEW_SHOTS_DIR ?? '/tmp/review-shots';

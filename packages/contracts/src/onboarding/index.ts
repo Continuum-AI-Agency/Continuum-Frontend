@@ -19,6 +19,7 @@ export * from './first-impression';
 export * from './inspirations';
 export * from './instagram';
 export * from './intake';
+export * from './preview';
 export * from './readiness';
 export * from './readiness-criteria';
 export * from './readiness-summary';

@@ -295,6 +295,27 @@ describe('executeWorkflow', () => {
     expect(rehydrateWorkflowMediaNodes).toHaveBeenCalledTimes(0);
   });
 
+  it('stops malformed saved document inputs before enrichment', async () => {
+    for (const documents of [null, {}, [null, 1, { content: '  ' }]]) {
+      useStudioStore.setState({
+        nodes: [
+          {
+            id: 'file',
+            type: 'document',
+            position: { x: 0, y: 0 },
+            data: { value: '', documents },
+          },
+          { id: 'prompt', type: 'string', position: { x: 0, y: 0 }, data: { value: 'Summarize' } },
+        ],
+        edges: [{ id: 'edge', source: 'file', target: 'prompt', targetHandle: 'document' }],
+      });
+      const controls = buildControls(mock());
+      await executeWorkflow(controls as never, { targetNodeId: 'prompt' });
+      expect(controls.executeEnrichment).not.toHaveBeenCalled();
+      expect(useStudioStore.getState().nodes.find((n) => n.id === 'file')?.selected).toBe(true);
+    }
+  });
+
   it('rejects blank or malformed durable reference metadata before hydration', async () => {
     const invalidReferences = [
       { sourcePath: '   ', sourceUrl: '\t' },
@@ -3324,7 +3345,8 @@ describe('an edge that exists is never reported as missing', () => {
         id: 'cutout',
         type: 'action',
         position: { x: 0, y: 0 },
-        data: { actionId: 'image.removeBackground', config: {} },
+        // This test stubs the matte operation. The default engine is Nano Banana 3.
+        data: { actionId: 'image.removeBackground', config: { engine: 'matte' } },
       },
     ] as StudioNode[]);
     useStudioStore

@@ -19,6 +19,7 @@ import type {
   BackendExtendVideoRequestPayload,
 } from '@/lib/types/chatImage';
 import type {
+  CanvasDocument,
   ExtendVideoNodeData,
   ImageNodeData,
   NanoGenNodeData,
@@ -183,16 +184,20 @@ function resolveInputValue(
 
   const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
   if (sourceNode) {
-    if (sourceNode.type === 'string' && sourceNode.data.value) {
-      return { text: sourceNode.data.value as string };
+    if (
+      sourceNode.type === 'string' &&
+      typeof sourceNode.data.value === 'string' &&
+      sourceNode.data.value
+    ) {
+      return { text: sourceNode.data.value };
     }
     if (sourceNode.type === 'image') {
-      const ref = imageRefFromValue((sourceNode.data as any).image as string | undefined);
+      const ref = imageRefFromValue(savedString(sourceNode.data.image));
       if (ref) {
         return {
           image: ref.data,
           imageUrl: ref.imageUrl,
-          fileName: (sourceNode.data as any).fileName,
+          fileName: savedString(sourceNode.data.fileName),
         };
       }
     }
@@ -249,25 +254,23 @@ function resolveVideoInput(
 
   const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
   if (sourceNode?.type === 'video') {
-    const parsed = parseDataUrl((sourceNode.data as any).video as string | undefined);
+    const parsed = parseDataUrl(savedString(sourceNode.data.video));
     if (parsed?.base64) {
       return {
         data: parsed.base64,
         mimeType: parsed.mimeType,
-        filename: (sourceNode.data as any).fileName,
-        sourcePath: (sourceNode.data as any).sourcePath,
-        sourceUrl: (sourceNode.data as any).sourceUrl,
+        filename: savedString(sourceNode.data.fileName),
+        sourcePath: savedString(sourceNode.data.sourcePath),
+        sourceUrl: savedString(sourceNode.data.sourceUrl),
       };
     }
     const sourceUrl =
-      (typeof (sourceNode.data as any).sourceUrl === 'string' &&
-        (sourceNode.data as any).sourceUrl.trim()) ||
-      (typeof (sourceNode.data as any).video === 'string' && (sourceNode.data as any).video.trim());
+      savedString(sourceNode.data.sourceUrl)?.trim() || savedString(sourceNode.data.video)?.trim();
     if (sourceUrl) {
       return {
         mimeType: 'video/mp4',
-        filename: (sourceNode.data as any).fileName,
-        sourcePath: (sourceNode.data as any).sourcePath,
+        filename: savedString(sourceNode.data.fileName),
+        sourcePath: savedString(sourceNode.data.sourcePath),
         sourceUrl,
       };
     }
@@ -301,13 +304,13 @@ function resolveExtendVideoInput(
 
   const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
   if (sourceNode?.type === 'video') {
-    const rawVideo = (sourceNode.data as any).video as string | undefined;
+    const rawVideo = savedString(sourceNode.data.video);
     const parsed = parseDataUrl(rawVideo);
     if (parsed?.base64) {
       return {
         data: parsed.base64,
         mimeType: parsed.mimeType,
-        filename: (sourceNode.data as any).fileName,
+        filename: savedString(sourceNode.data.fileName),
       };
     }
     if (typeof rawVideo === 'string' && rawVideo.trim()) {
@@ -317,8 +320,8 @@ function resolveExtendVideoInput(
   }
 
   if (isVideoGeneratorNodeType(sourceNode?.type) || sourceNode?.type === 'extendVideo') {
-    const generatedVideo = (sourceNode.data as any).generatedVideo as string | undefined;
-    const generatedVideoUrl = (sourceNode.data as any).generatedVideoUrl as string | undefined;
+    const generatedVideo = savedString(sourceNode.data.generatedVideo);
+    const generatedVideoUrl = savedString(sourceNode.data.generatedVideoUrl);
     const parsed = parseDataUrl(generatedVideo);
     if (parsed?.base64) {
       return { data: parsed.base64, mimeType: parsed.mimeType };
@@ -403,7 +406,7 @@ function resolveAudioInput(
 
   const sourceNode = nodes.find((n) => n.id === incomingEdge.source);
   if (sourceNode?.type === 'audio') {
-    const parsed = parseDataUrl((sourceNode.data as any).audio as string | undefined);
+    const parsed = parseDataUrl(savedString(sourceNode.data.audio));
     if (parsed?.base64) {
       return { base64: parsed.base64, mimeType: parsed.mimeType };
     }
@@ -412,53 +415,41 @@ function resolveAudioInput(
   return undefined;
 }
 
-// Resolved document entry for the enrich/generation payload. The server reads
-// these in priority order: extractedText > sourceUrl > sourceDocumentId > content.
-type ResolvedDocument = {
-  name: string;
-  // Pre-extracted text (brand_documents with pre-parsed chunks; best path).
-  extractedText?: string;
-  // Signed storage URL (server fetches and reads the file).
-  sourceUrl?: string;
-  // brand_profiles.brand_documents row id (server loads pre-extracted chunks).
-  sourceDocumentId?: string;
-  // Base64 data URL (last-resort fallback for locally-uploaded files).
-  content?: string;
-  type: 'pdf' | 'txt';
-};
+// Saved canvas fields predate the current node types. Preserve the original string bytes.
+export const savedString = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-function resolveDocumentInput(
-  nodeId: string,
-  handleId: string,
-  resolvedData: Map<string, NodeOutput>,
-  nodes: StudioNode[],
-  edges: Edge[],
-): ResolvedDocument[] | undefined {
-  const incomingEdges = edges.filter((e) => e.target === nodeId && e.targetHandle === handleId);
+export function isSavedRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  if (incomingEdges.length === 0) return undefined;
-
-  const documents: ResolvedDocument[] = [];
-
-  for (const edge of incomingEdges) {
-    const sourceNode = nodes.find((n) => n.id === edge.source);
-    if (sourceNode?.type !== 'document') continue;
-    const docs = (sourceNode.data as any).documents || [];
-    for (const doc of docs) {
-      // Only include if there is at least one data source to read.
-      const hasSource = doc.extractedText || doc.sourceUrl || doc.sourceDocumentId || doc.content;
-      if (!hasSource) continue;
-      documents.push({
-        name: doc.name || 'document',
-        extractedText: doc.extractedText ?? undefined,
-        sourceUrl: doc.sourceUrl ?? undefined,
-        sourceDocumentId: doc.sourceDocumentId ?? undefined,
-        content: doc.content ?? undefined,
-        type: doc.type ?? 'txt',
-      });
-    }
+export function savedDocuments(source: StudioNode | undefined): CanvasDocument[] {
+  if (source?.type !== 'document' || !Array.isArray(source.data.documents)) return [];
+  const documents: CanvasDocument[] = [];
+  for (const entry of source.data.documents) {
+    if (!isSavedRecord(entry)) continue;
+    const extractedText = savedString(entry.extractedText);
+    const sourceUrl = savedString(entry.sourceUrl);
+    const sourceDocumentId = savedString(entry.sourceDocumentId);
+    const content = savedString(entry.content);
+    if (![extractedText, sourceUrl, sourceDocumentId, content].some((value) => value?.trim()))
+      continue;
+    const name = savedString(entry.name);
+    documents.push({
+      name: name?.trim() ? name : 'document',
+      type: entry.type === 'pdf' ? 'pdf' : 'txt',
+      extractedText,
+      sourceUrl,
+      sourceDocumentId,
+      content,
+    });
   }
+  return documents;
+}
 
+function resolveDocumentInput(nodeId: string, nodes: StudioNode[], edges: Edge[]) {
+  const documents = edges
+    .filter((edge) => edge.target === nodeId && edge.targetHandle === 'document')
+    .flatMap((edge) => savedDocuments(nodes.find((node) => node.id === edge.source)));
   return documents.length > 0 ? documents : undefined;
 }
 
@@ -561,7 +552,7 @@ export async function buildEnrichPayload(
   const video = resolveVideoInput(node.id, 'video', resolvedData, allNodes, allEdges);
 
   // Resolve Documents (Multiple)
-  const documents = resolveDocumentInput(node.id, 'document', resolvedData, allNodes, allEdges);
+  const documents = resolveDocumentInput(node.id, allNodes, allEdges);
 
   if (!prompt && !images.length && !audio && !documents?.length && !video) {
     if (node.type === 'string') {
@@ -681,20 +672,20 @@ export function buildNanoGenPayload(
     data.model === NANO_BANANA_3_CANVAS_MODEL
       ? NANO_BANANA_3_WIRE_MODEL
       : data.model === 'nano-banana'
-      ? 'gemini-2.5-flash-image'
-      : data.model === 'nano-banana-pro'
-        ? 'gemini-3-pro-image'
-        : data.model === 'nano-banana-2'
-          ? 'gemini-3.1-flash-image'
-          : data.model === 'nano-banana-2-lite'
-            ? 'gemini-3.1-flash-lite-image'
-            : data.model === 'gpt-image-2'
-              ? 'gpt-image-2'
-              : data.model === 'flux-2-pro'
-                ? 'fal-ai/flux-2-pro/edit'
-                : data.model === 'flux-2-max'
-                  ? 'fal-ai/flux-2-max/edit'
-                  : data.model;
+        ? 'gemini-2.5-flash-image'
+        : data.model === 'nano-banana-pro'
+          ? 'gemini-3-pro-image'
+          : data.model === 'nano-banana-2'
+            ? 'gemini-3.1-flash-image'
+            : data.model === 'nano-banana-2-lite'
+              ? 'gemini-3.1-flash-lite-image'
+              : data.model === 'gpt-image-2'
+                ? 'gpt-image-2'
+                : data.model === 'flux-2-pro'
+                  ? 'fal-ai/flux-2-pro/edit'
+                  : data.model === 'flux-2-max'
+                    ? 'fal-ai/flux-2-max/edit'
+                    : data.model;
   // The size the model will actually be sent. Every value that is not legal FOR THIS
   // MODEL — an agent-written "1024px", a 512px left behind by a switch to Pro — is
   // corrected here rather than travelling on to a 400. `undefined` means the model

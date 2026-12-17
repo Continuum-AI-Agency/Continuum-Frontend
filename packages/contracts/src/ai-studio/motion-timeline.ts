@@ -1137,6 +1137,58 @@ export function splitTextInHtml(html: string, hfId: string, by: 'word' | 'char' 
   return `${html.slice(0, start)}${split}${html.slice(end)}`;
 }
 
+/**
+ * The composition as a TEMPLATE needs it: every copy element (`data-hf-copy`) whose words sit in
+ * text-only `<span>`s — split_text's, or kinetic type built by hand — is one text again, so
+ * Forge binds it as one field, and the animations of those spans move onto the element itself
+ * (their stagger goes; the timing of the first stays). Per-word styling does not survive into
+ * the template. The film keeps its words; only what becomes an After Effects template is joined.
+ */
+export function joinSplitCopyForTemplate(html: string): { html: string; joined: string[] } {
+  const joined: string[] = [];
+  const parentOf = new Map<string, string>();
+  const copy = /<([A-Za-z][\w-]*)\b([^>]*?)\sdata-hf-copy=(["'])[^"']*\3([^>]*)>/g;
+  const word = /^<span\b([^>]*)>([^<]*)<\/span>/i;
+  let body = stripMotionBlocks(html);
+  for (const match of [...body.matchAll(copy)]) {
+    const id = /\sdata-hf-id=(["'])([^"']+)\1/.exec(match[0])?.[2];
+    if (!id) continue;
+    const start = body.indexOf(match[0]) + match[0].length;
+    const closing = `</${(match[1] ?? '').toLowerCase()}`;
+    let at = start;
+    let text = '';
+    const spans: string[] = [];
+    for (;;) {
+      const space = /^\s*/.exec(body.slice(at))?.[0] ?? '';
+      const next = word.exec(body.slice(at + space.length));
+      if (!next) break;
+      text += space + (next[2] ?? '');
+      at += space.length + next[0].length;
+      spans.push(/\sdata-hf-id=(["'])([^"']+)\1/.exec(` ${next[1] ?? ''}`)?.[2] ?? '');
+    }
+    const tail = /^\s*/.exec(body.slice(at))?.[0] ?? '';
+    if (
+      spans.length === 0 ||
+      body.slice(at + tail.length, at + tail.length + closing.length).toLowerCase() !== closing
+    )
+      continue;
+    body = `${body.slice(0, start)}${text}${tail}${body.slice(at + tail.length)}`;
+    joined.push(id);
+    for (const span of spans) if (span) parentOf.set(span, id);
+  }
+  if (joined.length === 0) return { html, joined };
+  const doc = readMotionFromHtml(html);
+  const animations = doc.animations.map((animation) => {
+    if (!animation.targets.some((target) => parentOf.has(target))) return animation;
+    const targets = [...new Set(animation.targets.map((target) => parentOf.get(target) ?? target))];
+    const { stagger: _stagger, ...rest } = animation;
+    return targets.length === animation.targets.length
+      ? { ...animation, targets }
+      : { ...rest, targets };
+  });
+  return { html: writeMotionToHtml(body, { ...doc, animations }), joined };
+}
+
 /** Ops in order against a composition: `split_text` on the HTML, the rest on its motion. */
 export function applyMotionOpsToHtml(
   html: string,

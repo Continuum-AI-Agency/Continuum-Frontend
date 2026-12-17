@@ -18,6 +18,7 @@ import {
   test,
 } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import copy from '../messages/forge/en.json';
 import { type MintedSession, mintSessionBundleForEmail } from './support/auth';
 import {
   BINDING_ID,
@@ -26,7 +27,7 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:studio:e2e:bench · template sheet — a template's detail as a Deployment-style sheet,
@@ -45,7 +46,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //     bun run forge:studio:e2e:bench -- e2e/template-sheet.forge-studio.bench.spec.ts
 // ---------------------------------------------------------------------------
 
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = 'duane@continuumai.agency';
@@ -63,13 +64,12 @@ const FORMATS = [
 
 /** Every sentence a CHECKS row must say about what it checks. */
 const CHECK_WHAT: Record<string, string> = {
-  Parse: 'Opens the After Effects file and lists its formats, editable layers and fonts.',
-  Fonts:
-    'Checks the font repository holds every typeface the template uses — the brand’s own uploads plus house faces. Renders are refused while one is missing.',
-  Build:
-    'Turns the file into a renderable template: works out its fields, builds its table, seeds a sample row, validates the spec.',
-  'Test render': 'Renders one watermarked frame to prove each variable reaches its layer.',
-  Publish: 'Adds it to the render catalog so this brand can render it.',
+  [copy.read_your_file_ce9f3a54]: copy.we_open_your_after_effects_file_and_e3c337b4,
+  [copy.fonts_3680fcad]: copy.we_check_we_have_every_font_your_te_8a7626b1,
+  [copy.set_up_4da10f1f]: copy.we_turn_your_file_into_a_template_y_b05d27b1,
+  [copy.connect_layers_9f331dfe]: copy.we_link_every_layer_you_can_change__e03b0398,
+  [copy.test_render_a21b9c39]: copy.we_render_one_watermarked_frame_to__49737d9d,
+  [copy.publish_859390eb]: copy.we_make_the_template_available_to_r_76c7b034,
 };
 
 let session: MintedSession | null = null;
@@ -425,7 +425,7 @@ test.describe('Forge Studio — template sheet', () => {
   ]) {
     const size = `${viewport.width}x${viewport.height}`;
 
-    test(`SHEET ${size} · facts, five self-explaining checks, one-row variables, tabs that keep edits`, async ({
+    test(`SHEET ${size} · facts, six self-explaining checks, one-row variables, tabs that keep edits`, async ({
       browser,
     }) => {
       const { page, fixtures } = await openSheet(browser, viewport);
@@ -445,10 +445,10 @@ test.describe('Forge Studio — template sheet', () => {
       await expect(factOf('Sets')).toHaveText('1');
       await expect(factOf('Last render').getByRole('img', { name: '2 of 3 done' })).toBeVisible();
 
-      // CHECKS: five rows, each saying what it checks.
+      // CHECKS: six rows, each saying what it checks.
       const checks = page.getByRole('list', { name: 'Checks' });
       const rows = checks.getByRole('listitem');
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(6);
       for (const [index, [name, what]] of Object.entries(CHECK_WHAT).entries()) {
         const row = rows.nth(index);
         await expect(row.locator('.font-mono').first()).toHaveText(name);

@@ -10221,12 +10221,16 @@ export type Database = {
           id: string
           input_hash: string
           last_heartbeat_at: string | null
+          last_sequence: number | null
           prompt_version: number
           readiness_score_id: string | null
           request_context: Json | null
           result: Json | null
+          save_state: string | null
+          save_token: string | null
           started_at: string
           status: string
+          terminal_token: string | null
         }
         ComputedFields: never
         Insert: {
@@ -10237,12 +10241,16 @@ export type Database = {
           id?: string
           input_hash: string
           last_heartbeat_at?: string | null
+          last_sequence?: number | null
           prompt_version: number
           readiness_score_id?: string | null
           request_context?: Json | null
           result?: Json | null
+          save_state?: string | null
+          save_token?: string | null
           started_at?: string
           status: string
+          terminal_token?: string | null
         }
         Update: {
           brand_id?: string
@@ -10252,12 +10260,16 @@ export type Database = {
           id?: string
           input_hash?: string
           last_heartbeat_at?: string | null
+          last_sequence?: number | null
           prompt_version?: number
           readiness_score_id?: string | null
           request_context?: Json | null
           result?: Json | null
+          save_state?: string | null
+          save_token?: string | null
           started_at?: string
           status?: string
+          terminal_token?: string | null
         }
         Relationships: [
           {
@@ -13876,6 +13888,14 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_preview_save: {
+        Args: {
+          p_approval: boolean
+          p_run_id: string
+          p_token: string
+        }
+        Returns: boolean
+      }
       cleanup_old_canvas_sessions: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -14057,6 +14077,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_preview_job: {
+        Args: {
+          p_brand_id: string
+          p_input_hash: string
+          p_payload: Json
+          p_run_id: string
+        }
+        Returns: string
+      }
       decrypt_token: { Args: { ct: string }; Returns: string }
       decrypt_tokens: { Args: { p_cts: string[] }; Returns: string[] }
       delete_canvas_workspace: {
@@ -14151,6 +14180,14 @@ export type Database = {
           p_source_id: string
           p_source_type: string
           p_status: string
+        }
+        Returns: boolean
+      }
+      finish_preview_save: {
+        Args: {
+          p_error: string
+          p_run_id: string
+          p_token: string
         }
         Returns: boolean
       }
@@ -14316,6 +14353,14 @@ export type Database = {
       }
       heartbeat_creative_strategy_job: {
         Args: { p_job_id: string; p_worker_id: string }
+        Returns: boolean
+      }
+      heartbeat_preview_job: {
+        Args: {
+          p_attempt: number
+          p_job_id: string
+          p_worker_id: string
+        }
         Returns: boolean
       }
       integration_platform_key: { Args: { p_type: string }; Returns: string }
@@ -14744,6 +14789,21 @@ export type Database = {
         Args: { brand_id: string; tz: string }
         Returns: string
       }
+      settle_preview_run: {
+        Args: {
+          p_error: Json
+          p_events: Json
+          p_lease: Json
+          p_readiness_score_id: string
+          p_result: Json
+          p_run_id: string
+          p_save_state: string
+          p_stale_ms: number
+          p_status: string
+          p_token: string
+        }
+        Returns: boolean
+      }
       sweep_expired_brand_documents: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -14782,6 +14842,7 @@ export type Database = {
         Args: { p_expected_next: string; p_next: string; p_task_id: string }
         Returns: boolean
       }
+      watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
       watchman_bot_secret: { Args: { p_watchman_id: string }; Returns: string }
       watchman_budget: { Args: { p_watchman_id: string }; Returns: Json }
       watchman_claim_due_schedules: {
@@ -14915,7 +14976,15 @@ export type Database = {
         Args: { p_env?: string; p_lease_ttl_sec?: number; p_queue: string }
         Returns: number
       }
-      watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
+      write_preview_event: {
+        Args: {
+          p_event: Json
+          p_lease: Json
+          p_run_id: string
+          p_sequence: number
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       automation_run_status: "queued" | "running" | "completed" | "failed"

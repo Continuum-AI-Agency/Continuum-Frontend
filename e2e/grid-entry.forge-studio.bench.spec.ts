@@ -17,7 +17,7 @@ import {
   installForgeFixtures,
   STARCRAFT_BRAND_ID,
 } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // forge:studio:e2e:bench — entering data in the Render grid, in a real Chrome.
 //
@@ -45,7 +45,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //     FORGE_STUDIO_DIST_DIR=.next/forge-studio-e2e-entry \
 //     bun run forge:studio:e2e:bench -- e2e/grid-entry.forge-studio.bench.spec.ts
 
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = 'duane@continuumai.agency';

@@ -7,8 +7,8 @@ import {
   brandBookReanalysisPayload,
   brandBookSectionLabel,
   canGenerateBrandBook,
-  runBrandBookGeneration,
   reanalysisOutcome,
+  runBrandBookGeneration,
   waitForBrandBookRefresh,
 } from './brandBookGeneration';
 
@@ -184,7 +184,9 @@ describe('brandBookReanalysisPayload', () => {
       scrape,
       audience: '  Commuters and tourists in Cali.  ',
     });
-    expect(out.brandProfile.target_audience).toEqual({ summary: 'Commuters and tourists in Cali.' });
+    expect(out.brandProfile.target_audience).toEqual({
+      summary: 'Commuters and tourists in Cali.',
+    });
     expect(out.runContext.integration_account_ids).toEqual([]);
   });
 
@@ -348,10 +350,36 @@ describe('waitForBrandBookRefresh', () => {
 });
 
 describe('reanalysisOutcome', () => {
-  const book = (edited: boolean) => ({ refreshed_at: '2026-11-21T10:01:00Z', brand_md_is_edited: edited });
+  const book = (edited: boolean) => ({
+    refreshed_at: '2026-11-21T10:01:00Z',
+    brand_md_is_edited: edited,
+  });
+
+  it('a refreshed book alone cannot prove that this preview was saved', () => {
+    const params = {
+      fresh: book(false),
+      commitError: null,
+      keptEdits: false,
+      discardRequested: false,
+    };
+    expect(reanalysisOutcome({ ...params, saveState: undefined }).variant).toBe('info');
+    expect(reanalysisOutcome({ ...params, saveState: 'saving' }).variant).toBe('info');
+    expect(reanalysisOutcome({ ...params, saveState: 'unknown' }).variant).toBe('info');
+    expect(reanalysisOutcome({ ...params, saveState: 'superseded' }).variant).toBe('error');
+    expect(reanalysisOutcome({ ...params, saveState: 'failed' }).variant).toBe('error');
+    expect(reanalysisOutcome({ ...params, saveState: 'saved' }).variant).toBe('success');
+  });
 
   it('does not claim the analysis was saved while the page has not updated', () => {
-    expect(reanalysisOutcome({ fresh: null, commitError: null, keptEdits: false, discardRequested: true })).toEqual({
+    expect(
+      reanalysisOutcome({
+        saveState: 'saved',
+        fresh: null,
+        commitError: null,
+        keptEdits: false,
+        discardRequested: true,
+      }),
+    ).toEqual({
       title: 'brandDnaReanalyzeFinished',
       description: 'brandDnaReanalyzeDoneLater',
       variant: 'info',
@@ -360,7 +388,13 @@ describe('reanalysisOutcome', () => {
 
   it('says the analysis was not saved when the Backend recorded a failed commit', () => {
     expect(
-      reanalysisOutcome({ fresh: null, commitError: 'write failed', keptEdits: false, discardRequested: false }),
+      reanalysisOutcome({
+        saveState: 'failed',
+        fresh: null,
+        commitError: 'write failed',
+        keptEdits: false,
+        discardRequested: false,
+      }),
     ).toEqual({
       title: 'brandDnaReanalyzeFailed',
       description: 'brandDnaReanalyzeNotSaved',
@@ -370,16 +404,34 @@ describe('reanalysisOutcome', () => {
 
   it('says so when the edit it was told to replace is still there', () => {
     expect(
-      reanalysisOutcome({ fresh: book(true), commitError: null, keptEdits: false, discardRequested: true }),
+      reanalysisOutcome({
+        saveState: 'saved',
+        fresh: book(true),
+        commitError: null,
+        keptEdits: false,
+        discardRequested: true,
+      }),
     ).toMatchObject({ description: 'brandDnaReanalyzeDoneEditKept', variant: 'success' });
   });
 
   it('reports kept edits and a clean swap as they are', () => {
     expect(
-      reanalysisOutcome({ fresh: book(true), commitError: null, keptEdits: true, discardRequested: false }).description,
+      reanalysisOutcome({
+        saveState: 'saved',
+        fresh: book(true),
+        commitError: null,
+        keptEdits: true,
+        discardRequested: false,
+      }).description,
     ).toBe('brandDnaReanalyzeDoneKeptEdits');
     expect(
-      reanalysisOutcome({ fresh: book(false), commitError: null, keptEdits: false, discardRequested: true }).description,
+      reanalysisOutcome({
+        saveState: 'saved',
+        fresh: book(false),
+        commitError: null,
+        keptEdits: false,
+        discardRequested: true,
+      }).description,
     ).toBe('brandDnaReanalyzeDoneDescription');
   });
 });

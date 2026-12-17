@@ -4,6 +4,35 @@ End-to-end tests for the Next.js app, driven by Playwright against a real browse
 (Chromium). Auth is exercised through real Supabase GoTrue sessions minted with
 the service-role admin API.
 
+## Forge template sheet
+
+From the monorepo root, `bun run verify:forge-sheet --preflight-only` checks local
+origins, key availability and the 50 GiB disk floor without starting services or
+writing evidence. The default is also preflight only. A green preflight does
+not establish that Chrome, Supabase, the fixture or the publisher works.
+
+For an authorized evidence run, `bun run verify:forge-sheet --run-and-publish`
+requires a clean paired checkout, Chrome, user systemd with IP filtering, a
+running isolated local stack on 54321, and Frontend `.env.local`. The stack must
+contain the baseline plus `supabase/baseline/forge-sheet.sql`. The verifier never
+resets or hydrates it. It signs in via password, loads /forge on port 3115 and
+uses contract fixtures at port 4498. The English Checks list must distinguish
+pending verification, a completed or failed read and a keyless publication.
+Each of the two cold starts opens fresh contexts at both viewport sizes.
+
+The evidence run uploads cropped checks and a sanitized request sequence to
+the approved benchmark prefix. Keep staging on any failure. Treat the local
+receipts as fixture evidence only. The root `triage:forge-sheet` command reads
+a reviewed JSON record from stdin. Its test supplies the report, reproduction,
+candidate and release shapes. Only an independently authorized read-only replay
+can supply the served revision and post-release observations.
+
+The older Studio suite uses production authentication even with fixture API
+responses. It requires explicit hosted authorization. `FORGE_STUDIO_LIVE=hosted-fixtures`
+selects production auth with intercepted API calls. `FORGE_STUDIO_LIVE=1` selects
+a local backend with hosted data and can make persistent changes. Neither mode
+is part of the local verifier.
+
 ## Bundle first-load benchmark
 
 With local Supabase running, hydrated, and `.env.local` configured, run from the Frontend:

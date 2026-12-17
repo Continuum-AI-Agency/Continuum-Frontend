@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { type MintedSession, mintSessionBundleForEmail } from './support/auth';
 import { installForgeFixtures, STARCRAFT_BRAND_ID } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // forge:ledger:posters:e2e:bench, the page step. Spawned by the Backend half
 // (Continuum-Backend/scripts/forge-ledger-posters-e2e-bench.ts), which has just driven a REAL fleet
@@ -26,7 +26,7 @@ const PAYLOAD = process.env.FORGE_LEDGER_POSTERS_PAYLOAD;
 const OWNER_EMAIL = 'duane@continuumai.agency';
 const FLEET_HOST = 'https://picnic-studio-v3-main-storage.s3.us-east-2.amazonaws.com';
 const SHOTS_DIR = resolve(__dirname, '__screenshots__/forge-studio');
-const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
+const { publishableKey, serviceRoleKey } = loadForgeHostedEnv();
 
 let session: MintedSession | null = null;
 

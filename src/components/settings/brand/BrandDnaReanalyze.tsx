@@ -6,9 +6,9 @@
 // not passed along. The user's edits are replaced only if they ask, and only by the Backend once
 // the new analysis is stored.
 
+import { sha256Hex } from '@continuum/contracts';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { sha256Hex } from '@continuum/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -183,14 +183,14 @@ export function BrandDnaReanalyze({
         fetchBook: fetchBrandBookClient,
         signal: controller.signal,
       });
-      const status =
-        fresh || !runId
-          ? null
-          : await fetchPreviewStatus(runId, { signal: controller.signal }).catch(() => null);
+      const status = !runId
+        ? null
+        : await fetchPreviewStatus(runId, { signal: controller.signal }).catch(() => null);
       if (controller.signal.aborted) return;
       const outcome = reanalysisOutcome({
         fresh,
         commitError: status?.commitError ?? null,
+        saveState: status?.saveState ?? 'unknown',
         keptEdits: isEdited && !discardEdits,
         discardRequested: discardEditSha256 !== null,
       });

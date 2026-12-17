@@ -17,10 +17,10 @@ import {
   apiRenderJobListResponseSchema,
   apiRenderJobSchema,
   apiRenderPreflightRequestSchema,
-  apiRenderSuggestRowsRequestSchema,
-  apiRenderSuggestRowsResponseSchema,
   apiRenderPreflightResponseSchema,
   apiRenderSlackChannelListResponseSchema,
+  apiRenderSuggestRowsRequestSchema,
+  apiRenderSuggestRowsResponseSchema,
   apiRenderTemplateContractSchema,
   apiRenderTemplateListResponseSchema,
   apiRenderTemplateSummarySchema,
@@ -38,6 +38,7 @@ import {
   type TemplateSource,
   type TemplateSourceSummary,
   templateDisplayName,
+  templateMappingReviewSchema,
   templateSourceSchema,
   templateSourceSummarySchema,
   updateForgeRenderSetRequestSchema,
@@ -177,7 +178,7 @@ const contractVariables = [
   { key: 'watermark_logo', label: 'Brand logo', kind: 'image', required: true, reserved: true },
 ] as const;
 
-function promoContract(displayName: string | null): ApiRenderTemplateContract {
+export function promoContract(displayName: string | null): ApiRenderTemplateContract {
   return apiRenderTemplateContractSchema.parse({
     template: promoSummary(displayName),
     variables: contractVariables,
@@ -268,7 +269,9 @@ function parseFor(filename: string): TemplateParse {
   };
 }
 
-function templateSources(state: FixtureState): TemplateSource[] {
+function templateSources(
+  state: Pick<FixtureState, 'brandId' | 'promoting' | 'promoTitle'>,
+): TemplateSource[] {
   return [
     {
       assetId: PROMO_ASSET_ID,
@@ -280,8 +283,8 @@ function templateSources(state: FixtureState): TemplateSource[] {
       ratios: ['1:1', '9:16'],
       slotCount: 5,
       forgeRunId: 'run_sc_promo_v1',
-      forgeState: 'published',
-      templateKey: PROMO_TEMPLATE_KEY,
+      forgeState: state.promoting ? 'promoting' : 'published',
+      templateKey: state.promoting ? null : PROMO_TEMPLATE_KEY,
       displayName: state.promoTitle,
       createdAt: '2026-09-10T09:00:00.000Z',
       updatedAt: '2026-09-14T09:00:00.000Z',
@@ -302,10 +305,12 @@ function templateSources(state: FixtureState): TemplateSource[] {
       createdAt: '2026-09-12T09:00:00.000Z',
       updatedAt: '2026-09-13T09:00:00.000Z',
     },
-  ].map((source) => templateSourceSchema.parse({ brandId: STARCRAFT_BRAND_ID, ...source }));
+  ].map((source) => templateSourceSchema.parse({ brandId: state.brandId, ...source }));
 }
 
-function templateSourceSummaries(state: FixtureState): TemplateSourceSummary[] {
+export function templateSourceSummaries(
+  state: Pick<FixtureState, 'brandId' | 'promoting' | 'promoTitle'>,
+): TemplateSourceSummary[] {
   return templateSources(state).map((source) =>
     templateSourceSummarySchema.parse({
       ...source,
@@ -536,6 +541,8 @@ function seededJobs(): ApiRenderJob[] {
 export type FixtureMeta = 'connected' | 'not_connected';
 
 export type FixtureState = {
+  brandId: string;
+  promoting: boolean;
   promoTitle: string;
   meta: FixtureMeta;
   /** Held before a single-row preflight answers, so a response can land mid-typing (D7). */
@@ -718,6 +725,30 @@ const ROUTES: Array<[method: string, path: RegExp, handler: Handler]> = [
       return ok(templateSources(fixtures.state)[0]);
     },
   ],
+  [
+    'GET',
+    /^\/api\/ai-studio\/templates\/[0-9a-f-]{36}\/mapping-review$/,
+    () =>
+      ok(
+        templateMappingReviewSchema.parse({
+          state: 'unavailable',
+          identityAvailable: false,
+          matchedSlots: 0,
+          slotCount: 5,
+          fields: [],
+          unmatchedSlots: [],
+          ignoredSlots: [],
+        }),
+      ),
+  ],
+  ['GET', /^\/api\/ai-studio\/template-variants$/, () => ok({ items: [] })],
+  ['GET', /^\/api\/ai-studio\/templates\/variant-defaults$/, () => ok({ items: [] })],
+  [
+    'GET',
+    /^\/api\/ai-studio\/templates\/(?:[0-9a-f-]{36}\/)?revision-variants$/,
+    () => ok({ items: [] }),
+  ],
+  ['GET', /^\/api\/ai-studio\/templates\/[0-9a-f-]{36}\/bundle$/, () => ok({ bundle: null })],
   ['GET', /^\/api\/ai-studio\/templates\/[0-9a-f-]{36}\/variables$/, () => ok(variablesResponse())],
   ['PUT', /^\/api\/ai-studio\/templates\/[0-9a-f-]{36}\/variables$/, () => ok({ saved: true })],
   ['GET', /^\/api\/ai-studio\/templates\/[0-9a-f-]{36}\/run$/, () => ok({ run: null })],
@@ -1176,17 +1207,26 @@ function brandIdsOf(query: Record<string, string>, body: unknown): string[] {
  */
 export async function installForgeFixtures(
   context: BrowserContext,
-  options: { meta?: FixtureMeta; preflightDelayMs?: number; refuse?: FixtureOverride[] } = {},
+  options: {
+    brandId?: string;
+    promoting?: boolean;
+    meta?: FixtureMeta;
+    preflightDelayMs?: number;
+    refuse?: FixtureOverride[];
+  } = {},
 ): Promise<ForgeFixtures> {
+  const brandId = options.brandId ?? STARCRAFT_BRAND_ID;
   const fixtures: ForgeFixtures = {
     state: {
+      brandId,
+      promoting: options.promoting ?? false,
       promoTitle: FORGE_FIXTURE.promo.title,
       meta: options.meta ?? 'not_connected',
       preflightDelayMs: options.preflightDelayMs ?? 0,
       sets: [
         forgeRenderSetSchema.parse({
           id: SET_ID,
-          brandId: STARCRAFT_BRAND_ID,
+          brandId,
           bindingId: BINDING_ID,
           name: FORGE_FIXTURE.set.name,
           templateKey: PROMO_TEMPLATE_KEY,
@@ -1197,7 +1237,7 @@ export async function installForgeFixtures(
           updatedAt: '2026-09-14T09:00:00.000Z',
         }),
       ],
-      jobs: seededJobs(),
+      jobs: seededJobs().map((job) => ({ ...job, brandId })),
       lastBatchPreflight: null,
       refuse: options.refuse ?? [],
     },

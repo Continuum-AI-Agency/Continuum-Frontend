@@ -49,7 +49,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { useStudioMetadata } from '@/StudioCanvas/hooks/useStudioMetadata';
 import { findClip } from '@/StudioCanvas/nodes/timeline/workspace/timelineEdits';
 import { isPermanentError } from '../export/variantExports';
@@ -89,7 +89,7 @@ const NONE = 'none';
 const NO_MEDIA = 'The generation finished without returning media.';
 const PROJECT_FORMAT = 'project';
 
-type Status = VideoEditorOpOutput<'generate_status'>;
+type Status = Exclude<VideoEditorOpOutput<'generate_status'>, { generations: unknown }>;
 type Job = {
   jobId: string;
   card: QuickStartCard;
@@ -124,6 +124,7 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
   const polling = jobs.some(isActive);
   useEffect(() => {
     if (!polling) return;
+    const inFlight = new Set<string>();
     const tick = window.setInterval(() => setNow(Date.now()), 1_000);
     const poll = window.setInterval(() => {
       for (const job of jobsRef.current.filter(isActive)) {
@@ -140,9 +141,25 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
           settle({ state: 'failed', error: 'The generation stopped reporting.' });
           continue;
         }
+        if (inFlight.has(job.jobId)) continue;
+        inFlight.add(job.jobId);
         void runOp
           .current('generate_status', { jobId: job.jobId })
-          .then((status) =>
+          .then((response) => {
+            const matches =
+              'generations' in response
+                ? response.generations.filter((entry) => entry.jobId === job.jobId)
+                : [response];
+            const [status] = matches;
+            if (
+              !status ||
+              matches.length !== 1 ||
+              status.jobId !== job.jobId ||
+              ('missing' in response && response.missing.includes(job.jobId))
+            ) {
+              settle({ state: 'failed', error: uiText('resourceNotFound') });
+              return;
+            }
             settle(
               status.state === 'completed' && !status.asset && !status.clipId
                 ? { state: 'failed', error: NO_MEDIA }
@@ -152,8 +169,8 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
                     ...(status.clipId ? { clipId: status.clipId } : {}),
                     ...(status.error ? { error: status.error } : {}),
                   },
-            ),
-          )
+            );
+          })
           // A dropped poll is retried on the next tick; a refusal will not get better.
           .catch((error: unknown) => {
             if (isPermanentError(error))
@@ -161,14 +178,15 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
                 state: 'failed',
                 error: uiErrorText(error),
               });
-          });
+          })
+          .finally(() => inFlight.delete(job.jobId));
       }
     }, POLL_MS);
     return () => {
       window.clearInterval(tick);
       window.clearInterval(poll);
     };
-  }, [polling, uiErrorText]);
+  }, [polling, uiErrorText, uiText]);
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="quick-start-panel">
@@ -271,15 +289,23 @@ export function QuickStartPanel({ studio }: { studio: VideoStudioContext }): Rea
           onClose={() => setActive(null)}
           onStart={async (input) => {
             const started = await runOp.current('generate', input);
-            setJobs((current) => [
-              {
-                jobId: started.jobId,
-                card: active,
-                startedAt: Date.now(),
-                state: started.state,
-              },
-              ...current,
-            ]);
+            const { jobId, state } = started;
+            if (state === 'priced' || !jobId?.trim())
+              throw new LocalizedUiError(uiText('m_aa69543610'));
+            // A replay may already be terminal. Only generate_status carries the media or failure.
+            setJobs((current) =>
+              current.some((job) => job.jobId === jobId)
+                ? current
+                : [
+                    {
+                      jobId,
+                      card: active,
+                      startedAt: Date.now(),
+                      state: state === 'queued' ? 'queued' : 'running',
+                    },
+                    ...current,
+                  ],
+            );
             setActive(null);
           }}
         />
@@ -385,7 +411,7 @@ function QuickStartDialog({
   ]);
   const paid = card.id === 'headless_concept';
   const start = () => {
-    if (!request.ok) return;
+    if (!request.ok || busy) return;
     if (paid && !confirming) {
       setConfirming(true);
       return;
@@ -394,6 +420,7 @@ function QuickStartDialog({
     setError(null);
     onStart(request.input).catch((cause: unknown) => {
       setError(uiErrorText(cause));
+      setConfirming(false);
       setBusy(false);
     });
   };

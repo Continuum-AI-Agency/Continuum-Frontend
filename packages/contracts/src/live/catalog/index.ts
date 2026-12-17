@@ -11,8 +11,10 @@ import { LIVE_AGENCY_CATALOG } from './agency';
 import { LIVE_BOARD_CATALOG } from './board';
 import { LIVE_CALLLIVE_CATALOG } from './calllive';
 import { LIVE_COMPETITION_CATALOG } from './competition';
+import { LIVE_COMPOSED_CATALOG } from './composed';
 import { LIVE_CREATIVE_CATALOG } from './creative';
 import { LIVE_CREATIVES_V2_CATALOG } from './creatives-v2';
+import { LIVE_GOALS_CATALOG } from './goals';
 import { LIVE_KNOWLEDGE_CATALOG } from './knowledge';
 import { LIVE_LISTENING_CATALOG } from './listening';
 import { LIVE_HOME_CATALOG } from './live';
@@ -20,9 +22,12 @@ import { LIVE_MONEY_CATALOG } from './money';
 import { LIVE_NETWORK_CATALOG } from './network';
 import { LIVE_ORGANIC_CATALOG } from './organic';
 import { LIVE_ORGANIC_V2_CATALOG } from './organic-v2';
+import { LIVE_PAID_CHANNELS_CATALOG } from './paid-channels';
 import { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 import { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
+import { LIVE_PRODUCTION_CATALOG } from './production';
 import { LIVE_REMAKE_CATALOG } from './remake';
+import { LIVE_TRACKING_CATALOG } from './tracking';
 import { LIVE_TRENDS_CATALOG } from './trends';
 
 export { LIVE_ACCOUNT_CATALOG } from './account';
@@ -34,6 +39,7 @@ export * from './compare';
 export * from './competition';
 export { LIVE_CREATIVE_CATALOG } from './creative';
 export * from './creatives-v2';
+export { LIVE_GOALS_CATALOG } from './goals';
 export * from './knowledge';
 export { LIVE_LISTENING_CATALOG } from './listening';
 export { LIVE_DEFAULT_NOW_TYPES, LIVE_HOME_CATALOG, LIVE_HOME_TILE_TYPES } from './live';
@@ -46,10 +52,13 @@ export {
 export { LIVE_NETWORK_CATALOG } from './network';
 export { LIVE_ORGANIC_CATALOG } from './organic';
 export * from './organic-v2';
+export { LIVE_PAID_CHANNELS_CATALOG } from './paid-channels';
 export { LIVE_PERFORMANCE_CORE_CATALOG } from './performance-core';
 export { LIVE_PERFORMANCE_OPS_CATALOG } from './performance-ops';
 export * from './present';
+export { LIVE_PRODUCTION_CATALOG } from './production';
 export { LIVE_REMAKE_CATALOG } from './remake';
+export { LIVE_TRACKING_CATALOG } from './tracking';
 export { LIVE_TRENDS_CATALOG } from './trends';
 
 /** Every catalog file by owner key, for benches that check one lane. */
@@ -72,8 +81,45 @@ export const LIVE_CATALOG_PARTS = {
   trends: LIVE_TRENDS_CATALOG,
   remake: LIVE_REMAKE_CATALOG,
   board: LIVE_BOARD_CATALOG,
+  'paid-channels': LIVE_PAID_CHANNELS_CATALOG,
+  production: LIVE_PRODUCTION_CATALOG,
+  tracking: LIVE_TRACKING_CATALOG,
+  goals: LIVE_GOALS_CATALOG,
+  composed: LIVE_COMPOSED_CATALOG,
 } as const satisfies Record<string, readonly LiveCatalogEntry[]>;
 export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
+
+/**
+ * Types no longer offered (owner decision 2026-12-11, one catalog): copies of another type's
+ * figures, or of an Optimizer board card. They still read and draw wherever a canvas or the
+ * Optimizer board already holds them; the gallery and catalog search leave them out.
+ */
+export const LIVE_RETIRED_TYPES: ReadonlySet<string> = new Set([
+  'paid-result-hero',
+  'paid-cost-per-result',
+  'paid-account-kpis',
+  'paid-period-compare',
+  'paid-platforms-overview',
+  'paid-platform-comparison',
+  'paid-spend-share',
+  'paid-results-by-kind',
+  'paid-decisions-waiting',
+  'paid-account-coverage',
+  'opt-result',
+  'opt-decisions',
+  'opt-portfolios',
+  'opt-google-terms',
+  'opt-google-quality',
+  'opt-google-pmax',
+  'opt-google-signal',
+  'opt-meta-events',
+  'opt-meta-structure',
+]);
+
+/** Whether a person or an agent may still pick this entry from the catalog. */
+export function liveCatalogOffers(entry: Pick<LiveCatalogEntry, 'type'>): boolean {
+  return !LIVE_RETIRED_TYPES.has(entry.type);
+}
 
 export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_HOME_CATALOG,
@@ -91,6 +137,11 @@ export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [
   ...LIVE_BOARD_CATALOG,
   ...LIVE_TRENDS_CATALOG,
   ...LIVE_LISTENING_CATALOG,
+  ...LIVE_PAID_CHANNELS_CATALOG,
+  ...LIVE_PRODUCTION_CATALOG,
+  ...LIVE_TRACKING_CATALOG,
+  ...LIVE_GOALS_CATALOG,
+  ...LIVE_COMPOSED_CATALOG,
 ];
 
 const BY_TYPE: ReadonlyMap<string, LiveCatalogEntry> = new Map(

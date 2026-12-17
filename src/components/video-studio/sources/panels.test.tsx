@@ -195,6 +195,81 @@ describe('QuickStartPanel', () => {
   const jobRow = (view: ReturnType<typeof render>, jobId: string) =>
     view.container.querySelector(`[data-generation-job="${jobId}"]`);
 
+  it.each([
+    { state: 'priced', jobId: 'not-a-job' },
+    { state: 'running' },
+  ])('keeps the form open without submitting again or polling a $state non-job', async (response) => {
+    const { studio, calls } = fakeStudio({
+      get_pool: () => ({ assets: pool }),
+      generate: () => response,
+    });
+    const view = render(<QuickStartPanel studio={studio} />);
+    await startCreateImage(view);
+    await view.findByText('Unable to start generation');
+    expect(view.container.querySelector('[data-generation-job]')).toBeNull();
+    expect(calls.filter((call) => call.op.startsWith('generate')).map((call) => call.op)).toEqual([
+      'generate',
+    ]);
+  });
+
+  it(
+    'reads the matching replayed job from a batch without starting another generation',
+    async () => {
+      const { studio, calls, refresh } = fakeStudio({
+        get_pool: () => ({ assets: pool }),
+        generate: () => ({ jobId: 'replay', state: 'completed', replayed: true }),
+        generate_status: () => ({
+          generations: [
+            { jobId: 'other', state: 'failed' },
+            {
+              jobId: 'replay',
+              state: 'completed',
+              asset: { ...pool[0], assetId: 'replayed-result' },
+              clipId: 'clip',
+            },
+          ],
+          missing: [],
+        }),
+      });
+      const view = render(<QuickStartPanel studio={studio} />);
+      await startCreateImage(view);
+      await waitFor(
+        () =>
+          expect(
+            view.container.querySelector('[data-pool-asset="replayed-result"]'),
+          ).not.toBeNull(),
+        { timeout: 8000 },
+      );
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(calls.filter((call) => call.op.startsWith('generate')).map((call) => call.op)).toEqual(
+        ['generate', 'generate_status'],
+      );
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'does not attach another job’s media when the requested job is missing',
+    async () => {
+      const { studio, refresh } = fakeStudio({
+        get_pool: () => ({ assets: pool }),
+        generate: () => ({ jobId: 'missing', state: 'queued' }),
+        generate_status: () => ({
+          generations: [{ jobId: 'other', state: 'completed', clipId: 'wrong' }],
+          missing: ['missing'],
+        }),
+      });
+      const view = render(<QuickStartPanel studio={studio} />);
+      await startCreateImage(view);
+      await waitFor(
+        () => expect(jobRow(view, 'missing')?.getAttribute('data-state')).toBe('failed'),
+        { timeout: 8000 },
+      );
+      expect(refresh).not.toHaveBeenCalled();
+    },
+    TIMEOUT_MS,
+  );
+
   it(
     'a status refused for good settles the job as failed instead of generating on',
     async () => {

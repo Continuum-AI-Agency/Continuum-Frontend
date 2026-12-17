@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  createDocumentRenameSchema,
   DOCUMENT_RETENTION_DEFAULT,
   DOCUMENT_RETENTION_VALUES,
   documentRenameSchema,
@@ -56,6 +57,25 @@ describe('documentScopeSchema', () => {
 });
 
 describe('documentRenameSchema', () => {
+  it('localizes messages without changing trim, required or maximum-length rules', () => {
+    const localized = createDocumentRenameSchema({
+      required: 'Nome obrigatório',
+      tooLong: 'Nome longo demais',
+    });
+    expect(localized.parse({ displayName: '  Authored document  ' })).toEqual(
+      documentRenameSchema.parse({ displayName: '  Authored document  ' }),
+    );
+    expect(localized.safeParse({ displayName: ' ' }).error?.issues[0].message).toBe(
+      'Nome obrigatório',
+    );
+    expect(localized.safeParse({ displayName: 'a'.repeat(256) }).error?.issues[0].message).toBe(
+      'Nome longo demais',
+    );
+    expect(localized.safeParse({ displayName: 'a'.repeat(255) }).success).toBe(true);
+    expect(documentRenameSchema.safeParse({ displayName: '' }).error?.issues[0].message).toBe(
+      'Name is required',
+    );
+  });
   it('trims surrounding whitespace', () => {
     expect(documentRenameSchema.parse({ displayName: '  Brand Bible  ' })).toEqual({
       displayName: 'Brand Bible',

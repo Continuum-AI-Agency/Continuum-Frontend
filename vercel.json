@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "bun run build",
+  "buildCommand": "bun run build && node scripts/verify-promotion.mjs",
   "devCommand": "bun run dev",
   "outputDirectory": ".next",
   "ignoreCommand": "bun scripts/vercel-ignore-build.mjs",

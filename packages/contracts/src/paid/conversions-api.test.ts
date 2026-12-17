@@ -3,7 +3,10 @@ import {
   applyCapiFieldMap,
   capiCsvFieldMap,
   capiEventInputSchema,
+  capiEventIssueFromValidation,
+  capiEventTimeIssue,
   capiEventTimeProblem,
+  capiInvalidEventsErrorSchema,
   capiSendRequestSchema,
 } from './conversions-api';
 
@@ -186,6 +189,42 @@ describe('capiCsvFieldMap', () => {
       email: 'Email',
       phone: 'phone',
       value: 'value',
+    });
+  });
+});
+
+describe('stable CAPI presentation metadata', () => {
+  test('keeps legacy envelopes readable and adds exact time refusal codes', () => {
+    const message = 'event_time is older than 7 days';
+    expect(
+      capiInvalidEventsErrorSchema.parse({
+        error: 'invalid_events',
+        issues: [{ index: 0, message }],
+      }).issues[0],
+    ).toEqual({ index: 0, message });
+    const event = { ...lead, event_time: NOW - 8 * 86400 };
+    expect(capiEventTimeIssue(event, NOW)).toEqual({
+      message,
+      code: 'event_time_too_old',
+      path: ['event_time'],
+      details: { maxAgeDays: 7 },
+    });
+    expect(capiEventTimeProblem(event, NOW)).toBe(message);
+    expect(capiEventTimeIssue({ ...event, action_source: 'physical_store' }, NOW)).toBeNull();
+  });
+  test('uses structured validation codes and preserves diagnostic messages and field paths', () => {
+    const parsed = capiEventInputSchema.safeParse({ ...lead, event_name: 'Purchase' });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    const issue = parsed.error.issues.find((issue) => issue.path[0] === 'custom_data');
+    expect(issue).toBeDefined();
+    if (!issue) return;
+    expect(capiEventIssueFromValidation(issue, 2)).toEqual({
+      index: 2,
+      message: issue.message,
+      code: 'purchase_value_currency_required',
+      path: ['custom_data'],
+      details: { validationCode: 'custom' },
     });
   });
 });

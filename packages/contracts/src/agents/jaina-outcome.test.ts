@@ -29,6 +29,13 @@ describe('jainaRunOutcomeV1Schema', () => {
     } as const;
 
     expect(jainaRunOutcomeV1Schema.parse(outcome).delivery.pdf).toBeNull();
+    expect(jainaRunOutcomeV1Schema.parse(outcome).model_usage.cached_input_tokens).toBe(0);
+    expect(
+      jainaRunOutcomeV1Schema.parse({
+        ...outcome,
+        model_usage: { ...outcome.model_usage, cached_input_tokens: 7 },
+      }).model_usage.cached_input_tokens,
+    ).toBe(7);
     expect(jainaRunOutcomeV1Schema.safeParse({ ...outcome, raw_tool_output: { secret: true } }).success).toBe(false);
   });
 });

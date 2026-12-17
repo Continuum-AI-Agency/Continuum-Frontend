@@ -6,7 +6,13 @@ import { BATCH_COMBINE_MODES, BATCH_ITEM_KINDS } from './batch-node';
 import { designRefModeSchema } from './design-grounding';
 import { IMAGE_EXPORT_FORMATS, VIDEO_EXPORT_FORMATS } from './export-formats';
 import { workflowEditOpSchema } from './workflow-builder';
-import { STUDIO_NODE_TYPES, timelineItemSpecSchema } from './workflow-graph';
+import { isModelSelectable } from './model-catalog';
+import {
+  STUDIO_NODE_TYPES,
+  timelineItemSpecSchema,
+  VIDEO_GENERATOR_MODELS,
+  VIDEO_MODEL_INFO,
+} from './workflow-graph';
 
 describe('describeNodeVocabulary', () => {
   const block = describeNodeVocabulary();
@@ -30,6 +36,19 @@ describe('describeNodeVocabulary', () => {
     expect(block).toContain('referenceMode "images"');
     expect(block).toMatch(/veo-3\.1 .*referenceMode "frames".*first-frame, last-frame/);
     expect(block).toContain('REJECTS reference images and first/last frames in one request');
+  });
+
+  // The canvas greys out a video model whose status is unavailable (fal returns
+  // "Unauthorized" for it); the agent's list must not offer it as a pick either.
+  it('offers only selectable video models and names the unavailable ones', () => {
+    const unavailable = VIDEO_GENERATOR_MODELS.filter(
+      (model) => !isModelSelectable(VIDEO_MODEL_INFO[model].status),
+    );
+    expect(unavailable.length).toBeGreaterThan(0);
+    for (const model of VIDEO_GENERATOR_MODELS) {
+      expect(block.includes(`- ${model} (`)).toBe(!unavailable.includes(model));
+    }
+    expect(block).toContain(`do NOT pick: ${unavailable.join(', ')}`);
   });
 
   it('marks source nodes as taking no inputs', () => {

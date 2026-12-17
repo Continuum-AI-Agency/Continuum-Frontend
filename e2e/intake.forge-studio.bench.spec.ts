@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { type MintedSession, mintSessionBundleForEmail } from './support/auth';
 import { installForgeFixtures, STARCRAFT_BRAND_ID } from './support/forge-studio-fixtures';
-import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
+import { loadForgeHostedEnv, PROD_SUPABASE_URL } from './support/forgeHosted';
 
 // ---------------------------------------------------------------------------
 // forge:intake — the ONE rung nothing else covers: a real project file, dropped on the real
@@ -49,7 +49,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //   bun run forge:intake:e2e:bench
 // ---------------------------------------------------------------------------
 
-const { serviceRoleKey } = loadProdSupabaseEnv();
+const { serviceRoleKey } = loadForgeHostedEnv();
 
 const LIVE = process.env.FORGE_STUDIO_LIVE === '1';
 const OWNER_EMAIL = process.env.FORGE_INTAKE_OWNER_EMAIL ?? 'duane@continuumai.agency';

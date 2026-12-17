@@ -126,6 +126,30 @@ describe('projectGraphForAgent', () => {
     expect(value.endsWith('…')).toBe(true);
   });
 
+  it('reads back the Nano Banana 3 controls an agent set on a nanoGen', () => {
+    const projected = projectGraphForAgent({
+      nodes: [
+        {
+          id: 'g',
+          type: 'nanoGen',
+          position: { x: 0, y: 0 },
+          data: {
+            model: 'nano-banana-3',
+            background: 'transparent',
+            thinkingLevel: 'minimal',
+            grounding: true,
+          },
+        },
+      ],
+      edges: [],
+    });
+    expect(projected.nodes[0].config).toMatchObject({
+      background: 'transparent',
+      thinkingLevel: 'minimal',
+      grounding: true,
+    });
+  });
+
   it('exposes a per-type field whitelist', () => {
     expect(AGENT_FIELD_WHITELIST.nanoGen).toContain('model');
     expect(AGENT_FIELD_WHITELIST.string).toEqual(['value']);
