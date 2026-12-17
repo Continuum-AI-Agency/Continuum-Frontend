@@ -15,8 +15,11 @@ import {
   liveModuleToRow,
 } from '@continuum/contracts';
 import { QueryClient } from '@tanstack/react-query';
+import { callsQueryKeys } from '@/components/live/calls/api';
+import { eventsQueryKeys } from '@/components/live/events/api';
+import { watchmanQueryKeys } from '@/components/live/watchman/api';
 import { liveQueryKeys } from './cache';
-import { createLiveRealtimeTail } from './realtime';
+import { applyLiveRow, createLiveRealtimeTail } from './realtime';
 import type { ServeLiveModules } from './realtime.served';
 
 const BRAND = '00000000-0000-4000-8000-500000000001';
@@ -174,4 +177,55 @@ describe('a client-role reader on the realtime topic', () => {
     tail.dispose();
     page.stop();
   });
+});
+
+// Migration 20261216180000: events, calls and Watchman rows go out as stubs too (ids, timing,
+// status). The page never read their words off the socket; a stub must keep it re-reading the list
+// through the Backend, which serves each reader only what they may see.
+describe('event, call and Watchman rows are signals, not content', () => {
+  const stubOf = (table: string, extra: Record<string, unknown>) => ({
+    id: '00000000-0000-4000-8000-5000000000e1',
+    brand_id: BRAND,
+    ...extra,
+    [LIVE_REALTIME_TABLE_KEY]: table,
+    [LIVE_REALTIME_TRUNCATED_KEY]: true,
+  });
+  const cases = [
+    {
+      name: 'an event stub',
+      row: stubOf(LIVE_REALTIME_TABLES.events, {
+        type: 'decision',
+        occurred_at: '2026-12-16T10:00:00Z',
+      }),
+      key: eventsQueryKeys.all(BRAND),
+    },
+    {
+      name: 'a call stub',
+      row: stubOf(LIVE_REALTIME_TABLES.calls, {
+        status: 'extracted',
+        occurred_at: '2026-12-16T16:00:00Z',
+        updated_at: '2026-12-16T16:05:00Z',
+        _transcript_omitted: true,
+      }),
+      key: callsQueryKeys.list(BRAND),
+    },
+    {
+      name: 'a Watchman stub',
+      row: stubOf('watchman_paid_alerts', {}),
+      key: watchmanQueryKeys.alerts(BRAND),
+    },
+  ];
+  for (const { name, row, key } of cases) {
+    test(`${name} re-reads its list and leaves the board alone`, () => {
+      const page = clientPage();
+      page.queryClient.setQueryData(key, { held: true });
+      const board = page.held();
+      expect(applyLiveRow(page.queryClient, BRAND, row, { eventType: 'UPDATE', old: {} })).toBe(
+        'refetch',
+      );
+      expect(page.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+      expect(page.held()).toBe(board);
+      page.stop();
+    });
+  }
 });
