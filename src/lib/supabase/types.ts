@@ -6554,7 +6554,9 @@ export type Database = {
           email_report_opt_in: boolean
           id: string
           logo_path: string | null
+          merged_into: string | null
           meta_writes_allowed: boolean
+          publish_strip_ai_metadata: boolean
           target_audience: Json | null
           tier: number
           timezone: string
@@ -6577,7 +6579,9 @@ export type Database = {
           email_report_opt_in?: boolean
           id?: string
           logo_path?: string | null
+          merged_into?: string | null
           meta_writes_allowed?: boolean
+          publish_strip_ai_metadata?: boolean
           target_audience?: Json | null
           tier?: number
           timezone?: string
@@ -6599,13 +6603,30 @@ export type Database = {
           email_report_opt_in?: boolean
           id?: string
           logo_path?: string | null
+          merged_into?: string | null
           meta_writes_allowed?: boolean
+          publish_strip_ai_metadata?: boolean
           target_audience?: Json | null
           tier?: number
           timezone?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "brand_profiles_merged_into_fkey"
+            columns: ["merged_into"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "brand_profiles_merged_into_fkey"
+            columns: ["merged_into"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       brand_report_composites: {
         Row: {
@@ -11080,6 +11101,158 @@ export type Database = {
           },
         ]
       }
+      watchman_automations: {
+        Row: {
+          brand_id: string
+          draft: NonNullable<Json>
+          id: string
+          lease: string | null
+          lease_until: string | null
+          next_at: string | null
+          owner_id: string
+          revision: number
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          draft: NonNullable<Json>
+          id?: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string | null
+          owner_id: string
+          revision?: number
+          state?: string
+        }
+        Update: {
+          brand_id?: string
+          draft?: NonNullable<Json>
+          id?: string
+          lease?: string | null
+          lease_until?: string | null
+          next_at?: string | null
+          owner_id?: string
+          revision?: number
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_automations_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "watchman_automations_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watchman_checks: {
+        Row: {
+          checked_at: string
+          error: string | null
+          id: string
+          occurrence: string
+          revision: number
+          scan: Json | null
+          watch_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          error?: string | null
+          id?: string
+          occurrence: string
+          revision: number
+          scan?: Json | null
+          watch_id: string
+        }
+        Update: {
+          checked_at?: string
+          error?: string | null
+          id?: string
+          occurrence?: string
+          revision?: number
+          scan?: Json | null
+          watch_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_checks_watch_id_fkey"
+            columns: ["watch_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watchman_decisions: {
+        Row: {
+          check_id: string
+          dedup: string
+          expires_at: string
+          finding: NonNullable<Json>
+          id: string
+          mode: string
+          receipt: Json | null
+          reserved: number
+          revision: number
+          started_at: string | null
+          state: string
+          watch_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_id: string
+          dedup: string
+          expires_at?: string
+          finding: NonNullable<Json>
+          id?: string
+          mode: string
+          receipt?: Json | null
+          reserved?: number
+          revision: number
+          started_at?: string | null
+          state: string
+          watch_id: string
+        }
+        Update: {
+          check_id?: string
+          dedup?: string
+          expires_at?: string
+          finding?: NonNullable<Json>
+          id?: string
+          mode?: string
+          receipt?: Json | null
+          reserved?: number
+          revision?: number
+          started_at?: string | null
+          state?: string
+          watch_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchman_decisions_check_id_fkey"
+            columns: ["check_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_checks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchman_decisions_watch_id_fkey"
+            columns: ["watch_id"]
+            isOneToOne: false
+            referencedRelation: "watchman_automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       watchman_inbox: {
         Row: {
           acked_at: string | null
@@ -11700,155 +11873,6 @@ export type Database = {
             columns: ["brand_id"]
             isOneToOne: false
             referencedRelation: "brand_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      watchman_automations: {
-        Row: {
-          brand_id: string
-          draft: Json
-          id: string
-          lease: string | null
-          lease_until: string | null
-          next_at: string | null
-          owner_id: string
-          revision: number
-          state: string
-        }
-        Insert: {
-          brand_id: string
-          draft: Json
-          id?: string
-          lease?: string | null
-          lease_until?: string | null
-          next_at?: string | null
-          owner_id: string
-          revision?: number
-          state?: string
-        }
-        Update: {
-          brand_id?: string
-          draft?: Json
-          id?: string
-          lease?: string | null
-          lease_until?: string | null
-          next_at?: string | null
-          owner_id?: string
-          revision?: number
-          state?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "watchman_automations_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_account_directory"
-            referencedColumns: ["brand_id"]
-          },
-          {
-            foreignKeyName: "watchman_automations_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      watchman_checks: {
-        Row: {
-          checked_at: string
-          error: string | null
-          id: string
-          occurrence: string
-          revision: number
-          scan: Json | null
-          watch_id: string
-        }
-        Insert: {
-          checked_at?: string
-          error?: string | null
-          id?: string
-          occurrence: string
-          revision: number
-          scan?: Json | null
-          watch_id: string
-        }
-        Update: {
-          checked_at?: string
-          error?: string | null
-          id?: string
-          occurrence?: string
-          revision?: number
-          scan?: Json | null
-          watch_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "watchman_checks_watch_id_fkey"
-            columns: ["watch_id"]
-            isOneToOne: false
-            referencedRelation: "watchman_automations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      watchman_decisions: {
-        Row: {
-          check_id: string
-          dedup: string
-          expires_at: string
-          finding: Json
-          id: string
-          mode: string
-          receipt: Json | null
-          reserved: number
-          revision: number
-          started_at: string | null
-          state: string
-          watch_id: string
-        }
-        Insert: {
-          check_id: string
-          dedup: string
-          expires_at?: string
-          finding: Json
-          id?: string
-          mode: string
-          receipt?: Json | null
-          reserved?: number
-          revision: number
-          started_at?: string | null
-          state: string
-          watch_id: string
-        }
-        Update: {
-          check_id?: string
-          dedup?: string
-          expires_at?: string
-          finding?: Json
-          id?: string
-          mode?: string
-          receipt?: Json | null
-          reserved?: number
-          revision?: number
-          started_at?: string | null
-          state?: string
-          watch_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "watchman_decisions_check_id_fkey"
-            columns: ["check_id"]
-            isOneToOne: false
-            referencedRelation: "watchman_checks"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "watchman_decisions_watch_id_fkey"
-            columns: ["watch_id"]
-            isOneToOne: false
-            referencedRelation: "watchman_automations"
             referencedColumns: ["id"]
           },
         ]
@@ -14660,6 +14684,7 @@ export type Database = {
         }
         Returns: Json
       }
+      resolve_merged_brand: { Args: { p_brand_id: string }; Returns: string }
       resolve_paid_scaffold_gate: {
         Args: {
           p_approval_token_hash?: string
@@ -14744,6 +14769,10 @@ export type Database = {
         Args: { brand_id: string; tz: string }
         Returns: string
       }
+      set_publish_strip_ai_metadata: {
+        Args: { p_acting_user: string; p_brand_id: string; p_enabled: boolean }
+        Returns: boolean
+      }
       sweep_expired_brand_documents: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -14782,6 +14811,7 @@ export type Database = {
         Args: { p_expected_next: string; p_next: string; p_task_id: string }
         Returns: boolean
       }
+      watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
       watchman_bot_secret: { Args: { p_watchman_id: string }; Returns: string }
       watchman_budget: { Args: { p_watchman_id: string }; Returns: Json }
       watchman_claim_due_schedules: {
@@ -14915,7 +14945,6 @@ export type Database = {
         Args: { p_env?: string; p_lease_ttl_sec?: number; p_queue: string }
         Returns: number
       }
-      watchman_automation: { Args: { p: Json; p_op: string }; Returns: Json }
     }
     Enums: {
       automation_run_status: "queued" | "running" | "completed" | "failed"
@@ -18631,6 +18660,7 @@ export type Database = {
           created_by: string
           delivery_receipts: NonNullable<Json>
           delivery_target: NonNullable<Json>
+          dispatched_at: string | null
           engine: string
           engine_fallback: string | null
           environment: string | null
@@ -18657,6 +18687,7 @@ export type Database = {
           render_set_revision: number | null
           render_set_row_id: string | null
           root_row_id: string | null
+          started_at: string | null
           status: string
           task_uid: string | null
           template_commit_sha: string | null
@@ -18670,6 +18701,7 @@ export type Database = {
           template_source_sha256: string | null
           template_source_version_id: string | null
           test: boolean | null
+          trace_summary: Json | null
           updated_at: string
           warnings: NonNullable<Json>
         }
@@ -18687,6 +18719,7 @@ export type Database = {
           created_by: string
           delivery_receipts?: NonNullable<Json>
           delivery_target?: NonNullable<Json>
+          dispatched_at?: string | null
           engine?: string
           engine_fallback?: string | null
           environment?: string | null
@@ -18713,6 +18746,7 @@ export type Database = {
           render_set_revision?: number | null
           render_set_row_id?: string | null
           root_row_id?: string | null
+          started_at?: string | null
           status?: string
           task_uid?: string | null
           template_commit_sha?: string | null
@@ -18726,6 +18760,7 @@ export type Database = {
           template_source_sha256?: string | null
           template_source_version_id?: string | null
           test?: boolean | null
+          trace_summary?: Json | null
           updated_at?: string
           warnings?: NonNullable<Json>
         }
@@ -18742,6 +18777,7 @@ export type Database = {
           created_by?: string
           delivery_receipts?: NonNullable<Json>
           delivery_target?: NonNullable<Json>
+          dispatched_at?: string | null
           engine?: string
           engine_fallback?: string | null
           environment?: string | null
@@ -18768,6 +18804,7 @@ export type Database = {
           render_set_revision?: number | null
           render_set_row_id?: string | null
           root_row_id?: string | null
+          started_at?: string | null
           status?: string
           task_uid?: string | null
           template_commit_sha?: string | null
@@ -18781,6 +18818,7 @@ export type Database = {
           template_source_sha256?: string | null
           template_source_version_id?: string | null
           test?: boolean | null
+          trace_summary?: Json | null
           updated_at?: string
           warnings?: NonNullable<Json>
         }
@@ -25772,6 +25810,7 @@ export type Database = {
           client_key: string | null
           contract_hash: string | null
           created_at: string | null
+          dispatched_at: string | null
           environment: string | null
           environment_key: string | null
           finished_at: string | null
@@ -25782,6 +25821,7 @@ export type Database = {
           render_request_id: string | null
           render_set_id: string | null
           root_table: string | null
+          started_at: string | null
           status: string | null
           task_uid: string | null
           template_commit_sha: string | null
@@ -25791,6 +25831,7 @@ export type Database = {
           template_ref: string | null
           template_source_asset_id: string | null
           template_version_sha256: string | null
+          trace_summary: Json | null
         }
         ComputedFields: never
         Relationships: []
@@ -36382,6 +36423,173 @@ export type Database = {
           ref?: string
           source?: string
           type?: string
+        }
+        Relationships: []
+      }
+      live_execution_events: {
+        Row: {
+          actor_agent: string
+          actor_id: string | null
+          brand_id: string
+          created_at: string
+          data: NonNullable<Json>
+          detail: string | null
+          execution_id: string
+          id: string
+          kind: string
+          step_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_agent: string
+          actor_id?: string | null
+          brand_id: string
+          created_at?: string
+          data?: NonNullable<Json>
+          detail?: string | null
+          execution_id: string
+          id?: string
+          kind: string
+          step_id?: string | null
+        }
+        Update: {
+          actor_agent?: string
+          actor_id?: string | null
+          brand_id?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          detail?: string | null
+          execution_id?: string
+          id?: string
+          kind?: string
+          step_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_execution_events_execution_id_fkey"
+            columns: ["execution_id"]
+            isOneToOne: false
+            referencedRelation: "live_executions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_execution_events_step_id_fkey"
+            columns: ["step_id"]
+            isOneToOne: false
+            referencedRelation: "live_execution_steps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_execution_steps: {
+        Row: {
+          attempts: number
+          body: NonNullable<Json>
+          brand_id: string
+          created_at: string
+          execution_id: string
+          id: string
+          kind: string
+          position: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          body: NonNullable<Json>
+          brand_id: string
+          created_at?: string
+          execution_id: string
+          id?: string
+          kind: string
+          position: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          body?: NonNullable<Json>
+          brand_id?: string
+          created_at?: string
+          execution_id?: string
+          id?: string
+          kind?: string
+          position?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_execution_steps_execution_id_fkey"
+            columns: ["execution_id"]
+            isOneToOne: false
+            referencedRelation: "live_executions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_executions: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          body: NonNullable<Json>
+          brand_id: string
+          category: string
+          created_at: string
+          executed_at: string | null
+          id: string
+          idempotency_key: string | null
+          next_measure_at: string | null
+          requested_by: string | null
+          scheduled_for: string | null
+          session_agent: string | null
+          session_id: string | null
+          source: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body: NonNullable<Json>
+          brand_id: string
+          category?: string
+          created_at?: string
+          executed_at?: string | null
+          id?: string
+          idempotency_key?: string | null
+          next_measure_at?: string | null
+          requested_by?: string | null
+          scheduled_for?: string | null
+          session_agent?: string | null
+          session_id?: string | null
+          source: string
+          status: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          body?: NonNullable<Json>
+          brand_id?: string
+          category?: string
+          created_at?: string
+          executed_at?: string | null
+          id?: string
+          idempotency_key?: string | null
+          next_measure_at?: string | null
+          requested_by?: string | null
+          scheduled_for?: string | null
+          session_agent?: string | null
+          session_id?: string | null
+          source?: string
+          status?: string
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }

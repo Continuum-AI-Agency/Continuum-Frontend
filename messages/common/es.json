@@ -1460,5 +1460,12 @@
   "disconnectDraftsUnlinkedCount": "{count, plural, one {# quedará sin cuenta hasta que elijas una.} other {# quedarán sin cuenta hasta que elijas una.}}",
   "disconnectDuplicateLoginNote": "Otro de tus inicios de sesión llega a las mismas cuentas, así que siguen conectadas cuando quites este.",
   "disconnectDraftsRelinkedToast": "{count, plural, one { # borrador se volvió a vincular a tu otro inicio de sesión.} other { # borradores se volvieron a vincular a tu otro inicio de sesión.}}",
-  "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla."
+  "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.",
+  "apiUnreachableTitle": "No se puede conectar con los servidores de Continuum desde este navegador.",
+  "apiUnreachableBody": "Algunas páginas pueden verse vacías hasta que vuelva la conexión. Si sigue pasando, revisa tu red, tu VPN o tu firewall.",
+  "apiUnreachableDismiss": "Descartar",
+  "apiTroubleTitle": "Los servidores de Continuum están teniendo problemas en este momento.",
+  "apiTroubleBody": "Es posible que algunas páginas no carguen o no guarden. Suele resolverse solo; vuelve a intentarlo en un momento.",
+  "impersonationNotice": "Estás viendo la cuenta como {email}; los cambios afectan al cliente.",
+  "impersonationNoticeNoEmail": "Estás viendo la cuenta como este cliente; los cambios afectan al cliente."
 }

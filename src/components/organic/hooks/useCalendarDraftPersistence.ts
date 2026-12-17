@@ -13,10 +13,10 @@ import type {
   OrganicCalendarDay,
   OrganicCalendarDraft,
 } from '@/components/organic/primitives/types';
-import { request } from '@/lib/api/http';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
+  isPersistedDraftRowLike,
   mapPersistedRowToCalendarEntry,
   mergeUnsavedLocalDrafts,
   type PersistedOrganicDraftRow,
@@ -29,6 +29,13 @@ import { newDraftFieldPatch } from '@/lib/organic/publishPlan';
 import { useCalendarStore } from '@/lib/organic/store';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { getSessionUser } from '@/lib/supabase/sessionUser';
+import {
+  type CalendarDraftsLoadError,
+  CalendarDraftsLoadFailure,
+  loadCalendarDraftRows,
+  logCalendarDraftsLoadFailure,
+  toCalendarDraftsLoadError,
+} from './calendarDraftsLoad';
 import { useDraftFieldPersistence } from './useDraftFieldEditor';
 
 type CalendarEntry = {
@@ -190,95 +197,198 @@ export function useCalendarDraftPersistence({
   // (manual constructions not yet autosaved) instead of clobbering them.
   const calendarDaysRef = React.useRef(calendarDays);
   calendarDaysRef.current = calendarDays;
-  // Only the latest refetch may write the grid. An older answer landing after a newer one
+  // Only the latest load may write the grid. An older answer landing after a newer one
   // would put back a group as it was before a platform was ticked, and the next tick, built
   // from that stale card, would delete the new member row on the server.
   const refetchSeqRef = React.useRef(0);
+  // At most one list load in flight per brand, plus at most one queued behind it. Every
+  // realtime change, autosave and restore asks for a reload, and each answer is the brand's
+  // whole list (1.4 MB for the largest): a burst of N asks used to cost N full GETs, which is
+  // how one browser reached 139 loads an hour. A caller that asks while a load is in flight
+  // gets the queued load, which starts after the current one ends and so sees its write.
+  const inFlightRef = React.useRef<{ brandId: string; promise: Promise<void> } | null>(null);
+  const queuedRef = React.useRef<{ brandId: string; promise: Promise<void> } | null>(null);
+  // The brand the Planner shows NOW. A load started for another brand (in flight, or queued
+  // behind one, when the user switched) must neither paint its rows into this brand's grid,
+  // where an edit would then write the other brand's rows, nor raise this brand's banner.
+  const currentBrandRef = React.useRef(brandProfileId);
+  currentBrandRef.current = brandProfileId;
+  const [draftsLoadError, setDraftsLoadError] = React.useState<CalendarDraftsLoadError | null>(
+    null,
+  );
 
-  const refetch = React.useCallback(async () => {
-    if (!brandProfileId) return;
-    const seq = ++refetchSeqRef.current;
-
-    // Fetch ALL of the brand's drafts (no date window). The calendar is no longer
-    // week-scoped: every draft is loaded once, and each view filters/derives its
-    // own slice locally, so a draft can never be hidden by the fetch range again.
-    const params = new URLSearchParams({ brandId: brandProfileId });
-    const { drafts } = await request<{ drafts: PersistedOrganicDraftRow[] }>({
-      path: `/api/organic/calendar/drafts?${params}`,
-    });
-    if (seq !== refetchSeqRef.current) return;
-
-    // Scaffold must contain a home day for every loaded draft (or the mapper drops
-    // it), so pre-scan day ids before mapping. The visible month around today seeds
-    // an always-paintable span even for a brand with no drafts there.
-    const loadedDayIds = drafts
-      .filter((row) => row?.id)
-      .map((row) => resolvePersistedRowDayId(row, timeZone));
-    const visibleMonth = getVisibleMonthRange(new Date());
-    const days = buildScaffoldForRange(
-      loadedDayIds,
-      parseDayBoundary(visibleMonth.start),
-      parseDayBoundary(visibleMonth.end),
-    );
-    if (loadedDayIds.includes(UNSCHEDULED_DAY_ID)) {
-      days.push(buildUnscheduledDay());
-    }
-
-    const mapped: CalendarEntry[] = [];
-    const updatedAtByDraftId = new Map<string, number>();
-    const knownIds = new Set<string>();
-
-    for (const row of drafts) {
-      if (!row?.id) continue;
-
-      const entry = mapPersistedRowToCalendarEntry(row, days, timeZone);
-      if (!entry) continue;
-
-      mapped.push(entry);
-      const updatedAt = parseUpdatedAt(row.updated_at);
-      updatedAtByDraftId.set(
-        entry.draft.id,
-        Math.max(updatedAtByDraftId.get(entry.draft.id) ?? 0, updatedAt),
-      );
-      knownIds.add(row.id);
-    }
-
-    // Fan-out siblings are N rows of ONE post. Collapse them before the dedupe so the
-    // grid gets one card with N platform badges instead of N identical cards.
-    const dedupedByDraftId = new Map<string, { updatedAt: number; entry: CalendarEntry }>();
-    for (const entry of collapseDraftGroups(mapped)) {
-      const updatedAt = updatedAtByDraftId.get(entry.draft.id) ?? 0;
-      const existing = dedupedByDraftId.get(entry.draft.id);
-      if (!existing || updatedAt >= existing.updatedAt) {
-        dedupedByDraftId.set(entry.draft.id, { updatedAt, entry });
+  const loadRows = React.useCallback(
+    async (brandId: string): Promise<unknown[]> => {
+      try {
+        return await loadCalendarDraftRows(brandId);
+      } catch (error) {
+        // An expired access token reaches the route as a 401 before the browser client has
+        // refreshed it. Refresh once and ask again; a second 401 is a real sign-out.
+        if (!(error instanceof CalendarDraftsLoadFailure) || error.detail.status !== 401) {
+          throw error;
+        }
+        const { data, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError || !data.session) throw error;
+        return loadCalendarDraftRows(brandId);
       }
-    }
+    },
+    [supabase],
+  );
 
-    for (const { entry } of dedupedByDraftId.values()) {
-      const day = days.find((item) => item.id === entry.dayId);
-      if (!day) continue;
-      day.slots.push(entry.draft);
-    }
+  const loadAndApply = React.useCallback(
+    async (brandId: string) => {
+      const seq = ++refetchSeqRef.current;
 
-    // What the server holds IS the synced state. Baselining the signature here is
-    // what keeps hydration (and every later reconcile) from writing the unchanged
-    // rows straight back: the autosave only fires for a draft that differs from
-    // this set, never for the act of loading it. Without this the first effect
-    // after hydration compared the grid against an empty signature and PATCHed
-    // every manual draft on every planner mount.
-    lastSyncedRef.current = indexEntries(selectPersistableEntries(days));
-    // Non-destructive reconcile: keep never-persisted local drafts that the server
-    // hasn't echoed yet, so a refetch racing a fresh manual construction can't wipe it.
-    setCalendarDays(mergeUnsavedLocalDrafts(days, calendarDaysRef.current));
-    knownBackendIdsRef.current = knownIds;
-  }, [brandProfileId, setCalendarDays, timeZone]);
+      // Fetch ALL of the brand's drafts (no date window). The calendar is no longer
+      // week-scoped: every draft is loaded once, and each view filters/derives its
+      // own slice locally, so a draft can never be hidden by the fetch range again.
+      let rows: unknown[];
+      try {
+        rows = await loadRows(brandId);
+      } catch (error) {
+        const detail = toCalendarDraftsLoadError(error);
+        logCalendarDraftsLoadFailure(detail);
+        // The grid keeps whatever it already shows: a failed load is a banner, never an
+        // empty calendar.
+        if (seq === refetchSeqRef.current && brandId === currentBrandRef.current) {
+          setDraftsLoadError(detail);
+        }
+        throw error;
+      }
+      if (seq !== refetchSeqRef.current || brandId !== currentBrandRef.current) return;
+      setDraftsLoadError(null);
+
+      // One malformed row costs that row, never the list: each row is resolved and mapped
+      // on its own, and the ones that cannot be are counted and logged.
+      let droppedRows = 0;
+      const resolvedRows: Array<{ row: PersistedOrganicDraftRow; dayId: string }> = [];
+      for (const row of rows) {
+        if (!isPersistedDraftRowLike(row)) {
+          droppedRows += 1;
+          continue;
+        }
+        try {
+          resolvedRows.push({ row, dayId: resolvePersistedRowDayId(row, timeZone) });
+        } catch {
+          droppedRows += 1;
+        }
+      }
+
+      // Scaffold must contain a home day for every loaded draft (or the mapper drops
+      // it), so pre-scan day ids before mapping. The visible month around today seeds
+      // an always-paintable span even for a brand with no drafts there.
+      const loadedDayIds = resolvedRows.map(({ dayId }) => dayId);
+      const visibleMonth = getVisibleMonthRange(new Date());
+      const days = buildScaffoldForRange(
+        loadedDayIds,
+        parseDayBoundary(visibleMonth.start),
+        parseDayBoundary(visibleMonth.end),
+      );
+      if (loadedDayIds.includes(UNSCHEDULED_DAY_ID)) {
+        days.push(buildUnscheduledDay());
+      }
+
+      const mapped: CalendarEntry[] = [];
+      const updatedAtByDraftId = new Map<string, number>();
+      const knownIds = new Set<string>();
+
+      for (const { row } of resolvedRows) {
+        let entry: CalendarEntry | null;
+        try {
+          entry = mapPersistedRowToCalendarEntry(row, days, timeZone);
+        } catch {
+          droppedRows += 1;
+          continue;
+        }
+        if (!entry) continue;
+
+        mapped.push(entry);
+        const updatedAt = parseUpdatedAt(row.updated_at);
+        updatedAtByDraftId.set(
+          entry.draft.id,
+          Math.max(updatedAtByDraftId.get(entry.draft.id) ?? 0, updatedAt),
+        );
+        knownIds.add(row.id);
+      }
+      if (droppedRows > 0) {
+        console.warn('[planner] dropped malformed draft rows', {
+          dropped: droppedRows,
+          loaded: rows.length,
+        });
+      }
+
+      // Fan-out siblings are N rows of ONE post. Collapse them before the dedupe so the
+      // grid gets one card with N platform badges instead of N identical cards.
+      const dedupedByDraftId = new Map<string, { updatedAt: number; entry: CalendarEntry }>();
+      for (const entry of collapseDraftGroups(mapped)) {
+        const updatedAt = updatedAtByDraftId.get(entry.draft.id) ?? 0;
+        const existing = dedupedByDraftId.get(entry.draft.id);
+        if (!existing || updatedAt >= existing.updatedAt) {
+          dedupedByDraftId.set(entry.draft.id, { updatedAt, entry });
+        }
+      }
+
+      for (const { entry } of dedupedByDraftId.values()) {
+        const day = days.find((item) => item.id === entry.dayId);
+        if (!day) continue;
+        day.slots.push(entry.draft);
+      }
+
+      // What the server holds IS the synced state. Baselining the signature here is
+      // what keeps hydration (and every later reconcile) from writing the unchanged
+      // rows straight back: the autosave only fires for a draft that differs from
+      // this set, never for the act of loading it. Without this the first effect
+      // after hydration compared the grid against an empty signature and PATCHed
+      // every manual draft on every planner mount.
+      lastSyncedRef.current = indexEntries(selectPersistableEntries(days));
+      // Non-destructive reconcile: keep never-persisted local drafts that the server
+      // hasn't echoed yet, so a refetch racing a fresh manual construction can't wipe it.
+      setCalendarDays(mergeUnsavedLocalDrafts(days, calendarDaysRef.current));
+      knownBackendIdsRef.current = knownIds;
+    },
+    [loadRows, setCalendarDays, timeZone],
+  );
+
+  const refetch = React.useCallback((): Promise<void> => {
+    if (!brandProfileId) return Promise.resolve();
+    const brandId = brandProfileId;
+
+    const start = (): Promise<void> => {
+      const promise = loadAndApply(brandId).finally(() => {
+        if (inFlightRef.current?.promise === promise) inFlightRef.current = null;
+      });
+      inFlightRef.current = { brandId, promise };
+      return promise;
+    };
+
+    const inFlight = inFlightRef.current;
+    if (inFlight?.brandId !== brandId) return start();
+
+    const queued = queuedRef.current;
+    if (queued?.brandId === brandId) return queued.promise;
+    const promise = inFlight.promise
+      // The queued load runs whether the current one failed or not; its own outcome is what
+      // its callers see.
+      .catch(() => undefined)
+      .then(() => {
+        if (queuedRef.current?.promise === promise) queuedRef.current = null;
+        // Queued for a brand the Planner has since left: there is nothing to reload.
+        if (brandId !== currentBrandRef.current) return;
+        return start();
+      });
+    queuedRef.current = { brandId, promise };
+    return promise;
+  }, [brandProfileId, loadAndApply]);
 
   React.useEffect(() => {
     if (!brandProfileId) return;
 
     const key = brandProfileId;
+    // A reload queued for the previous brand must not run after the switch.
+    if (queuedRef.current && queuedRef.current.brandId !== key) queuedRef.current = null;
     hydratedKeyRef.current = null;
     setIsHydrated(false);
+    setDraftsLoadError(null);
     lastSyncedRef.current = new Map();
     knownBackendIdsRef.current = new Set();
 
@@ -286,7 +396,8 @@ export function useCalendarDraftPersistence({
       try {
         await refetch();
       } catch {
-        // Best-effort hydration; local cache remains usable.
+        // Not silent: the load recorded `draftsLoadError` and logged it. The Planner shows
+        // the banner and Retry; hydration still completes so the local cache stays usable.
       } finally {
         hydratedKeyRef.current = key;
         setIsHydrated(true);
@@ -452,5 +563,5 @@ export function useCalendarDraftPersistence({
     };
   }, [brandProfileId, pendingServerDeletes, clearPendingServerDeletes, refetch]);
 
-  return { refetch, isHydrated };
+  return { refetch, isHydrated, draftsLoadError };
 }

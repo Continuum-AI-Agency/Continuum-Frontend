@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { makeCalendarDay } from '@/components/organic/primitives/calendar-utils';
 import type {
@@ -40,6 +40,15 @@ const supabase = {
 };
 
 mock.module('@/lib/api/http', () => ({ request, http: { request } }));
+
+// The drafts list loads same-origin through fetch; this brand has none.
+const realFetch = globalThis.fetch;
+beforeAll(() => {
+  globalThis.fetch = (async () => Response.json({ drafts: [] })) as unknown as typeof fetch;
+});
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
 mock.module('@/lib/supabase/client', () => ({ createSupabaseBrowserClient: () => supabase }));
 mock.module('@/lib/organic/store', () => createCalendarStoreStub({}));
 

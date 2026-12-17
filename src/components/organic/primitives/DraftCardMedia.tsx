@@ -1,11 +1,20 @@
 'use client';
 
 import { resolveOrganicImageUrl } from '@continuum/contracts';
-import { Play } from 'lucide-react';
+import { ImageOff, Play } from 'lucide-react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
 import { VideoStill } from '@/components/media/VideoStill';
-import { useDraftWithFreshMedia } from '@/components/organic/hooks/useDraftWithFreshMedia';
+import {
+  clearDraftMediaMissing,
+  reportDraftMediaMissing,
+  useDraftMediaFailedUrl,
+} from '@/components/organic/hooks/useDraftMediaMissing';
+import { useDraftWithFreshMediaState } from '@/components/organic/hooks/useDraftWithFreshMedia';
+import { Button } from '@/components/ui/button';
 import { isPostPlatform, POST_PLATFORMS } from '@/lib/organic/postPlatforms';
+import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
 import type { OrganicCalendarDraft } from './types';
 
@@ -74,6 +83,78 @@ export function resolveDraftMediaAssetUrl(draft: OrganicCalendarDraft): string |
   return media.kind === 'image' ? media.url : media.poster;
 }
 
+/**
+ * The draft's primary media as stored, for remembering that it failed to load: the asset's
+ * storage path, else the URL without its signature (each re-sign mints a new query string
+ * for the same object). `null` when the draft has no media to fail.
+ */
+export function draftMediaIdentity(draft: OrganicCalendarDraft): string | null {
+  const stored = [...(draft.publishingAssets ?? [])]
+    .filter((asset) => hasText(asset.storagePath))
+    .sort((a, b) => (a.slideIndex ?? 999) - (b.slideIndex ?? 999))[0];
+  if (stored && hasText(stored.storagePath)) return `path:${stored.storagePath.trim()}`;
+  const url = resolveDraftMediaAssetUrl(draft) ?? draft.mediaSuggestion?.hyperframe?.coverImageUrl;
+  return hasText(url) ? `url:${url.trim().split('?')[0]}` : null;
+}
+
+/** The draft's image is gone: say so and offer the way back, instead of a blank tile. */
+export function DraftMediaMissing({
+  aspectClass,
+  className,
+  onReattach,
+  probeUrl,
+  onProbeLoaded,
+}: {
+  aspectClass: string;
+  className?: string;
+  onReattach: () => void;
+  /** The URL that failed. Each time the tile mounts it is tried once more, off-screen. */
+  probeUrl?: string;
+  /** The probe loaded: the failure was transient, and the image can show again. */
+  onProbeLoaded?: () => void;
+}) {
+  const uiText = useTranslations('organic');
+  React.useEffect(() => {
+    if (!probeUrl || !onProbeLoaded) return;
+    const probe = new window.Image();
+    let active = true;
+    probe.onload = () => {
+      if (active) onProbeLoaded();
+    };
+    probe.src = probeUrl;
+    return () => {
+      active = false;
+      probe.onload = null;
+    };
+  }, [probeUrl, onProbeLoaded]);
+  return (
+    <div
+      data-testid="draft-media-missing"
+      className={cn('relative overflow-hidden bg-muted/60', aspectClass, className)}
+    >
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center">
+        <ImageOff aria-hidden className="size-4 text-warning" />
+        <p className="text-2xs font-semibold text-foreground">{uiText('draftMedia.missing')}</p>
+        <p className="line-clamp-2 text-3xs text-muted-foreground">
+          {uiText('draftMedia.missingDescription')}
+        </p>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={(event) => {
+            // The tile sits inside the card's own button and hover trigger.
+            event.stopPropagation();
+            onReattach();
+          }}
+        >
+          {uiText('draftMedia.reattach')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function hasDraftMedia(draft: OrganicCalendarDraft): boolean {
   return resolveDraftMedia(draft) !== null;
 }
@@ -125,16 +206,66 @@ export function DraftCardMedia({
   aspectClass = 'aspect-square',
   className,
   sizes = '280px',
+  onReattach,
 }: {
   draft: OrganicCalendarDraft;
   aspectClass?: string;
   className?: string;
   sizes?: string;
+  /** Where "Reattach" goes. Defaults to opening the draft in the editor, where media is attached. */
+  onReattach?: () => void;
 }) {
   // Unconditional and first: a persisted draft carries an expired signed URL, which
   // resolves to nothing and renders the gradient placeholder until the page is
   // reloaded. The hyperframe early return below must not be able to skip the re-sign.
-  const draft = useDraftWithFreshMedia(persistedDraft);
+  const { draft, freshUrls, signSettled } = useDraftWithFreshMediaState(persistedDraft);
+  const draftId = persistedDraft.id;
+  const mediaIdentity = draftMediaIdentity(persistedDraft);
+  const failedUrl = useDraftMediaFailedUrl(draftId, mediaIdentity);
+  const beginEditingDraft = useCalendarStore((state) => state.beginEditingDraft);
+
+  const hyperframeCover = isHyperframeDraft(draft) ? resolveDraftHyperframeCover(draft) : null;
+  const hyperframeCoverUrl = hyperframeCover ? resolveHyperframeCoverUrl(hyperframeCover) : null;
+  const media = hyperframeCoverUrl ? null : resolveDraftMedia(draft);
+  const imageUrl = hyperframeCoverUrl ?? (media?.kind === 'image' ? media.url : null);
+
+  // A failure on the STORED URL while its re-sign is still out says nothing about the object
+  // (that URL is usually just expired): hold it, and judge it only once the re-sign answers.
+  // A failure on a URL this surface minted, or once there is nothing fresher to try, is real.
+  const [heldFailureUrl, setHeldFailureUrl] = React.useState<string | null>(null);
+  const markImageFailed = (url: string) => {
+    if (freshUrls.has(url) || signSettled) {
+      reportDraftMediaMissing(draftId, mediaIdentity, url);
+    } else {
+      setHeldFailureUrl(url);
+    }
+  };
+  React.useEffect(() => {
+    // The re-sign answered without a fresher URL: the stored one is all there is, and it failed.
+    if (heldFailureUrl && signSettled && heldFailureUrl === imageUrl) {
+      reportDraftMediaMissing(draftId, mediaIdentity, heldFailureUrl);
+    }
+  }, [heldFailureUrl, signSettled, imageUrl, draftId, mediaIdentity]);
+  const markImageLoaded = React.useCallback(() => {
+    setHeldFailureUrl(null);
+    clearDraftMediaMissing(draftId, mediaIdentity);
+  }, [draftId, mediaIdentity]);
+  // Waiting on the re-sign after the stored URL failed: the placeholder, not a broken image.
+  const awaitingFreshUrl = heldFailureUrl !== null && heldFailureUrl === imageUrl;
+
+  // The tile only while THIS URL is the one that failed: a re-signed URL for the same media
+  // gets its own try.
+  if (imageUrl && failedUrl === imageUrl) {
+    return (
+      <DraftMediaMissing
+        aspectClass={aspectClass}
+        className={className}
+        onReattach={onReattach ?? (() => beginEditingDraft(draftId))}
+        probeUrl={imageUrl}
+        onProbeLoaded={markImageLoaded}
+      />
+    );
+  }
   const platform = draft.platforms[0] ?? 'instagram';
   const [gradientStart, gradientEnd] = isPostPlatform(platform)
     ? POST_PLATFORMS[platform].gradient
@@ -144,9 +275,6 @@ export function DraftCardMedia({
       ? draft.mediaSuggestion.alt.trim()
       : draft.title;
 
-  const hyperframeCover = isHyperframeDraft(draft) ? resolveDraftHyperframeCover(draft) : null;
-  const hyperframeCoverUrl = hyperframeCover ? resolveHyperframeCoverUrl(hyperframeCover) : null;
-
   if (hyperframeCoverUrl) {
     return (
       <div className={cn('relative overflow-hidden', aspectClass, className)}>
@@ -155,8 +283,10 @@ export function DraftCardMedia({
           alt={altText}
           fill
           unoptimized
-          className="object-cover"
+          className={cn('object-cover', awaitingFreshUrl && 'invisible')}
           sizes={sizes}
+          onError={() => markImageFailed(hyperframeCoverUrl)}
+          onLoad={markImageLoaded}
         />
         <div className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm">
@@ -166,8 +296,6 @@ export function DraftCardMedia({
       </div>
     );
   }
-
-  const media = resolveDraftMedia(draft);
 
   if (media?.kind === 'video') {
     return (
@@ -190,14 +318,16 @@ export function DraftCardMedia({
 
   return (
     <div className={cn('relative overflow-hidden', aspectClass, className)}>
-      {media ? (
+      {imageUrl && !awaitingFreshUrl ? (
         <Image
-          src={media.url}
+          src={imageUrl}
           alt={altText}
           fill
           unoptimized
           className="object-cover"
           sizes={sizes}
+          onError={() => markImageFailed(imageUrl)}
+          onLoad={markImageLoaded}
         />
       ) : (
         <div

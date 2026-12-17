@@ -17,7 +17,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { isReelFormat, useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
+import {
+  isReelFormat,
+  useGenerateDraftMedia,
+} from '@/components/organic/hooks/useGenerateDraftMedia';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -596,33 +599,50 @@ function OrganicCalendarWorkspaceInner({
     },
     [brandProfileId, show, uiText],
   );
-  const { refetch: refetchCalendarDrafts, isHydrated: isCalendarHydrated } =
-    useCalendarDraftPersistence({
-      onDraftsTrashed: announceTrashed,
-      brandProfileId,
-      calendarDays,
-      setCalendarDays,
-      updateDraftById,
-      platformAccountIds: draftAccountIds,
-      timeZone: brandTimeZone,
-      onScheduleFloored: (title, scheduledIso) =>
-        show({
-          title: uiText('that_time_has_passed_36d6575'),
-          description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
-            title: title.trim() || uiText('this_post_6b8b299'),
-            movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-            }),
+  const {
+    refetch: refetchCalendarDrafts,
+    isHydrated: isCalendarHydrated,
+    draftsLoadError,
+  } = useCalendarDraftPersistence({
+    onDraftsTrashed: announceTrashed,
+    brandProfileId,
+    calendarDays,
+    setCalendarDays,
+    updateDraftById,
+    platformAccountIds: draftAccountIds,
+    timeZone: brandTimeZone,
+    onScheduleFloored: (title, scheduledIso) =>
+      show({
+        title: uiText('that_time_has_passed_36d6575'),
+        description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
+          title: title.trim() || uiText('this_post_6b8b299'),
+          movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
           }),
-          variant: 'warning',
         }),
-    });
+        variant: 'warning',
+      }),
+  });
 
   refetchAfterRestoreRef.current = refetchCalendarDrafts;
+
+  // A failed drafts load is a banner with Retry, never a silently empty calendar. The drafts
+  // already on screen stay; the hook clears the error on the next good load.
+  const [isRetryingDrafts, setIsRetryingDrafts] = React.useState(false);
+  const retryDraftsLoad = React.useCallback(async () => {
+    setIsRetryingDrafts(true);
+    try {
+      await refetchCalendarDrafts();
+    } catch {
+      // The hook recorded and logged the failure; the banner stays up with Retry.
+    } finally {
+      setIsRetryingDrafts(false);
+    }
+  }, [refetchCalendarDrafts]);
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
   // brand so out-of-band agent drafts (chat tools, Stage-2 blueprint worker) hit
@@ -644,7 +664,8 @@ function OrganicCalendarWorkspaceInner({
     // Same-tick bumps from the direct callers (bulk run, pipeline card) still collapse.
     const timer = setTimeout(() => {
       void refetchCalendarDrafts().catch(() => {
-        // Best-effort reconcile; the local store remains usable.
+        // The hook recorded and logged the failure, which raises the banner; the drafts on
+        // screen stay usable.
       });
     }, 150);
     return () => clearTimeout(timer);
@@ -1455,14 +1476,17 @@ function OrganicCalendarWorkspaceInner({
   const confirmReelBatch = React.useCallback(
     (selected: number) => {
       const count = Math.min(selected, DEFAULT_REEL_VIDEO_BATCH_MAX);
-      return typeof window === 'undefined' || window.confirm(
-        uiText('reelBatchConfirmation', {
-          count,
-          clips: count * 4,
-          hasOverflow: selected > count ? 'yes' : 'no',
-          selected,
-          maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
-        }),
+      return (
+        typeof window === 'undefined' ||
+        window.confirm(
+          uiText('reelBatchConfirmation', {
+            count,
+            clips: count * 4,
+            hasOverflow: selected > count ? 'yes' : 'no',
+            selected,
+            maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
+          }),
+        )
       );
     },
     [uiText],
@@ -1877,6 +1901,27 @@ function OrganicCalendarWorkspaceInner({
                       ) : null
                     }
                   />
+                  {draftsLoadError ? (
+                    <div
+                      role="alert"
+                      data-testid="planner-drafts-load-error"
+                      data-status={draftsLoadError.status ?? 'network'}
+                      className="mt-2 flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive"
+                    >
+                      <span>{uiText('draftsLoad.failed')}</span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        disabled={isRetryingDrafts}
+                        onClick={() => void retryDraftsLoad()}
+                      >
+                        {isRetryingDrafts
+                          ? uiText('draftsLoad.retrying')
+                          : uiText('draftsLoad.retry')}
+                      </Button>
+                    </div>
+                  ) : null}
                   {brandProfileId ? (
                     <CalendarPlanCard
                       state={calendarPlan.state}

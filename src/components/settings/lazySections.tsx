@@ -1,5 +1,6 @@
 'use client';
 
+import { PUBLISH_PROVENANCE_RELEASED } from '@continuum/contracts';
 import dynamic from 'next/dynamic';
 import type { SectionKey } from '@/components/settings/shell/sections';
 
@@ -61,6 +62,9 @@ const load = {
   ),
   PromptsSettingsSection: retryOnce(
     () => import('@/components/settings/brand/PromptsSettingsSection'),
+  ),
+  PublishProvenanceSection: retryOnce(
+    () => import('@/components/settings/brand/PublishProvenance/PublishProvenanceSection'),
   ),
   RoleCapabilityLegend: retryOnce(() => import('@/components/settings/RoleCapabilityLegend')),
   RunStrategicAnalysisButton: retryOnce(
@@ -138,6 +142,11 @@ export const ProjectsSettingsSection = dynamic(() =>
 export const PromptsSettingsSection = dynamic(() =>
   load.PromptsSettingsSection().then((m) => m.PromptsSettingsSection),
 );
+// Hidden until the owner's recorded legal sign-off flips PUBLISH_PROVENANCE_RELEASED (contracts):
+// while it is false this renders nothing and its chunk is never requested or warmed.
+export const PublishProvenanceSection = PUBLISH_PROVENANCE_RELEASED
+  ? dynamic(() => load.PublishProvenanceSection().then((m) => m.PublishProvenanceSection))
+  : (_props: { brandId: string | null }) => null;
 export const RoleCapabilityLegend = dynamic(() =>
   load.RoleCapabilityLegend().then((m) => m.RoleCapabilityLegend),
 );
@@ -167,6 +176,7 @@ const sectionImports: Partial<Record<SectionKey, Array<keyof typeof load>>> = {
     'BrandPulseSection',
     'BrandInvitesSection',
     'BrandDangerZone',
+    ...(PUBLISH_PROVENANCE_RELEASED ? (['PublishProvenanceSection'] as const) : []),
   ],
   projects: ['ProjectsSettingsSection'],
   skills: ['SkillsSettingsSection'],

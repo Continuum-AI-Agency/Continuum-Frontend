@@ -1673,5 +1673,15 @@
   "notScheduled": "Not scheduled",
   "newPlatformPost": "New {platform} post",
   "newPost": "New post",
-  "contentIdea": "Content idea"
+  "contentIdea": "Content idea",
+  "draftsLoad": {
+    "failed": "Your drafts couldn't be loaded, so the calendar may be missing posts. Nothing was deleted.",
+    "retry": "Retry",
+    "retrying": "Retrying…"
+  },
+  "draftMedia": {
+    "missing": "Media missing",
+    "missingDescription": "This post's image couldn't be loaded.",
+    "reattach": "Reattach"
+  }
 }
