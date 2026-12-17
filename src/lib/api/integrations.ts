@@ -113,9 +113,18 @@ export async function startGoogleSync(
   });
 }
 
-export async function startGoogleWorkspaceSync(callbackUrl: string): Promise<GoogleSyncResponse> {
+/** What the Workspace consent is for: Sheets export (the default) or the Drive import, which
+ *  asks only for drive.file plus identity and keeps any scope already granted. */
+export type GoogleWorkspaceCapability = 'sheets_export' | 'drive_import';
+
+export async function startGoogleWorkspaceSync(
+  callbackUrl: string,
+  capability?: GoogleWorkspaceCapability,
+): Promise<GoogleSyncResponse> {
+  const params: Record<string, string> = { callback_url: callbackUrl };
+  if (capability) params.capability = capability;
   return http.request({
-    path: buildSyncPath('/integrations/google-workspace/sync', { callback_url: callbackUrl }),
+    path: buildSyncPath('/integrations/google-workspace/sync', params),
     method: 'GET',
     schema: googleSyncResponseSchema,
     cache: 'no-store',
@@ -342,12 +351,6 @@ export function useStartXSync() {
 export function useResyncX() {
   return useMutation({
     mutationFn: (platformUserId?: string) => resyncX(platformUserId),
-  });
-}
-
-export function useStartGoogleDrivePicker() {
-  return useMutation({
-    mutationFn: (params: StartGoogleDrivePickerParams) => startGoogleDrivePicker(params),
   });
 }
 
