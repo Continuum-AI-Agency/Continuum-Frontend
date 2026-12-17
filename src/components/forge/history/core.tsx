@@ -19,7 +19,7 @@ import {
   useFocusRequest,
   who,
 } from './shared';
-import { VisualCompare } from './visual';
+import { hasVisual, VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
 
@@ -50,7 +50,6 @@ export function CoreHistory({
         }}
       />
       <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} request={request} />
-      <VisualCompare brandId={brandId} assetId={assetId} from={from} to={to} />
     </>
   );
 }
@@ -137,11 +136,12 @@ function CompareVersions({
   const changes = diffChanges(diff.data);
   const files = filePaths(diff.data?.files);
   // Picking the second version asks for the compare: focus moves to it once it is read (a refused
-  // read takes focus itself). The Visual compare's polls re-read this diff; they answer nobody.
+  // read takes focus itself). The visual compare's reads again of this diff answer nobody.
   const answer = useFocusOn<HTMLElement>(
     from && to && diff.data ? `${from}:${to}:${diff.dataUpdatedAt}` : null,
     request,
   );
+  const visual = from && to && diff.data && hasVisual(diff.data) ? diff.data : null;
   return (
     <section
       ref={answer}
@@ -156,7 +156,7 @@ function CompareVersions({
         </p>
       ) : diff.error ? (
         <Refusal error={diff.error} request={request} onRefresh={() => diff.refetch()} />
-      ) : diff.data && !changes.length && !files.length ? (
+      ) : diff.data && !visual && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}
         </p>
@@ -167,6 +167,9 @@ function CompareVersions({
             <p className="text-muted-foreground text-xs">
               {translateUi('files_changed_b42c8ffb')}: {files.join(', ')}
             </p>
+          ) : null}
+          {visual && from && to ? (
+            <VisualCompare brandId={brandId} assetId={assetId} from={from} to={to} diff={visual} />
           ) : null}
         </>
       )}

@@ -172,11 +172,21 @@ async function authorizedFetch(path: string, init?: RequestInit): Promise<Respon
 
 async function unwrap<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
-    const detail = (await response.json().catch(() => ({}))) as { detail?: string; error?: string };
-    // The refusal's code rides along, so a caller can say what it means and offer the way past it.
+    const detail = (await response.json().catch(() => ({}))) as {
+      detail?: string;
+      error?: string;
+      evidence?: unknown;
+      errors?: { evidence?: unknown }[];
+    };
+    // The refusal's code rides along, so a caller can say what it means and offer the way past it;
+    // its evidence too, when the answer carries forge-store's (a refused still names why).
     throw Object.assign(
       new Error(detail.detail ?? detail.error ?? `${what} failed (${response.status})`),
-      { code: detail.error ?? null, status: response.status },
+      {
+        code: detail.error ?? null,
+        status: response.status,
+        evidence: detail.evidence ?? detail.errors?.[0]?.evidence ?? null,
+      },
     );
   }
   return (await response.json()) as T;
@@ -219,6 +229,21 @@ export async function writeForgeHistory<T>(
     (answer) => (answer.data ?? answer) as T,
   );
 }
+
+/**
+ * Asks forge-store to draw a version's still now (Backend `POST …/vcs/versions/:id/still`, which
+ * sends the brand's fonts with it). Its refusals by code (a forge-store 5xx arrives as a 502 with its
+ * code kept): STILL_REFUSED (422, `evidence.answer.refused` names why micro-render refused it),
+ * STILL_RENDER_FAILED and template_still_fonts_unprepared (502, ask again), STILLS_UNAVAILABLE
+ * (this deployment draws none).
+ */
+export const requestForgeStill = (brandId: string, assetId: string, versionId: string) =>
+  writeForgeHistory<{ tree: string; still: unknown; rendered: boolean }>(
+    brandId,
+    assetId,
+    'POST',
+    `versions/${encodeURIComponent(versionId)}/still`,
+  );
 
 /** One move of a ref (`GET …/vcs/reflog`), newest first; `id` is what an undo of it names. */
 export type ForgeReflogEntry = {

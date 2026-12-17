@@ -13,10 +13,11 @@ import {
   shown,
   useHistoryKeys,
 } from './shared';
+import type { VisualDiff } from './visual';
 
 type FilePath = { path?: string };
-/** forge-store's compare of two versions (`GET …/diff`). */
-export type ForgeDiff = {
+/** forge-store's compare of two versions (`GET …/diff`), with its visual part. */
+export type ForgeDiff = VisualDiff & {
   // forge-store lists files by kind of change; older answers sent one flat list.
   files:
     | FilePath[]
