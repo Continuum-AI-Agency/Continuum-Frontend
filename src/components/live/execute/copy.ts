@@ -241,6 +241,10 @@ const ES = {
     invalid_transition:
       'Este plan cambió mientras lo mirabas. Ya lo actualizamos: revisá su estado.',
     cannot_approve: 'Tu rol no aprueba ni ejecuta cambios.',
+    waiting_for_team:
+      'Lo hace el equipo: nadie con permiso para hacer este cambio puede correrlo ahora.',
+    needs_own_session:
+      'Este cambio corre solo en la sesión de quien lo ejecuta: aprobalo sin fecha y ejecutalo ahora.',
     not_deployed: 'Ejecutar todavía no está disponible para esta marca.',
     failed: 'No se pudo. Probá de nuevo en un momento.',
   },
@@ -253,6 +257,7 @@ const ES = {
     approved: 'Aprobado.',
     ran: 'Listo: se está ejecutando.',
     scheduled: 'Aprobado. Queda programado.',
+    waitingTeam: 'Aprobado. Lo ejecuta el equipo.',
     submitted: 'Enviado a aprobar.',
     undone: 'Deshecho.',
     retried: 'Se está reintentando.',
@@ -504,6 +509,10 @@ const EN: ExecuteCopy = {
     invalid_transition:
       'This plan changed while you were looking. It is up to date now: check its status.',
     cannot_approve: 'Your role does not approve or run changes.',
+    waiting_for_team:
+      'The team does this one: nobody who can make this change can run it right now.',
+    needs_own_session:
+      'This change runs only in the session of whoever runs it: approve it without a date and run it now.',
     not_deployed: 'Execute is not available for this brand yet.',
     failed: 'That did not work. Try again in a moment.',
   },
@@ -516,6 +525,7 @@ const EN: ExecuteCopy = {
     approved: 'Approved.',
     ran: 'Done: it is running.',
     scheduled: 'Approved. It is scheduled.',
+    waitingTeam: 'Approved. The team runs it.',
     submitted: 'Sent for approval.',
     undone: 'Undone.',
     retried: 'Retrying.',

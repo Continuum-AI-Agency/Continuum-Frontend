@@ -98,6 +98,15 @@ const OPTIMIZATION_GOALS = [
   opt('POST_ENGAGEMENT', 'Interacción', 'Post engagement'),
 ];
 
+/** Where an ad set sends people (paid_manage create_adset `destination.type`). */
+const AD_SET_DESTINATIONS = [
+  opt('WHATSAPP', 'WhatsApp', 'WhatsApp'),
+  opt('MESSENGER', 'Messenger', 'Messenger'),
+  opt('INSTAGRAM_DIRECT', 'Instagram Direct', 'Instagram Direct'),
+  opt('WEBSITE', 'Sitio web', 'Website'),
+  opt('ON_AD', 'Formulario en el anuncio', 'Instant form on the ad'),
+];
+
 const MEDIA_HELP = t(
   'Elige solo uno: una imagen (URL), un video (URL) o un archivo de la biblioteca.',
   'Fill only one: an image (URL), a video (URL) or a library asset.',
@@ -1134,6 +1143,39 @@ const EXECUTABLES: LiveCatalogEntry[] = [
       field('adset.optimization_goal', t('Optimizar para', 'Optimize for'), 'select', true, {
         options: OPTIMIZATION_GOALS,
       }),
+      // Conversations need a messaging destination, leads an instant form: the form starts from the
+      // campaign's own ad sets (where they already send people), and the person can change it.
+      field('adset.destination.type', t('Destino', 'Destination'), 'select', false, {
+        options: AD_SET_DESTINATIONS,
+        help: t(
+          'Adónde lleva el anuncio. Conversaciones necesita WhatsApp, Messenger o Instagram Direct.',
+          'Where the ad sends people. Conversations need WhatsApp, Messenger or Instagram Direct.',
+        ),
+      }),
+      field(
+        'adset.destination.whatsapp_phone_number',
+        t('Número de WhatsApp', 'WhatsApp number'),
+        'text',
+        false,
+        {
+          help: t(
+            'Solo con destino WhatsApp, en formato internacional (+52…).',
+            'Only for a WhatsApp destination, in international format (+52…).',
+          ),
+        },
+      ),
+      field(
+        'adset.destination.page_id',
+        t('Página de Facebook (id)', 'Facebook Page (id)'),
+        'text',
+        false,
+        {
+          help: t(
+            'La página que responde los mensajes; se toma de los conjuntos de la campaña.',
+            'The Page that answers the messages; taken from the campaign’s ad sets.',
+          ),
+        },
+      ),
       field('adset.daily_budget', t('Presupuesto diario', 'Daily budget'), 'currency', false, {
         min: 0,
         help: BUDGET_HELP,

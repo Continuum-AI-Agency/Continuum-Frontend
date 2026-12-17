@@ -40,6 +40,8 @@ export type ExecuteErrorCode =
   | 'not_yet'
   | 'invalid_transition'
   | 'cannot_approve'
+  | 'waiting_for_team'
+  | 'needs_own_session'
   | 'failed';
 
 const KNOWN: readonly ExecuteErrorCode[] = [
@@ -49,6 +51,8 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'not_yet',
   'invalid_transition',
   'cannot_approve',
+  'waiting_for_team',
+  'needs_own_session',
 ];
 
 export function executeErrorOf(error: unknown): ExecuteErrorCode {

@@ -149,7 +149,14 @@ export function useExecuteRunner(brandId: string): Runner {
       setRefused(null);
       try {
         const answer = await mutation.mutateAsync(action);
-        if (done) toast?.show({ title: done, variant: 'success' });
+        // Asked to run, still approved and waiting: the person approved, the team runs it.
+        const waiting =
+          ((action.kind === 'approve' && action.execute) || action.kind === 'execute') &&
+          answer.execution.status === 'scheduled' &&
+          (!answer.execution.scheduledFor ||
+            Date.parse(answer.execution.scheduledFor) <= Date.now());
+        if (waiting) toast?.show({ title: copy.done.waitingTeam, variant: 'info' });
+        else if (done) toast?.show({ title: done, variant: 'success' });
         return answer.execution;
       } catch (error) {
         const code = executeErrorOf(error);
