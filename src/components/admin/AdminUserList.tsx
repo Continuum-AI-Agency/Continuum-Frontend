@@ -65,6 +65,8 @@ import type {
 import { BrandAccessEditor } from '@/components/admin/BrandAccessEditor';
 import { BrandTransferCombobox } from '@/components/admin/BrandTransferCombobox';
 import { BrandsTab } from '@/components/admin/tabs/BrandsTab';
+import { ImpersonationReasonDialog } from '@/components/admin/viewAs/ImpersonationReasonDialog';
+import { requestImpersonationLink } from '@/components/admin/viewAs/viewAsClient';
 import { ProgramsTab } from '@/components/admin/tabs/ProgramsTab';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -265,6 +267,8 @@ export function AdminUserList({
   const [impersonationDialog, setImpersonationDialog] = useState<ImpersonationDialogState | null>(
     null,
   );
+  // impersonate-user refuses a link without a reason, so the buttons open this first.
+  const [impersonationReasonFor, setImpersonationReasonFor] = useState<AdminUser | null>(null);
 
   const [brands, setBrands] = useState<AdminBrandOption[]>([]);
   const [isBrandLoading, setIsBrandLoading] = useState(false);
@@ -538,17 +542,20 @@ export function AdminUserList({
     }
   }
 
-  async function handleImpersonate(user: AdminUser) {
+  function handleImpersonate(user: AdminUser) {
+    setImpersonationReasonFor(user);
+  }
+
+  async function generateImpersonationLink(user: AdminUser, reason: string) {
     const actionId = `impersonate:${user.id}`;
     setActionPending(actionId, true);
     try {
-      const { data, error } = await supabase.functions.invoke('impersonate-user', {
-        body: { target_id: user.id },
-      });
-      if (error) throw new Error(await adminEdgeError(error, 'Unable to generate link.'));
-      if (!data?.signInLink) throw new Error('Failed to generate link');
-      const copied = await copyImpersonationLinkToClipboard(data.signInLink);
-      if (!copied) setImpersonationDialog({ email: user.email, link: data.signInLink });
+      const result = await requestImpersonationLink(supabase, { targetUserId: user.id, reason });
+      if (!result.ok) {
+        throw new Error(await adminEdgeError(new Error(result.message), result.message));
+      }
+      const copied = await copyImpersonationLinkToClipboard(result.link);
+      if (!copied) setImpersonationDialog({ email: user.email, link: result.link });
       show({
         title: uiText('impersonation_link_ready_d3a4cc4'),
         description: copied ? uiText('m_0aad611ee6') : uiText('m_9a7228e20d'),
@@ -1440,7 +1447,7 @@ export function AdminUserList({
                                   disabled={Boolean(pendingActions[`impersonate:${user.id}`])}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    void handleImpersonate(user);
+                                    handleImpersonate(user);
                                   }}
                                 >
                                   {uiText.rich('sentence_8fe535707c22', {
@@ -1555,7 +1562,7 @@ export function AdminUserList({
                       size="sm"
                       variant="secondary"
                       disabled={Boolean(pendingActions[`impersonate:${selectedUser.id}`])}
-                      onClick={() => void handleImpersonate(selectedUser)}
+                      onClick={() => handleImpersonate(selectedUser)}
                     >
                       {uiText.rich('sentence_8fe535707c22', {
                         v0: () =>
@@ -2609,6 +2616,17 @@ export function AdminUserList({
           </Card>
         </div>
       </TabsContent>
+
+      <ImpersonationReasonDialog
+        open={Boolean(impersonationReasonFor)}
+        onOpenChange={(open) => !open && setImpersonationReasonFor(null)}
+        targetEmail={impersonationReasonFor?.email ?? ''}
+        onConfirm={(reason) => {
+          const target = impersonationReasonFor;
+          setImpersonationReasonFor(null);
+          if (target) void generateImpersonationLink(target, reason);
+        }}
+      />
 
       <Dialog
         open={Boolean(impersonationDialog)}

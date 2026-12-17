@@ -274,6 +274,17 @@ export type PersistedOrganicDraftRow = {
   group_id?: string | null;
 };
 
+/**
+ * The least a list row must be before the mapper reads it: an object with a non-empty string
+ * id. The list is untrusted JSON, and one row that is `null`, a string or id-less must cost
+ * that row, never the brand's whole calendar.
+ */
+export function isPersistedDraftRowLike(value: unknown): value is PersistedOrganicDraftRow {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const id = (value as { id?: unknown }).id;
+  return typeof id === 'string' && id.length > 0;
+}
+
 export type PersistedDraftWritePayload = {
   brand_id: string;
   // First-class platform keying column (mirrors the backend persist path) so the

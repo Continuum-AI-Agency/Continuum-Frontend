@@ -4,7 +4,7 @@
 // why; this is the one place that sees every Backend call, so it is where that hint starts.
 
 export type ApiReachReport =
-  | { path: string; outcome: 'network' }
+  | { path: string; outcome: 'network' | 'timeout' }
   | { path: string; outcome: 'response'; status: number; contentType: string | null };
 
 type Listener = (report: ApiReachReport) => void;

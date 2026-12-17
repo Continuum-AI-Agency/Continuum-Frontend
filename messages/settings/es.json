@@ -1248,5 +1248,17 @@
   "metaReauthTitle": "Meta dejó de aceptar la conexión de Facebook de esta marca",
   "metaReauthBody": "Las publicaciones no pueden salir y los resultados no se actualizan hasta que se vuelva a conectar con Facebook.",
   "metaReauthMetaSaid": "Meta dijo: \"{message}\"",
-  "metaReauthTeammateNote": "Esta conexión pertenece a otra persona del equipo. Puede volver a conectarla, o puedes conectar tu propio Facebook aquí."
+  "metaReauthTeammateNote": "Esta conexión pertenece a otra persona del equipo. Puede volver a conectarla, o puedes conectar tu propio Facebook aquí.",
+  "m_0bfc10a242": "Procedencia al publicar",
+  "m_c2d1ad9e68": "Elige si las imágenes conservan sus metadatos de IA cuando Continuum las publica.",
+  "m_f4bc281575": "Quitar los metadatos de IA al publicar imágenes",
+  "m_7eaa497103": "Si está activado, las imágenes se publican como una copia recodificada sin metadatos EXIF, XMP, IPTC ni C2PA. El original en tu Biblioteca no cambia y los videos no se modifican.",
+  "m_d6352b89a6": "Las marcas de agua invisibles, como Google SynthID, permanecen en los píxeles. Las plataformas pueden seguir etiquetando la publicación como generada con IA a partir de otras señales: su propia detección, la configuración de divulgación de tu cuenta o la etiqueta de contenido generado con IA de TikTok.",
+  "m_2f469d5842": "Eres responsable de las normas de divulgación que te correspondan. Cada cambio queda registrado en el registro de auditoría.",
+  "m_58b9799e31": "Solo el propietario de la marca puede cambiar esto.",
+  "m_a5054a2d75": "Cargando la configuración de publicación…",
+  "m_91c1f297aa": "No se pudo cargar la configuración de publicación.",
+  "m_9bbcc7b269": "Reintentar",
+  "m_d8a44f3ed9": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
+  "m_a790cd59ae": "Selecciona una marca para gestionar la configuración de publicación."
 }

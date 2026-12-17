@@ -1673,5 +1673,15 @@
   "notScheduled": "Sin programar",
   "newPlatformPost": "Nueva publicación para {platform}",
   "newPost": "Nueva publicación",
-  "contentIdea": "Idea de contenido"
+  "contentIdea": "Idea de contenido",
+  "draftsLoad": {
+    "failed": "No se pudieron cargar tus borradores, así que al calendario le pueden faltar publicaciones. No se eliminó nada.",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…"
+  },
+  "draftMedia": {
+    "missing": "Multimedia no disponible",
+    "missingDescription": "No se pudo cargar la imagen de esta publicación.",
+    "reattach": "Volver a adjuntar"
+  }
 }

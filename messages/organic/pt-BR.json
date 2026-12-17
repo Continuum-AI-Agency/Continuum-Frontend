@@ -1673,5 +1673,15 @@
   "notScheduled": "Não agendado",
   "newPlatformPost": "Nova publicação para {platform}",
   "newPost": "Nova publicação",
-  "contentIdea": "Ideia de conteúdo"
+  "contentIdea": "Ideia de conteúdo",
+  "draftsLoad": {
+    "failed": "Não foi possível carregar seus rascunhos, então podem faltar publicações no calendário. Nada foi excluído.",
+    "retry": "Tentar de novo",
+    "retrying": "Tentando de novo…"
+  },
+  "draftMedia": {
+    "missing": "Mídia indisponível",
+    "missingDescription": "Não foi possível carregar a imagem desta publicação.",
+    "reattach": "Anexar de novo"
+  }
 }

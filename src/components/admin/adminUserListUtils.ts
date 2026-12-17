@@ -211,6 +211,7 @@ export function buildAdminTabParams(currentParams: string, tab: AdminTab): strin
 export const ADMIN_AUDIT_ACTIONS = [
   'admin.user.set_admin',
   'admin.user.impersonation_link',
+  'admin.brand.view_as',
   'admin.member.remove',
   'admin.brand.update_tier',
   'admin.brand.set_product',

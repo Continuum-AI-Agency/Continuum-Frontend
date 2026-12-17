@@ -36,8 +36,38 @@ export function useDraftWithFreshMedia(
   draft: OrganicCalendarDraft,
   brandProfileId?: string,
 ): OrganicCalendarDraft {
+  return useDraftWithFreshMediaState(draft, brandProfileId).draft;
+}
+
+export type FreshDraftMediaState = {
+  draft: OrganicCalendarDraft;
+  /** Every URL this hook minted for the draft. A load failure on one of these is real. */
+  freshUrls: ReadonlySet<string>;
+  /**
+   * Every re-sign the draft needs has answered (with a URL or without one). Until then the
+   * draft may still carry its stored, usually expired, signed URL: a load failure on that URL
+   * says nothing about the object, so a surface must not call the media missing yet.
+   */
+  signSettled: boolean;
+};
+
+type SignLeg = 'publishing' | 'reel' | 'hyperframe' | 'singleImage';
+
+/** `useDraftWithFreshMedia`, plus what a surface needs to judge a failed image load. */
+export function useDraftWithFreshMediaState(
+  draft: OrganicCalendarDraft,
+  brandProfileId?: string,
+): FreshDraftMediaState {
   const contextBrandId = useCalendarStore((state) => state.accountContext?.brandId ?? null);
   const resolvedBrandId = brandProfileId ?? contextBrandId ?? null;
+  // Each re-sign leg records the inputs it last answered for; a leg is settled when that
+  // matches what the draft needs now.
+  const [settledInputs, setSettledInputs] = React.useState<Partial<Record<SignLeg, string>>>({});
+  const markSettled = React.useCallback((leg: SignLeg, inputs: string) => {
+    setSettledInputs((previous) =>
+      previous[leg] === inputs ? previous : { ...previous, [leg]: inputs },
+    );
+  }, []);
   const [freshByPath, setFreshByPath] = React.useState<Record<string, string>>({});
 
   const signables = React.useMemo(
@@ -47,9 +77,15 @@ export function useDraftWithFreshMedia(
       ),
     [draft.publishingAssets],
   );
+  const publishingInputs =
+    resolvedBrandId && signables.length > 0
+      ? `${resolvedBrandId}|${signables
+          .map((asset) => `${asset.assetId ?? ''}:${asset.bucket ?? ''}:${asset.storagePath}`)
+          .join(',')}`
+      : null;
 
   React.useEffect(() => {
-    if (!resolvedBrandId || signables.length === 0) return;
+    if (!resolvedBrandId || signables.length === 0 || !publishingInputs) return;
     let cancelled = false;
     void Promise.all(
       signables.map(async (asset) => {
@@ -67,31 +103,38 @@ export function useDraftWithFreshMedia(
       const next: Record<string, string> = {};
       for (const pair of pairs) if (pair) next[pair[0]] = pair[1];
       if (Object.keys(next).length > 0) setFreshByPath(next);
+      markSettled('publishing', publishingInputs);
     });
     return () => {
       cancelled = true;
     };
-  }, [resolvedBrandId, signables]);
+  }, [resolvedBrandId, signables, publishingInputs, markSettled]);
 
   const reel = draft.mediaSuggestion?.reel;
   const reelBucket = reel?.generated === true && hasText(reel.url) ? (reel.bucket ?? null) : null;
   const reelPath = reel?.generated === true ? (reel.url ?? null) : null;
   const [freshReelUrl, setFreshReelUrl] = React.useState<string | null>(null);
+  const reelInputs =
+    resolvedBrandId && reelBucket && reelPath
+      ? `${resolvedBrandId}|${reelBucket}:${reelPath}`
+      : null;
 
   React.useEffect(() => {
-    if (!resolvedBrandId || !reelBucket || !reelPath) return;
+    if (!resolvedBrandId || !reelBucket || !reelPath || !reelInputs) return;
     let cancelled = false;
     void signOrganicMediaAsset({
       brandId: resolvedBrandId,
       bucket: reelBucket,
       path: reelPath,
     }).then((url) => {
-      if (!cancelled && url) setFreshReelUrl(url);
+      if (cancelled) return;
+      if (url) setFreshReelUrl(url);
+      markSettled('reel', reelInputs);
     });
     return () => {
       cancelled = true;
     };
-  }, [resolvedBrandId, reelBucket, reelPath]);
+  }, [resolvedBrandId, reelBucket, reelPath, reelInputs, markSettled]);
 
   // Hyperframe MP4 + cover are durable bucket+path references too; re-sign both so
   // the player/card render fresh URLs instead of an expired URL or a base64 cover.
@@ -102,6 +145,10 @@ export function useDraftWithFreshMedia(
   const hfCoverPath = hasText(hyperframe?.coverPath) ? (hyperframe?.coverPath ?? null) : null;
   const [freshHfMp4Url, setFreshHfMp4Url] = React.useState<string | null>(null);
   const [freshHfCoverUrl, setFreshHfCoverUrl] = React.useState<string | null>(null);
+  const hyperframeInputs =
+    resolvedBrandId && ((hfMp4Bucket && hfMp4Path) || (hfCoverBucket && hfCoverPath))
+      ? `${resolvedBrandId}|${hfMp4Bucket ?? ''}:${hfMp4Path ?? ''}|${hfCoverBucket ?? ''}:${hfCoverPath ?? ''}`
+      : null;
 
   React.useEffect(() => {
     if (!resolvedBrandId) return;
@@ -123,11 +170,20 @@ export function useDraftWithFreshMedia(
         });
         if (!cancelled && url) setFreshHfCoverUrl(url);
       }
+      if (!cancelled && hyperframeInputs) markSettled('hyperframe', hyperframeInputs);
     })();
     return () => {
       cancelled = true;
     };
-  }, [resolvedBrandId, hfMp4Bucket, hfMp4Path, hfCoverBucket, hfCoverPath]);
+  }, [
+    resolvedBrandId,
+    hfMp4Bucket,
+    hfMp4Path,
+    hfCoverBucket,
+    hfCoverPath,
+    hyperframeInputs,
+    markSettled,
+  ]);
 
   // Single-image drafts persist the durable pair on the suggestion itself
   // (bucket + url as a storage path) with no publishingAssets/reel/hyperframe
@@ -143,23 +199,29 @@ export function useDraftWithFreshMedia(
       : null;
   const singleImageBucket = singleImagePath ? suggestionBucket : null;
   const [freshSingleImageUrl, setFreshSingleImageUrl] = React.useState<string | null>(null);
+  const singleImageInputs =
+    resolvedBrandId && singleImageBucket && singleImagePath
+      ? `${resolvedBrandId}|${singleImageBucket}:${singleImagePath}`
+      : null;
 
   React.useEffect(() => {
-    if (!resolvedBrandId || !singleImageBucket || !singleImagePath) return;
+    if (!resolvedBrandId || !singleImageBucket || !singleImagePath || !singleImageInputs) return;
     let cancelled = false;
     void signOrganicMediaAsset({
       brandId: resolvedBrandId,
       bucket: singleImageBucket,
       path: singleImagePath,
     }).then((url) => {
-      if (!cancelled && url) setFreshSingleImageUrl(url);
+      if (cancelled) return;
+      if (url) setFreshSingleImageUrl(url);
+      markSettled('singleImage', singleImageInputs);
     });
     return () => {
       cancelled = true;
     };
-  }, [resolvedBrandId, singleImageBucket, singleImagePath]);
+  }, [resolvedBrandId, singleImageBucket, singleImagePath, singleImageInputs, markSettled]);
 
-  return React.useMemo(() => {
+  const freshDraft = React.useMemo(() => {
     const freshPublishing = Object.keys(freshByPath).length > 0 && draft.publishingAssets;
     const freshHyperframe = (freshHfMp4Url || freshHfCoverUrl) && draft.mediaSuggestion?.hyperframe;
     const freshSingleImage = freshSingleImageUrl && draft.mediaSuggestion;
@@ -194,4 +256,30 @@ export function useDraftWithFreshMedia(
     }
     return next;
   }, [draft, freshByPath, freshReelUrl, freshHfMp4Url, freshHfCoverUrl, freshSingleImageUrl]);
+
+  const freshUrls = React.useMemo(
+    () =>
+      new Set(
+        [
+          ...Object.values(freshByPath),
+          freshReelUrl,
+          freshHfMp4Url,
+          freshHfCoverUrl,
+          freshSingleImageUrl,
+        ].filter((url): url is string => typeof url === 'string' && url.length > 0),
+      ),
+    [freshByPath, freshReelUrl, freshHfMp4Url, freshHfCoverUrl, freshSingleImageUrl],
+  );
+
+  const neededLegs: Array<[SignLeg, string | null]> = [
+    ['publishing', publishingInputs],
+    ['reel', reelInputs],
+    ['hyperframe', hyperframeInputs],
+    ['singleImage', singleImageInputs],
+  ];
+  const signSettled = neededLegs.every(
+    ([leg, inputs]) => inputs === null || settledInputs[leg] === inputs,
+  );
+
+  return { draft: freshDraft, freshUrls, signSettled };
 }

@@ -8,13 +8,16 @@
 // It downloads STORED bytes through signed reads — the original via
 // `downloadLibraryAsset`, a playback proxy by its own signed URL. Nothing here
 // re-renders or re-generates. Video stills encode the frame on stage; PSD PNG/JPEG
-// exports save the exact source version's composite as a new Library image.
+// exports save the exact source version's composite as a new Library image. A raster
+// image also offers an opt-in clean copy (re-encoded without AI metadata); the default
+// download stays the byte-identical original.
 
 import {
   type MediaAsset,
   PSD_STATIC_EXPORT_ROUTE,
   type PsdStaticExportResponse,
   type PsdStaticFormat,
+  PUBLISH_PROVENANCE_RELEASED,
   psdStaticExportRequestSchema,
   psdStaticExportResponseSchema,
 } from '@continuum/contracts';
@@ -32,10 +35,13 @@ import {
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { http } from '@/lib/api/http';
-import { downloadLibraryAsset } from '@/lib/library/assetDownload';
+import {
+  downloadCleanCopy,
+  downloadLibraryAsset,
+  saveSignedUrl,
+} from '@/lib/library/assetDownload';
 import { useLibraryPlayback } from '@/lib/library/libraryPlayback';
 import { activeStageVideo, downloadVideoStill } from '@/lib/library/videoPoster';
-import { withForcedDownload } from '@/lib/media/downloadUrl';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -50,15 +56,23 @@ type Props = {
    *  toolbar (a menu: original, playback proxies, a still of the frame on stage). */
   variant?: 'icon' | 'labelled';
   className?: string;
+  /**
+   * Whether the clean copy is offered: the contract's PUBLISH_PROVENANCE_RELEASED, which also
+   * gates the Backend route (409 while false). Callers never pass it; tests override it to
+   * cover the released menu.
+   */
+  cleanCopyReleased?: boolean;
 };
 
-// A signed Storage URL is cross-origin, so the save is requested on the URL itself.
-function saveSignedUrl(url: string, fileName: string) {
-  const anchor = document.createElement('a');
-  anchor.href = withForcedDownload(url, fileName);
-  anchor.download = fileName;
-  anchor.rel = 'noopener';
-  anchor.click();
+// Only raster images decode to pixels a clean copy can be re-encoded from. An SVG is
+// markup, and a PSD has its own PNG/JPEG exports.
+function isRasterImage(asset: MediaAsset, fileName: string): boolean {
+  return (
+    asset.kind === 'image' &&
+    !/svg/i.test(asset.mimeType) &&
+    !/\.(?:svg|psd)$/i.test(fileName) &&
+    !/photoshop|x-psd/i.test(asset.mimeType)
+  );
 }
 
 export function AssetDownloadButton({
@@ -67,6 +81,7 @@ export function AssetDownloadButton({
   versionId,
   variant = 'labelled',
   className,
+  cleanCopyReleased = PUBLISH_PROVENANCE_RELEASED,
 }: Props) {
   const uiErrorText = useUiErrorMessage();
 
@@ -76,6 +91,7 @@ export function AssetDownloadButton({
   // embed) must still offer the control rather than throw on a missing provider.
   const toast = useToastContext();
   const [busy, setBusy] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [menuOpened, setMenuOpened] = useState(false);
   const [stillReady, setStillReady] = useState(false);
   // Looked up the first time the menu opens, never for a card that is only rendered. Any
@@ -89,12 +105,14 @@ export function AssetDownloadButton({
 
   const fileName = asset.fileName || asset.title || `asset-${asset.id}`;
   const stem = fileName.replace(/\.[^.]+$/, '') || fileName;
-  const label = versionId
-    ? translateUi('download_this_version_2e7c5e73')
-    : translateUi('download_d6eafe82');
+  const label = cleaning
+    ? translateUi('preparing_clean_copy_d5f809c2')
+    : versionId
+      ? translateUi('download_this_version_2e7c5e73')
+      : translateUi('download_d6eafe82');
 
   const run = useCallback(
-    async (save: () => Promise<void> | void) => {
+    async (save: () => Promise<void> | void, failureTitle?: string) => {
       if (busy) return;
       setBusy(true);
       try {
@@ -103,7 +121,7 @@ export function AssetDownloadButton({
         const description = uiErrorText(error);
         console.error('[AssetDownloadButton] download failed', error);
         toast?.show({
-          title: translateUi('download_failed_eae34ccb'),
+          title: failureTitle ?? translateUi('download_failed_eae34ccb'),
           description,
           variant: 'error',
         });
@@ -132,6 +150,16 @@ export function AssetDownloadButton({
         variant: 'success',
       });
     });
+
+  const downloadClean = () =>
+    run(async () => {
+      setCleaning(true);
+      try {
+        await downloadCleanCopy({ brandId, assetId: asset.id, versionId });
+      } finally {
+        setCleaning(false);
+      }
+    }, translateUi('could_not_make_a_clean_copy_524e7d1e'));
   const icon = busy ? (
     <Loader2 className="size-3.5 animate-spin" />
   ) : (
@@ -185,15 +213,32 @@ export function AssetDownloadButton({
             aria-label={label}
             className={cn('gap-1.5', className)}
           >
-            {icon} {translateUi('download_d6eafe82')}
+            {icon}{' '}
+            {cleaning
+              ? translateUi('preparing_clean_copy_d5f809c2')
+              : translateUi('download_d6eafe82')}
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuItem data-testid="download-original" onClick={() => void downloadOriginal()}>
           {' '}
           {translateUi('original_88d759ea')}
         </DropdownMenuItem>
+        {cleanCopyReleased && isRasterImage(asset, fileName) ? (
+          <DropdownMenuItem
+            data-testid="download-clean-copy"
+            disabled={busy}
+            title={translateUi('re_encoded_without_exif_xmp_iptc_or_0f53ecc0')}
+            onClick={() => void downloadClean()}
+            className="flex-col items-start gap-0.5"
+          >
+            <span>{translateUi('download_clean_copy_no_ai_metadata_eba5ff74')}</span>
+            <span className="text-xs text-muted-foreground">
+              {translateUi('re_encoded_without_exif_xmp_iptc_or_0f53ecc0')}
+            </span>
+          </DropdownMenuItem>
+        ) : null}
         {/\.psd$/i.test(fileName) ? (
           <>
             <DropdownMenuSeparator />

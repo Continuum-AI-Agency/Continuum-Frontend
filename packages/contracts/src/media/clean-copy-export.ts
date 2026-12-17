@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const CLEAN_COPY_EXPORT_ROUTE = '/api/media/clean-copy/export';
 
-export const cleanCopyMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const cleanCopyMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 export type CleanCopyMime = z.infer<typeof cleanCopyMimeSchema>;
 
 /** A Library image re-encoded from its decoded pixels, without EXIF, XMP, IPTC or C2PA (JUMBF)

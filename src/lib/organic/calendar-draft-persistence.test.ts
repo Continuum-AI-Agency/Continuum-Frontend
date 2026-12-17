@@ -16,6 +16,7 @@ import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
   isDayIdInWeekRange,
+  isPersistedDraftRowLike,
   mapPersistedRowToCalendarEntry,
   normalizePersistedStatus,
   type PersistedOrganicDraftRow,
@@ -1123,5 +1124,14 @@ describe('autosave format keys', () => {
     expect(
       resolvePlacement(draftFormatCandidates({ content_json, slot_data: payload.slot_data })),
     ).toMatchObject({ kind: 'format', format: 'STORY' });
+  });
+});
+
+describe('isPersistedDraftRowLike', () => {
+  it('admits an object with a string id and nothing that the mapper cannot even start on', () => {
+    expect(isPersistedDraftRowLike({ id: 'row-1', status: 'draft' })).toBe(true);
+    for (const value of [null, undefined, 'row-1', 42, [], {}, { id: '' }, { id: 42 }]) {
+      expect(isPersistedDraftRowLike(value)).toBe(false);
+    }
   });
 });
