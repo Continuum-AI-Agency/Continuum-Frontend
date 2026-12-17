@@ -38,6 +38,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
+import { liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
 import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
@@ -67,6 +68,24 @@ const KPI_FIT_ROW = 'fit-content(14rem)';
 /** Grid placement applies only once the canvas is wide; narrower, cells stack. */
 const PLACED_CELL =
   '@4xl/live-canvas:[grid-column:var(--c)/span_var(--s)] @4xl/live-canvas:[grid-row:var(--r)] @4xl/live-canvas:h-auto';
+
+/**
+ * On a touch screen the window chips sit in a row of their own under the card's title
+ * (LiveModuleFrame WINDOW_CHIPS_UNDER_TITLE). Stacked, that card is taller by that row, so the
+ * chips never take the chart's height: a suggested card with an offer drew no chart at all.
+ */
+const CHIPS_ROW = '[@media(hover:none)]:[--chips-row:3rem]';
+
+/** A stacked cell's height: its row's, plus the chips' row when it has one. */
+const STACKED_HEIGHT = {
+  kpi: 'h-[calc(14rem+var(--chips-row,0rem))]',
+  short: 'h-[calc(18rem+var(--chips-row,0rem))]',
+  tall: 'h-[calc(22rem+var(--chips-row,0rem))]',
+} as const;
+const STACKED_CAP = {
+  kpi: 'max-h-[calc(14rem+var(--chips-row,0rem))]',
+  short: 'max-h-[calc(18rem+var(--chips-row,0rem))]',
+} as const;
 
 /** The demo's piece: a size container, so a module's content can use the cell's height. */
 const PIECE = '[container-type:size] [container-name:piece]';
@@ -231,8 +250,9 @@ function Section({
                 className={cn(
                   'relative min-w-0',
                   placement.flow
-                    ? cn(FLOW_PIECE, kpis ? 'max-h-[14rem]' : 'max-h-[18rem]')
-                    : cn(PIECE, kpis ? 'h-[14rem]' : tall ? 'h-[22rem]' : 'h-[18rem]'),
+                    ? cn(FLOW_PIECE, STACKED_CAP[kpis ? 'kpi' : 'short'])
+                    : cn(PIECE, STACKED_HEIGHT[kpis ? 'kpi' : tall ? 'tall' : 'short']),
+                  liveCatalogWindows(module.type).length > 0 && CHIPS_ROW,
                   PLACED_CELL,
                   placement.flow && '@4xl/live-canvas:max-h-none',
                 )}
