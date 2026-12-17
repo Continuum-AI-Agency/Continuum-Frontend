@@ -105,6 +105,17 @@ const posts = (suffix: string) =>
   calls.filter((call) => call.method === 'POST' && call.path.endsWith(suffix));
 
 describe('Recommended actions', () => {
+  it("while the queue is read, says so (Live's one loading state), then lists it", async () => {
+    // A bare shimmer drew no word and no mark: the browser bench read it as a ready frame that
+    // draws nothing (mobile-390-dark), and a screen reader heard nothing at all.
+    drawn();
+    const loading = screen.getByTestId('recommended-actions-loading');
+    expect(loading.getAttribute('role')).toBe('status');
+    expect(loading.textContent).toContain('Leyendo las propuestas…');
+    expect(await screen.findAllByTestId('recommended-action')).toHaveLength(pending.actions.length);
+    expect(screen.queryByTestId('recommended-actions-loading')).toBeNull();
+  });
+
   it('lists every pending recommendation and says nothing changes until it is approved', async () => {
     drawn();
     const rows = await screen.findAllByTestId('recommended-action');

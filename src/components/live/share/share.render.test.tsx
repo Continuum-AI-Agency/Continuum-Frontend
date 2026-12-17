@@ -385,7 +385,7 @@ describe('F39 the canvas pulse', () => {
       );
     });
     const dialog = screen.getByTestId('live-pulse-dialog');
-    expect(dialog.textContent).toContain('El email muestra este canvas');
+    expect(dialog.textContent).toContain('El email muestra este lienzo');
     expect(screen.getByTestId('live-pulse-current').textContent).toContain('no tiene un envío');
     await act(async () => {
       fireEvent.click(screen.getByTestId('live-pulse-save'));

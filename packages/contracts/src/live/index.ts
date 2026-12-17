@@ -16,6 +16,7 @@ export * from './catalog/index';
 export * from './chat-format';
 export * from './clients';
 export * from './envelope';
+export * from './errorCodes';
 export * from './events';
 export * from './executions';
 export * from './facts';

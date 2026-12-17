@@ -63,6 +63,15 @@ export const liveEnvelopeSchema = z.object({
   /** ISO datetime the data is true as of. */
   asOf: z.string().optional(),
   source: liveSourceSchema,
+  /**
+   * The fixed words the read wrote, each as its [es, en] pair, so a reader in the other language
+   * is served the same module in their words (Backend catalog/wordsRecorded.ts). Stored, never
+   * served: the serve step turns the text and drops it.
+   */
+  words: z
+    .array(z.tuple([z.string(), z.string()]))
+    .max(400)
+    .optional(),
 });
 
 export type LiveEnvelope<T = unknown> = {
@@ -73,6 +82,7 @@ export type LiveEnvelope<T = unknown> = {
   fix?: LiveFix;
   asOf?: string;
   source: LiveSource;
+  words?: Array<[string, string]>;
 };
 
 /** The envelope schema with `data` checked against an archetype schema when ready. */
@@ -82,12 +92,20 @@ export function liveEnvelopeSchemaOf<T extends z.ZodTypeAny>(data: T) {
       ctx.addIssue({ code: 'custom', message: 'a ready envelope carries data', path: ['data'] });
     }
     if (value.status !== 'ready' && value.data !== undefined) {
-      ctx.addIssue({ code: 'custom', message: 'only a ready envelope carries data', path: ['data'] });
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only a ready envelope carries data',
+        path: ['data'],
+      });
     }
   });
 }
 
-export function liveReady<T>(source: LiveSource, data: T, asOf: string = new Date().toISOString()): LiveEnvelope<T> {
+export function liveReady<T>(
+  source: LiveSource,
+  data: T,
+  asOf: string = new Date().toISOString(),
+): LiveEnvelope<T> {
   return { status: 'ready', data, asOf, source };
 }
 
@@ -138,6 +156,7 @@ export function liveEnvelopeFromHomeRead<H, T>(
     return liveMissing(source, reason, detail, HOME_REASON_FIX[reason]);
   }
   const data = toData(home.data);
-  if (data === null) return liveMissing(source, 'no_data', 'The read returned nothing to show for this window.');
+  if (data === null)
+    return liveMissing(source, 'no_data', 'The read returned nothing to show for this window.');
   return liveReady(source, data, home.generatedAt);
 }

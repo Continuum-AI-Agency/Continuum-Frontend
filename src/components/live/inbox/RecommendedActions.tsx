@@ -16,8 +16,9 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 import { LIVE_OPEN_INBOX_EVENT } from '../organic/api';
-import { LiveEmpty, LiveError, LiveShimmer } from '../states/LiveStates';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { prelaunchTargetOfAction } from './ActionCard';
 import { ActionChanges, ActionImpact, ActionRevert, ActionSpend } from './ActionPreview';
 import {
@@ -27,7 +28,7 @@ import {
   useInboxRealtime,
   useRevertAction,
 } from './api';
-import { type InboxLocale, useInboxCopy, useInboxLocale } from './copy';
+import { type InboxLocale, inboxCopyFor, useInboxCopy, useInboxLocale } from './copy';
 import { canDecide, formatFigure } from './format';
 
 /** Decided changes shown under the queue, newest first. */
@@ -278,7 +279,7 @@ function Applied({ brandId }: { brandId: string }) {
       const decided = await approve.mutateAsync({ id: reverse.action.id });
       if (!decided.outcome.ok) setProblem(decided.outcome.error ?? decided.outcome.code ?? null);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : copy.failed);
+      setProblem(liveErrorText(error, locale, copy.failed));
     } finally {
       setUndoing(null);
     }
@@ -333,6 +334,7 @@ function Applied({ brandId }: { brandId: string }) {
 export function RecommendedActions({ brandId }: { brandId: string }) {
   const locale = useInboxLocale();
   const copy = recommendedActionsCopy(locale);
+  const inboxCopy = inboxCopyFor(locale);
   useInboxRealtime(brandId);
   const list = useInboxList(brandId, 'pending', true);
   const approve = useApproveAction(brandId);
@@ -344,12 +346,18 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
   const data = list.data;
   const approvable = useMemo(() => (data ? bulkApprovable(data.actions, data.access) : []), [data]);
 
+  // Live's one loading state: the shape of two rows and the line that says what is being read.
   if (list.isLoading)
     return (
-      <div aria-hidden="true" className="space-y-2" data-testid="recommended-actions-loading">
+      <LiveLoading
+        className="gap-2"
+        data-testid="recommended-actions-loading"
+        label={inboxCopy.loading}
+        line={inboxCopy.loading}
+      >
         <LiveShimmer className="h-10" />
         <LiveShimmer className="h-10" />
-      </div>
+      </LiveLoading>
     );
   if (list.error)
     return (
@@ -376,7 +384,7 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
     } catch (error) {
       setProblems((held) => ({
         ...held,
-        [id]: error instanceof Error ? error.message : copy.failed,
+        [id]: liveErrorText(error, locale, copy.failed),
       }));
     } finally {
       setBusy(null);

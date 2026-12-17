@@ -1455,6 +1455,7 @@
   "live_board_privacy_private_hint": "Só você vê este painel.",
   "live_board_privacy_account_hint": "Toda a conta vê este painel.",
   "live_board_privacy_failed": "Não foi possível mudar quem vê este painel. Tente de novo.",
+  "live_board_privacy_read_only": "Só quem o criou ou um admin muda quem vê este painel.",
   "live_now_layer_personal": "Suas perguntas",
   "live_topbar_tabs": "Painéis",
   "live_topbar_more": "mais {count}",

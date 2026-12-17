@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type ListeningFilters, useListeningFeed, useProposeReply } from './api';
 import {
@@ -93,7 +94,7 @@ function ReplyBox({
       <p className="text-muted-foreground text-xs">{copy.replyHint}</p>
       {error ? (
         <p className="text-destructive text-xs" role="alert">
-          {error instanceof ApiError ? error.message : copy.replyFailed}
+          {liveErrorText(error, locale, copy.replyFailed)}
         </p>
       ) : null}
       <div className="flex gap-2">

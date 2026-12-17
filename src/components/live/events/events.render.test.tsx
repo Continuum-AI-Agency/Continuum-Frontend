@@ -413,7 +413,7 @@ describe('SessionReplay', () => {
     answers.replay = { replay: { ...REPLAY, steps: [], from: null, to: null, moduleCount: 0 } };
     mount();
     expect((await screen.findByTestId('replay-empty')).textContent).toBe(
-      'Esta sesión no dejó nada en el Canvas.',
+      'Esta sesión no dejó nada en el lienzo.',
     );
     cleanup();
     answers.replay = 'fail';

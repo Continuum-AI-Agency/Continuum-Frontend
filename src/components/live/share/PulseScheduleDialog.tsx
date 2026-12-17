@@ -248,7 +248,7 @@ export function PulseScheduleDialog({
               id={ids.emails}
               value={emails}
               onChange={(event) => setEmails(event.target.value)}
-              placeholder="cliente@empresa.com"
+              placeholder={copy.pulseExternalPlaceholder}
             />
             <p className="text-[11px] text-muted-foreground">{copy.pulseExternalHint}</p>
           </div>

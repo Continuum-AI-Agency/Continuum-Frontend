@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { useLiveErrorText } from '../errorCopy';
 import { openInbox } from '../organic/api';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useRequestCreative, useTrendsRadar } from './api';
@@ -62,6 +63,7 @@ export function CreativeDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const copy = useTrendsCopy();
+  const errorText = useLiveErrorText();
   const request = useRequestCreative(brandId);
   const [chosen, setChosen] = useState<LiveTrendsPlatform | null>(null);
   const platform = chosen ?? (item ? defaultPlatform(item) : 'instagram');
@@ -74,7 +76,7 @@ export function CreativeDialog({
         : request.error.code === 'read_only' ||
             (request.error.payload && request.error.payload.error === 'read_only')
           ? copy.readOnly
-          : request.error.message || copy.sendFailed
+          : errorText(request.error, copy.sendFailed)
       : request.isError
         ? copy.sendFailed
         : null;

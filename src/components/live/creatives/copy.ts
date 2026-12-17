@@ -68,7 +68,7 @@ export type CreativesCopy = {
 const ES: CreativesCopy = {
   colorBy: 'Color del borde',
   colorByCpa: 'Costo por resultado',
-  colorByHook: 'Hook rate',
+  colorByHook: 'Tasa de gancho',
   loadingMore: (shown, total) => `Cargando piezas… ${shown} de ${total}`,
   shown: (shown, total) => `${shown} de ${total} piezas activas`,
   window: (since, until) => `Últimos 7 días (${since} – ${until})`,
@@ -91,7 +91,7 @@ const ES: CreativesCopy = {
   retentionLoading: 'Leyendo los cuartiles del video…',
   lifeZone: { green: 'Verde', yellow: 'Amarilla', red: 'Roja', unknown: 'Sin lectura' },
   lifeScore: (score) => `${score} de 100`,
-  lifeFrom: 'Baja con la frecuencia y con la caída del CTR o del hook rate.',
+  lifeFrom: 'Baja con la frecuencia y con la caída del CTR o de la tasa de gancho.',
   lostToFrequency: (points) => `−${points} por frecuencia`,
   lostToDrop: (points) => `−${points} por la caída`,
   suggestion: {

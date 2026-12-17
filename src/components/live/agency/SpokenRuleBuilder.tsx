@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 import { type RuleBacktest, useArmRule, useBacktestRule, useParseRule } from './api';
 import { type AgencyCopy, useAgencyCopy, useAgencyLocale } from './copy';
 import { RuleDiagram } from './RuleDiagram';
@@ -147,7 +148,7 @@ export function SpokenRuleBuilder({
       </div>
       {parse.isError ? (
         <p className="text-sm text-destructive">
-          {parse.error instanceof Error ? parse.error.message : copy.failed}
+          {liveErrorText(parse.error, locale, copy.failed)}
         </p>
       ) : null}
       {rule ? (
@@ -187,7 +188,7 @@ export function SpokenRuleBuilder({
               </div>
               {arm.isError ? (
                 <p className="text-sm text-destructive">
-                  {arm.error instanceof Error ? arm.error.message : copy.failed}
+                  {liveErrorText(arm.error, locale, copy.failed)}
                 </p>
               ) : null}
               {arm.data ? (

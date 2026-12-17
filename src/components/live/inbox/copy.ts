@@ -163,7 +163,7 @@ const ES: InboxCopy = {
     pause: 'Pausa',
     enable: 'Activación',
     create_campaign: 'Nueva campaña',
-    create_adset: 'Nuevo ad set',
+    create_adset: 'Nuevo conjunto de anuncios',
     create_ad: 'Nuevo anuncio',
     audience: 'Audiencia',
     publish: 'Publicación',
@@ -195,7 +195,7 @@ const ES: InboxCopy = {
     ({
       account: 'cuenta',
       campaign: 'campaña',
-      adset: 'ad set',
+      adset: 'conjunto de anuncios',
       ad: 'anuncio',
       post: 'publicación',
       portfolio: 'portafolio',

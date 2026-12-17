@@ -1455,6 +1455,7 @@
   "live_board_privacy_private_hint": "Only you see this board.",
   "live_board_privacy_account_hint": "Everyone on the account sees this board.",
   "live_board_privacy_failed": "Could not change who sees this board. Try again.",
+  "live_board_privacy_read_only": "Only its maker or an admin changes who sees this board.",
   "live_now_layer_personal": "Your questions",
   "live_topbar_tabs": "Panels",
   "live_topbar_more": "{count} more",

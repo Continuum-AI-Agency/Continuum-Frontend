@@ -214,10 +214,10 @@ const ES: ChatCopy = {
     video: 'Video',
     short: 'Short',
   },
-  toPlanner: 'Al planner',
-  askedPlanner: 'Pedido al planner',
+  toPlanner: 'Al Planner',
+  askedPlanner: 'Pedido al Planner',
   plannerAsk: (post, platform, format) =>
-    `Lleva esta idea al planner como borrador: ${post.hook} (${format} en ${platform}${post.when ? `, ${post.when}` : ''}).`,
+    `Lleva esta idea al Planner como borrador: ${post.hook} (${format} en ${platform}${post.when ? `, ${post.when}` : ''}).`,
   showDetail: 'Ver detalle',
   stepsWorking: 'Preparando la respuesta',
   stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),

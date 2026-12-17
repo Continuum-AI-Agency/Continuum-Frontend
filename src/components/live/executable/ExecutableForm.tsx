@@ -74,6 +74,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import { useLiveErrorText } from '../errorCopy';
 import { useExecutePreview } from './api';
 import { type ExecutableCopy, useExecutableCopy, useExecutableLocale } from './copy';
 import {
@@ -95,9 +96,6 @@ const newest = (...modules: (LiveModule | undefined)[]): LiveModule =>
   modules
     .filter((m): m is LiveModule => m !== undefined)
     .reduce((a, b) => (b.seq > a.seq || (b.seq === a.seq && b.updatedAt > a.updatedAt) ? b : a));
-
-const errorMessage = (error: unknown, copy: ExecutableCopy): string =>
-  error instanceof Error && error.message ? error.message : copy.failed;
 
 export function ExecutableForm({ module }: { module: LiveModule }) {
   const copy = useExecutableCopy();
@@ -163,6 +161,7 @@ export function ExecutableFormBody(props: BodyProps) {
     error,
     clearError,
   } = props;
+  const errorText = useLiveErrorText();
   const [values, setValues] = useState<FormValues>(() => initialValues(data));
   // Blocked from first paint until the pre-launch review answers (when the write has one).
   const [review, setReview] = useState<Pick<PrelaunchChecklistState, 'blocked' | 'exceptionNote'>>({
@@ -285,7 +284,7 @@ export function ExecutableFormBody(props: BodyProps) {
           role="alert"
           className="rounded-md border border-destructive/30 px-2.5 py-1.5 text-destructive-ink text-xs"
         >
-          {errorMessage(error, copy)}
+          {errorText(error, copy.failed)}
         </p>
       ) : null}
 

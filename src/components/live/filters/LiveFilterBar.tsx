@@ -23,7 +23,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { LIVE_DURATION, LIVE_EASE } from '@/components/live/motion/tokens';
 import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api/errors';
 import {
   useActiveLiveFilter,
   useApplyLiveFilter,
@@ -31,6 +30,7 @@ import {
   useUndoLiveFilter,
 } from '@/lib/live/filters';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 
 export type LiveFilterBarProps = {
   brandId: string;
@@ -43,13 +43,6 @@ type Draft = { filter: LiveCanvasFilter; question: string | null };
 
 export const filterLocaleOf = (locale: string): LiveLocale =>
   locale.toLowerCase().startsWith('es') ? 'es' : 'en';
-
-/** The Backend's own sentence when it sent one (already in the reader's language). */
-function messageOf(error: unknown): string | null {
-  if (!(error instanceof ApiError)) return null;
-  const said = error.payload?.message;
-  return typeof said === 'string' && said.trim() ? said : null;
-}
 
 export function LiveFilterBar(props: LiveFilterBarProps) {
   if (!props.canvasId) return null;
@@ -267,7 +260,7 @@ function FilterBar({ brandId, canvasId, className }: LiveFilterBarProps & { canv
           className="text-[12px] text-destructive-ink"
           data-testid="live-filter-error"
         >
-          {messageOf(failure) ?? t('live_filter_error')}
+          {liveErrorText(failure, locale, t('live_filter_error'))}
         </p>
       ) : null}
     </div>
