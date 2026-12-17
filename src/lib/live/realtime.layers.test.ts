@@ -26,6 +26,12 @@ const THEIRS = '00000000-0000-4000-8000-400000000013';
 const BOARD = '00000000-0000-4000-8000-4000000000bb';
 const UPSERT = { eventType: 'INSERT' as const, old: {} };
 
+/** The served reads a row asked for, by module id (the tail batches these; here they are only recorded). */
+function servedAsks() {
+  const asked: string[] = [];
+  return { asked, serve: (_canvasId: string, moduleId: string) => void asked.push(moduleId) };
+}
+
 const nowCanvas: LiveCanvas = {
   id: NOW,
   brandId: BRAND,
@@ -108,44 +114,75 @@ const savedIds = (queryClient: QueryClient) =>
     ?.canvases.map((c) => c.id);
 
 describe('a realtime module row and its layer', () => {
-  test("another person's personal module is not folded; the reader's own is", () => {
+  test("another person's personal module is never asked for; the reader's own is", () => {
     const queryClient = seeded();
-    expect(applyLiveRow(queryClient, BRAND, moduleRow(module(THEIRS, OTHER)), UPSERT, READER)).toBe(
-      'ignored',
-    );
+    const reads = servedAsks();
+    expect(
+      applyLiveRow(
+        queryClient,
+        BRAND,
+        moduleRow(module(THEIRS, OTHER)),
+        UPSERT,
+        READER,
+        reads.serve,
+      ),
+    ).toBe('ignored');
+    expect(
+      applyLiveRow(
+        queryClient,
+        BRAND,
+        moduleRow(module(MINE, READER)),
+        UPSERT,
+        READER,
+        reads.serve,
+      ),
+    ).toBe('served');
+    expect(reads.asked).toEqual([MINE]);
+    // Nothing of a row is folded as it came: the module lands only from the serve step.
     expect(heldIds(queryClient)).toEqual([BASE]);
+  });
 
-    expect(applyLiveRow(queryClient, BRAND, moduleRow(module(MINE, READER)), UPSERT, READER)).toBe(
-      'folded',
+  test('a base module is asked for by everyone, and no personal row is asked before the reader is known', () => {
+    const queryClient = seeded();
+    const reads = servedAsks();
+    const base = { ...module(BASE, null), title: 'Refreshed', seq: 3 };
+    expect(applyLiveRow(queryClient, BRAND, moduleRow(base), UPSERT, null, reads.serve)).toBe(
+      'served',
     );
+    expect(
+      applyLiveRow(queryClient, BRAND, moduleRow(module(MINE, READER)), UPSERT, null, reads.serve),
+    ).toBe('ignored');
+    expect(reads.asked).toEqual([BASE]);
+    expect(
+      queryClient.getQueryData<LiveNowResponse>(liveQueryKeys.now(BRAND))?.modules[0]?.title,
+    ).not.toBe('Refreshed');
+  });
+
+  test('the tail reads the reader at each row, so learning who reads needs no rejoin', async () => {
+    const queryClient = seeded();
+    let reader: string | null = null;
+    const asked: string[] = [];
+    const tail = createLiveRealtimeTail(queryClient, BRAND, () => reader, {
+      serve: async (_brandId, _canvasId, ids) => {
+        asked.push(...ids);
+        return ids.flatMap((id) => (id === MINE ? [module(MINE, READER)] : []));
+      },
+      gatherMs: 0,
+    });
+    tail.onRow(moduleRow(module(MINE, READER)), UPSERT);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(heldIds(queryClient)).toEqual([BASE]);
+    reader = READER;
+    tail.onRow(moduleRow(module(MINE, READER)), UPSERT);
+    tail.onRow(moduleRow(module(THEIRS, OTHER)), UPSERT);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(asked).toEqual([MINE]);
     expect(heldIds(queryClient)).toEqual([BASE, MINE]);
     const mine = queryClient
       .getQueryData<LiveNowResponse>(liveQueryKeys.now(BRAND))
       ?.modules.find((m) => m.id === MINE);
     expect(mine?.layer).toBe('personal');
     expect(mine?.ownerUserId).toBe(READER);
-  });
-
-  test('a base module is folded for everyone, and no personal row lands before the reader is known', () => {
-    const queryClient = seeded();
-    const base = { ...module(BASE, null), title: 'Refreshed', seq: 3 };
-    expect(applyLiveRow(queryClient, BRAND, moduleRow(base), UPSERT, null)).toBe('folded');
-    expect(applyLiveRow(queryClient, BRAND, moduleRow(module(MINE, READER)), UPSERT, null)).toBe(
-      'ignored',
-    );
-    expect(heldIds(queryClient)).toEqual([BASE]);
-  });
-
-  test('the tail reads the reader at each row, so learning who reads needs no rejoin', () => {
-    const queryClient = seeded();
-    let reader: string | null = null;
-    const tail = createLiveRealtimeTail(queryClient, BRAND, () => reader);
-    tail.onRow(moduleRow(module(MINE, READER)), UPSERT);
-    expect(heldIds(queryClient)).toEqual([BASE]);
-    reader = READER;
-    tail.onRow(moduleRow(module(MINE, READER)), UPSERT);
-    tail.onRow(moduleRow(module(THEIRS, OTHER)), UPSERT);
-    expect(heldIds(queryClient)).toEqual([BASE, MINE]);
     tail.dispose();
   });
 });

@@ -12,12 +12,14 @@
  *   - the rendered page in es and en: every module drawn in its section, honest envelope states,
  *     origin chips, labels from the real message catalogs;
  *   - Sessions: the list, the module counts, an opened session's own modules;
- *   - realtime: a broadcast row transforms its module in place (same DOM node), a truncated row
- *     refetches, a saved canvas opens;
+ *   - realtime: a module stub is read through the serve step (GET canvases/:id/modules) and
+ *     transforms its module in place (same DOM node); a whole row's words are never shown; a
+ *     served read that fails refetches the canvas; a saved canvas opens;
  *   - V2: the agency tools sheet opens its views (the profile menu's Agencia).
  * Two boundaries are stood in for, and only these: the HTTP client answers the recorded /api/live
- * responses (any other route answers 404, "not deployed"), and the realtime transport is captured
- * so the bench can deliver rows the way the trigger would.
+ * responses and, for the served-module read, the modules a case stored as the Backend would serve
+ * them (any other route answers 404, "not deployed"), and the realtime transport is captured so
+ * the bench can deliver rows the way the trigger would.
  */
 
 import { afterEach, describe, expect, mock, test } from 'bun:test';
@@ -29,6 +31,7 @@ import {
   type LiveModule,
   type LiveSession,
   liveCanvasesResponseSchema,
+  liveCatalogOffers,
   liveModuleToRow,
   liveNowResponseSchema,
   liveSessionsResponseSchema,
@@ -37,6 +40,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import { LIVE_FAMILIES } from '@/components/live/layout/families';
 import recording from './fixtures/live-recorded.json';
 
 // ---------------------------------------------------------------------------------------------
@@ -86,6 +90,8 @@ const sessions = liveSessionsResponseSchema.parse({ sessions: recording.sessions
 const BRAND_ID = recording.brandId;
 
 const calls: string[] = [];
+/** What the Backend's serve step answers for GET canvases/:id/modules, by module id (per case). */
+const servedModules = new Map<string, LiveModule>();
 class NotDeployed extends Error {
   status = 404;
 }
@@ -96,10 +102,14 @@ mock.module('@/lib/api/http', () => {
     schema?: { parse: (v: unknown) => unknown };
   }) => {
     const method = options.method ?? 'GET';
-    const path = options.path.split('?')[0] ?? '';
+    const [path = '', query = ''] = options.path.split('?');
     calls.push(`${method} ${path}`);
     let body: unknown;
-    if (method === 'GET' && path === '/api/live/now') body = now;
+    const servedRead = /^\/api\/live\/canvases\/[^/]+\/modules$/.test(path);
+    if (method === 'GET' && servedRead && servedModules.size > 0) {
+      const ids = (new URLSearchParams(query).get('ids') ?? '').split(',');
+      body = { modules: ids.flatMap((id) => servedModules.get(id) ?? []) };
+    } else if (method === 'GET' && path === '/api/live/now') body = now;
     else if (method === 'GET' && path === '/api/live/canvases') body = { canvases };
     else if (method === 'GET' && path === '/api/live/sessions') body = { sessions };
     else if (method === 'GET' && path === `/api/live/canvases/${savedCanvas.canvas.id}`)
@@ -190,21 +200,29 @@ function Providers({
   );
 }
 
-function renderShell(locale: Locale, queryClient = client(), initialNow = now) {
+/**
+ * Renders the shell inside an awaited act: the canvas's first draw in a process suspends on its
+ * lazy parts (now/lazyPart.tsx), and under a synchronous render React never retries that commit in
+ * happy-dom, so the first test of a run saw no panel tabs and only the canvas skeleton.
+ */
+async function renderShell(locale: Locale, queryClient = client(), initialNow = now) {
   queryClient.setQueryData(liveQueryKeys.canvases(BRAND_ID), { canvases });
   queryClient.setQueryData(liveQueryKeys.sessions(BRAND_ID), { sessions });
-  const view = render(
-    <Providers locale={locale} queryClient={queryClient}>
-      <LiveShell
-        brandId={BRAND_ID}
-        brandName="Brand A"
-        userId={recording.userId}
-        adAccountId={null}
-        initialNow={initialNow}
-      />
-    </Providers>,
-  );
-  return { view, queryClient };
+  let view: ReturnType<typeof render> | undefined;
+  await act(async () => {
+    view = render(
+      <Providers locale={locale} queryClient={queryClient}>
+        <LiveShell
+          brandId={BRAND_ID}
+          brandName="Brand A"
+          userId={recording.userId}
+          adAccountId={null}
+          initialNow={initialNow}
+        />
+      </Providers>,
+    );
+  });
+  return { view: view as ReturnType<typeof render>, queryClient };
 }
 
 const visible = (modules: readonly LiveModule[]) => modules.filter((m) => m.state !== 'removed');
@@ -236,20 +254,30 @@ describe('the recording is a real, varied /api/live answer', () => {
   });
 });
 
-/** The turn order a stream's sections must keep: newest first, the "on open" section last. */
-function sectionTurnsSound(turns: readonly (number | null)[]): boolean {
-  const opened = turns.indexOf(null);
-  if (opened !== -1 && opened !== turns.length - 1) return false;
-  const numbered = turns.filter((turn): turn is number => turn !== null);
-  return numbered.every((turn, index) => index === 0 || turn < (numbered[index - 1] ?? Infinity));
+/**
+ * The order a stream's sections must keep since the editorial canvas (9e564e9db, owner decision
+ * "open canvas", 2026-12-13): the key figures, the protagonists, then the named families in
+ * LIVE_FAMILIES order, each at most once. (Before it, sections were one per turn, newest first.)
+ */
+function sectionOrderSound(keys: readonly string[]): boolean {
+  const rankOf = (key: string) =>
+    key === 'kpis'
+      ? 0
+      : key === 'lead'
+        ? 1
+        : key.startsWith('family:') && LIVE_FAMILIES.includes(key.slice(7) as never)
+          ? 2 + LIVE_FAMILIES.indexOf(key.slice(7) as never)
+          : Number.NaN;
+  const ranks = keys.map(rankOf);
+  return ranks.every((rank, index) => rank > (index === 0 ? -1 : (ranks[index - 1] ?? Infinity)));
 }
 
 describe('canvas stream', () => {
-  test('the recorded canvas: no overlap, headline is the canvas order head, newest turn first', () => {
+  test('the recorded canvas: no overlap, headline is the canvas order head, sections in editorial order', () => {
     const stream = solveLiveStream(now.modules, now.canvas.moduleIds);
     expect(streamProblems(stream)).toEqual([]);
     expect(stream.headline).toBe(now.canvas.moduleIds[0] ?? null);
-    expect(sectionTurnsSound(stream.sections.map((section) => section.turn))).toBe(true);
+    expect(sectionOrderSound(stream.sections.map((section) => section.key))).toBe(true);
     expect(streamCount(stream)).toBe(visible(now.modules).length);
   });
 
@@ -300,7 +328,7 @@ describe('canvas stream', () => {
 for (const locale of ['en', 'es'] as const) {
   describe(`the Live page renders the recorded canvas (${locale})`, () => {
     test('header, its menu, canvas rail and every module in its zone', async () => {
-      const { view } = renderShell(locale);
+      const { view } = await renderShell(locale);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         dash(locale, 'live_title'),
       );
@@ -353,13 +381,12 @@ for (const locale of ['en', 'es'] as const) {
       expect(
         within(headline).getAllByTestId('live-module')[0]?.getAttribute('data-module-id'),
       ).toBe(now.canvas.moduleIds[0]);
-      // Sections follow the headline, newest turn first, the "on open" section last.
-      const turns = screen
+      // Sections follow the headline: key figures, protagonists, then the named families.
+      const sectionKeys = screen
         .getAllByTestId('live-canvas-section')
-        .map((section) => section.getAttribute('data-section-turn'))
-        .map((turn) => (turn === 'open' ? null : Number(turn)));
-      expect(turns.length).toBeGreaterThan(0);
-      expect(sectionTurnsSound(turns)).toBe(true);
+        .map((section) => section.getAttribute('data-section') ?? '');
+      expect(sectionKeys.length).toBeGreaterThan(0);
+      expect(sectionOrderSound(sectionKeys)).toBe(true);
       for (const label of screen.getAllByTestId('live-canvas-section-label')) {
         expect((label.textContent ?? '').trim().length).toBeGreaterThan(0);
       }
@@ -397,7 +424,7 @@ for (const locale of ['en', 'es'] as const) {
     });
 
     test('Sessions: the list, module counts, and an opened session shows its own modules', async () => {
-      const { view } = renderShell(locale);
+      const { view } = await renderShell(locale);
       await act(async () => {
         fireEvent.click(await screen.findByTestId('live-tab-new'));
       });
@@ -449,7 +476,7 @@ for (const locale of ['en', 'es'] as const) {
 
 describe('the Live tools are mounted on the page', () => {
   test('header tools, the Recipe on every module, the chat box, and point-and-ask reaching the chat', async () => {
-    const { view } = renderShell('es');
+    const { view } = await renderShell('es');
     const tools = screen.getByTestId('live-header-tools');
     // Bar 2: Contexto; Scout, the competition wall (F27) and the brand's dates (F33) are rows of
     // its "…" menu (Herramientas). The agency tools moved to the profile menu. "Acciones" left the
@@ -525,7 +552,8 @@ describe('V2: the agency tools on the real page', () => {
     );
     const sheet = await screen.findByRole('dialog');
     const tabs = within(sheet).getAllByRole('tab');
-    // V3 adds a call in progress (F38) and the network benchmarks (F42), both agency-only.
+    // V3 adds a call in progress (F38) and the network benchmarks (F42), both agency-only, and
+    // each person's own Granola call picker (da55150fb).
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Marcas',
       'Traspaso',
@@ -533,6 +561,7 @@ describe('V2: the agency tools on the real page', () => {
       'Llamada',
       'En vivo',
       'Red',
+      'Granola',
     ]);
     fireEvent.click(within(sheet).getByRole('tab', { name: 'Regla' }));
     expect((await within(sheet).findAllByLabelText('Regla hablada')).length).toBeGreaterThan(0);
@@ -543,8 +572,10 @@ describe('V2: the agency tools on the real page', () => {
 });
 
 describe('realtime keeps the page live', () => {
-  test('a broadcast row transforms its module in place; a truncated row refetches', async () => {
-    const { view } = renderShell('en');
+  afterEach(() => servedModules.clear());
+
+  test('a module stub is read through the serve step and transforms its module in place; a failed read refetches', async () => {
+    const { view } = await renderShell('en');
     await waitFor(() => expect(subscriptions.length).toBeGreaterThan(0));
     // One topic per brand: every subscriber on the page (canvas tail, inbox counter) shares it.
     expect(new Set(subscriptions.map((subscription) => subscription.topic))).toEqual(
@@ -556,61 +587,97 @@ describe('realtime keeps the page live', () => {
     );
     expect(before).toBeTruthy();
     const updatedAt = new Date(Date.parse(target.updatedAt) + 60_000).toISOString();
-    const row = {
-      ...liveModuleToRow({ ...target, title: `${target.title} (re-read)` }),
-      created_at: target.createdAt,
-      updated_at: updatedAt,
+    const reRead: LiveModule = {
+      ...target,
+      title: `${target.title} (re-read)`,
       seq: target.seq + 1,
-      [LIVE_REALTIME_TABLE_KEY]: 'live_modules',
+      updatedAt,
     };
+    servedModules.set(target.id, reRead);
+    // The stub the trigger sends (migration 20261216170000): ids, seq, state, layout. No words.
+    const stub = {
+      id: target.id,
+      brand_id: BRAND_ID,
+      canvas_id: target.canvasId,
+      owner_user_id: null,
+      state: target.state,
+      seq: target.seq + 1,
+      updated_at: updatedAt,
+      zone: target.zone,
+      size: target.size,
+      pinned: target.pinned,
+      locked: target.locked,
+      session_agent: null,
+      [LIVE_REALTIME_TABLE_KEY]: 'live_modules',
+      [LIVE_REALTIME_TRUNCATED_KEY]: true,
+    };
+    calls.length = 0;
     act(() => {
-      for (const binding of topicBindings()) binding.onRow(row, { eventType: 'UPDATE', old: {} });
+      for (const binding of topicBindings()) binding.onRow(stub, { eventType: 'UPDATE', old: {} });
     });
     await waitFor(() => expect(view.container.textContent).toContain(`${target.title} (re-read)`));
+    expect(calls).toContain(`GET /api/live/canvases/${target.canvasId}/modules`);
+    expect(calls).not.toContain('GET /api/live/now');
     const after = view.container.querySelector(
       `[data-testid="live-module"][data-module-id="${target.id}"]`,
     );
     expect(after).toBe(before);
     expect(moduleEls(view.container).length).toBe(visible(now.modules).length);
 
-    // An older row (lower seq) never steps the module back.
+    // A whole row (an older trigger) is never shown as it came, and an older answer (lower seq)
+    // never steps the module back.
+    servedModules.set(target.id, { ...reRead, title: 'stale', seq: target.seq - 1 });
+    const whole = {
+      ...liveModuleToRow({ ...target, title: 'Internal: whole row' }),
+      created_at: target.createdAt,
+      updated_at: updatedAt,
+      seq: target.seq + 2,
+      [LIVE_REALTIME_TABLE_KEY]: 'live_modules',
+    };
+    calls.length = 0;
     act(() => {
-      for (const binding of topicBindings()) {
-        binding.onRow(
-          { ...row, title: 'stale', seq: target.seq - 1 },
-          { eventType: 'UPDATE', old: {} },
-        );
-      }
+      for (const binding of topicBindings()) binding.onRow(whole, { eventType: 'UPDATE', old: {} });
     });
+    await waitFor(() =>
+      expect(calls).toContain(`GET /api/live/canvases/${target.canvasId}/modules`),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(view.container.textContent).not.toContain('Internal: whole row');
     expect(view.container.textContent).not.toContain('stale');
+    expect(view.container.textContent).toContain(`${target.title} (re-read)`);
 
+    // The served read is not there (an older Backend): the canvas is read instead.
+    servedModules.clear();
     calls.length = 0;
     act(() => {
       for (const binding of topicBindings()) {
-        binding.onRow(
-          {
-            id: target.id,
-            brand_id: BRAND_ID,
-            [LIVE_REALTIME_TABLE_KEY]: 'live_modules',
-            [LIVE_REALTIME_TRUNCATED_KEY]: true,
-          },
-          { eventType: 'UPDATE', old: {} },
-        );
+        binding.onRow({ ...stub, seq: target.seq + 3 }, { eventType: 'UPDATE', old: {} });
       }
     });
     await waitFor(() => expect(calls).toContain('GET /api/live/now'));
   });
 
   test('a removed module leaves the canvas', async () => {
-    const { view } = renderShell('en');
+    const { view } = await renderShell('en');
     await waitFor(() => expect(subscriptions.length).toBeGreaterThan(0));
     const target = visible(now.modules).at(-1) as LiveModule;
+    // The stub the trigger sends for a removal: no words, the state and the newer seq.
     const row = {
-      ...liveModuleToRow({ ...target, state: 'removed' }),
-      created_at: target.createdAt,
-      updated_at: target.updatedAt,
+      id: target.id,
+      brand_id: BRAND_ID,
+      canvas_id: target.canvasId,
+      owner_user_id: null,
+      state: 'removed',
       seq: target.seq + 5,
+      updated_at: target.updatedAt,
+      zone: target.zone,
+      size: target.size,
+      pinned: target.pinned,
+      locked: target.locked,
       [LIVE_REALTIME_TABLE_KEY]: 'live_modules',
+      [LIVE_REALTIME_TRUNCATED_KEY]: true,
     };
     act(() => {
       for (const binding of topicBindings()) binding.onRow(row, { eventType: 'UPDATE', old: {} });
@@ -623,7 +690,7 @@ describe('realtime keeps the page live', () => {
 
 describe('canvases', () => {
   test('opening the saved canvas reads it and names it locked', async () => {
-    const { view } = renderShell('es');
+    const { view } = await renderShell('es');
     const saved = canvases.find((c) => c.kind === 'saved') as LiveCanvas;
     fireEvent.click(within(await screen.findByTestId('live-tabs')).getByText(saved.name));
     await waitFor(() => expect(calls).toContain(`GET /api/live/canvases/${saved.id}`));
@@ -658,13 +725,17 @@ describe('canvases', () => {
     view.unmount();
   });
 
-  test('All modules lists the whole catalog with Add to Now', () => {
+  test('All modules lists every catalog entry still offered with Add to Now', () => {
     render(
       <Providers locale="es" queryClient={client()}>
         <AllModulesView brandId={BRAND_ID} />
       </Providers>,
     );
-    expect(screen.getAllByTestId('live-catalog-entry').length).toBe(LIVE_CATALOG.length);
-    expect(screen.getAllByText(dash('es', 'live_all_add')).length).toBe(LIVE_CATALOG.length);
+    // Retired types (LIVE_RETIRED_TYPES, owner decision 2026-12-11) still draw where a canvas
+    // holds them but are no longer offered.
+    const offered = LIVE_CATALOG.filter(liveCatalogOffers).length;
+    expect(offered).toBeLessThan(LIVE_CATALOG.length);
+    expect(screen.getAllByTestId('live-catalog-entry').length).toBe(offered);
+    expect(screen.getAllByText(dash('es', 'live_all_add')).length).toBe(offered);
   });
 });

@@ -1,7 +1,8 @@
-// One realtime module row re-renders one module and reads nothing. The broadcast a Jaina turn
-// sends for a module it refreshed goes through the real realtime tail (createLiveRealtimeTail),
-// which writes it into the canvas query; the page must redraw that module's body only and must
-// not ask the Backend for the canvas again. The canvas is the one RECORDED from the Backend Live
+// One realtime module row re-renders one module and reads no canvas. The stub a Jaina turn's
+// broadcast carries for a module it refreshed goes through the real realtime tail
+// (createLiveRealtimeTail), which reads that one module from the serve step (stood in here: it
+// answers the module as served) and writes it into the canvas query; the page must redraw that
+// module's body only and must not ask the Backend for the canvas again. The canvas is the one RECORDED from the Backend Live
 // service (scripts/live/fixtures/live-recorded.json); the body is the real archetype body, wrapped
 // only to count its renders; the HTTP client is the only stand-in, and it counts every request.
 
@@ -117,7 +118,14 @@ describe('a realtime module row on the canvas', () => {
       updatedAt: new Date(Date.parse(target.updatedAt) + 60_000).toISOString(),
       reason: `${target.reason ?? ''} (updated)`,
     };
-    const tail = createLiveRealtimeTail(client, BRAND_ID);
+    const served: string[][] = [];
+    const tail = createLiveRealtimeTail(client, BRAND_ID, undefined, {
+      serve: async (_brandId, _canvasId, ids) => {
+        served.push([...ids]);
+        return [changed];
+      },
+      gatherMs: 0,
+    });
     await act(async () => {
       tail.onRow(broadcastRow(changed), { eventType: 'UPDATE', old: {} });
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -128,6 +136,7 @@ describe('a realtime module row on the canvas', () => {
       `[realtime] module bodies re-rendered: ${bodyRenders.size} of ${visible.length}; requests: ${requests.length}`,
     );
     expect([...bodyRenders.keys()]).toEqual([target.id]);
+    expect(served).toEqual([[target.id]]);
     expect(requests).toEqual([]);
   });
 });
