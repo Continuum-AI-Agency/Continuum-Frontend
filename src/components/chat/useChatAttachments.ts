@@ -204,7 +204,7 @@ export function useChatAttachments({
           dedupeKey: 'chat-ephemeral-doc-notice',
           action: {
             label: tUi('m_4345c3f1ed'),
-            onClick: () => window.open('/settings?section=knowledge', '_blank', 'noopener'),
+            onClick: () => window.open('/settings/knowledge', '_blank', 'noopener'),
           },
         });
       }

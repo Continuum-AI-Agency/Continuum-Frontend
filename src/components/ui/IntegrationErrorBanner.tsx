@@ -57,7 +57,7 @@ function getConfig(
   const scope = (children: React.ReactNode) => <code>{children}</code>;
   const reconnect = {
     ctaLabel: tUi('integrationReconnect'),
-    ctaHref: '/settings?section=integrations',
+    ctaHref: '/settings/integrations',
   };
   switch (errorCode) {
     case 'TOKEN_EXPIRED':
@@ -102,7 +102,7 @@ function getConfig(
         title: tUi('integrationNotLinkedTitle', args),
         body: tUi('integrationNotLinkedBody', args),
         ctaLabel: tUi('integrationConnect', args),
-        ctaHref: '/settings?section=integrations',
+        ctaHref: '/settings/integrations',
       };
     case 'RATE_LIMITED':
       return { title: tUi('integrationRateTitle', args), body: tUi('integrationRateBody', args) };

@@ -22,23 +22,23 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { useLocale, useTranslations } from 'next-intl';
+import * as React from 'react';
+import { ChatMediaThumb } from '@/components/chat/media/ChatMedia';
 import {
   ChevronLeft,
   ChevronRight,
   Info,
   Library,
-  Loader2,
   Maximize2,
   PencilRuler,
   Replace,
   Send,
+  Spinner,
   Trash2,
-  Wand2,
+  WandSparkles,
   X,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import * as React from 'react';
-import { ChatMediaThumb } from '@/components/chat/media/ChatMedia';
+} from '@/components/icons';
 import {
   type SlotTarget,
   useDraftMediaPlacement,
@@ -579,7 +579,7 @@ function InteractiveCarouselMediaArea({
       label: uiText('generate_media_279349a'),
       busyLabel: 'Generating media…',
       title: uiText('let_the_agent_realize_final_media_for_this_dr_57bdea7'),
-      icon: <Wand2 className="h-4 w-4" />,
+      icon: <WandSparkles className="h-4 w-4" />,
       busy: isGenerating,
       onSelect: onGenerate,
     });
@@ -1904,7 +1904,7 @@ export function OrganicDraftPreview({
       {tokenExpired && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
           {uiText('platformTokenExpired', { platform: publishPlatformLabel(publishPlatform) })}{' '}
-          <a href="/settings?section=integrations" className="underline underline-offset-2">
+          <a href="/settings/integrations" className="underline underline-offset-2">
             {uiText('reconnect_your_account_f799e44')}
           </a>
         </div>
@@ -2028,7 +2028,7 @@ export function OrganicDraftPreview({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void handleAdapt()}
         >
-          <Wand2 aria-hidden="true" />
+          <WandSparkles aria-hidden="true" />
           {uiText('adaptForPlatform', { platform: PUBLISH_PLATFORM_LABELS[framePlatform] })}
         </Button>
       </div>

@@ -50,7 +50,7 @@ describe('doctorView', () => {
     expect(failing.map((check) => check.id)).toEqual(['setup:brand_book']);
     expect(failing[0]?.fix).toEqual({
       label: 'Generate Brand Book',
-      href: '/settings?section=brand-book',
+      href: '/settings/brand-intelligence',
       external: false,
     });
   });

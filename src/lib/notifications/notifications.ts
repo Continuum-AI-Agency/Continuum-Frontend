@@ -170,7 +170,7 @@ export function describeNotification(
         detail: payerEmail
           ? t('notificationPrepaymentActiveAs', { payerEmail })
           : t('notificationPrepaymentActive'),
-        href: '/settings?section=billing',
+        href: '/settings/billing',
       };
     }
     case 'watchman_alert':

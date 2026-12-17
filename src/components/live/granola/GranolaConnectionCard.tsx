@@ -11,8 +11,8 @@ import {
   GRANOLA_USER_CONSENT_VERSION,
   type GranolaConnection,
 } from '@continuum/contracts';
-import { TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,6 @@ import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { type MyGranolaApi, myGranolaApi } from './api';
 import { type GranolaMineCopy, granolaCopy, useGranolaLocale } from './copy';
-
 
 export type GranolaConnectionCardProps = {
   /** Tests pass their own; the page uses the Backend. */

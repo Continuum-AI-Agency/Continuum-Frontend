@@ -18,25 +18,6 @@
 // page's own controls, as the Performance+ bar is. Without that slot it stands on its own.
 
 import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
-import {
-  Archive,
-  ChevronDown,
-  CirclePlay,
-  Copy,
-  History,
-  Images,
-  LayoutGrid,
-  Library,
-  Link2,
-  Lock,
-  LockOpen,
-  Megaphone,
-  Pencil,
-  Plus,
-  Radio,
-  Share2,
-  Sprout,
-} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type ReactNode,
@@ -49,6 +30,25 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  Archive,
+  ChevronDown,
+  CirclePlay,
+  Copy,
+  Images,
+  LayoutGrid,
+  Library,
+  Link2,
+  Lock,
+  LockOpen,
+  Megaphone,
+  Pencil,
+  Plus,
+  Radio,
+  RotateCcwClock,
+  Share2,
+  Sprout,
+} from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -62,10 +62,10 @@ import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardP
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useExecuteTabCount } from '../execute/count';
-import { USECASE_ICON } from '../usecases/UseCasePicker';
 import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
+import { USECASE_ICON } from '../usecases/UseCasePicker';
 import {
   TopbarContextMenu,
   TopbarContextMenuContent,
@@ -369,7 +369,13 @@ export function LiveTabs({
         id: canvas.id,
         kind: 'panel',
         label: canvas.name,
-        icon: kind ? STARTER_ICON[kind] : useCase ? USECASE_ICON[useCase] : <LayoutGrid aria-hidden="true" />,
+        icon: kind ? (
+          STARTER_ICON[kind]
+        ) : useCase ? (
+          USECASE_ICON[useCase]
+        ) : (
+          <LayoutGrid aria-hidden="true" />
+        ),
         locked: canvas.locked,
         canvas,
       };
@@ -521,7 +527,7 @@ export function LiveTabs({
         <TopbarMenuSeparator />
         {onShowSessions ? (
           <TopbarMenuItem
-            icon={<History />}
+            icon={<RotateCcwClock />}
             onClick={onShowSessions}
             data-testid="live-menu-sessions"
           >

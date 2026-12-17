@@ -23,7 +23,7 @@ describe('PaymentRequiredNotice', () => {
     expect(getByText(body.message)).toBeTruthy();
     const link = getByTestId('payment-required-upgrade-plan');
     expect(link.textContent).toBe('Add Performance Plus');
-    expect(link.getAttribute('href')).toContain('section=billing');
+    expect(link.getAttribute('href')).toContain('/settings/billing');
     expect(link.getAttribute('href')).toContain('need=paid_media');
     expect(link.getAttribute('href')).toContain('from=');
   });

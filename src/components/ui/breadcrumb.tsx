@@ -1,9 +1,9 @@
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
-import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { isValidElement } from 'react';
+import { ChevronRight, Ellipsis } from '@/components/icons';
 
 import { cn } from '@/lib/utils';
 
@@ -93,7 +93,7 @@ const BreadcrumbEllipsis = ({ className, ...props }: React.ComponentProps<'span'
       className={cn('flex h-9 w-9 items-center justify-center', className)}
       {...props}
     >
-      <MoreHorizontal className="h-4 w-4" />
+      <Ellipsis className="h-4 w-4" />
       <span className="sr-only">{tUi('m_4bab2d8fe1')}</span>
     </span>
   );

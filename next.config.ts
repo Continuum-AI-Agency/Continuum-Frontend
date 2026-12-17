@@ -88,8 +88,8 @@ const nextConfig: NextConfig = {
     },
     // `experimental.viewTransition` graduated in Next 16.3 — React's
     // <ViewTransition> now works in the App Router with no configuration.
-    // lucide-react is already in Next's built-in optimizePackageImports list.
-    optimizePackageImports: ['@phosphor-icons/react'],
+    // lucide-react is already in Next's built-in optimizePackageImports list; it only backs the
+    // glyphs Rune does not draw yet (src/components/icons/index.ts).
   },
   webpack(config) {
     config.module.rules.push({ test: /\.wgsl$/, loader: '@vgpu/wgsl/loader-webpack' });
@@ -126,17 +126,11 @@ const nextConfig: NextConfig = {
         destination: '/scale/:path*',
         permanent: false,
       },
-      // Integrations now live only inside Settings. The dedicated /integrations
-      // index and the /settings/integrations sub-route are gone; the OAuth
-      // callback at /integrations/callback is intentionally NOT redirected.
+      // Integrations live in Settings. The OAuth callback at /integrations/callback is
+      // intentionally NOT redirected.
       {
         source: '/integrations',
-        destination: '/settings?section=integrations',
-        permanent: false,
-      },
-      {
-        source: '/settings/integrations',
-        destination: '/settings?section=integrations',
+        destination: '/settings/integrations',
         permanent: false,
       },
     ];

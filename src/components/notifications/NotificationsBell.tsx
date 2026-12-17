@@ -4,9 +4,9 @@
 // durable notifications — Scout's alerts among them (the Backend writes them as bell
 // notifications). Drawn with the Live top bars' measured icon button and count.
 
-import { BellIcon, Loader2Icon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import { Bell, Spinner } from '@/components/icons';
 import { TOPBAR_COUNT_DOT, topbarIconButton } from '@/components/live/header/topbarStyles';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -71,9 +71,9 @@ export function NotificationsBellView({
         {/* Work in flight replaces the bell outright: a spinner is the one thing that reads as
             "still happening" without a number to interpret. */}
         {running > 0 ? (
-          <Loader2Icon className="animate-spin text-amber-500" aria-hidden="true" />
+          <Spinner className="animate-spin text-amber-500" aria-hidden="true" />
         ) : (
-          <BellIcon aria-hidden="true" />
+          <Bell aria-hidden="true" />
         )}
         {unreadCount > 0 ? (
           <span className={TOPBAR_COUNT_DOT} data-testid="notifications-count">

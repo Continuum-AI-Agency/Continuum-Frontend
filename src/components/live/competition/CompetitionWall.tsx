@@ -6,8 +6,15 @@
 // Backend (`CompetitionWallResponse`); an empty brand says so and offers to track a competitor.
 
 import type { LiveChatReference } from '@continuum/contracts';
-import { ImageOff, Megaphone, MessageCircleQuestion, Play, Sparkles, Trophy } from 'lucide-react';
 import { useState } from 'react';
+import {
+  ImageOff,
+  Megaphone,
+  MessageCircleQuestionMark,
+  Play,
+  Sparkles,
+  Trophy,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -139,7 +146,7 @@ function AskJainaButton({ reference, label }: { reference: LiveChatReference; la
       title={copy.askJainaHint}
       variant="ghost"
     >
-      <MessageCircleQuestion aria-hidden="true" className="size-3.5" />
+      <MessageCircleQuestionMark aria-hidden="true" className="size-3.5" />
       {copy.askJaina}
       <span className="sr-only">: {label}</span>
     </Button>

@@ -41,9 +41,9 @@ import type {
   LiveSuggestOpen,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type DragEvent, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import { ArchetypeActionsProvider } from '@/components/live/archetypes/actions';
 import { LiveSelectionProvider } from '@/components/live/ask/LiveSelectionProvider';
 import { flashModuleWhenThere } from '@/components/live/composer/JainaReceipt';

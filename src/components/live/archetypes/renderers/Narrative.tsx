@@ -10,8 +10,8 @@
 // module shows the first paragraph and lets the reader open the rest.
 
 import type { LiveFigure } from '@continuum/contracts';
-import { Quote } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
+import { Quote } from '@/components/icons';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatFigureValue } from '../format';
 import { ArchetypeRoot, Caption, DeltaChip, FigureValue } from '../primitives';

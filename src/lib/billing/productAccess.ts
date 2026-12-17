@@ -118,33 +118,36 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   return value;
 }
 
+const BILLING_PATH = '/settings/billing';
+
 function withFrom(query: string, from: string | undefined): string {
   const safe = safeReturnPath(from);
-  return safe ? `${query}&${FROM_PARAM}=${encodeURIComponent(safe)}` : query;
+  const params = [query, safe ? `${FROM_PARAM}=${encodeURIComponent(safe)}` : ''].filter(Boolean);
+  return params.length ? `?${params.join('&')}` : '';
 }
 
 /** Settings → Billing, with the plan that grants `product` highlighted. */
 export function billingHref(product?: ProductCode, from?: string): string {
-  return `/settings?${withFrom(product ? `section=billing&need=${product}` : 'section=billing', from)}`;
+  return `${BILLING_PATH}${withFrom(product ? `need=${product}` : '', from)}`;
 }
 
 /** The id of Settings → Billing's credit-pack section, which scrolls into view on that anchor. */
 export const CREDITS_ANCHOR = 'credits';
 
 /** Settings → Billing at the credit-pack section. */
-export const CREDITS_HREF = `/settings?section=billing#${CREDITS_ANCHOR}`;
+export const CREDITS_HREF = `${BILLING_PATH}#${CREDITS_ANCHOR}`;
 
 /** The X API credits section of Settings → Billing. */
 export const X_CREDITS_ANCHOR = 'x-credits';
 
 /** Settings → Billing at the X API credits section, for the brand an X publish failed on. */
 export function xCreditsHref(brandId: string): string {
-  return `/settings?section=billing&brand=${encodeURIComponent(brandId)}#${X_CREDITS_ANCHOR}`;
+  return `${BILLING_PATH}?brand=${encodeURIComponent(brandId)}#${X_CREDITS_ANCHOR}`;
 }
 
 /** `CREDITS_HREF`, remembering the page the buyer came from. */
 export function creditsHref(from?: string): string {
-  return `/settings?${withFrom('section=billing', from)}#${CREDITS_ANCHOR}`;
+  return `${BILLING_PATH}${withFrom('', from)}#${CREDITS_ANCHOR}`;
 }
 
 export type ProductGateDecision =

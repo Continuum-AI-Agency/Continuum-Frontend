@@ -13,8 +13,8 @@
 
 import type { CreativeColorBy, CreativePiece, LiveModule } from '@continuum/contracts';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Spinner } from '@/components/icons';
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
@@ -198,7 +198,7 @@ export function CreativeWall({ module, brandId, className }: CreativeWallProps) 
           role="status"
           data-testid="creative-wall-status"
         >
-          {loading ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+          {loading ? <Spinner className="size-3 animate-spin" aria-hidden /> : null}
           {loading
             ? copy.loadingMore(pieces.length, ready.total)
             : copy.shown(pieces.length, ready.total)}

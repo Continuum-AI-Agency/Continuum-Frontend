@@ -13,8 +13,8 @@
 // own DELETE. Read-only surfaces (the gallery, a shared view) draw nothing.
 
 import type { LiveModule, ScoutModuleWatch as ScoutModuleWatchRecord } from '@continuum/contracts';
-import { BellPlus, Eye, X } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
+import { BellPlus, Eye, X } from '@/components/icons';
 import {
   Dialog,
   DialogContent,
@@ -85,13 +85,7 @@ export function ScoutWatchMenuItem({
   );
 }
 
-function WatchBadge({
-  brandId,
-  watch,
-}: {
-  brandId: string;
-  watch: ScoutModuleWatchRecord;
-}) {
+function WatchBadge({ brandId, watch }: { brandId: string; watch: ScoutModuleWatchRecord }) {
   const copy = useScoutCopy();
   const locale = useScoutLocale();
   const remove = useRemoveScoutWatch(brandId);
@@ -122,7 +116,13 @@ function WatchBadge({
 }
 
 /** The module's Scout line and its form; nothing at all for a module Scout does not watch. */
-export function ScoutModuleWatch({ module, className }: { module: LiveModule; className?: string }) {
+export function ScoutModuleWatch({
+  module,
+  className,
+}: {
+  module: LiveModule;
+  className?: string;
+}) {
   const brandId = useScoutWritable();
   const copy = useScoutCopy();
   const [open, setOpen] = useState(false);

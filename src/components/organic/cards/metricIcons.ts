@@ -6,17 +6,17 @@ import {
   Clock,
   Eye,
   Heart,
-  type LucideIcon,
+  type IconComponent,
   MessageCircle,
   Share2,
   TrendingUp,
   Users,
   Zap,
-} from 'lucide-react';
+} from '@/components/icons';
 
 import type { MetricIconKey } from './cardMetricSet';
 
-export const METRIC_ICONS: Record<MetricIconKey, LucideIcon> = {
+export const METRIC_ICONS: Record<MetricIconKey, IconComponent> = {
   views: Eye,
   reach: Users,
   engagement: TrendingUp,

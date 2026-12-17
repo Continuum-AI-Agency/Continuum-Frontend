@@ -1,8 +1,8 @@
 'use client';
 
 import type { EditorMarker } from '@continuum/contracts';
-import { Flag, Waves } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { Flag, WavesHorizontal } from '@/components/icons';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -85,7 +85,7 @@ export function TimelineRuler({
       </ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         <ContextMenuItem onClick={onDetectBeats}>
-          <Waves />{' '}
+          <WavesHorizontal />{' '}
           {beats.length > 0
             ? translateUi('re_detect_beats_5c975ad1')
             : translateUi('detect_beats_a8d9bcb5')}

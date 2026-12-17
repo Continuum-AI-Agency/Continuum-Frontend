@@ -11,10 +11,10 @@
 // modules appear on the canvas (owner, 2026-12-09).
 
 import type { LiveModule } from '@continuum/contracts';
-import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { useMemo } from 'react';
+import { SquareArrowOutUpRight } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { FormsProvider } from '@/components/live/forms/FormsProvider';
 import { buttonVariants } from '@/components/ui/button';
@@ -87,7 +87,7 @@ export default function LiveModuleBlock({ block }: LiveModuleBlockProps) {
             data-testid="jaina-live-module-open"
             href={`/${uiLocale}/dashboard`}
           >
-            <ExternalLink className="size-3.5" aria-hidden="true" />
+            <SquareArrowOutUpRight className="size-3.5" aria-hidden="true" />
             {SEE_IN_LIVE[language]}
           </Link>
         ) : null}

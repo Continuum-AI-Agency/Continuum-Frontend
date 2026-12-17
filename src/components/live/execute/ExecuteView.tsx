@@ -11,6 +11,7 @@
 // its own (LiveShell loads it when the tab opens), never part of /dashboard's first load.
 
 import type { Execution } from '@continuum/contracts';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -19,8 +20,7 @@ import {
   Hourglass,
   ListChecks,
   Rocket,
-} from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+} from '@/components/icons';
 import { useInboxCount } from '../inbox/api';
 import { LIVE_OPEN_INBOX_EVENT } from '../organic/api';
 import { LiveShimmer } from '../states/LiveStates';

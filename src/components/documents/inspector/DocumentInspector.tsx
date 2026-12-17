@@ -15,23 +15,23 @@ import {
   type DocumentRegionCategory,
   regionForPassage,
 } from '@continuum/contracts';
+import { motion, useReducedMotion } from 'motion/react';
+import { useLocale, useTranslations } from 'next-intl';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
+  ArrowDownToLine,
   Braces,
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   CircleCheck,
   CircleDashed,
-  Download,
   FileText,
   Info,
-  Loader2,
   RotateCw,
-} from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import { useLocale, useTranslations } from 'next-intl';
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+  Spinner,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Progress } from '@/components/ui/progress';
@@ -569,11 +569,11 @@ function StatusBanner({
   const locale = useLocale();
   const tone = {
     parsing: {
-      icon: <Loader2 className="size-4 animate-spin" />,
+      icon: <Spinner className="size-4 animate-spin" />,
       text: uiText('inspectorParsing'),
     },
     error: {
-      icon: <AlertCircle className="size-4 text-destructive" />,
+      icon: <CircleAlert className="size-4 text-destructive" />,
       text: uiText('inspectorFailed'),
     },
     unsupported: { icon: <Info className="size-4" />, text: uiText('inspectorUnsupported') },
@@ -617,7 +617,7 @@ function StatusBanner({
           aria-label={uiText('inspectorExportJson')}
           onClick={() => downloadJson(state.layout, name)}
         >
-          <Download />
+          <ArrowDownToLine />
         </Button>
       ) : null}
       {onRerun && (state.status === 'parsed' || state.status === 'error') ? (

@@ -20,9 +20,9 @@ import {
   type LiveBriefQuestionPrompt,
   type LiveSuggestOpen,
 } from '@continuum/contracts';
-import { ArrowUpRight, MessageCircleQuestion } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createContext, type ReactNode, useContext } from 'react';
+import { ArrowUpRight, MessageCircleQuestionMark } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSuggestedQuestions } from './api';
@@ -119,7 +119,7 @@ export function BriefPrompts({
       <ul className="grid gap-x-4 gap-y-0.5 @xl:grid-cols-3">
         {prompts.map((prompt) => {
           const action = prompt.kind === 'action';
-          const Icon = action ? ArrowUpRight : MessageCircleQuestion;
+          const Icon = action ? ArrowUpRight : MessageCircleQuestionMark;
           const why = prompt.because?.[locale] ?? (action ? t('live_brief_prompt_action') : null);
           return (
             <li key={prompt.id} className="min-w-0">

@@ -15,9 +15,9 @@ import {
   customFieldChoiceOptions,
   MAX_CUSTOM_FIELD_LONG_TEXT_LENGTH,
 } from '@continuum/contracts';
-import { CalendarIcon, ExternalLink, Star, X } from 'lucide-react';
 import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { Calendar as CalendarIcon, SquareArrowOutUpRight, Star, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
@@ -498,7 +498,7 @@ function UrlEditor(props: CustomFieldValueEditorProps) {
           aria-label={translateUi('open_value0_3dfbdb80', { value0: String(props.field.name) })}
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
         >
-          <ExternalLink className="size-3.5" />
+          <SquareArrowOutUpRight className="size-3.5" />
         </a>
       ) : null}
     </div>

@@ -1,19 +1,19 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
 import {
   Clapperboard,
   Copy,
+  Ellipsis,
   Hash,
   Info,
-  MoreHorizontal,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Undo2,
-  Wand2,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import * as React from 'react';
+  WandSparkles,
+} from '@/components/icons';
 
 import {
   DropdownMenu,
@@ -95,7 +95,7 @@ export function PostCommandMenu({
             aria-label={uiText('post_actions_fd24241')}
             className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 before:absolute before:-inset-1.5 before:content-['']"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <Ellipsis className="h-4 w-4" />
           </button>
         }
       />
@@ -105,7 +105,7 @@ export function PostCommandMenu({
             <DropdownMenuGroup>
               <DropdownMenuLabel>{uiText('create_4759498')}</DropdownMenuLabel>
               {mediaAction && (
-                <ActionItem action={mediaAction} icon={<Wand2 className={iconClass} />} />
+                <ActionItem action={mediaAction} icon={<WandSparkles className={iconClass} />} />
               )}
               {renderAction && (
                 <ActionItem action={renderAction} icon={<Clapperboard className={iconClass} />} />

@@ -1,26 +1,26 @@
+import { useLocale } from 'next-intl';
+import React from 'react';
 import {
-  AlertCircle,
   Banknote,
+  CircleAlert,
+  CirclePause,
+  CirclePlay,
   Image as ImageIcon,
   Maximize,
-  PauseCircle,
-  PlayCircle,
   RefreshCw,
   TrendingDown,
   TrendingUp,
   Users,
-} from 'lucide-react';
-import { useLocale } from 'next-intl';
-import React from 'react';
+} from '@/components/icons';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { TimelineEvent, TimelineEventType } from '@/types/timeline';
 
 export const getEventIcon = (type: TimelineEventType, size = 16) => {
   switch (type) {
     case 'pause':
-      return <PauseCircle size={size} className="text-destructive" />;
+      return <CirclePause size={size} className="text-destructive" />;
     case 'resume':
-      return <PlayCircle size={size} className="text-green-500" />;
+      return <CirclePlay size={size} className="text-green-500" />;
     case 'creative_change':
       return <ImageIcon size={size} className="text-blue-500" />;
     case 'budget_increase':
@@ -36,7 +36,7 @@ export const getEventIcon = (type: TimelineEventType, size = 16) => {
     case 'audience_expand':
       return <Maximize size={size} className="text-purple-500" />;
     default:
-      return <AlertCircle size={size} className="text-muted-foreground" />;
+      return <CircleAlert size={size} className="text-muted-foreground" />;
   }
 };
 

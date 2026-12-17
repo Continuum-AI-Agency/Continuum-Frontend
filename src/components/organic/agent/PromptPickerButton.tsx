@@ -1,10 +1,10 @@
 'use client';
 
 import type { Prompt } from '@continuum/contracts';
-import { BookText, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { BookText, WandSparkles } from '@/components/icons';
 import {
   Command,
   CommandEmpty,
@@ -16,7 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 // Same split skills use: apply here, author in Settings.
-const PROMPTS_SETTINGS_HREF = '/settings?section=prompts';
+const PROMPTS_SETTINGS_HREF = '/settings/prompts';
 
 type Props = {
   prompts: Prompt[];
@@ -97,7 +97,7 @@ export function PromptPickerButton({ prompts, onPickAction, isError = false }: P
             onClick={() => setOpen(false)}
             className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Wand2 className="h-3 w-3" />
+            <WandSparkles className="h-3 w-3" />
             {uiText('manage_prompts_95d51e2')}
           </Link>
         </div>

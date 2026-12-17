@@ -131,10 +131,10 @@ let portfolioId: string | null = null;
  *  (useOptimizerUrlState.ts) so every traversal starts on the view it is named after. */
 const SURFACES: readonly Surface[] = [
   { name: 'Approvals', path: () => '/scale/approvals', brand: 'seeded' },
-  { name: 'Billing', path: () => '/settings?section=billing', brand: 'seeded' },
+  { name: 'Billing', path: () => '/settings/billing', brand: 'seeded' },
   {
     name: 'Billing gate',
-    path: () => '/settings?section=billing&need=scale&from=%2Fscale',
+    path: () => '/settings/billing?need=scale&from=%2Fscale',
     brand: 'seeded',
   },
   {

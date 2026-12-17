@@ -11,9 +11,16 @@ import {
   type LiveUseCaseKey,
   type LiveUseCaseStatus,
 } from '@continuum/contracts';
-import { CalendarRange, ChevronRight, Loader2, Rocket, TrendingDown, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import {
+  CalendarRange,
+  ChevronRight,
+  Rocket,
+  Spinner,
+  TrendingDown,
+  Zap,
+} from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
@@ -129,7 +136,7 @@ export function UseCasePicker({
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-[var(--live-chrome-ink-muted)] group-enabled:group-hover:text-[var(--live-chrome-accent-ink)]">
                   {busy ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <Spinner className="size-4 animate-spin" aria-hidden="true" />
                   ) : unavailable ? null : (
                     <>
                       {action}

@@ -17,8 +17,8 @@ import {
   type GranolaCallStatus,
   type GranolaConnection,
 } from '@continuum/contracts';
-import { ExternalLink, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, SquareArrowOutUpRight } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -586,7 +586,7 @@ function CallRow({
             rel="noreferrer"
             className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
           >
-            <ExternalLink className="size-3" aria-hidden="true" />
+            <SquareArrowOutUpRight className="size-3" aria-hidden="true" />
             {copy.openInGranola}
           </a>
         ) : null}

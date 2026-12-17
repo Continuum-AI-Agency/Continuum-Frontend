@@ -7,9 +7,9 @@
 // saving; a client-role reader is not offered the choice (BoardPrivacy.tsx).
 
 import { LIVE_DEFAULT_BOARD_VISIBILITY, type LiveBoardVisibility } from '@continuum/contracts';
-import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { Lock } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

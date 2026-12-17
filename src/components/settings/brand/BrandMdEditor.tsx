@@ -1,12 +1,13 @@
 'use client';
 
 import { parseBrandMd } from '@continuum/contracts';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -15,6 +16,13 @@ import { ApiError } from '@/lib/api/errors';
 import { BrandBrainSections } from './BrandBrain/BrandBrainSections';
 import { readBrainDoc, writeBrainDoc } from './BrandBrain/brandBrain';
 import { useBrandMdDirty } from './BrandMdDirtyContext';
+
+// The renderer carries Mermaid, Shiki and KaTeX (about 900 KiB). It only draws the Preview tab, so
+// it loads when that tab opens, not with the Brand Intelligence page.
+const SafeMarkdown = dynamic(
+  () => import('@/components/ui/SafeMarkdown').then((module) => module.SafeMarkdown),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
+);
 
 type Props = {
   brandId: string;
@@ -220,7 +228,7 @@ export function BrandMdEditor({
               <SafeMarkdown
                 content={parsed.body}
                 mode="static"
-                className="prose prose-invert prose-sm max-w-none"
+                className="prose prose-sm max-w-none dark:prose-invert"
               />
             ) : (
               <p className="text-sm text-muted-foreground">{tUi('m_3b7f7df57c')}</p>

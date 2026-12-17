@@ -30,7 +30,7 @@ afterEach(cleanup);
 
 const METERED: SidebarBillingView = {
   kind: 'metered',
-  href: '/settings?section=billing',
+  href: '/settings/billing',
   planLabel: 'Demo plan',
   remainingCredits: 1_000,
   includedRemainingCredits: 1_000,

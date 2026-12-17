@@ -1,0 +1,41 @@
+import { getTranslations } from 'next-intl/server';
+import { BrandMembersSection } from '@/components/settings/BrandMembersSection';
+import { BrandInvitesSection } from '@/components/settings/brand/BrandInvitesSection';
+import { RoleCapabilityLegend } from '@/components/settings/RoleCapabilityLegend';
+import { SettingsPage, sectionMetadata, withBrand } from '@/components/settings/shell/SettingsPage';
+import { SettingsSection } from '@/components/settings/shell/SettingsSection';
+import { fetchBrandInviteLedger } from '@/lib/brands/members';
+import { createBrandProfileRepository } from '@/lib/repositories/brandProfile';
+
+export const generateMetadata = () => sectionMetadata('members');
+
+export default function MembersSettingsPage() {
+  return withBrand('members', async ({ brand, access }) => {
+    const [t, members, invites] = await Promise.all([
+      getTranslations('settings'),
+      createBrandProfileRepository().fetchMembers(brand.id),
+      fetchBrandInviteLedger(brand.id),
+    ]);
+    const readOnly = access.canEditBrand ? null : t('readOnlyAdmins');
+
+    return (
+      <SettingsPage section="members">
+        <SettingsSection
+          title={t('m_1cb449c112')}
+          description={t('m_944da61507')}
+          readOnly={readOnly}
+        >
+          <BrandMembersSection brandId={brand.id} members={members} canEdit={access.canEditBrand} />
+          <RoleCapabilityLegend />
+        </SettingsSection>
+        <SettingsSection
+          title={t('m_9b69a35ab5')}
+          description={t('m_39c50163d9')}
+          readOnly={readOnly}
+        >
+          <BrandInvitesSection invites={invites} canEdit={access.canEditBrand} />
+        </SettingsSection>
+      </SettingsPage>
+    );
+  });
+}

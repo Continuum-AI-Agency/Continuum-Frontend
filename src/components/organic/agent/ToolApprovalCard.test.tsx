@@ -81,7 +81,7 @@ describe('ToolApprovalCard destination account', () => {
     expect(getByText('instagram')).toBeTruthy();
     expect(row.textContent).toContain('Needs reconnecting');
     expect(getByRole('link', { name: 'Reconnect' }).getAttribute('href')).toBe(
-      '/settings?section=integrations',
+      '/settings/integrations',
     );
     expect(getByText('Hi')).toBeTruthy();
 

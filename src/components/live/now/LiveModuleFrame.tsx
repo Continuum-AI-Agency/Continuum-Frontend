@@ -46,22 +46,6 @@ import {
   type LiveSize,
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
-import {
-  BookOpen,
-  Bot,
-  Eye,
-  Lock,
-  LockOpen,
-  MoreHorizontal,
-  Pin,
-  Radio,
-  RefreshCw,
-  Sparkles,
-  Sprout,
-  Trash2,
-  User,
-  Wand2,
-} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type ComponentType,
@@ -73,6 +57,22 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  BookOpen,
+  Bot,
+  Ellipsis,
+  Eye,
+  Lock,
+  LockOpen,
+  Pin,
+  Radio,
+  RefreshCw,
+  Sparkles,
+  Sprout,
+  Trash2,
+  User,
+  WandSparkles,
+} from '@/components/icons';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
@@ -235,7 +235,7 @@ function MorphedBadge({ from }: { from: string }) {
       title={t('live_module_morphed_from', { title: from })}
       data-testid="live-module-morphed"
     >
-      <Wand2 className="size-3" aria-hidden="true" />
+      <WandSparkles className="size-3" aria-hidden="true" />
       {t('live_module_morphed')}
     </span>
   );
@@ -351,7 +351,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
           />
         }
       >
-        <MoreHorizontal className="size-4" />
+        <Ellipsis className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
         <button

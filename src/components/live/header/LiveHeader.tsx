@@ -21,11 +21,14 @@
 // reaches for it (hover, focus or open); every sheet and dialog it opens is a chunk of its own.
 
 import { type LiveCanvas, type LiveNowResponse, liveCanvasIsFixed } from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Archive,
   Calendar,
   Copy,
   Ear,
+  Ellipsis,
   Eye,
   FileDown,
   LayoutGrid,
@@ -33,7 +36,6 @@ import {
   LockOpen,
   Mail,
   MessageSquare,
-  MoreHorizontal,
   Paintbrush,
   Plug,
   Presentation,
@@ -42,9 +44,7 @@ import {
   TrendingUp,
   UserRoundCheck,
   UsersRound,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+} from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
@@ -455,7 +455,7 @@ export function LiveHeader({
             onFocus={reach}
             data-testid="live-header-menu"
           >
-            <MoreHorizontal aria-hidden="true" />
+            <Ellipsis aria-hidden="true" />
           </TopbarMenuTrigger>
           <TopbarMenuContent
             className="w-[314px] max-w-[calc(100vw-16px)]"

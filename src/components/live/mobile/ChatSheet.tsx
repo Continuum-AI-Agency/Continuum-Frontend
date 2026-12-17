@@ -9,7 +9,6 @@
 // The shell's ChatDrawer draws these pieces around the one LiveChat it mounts, so the
 // conversation is the same element on a phone and on a desktop.
 
-import { ChevronUp, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type FormEvent,
@@ -20,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ChevronUp, Send } from '@/components/icons';
 import {
   dragOpens,
   initialFocusIn,

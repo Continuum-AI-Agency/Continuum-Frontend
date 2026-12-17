@@ -260,7 +260,7 @@ describe('ReviewIdentityRow', () => {
       expect(screen.getByRole('heading').textContent).toContain('No account connected');
       expect(screen.queryByRole('button', { name: /^TikTok account:/ })).toBeNull();
       const connect = screen.getByRole('link', { name: 'Connect' });
-      expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+      expect(connect.getAttribute('href')).toBe('/settings/integrations');
       expect(connect.getAttribute('target')).toBe('_blank');
     },
     TIMEOUT_MS,
@@ -328,7 +328,7 @@ describe('ReviewIdentityRow', () => {
       const reason = document.getElementById(reauth.getAttribute('aria-describedby') ?? '');
       expect(reason?.textContent).toBe('Needs reconnecting before it can post');
       const reconnect = within(group).getByRole('link', { name: 'Reconnect @acme_old' });
-      expect(reconnect.getAttribute('href')).toBe('/settings?section=integrations');
+      expect(reconnect.getAttribute('href')).toBe('/settings/integrations');
       expect(reconnect.getAttribute('target')).toBe('_blank');
     },
     TIMEOUT_MS,

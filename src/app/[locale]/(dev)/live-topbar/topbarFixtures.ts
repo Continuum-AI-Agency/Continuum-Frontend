@@ -114,7 +114,7 @@ export function nowResponse(canvasId: string | null, list: LiveCanvas[]): LiveNo
 /** A sample balance: 12,500 credits left of 20,000. */
 export const TOPBAR_BILLING: SidebarBillingView = {
   kind: 'metered',
-  href: '/settings?section=billing',
+  href: '/settings/billing',
   planLabel: 'Demo plan',
   remainingCredits: 12_500,
   includedRemainingCredits: 12_500,

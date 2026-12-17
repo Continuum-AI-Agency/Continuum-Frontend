@@ -18,7 +18,7 @@ import { auditCopy } from './support/tiktokCopyAudit';
 // names TikTok (the sentence, tile, tab or row the mention sits in) and grades:
 //
 //   paid surfaces     /scale?tab=performance (the three-platform Overview: its TikTok tab and
-//                     its "All" tab), /scale?tab=dashboard, /settings?section=integrations:
+//                     its "All" tab), /scale?tab=dashboard, /settings/integrations:
 //                     the TikTok surface is the NAMED empty state (`tiktok-empty`, "TikTok Ads
 //                     isn't connected yet"), not one digit beside TikTok once date windows are
 //                     stripped, and no action that implies ads data exists (a Jaina prompt about
@@ -600,7 +600,7 @@ async function auditDashboard(context: BrowserContext): Promise<void> {
 
 async function auditSettingsIntegrations(context: BrowserContext): Promise<void> {
   const surface = 'Settings/Integrations';
-  const page = await open(context, '/settings?section=integrations', surface);
+  const page = await open(context, '/settings/integrations', surface);
   try {
     const blocks = await tiktokBlocks(page);
     noteBlocks(surface, blocks);

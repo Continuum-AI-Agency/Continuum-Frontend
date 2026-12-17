@@ -6,6 +6,8 @@ import {
   type VideoEditorPoolAsset,
   videoEditorPoolAssetSchema,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { memo, useRef, useState } from 'react';
 import {
   AudioLines,
   Captions,
@@ -13,19 +15,18 @@ import {
   Eye,
   EyeOff,
   Film,
+  type IconComponent,
   Image as ImageIcon,
   Lock,
+  LockOpen,
   Magnet,
   Plus,
   Scissors,
   Trash2,
   Type,
-  Unlock,
   Volume2,
-  VolumeX,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo, useRef, useState } from 'react';
+  VolumeOff,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -127,7 +128,7 @@ type Drag =
     }
   | { mode: 'scrub'; pointerId: number };
 
-const TRACK_ICONS: Record<LaneKind, typeof Film> = {
+const TRACK_ICONS: Record<LaneKind, IconComponent> = {
   nested_sequence: Film,
   video: Film,
   overlay: ImageIcon,
@@ -626,7 +627,7 @@ export const EditTimeline = memo(function EditTimeline({
                         onClick={() => onTrackState(track, { muted: !trackIsMuted(track) })}
                       >
                         {trackIsMuted(track) ? (
-                          <VolumeX className="size-3" />
+                          <VolumeOff className="size-3" />
                         ) : (
                           <Volume2 className="size-3" />
                         )}
@@ -641,7 +642,11 @@ export const EditTimeline = memo(function EditTimeline({
                         className="text-muted-foreground hover:text-foreground"
                         onClick={() => onTrackState(track, { locked: !track.locked })}
                       >
-                        {track.locked ? <Lock className="size-3" /> : <Unlock className="size-3" />}
+                        {track.locked ? (
+                          <Lock className="size-3" />
+                        ) : (
+                          <LockOpen className="size-3" />
+                        )}
                       </button>
                     </ContextMenuTrigger>
                     <ContextMenuContent className="w-52">
@@ -656,7 +661,7 @@ export const EditTimeline = memo(function EditTimeline({
                       <ContextMenuItem
                         onClick={() => onTrackState(track, { muted: !trackIsMuted(track) })}
                       >
-                        {trackIsMuted(track) ? <Volume2 /> : <VolumeX />}{' '}
+                        {trackIsMuted(track) ? <Volume2 /> : <VolumeOff />}{' '}
                         {trackIsMuted(track)
                           ? translateUi('unmute_ce4ee4ef')
                           : translateUi('mute_8dd6857b')}
@@ -664,7 +669,7 @@ export const EditTimeline = memo(function EditTimeline({
                       <ContextMenuItem
                         onClick={() => onTrackState(track, { locked: !track.locked })}
                       >
-                        {track.locked ? <Unlock /> : <Lock />}{' '}
+                        {track.locked ? <LockOpen /> : <Lock />}{' '}
                         {track.locked
                           ? translateUi('unlock_4ac709aa')
                           : translateUi('lock_db44b8db')}

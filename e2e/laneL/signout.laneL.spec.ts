@@ -194,7 +194,7 @@ test('laneL:signout — Sign out ends only this browser; a marked session gets n
 
   try {
     // 1. The control, behind a confirmation that is cancelled. Also the interlock (see top).
-    await page.goto('/settings?section=profile', { waitUntil: 'domcontentloaded' });
+    await page.goto('/settings/profile', { waitUntil: 'domcontentloaded' });
     const everywhere = page.getByRole('button', { name: 'Sign out of all devices' });
     await expect(everywhere).toBeVisible({ timeout: 120_000 });
     await whenHydrated(everywhere);
