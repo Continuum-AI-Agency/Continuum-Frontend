@@ -307,12 +307,24 @@ export const createVersionExportRequestSchema = z
   .refine(presetOrSpec, presetOrSpecIssue);
 export type CreateVersionExportRequest = z.infer<typeof createVersionExportRequestSchema>;
 
-/** `POST /api/ai-studio/internal/library/exports` (TEMPLATE_FORGE_TOKEN): a job output or a version. */
+/**
+ * `POST /api/ai-studio/internal/library/exports` (TEMPLATE_FORGE_TOKEN): a job output (by job id,
+ * or by the job's `task_uid` within the brand, as the Forge admin knows it) or a version.
+ */
 export const internalExportRequestSchema = z.union([
   z
     .object({
       brandId: uuidSchema,
       jobId: uuidSchema,
+      outputId: z.string().min(1),
+      ...presetOrSpecFields,
+    })
+    .strict()
+    .refine(presetOrSpec, presetOrSpecIssue),
+  z
+    .object({
+      brandId: uuidSchema,
+      taskUid: z.string().min(1).max(200),
       outputId: z.string().min(1),
       ...presetOrSpecFields,
     })
@@ -345,9 +357,12 @@ export const exportListResponseSchema = z.object({ exports: z.array(exportSchema
 export type ExportListResponse = z.infer<typeof exportListResponseSchema>;
 
 /** 422 from either POST: micro-render refused the spec. */
-export const exportSpecRefusedSchema = z
-  .object({ error: z.literal('spec_refused'), refused: z.string(), at: z.string().nullable() })
-  .strict();
+export const exportSpecRefusedSchema = z.object({
+  error: z.literal('spec_refused'),
+  refused: z.string(),
+  at: z.string().nullable().optional(),
+  detail: z.string().optional(),
+});
 
 // ---------------------------------------------------------------- §3 the sidecar
 

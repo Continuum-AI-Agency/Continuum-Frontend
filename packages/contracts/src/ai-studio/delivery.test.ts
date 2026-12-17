@@ -79,6 +79,14 @@ describe('export requests', () => {
       }).success,
     ).toBe(true);
     expect(
+      internalExportRequestSchema.safeParse({
+        brandId: BRAND,
+        taskUid: 'T-1',
+        outputId: 'f',
+        presetId: 'png',
+      }).success,
+    ).toBe(true);
+    expect(
       internalExportRequestSchema.safeParse({ brandId: BRAND, jobId: JOB, presetId: 'png' })
         .success,
     ).toBe(false);
