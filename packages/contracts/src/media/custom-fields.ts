@@ -35,6 +35,27 @@ export const CUSTOM_FIELD_TYPES = [
 export const customFieldTypeSchema = z.enum(CUSTOM_FIELD_TYPES);
 export type CustomFieldType = z.infer<typeof customFieldTypeSchema>;
 
+// The types a model may fill from an asset's media: every type but the two that name brand
+// members, because who is assigned is a person's decision, never something a frame shows.
+// Mirrors the custom_fields_ai_prompt_check constraint.
+export const FILLABLE_FIELD_TYPES = CUSTOM_FIELD_TYPES.filter(
+  (type) => type !== 'user' && type !== 'user_multi',
+);
+export function isFillableFieldType(type: CustomFieldType): boolean {
+  return type !== 'user' && type !== 'user_multi';
+}
+
+/** The longest instruction a field may carry for the model. */
+export const MAX_FIELD_AI_PROMPT_LENGTH = 2000;
+
+/** A field's AI instruction: trimmed, 1–2000 characters, or null for "never filled by AI". */
+export const fieldAiPromptSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_FIELD_AI_PROMPT_LENGTH)
+  .nullable();
+
 /** Selects carry option IDs so renaming a label cannot orphan the assets holding it. */
 export const customFieldOptionSchema = z
   .object({
@@ -105,11 +126,17 @@ export const customFieldSchema = z
     options: customFieldOptionsSchema,
     position: z.number().int().nonnegative(),
     isDefault: z.boolean(),
+    // What the model is asked when it fills this field from an asset's media; null = never.
+    aiPrompt: fieldAiPromptSchema.optional(),
+    // With a prompt: fill every new upload too, not only on request.
+    aiAutofill: z.boolean().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
   .strict();
 export type CustomField = z.infer<typeof customFieldSchema>;
+
+const PROMPT_ON_PEOPLE_FIELD = 'A people field cannot be filled by AI';
 
 // A brand can hold 100 fields. Past that the filter UI stops being a UI.
 export const MAX_CUSTOM_FIELDS_PER_BRAND = 100;
@@ -120,9 +147,14 @@ export const createCustomFieldRequestSchema = z
     name: z.string().min(1).max(120),
     type: customFieldTypeSchema,
     options: customFieldOptionsSchema.optional(),
+    aiPrompt: fieldAiPromptSchema.optional(),
+    aiAutofill: z.boolean().optional(),
   })
   .strict()
   .superRefine((field, context) => {
+    if (field.aiPrompt && !isFillableFieldType(field.type)) {
+      context.addIssue({ code: 'custom', path: ['aiPrompt'], message: PROMPT_ON_PEOPLE_FIELD });
+    }
     // Absent options mean "none": [] for the plain types, {} for rating.
     const options = field.options ?? (field.type === 'rating' ? {} : []);
     const checked = optionsSchemaFor(field.type).safeParse(options);
@@ -149,6 +181,10 @@ export const updateCustomFieldRequestSchema = z
     // silently rewriting history on every asset, which is worse.
     options: customFieldOptionsSchema.optional(),
     position: z.number().int().nonnegative().optional(),
+    // The type is not in this request, so a prompt on a people field is refused by the
+    // custom_fields_ai_prompt_check constraint rather than here.
+    aiPrompt: fieldAiPromptSchema.optional(),
+    aiAutofill: z.boolean().optional(),
   })
   .strict();
 export type UpdateCustomFieldRequest = z.infer<typeof updateCustomFieldRequestSchema>;
@@ -239,11 +275,16 @@ export function valueSchemaFor(
   }
 }
 
+/** Who wrote a value: a person, or the AI fill (which never overwrites a person's value). */
+export const fieldValueSourceSchema = z.enum(['person', 'ai']);
+export type FieldValueSource = z.infer<typeof fieldValueSourceSchema>;
+
 export const assetFieldValueSchema = z
   .object({
     fieldId: z.string().min(1),
     value: customFieldValueSchema,
     updatedAt: z.string().nullable().optional(),
+    source: fieldValueSourceSchema.optional(),
   })
   .strict();
 export type AssetFieldValue = z.infer<typeof assetFieldValueSchema>;
