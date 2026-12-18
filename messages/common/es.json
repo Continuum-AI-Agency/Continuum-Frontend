@@ -1464,8 +1464,8 @@
   "apiUnreachableTitle": "No se puede conectar con los servidores de Continuum desde este navegador.",
   "apiUnreachableBody": "Algunas páginas pueden verse vacías hasta que vuelva la conexión. Si sigue pasando, revisa tu red, tu VPN o tu firewall.",
   "apiUnreachableDismiss": "Descartar",
-  "apiTroubleTitle": "Los servidores de Continuum están teniendo problemas en este momento.",
-  "apiTroubleBody": "Es posible que algunas páginas no carguen o no guarden. Suele resolverse solo; vuelve a intentarlo en un momento.",
+  "apiTroubleTitle": "Algunas solicitudes tardan demasiado o fallan.",
+  "apiTroubleBody": "Comprueba si se guardaron los cambios antes de volver a intentarlo.",
   "impersonationNotice": "Estás viendo la cuenta como {email}; los cambios afectan al cliente.",
   "impersonationNoticeNoEmail": "Estás viendo la cuenta como este cliente; los cambios afectan al cliente."
 }

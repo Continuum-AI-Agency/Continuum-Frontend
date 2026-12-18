@@ -168,25 +168,40 @@ export function useGenerateDraftMedia(): UseGenerateDraftMediaResult {
 
       setIsGenerating(true);
 
+      const targets = [...reelTargets, ...imageTargets];
+      // Abort fires before the replacement batch reuses any of these keys.
+      controller.signal.addEventListener('abort', () => {
+        for (const { feId } of targets) {
+          const jobId = realizeJobId(feId);
+          const entry = useCalendarStore.getState().generations[jobId];
+          if (entry?.status === 'running' && !entry.backendJobId) {
+            upsertGeneration({ jobId, status: 'cancelled', stage: null });
+          }
+        }
+      }, { once: true });
+
       // Surface every editor-triggered realize in the shell-wide
       // in-flight feed so closing the editor never hides running work.
-      for (const target of [...reelTargets, ...imageTargets]) {
+      for (const target of targets) {
         upsertGeneration({
           jobId: realizeJobId(target.feId),
           draftId: target.feId,
           status: 'running',
           stage: 'Generating media…',
+          backendJobId: null,
+          error: null,
         });
       }
 
       try {
         const token = await getBrowserAccessToken();
+        if (controller.signal.aborted) return;
         const authHeaders: Record<string, string> = token
           ? { Authorization: `Bearer ${token}` }
           : {};
 
         // Run reel generation + image/carousel realization in parallel.
-        await Promise.all([
+        const streams = await Promise.allSettled([
           reelTargets.length > 0
             ? realizeReels(
                 brandId,
@@ -214,29 +229,39 @@ export function useGenerateDraftMedia(): UseGenerateDraftMediaResult {
               )
             : Promise.resolve(),
         ]);
+        const dropped = streams.find((stream) => stream.status === 'rejected');
+        if (dropped) throw dropped.reason;
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          // The batch fetch was aborted (editor unmounted / a newer run started).
-          // Mark only still-in-flight entries cancelled so they don't hang on
-          // "running" forever in the in-flight feed.
-          const gens = useCalendarStore.getState().generations;
-          for (const target of [...reelTargets, ...imageTargets]) {
-            const key = realizeJobId(target.feId);
-            const current = gens[key]?.status;
-            if (current === 'running' || current === 'queued') {
-              upsertGeneration({ jobId: key, draftId: target.feId, status: 'cancelled' });
-            }
-          }
-          return;
+        if (!controller.signal.aborted) {
+          console.warn('[planner] generation stream interrupted', formatUiError(error));
         }
-        show({
-          title: uiText('media_generation_failed_62d2e37'),
-          description: formatUiError(error),
-          variant: 'error',
-        });
       } finally {
-        if (abortRef.current === controller) abortRef.current = null;
-        setIsGenerating(false);
+        // A rejected fetch or truncated stream has no final frame. A queued job still owns
+        // its result, and a superseding batch owns the same draft keys.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setIsGenerating(false);
+          const message = uiText('generationInterrupted');
+          let interrupted = false;
+          for (const { feId } of targets) {
+            const jobId = realizeJobId(feId);
+            const entry = useCalendarStore.getState().generations[jobId];
+            if (entry?.status !== 'running') continue;
+            interrupted = true;
+            if (entry.backendJobId) continue;
+            upsertGeneration({ jobId, status: 'failed', stage: null, error: message });
+            patchUnlessUserSupplied(updateDraft, feId, (draft) => ({
+              ...draft,
+              generationStage: undefined,
+              generationError: message,
+              mediaSuggestion: { ...draft.mediaSuggestion, mediaStatus: 'pending' },
+            }));
+          }
+          if (interrupted) {
+            useCalendarStore.getState().requestCalendarRefetch();
+            show({ title: message, variant: 'error' });
+          }
+        }
       }
     },
     [updateDraft, upsertGeneration, show, uiText, formatUiError],

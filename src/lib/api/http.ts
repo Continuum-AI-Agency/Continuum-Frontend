@@ -20,7 +20,13 @@ export async function request<TResponse = unknown>(
     signal,
     timeoutMs,
   } = options;
-  const baseUrl = getApiBaseUrl();
+  // Only the reads routed by next.config.ts. Keep the bearer, omit app cookies.
+  const appOriginRead =
+    typeof window !== 'undefined' &&
+    method === 'GET' &&
+    (/^\/api\/media\/client-render-jobs(?:\?|$)/.test(path) ||
+      /^\/api\/organic\/(?:publish-accounts|calendar\/drafts\/[a-zA-Z0-9-]+\/publish-plan)(?:\?|$)/.test(path));
+  const baseUrl = appOriginRead ? '' : getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
   const token = await getBrowserAccessToken();
@@ -43,7 +49,8 @@ export async function request<TResponse = unknown>(
     method,
     headers: finalHeaders,
     body: body ? JSON.stringify(body) : undefined,
-    cache,
+    cache: appOriginRead ? 'no-store' : cache,
+    credentials: appOriginRead ? 'omit' : undefined,
     next,
     signal,
   }).catch((error: unknown) => {

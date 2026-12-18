@@ -18,6 +18,7 @@ import {
   type PublishAccount,
   publishAccountsKey,
   usePublishAccounts,
+  usePublishAccountsState,
   useSaveDefaultAccount,
 } from './publishTargets';
 import { useCalendarStore } from './store';
@@ -93,6 +94,20 @@ describe('usePublishAccounts', () => {
     const [args] = request.mock.calls[0] ?? [];
     expect(args?.path).toBe(`/api/organic/publish-accounts?brandId=${BRAND}`);
     expect(args?.schema).toBe(publishAccountsResponseSchema);
+  });
+
+  it('can retry a failed lookup and distinguish a successful empty list', async () => {
+    request.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    const { result } = renderHook(() => usePublishAccountsState(), {
+      wrapper: wrapperWith(queryClient),
+    });
+    await waitFor(() => expect(result.current.retryAccounts).toBeFunction());
+    request.mockResolvedValueOnce({ accounts: [] });
+    act(() => result.current.retryAccounts?.());
+    await waitFor(() => expect(queryClient.getQueryState(publishAccountsKey(BRAND))?.status).toBe('success'));
+    await waitFor(() => expect(result.current.retryAccounts).toBeUndefined());
+    expect(result.current.accounts).toEqual([]);
   });
 
   it('asks for nothing without a brand', () => {

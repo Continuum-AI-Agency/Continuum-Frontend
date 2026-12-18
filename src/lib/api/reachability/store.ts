@@ -26,9 +26,9 @@ export const API_REACH_FAILURE_KINDS = [
 ] as const satisfies readonly ApiReachFailureKind[];
 
 /** Kinds where this browser cannot get to the host at all, so the person's own network, VPN or
- *  firewall is worth checking. The other kinds are the Backend answering badly. */
+ *  firewall is worth checking. A slow request alone cannot identify the cause. */
 export function isUnreachableKind(kind: ApiReachFailureKind): boolean {
-  return kind === 'network' || kind === 'timeout' || kind === 'edge_block';
+  return kind === 'network' || kind === 'edge_block';
 }
 
 export type ApiReachVerdict =

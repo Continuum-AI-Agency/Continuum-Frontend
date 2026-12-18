@@ -67,9 +67,10 @@ describe('classifyApiReach', () => {
   }
 
   test('only host-level kinds advise checking the network', () => {
-    expect(['network', 'timeout', 'edge_block'].every((k) => isUnreachableKind(k as never))).toBe(
+    expect(['network', 'edge_block'].every((k) => isUnreachableKind(k as never))).toBe(
       true,
     );
+    expect(isUnreachableKind('timeout')).toBe(false);
     expect(isUnreachableKind('server_error')).toBe(false);
     expect(isUnreachableKind('rate_limited')).toBe(false);
   });
