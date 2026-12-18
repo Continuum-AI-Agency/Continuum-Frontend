@@ -431,6 +431,8 @@ export const liveMediaItemSchema = z.object({
   badge: liveBadgeSchema.optional(),
   entity: liveEntitySchema.optional(),
   action: liveActionSchema.optional(),
+  /** The `groups` key this item sits under, when the grid is grouped. */
+  group: z.string().optional(),
 });
 export type LiveMediaItem = z.infer<typeof liveMediaItemSchema>;
 
@@ -439,6 +441,21 @@ export const mediaGridDataSchema = z.object({
   /** What the grid is ordered by ("Best cost per result first"). */
   orderedBy: z.string().optional(),
   more: z.number().int().nonnegative().optional(),
+  /**
+   * Sections the grid is drawn in, in this order ("Escalar" / "Apagar"): each item names its
+   * section with `group`. A group with no item is still drawn, saying it is empty.
+   */
+  groups: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        tone: liveToneSchema,
+        /** Said when the group has no item ("Nada para apagar"). */
+        empty: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 export type MediaGridData = z.infer<typeof mediaGridDataSchema>;
 

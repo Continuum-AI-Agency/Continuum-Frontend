@@ -886,6 +886,19 @@ const CREATIVE_READS: LiveCatalogEntry[] = [
     integration: META,
   }),
   entry({
+    type: 'creative-scale-pause',
+    archetype: 'media_grid',
+    title: t('Qué escalar y qué apagar', 'What to scale and what to pause'),
+    question: t(
+      '¿Qué anuncios conviene escalar y cuáles apagar?',
+      'Which ads should we scale, and which should we pause?',
+    ),
+    size: 'L',
+    source: rpc('paid_media_get_adset_creative_standing'),
+    params: ['window'],
+    integration: META,
+  }),
+  entry({
     type: 'paid-creative-standing',
     archetype: 'media_grid',
     title: t('Creativo ganador por conjunto', 'Winning creative per ad set'),

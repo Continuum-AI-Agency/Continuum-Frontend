@@ -103,7 +103,7 @@ export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
 export type StarterKind = 'paid' | 'organic' | 'creative';
 
 const STARTER_NAMES: Record<StarterKind, readonly string[]> = {
-  paid: ['pagos', 'paid'],
+  paid: ['canales pagos', 'paid channels', 'pagos', 'paid'],
   organic: ['organico', 'organic'],
   creative: ['creativos', 'creative'],
 };

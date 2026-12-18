@@ -54,12 +54,22 @@ function safeFits(form: AnyFormSpec, shape: VisualShape): boolean {
   }
 }
 
-/** The best form for the shape that is not in `used`; the best one overall when all are used. */
+/** Forms that show the creatives themselves: never traded for variety (owner, 2026-12-17: a
+ *  creative is never named without its picture). */
+const PICTURE_FORMS: ReadonlySet<string> = new Set(['gallery']);
+
+/**
+ * The best form for the shape that is not in `used`; the best one overall when all are used. A
+ * shape whose items carry their pictures keeps the picture form even when another module on the
+ * canvas already uses it.
+ */
 export function chooseForm(
   shape: VisualShape,
   used: ReadonlySet<string> = new Set(),
 ): AnyFormSpec | null {
   const candidates = candidatesFor(shape);
+  const pictured = candidates.find((form) => PICTURE_FORMS.has(form.id));
+  if (pictured) return pictured;
   return candidates.find((form) => !used.has(form.id)) ?? candidates[0] ?? null;
 }
 

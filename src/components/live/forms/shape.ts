@@ -295,6 +295,8 @@ export function shapeOf(archetype: LiveArchetype, data: unknown): VisualShape | 
     case 'media_grid': {
       const parsed = ArchetypeDataSchemas.media_grid.safeParse(data);
       if (!parsed.success) return null;
+      // A grouped grid ("Escalar" / "Apagar") is its sections: no single ranking draws it.
+      if (parsed.data.groups?.length) return null;
       const items: VisualItem[] = [];
       for (const media of parsed.data.items) {
         const figure = media.figures?.[0];
