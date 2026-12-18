@@ -26,6 +26,7 @@ export * from './drive';
 export * from './element';
 export * from './ensure-preview';
 export * from './expand';
+export * from './field-fill';
 export * from './figma';
 export * from './font-match';
 export * from './font-names';

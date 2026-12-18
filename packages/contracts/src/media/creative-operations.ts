@@ -13,11 +13,17 @@ export const creativeOperationErrorCodeSchema = z.enum([
   'unsupported_file',
   'file_too_large',
   'share_forbidden',
+  // A public share link refusing a passcode after too many wrong tries (429).
+  'share_passcode_locked',
   'entitlement_required',
   'provider_unavailable',
   'rate_limited',
   'invalid_configuration',
   'invalid_request',
+  // An AI fill named a field with no prompt, or a people field (which no model may fill).
+  'field_not_fillable',
+  // An AI fill asked for more model calls than the brand has left today.
+  'fill_budget_exhausted',
   'operation_failed',
 ]);
 export type CreativeOperationErrorCode = z.infer<typeof creativeOperationErrorCodeSchema>;
