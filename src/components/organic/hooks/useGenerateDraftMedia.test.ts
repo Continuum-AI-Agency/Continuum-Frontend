@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
+import { act } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { ToastProvider } from '@/components/ui/ToastProvider';
+import { renderHook } from '@/i18n/__tests__/render';
+import { useCalendarStore } from '@/lib/organic/store';
 
 import {
   DEFAULT_REEL_VIDEO_BATCH_MAX,
@@ -9,7 +14,7 @@ import {
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { patchUnlessUserSupplied } from './attachWinsGuard';
 import { formatMediaReadyToast } from './mediaToastCopy';
-import { friendlyReelError, isReelFormat, mediaGenerationBatch, reelProgressLabel } from './useGenerateDraftMedia';
+import { useGenerateDraftMedia, friendlyReelError, isReelFormat, mediaGenerationBatch, reelProgressLabel } from './useGenerateDraftMedia';
 
 // Unit test: verify that the NDJSON schemas correctly parse frames that
 // useGenerateDraftMedia would receive from each endpoint.
@@ -428,4 +433,24 @@ describe('useGenerateDraftMedia — realize_batch_completed toast copy', () => {
       });
     }
   });
+});
+
+it('leaves a dropped video request visibly failed, without a second charge attempt', async () => {
+  const fetchSpy = spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+  const { result, unmount } = renderHook(() => useGenerateDraftMedia(), {
+    wrapper: ({ children }: { children: ReactNode }) => createElement(ToastProvider, null, children),
+  });
+  try {
+    await act(async () => {
+      await result.current.generateDraftMedia('brand', [
+        { feId: 'tt', backendDraftId: 'tt-row', format: 'video', previewRevision: 'approved' },
+      ]);
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(useCalendarStore.getState().generations['realize:tt']?.status).toBe('failed');
+  } finally {
+    unmount();
+    fetchSpy.mockRestore();
+    useCalendarStore.getState().removeGeneration('realize:tt');
+  }
 });

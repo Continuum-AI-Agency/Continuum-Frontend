@@ -22,6 +22,7 @@ import type { OrganicCalendarDraft } from '@/components/organic/primitives/types
 import { http } from '@/lib/api/http';
 import { publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
 import { localizePublishIssue } from '@/lib/organic/publishPresentation';
+import { useCalendarStore } from '@/lib/organic/store';
 
 type AccountFacts = {
   accounts: PublishAccountCandidate[];
@@ -58,7 +59,12 @@ export function usePublishPlan(
   const uiLocale = useLocale();
   const backendId = draft.backendDraftId ?? null;
   const rowKey = backendId && platform ? `${backendId}:${platform}:` : null;
-  const key = rowKey ? `${rowKey}${draft.targetAccountId ?? ''}` : null;
+  // The picker updates the store before PATCH settles. A GET now would cache the previous
+  // server stamp under the new account, even if the user closes and reopens the preview.
+  const picking = useCalendarStore((state) =>
+    state.pendingDraftEdits[draft.id]?.fields.includes('account'),
+  );
+  const key = rowKey && !picking ? `${rowKey}${draft.targetAccountId ?? ''}` : null;
   const [loaded, setLoaded] = React.useState<{ key: string; facts: AccountFacts } | null>(null);
   const [recheck, setRecheck] = React.useState(0);
   const cached = key ? cachedFacts(key) : undefined;
@@ -66,7 +72,8 @@ export function usePublishPlan(
 
   // A new stamp makes every answer for the old one stale.
   React.useEffect(() => {
-    if (!rowKey || !key) return;
+    if (!rowKey) return;
+    if (!key) setLoaded(null);
     for (const stale of accountFactsCache.keys()) {
       if (stale.startsWith(rowKey) && stale !== key) accountFactsCache.delete(stale);
     }
@@ -96,6 +103,7 @@ export function usePublishPlan(
         signal: controller.signal,
       })
       .then((response) => {
+        if (controller.signal.aborted) return;
         const next = { accounts: response.accounts, boundAccountId: response.boundAccountId };
         accountFactsCache.set(key, { facts: next, at: Date.now() });
         setLoaded({ key, facts: next });
@@ -114,7 +122,7 @@ export function usePublishPlan(
       draft: publishPlanDraftFromCalendarDraft(draft),
       platform,
       account: {
-        boundAccountId: facts?.boundAccountId ?? draft.targetAccountId ?? null,
+        boundAccountId: facts ? facts.boundAccountId : (draft.targetAccountId ?? null),
         accounts: facts?.accounts ?? null,
       },
       publishOptions: null,
