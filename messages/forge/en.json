@@ -2726,5 +2726,10 @@
   "carousel_template_cleared_5b1e0c2a": "Carousels go back to generated images.",
   "carousel_template_role_required_2c9a6b14": "Only a brand owner, admin or operator can change the carousel template.",
   "carousel_template_not_usable_7f3d2e91": "This template can't paint carousel slides: it needs a 4:5 or 1:1 still and a published revision.",
-  "carousel_template_failed_4a6c8d02": "The carousel template could not be changed. Try again."
+  "carousel_template_failed_4a6c8d02": "The carousel template could not be changed. Try again.",
+  "can_t_draw_a_preview_the_font_name_9bcb79f4": "Can't draw a preview: the font {name} isn't in this brand's font library.",
+  "can_t_draw_a_preview_reason_932dab23": "Can't draw a preview: {reason}",
+  "drawing_the_preview_failed_try_agai_581cd211": "Drawing the preview failed. Try again.",
+  "the_preview_is_still_being_drawn_ch_2dc82582": "The preview is still being drawn. Check again in a moment.",
+  "the_brand_s_fonts_couldn_t_be_prepa_0c87ca1b": "The brand's fonts couldn't be prepared for the preview. Try again."
 }
