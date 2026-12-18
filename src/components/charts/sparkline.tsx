@@ -48,7 +48,7 @@ import {
 
 export const DEFAULT_SPARKLINE_ANIMATION_DURATION_MS = 900;
 /** Matches the main charts' data-change tween (`DEFAULT_Y_DOMAIN_TWEEN_MS`). */
-export const DEFAULT_SPARKLINE_DATA_TRANSITION_MS = 500;
+export const DEFAULT_SPARKLINE_DATA_TRANSITION_MS = 300;
 const DATA_TRANSITION_EASE = [0.85, 0, 0.15, 1] as const;
 /** Same as the main charts' `SeriesHoverDim` / `HighlightSegment`. */
 const HOVER_FADE = "opacity 400ms ease-in-out";
@@ -717,7 +717,7 @@ function SparklineHighlight({
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth={strokeWidth}
-        transition={{ duration: 0.4, ease: "easeInOut" }}
+        transition={{ duration: 0.3, ease: "easeInOut" }}
       />
     </g>
   );

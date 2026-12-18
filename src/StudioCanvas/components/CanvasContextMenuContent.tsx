@@ -129,7 +129,7 @@ export function CanvasContextMenuContent({
           <ContextMenuItem onClick={() => zoomOut({ duration: 250 })}>
             <ZoomOut className="mr-2 h-4 w-4" /> {translateUi('zoom_out_24649ee0')}
           </ContextMenuItem>
-          <ContextMenuItem onClick={() => fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 350 })}>
+          <ContextMenuItem onClick={() => fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 300 })}>
             {' '}
             {translateUi('fit_view_91a2a9f3')} <ContextMenuShortcut>Shift+F</ContextMenuShortcut>
           </ContextMenuItem>

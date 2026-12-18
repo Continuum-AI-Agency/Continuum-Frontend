@@ -462,7 +462,7 @@ function RibbonChart({
                   fill={CHANNEL_COLOR[top.row.channel]}
                   initial={reduce ? false : { opacity: 0 }}
                   key={top.row.key}
-                  transition={{ duration: 0.45, delay: reduce || active != null ? 0 : 0.25 }}
+                  transition={{ duration: 0.3, delay: reduce || active != null ? 0 : 0.25 }}
                 />
               );
             })}

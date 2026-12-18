@@ -317,7 +317,7 @@ function ValuedEconomics({ valued, currency }: { valued: ValuedEvent; currency: 
                   background: bar.color,
                   originX: 0,
                 }}
-                transition={{ duration: 0.6, delay: index * 0.08, ease: ENTER_EASE }}
+                transition={{ duration: 0.3, delay: index * 0.08, ease: ENTER_EASE }}
               />
             </span>
             <span

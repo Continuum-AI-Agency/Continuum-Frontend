@@ -243,7 +243,7 @@ function BucketBar({ model, money }: { model: ReadModel; money: Money }) {
           key={figure.bucket}
           style={{ backgroundColor: BUCKET_COLOR[figure.bucket], flexGrow: figure.spend }}
           title={`${TERM_BUCKET_LABEL[figure.bucket]} · ${pct(figure.share)} · ${money(figure.spend)}`}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         />
       ))}
     </div>
@@ -425,7 +425,7 @@ function Treemap({
                   height: `${(rect.h / height) * 100}%`,
                   backgroundColor: BUCKET_COLOR[tile.bucket],
                 }}
-                transition={{ duration: 0.35, delay: reduce ? 0 : index * 0.03 }}
+                transition={{ duration: 0.3, delay: reduce ? 0 : index * 0.03 }}
                 type="button"
               >
                 {showLabel ? (

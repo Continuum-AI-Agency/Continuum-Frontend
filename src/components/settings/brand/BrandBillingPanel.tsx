@@ -265,7 +265,7 @@ function CreditsRow({
       aria-label={title}
       data-highlighted={highlighted || undefined}
       className={cn(
-        'scroll-mt-4 space-y-4 rounded-md py-4 outline-2 outline-offset-4 outline-transparent transition-[outline-color] duration-500 first:pt-0 last:pb-0',
+        'scroll-mt-4 space-y-4 rounded-md py-4 outline-2 outline-offset-4 outline-transparent transition-[outline-color] duration-300 first:pt-0 last:pb-0',
         'data-[highlighted]:outline-ring/60',
       )}
     >

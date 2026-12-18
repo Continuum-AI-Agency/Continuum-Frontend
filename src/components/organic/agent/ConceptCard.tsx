@@ -524,7 +524,7 @@ export function ConceptCard({
         {state.advancing ? (
           <Progress
             value={Math.max(5, Math.min(100, pipeline?.pct ?? 10))}
-            className="mt-2 h-0.5 bg-muted/50 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-500"
+            className="mt-2 h-0.5 bg-muted/50 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-300"
           />
         ) : state.kind === 'blind' ? (
           <div
