@@ -6,7 +6,6 @@ import {
   API_RENDER_IMPORT_MAPPING_ROUTE,
   API_RENDER_IMPORT_MEDIA_ROUTE,
   API_RENDER_INPUT_SETS_ROUTE,
-  API_RENDER_JOBS_ROUTE,
   API_RENDER_MOTION_PROOF_FORMATS_ROUTE,
   API_RENDER_MOTION_PROOFS_ROUTE,
   API_RENDER_PREVIEW_LIVE_ROUTE,
@@ -28,8 +27,6 @@ import {
   type ApiRenderFileSpecs,
   type ApiRenderInputSet,
   type ApiRenderInputSetListResponse,
-  type ApiRenderMasterDownloadRequest,
-  type ApiRenderMasterDownloadResponse,
   type ApiRenderSlackChannelListResponse,
   type ApiRenderSuggestRowsRequest,
   type ApiRenderSuggestRowsResponse,
@@ -46,8 +43,6 @@ import {
   apiRenderFileSpecsSchema,
   apiRenderInputSetListResponseSchema,
   apiRenderInputSetSchema,
-  apiRenderMasterDownloadResponseSchema,
-  apiRenderMasterDownloadStatusSchema,
   apiRenderSetZipShareRoute,
   apiRenderSlackChannelListResponseSchema,
   apiRenderSuggestRowsResponseSchema,
@@ -55,6 +50,19 @@ import {
   apiRenderTemplateListResponseSchema,
   type ChangeRenderSetTemplateRevisionRequest,
   type CreateForgeRenderSetRequest,
+  DELIVERY_CAPABILITIES_ROUTE,
+  type DeliveryCapabilities,
+  type DeliverySpec,
+  deliveryCapabilitiesSchema,
+  EXPORTS_ROUTE,
+  type ExportAnswer,
+  type ExportListResponse,
+  type ExportReadResponse,
+  exportAnswerSchema,
+  exportListResponseSchema,
+  exportReadResponseSchema,
+  FILES_BY_SHA256_ROUTE,
+  type FileBySha256Response,
   FORGE_LIBRARY_STATE_ROUTE,
   FORGE_PROVENANCE_ROUTE,
   type ForgeImportMapping,
@@ -78,6 +86,7 @@ import {
   type ForgeRenderSetShareResponse,
   type ForgeRenderSketch,
   type ForgeRenderSketchRequest,
+  fileBySha256ResponseSchema,
   forgeImportMappingResponseSchema,
   forgeLibraryStateResponseSchema,
   forgeMotionProofFormatsSchema,
@@ -93,10 +102,19 @@ import {
   forgeRenderSetShareRoute,
   forgeRenderSketchSchema,
   isLayerSwitch,
+  jobExportsRoute,
+  type ProvenanceSidecar,
+  provenanceSidecarSchema,
   type UpdateForgeRenderSetRequest,
+  versionExportsRoute,
 } from '@continuum/contracts';
 import { http } from '@/lib/api/http';
 import { query, renderCallsThrough } from './renderRetry';
+
+/** What an export is made from: one render output (its Library version), or a Library version. */
+export type ExportTarget =
+  | { kind: 'job'; brandId: string; jobId: string; outputId: string }
+  | { kind: 'version'; brandId: string; assetId: string; versionId: string };
 
 export const apiRendersApi = {
   // The calls a deploy cut retries: built in renderRetry.ts, where their wiring is tested.
@@ -228,24 +246,70 @@ export const apiRendersApi = {
       schema: forgeMotionProofSchema,
     });
   },
-  prepareMasterDownload(jobId: string, input: ApiRenderMasterDownloadRequest) {
-    return http.request<ApiRenderMasterDownloadResponse>({
-      path: `${API_RENDER_JOBS_ROUTE}/${encodeURIComponent(jobId)}/master-download`,
-      method: 'POST',
-      body: input,
-      schema: apiRenderMasterDownloadResponseSchema,
-    });
-  },
   getFileSpecs(brandId: string, jobId: string, outputId: string) {
     return http.request<ApiRenderFileSpecs>({
       path: `${apiRenderFileSpecsRoute(jobId, outputId)}?${query({ brandId })}`,
       schema: apiRenderFileSpecsSchema,
     });
   },
-  masterDownloadStatus(path: string) {
-    return http.request<{ status: 'processing' | 'ready' | 'failed' }>({
-      path: `${path}/status`,
-      schema: apiRenderMasterDownloadStatusSchema,
+
+  // Delivery exports (template-forge docs/design/delivery-export-contract.md §2): any render
+  // output or Library version in any delivery spec, and what made a file.
+  deliveryCapabilities() {
+    return http.request<DeliveryCapabilities>({
+      path: DELIVERY_CAPABILITIES_ROUTE,
+      schema: deliveryCapabilitiesSchema,
+    });
+  },
+  /** 202 with a new or in-progress export, or 200 with a ready one (a dedupe hit). */
+  requestExport(
+    target: ExportTarget,
+    choice: { presetId: string } | { spec: DeliverySpec },
+  ): Promise<ExportAnswer> {
+    return http.request<ExportAnswer>(
+      target.kind === 'job'
+        ? {
+            path: jobExportsRoute(encodeURIComponent(target.jobId)),
+            method: 'POST',
+            body: { brandId: target.brandId, outputId: target.outputId, ...choice },
+            schema: exportAnswerSchema,
+          }
+        : {
+            path: versionExportsRoute(
+              encodeURIComponent(target.assetId),
+              encodeURIComponent(target.versionId),
+            ),
+            method: 'POST',
+            body: { brandId: target.brandId, ...choice },
+            schema: exportAnswerSchema,
+          },
+    );
+  },
+  /** The export and, once it is ready, a 60 s download link. */
+  readExport(brandId: string, exportId: string) {
+    return http.request<ExportReadResponse>({
+      path: `${EXPORTS_ROUTE}/${encodeURIComponent(exportId)}?${query({ brandId })}`,
+      schema: exportReadResponseSchema,
+    });
+  },
+  /** The exports already made of one job output's Library version. */
+  listJobExports(brandId: string, jobId: string, outputId: string) {
+    return http.request<ExportListResponse>({
+      path: `${jobExportsRoute(encodeURIComponent(jobId))}?${query({ brandId, outputId })}`,
+      schema: exportListResponseSchema,
+    });
+  },
+  exportProvenance(brandId: string, exportId: string) {
+    return http.request<ProvenanceSidecar>({
+      path: `${EXPORTS_ROUTE}/${encodeURIComponent(exportId)}/provenance.json?${query({ brandId })}`,
+      schema: provenanceSidecarSchema,
+    });
+  },
+  /** What a file is, by the sha256 of its bytes: an export, a Library version, or nothing. */
+  fileBySha256(brandId: string, sha256: string) {
+    return http.request<FileBySha256Response>({
+      path: `${FILES_BY_SHA256_ROUTE}/${sha256}?${query({ brandId })}`,
+      schema: fileBySha256ResponseSchema,
     });
   },
 

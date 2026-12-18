@@ -17,6 +17,7 @@ import {
   type ForgeOutputLibraryState,
   WEB_COMPONENT_BINDING_ID,
 } from '@continuum/contracts';
+import { CAPABILITIES } from '@/lib/delivery/__fixtures__/capabilities';
 import type { RowBroadcastSubscription } from '@/lib/supabase/realtime';
 
 const HOUR = 3_600_000;
@@ -150,10 +151,11 @@ const environment = (bindingId: string, workspace: string, isDefault: boolean) =
 });
 
 let jobsFixture: ApiRenderJob[] = [];
-const prepareMasterDownload = mock(async () => ({
-  path: '/api/ai-studio/renders/master-downloads/test',
-}));
-const masterDownloadStatus = mock(async () => ({ status: 'failed' as const }));
+const deliveryCapabilities = mock(async () => CAPABILITIES);
+const requestExport = mock(async (_target: unknown, _choice: unknown) => {
+  throw new Error('export_unavailable');
+});
+const listJobExports = mock(async () => ({ exports: [] }));
 const getFileSpecs = mock(
   async (_brandId: string, _jobId: string, outputId: string): Promise<ApiRenderFileSpecs> => ({
     outputId,
@@ -213,8 +215,9 @@ mock.module('@/StudioCanvas/nodes/api-render/apiRendersApi', () => ({
     getContract,
     listTemplates,
     libraryState,
-    prepareMasterDownload,
-    masterDownloadStatus,
+    deliveryCapabilities,
+    requestExport,
+    listJobExports,
     getFileSpecs,
   },
 }));
@@ -321,8 +324,7 @@ beforeEach(() => {
   listEnvironments.mockClear();
   getContract.mockClear();
   listTemplates.mockClear();
-  prepareMasterDownload.mockClear();
-  masterDownloadStatus.mockClear();
+  requestExport.mockClear();
   getFileSpecs.mockClear();
 });
 
@@ -1132,15 +1134,8 @@ describe('RenderJobsGrid', () => {
     await waitFor(() =>
       expect(screen.getAllByText(/4 tracks × 1 channel/).length).toBeGreaterThan(0),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Remake broadcast MXF' }));
-    await waitFor(() =>
-      expect(prepareMasterDownload).toHaveBeenCalledWith(reel.id, {
-        brandId: BRAND,
-        outputId: 'hash-Story_9_16_ab12cd.mxf',
-        format: 'mxf',
-        remaster: true,
-      }),
-    );
+    // Any other format is an export of this render (src/components/delivery).
+    expect(screen.getByRole('button', { name: 'Download as…' })).toBeTruthy();
   }, 30_000);
 
   test('unavailable specs can be retried without inventing a bit depth', async () => {
@@ -1194,7 +1189,7 @@ describe('RenderJobsGrid', () => {
     expect(getFileSpecs).toHaveBeenCalledTimes(2);
   });
 
-  test('an MP4-only render offers on-demand MOV and MXF downloads for that exact output', async () => {
+  test('an MP4-only render exports any delivery format from that exact output', async () => {
     const output = {
       id: 'mp4-output',
       kind: 'video' as const,
@@ -1221,22 +1216,23 @@ describe('RenderJobsGrid', () => {
     fireEvent.click(await screen.findByText('Card 1'));
     await screen.findByRole('heading', { name: 'Card 1' });
     expect(screen.getByRole('link', { name: 'Download MP4' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate MOV download' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate MXF download' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Generate MOV download' }));
+    // The old MOV/MXF conversion buttons are gone: one menu offers every preset.
+    expect(screen.queryByRole('button', { name: 'Generate MOV download' })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Download as…' }));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId('download-as-prores-422-hq'));
+    });
     await waitFor(() =>
-      expect(prepareMasterDownload).toHaveBeenCalledWith(BASE.id, {
-        brandId: BRAND,
-        outputId: output.id,
-        format: 'mov',
-      }),
-    );
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'MOV conversion failed. Try again.',
+      expect(requestExport).toHaveBeenCalledWith(
+        { kind: 'job', brandId: BRAND, jobId: BASE.id, outputId: output.id },
+        { presetId: 'prores-422-hq' },
+      ),
     );
   }, 30_000);
 
-  test('the finished Base render shows its labeled Card A MP4 and master download actions', async () => {
+  test('the finished Base render shows its labeled Card A MP4 and its Download as… menu', async () => {
     const fileName = 'RENDER_Card_A_(Pre-Match)_qxlkb1c.mp4';
     const output = {
       id: 'card-a',
@@ -1283,8 +1279,7 @@ describe('RenderJobsGrid', () => {
     expect(screen.getByRole('link', { name: 'Download MP4' }).getAttribute('href')).toBe(
       output.url,
     );
-    expect(screen.getByRole('button', { name: 'Generate MOV download' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate MXF download' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download as…' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'RENDER Card B (Halftime)' }));
     expect(preview.textContent).toContain('This job did not render this format.');
   }, 30_000);
@@ -1335,8 +1330,7 @@ describe('RenderJobsGrid', () => {
     expect(screen.getByRole('link', { name: 'Download MP4' }).getAttribute('href')).toBe(
       output.url,
     );
-    expect(screen.getByRole('button', { name: 'Generate MOV download' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate MXF download' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download as…' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'RENDER Card A (Pre-Match)' }));
     expect(preview.textContent).toContain('Select the rendered file tab above.');
     fireEvent.click(screen.getByRole('button', { name: fileName }));

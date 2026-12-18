@@ -17,14 +17,16 @@ import {
   ExternalLink,
   FileDigit,
   Layers,
-  Loader2,
   MessagesSquare,
   RectangleHorizontal,
   RefreshCw,
   Timer,
 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { DownloadAsMenu } from '@/components/delivery/DownloadAsMenu';
+import { ExportRows } from '@/components/delivery/ExportRows';
+import { useDeliveryExports } from '@/components/delivery/useDeliveryExports';
 import { type CheckRow, CheckTable } from '@/components/forge/CheckTable';
 import { DeliveryChain } from '@/components/forge/DeliveryChain';
 import { FactList } from '@/components/forge/FactList';
@@ -42,7 +44,6 @@ import { fullSrc, OutputFile } from '@/components/forge/renderOutputMedia';
 import { templateVersionOf, templateVersionTitle } from '@/components/forge/templateVersion';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
-import { getApiBaseUrl } from '@/lib/api/config';
 import { fetchTemplateRevisionVariants } from '@/lib/library/templateSources';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
@@ -348,15 +349,6 @@ export function RenderJobDetail({
       .map(({ file }) => file);
   const fileFor = (formatId: string) => filesFor(formatId)[0] ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState<'mov' | 'mxf' | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const value =
     formats.find((format) => format.id === picked)?.id ??
     formats.find((format) => filesFor(format.id).some((file) => file.assetId))?.id ??
@@ -365,48 +357,15 @@ export function RenderJobDetail({
     '';
   const name = job.label ?? job.labelPath.at(-1) ?? templateName;
   const current = filesFor(value);
-  const source =
-    current.find((file) => extOf(file.fileName) === 'mov') ??
-    current.find((file) => extOf(file.fileName) === 'mxf') ??
-    current.find((file) => extOf(file.fileName) === 'mp4');
-  const missingMasters = (['mov', 'mxf'] as const).filter(
-    (format) => !current.some((file) => extOf(file.fileName) === format),
+  // Any file of the format exports the same render: its Library copy is the source a transcode
+  // reads when the render cannot be made again.
+  const exportOutput =
+    job.status === 'finished' ? (current.find((file) => file.assetId) ?? current[0] ?? null) : null;
+  const deliveryExports = useDeliveryExports(
+    exportOutput
+      ? { kind: 'job', brandId: job.brandId, jobId: job.id, outputId: exportOutput.id }
+      : null,
   );
-  const existingMxf = current.find((file) => extOf(file.fileName) === 'mxf');
-  const prepareDownload = async (format: 'mov' | 'mxf', remaster = false) => {
-    const selected = remaster ? existingMxf : source;
-    if (!selected || preparing) return;
-    setPreparing(format);
-    setDownloadError(null);
-    try {
-      const { path } = await apiRendersApi.prepareMasterDownload(job.id, {
-        brandId: job.brandId,
-        outputId: selected.id,
-        format,
-        ...(remaster ? { remaster: true } : {}),
-      });
-      const deadline = Date.now() + 11 * 60_000;
-      while (mounted.current && Date.now() < deadline) {
-        const { status } = await apiRendersApi.masterDownloadStatus(path);
-        if (status === 'ready') {
-          if (mounted.current) window.location.assign(`${getApiBaseUrl()}${path}`);
-          return;
-        }
-        if (status === 'failed')
-          throw new Error(`${format.toUpperCase()} conversion failed. Try again.`);
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
-      }
-      if (mounted.current)
-        throw new Error(`${format.toUpperCase()} is taking too long. Try again.`);
-    } catch (error) {
-      if (mounted.current)
-        setDownloadError(
-          error instanceof Error ? error.message : 'Could not prepare this download.',
-        );
-    } finally {
-      if (mounted.current) setPreparing(null);
-    }
-  };
   const rendered = formats.filter((format) => fileFor(format.id));
   const inLibrary = files.flatMap((output) =>
     output.assetId ? [{ fileName: output.fileName, assetId: output.assetId }] : [],
@@ -499,50 +458,12 @@ export function RenderJobDetail({
                 </a>
               );
             })}
-            {job.status === 'finished' && existingMxf ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
+            {exportOutput ? (
+              <DownloadAsMenu
+                exports={deliveryExports}
                 className="h-auto px-0 py-0 text-xs text-primary"
-                disabled={preparing !== null}
-                onClick={() => void prepareDownload('mxf', true)}
-              >
-                {preparing === 'mxf' ? (
-                  <Loader2 className="size-3 animate-spin" aria-hidden />
-                ) : (
-                  <Download className="size-3" aria-hidden />
-                )}{' '}
-                {translateUi('remake_broadcast_mxf_427b5e40')}
-              </Button>
+              />
             ) : null}
-            {job.status === 'finished' &&
-              source &&
-              missingMasters.map((format) => (
-                <button
-                  key={format}
-                  type="button"
-                  disabled={preparing !== null}
-                  onClick={() => void prepareDownload(format)}
-                  aria-label={translateUi('generate_value0_download_1062ad9f', {
-                    value0: String(format.toUpperCase()),
-                  })}
-                  className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
-                >
-                  {preparing === format ? (
-                    <Loader2 className="size-3 animate-spin" aria-hidden />
-                  ) : (
-                    <Download className="size-3" aria-hidden />
-                  )}
-                  {preparing === format
-                    ? translateUi('preparing_value0_17b89445', {
-                        value0: String(format.toUpperCase()),
-                      })
-                    : translateUi('generate_value0_5e825d79', {
-                        value0: String(format.toUpperCase()),
-                      })}
-                </button>
-              ))}
             {job.slackDelivery?.permalink ? (
               <a
                 href={job.slackDelivery.permalink}
@@ -568,21 +489,7 @@ export function RenderJobDetail({
                   />
                 ))
             : null}
-          {job.status === 'finished' && existingMxf ? (
-            <p className="m-0 text-xs text-muted-foreground">
-              {translateUi('remake_preserves_the_picture_and_re_0547e5ae')}
-            </p>
-          ) : null}
-          {job.status === 'finished' && source && missingMasters.length > 0 ? (
-            <p className="m-0 text-2xs text-muted-foreground">
-              {translateUi('generated_files_are_converted_from__59f10b2b')}
-            </p>
-          ) : null}
-          {downloadError ? (
-            <p role="alert" className="m-0 text-xs text-destructive">
-              {downloadError}
-            </p>
-          ) : null}
+          <ExportRows exports={deliveryExports} />
         </div>
 
         <div className="flex min-w-0 flex-col divide-y divide-border">

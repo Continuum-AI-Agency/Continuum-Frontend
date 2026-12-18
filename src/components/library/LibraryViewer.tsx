@@ -54,6 +54,7 @@ import {
   useTransition,
   useMemo as useUiConfigMemo,
 } from 'react';
+import { IdentifyFileDialog } from '@/components/delivery/IdentifyFileDialog';
 import {
   DesignTemplateImports,
   useDesignTemplateImports,
@@ -1085,6 +1086,7 @@ export function LibraryViewer({
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <FigmaImportDialog brandId={brandId} onImported={refreshAssets} />
+                      <IdentifyFileDialog brandId={brandId} />
                       <Button
                         type="button"
                         variant={showBoundingBoxes ? 'secondary' : 'outline'}
