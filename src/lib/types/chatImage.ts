@@ -5,6 +5,7 @@ import type {
   BrandBookPieceKind,
   BrandDirectionPiece,
   DesignSection,
+  ExternalImageOptions,
   ImageSize,
   NanoBanana3Options,
 } from '@continuum/contracts';
@@ -146,7 +147,9 @@ export type BackendChatImageRequestPayload = {
   aspect_ratio: string;
   resolution?: string;
   duration_seconds?: '4' | '6' | '8';
+  generate_audio?: boolean;
   image_size?: ImageSize;
+  image_options?: ExternalImageOptions;
   reference_images?: {
     data?: string;
     image_url?: string;
@@ -190,7 +193,13 @@ export type BackendChatImageRequestPayload = {
   continue_from?: { data: string; mime_type: string }[];
   history?: { role: 'user' | 'assistant'; content: string }[];
   reset?: boolean;
-  mask_image?: { data: string; mime_type: string };
+  mask_image?: {
+    data?: string;
+    image_url?: string;
+    storage_bucket?: string;
+    storage_path?: string;
+    mime_type: string;
+  };
 } & NanoBanana3Options;
 
 /**

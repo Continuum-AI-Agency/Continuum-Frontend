@@ -103,15 +103,17 @@ export function orderedVideoClips(
 }
 
 export function videoTimelineItems(project: EditorProjectV2): TimelineItem[] {
-  const clips = orderedVideoClips(primaryVideoTrack(project));
+  const track = primaryVideoTrack(project);
+  const clips = orderedVideoClips(track);
   return clips.map((clip, order) => ({
     id: clip.id,
     order,
     sourceNodeId: clip.id,
-    kind: 'video',
+    kind: clip.mediaKind ?? 'video',
+    ...(clip.mediaKind==='image'?{durationSec:clip.durationSec}:{}),
     trimStartSec: clip.sourceInSec,
     trimEndSec: clip.sourceInSec + clip.durationSec * clip.playbackRate,
-    muteAudio: !clip.audioEnabled,
+    muteAudio: !clip.audioEnabled || Boolean(track?.muted),
     transition:
       order > 0
         ? clipTransitionForBoundary(project.transitions, clips[order - 1].id, clip.id)

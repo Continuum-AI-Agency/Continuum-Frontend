@@ -196,10 +196,17 @@ export function LookSection({
     },
     [],
   );
-  const remove = (effect: LookEffectId) =>
-    run(effect, translateUi('removeLook', { name: registryText(LOOK_EFFECTS[effect].label) }), () =>
-      runOp('apply_effect', { clipId: clip.id, effect, remove: true }),
+  const remove = (effect: LookEffectId) => {
+    if (pendingStrength.current) {
+      clearTimeout(pendingStrength.current.timer);
+      pendingStrength.current = null;
+    }
+    return run(
+      effect,
+      translateUi('removeLook', { name: registryText(LOOK_EFFECTS[effect].label) }),
+      () => runOp('apply_effect', { clipId: clip.id, effect, remove: true }),
     );
+  };
 
   return (
     <section
@@ -226,6 +233,10 @@ export function LookSection({
                 focus === id && on && 'ring-1 ring-primary',
               )}
               onClick={() => {
+                if (focus !== id && pendingStrength.current) {
+                  clearTimeout(pendingStrength.current.timer);
+                  pendingStrength.current.flush();
+                }
                 setFocus(id);
                 if (!on) void apply(id, strength);
               }}

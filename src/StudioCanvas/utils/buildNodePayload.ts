@@ -5,13 +5,25 @@ import {
   DESIGN_REF_TEXT_OUTPUT_HANDLE,
   type DesignRefNodeData,
   designRefEmission,
+  externalImageOptionIssues,
+  externalImageOptionsSchema,
+  imageCanvasReferenceLimit,
   imageResolutionFor,
+  isFluxImageModel,
+  isImageGeneratorModel,
   isVideoGeneratorModel,
   NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_MASK_INPUT,
   NANO_BANANA_3_WIRE_MODEL,
+  nanoBanana3ActionOutputIndex,
+  nanoBanana3GeneratorIssues,
+  parseNanoBanana3NodeOptions,
   resolveAmbientDesignSections,
   suppressedDesignSections,
+  VIDEO_GENERATOR_MODELS,
   variationIndexFromHandle,
+  veoVideoSeedSchema,
+  videoGeneratorSupportsSeed,
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import type {
@@ -146,8 +158,21 @@ const referenceImageForEdge = (
   edge: Edge,
   resolvedData: Map<string, NodeOutput>,
   sourceNode: StudioNode | undefined,
+  exactVariation = false,
 ): ImageRef | undefined => {
-  const fromOutput = imageRefFromOutput(resolvedData.get(edge.source), edge.sourceHandle);
+  const resolved = resolvedData.get(edge.source);
+  const actionIndex = nanoBanana3ActionOutputIndex(edge.sourceHandle);
+  const output =
+    actionIndex === undefined
+      ? resolved
+      : resolved?.type === 'collection'
+        ? resolved.items[actionIndex]
+        : undefined;
+  if (actionIndex !== undefined && !output) return undefined;
+  const variation = variationIndexFromHandle(edge.sourceHandle);
+  if (exactVariation && variation && (output?.type !== 'images' || !output.items[variation]))
+    return undefined;
+  const fromOutput = imageRefFromOutput(output, edge.sourceHandle);
   if (fromOutput) return fromOutput;
   if (sourceNode?.type === 'designRef') {
     return edge.sourceHandle === DESIGN_REF_IMAGE_OUTPUT_HANDLE
@@ -613,6 +638,22 @@ export function buildNanoGenPayload(
   brandId: string,
 ): GenerationPayload | null {
   const data = node.data as NanoGenNodeData;
+  const maskEdges = allEdges.filter(
+    (edge) => edge.target === node.id && edge.targetHandle === NANO_BANANA_3_MASK_INPUT,
+  );
+  const isNanoBanana3 = data.model === NANO_BANANA_3_CANVAS_MODEL;
+  const options = parseNanoBanana3NodeOptions(data);
+  if (
+    !isNanoBanana3 &&
+    (data.task !== undefined || data.perception !== undefined || maskEdges.length)
+  ) {
+    throw new Error('Canvas image tasks and mask inputs require Nano Banana 3');
+  }
+  if (isNanoBanana3 && !options.success) {
+    throw new Error(options.error.issues.map(({ message }) => message).join('; '));
+  }
+  const nanoBanana3 = isNanoBanana3 && options.success ? options.data : undefined;
+  const task = nanoBanana3?.task ?? 'generate';
 
   let prompt = data.positivePrompt || '';
   const promptInput = resolveInputValue(node.id, 'prompt', resolvedData, allNodes, allEdges);
@@ -620,8 +661,10 @@ export function buildNanoGenPayload(
     prompt = promptInput.text;
   }
 
-  if (!prompt.trim()) {
-    return null;
+  if (task === 'upscale') prompt = 'Upscale the supplied image.';
+  else if (!prompt.trim()) {
+    if (task === 'perception') prompt = 'Generate the requested perception map.';
+    else if (task === 'generate') return null;
   }
 
   const refImageEdges = allEdges.filter(
@@ -651,7 +694,7 @@ export function buildNanoGenPayload(
         }
       }
 
-      const ref = referenceImageForEdge(edge, resolvedData, sourceNode);
+      const ref = referenceImageForEdge(edge, resolvedData, sourceNode, task !== 'generate');
       if (ref) {
         return {
           data: ref.data,
@@ -667,7 +710,48 @@ export function buildNanoGenPayload(
     })
     .filter(Boolean) as GenerationPayload['referenceImages'];
 
-  if (injectionParts.length > 0) {
+  const imageModel = isImageGeneratorModel(data.model) ? data.model : NANO_BANANA_3_CANVAS_MODEL;
+  const limit = imageCanvasReferenceLimit(imageModel);
+  if (refImageEdges.length > limit) {
+    throw new Error(`${imageModel} accepts at most ${limit} Canvas reference images`);
+  }
+  if (isFluxImageModel(imageModel) && refImageEdges.length !== (referenceImages?.length ?? 0)) {
+    throw new Error('A wired FLUX.2 reference image could not be resolved');
+  }
+  const imageOptions = data.imageOptions
+    ? externalImageOptionsSchema.parse(data.imageOptions)
+    : undefined;
+  if (imageOptions) {
+    const issues = externalImageOptionIssues(imageModel, imageOptions);
+    if (issues.length) throw new Error(issues.join('; '));
+  }
+  if (nanoBanana3) {
+    const issues = nanoBanana3GeneratorIssues(nanoBanana3, {
+      references: refImageEdges.length,
+      masks: maskEdges.length,
+      imageSize: data.imageSize,
+      variations: data.variationCount,
+    });
+    if (issues.length) throw new Error(issues.join('; '));
+    if (task !== 'generate' && (referenceImages?.length ?? 0) !== refImageEdges.length)
+      throw new Error('A wired image for this Nano Banana 3 task could not be resolved');
+    if (task === 'mask_edit' && !prompt.trim())
+      throw new Error('Mask editing needs an edit prompt');
+  }
+  const maskEdge = maskEdges[0];
+  const maskImage = maskEdge
+    ? referenceImageForEdge(
+        maskEdge,
+        resolvedData,
+        allNodes.find((n) => n.id === maskEdge.source),
+        true,
+      )
+    : undefined;
+  if (maskEdge && !maskImage) throw new Error('The wired Nano Banana 3 mask could not be resolved');
+  if (maskImage && maskImage.mimeType !== 'image/png')
+    throw new Error('Nano Banana 3 mask editing requires a PNG mask.');
+
+  if (task !== 'upscale' && injectionParts.length > 0) {
     prompt += `\n\n[System Context Injection]\n${injectionParts.join('\n')}`;
   }
 
@@ -680,20 +764,20 @@ export function buildNanoGenPayload(
     data.model === NANO_BANANA_3_CANVAS_MODEL
       ? NANO_BANANA_3_WIRE_MODEL
       : data.model === 'nano-banana'
-      ? 'gemini-2.5-flash-image'
-      : data.model === 'nano-banana-pro'
-        ? 'gemini-3-pro-image'
-        : data.model === 'nano-banana-2'
-          ? 'gemini-3.1-flash-image'
-          : data.model === 'nano-banana-2-lite'
-            ? 'gemini-3.1-flash-lite-image'
-            : data.model === 'gpt-image-2'
-              ? 'gpt-image-2'
-              : data.model === 'flux-2-pro'
-                ? 'fal-ai/flux-2-pro/edit'
-                : data.model === 'flux-2-max'
-                  ? 'fal-ai/flux-2-max/edit'
-                  : data.model;
+        ? 'gemini-2.5-flash-image'
+        : data.model === 'nano-banana-pro'
+          ? 'gemini-3-pro-image'
+          : data.model === 'nano-banana-2'
+            ? 'gemini-3.1-flash-image'
+            : data.model === 'nano-banana-2-lite'
+              ? 'gemini-3.1-flash-lite-image'
+              : data.model === 'gpt-image-2'
+                ? 'gpt-image-2'
+                : data.model === 'flux-2-pro'
+                  ? 'fal-ai/flux-2-pro/edit'
+                  : data.model === 'flux-2-max'
+                    ? 'fal-ai/flux-2-max/edit'
+                    : data.model;
   // The size the model will actually be sent. Every value that is not legal FOR THIS
   // MODEL — an agent-written "1024px", a 512px left behind by a switch to Pro — is
   // corrected here rather than travelling on to a 400. `undefined` means the model
@@ -712,20 +796,13 @@ export function buildNanoGenPayload(
     model: backendModel,
     medium: 'image',
     prompt,
-    negativePrompt: negativePrompt.trim() ? negativePrompt : undefined,
+    negativePrompt: task !== 'upscale' && negativePrompt.trim() ? negativePrompt : undefined,
     aspectRatio: data.aspectRatio || '16:9',
     resolution,
     imageSize,
-    // Nano Banana 3's own controls; every other model has none to send.
-    ...(data.model === NANO_BANANA_3_CANVAS_MODEL
-      ? {
-          nanoBanana3: {
-            ...(data.background ? { background: data.background } : {}),
-            ...(data.thinkingLevel ? { thinking_level: data.thinkingLevel } : {}),
-            ...(data.grounding ? { grounding: true } : {}),
-          },
-        }
-      : {}),
+    ...(nanoBanana3 ? { nanoBanana3 } : {}),
+    ...(imageOptions ? { imageOptions } : {}),
+    ...(maskImage ? { maskImage } : {}),
     numImages: data.variationCount && data.variationCount > 1 ? data.variationCount : undefined,
     referenceImages: referenceImages && referenceImages.length > 0 ? referenceImages : undefined,
     referenceAssetIds: referenceAssetIds.length > 0 ? referenceAssetIds : undefined,
@@ -911,6 +988,16 @@ export function buildVeoPayload(
   // builder disagreed with the handle table — fail loudly rather than ship a request
   // whose references would be discarded.
   const isVeoModel = model.startsWith('veo-');
+  if (
+    data.seed !== undefined &&
+    (!videoGeneratorSupportsSeed(model) || !veoVideoSeedSchema.safeParse(data.seed).success)
+  )
+    throw new Error('A seed must be a Veo 3.1 or Fast integer from 1 to 4294967295.');
+  if (
+    data.generateAudio !== undefined &&
+    (typeof data.generateAudio !== 'boolean' || (!isVeoModel && data.generateAudio === false))
+  )
+    throw new Error('This audio setting is unavailable for the selected video model.');
   if (isVeoModel && (firstFrame || lastFrame) && referenceImages && referenceImages.length > 0) {
     throw new Error(
       `video node ${node.id}: resolved both frames and reference images for ${model} — Veo accepts only one reference mode per request`,
@@ -921,6 +1008,10 @@ export function buildVeoPayload(
     brandId,
     model: backendModel,
     medium: 'video',
+    ...(data.seed !== undefined ? { seed: data.seed } : {}),
+    ...(isVeoModel && data.generateAudio !== undefined
+      ? { generateAudio: data.generateAudio }
+      : {}),
     prompt,
     negativePrompt: negativePrompt || undefined,
     aspectRatio: data.aspectRatio || '16:9',
@@ -990,7 +1081,10 @@ export function buildExtendVideoPayload(
 function effectiveDurationSeconds(payload: GenerationPayload): '4' | '6' | '8' | undefined {
   if (!payload.durationSeconds) return undefined;
   const requested = String(payload.durationSeconds) as '4' | '6' | '8';
-  if (!isVideoGeneratorModel(payload.model)) return requested;
+  const model = isVideoGeneratorModel(payload.model)
+    ? payload.model
+    : VIDEO_GENERATOR_MODELS.find((id) => getVideoGeneratorBackendModel(id) === payload.model);
+  if (!model) return requested;
 
   const hasReferences =
     Boolean(payload.firstFrame) ||
@@ -999,7 +1093,7 @@ function effectiveDurationSeconds(payload: GenerationPayload): '4' | '6' | '8' |
     (payload.imageReferences?.length ?? 0) > 0;
 
   const duration = coerceVideoGeneratorDuration(
-    payload.model,
+    model,
     payload.resolution,
     payload.durationSeconds,
     hasReferences,
@@ -1017,10 +1111,23 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
     resolution: payload.resolution,
     image_size: payload.imageSize,
     ...payload.nanoBanana3,
+    ...(payload.imageOptions ? { image_options: payload.imageOptions } : {}),
     ...(payload.maskImage
-      ? { mask_image: { data: payload.maskImage.data, mime_type: payload.maskImage.mimeType } }
+      ? {
+          mask_image: {
+            data: payload.maskImage.data,
+            image_url: payload.maskImage.imageUrl,
+            storage_bucket: payload.maskImage.storageBucket,
+            storage_path: payload.maskImage.storagePath,
+            mime_type: payload.maskImage.mimeType,
+          },
+        }
       : {}),
     duration_seconds: effectiveDurationSeconds(payload),
+    ...(payload.medium === 'video' && payload.seed !== undefined ? { seed: payload.seed } : {}),
+    ...(payload.medium === 'video' && payload.generateAudio !== undefined
+      ? { generate_audio: payload.generateAudio }
+      : {}),
     negative_prompt: payload.negativePrompt,
     first_frame: payload.firstFrame
       ? {

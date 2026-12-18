@@ -26,7 +26,8 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useStudioStore } from '../stores/useStudioStore';
-import type { StudioNode } from '../types';
+import type { NanoGenNodeData, StudioNode } from '../types';
+import { imageGeneratorTaskPatch } from '../utils/imageGeneratorTasks';
 
 // Which sizing envelope each generator's box lives in. A type absent from this map
 // has no aspect-ratio-driven geometry, so an `aspectRatio` write leaves the box alone.
@@ -91,6 +92,24 @@ export function useNodeConfigPatch(): NodeConfigPatcher {
     (nodeId, nodeType, patch) => {
       const node = getNodeById(nodeId);
       if (!node) return;
+
+      if (nodeType === 'nanoGen') {
+        const next = imageGeneratorTaskPatch(
+          nodeId,
+          node.data as NanoGenNodeData,
+          patch,
+          useStudioStore.getState().edges,
+        );
+        if ('issue' in next) {
+          toast?.show({
+            title: translateUi('nb3_task_wiring'),
+            description: translateUi(next.issue),
+            variant: 'warning',
+          });
+          return;
+        }
+        patch = next.data;
+      }
 
       const { data: coerced, changes } = coerceNodeConfig(
         nodeType as StudioNodeType,

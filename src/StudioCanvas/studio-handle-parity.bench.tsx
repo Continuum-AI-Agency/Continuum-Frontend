@@ -20,6 +20,7 @@ import {
   getAllowedTargetHandles,
   getImageVariationHandleId,
   getVideoGeneratorReferenceModes,
+  NANO_BANANA_3_MASK_INPUT,
   resolveVideoGeneratorModel,
   resolveVideoGeneratorReferenceMode,
   VIDEO_GENERATOR_MODELS,
@@ -30,12 +31,30 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
-import React from 'react';
+import { NextIntlClientProvider } from 'next-intl';
+import type React from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import forgeMessages from '../../messages/forge/en.json';
+import studioMessages from '../../messages/studio/en.json';
 import { ImageGenBlock } from './nodes/ImageGenBlock';
 import { VideoGenBlock } from './nodes/VideoGenBlock';
 import { useStudioStore } from './stores/useStudioStore';
 import type { NanoGenNodeData, VideoGenNodeData } from './types';
+
+const messages = { studio: studioMessages, forge: forgeMessages };
+
+function renderCanvasNode(node: React.ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <ReactFlowProvider>{node}</ReactFlowProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  );
+}
 
 interface Lane {
   readonly label: string;
@@ -59,28 +78,21 @@ lanes.push({ label: 'veoDirector (legacy, no data.model)', nodeType: 'veoDirecto
 lanes.push({ label: 'veoFast (legacy, no data.model)', nodeType: 'veoFast', data: {} });
 
 function renderedTargetHandleIds(lane: Lane): string[] {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { container } = render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <ReactFlowProvider>
-          <VideoGenBlock
-            id="vid1"
-            type={lane.nodeType}
-            data={lane.data as unknown as VideoGenNodeData}
-            selected={false}
-            zIndex={0}
-            isConnectable
-            positionAbsoluteX={0}
-            positionAbsoluteY={0}
-            dragging={false}
-            draggable
-            selectable
-            deletable
-          />
-        </ReactFlowProvider>
-      </ToastProvider>
-    </QueryClientProvider>,
+  const { container } = renderCanvasNode(
+    <VideoGenBlock
+      id="vid1"
+      type={lane.nodeType}
+      data={lane.data as unknown as VideoGenNodeData}
+      selected={false}
+      zIndex={0}
+      isConnectable
+      positionAbsoluteX={0}
+      positionAbsoluteY={0}
+      dragging={false}
+      draggable
+      selectable
+      deletable
+    />,
   );
 
   const ids = Array.from(container.querySelectorAll('[data-handleid]'))
@@ -250,33 +262,26 @@ describe('studio handle parity — rendered handles are the handles the graph ke
  * node happily rendered a handle for it. That is the invisible-edge failure the
  * video half of this bench exists to catch, arrived at from the other direction.
  */
-function renderedSourceHandleIds(data: Partial<NanoGenNodeData>): string[] {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { container } = render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <ReactFlowProvider>
-          <ImageGenBlock
-            id="gen1"
-            type="nanoGen"
-            data={data as NanoGenNodeData}
-            selected={false}
-            zIndex={0}
-            isConnectable
-            positionAbsoluteX={0}
-            positionAbsoluteY={0}
-            dragging={false}
-            draggable
-            selectable
-            deletable
-          />
-        </ReactFlowProvider>
-      </ToastProvider>
-    </QueryClientProvider>,
+function renderedImageHandleIds(data: Partial<NanoGenNodeData>, position = 'right'): string[] {
+  const { container } = renderCanvasNode(
+    <ImageGenBlock
+      id="gen1"
+      type="nanoGen"
+      data={data as NanoGenNodeData}
+      selected={false}
+      zIndex={0}
+      isConnectable
+      positionAbsoluteX={0}
+      positionAbsoluteY={0}
+      dragging={false}
+      draggable
+      selectable
+      deletable
+    />,
   );
 
   const ids = Array.from(container.querySelectorAll('[data-handleid]'))
-    .filter((el) => el.getAttribute('data-handlepos') === 'right')
+    .filter((el) => el.getAttribute('data-handlepos') === position)
     .map((el) => el.getAttribute('data-handleid') ?? '');
 
   cleanup();
@@ -297,20 +302,43 @@ describe('studio handle parity — image variation handles survive the store', (
     aspectRatio: '1:1',
   };
 
+  it('draws the Nano Banana 3 mask port for edits and keeps a connected mask', () => {
+    const editData = { ...baseData, model: 'nano-banana-3', task: 'mask_edit' } as const;
+    expect(renderedImageHandleIds(editData, 'left')).toContain(NANO_BANANA_3_MASK_INPUT);
+    expect(renderedImageHandleIds(baseData, 'left')).not.toContain(NANO_BANANA_3_MASK_INPUT);
+    useStudioStore.setState({ nodes: [], edges: [] });
+    useStudioStore
+      .getState()
+      .setNodes([
+        { id: 'mask', position: { x: 0, y: 0 }, type: 'image', data: {} },
+        imageNode(editData),
+      ]);
+    useStudioStore.getState().setEdges([
+      {
+        id: 'mask-link',
+        source: 'mask',
+        sourceHandle: 'image',
+        target: 'gen1',
+        targetHandle: NANO_BANANA_3_MASK_INPUT,
+      },
+    ]);
+    expect(useStudioStore.getState().edges[0]?.targetHandle).toBe(NANO_BANANA_3_MASK_INPUT);
+  });
+
   it('draws one source handle per requested variation', () => {
-    expect(renderedSourceHandleIds({ ...baseData, variationCount: 1 })).toEqual(['image']);
-    expect(renderedSourceHandleIds({ ...baseData, variationCount: 4 })).toEqual([
+    expect(renderedImageHandleIds({ ...baseData, variationCount: 1 })).toEqual(['image']);
+    expect(renderedImageHandleIds({ ...baseData, variationCount: 4 })).toEqual([
       'image',
       'image-1',
       'image-2',
       'image-3',
     ]);
     // No variationCount at all is the pre-variation graph: one bare `image` handle.
-    expect(renderedSourceHandleIds(baseData)).toEqual(['image']);
+    expect(renderedImageHandleIds(baseData)).toEqual(['image']);
   });
 
   it('keeps an edge on every handle it drew', () => {
-    const drawn = renderedSourceHandleIds({ ...baseData, variationCount: 4 });
+    const drawn = renderedImageHandleIds({ ...baseData, variationCount: 4 });
 
     useStudioStore.setState({ nodes: [], edges: [] });
     useStudioStore.getState().setNodes([
@@ -354,7 +382,7 @@ describe('studio handle parity — image variation handles survive the store', (
   });
 
   it('every drawn handle round-trips through the contract that names it', () => {
-    const drawn = renderedSourceHandleIds({ ...baseData, variationCount: 4 });
+    const drawn = renderedImageHandleIds({ ...baseData, variationCount: 4 });
     drawn.forEach((handleId, index) => {
       expect(handleId).toBe(getImageVariationHandleId(index));
       expect(variationIndexFromHandle(handleId)).toBe(index);

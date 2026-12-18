@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isModelSelectable, type ModelStatus } from './model-catalog';
-import { NANO_BANANA_3_ASPECT_RATIOS, NANO_BANANA_3_CANVAS_MODEL } from './nano-banana-3';
+import {
+  NANO_BANANA_3_ASPECT_RATIOS,
+  NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_SIZES,
+} from './nano-banana-3';
 
 // The image-generation size vocabulary — ONE definition, shared by the canvas, the
 // chat surface, the agent write path, and the Backend request schema.
@@ -64,6 +68,80 @@ export type GptImageModel = (typeof GPT_IMAGE_MODELS)[number];
 export const isGptImageModel = (value: unknown): value is GptImageModel =>
   typeof value === 'string' && (GPT_IMAGE_MODELS as readonly string[]).includes(value);
 
+export const FLUX_IMAGE_MODELS = ['flux-2-pro', 'flux-2-max'] as const;
+export const isFluxImageModel = (model: ImageGeneratorModel): boolean =>
+  FLUX_IMAGE_MODELS.some((candidate) => candidate === model);
+
+export const IMAGE_REFERENCE_LIMITS: Record<ImageGeneratorModel, number> = {
+  'nano-banana-3': 14,
+  'nano-banana': 3,
+  'nano-banana-pro': 14,
+  'nano-banana-2': 14,
+  'nano-banana-2-lite': 14,
+  'gpt-image-2': 16,
+  'gpt-image-2.5-sunburst': 16,
+  'gpt-image-2.5-flare': 16,
+  'flux-2-pro': 9,
+  'flux-2-max': 9,
+};
+export const imageReferenceLimit = (model: ImageGeneratorModel): number =>
+  IMAGE_REFERENCE_LIMITS[model];
+export const imageCanvasReferenceLimit = (model: ImageGeneratorModel): number =>
+  Math.min(14, imageReferenceLimit(model));
+
+export const GPT_IMAGE_QUALITIES = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const EXTERNAL_IMAGE_OUTPUT_FORMATS = ['png', 'jpeg', 'webp'] as const;
+export const externalImageOptionsSchema = z.object({
+  quality: z.enum(GPT_IMAGE_QUALITIES).optional(),
+  output_format: z.enum(EXTERNAL_IMAGE_OUTPUT_FORMATS).optional(),
+  output_compression: z.number().int().min(0).max(100).optional(),
+  background: z.enum(['auto', 'opaque', 'transparent']).optional(),
+  seed: z.number().int().min(0).max(0xffffffff).optional(),
+  resolution: z.string().regex(/^\d{3,4}x\d{3,4}$/).optional(),
+}).strict();
+export type ExternalImageOptions = z.infer<typeof externalImageOptionsSchema>;
+
+export const imageQualityOptions = (model: ImageGeneratorModel) =>
+  model === 'gpt-image-2' ? GPT_IMAGE_QUALITIES.slice(0, 4) : GPT_IMAGE_QUALITIES;
+
+export const imageOutputFormatsFor = (model: ImageGeneratorModel) =>
+  model === 'flux-2-pro' ? EXTERNAL_IMAGE_OUTPUT_FORMATS.slice(0, 2) : EXTERNAL_IMAGE_OUTPUT_FORMATS;
+
+export function externalImageOptionIssues(model: ImageGeneratorModel, options: ExternalImageOptions) {
+  const gpt = isGptImageModel(model);
+  const flux = isFluxImageModel(model);
+  const fields = Object.entries(options).filter(([, value]) => value !== undefined);
+  if (!gpt && !flux && fields.length) return ['The selected model has no external image options.'];
+  const issues: string[] = [];
+  if (options.quality && (!gpt || !imageQualityOptions(model).includes(options.quality))) {
+    issues.push(`Quality "${options.quality}" is unsupported on ${model}.`);
+  }
+  if (options.output_format && !imageOutputFormatsFor(model).includes(options.output_format)) {
+    issues.push(`Output format "${options.output_format}" is unsupported on ${model}.`);
+  }
+  if (options.seed !== undefined && !flux) issues.push('Seed is available only on FLUX.2.');
+  if (options.background && (!gpt || model === 'gpt-image-2')) issues.push('Background is available only on GPT Image 2.5.');
+  if (options.background === 'transparent' && options.output_format === 'jpeg') {
+    issues.push('Transparent output requires PNG or WebP.');
+  }
+  if (options.output_compression !== undefined &&
+      (!gpt || (options.output_format !== 'jpeg' && options.output_format !== 'webp'))) {
+    issues.push('Compression requires GPT Image JPEG or WebP output.');
+  }
+  if (options.resolution) {
+    const [width = 0, height = 0] = options.resolution.split('x').map(Number);
+    const pixels = width * height;
+    if (gpt && (width % 16 || height % 16 || width > 3840 || height > 3840 ||
+        pixels < 655360 || pixels > 8294400 || width > 3 * height || height > 3 * width)) {
+      issues.push('GPT Image dimensions must be multiples of 16, with a 1:3–3:1 ratio, up to 3840 per edge and 655360–8294400 pixels.');
+    }
+    if (flux && (width < 512 || width > 2048 || height < 512 || height > 2048)) {
+      issues.push('FLUX.2 dimensions must be between 512 and 2048 pixels per edge.');
+    }
+  }
+  return issues;
+}
+
 /**
  * The sizes each generator actually ACCEPTS.
  *
@@ -82,10 +160,10 @@ export const isGptImageModel = (value: unknown): value is GptImageModel =>
  * model`, including `512px`. It is genuinely 1K-only, so offering any other tier
  * would ship a guaranteed 400 rather than a silent downgrade.
  *
- * The GPT Image models and the fal-hosted FLUX models size by aspect ratio alone.
+ * GPT Image and FLUX.2 use aspect-ratio presets or explicit dimensions.
  */
 export const IMAGE_MODEL_SIZES: Record<ImageGeneratorModel, readonly ImageSize[]> = {
-  'nano-banana-3': ['1K', '2K', '4K', '8K'],
+  'nano-banana-3': NANO_BANANA_3_SIZES,
   'nano-banana': [],
   'nano-banana-pro': ['1K', '2K', '4K'],
   'nano-banana-2': ['512px', '1K', '2K', '4K'],
@@ -113,10 +191,16 @@ export const DEFAULT_IMAGE_SIZE: Partial<Record<ImageGeneratorModel, ImageSize>>
  * The aspect ratios a model's picker offers, where the contracts own the list. Models absent
  * here keep the canvas's own per-model lists.
  */
+const GEMINI_IMAGE_ASPECT_RATIOS = [
+  '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9',
+] as const;
+
 export const IMAGE_MODEL_ASPECT_RATIOS: Partial<Record<ImageGeneratorModel, readonly string[]>> = {
   'nano-banana-3': NANO_BANANA_3_ASPECT_RATIOS,
-  'nano-banana-2': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4'],
-  'nano-banana-2-lite': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
+  'nano-banana': GEMINI_IMAGE_ASPECT_RATIOS,
+  'nano-banana-pro': GEMINI_IMAGE_ASPECT_RATIOS,
+  'nano-banana-2': [...GEMINI_IMAGE_ASPECT_RATIOS, '1:4', '4:1', '1:8', '8:1'],
+  'nano-banana-2-lite': GEMINI_IMAGE_ASPECT_RATIOS,
   'flux-2-pro': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
   'flux-2-max': ['1:1', '4:5', '5:4', '16:9', '9:16', '4:3', '3:4', '21:9'],
 };

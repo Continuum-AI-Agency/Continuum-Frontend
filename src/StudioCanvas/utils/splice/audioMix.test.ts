@@ -156,6 +156,24 @@ describe('applyEnvelope with audio.volume keyframes', () => {
     expect(at(pcm, 3 + DUCKING.releaseSec + 0.1)).toBeCloseTo(volume, 4);
   });
 
+  it('renders a fully ducked music bed with custom attack and release', () => {
+    const keys = duckingKeyframes({
+      clipStartSec: 0,
+      clipDurationSec: 4,
+      volume: 1,
+      speech: [{ startSec: 1, endSec: 2 }],
+      idPrefix: 'bed',
+      duckTo: 0,
+      attackSec: 0.4,
+      releaseSec: 0.6,
+    });
+    const pcm = ones(4);
+    applyEnvelope(pcm, { gain: 1, volumeKeyframes: keys });
+    expect(at(pcm, 0.8)).toBeCloseTo(0.5, 3);
+    expect(at(pcm, 1.5)).toBe(0);
+    expect(at(pcm, 2.3)).toBeCloseTo(0.5, 3);
+  });
+
   it('keeps fades on top of the keyed gain, and clamps negative keys to silence', () => {
     const pcm = ones(1);
     applyEnvelope(pcm, {

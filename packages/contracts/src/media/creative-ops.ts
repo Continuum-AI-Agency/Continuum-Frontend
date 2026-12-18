@@ -24,6 +24,8 @@ import {
   actionDef,
   actionInputPort,
   NANO_BANANA_3_ACTION_IDS,
+  nanoBanana3ActionCall,
+  nanoBanana3ActionOutputCount,
 } from '../ai-studio/action-registry';
 import { databaseUuidSchema } from './database-uuid';
 
@@ -38,7 +40,12 @@ export const CREATIVE_OPS_MAX_STEPS = 12;
  */
 export const creativeOpInputRefSchema = z.union([
   z.object({ assetId: databaseUuidSchema, versionId: databaseUuidSchema.optional() }).strict(),
-  z.object({ step: z.number().int().nonnegative() }).strict(),
+  z
+    .object({
+      step: z.number().int().nonnegative(),
+      outputIndex: z.number().int().min(0).max(5).optional(),
+    })
+    .strict(),
   z.object({ text: z.string().min(1).max(5_000) }).strict(),
 ]);
 export type CreativeOpInputRef = z.infer<typeof creativeOpInputRefSchema>;
@@ -56,7 +63,7 @@ export const creativeOpStepSchema = z
     actionId: z.enum(ACTION_IDS),
     /** Raw `node.data.config` for the op. Parsed against the op's own schema below. */
     config: z.record(z.string(), z.unknown()).default({}),
-    inputs: z.array(creativeOpInputSchema).min(1).max(10),
+    inputs: z.array(creativeOpInputSchema).max(10),
   })
   .strict();
 export type CreativeOpStep = z.infer<typeof creativeOpStepSchema>;
@@ -93,10 +100,35 @@ export const creativeOpsRecipeSchema = z
         });
       }
 
-      // A fan-out op emits N items. The canvas loops the graph downstream of one; a
-      // recipe is a line and has nothing to loop, so it may only ever be the last step.
-      // Refusing here beats feeding "which of the 40 frames?" into step N+1 at runtime.
-      if (def.outputsCollection && index !== steps.length - 1) {
+      const port = (handle: string) => step.inputs.find((input) => input.handle === handle)?.from;
+      const prompt = port('prompt-in');
+      const native = nanoBanana3ActionCall(
+        step.actionId,
+        step.config,
+        prompt && 'text' in prompt ? prompt.text : '',
+      );
+      const task = native?.options.task;
+      const issue = (message: string) =>
+        context.addIssue({ code: 'custom', path: [index, 'inputs'], message });
+      if (step.inputs.length === 0 && task !== 'layered_svg')
+        issue(`${step.actionId} needs an input.`);
+      if (native && task) {
+        if (task !== 'layered_svg' && !port('in'))
+          issue(`${step.actionId} needs a source image on "in".`);
+        if (task === 'layered_svg' && !port('in') && !native.prompt)
+          issue('Layered SVG needs a source image or a brief.');
+        if (task === 'mask_edit' && (!port('mask-in') || !native.prompt))
+          issue('Mask editing needs both a PNG mask and an edit prompt.');
+        if (
+          task === 'cutout' &&
+          port('markup-in') &&
+          (native.options.cutout_targets?.length ?? 0) > 1
+        )
+          issue('A visual markup cutout selects one object per request.');
+        if (prompt && !('text' in prompt))
+          issue('The prompt of a server-native image action must be literal text.');
+      }
+      if (def.outputsCollection && !task && index !== steps.length - 1) {
         context.addIssue({
           code: 'custom',
           path: [index, 'actionId'],
@@ -104,17 +136,22 @@ export const creativeOpsRecipeSchema = z
         });
       }
 
-      // Background removal is a GPU service the Backend calls, not a pixel op — on
-      // BOTH lanes it needs a library asset id, because that is what it mattes and
-      // what it registers the cutout against. A step output has no id to give it.
       if (isServerNativeCreativeOp(step.actionId)) {
-        const source = step.inputs.find((entry) => entry.handle === 'in')?.from;
-        if (source && !('assetId' in source)) {
-          context.addIssue({
-            code: 'custom',
-            path: [index, 'inputs'],
-            message: `${step.actionId} must read a library asset directly; it cannot matte another step's output.`,
-          });
+        for (const handle of ['in', 'mask-in', 'markup-in']) {
+          const source = port(handle);
+          if (
+            source &&
+            !('assetId' in source) &&
+            !(
+              'step' in source &&
+              source.step < index &&
+              isServerNativeCreativeOp(steps[source.step].actionId)
+            )
+          ) {
+            issue(
+              `${step.actionId} must read a library asset directly or an earlier server-native output on "${handle}".`,
+            );
+          }
         }
       }
 
@@ -167,7 +204,22 @@ export const creativeOpsRecipeSchema = z
             });
             return;
           }
-          const produced = ACTION_DEFS[steps[input.from.step].actionId].output;
+          const producer = steps[input.from.step];
+          const produced = ACTION_DEFS[producer.actionId].output;
+          const producerCall = nanoBanana3ActionCall(producer.actionId, producer.config);
+          const producerTask = producerCall?.options.task;
+          const outputCount = nanoBanana3ActionOutputCount(producer.actionId, producer.config);
+          if (outputCount > 1 && input.from.outputIndex === undefined) {
+            issue(
+              `Step ${input.from.step} returns multiple assets; select its outputIndex explicitly.`,
+            );
+          }
+          if (input.from.outputIndex !== undefined && input.from.outputIndex >= outputCount) {
+            issue(`Step ${input.from.step} does not have outputIndex ${input.from.outputIndex}.`);
+          }
+          if (input.from.outputIndex !== undefined && !producerTask) {
+            issue('Explicit outputIndex is available on server-native Nano Banana 3 actions.');
+          }
           if (produced !== port.modality) {
             context.addIssue({
               code: 'custom',

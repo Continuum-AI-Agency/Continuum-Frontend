@@ -59,6 +59,7 @@ import { TIMELINE_SHORTCUT_KEYS as KEYS, type TimelineShortcut } from '../useTim
 import { type PlayheadStore, useLivePlayhead } from './playheadStore';
 import { type ClipMenuActions, formatSec, TimelineClipView } from './TimelineClipView';
 import { TimelineRuler } from './TimelineRuler';
+import { TrackControls } from './TrackControls';
 import {
   clipEnd,
   clipRows,
@@ -73,7 +74,7 @@ import {
   trimEdit,
 } from './timelineEdits';
 
-const HEADER_PX = 132;
+const HEADER_PX = 180;
 const LANE_PX: Record<string, number> = {
   nested_sequence: 44,
   video: 52,
@@ -178,11 +179,7 @@ function TimelineClock({ store, durationSec }: { store: PlayheadStore; durationS
 }
 
 /** A video track's Mute silences its clips; the picture and the main track never change. */
-export const trackIsMuted = (track: EditorTrack): boolean =>
-  track.muted ||
-  (track.kind === 'video' &&
-    track.clips.length > 0 &&
-    track.clips.every((clip) => !clip.audioEnabled));
+export const trackIsMuted = (track: EditorTrack): boolean => track.muted;
 
 /**
  * The multi-lane timeline: V2 above V1, text, captions and audio below. Owns the pointer
@@ -615,34 +612,19 @@ export const EditTimeline = memo(function EditTimeline({
                           </span>
                         ) : null}
                       </span>
-                      <button
-                        type="button"
-                        aria-label={
-                          trackIsMuted(track)
+                      <TrackControls
+                        track={track}
+                        onTrackState={onTrackState}
+                        labels={{
+                          visibility: `${translateUi(track.enabled ? 'hide_track_89333373' : 'show_track_b9f16563')}: ${track.name}`,
+                          mute: trackIsMuted(track)
                             ? translateUi('unmute_value0_fc8f095f', { value0: String(track.name) })
-                            : translateUi('mute_value0_3adce737', { value0: String(track.name) })
-                        }
-                        className="text-muted-foreground hover:text-foreground"
-                        onClick={() => onTrackState(track, { muted: !trackIsMuted(track) })}
-                      >
-                        {trackIsMuted(track) ? (
-                          <VolumeX className="size-3" />
-                        ) : (
-                          <Volume2 className="size-3" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={
-                          track.locked
+                            : translateUi('mute_value0_3adce737', { value0: String(track.name) }),
+                          lock: track.locked
                             ? translateUi('unlock_value0_8ff206d1', { value0: String(track.name) })
-                            : translateUi('lock_value0_fa3e5447', { value0: String(track.name) })
-                        }
-                        className="text-muted-foreground hover:text-foreground"
-                        onClick={() => onTrackState(track, { locked: !track.locked })}
-                      >
-                        {track.locked ? <Lock className="size-3" /> : <Unlock className="size-3" />}
-                      </button>
+                            : translateUi('lock_value0_fa3e5447', { value0: String(track.name) }),
+                        }}
+                      />
                     </ContextMenuTrigger>
                     <ContextMenuContent className="w-52">
                       <ContextMenuItem

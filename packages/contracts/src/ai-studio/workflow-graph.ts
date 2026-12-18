@@ -7,12 +7,14 @@ import {
   cutTransientKindSchema,
   DEFAULT_CUT_TRANSIENTS,
 } from '../headless-content/cutEdit';
-import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
+import { actionDef, actionInputPort, actionOutputModality, isActionId, nanoBanana3ActionOutputCount } from './action-registry';
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
 import {
   coerceImageSize,
   DEFAULT_IMAGE_GENERATOR_MODEL,
+  imageCanvasReferenceLimit,
+  imageAspectRatiosFor,
   DEFAULT_IMAGE_SIZE,
   isImageGeneratorModel,
 } from './image-size';
@@ -20,7 +22,11 @@ import { isModelSelectable, type ModelStatus } from './model-catalog';
 import {
   imageBackgroundModeSchema,
   imageThinkingLevelSchema,
+  perceptionMapSchema,
+  nanoBanana3OptionsSchema,
+  NANO_BANANA_3_GENERATOR_TASKS,
   NANO_BANANA_3_CANVAS_MODEL,
+  NANO_BANANA_3_MASK_INPUT,
 } from './nano-banana-3';
 import {
   type GeneratorNodeBounds,
@@ -344,6 +350,12 @@ const canonicalVideoResolution = (value: unknown): string =>
 
 /** The duration ladder is Veo's own: fal models take 3-15s, and Omni picks its own length. */
 const isVeoModel = (model: VideoGeneratorModel): boolean => model.startsWith('veo-');
+
+// The Vertex adapter omits zero, so a seed of zero never reaches the provider.
+export const VEO_SEED_RANGE = { min: 1, max: 4_294_967_295 } as const;
+export const veoVideoSeedSchema = z.number().int().min(VEO_SEED_RANGE.min).max(VEO_SEED_RANGE.max);
+export const videoGeneratorSupportsSeed = (model: VideoGeneratorModel): boolean =>
+  model === 'veo-3.1' || model === 'veo-3.1-fast';
 
 /**
  * Veo 3.1 and Omni reach 4K; every other model on the roster tops out at 1080p. Veo 3.1 Fast
@@ -1211,10 +1223,14 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
     }
     case 'plannerDraft':
       return [DRAFT_OUTPUT_HANDLE];
-    case 'action':
-      // The op decides the modality, but the handle is the same one either way — a node
-      // that changes its op keeps its edges' geometry and only revalidates them.
-      return actionDef(node.data?.actionId) ? [ACTION_OUTPUT_HANDLE] : [];
+    case 'action': {
+      if (!actionDef(node.data?.actionId)) return [];
+      const count = nanoBanana3ActionOutputCount(node.data?.actionId, node.data?.config);
+      return [
+        ACTION_OUTPUT_HANDLE,
+        ...(count > 1 ? Array.from({ length: count }, (_, index) => `out-${index}`) : []),
+      ];
+    }
     case 'router':
       // ONE source handle. The fan-out is many edges leaving it, not many handles.
       return [ROUTER_OUTPUT_HANDLE];
@@ -1240,7 +1256,15 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
 export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
   switch (node.type) {
     case 'nanoGen':
-      return ['prompt', 'negative', ...VIDEO_IMAGE_REFERENCE_HANDLES, 'trigger'];
+      return [
+        'prompt',
+        'negative',
+        ...VIDEO_IMAGE_REFERENCE_HANDLES,
+        ...(node.data?.model === NANO_BANANA_3_CANVAS_MODEL && node.data.task === 'mask_edit'
+          ? [NANO_BANANA_3_MASK_INPUT]
+          : []),
+        'trigger',
+      ];
     case 'extendVideo':
       return ['prompt', 'video'];
     case 'timelineEditor':
@@ -1302,11 +1326,16 @@ export function getTargetHandleConnectionLimit(
   targetHandle: string,
   edges: GraphEdgeLike[],
 ): number | undefined {
+  if (node.type === 'nanoGen' && targetHandle === NANO_BANANA_3_MASK_INPUT) return 1;
   if (node.type === 'nanoGen' && isImageReferenceHandle(targetHandle)) {
-    const configured = (node.data as { maxReferenceImages?: unknown })?.maxReferenceImages;
-    const limit = typeof configured === 'number' ? Math.floor(configured) : undefined;
-    if (limit !== undefined && Number.isFinite(limit) && limit > 0) return limit;
-    return 14;
+    const data = node.data as { model?: unknown; maxReferenceImages?: unknown } | undefined;
+    const model = isImageGeneratorModel(data?.model) ? data.model : DEFAULT_IMAGE_GENERATOR_MODEL;
+    const maximum = imageCanvasReferenceLimit(model);
+    const configured = data?.maxReferenceImages;
+    if (typeof configured === 'number' && Number.isFinite(configured) && configured >= 1) {
+      return Math.min(Math.floor(configured), maximum);
+    }
+    return maximum;
   }
 
   if (node.type === 'extendVideo' && targetHandle === 'video') return 1;
@@ -1426,7 +1455,13 @@ function isConnectionCompatible(
   }
 
   if (targetNode.type === 'nanoGen') {
-    if (isImageReferenceHandle(targetHandle)) {
+    if (targetHandle === NANO_BANANA_3_MASK_INPUT) {
+      if (
+        !getAllowedTargetHandles(targetNode).includes(targetHandle) ||
+        !isImageProducingSource(sourceNode, sourceHandle)
+      )
+        return false;
+    } else if (isImageReferenceHandle(targetHandle)) {
       if (!isImageProducingSource(sourceNode, sourceHandle)) return false;
     } else if (targetHandle === 'prompt' || targetHandle === 'negative') {
       if (!isTextProducingSource(sourceNode, sourceHandle)) return false;
@@ -1878,6 +1913,8 @@ const IMAGE_MEDIA_HANDLES = new Set<string>([
   ...VIDEO_IMAGE_REFERENCE_HANDLES,
   ...VIDEO_FRAME_HANDLES,
   'image',
+  NANO_BANANA_3_MASK_INPUT,
+  'markup-in',
   HYPERFRAMES_IMAGE_INPUT_HANDLE,
   PUBLISH_IMAGE_INPUT_HANDLE,
 ]);
@@ -2420,6 +2457,15 @@ export function coerceNodeConfig(
       ? current.model
       : DEFAULT_IMAGE_GENERATOR_MODEL;
 
+  if ('model' in next && !('imageOptions' in next) && current.model !== model) {
+    next.imageOptions = undefined;
+  }
+  if ('model' in next && !('aspectRatio' in next) && typeof current.aspectRatio === 'string' &&
+      !imageAspectRatiosFor(model).includes(current.aspectRatio)) {
+    next.aspectRatio = '16:9';
+    changes.push(`Aspect ratio ${current.aspectRatio} is unsupported on ${model}. Using 16:9.`);
+  }
+
   // A model change can invalidate a size that was legal for the previous model, so
   // the size is re-checked whenever either field is written.
   if ('imageSize' in next || 'model' in next) {
@@ -2444,6 +2490,10 @@ export function coerceNodeConfig(
   // dropped so the model default applies, and a control on a model that has none is dropped
   // rather than travelling on to a 400.
   for (const [key, schema] of NANO_GEN_NB3_CONTROLS) {
+    if (!(key in next) && 'model' in next && model !== NANO_BANANA_3_CANVAS_MODEL && current[key] !== undefined) {
+      next[key] = undefined;
+      continue;
+    }
     if (!(key in next) || next[key] === undefined) continue;
     if (model !== NANO_BANANA_3_CANVAS_MODEL) {
       changes.push(`${key} is a Nano Banana 3 control; ${model} has none — dropped it`);
@@ -2460,6 +2510,12 @@ export function coerceNodeConfig(
 }
 
 const NANO_GEN_NB3_CONTROLS: ReadonlyArray<readonly [string, z.ZodType]> = [
+  ['task', z.enum(NANO_BANANA_3_GENERATOR_TASKS)],
+  ['perception', perceptionMapSchema],
+  ['searchTypes', nanoBanana3OptionsSchema.shape.search_types],
+  ['includeThoughts', nanoBanana3OptionsSchema.shape.include_thoughts],
+  ['outputMimeType', nanoBanana3OptionsSchema.shape.output_mime_type],
+  ['mediaResolution', nanoBanana3OptionsSchema.shape.media_resolution],
   ['background', imageBackgroundModeSchema],
   ['thinkingLevel', imageThinkingLevelSchema],
   ['grounding', z.boolean()],

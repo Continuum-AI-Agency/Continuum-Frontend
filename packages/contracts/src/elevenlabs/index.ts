@@ -69,10 +69,17 @@ export const elevenLabsSpeechRequestSchema = z
   .strict();
 export type ElevenLabsSpeechRequest = z.input<typeof elevenLabsSpeechRequestSchema>;
 
-/** A stored Library file: the asset id to reuse it, and a one-hour URL to play it. */
+/** A stored Library file: the asset id to reuse it, its exact version when registered, and a signed playback URL. */
 export const elevenLabsStoredMediaSchema = z
   .object({
     assetId: z.string().nullable(),
+    versionId: z.string().uuid().nullable().optional(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .optional(),
+    urlTtlSeconds: z.number().int().positive().optional(),
     bucket: z.string(),
     storagePath: z.string(),
     url: z.string(),

@@ -24,6 +24,9 @@ import {
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { getClientId } from '@/lib/client-render/clientId';
+import { probeClientRenderCapabilities } from '@/lib/client-render/capabilities';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
@@ -134,6 +137,7 @@ export function ExportDialog({
     current.success ? current.data : 'tiktok',
   );
   const [fit, setFit] = useState<Fit>('cover');
+  const [browser, setBrowser] = useState(false);
   const [starting, setStarting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<ExportStatus | null>(null);
@@ -183,8 +187,26 @@ export function ExportDialog({
     setStatus(null);
     setJobId(null);
     try {
+      let browserClientId: string | undefined;
+      if (browser) {
+        const capabilities = await probeClientRenderCapabilities();
+        const id = getClientId();
+        if (
+          !capabilities.webCodecs ||
+          !capabilities.avc ||
+          !capabilities.aac ||
+          !id.startsWith('browser-') ||
+          getClientId() !== id
+        ) {
+          throw new Error(uiText('this_browser_can_t_render_video_3477598'));
+        }
+        browserClientId = id;
+      }
       await studio.runOp('set_format', { preset, fit });
-      const started = await studio.runOp('export', { preset });
+      const started = await studio.runOp('export', {
+        preset,
+        ...(browserClientId ? { browserClientId } : {}),
+      });
       setJobId(started.jobId);
     } catch (startError) {
       setError(errorText(startError));
@@ -281,6 +303,25 @@ export function ExportDialog({
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
+
+        {!all ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="export-on-device" className="text-sm">
+                {uiText('use_this_device_to_render_b69fdd3')}
+              </label>
+              <Switch
+                id="export-on-device"
+                checked={browser}
+                onCheckedChange={setBrowser}
+                disabled={busy}
+              />
+            </div>
+            {browser ? (
+              <p className="text-xs text-muted-foreground">{uiText('m_b70a801756')}</p>
+            ) : null}
+          </div>
+        ) : null}
 
         {warnings.map((warning) => (
           <p key={warning} className="text-xs text-amber-600 dark:text-amber-500">

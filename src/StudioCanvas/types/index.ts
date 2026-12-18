@@ -18,10 +18,15 @@ import type {
   DesignSection,
   EditorProductionSummary,
   ElementUseIntent,
+  ExternalImageOptions,
   ImageBackgroundMode,
   ImageGeneratorModel,
+  ImageOutputRole,
   ImageSize,
+  ImageTask,
   ImageThinkingLevel,
+  NanoBanana3Options,
+  PerceptionMap,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -111,7 +116,14 @@ export interface NanoGenNodeData extends BaseNodeData {
   negativePrompt?: string;
   aspectRatio: string;
   imageSize?: ImageSize;
-  // Nano Banana 3 only (workflow-graph coerceNodeConfig drops them on any other model).
+  imageOptions?: ExternalImageOptions;
+  // Nano Banana 3 controls.
+  task?: ImageTask;
+  perception?: PerceptionMap;
+  searchTypes?: NanoBanana3Options['search_types'];
+  includeThoughts?: NanoBanana3Options['include_thoughts'];
+  outputMimeType?: NanoBanana3Options['output_mime_type'];
+  mediaResolution?: NanoBanana3Options['media_resolution'];
   background?: ImageBackgroundMode;
   thinkingLevel?: ImageThinkingLevel;
   grounding?: boolean;
@@ -297,6 +309,8 @@ export interface VideoGenNodeData extends BaseNodeData {
   /** See `NanoGenNodeData.batchRun` — the fan-out branch runs for video generators too. */
   batchRun?: BatchRunRecord;
   model: VideoGeneratorModel;
+  seed?: number;
+  generateAudio?: boolean;
   prompt: string;
   negativePrompt?: string;
   enhancePrompt: boolean;
@@ -691,6 +705,7 @@ export interface OmniVariation {
 // fields MIRROR the active variation so setNodeOutput / rehydrateWorkflowMedia /
 // downstream video consumers work unchanged.
 export interface OmniGenNodeData extends BaseNodeData {
+  durationSeconds?: number;
   model: 'gemini-omni-flash';
   prompt: string;
   aspectRatio?: '16:9' | '9:16';
@@ -783,6 +798,7 @@ export interface ActionNodeData extends BaseNodeData {
   /** Durable ordered pointers for re-signing a saved media collection. */
   collectionAssets?: Array<{
     type: 'image' | 'video';
+    role?: ImageOutputRole;
     mimeType: string;
     storagePath: string;
     storageBucket: string;

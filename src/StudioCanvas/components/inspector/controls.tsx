@@ -103,3 +103,34 @@ export function InspectorTextarea({
     </label>
   );
 }
+
+export function InspectorSettingInput({
+  label,
+  value,
+  onChange,
+  ...attributes
+}: {
+  label: string;
+  value?: number | string;
+  onChange: (value: string) => void;
+  type?: 'number';
+  min?: number;
+  max?: number;
+  placeholder?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      <input
+        {...attributes}
+        key={value ?? ''}
+        defaultValue={value}
+        className="w-full rounded-md border bg-background px-2 py-1 text-foreground"
+        onBlur={(event) => onChange(event.currentTarget.value.trim())}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+      />
+    </label>
+  );
+}

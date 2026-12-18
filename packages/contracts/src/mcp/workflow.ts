@@ -92,6 +92,7 @@ export const canvasRunResultSchema = z
           kind: canvasRunOutputKindSchema,
           /** The provider model that generated it, as billed. Server runs only. */
           model: z.string().optional(),
+          seed: z.number().int().optional(),
         })
         .strict(),
     ),

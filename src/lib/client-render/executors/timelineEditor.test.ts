@@ -325,6 +325,19 @@ describe('timeline editor client render executor', () => {
       ]),
       signal: new AbortController().signal,
     });
+    const hold = editorProjectV2Schema.parse({
+      ...project, tracks: project.tracks.map(track => ({ ...track, clips: track.clips.map(clip => ({
+        ...clip, mediaKind:'image', audioEnabled:false,
+      })) })),
+    });
+    const still = await buildTimelineEditorRenderPlan({
+      project:hold,
+      jobInputs:[{sourceId:'master:hook',sourceAssetId:'asset-1',sourceRevision:'version-1',
+        storage:{bucket:'media-library',path:'brand/end.png'}}],
+      signedUrls:new Map([['media-library\nbrand/end.png','https://signed.example/end.png']]),
+      signal:new AbortController().signal,
+    });
+    expect(still.items).toMatchObject([{kind:'image',durationSec:8,muteAudio:true}]);
     expect(plan.backgroundColor).toBe('#17384d');
     expect(plan.items).toHaveLength(1);
     expect(plan.items[0]).toMatchObject({

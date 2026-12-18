@@ -118,3 +118,67 @@ describe('buildNanoGenPayload reference handling (URL-first)', () => {
     expect(backend.reference_images![0].image_url).toBeUndefined();
   });
 });
+
+describe('buildNanoGenPayload for explicit Nano Banana 3 tasks', () => {
+  const source = imageNode('source');
+  const mask = imageNode('mask');
+  const target: StudioNode = {
+    ...nanoNode('generator'),
+    data: {
+      model: 'nano-banana-3',
+      positivePrompt: 'Change the lamp to brass',
+      task: 'mask_edit',
+      imageSize: '2K',
+    },
+  };
+  const nodes = [source, mask, target];
+  const sourceWire = refEdge('source', 'generator');
+  const maskWire = { ...refEdge('mask', 'generator'), targetHandle: 'mask-in' };
+  const resolved = new Map<string, NodeOutput>([
+    ['source', { type: 'image', base64: 'U09VUkNF', mimeType: 'image/jpeg' }],
+    [
+      'mask',
+      {
+        type: 'image',
+        base64: '',
+        url: 'https://store.example/mask.png',
+        mimeType: 'image/png',
+        storageBucket: 'media-library',
+        storagePath: 'asset/mask.png',
+      },
+    ],
+  ]);
+
+  it('preserves a mask loaded from Library storage as its own input', () => {
+    const payload = buildNanoGenPayload(target, resolved, nodes, [maskWire, sourceWire], 'b')!;
+    const wire = toBackendPayload(payload);
+    expect(wire.task).toBe('mask_edit');
+    expect(wire.reference_images).toHaveLength(1);
+    expect(wire.reference_images?.[0]).toMatchObject({ data: 'U09VUkNF', mime_type: 'image/jpeg' });
+    expect(wire.mask_image).toMatchObject({
+      image_url: 'https://store.example/mask.png',
+      storage_bucket: 'media-library',
+      storage_path: 'asset/mask.png',
+      mime_type: 'image/png',
+    });
+  });
+
+  it('refuses a missing source or mask and directs layer tasks to their action node', () => {
+    expect(() => buildNanoGenPayload(target, resolved, nodes, [sourceWire], 'b')).toThrow(
+      'needs a mask',
+    );
+    expect(() => buildNanoGenPayload(target, resolved, nodes, [maskWire], 'b')).toThrow(
+      'needs a source',
+    );
+    const layers = { ...target, data: { ...target.data, task: 'layered_svg' } };
+    expect(() => buildNanoGenPayload(layers, resolved, nodes, [sourceWire], 'b')).toThrow(
+      'dedicated Canvas action',
+    );
+  });
+
+  it('builds an upscale for a source without a positive prompt', () => {
+    const upscale = { ...target, data: { ...target.data, task: 'upscale', positivePrompt: '' } };
+    const payload = buildNanoGenPayload(upscale, resolved, nodes, [sourceWire], 'b')!;
+    expect(toBackendPayload(payload)).toMatchObject({ task: 'upscale', image_size: '2K' });
+  });
+});

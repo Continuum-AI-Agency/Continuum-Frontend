@@ -5,6 +5,10 @@ import { generationErrorCopy } from './generationErrorCopy';
 import { translateStudioMetadata } from './studioPresentation';
 
 export const workflowMessageKeys = [
+  'nb3_source_required',
+  'nb3_mask_required',
+  'nb3_task_invalid_settings',
+  'nb3_task_individual_inputs',
   'batchRefusalKind',
   'batchRefusalCap',
   'batchSelectBrand',

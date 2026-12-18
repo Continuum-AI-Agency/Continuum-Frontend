@@ -14,8 +14,10 @@ import {
   type EditorProjectV2,
   editorBriefSchema,
   editorCutKindSchema,
+  editorDuckingSchema,
   editorMarkerSchema,
   editorProjectV2Schema,
+  editorTimelineSnapshotSchema,
 } from './editor-project-v2';
 import {
   clipMotionPresetIdSchema,
@@ -200,6 +202,80 @@ export type VideoEditorCommit = z.infer<typeof videoEditorCommitSchema>;
 const committed = <T extends z.ZodRawShape>(extra: T) =>
   z.object({ commit: videoEditorCommitSchema, ...extra }).strict();
 
+const exportReadOptions = {
+  waitSeconds: z.number().int().min(0).max(MCP_STATUS_HOLD_MAX_SECONDS).optional(),
+  linkHours: z.number().int().min(1).max(24).optional(),
+};
+const exportDetails = {
+  progress: z.number().min(0).max(1).optional(),
+  assetId: z.string().optional(),
+  downloadUrl: z.string().optional(),
+  sha256: z.string().optional(),
+  error: z.string().optional(),
+  retryable: z.boolean().optional(),
+};
+const submittedTimelineSchema = editorTimelineSnapshotSchema
+  .omit({
+    sourceRevision: true,
+    sourceFingerprint: true,
+    brief: true,
+    exportSettings: true,
+  })
+  .extend({
+    schemaVersion: z.literal(2),
+    captionMode: z.enum(['burn_in', 'none']).default('burn_in'),
+    canvas: editorTimelineSnapshotSchema.shape.canvas.unwrap(),
+    transitions: editorTimelineSnapshotSchema.shape.transitions.default([]),
+  });
+export const compactCutSchema = z
+  .object({
+    canvas: submittedTimelineSchema.shape.canvas.pick({ width: true, height: true }).strict(),
+    clips: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).optional(),
+            assetId: z.string().uuid(),
+            versionId: z.string().uuid(),
+            durationSec: z.number().positive(),
+            sourceInSec: z.number().nonnegative().optional(),
+            mediaKind: z.enum(['video', 'image']).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict();
+
+function expandCut({
+  canvas,
+  clips,
+}: z.infer<typeof compactCutSchema>): z.input<typeof submittedTimelineSchema> {
+  let durationSec = 0;
+  const picture = clips.map(
+    ({ id, assetId, versionId, durationSec: length, sourceInSec, mediaKind }, index) => {
+      const timelineStartSec = durationSec;
+      durationSec += length;
+      return {
+        id: id ?? 'shot-' + index,
+        kind: 'video' as const,
+        timelineStartSec,
+        durationSec: length,
+        ...(sourceInSec !== undefined ? { sourceInSec } : {}),
+        ...(mediaKind === 'image' ? { mediaKind, audioEnabled: false } : {}),
+        source: { sourceType: 'library_asset' as const, assetId, renditionId: versionId },
+      };
+    },
+  );
+  return {
+    schemaVersion: 2,
+    canvas,
+    durationSec,
+    tracks: [{ id: 'main', name: 'Picture', kind: 'video', order: 0, clips: picture }],
+  };
+}
+
 const jobStateSchema = z.enum(['queued', 'running', 'completed', 'failed']);
 
 /** A generation's price before it runs, as the meter will bill it. */
@@ -222,6 +298,7 @@ export const videoEditorCompactClipSchema = z
     sourceInSec: secSchema.optional(),
     playbackRate: z.number().optional(),
     sourceAssetId: z.string().optional(),
+    mediaKind: z.enum(['video', 'image', 'graphic']).optional(),
     label: z.string().optional(),
     text: z.string().optional(),
   })
@@ -651,10 +728,30 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Write word-timed animated captions from the speech on the timeline into a caption track, replacing existing auto-captions.',
+      'Write word-timed captions using audible timeline speech or supplied script text. Can restrict transcription to selected tracks. Replaces existing auto-captions.',
     input: z
       .object({
         ...projectRef,
+        trackIds: z
+          .array(z.string().min(1).max(200))
+          .min(1)
+          .max(64)
+          .refine((ids) => new Set(ids).size === ids.length, 'List every selected track only once.')
+          .optional()
+          .describe(
+            'Audio or video track IDs to caption. Muted, disabled, and silent clips are skipped.',
+          ),
+        script: z
+          .string()
+          .trim()
+          .min(1)
+          .max(5000)
+          .refine(
+            (text) => text.split(/\s+/u).every((word) => word.length <= 500),
+            'Each caption word can have up to 500 characters.',
+          )
+          .optional()
+          .describe('Exact script text to align with the speech on selected tracks.'),
         style: videoEditorCaptionStyleSchema.default('classic'),
         highlight: z.enum(['none', 'word', 'karaoke']).default('word'),
         maxWordsPerLine: z.number().int().min(1).max(12).default(4),
@@ -693,7 +790,7 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'operate',
     description:
-      'Correct spelling in existing timed caption cues without regenerating captions or changing word timing, confidence or emphasis. Each replacement must have the same number of words. Get full project data for cue IDs first. All corrections commit together and undo together.',
+      'Replace text in existing caption cues without moving the cue. Same-count corrections keep word timing; insertions and deletions retime changed words within the cue. All corrections commit together and undo together.',
     input: z
       .object({
         ...projectRef,
@@ -701,7 +798,18 @@ export const VIDEO_EDITOR_OPS = {
         cues: z
           .array(
             z
-              .object({ clipId: z.string().min(1), text: z.string().trim().min(1).max(5000) })
+              .object({
+                clipId: z.string().min(1),
+                text: z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(5000)
+                  .refine((text) => {
+                    const words = text.split(/\s+/u);
+                    return words.length <= 200 && words.every((word) => word.length <= 500);
+                  }, 'Use up to 200 words, with at most 500 characters per word.'),
+              })
               .strict(),
           )
           .min(1)
@@ -790,19 +898,35 @@ export const VIDEO_EDITOR_OPS = {
       clipIds: z.array(z.string()).optional(),
     }),
   },
+  delete_clip: {
+    group: 'edit',
+    commits: true,
+    scope: 'project',
+    access: 'operate',
+    description:
+      'Delete one clip. Main-track deletion closes the gap and carries later layers with their shots. Undo restores the edit.',
+    input: z
+      .object({
+        ...projectRef,
+        clipId: z.string().min(1),
+        expectedRevision: z.number().int().nonnegative(),
+      })
+      .strict(),
+    output: committed({}),
+  },
   add_clip: {
     group: 'edit',
     commits: true,
     scope: 'project',
     access: 'operate',
     description:
-      'Place a Library or pool asset on the timeline at a time: video on a video track, an image as an overlay, audio on an audio track. versionId keeps a specific stored version; omit it to use the current head. sourceInSec/durationSec trim it; newTrack puts it on a track of its own.',
+      'Place a Library asset. atSec="end" appends video or a still to the main track. Images otherwise overlay unless a video track is named. versionId keeps a specific stored version; omit it to use the current head. sourceInSec/durationSec trim it; newTrack puts it on a track of its own.',
     input: z
       .object({
         ...projectRef,
         assetId: z.string().min(1),
         versionId: z.string().uuid().optional(),
-        atSec: secSchema.default(0),
+        atSec: secSchema.or(z.literal('end')).default(0),
         trackId: z.string().optional(),
         newTrack: z.boolean().default(false),
         sourceInSec: secSchema.optional(),
@@ -1051,18 +1175,67 @@ export const VIDEO_EDITOR_OPS = {
       })
       .strict(),
   },
+  submit_timeline: {
+    group: 'ship',
+    commits: true,
+    scope: 'brand',
+    access: 'operate',
+    description:
+      'Create an editable project and queue its MP4 in one call. For a straight cut use timeline {canvas:{width,height},clips:[{assetId,versionId,durationSec}]}. waitSeconds holds for the download. For layers supply a v2 timeline with pinned Library sources (sourceType library_asset, assetId, renditionId = version ID), absolute seconds, ordered tracks and optional transitions. Reuse idempotencyKey only for identical retries. callbackDestinationId requests a signed terminal webhook; export_status can also read the job.',
+    input: z
+      .object({
+        idempotencyKey: z.string().trim().min(8).max(128),
+        title: z.string().trim().min(1).max(500),
+        callbackDestinationId: z.string().uuid().optional(),
+        ...exportReadOptions,
+        timeline: z.union([
+          submittedTimelineSchema,
+          compactCutSchema.transform(expandCut).pipe(submittedTimelineSchema),
+        ]),
+      })
+      .strict(),
+    output: committed({
+      projectId: projectIdSchema,
+      jobId: z.string(),
+      state: jobStateSchema,
+      warnings: z.array(z.string()),
+      ...exportDetails,
+    }),
+  },
+  nle_export: {
+    group: 'ship',
+    commits: false,
+    scope: 'project',
+    access: 'read',
+    description:
+      'Export OTIO timing with pinned media links and a source snapshot; unsupported effects remain metadata. FCPXML and EDL accept simple silent 30 fps cuts only.',
+    input: z.object({ ...projectRef, format: z.enum(['fcpxml', 'edl', 'otio']) }).strict(),
+    output: z
+      .object({
+        format: z.enum(['fcpxml', 'edl', 'otio']),
+        content: z.string(),
+        warnings: z.array(z.string()),
+      })
+      .strict(),
+  },
   export: {
     group: 'ship',
     commits: false,
     scope: 'project',
     access: 'operate',
     description:
-      'Render the timeline to an MP4 on the render service and save it to the Library. Read export_status with the returned jobId and waitSeconds.',
+      'Render the timeline to an MP4 and save it to the Library. callbackDestinationId requests a signed terminal webhook; export_status can also read the job.',
     input: z
       .object({
         ...projectRef,
         preset: platformExportPresetIdSchema.optional(),
+        expectedFingerprint: z.string().min(1).optional(),
+        browserClientId: z
+          .string()
+          .regex(/^browser-[0-9a-f-]{36}$/i)
+          .optional(),
         captionMode: z.enum(['burn_in', 'none']).default('burn_in'),
+        callbackDestinationId: z.string().uuid().optional(),
       })
       .strict(),
     output: z
@@ -1075,25 +1248,19 @@ export const VIDEO_EDITOR_OPS = {
     scope: 'project',
     access: 'read',
     description:
-      'Progress of an export, held until it settles with waitSeconds; when completed, the Library asset, sha256 and a 1 h download URL.',
+      'Progress of an export, held until it settles with waitSeconds; when completed, the Library asset, sha256 and a download URL valid for linkHours (1–24, default 1).',
     input: z
       .object({
         ...projectRef,
         jobId: z.string(),
-        /** Hold the read until the export settles, up to this long. */
-        waitSeconds: z.number().int().min(0).max(MCP_STATUS_HOLD_MAX_SECONDS).optional(),
+        ...exportReadOptions,
       })
       .strict(),
     output: z
       .object({
         jobId: z.string(),
         state: jobStateSchema,
-        progress: z.number().min(0).max(1).optional(),
-        assetId: z.string().optional(),
-        downloadUrl: z.string().optional(),
-        sha256: z.string().optional(),
-        error: z.string().optional(),
-        retryable: z.boolean().optional(),
+        ...exportDetails,
       })
       .strict(),
   },
@@ -1143,7 +1310,7 @@ export const VIDEO_EDITOR_OPS = {
         /** headless_concept: which concept makes the reel. */
         concept: headlessGrammarSchema.optional(),
         /** music_bed: dip under speech on the timeline. */
-        duck: z.boolean().default(true),
+        duck: z.union([z.boolean(), editorDuckingSchema]).default(true),
         /** Price the generation and return its cost; nothing is generated or spent. */
         dryRun: z.boolean().default(false),
         /** Refuse before any spend when the generation could cost more than this, in USD. */
@@ -1151,7 +1318,11 @@ export const VIDEO_EDITOR_OPS = {
         /** Your key for this ask: a retry with it returns the job it started (24 h) instead of paying again. */
         idempotencyKey: z.string().min(8).max(128).optional(),
       })
-      .strict(),
+      .strict()
+      .refine((input) => typeof input.duck === 'boolean' || input.quickStart === 'music_bed', {
+        path: ['duck'],
+        message: 'Custom ducking applies only to music beds.',
+      }),
     output: z
       .object({
         /** Absent on a dry run: nothing was started. */

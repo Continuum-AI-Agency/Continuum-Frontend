@@ -606,7 +606,7 @@ function VisualClipInspector({
       </div>
       <MotionPresetsSection clip={clip} getPlayheadSec={store.getSec} runOp={runOp} />
       <KeyframeLane clip={clip} audio={onMain} store={store} onEdit={now} onSettle={schedule} />
-      <LookSection clip={clip} runOp={runOp} />
+      <LookSection key={clip.id} clip={clip} runOp={runOp} />
     </div>
   );
 }

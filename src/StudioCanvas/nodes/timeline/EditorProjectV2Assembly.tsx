@@ -183,7 +183,7 @@ export function EditorProjectV2Assembly({
       const clip = clipById.get(clipId);
       if (!clip) return undefined;
       return {
-        kind: 'video',
+        kind: clip.mediaKind ?? 'video',
         url: urls.get(clip.id),
         trimStartSec: clip.sourceInSec,
         speed: clip.playbackRate,
@@ -296,7 +296,7 @@ export function EditorProjectV2Assembly({
     );
     return {
       id: clip.id,
-      kind: clip.kind === 'video' || clip.mediaKind === 'video' ? 'video' : 'image',
+      kind: clip.mediaKind === 'image' || clip.mediaKind === 'graphic' ? 'image' : 'video',
       url,
       sourceSec:
         (clip.sourceInSec ?? 0) + effectTimeSec * (clip.kind === 'video' ? clip.playbackRate : 1),
@@ -575,7 +575,9 @@ export function EditorProjectV2Assembly({
               ) : null
             }
             mediaMuted={
-              audioPreview.active || (active ? !clipById.get(active.item.id)?.audioEnabled : true)
+              audioPreview.active ||
+              Boolean(videoTrack?.muted) ||
+              (active ? !clipById.get(active.item.id)?.audioEnabled : true)
             }
           />
           <div className="flex min-h-0 flex-col gap-2">
