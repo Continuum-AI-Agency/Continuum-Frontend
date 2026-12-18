@@ -408,10 +408,6 @@
     "platformUnknown": "Plataforma desconocida",
     "imageAlt": "Imagen del borrador {index}",
     "status": "{status, select, draft {Borrador} placeholder {Marcador} approved {Aprobado} scheduled {Programado} published {Publicado} failed {Fallido} other {Desconocido}}",
-    "impersonationTitle": "¿Por qué necesitas iniciar sesión como {email}?",
-    "impersonationDescription": "La suplantación abre una sesión real como este cliente. Usa Ver como cuando solo necesites mirar. Tu motivo queda en el registro de auditoría.",
-    "impersonationReasonLabel": "Motivo",
-    "impersonationConfirm": "Generar enlace",
     "externalMedia": "Enlace externo ({host}), no se carga"
   }
 }

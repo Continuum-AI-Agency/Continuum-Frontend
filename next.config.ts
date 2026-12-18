@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { getApiBaseUrl } from './src/lib/api/config';
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
 const tsconfigPath = process.env.NEXT_TSCONFIG_PATH?.trim();
@@ -142,7 +143,14 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    const api = getApiBaseUrl();
     return [
+      // Keep Planner and queue reads available when the browser cannot reach the API host.
+      ...[
+        '/api/organic/publish-accounts',
+        '/api/organic/calendar/drafts/:id/publish-plan',
+        '/api/media/client-render-jobs',
+      ].map((source) => ({ source, destination: `${api}${source}` })),
       {
         source: '/ingest/static/:path*',
         destination: 'https://us-assets.i.posthog.com/static/:path*',

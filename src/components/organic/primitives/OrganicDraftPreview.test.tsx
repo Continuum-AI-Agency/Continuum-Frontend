@@ -1041,6 +1041,37 @@ describe('OrganicDraftPreview — the publish plan', () => {
     expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy();
   });
 
+  it('checks the new account only after the optimistic selection has been saved', async () => {
+    const draft = baseDraft({
+      backendDraftId: 'be-pending-pick',
+      targetAccountId: 'foreign',
+      publishingAssets: [image()],
+    });
+    const preview = (row: OrganicCalendarDraft) => (
+      <OrganicDraftPreview draft={row} brandProfileId="brand-1" onApprove={mock()} />
+    );
+    const reads = () => httpCalls.filter((call) => call.path.includes('/be-pending-pick/publish-plan'));
+    dryRunResponse = dryRun([account], 'foreign');
+    const { container, rerender } = render(preview(draft));
+    await waitFor(() => expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy());
+
+    const picked = { ...draft, targetAccountId: account.id };
+    calendarStoreState.pendingDraftEdits = { [draft.id]: { fields: ['account'] } };
+    try {
+      rerender(preview(picked));
+      expect(reads()).toHaveLength(1);
+    } finally {
+      calendarStoreState.pendingDraftEdits = {};
+    }
+    dryRunResponse = dryRun([account], account.id);
+    rerender(preview({ ...picked, updatedAt: 'T1' }));
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    await waitFor(() =>
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+    );
+    expect(container.querySelector('[data-readiness-fix="account"]')).toBeNull();
+  });
+
   it('asks again on return from connecting an account, and the blocker clears', async () => {
     dryRunResponse = dryRun([], 'acct-1');
     const { container } = render(

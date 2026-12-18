@@ -215,6 +215,7 @@ export function ReviewIdentityRow({
   onSelectAccount,
   pickerDisabledReason = null,
   accountsLoading = false,
+  retryAccounts,
   summary,
   menu,
   onClose,
@@ -233,6 +234,7 @@ export function ReviewIdentityRow({
   pickerDisabledReason?: string | null;
   /** The candidates are still loading: the stamp is not yet known to be missing. */
   accountsLoading?: boolean;
+  retryAccounts?: () => void;
   /** "Carousel · Tue Oct 13, 10:00 AM PDT". */
   summary: string;
   menu: React.ReactNode;
@@ -243,6 +245,7 @@ export function ReviewIdentityRow({
   const stamped = findAccount(accounts, selectedAccountId);
   const name = stamped ? accountName(stamped) : null;
   const noAccounts = accounts.length === 0 && !accountsLoading;
+  const loadFailed = noAccounts && Boolean(retryAccounts);
   const reasonId = React.useId();
   const accountText = (
     <span
@@ -257,9 +260,11 @@ export function ReviewIdentityRow({
       {name ??
         (accountsLoading
           ? uiText('loading_account_e180208')
-          : noAccounts
-            ? uiText('no_account_connected_d0381c5')
-            : uiText('choose_account_3be3203'))}
+          : loadFailed
+            ? uiText('accountsLoadError')
+            : noAccounts
+              ? uiText('no_account_connected_d0381c5')
+              : uiText('choose_account_3be3203'))}
     </span>
   );
 
@@ -314,7 +319,11 @@ export function ReviewIdentityRow({
               </>
             )}
           </h2>
-          {noAccounts ? (
+          {loadFailed ? (
+            <button type="button" onClick={retryAccounts} className={linkClass}>
+              {uiText('retry_942087c')}
+            </button>
+          ) : noAccounts ? (
             <a
               href={INTEGRATIONS_SETTINGS_HREF}
               target="_blank"

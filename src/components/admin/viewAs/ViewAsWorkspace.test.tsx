@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { ImpersonationReasonDialog } from './ImpersonationReasonDialog';
 import { ViewAsWorkspace } from './ViewAsWorkspace';
 import type { EdgeInvoker, ViewAsWeek } from './viewAsClient';
 
@@ -166,24 +165,5 @@ describe('ViewAsWorkspace', () => {
     expect(alert.textContent).toContain('Could not load the Planner week');
     expect(alert.textContent).toContain('Forbidden');
     expect(screen.queryByTestId('view-as-week')).toBeNull();
-  });
-});
-
-describe('ImpersonationReasonDialog', () => {
-  it('only confirms with a non-blank reason, and hands back the trimmed text', () => {
-    const confirmed: string[] = [];
-    render(
-      <ImpersonationReasonDialog
-        open
-        onOpenChange={() => {}}
-        targetEmail="customer@example.test"
-        onConfirm={(reason) => confirmed.push(reason)}
-      />,
-    );
-    const confirm = screen.getByRole('button', { name: 'Generate link' });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: '  Ticket 9 ' } });
-    fireEvent.click(confirm);
-    expect(confirmed).toEqual(['Ticket 9']);
   });
 });

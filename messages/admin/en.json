@@ -408,10 +408,6 @@
     "platformUnknown": "Unknown platform",
     "imageAlt": "Draft image {index}",
     "status": "{status, select, draft {Draft} placeholder {Placeholder} approved {Approved} scheduled {Scheduled} published {Published} failed {Failed} other {Unknown}}",
-    "impersonationTitle": "Why do you need to sign in as {email}?",
-    "impersonationDescription": "Impersonation opens a real session as this customer. Use View as when you only need to look. Your reason is recorded in the audit log.",
-    "impersonationReasonLabel": "Reason",
-    "impersonationConfirm": "Generate link",
     "externalMedia": "External link ({host}), not loaded"
   }
 }

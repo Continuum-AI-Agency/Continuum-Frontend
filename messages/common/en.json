@@ -1464,8 +1464,8 @@
   "apiUnreachableTitle": "Continuum's servers can't be reached from this browser.",
   "apiUnreachableBody": "Pages may look empty until the connection comes back. If this keeps happening, check your network, VPN or firewall.",
   "apiUnreachableDismiss": "Dismiss",
-  "apiTroubleTitle": "Continuum's servers are having trouble right now.",
-  "apiTroubleBody": "Some pages may not load or save. This usually clears up on its own; try again in a moment.",
+  "apiTroubleTitle": "Some requests are taking too long or failing.",
+  "apiTroubleBody": "Check whether your changes were saved before trying again.",
   "impersonationNotice": "You are viewing as {email}; changes affect the customer.",
   "impersonationNoticeNoEmail": "You are viewing as this customer; changes affect the customer."
 }

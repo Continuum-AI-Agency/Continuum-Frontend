@@ -19,7 +19,7 @@ import {
   useFocusRequest,
   who,
 } from './shared';
-import { VisualCompare } from './visual';
+import { hasVisual, VisualCompare } from './visual';
 
 const PUBLISHED = 'published';
 
@@ -50,7 +50,6 @@ export function CoreHistory({
         }}
       />
       <CompareVersions brandId={brandId} assetId={assetId} from={from} to={to} request={request} />
-      <VisualCompare brandId={brandId} assetId={assetId} from={from} to={to} />
     </>
   );
 }
@@ -125,26 +124,32 @@ function VersionList({
   );
 }
 
-function CompareVersions({
+export function CompareVersions({
   brandId,
   assetId,
   from,
   to,
   request,
-}: HistoryScope & { from: string | null; to: string | null; request: FocusRequest }) {
+}: HistoryScope & {
+  from: string | null;
+  to: string | null;
+  request: FocusRequest;
+}) {
   const translateUi = useUiTranslations('forge');
   const diff = useForgeDiff({ brandId, assetId }, from, to);
   const changes = diffChanges(diff.data);
   const files = filePaths(diff.data?.files);
   // Picking the second version asks for the compare: focus moves to it once it is read (a refused
-  // read takes focus itself). The Visual compare's polls re-read this diff; they answer nobody.
+  // read takes focus itself). With stills, the answer is the visual compare inside it; its still
+  // reads answer nobody.
   const answer = useFocusOn<HTMLElement>(
     from && to && diff.data ? `${from}:${to}:${diff.dataUpdatedAt}` : null,
     request,
   );
+  const visual = from && to && diff.data && hasVisual(diff.data) ? diff.data : null;
   return (
     <section
-      ref={answer}
+      ref={visual ? undefined : answer}
       tabIndex={-1}
       aria-label={translateUi('compare_e888155d')}
       className={`flex flex-col gap-1 ${FOCUS_RING}`}
@@ -156,13 +161,24 @@ function CompareVersions({
         </p>
       ) : diff.error ? (
         <Refusal error={diff.error} request={request} onRefresh={() => diff.refetch()} />
-      ) : diff.data && !changes.length && !files.length ? (
+      ) : diff.data && !visual && !changes.length && !files.length ? (
         <p className="text-muted-foreground text-sm">
           {translateUi('no_changes_between_these_versions_0238efad')}
         </p>
       ) : (
         <>
-          <ChangeList changes={changes} />
+          {visual ? (
+            <VisualCompare
+              ref={answer}
+              key={`${from}:${to}`}
+              refetch={diff.refetch}
+              fetching={diff.isFetching}
+              diff={visual}
+              changes={changes}
+            />
+          ) : (
+            <ChangeList changes={changes} />
+          )}
           {files.length ? (
             <p className="text-muted-foreground text-xs">
               {translateUi('files_changed_b42c8ffb')}: {files.join(', ')}
