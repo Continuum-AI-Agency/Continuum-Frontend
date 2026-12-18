@@ -1,13 +1,12 @@
 'use client';
 
-// Family "visual" (L05): where the two compared versions' stills differ, beside the compare.
-import { useQuery } from '@tanstack/react-query';
+// Family "visual" (L05): the parts a compare changed, by name, beside where the two versions' stills
+// differ.
 import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
+import { type Ref, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { readForgeHistory } from '@/lib/library/templateSources';
-import { Refusal } from './refusals';
-import { type HistoryScope, useHistoryKeys } from './shared';
+import { ChangeList } from './changes';
+import { FOCUS_RING, type ForgeChange } from './shared';
 
 /** A version's still as forge-store's producer records it (stills.rs), with `url` when the answer gives one. */
 type ForgeStill = {
@@ -30,66 +29,120 @@ export type ForgeVisual = {
   boxes?: ForgeBox[];
   error?: { code: string; message?: string };
 };
-type VisualDiff = {
+/** Where each side's still stands (catalog.rs `still_state`): `pending` once a read has started it. */
+type StillState = {
+  tree?: string;
+  state?: 'ready' | 'pending' | 'missing' | 'refused';
+  refused?: string;
+} | null;
+export type VisualDiff = {
   from?: { tree?: string } | null;
   to?: { tree?: string } | null;
   visual?: ForgeVisual | null;
+  stills?: { from?: StillState; to?: StillState } | null;
 };
 
-// About a minute of waiting; after that the compare says so and offers to ask again by hand.
-const WAIT_FOR_MS = 60_000;
+const refusal = (diff: VisualDiff) =>
+  [diff.stills?.from, diff.stills?.to].find((side) => side?.state === 'refused');
 
 /**
- * forge-store answers `visual: null` until both versions have a still, and starts producing a
- * missing one on that read, so a null with both trees named means "being made": the events loop
- * (history/events.ts) asks again on each answer it gets.
+ * forge-store answers `visual: null` until both versions have a still and marks a side `pending`
+ * once a read has started making it, so that answer asks to be read again. An answer from before
+ * `stills` was sent says the same by naming both trees.
  */
-export const stillPending = (diff: VisualDiff | undefined) =>
-  Boolean(diff && !diff.visual && diff.from?.tree && diff.to?.tree);
+export const stillPending = (diff: VisualDiff | null | undefined) =>
+  Boolean(
+    diff &&
+    !diff.visual &&
+    !refusal(diff) &&
+    (diff.stills
+      ? [diff.stills.from, diff.stills.to].some((side) => side?.state === 'pending')
+      : diff.from?.tree && diff.to?.tree),
+  );
 
-/** The compared versions' stills side by side, their changed areas outlined. */
+/** A compare that has, or is making, its visual part. */
+export const hasVisual = (diff: VisualDiff | null | undefined) =>
+  Boolean(diff?.visual || (diff?.stills?.from && diff.stills.to)) || stillPending(diff);
+
+/**
+ * The waits before each read again of a pending compare: a warm still lands within them. A slower
+ * one is left to "Check again", which waits as long once more, so the reads stay bounded.
+ */
+export const STILL_WAITS_MS = [400, 800, 1200];
+
+/** Short retries and the event loop refresh the same comparison, so either can finish it. */
 export function VisualCompare({
-  from,
-  to,
-  ...scope
-}: HistoryScope & { from: string | null; to: string | null }) {
-  return from && to ? <VisualPair {...scope} from={from} to={to} /> : null;
-}
-
-function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: string; to: string }) {
+  ref,
+  diff,
+  changes,
+  refetch,
+  fetching,
+}: {
+  ref?: Ref<HTMLElement>;
+  diff: VisualDiff;
+  changes: ForgeChange[];
+  refetch: (options: { cancelRefetch: boolean }) => Promise<unknown>;
+  fetching: boolean;
+}) {
   const translateUi = useUiTranslations('forge');
-  const { key } = useHistoryKeys({ brandId, assetId });
-  // The wait runs a minute from here; "Check again" moves it so a slow still gets another minute.
-  const [waitSince, setWaitSince] = useState(() => Date.now());
-  const diff = useQuery({
-    queryKey: key('diff', from, to),
-    queryFn: () => readForgeHistory<VisualDiff>(brandId, assetId, 'diff', { from, to }),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-  const pending = stillPending(diff.data);
-  const waiting = diff.dataUpdatedAt - waitSince < WAIT_FOR_MS;
-  const visual = diff.data?.visual;
-  if (!pending && !visual && !diff.error) return null;
+  const [attempt, setAttempt] = useState(0);
+  const pending = stillPending(diff);
+  const delay = STILL_WAITS_MS[attempt];
+  useEffect(() => {
+    if (!pending || delay === undefined || fetching) return;
+    const timer = setTimeout(() => {
+      setAttempt((n) => n + 1);
+      void refetch({ cancelRefetch: false });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [pending, delay, fetching, refetch]);
+  const waiting = fetching || delay !== undefined;
+  const visual = diff.visual;
+  const refused = refusal(diff);
+  const title = translateUi('visual_compare_eedeea61');
   const checkAgain = (
     <Button
       size="sm"
       variant="outline"
       className="self-start"
+      disabled={fetching}
       onClick={() => {
-        setWaitSince(Date.now());
-        void diff.refetch();
+        setAttempt(0);
+        if (!pending) void refetch({ cancelRefetch: false });
       }}
     >
       {translateUi('check_again_fb7099ad')}
     </Button>
   );
-  const title = translateUi('visual_compare_eedeea61');
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="font-medium text-sm">{title}</h3>
-      {diff.error ? (
-        <Refusal error={diff.error} request={null} onRefresh={() => diff.refetch()} />
-      ) : pending || !visual ? (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-label={title}
+      className={`flex flex-col gap-2 ${FOCUS_RING}`}
+    >
+      <h4 className="font-medium text-sm">{title}</h4>
+      <ChangeList changes={changes} />
+      {visual?.error || refused ? (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {translateUi('the_stills_could_not_be_compared_e53eadd1')}{' '}
+            <code className="text-xs">
+              {visual?.error?.code ?? refused?.refused ?? translateUi('refused_66b87354')}
+            </code>
+          </p>
+          {checkAgain}
+        </>
+      ) : visual ? (
+        <StillsCompared visual={visual} />
+      ) : !pending ? (
+        <>
+          <p role="status" className="text-muted-foreground text-sm">
+            {translateUi('history_stills_missing')}
+          </p>
+          {checkAgain}
+        </>
+      ) : (
         <>
           <p aria-live="polite" className="text-muted-foreground text-sm">
             {waiting
@@ -98,16 +151,6 @@ function VisualPair({ brandId, assetId, from, to }: HistoryScope & { from: strin
           </p>
           {waiting ? null : checkAgain}
         </>
-      ) : visual.error ? (
-        <>
-          <p className="text-muted-foreground text-sm">
-            {translateUi('the_stills_could_not_be_compared_e53eadd1')}{' '}
-            <code className="text-xs">{visual.error.code}</code>
-          </p>
-          {checkAgain}
-        </>
-      ) : (
-        <StillsCompared visual={visual} />
       )}
     </section>
   );
@@ -131,7 +174,9 @@ function StillsCompared({ visual }: { visual: ForgeVisual }) {
                 style: 'percent',
                 maximumFractionDigits: 2,
               }),
-              areas: translateUi('count_areas_8f2d6a10', { count: boxes.length }),
+              areas: translateUi('count_areas_8f2d6a10', {
+                count: boxes.length,
+              }),
             })
           : translateUi('no_pixel_changed_between_these_vers_6283cad5')}
       </p>

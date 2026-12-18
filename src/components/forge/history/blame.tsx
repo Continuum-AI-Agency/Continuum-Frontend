@@ -34,7 +34,11 @@ type BlameEntry = {
   at?: string;
   derived?: boolean;
 };
-type ForgeBlame = { at: string; targets: Record<string, BlameEntry> };
+type ForgeBlame = {
+  at: string;
+  targets: Record<string, BlameEntry>;
+  unrecorded?: string[];
+};
 /** A version a failed check was bisected over (`GET …/blame?target=`), with what it did to the part. */
 type Suspect = { version: string; by: unknown; firstBad: boolean; ops: ForgeOp[] };
 type ForgeCulprit = {
@@ -199,6 +203,11 @@ export function BlameView({
 
   return (
     <div className="flex flex-col gap-1">
+      {blame.data?.unrecorded?.length ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          {translateUi('history_incomplete')}
+        </p>
+      ) : null}
       {byLayer.size ? (
         <ul className="flex flex-col divide-y rounded-md border">
           {[...byLayer].map(([layer, parts], index) => (
@@ -232,7 +241,7 @@ export function BlameView({
             </li>
           ))}
         </ul>
-      ) : blame.isSuccess ? (
+      ) : blame.isSuccess && !blame.data?.unrecorded?.length ? (
         <p className="text-muted-foreground text-xs">
           {translateUi('nothing_has_been_changed_by_hand_ye_9688e5e7')}
         </p>

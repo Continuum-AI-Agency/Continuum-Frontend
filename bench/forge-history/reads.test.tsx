@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
+import { quietEvents } from './quietEvents';
 
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
@@ -40,8 +41,12 @@ const change = { comp: 'Main', layer: 'Titular', property: 'Source Text', before
 /** The panel over a stub that answers every read and write, and logs each one as `METHOD action`. */
 function mount(versions: ReturnType<typeof version>[], answers: Record<string, unknown> = {}) {
   const sent: string[] = [];
+  const quiet = quietEvents();
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/ai-studio/forge/events') {
+      return quiet.answer(url.href, init?.signal);
+    }
     const action = decodeURIComponent(url.pathname.split('/vcs/')[1] ?? url.pathname);
     const method = init?.method ?? 'GET';
     sent.push(`${method} ${action}`);
