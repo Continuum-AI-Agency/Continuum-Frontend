@@ -235,6 +235,37 @@ function reads(locale: GalleryLocale): Reads {
         figure: percent(s('Gana contra sus pares', 'Wins against its peers'), Number(rate)),
       })),
     },
+    'creative-hook-posts': {
+      orderedBy: s(
+        'Mejor interacción promedio primero · últimos 30 días',
+        'Best average engagement first · last 30 days',
+      ),
+      groups: [
+        { key: 'curiosity_gap', label: s('Brecha de curiosidad', 'Curiosity gap'), tone: 'good' },
+        {
+          key: 'problem_agitation',
+          label: s('Agitar el problema', 'Problem agitation'),
+          tone: 'good',
+        },
+      ],
+      items: [
+        ['curiosity_gap', 6.4],
+        ['curiosity_gap', 5.1],
+        ['curiosity_gap', 4.2],
+        ['problem_agitation', 4.8],
+        ['problem_agitation', 3.3],
+      ].map(([group, rate], i) => ({
+        id: `hook-post-${i + 1}`,
+        kind: i % 2 === 0 ? ('image' as const) : ('video' as const),
+        group: String(group),
+        thumbnailUrl: swatch(40 + i * 61),
+        caption: post(i + 1),
+        figures: [
+          percent(s('Tasa de interacción', 'Engagement rate'), Number(rate)),
+          count(s('Alcance', 'Reach'), 9_800 - i * 1_200),
+        ],
+      })),
+    },
     'organic-hook-leaderboard': {
       rankedBy: s('Mayor alcance promedio primero', 'Highest average reach first'),
       items: [

@@ -77,7 +77,7 @@ export const STARTER_PANEL_TYPES: Record<StarterPanelKey, readonly string[]> = {
     'creative-scale-pause',
     'creative-life',
     'creative-angle-winners',
-    'organic-hook-leaderboard',
+    'creative-hook-posts',
     'organic-reels-retention',
   ],
   // Organic Plus's metrics tab: the account's KPIs, its trend, the period, the posts, formats, audience.

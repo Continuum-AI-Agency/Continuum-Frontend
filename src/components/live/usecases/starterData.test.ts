@@ -18,6 +18,7 @@ describe('default panels’ invented reads', () => {
       'creative-scale-pause',
       'creative-life',
       'creative-angle-winners',
+      'creative-hook-posts',
       'organic-reels-retention',
     ]) {
       const data = starterRead(type, 'es') as { items: { thumbnailUrl?: string | null }[] };

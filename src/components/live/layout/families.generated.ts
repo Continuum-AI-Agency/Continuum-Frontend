@@ -272,6 +272,7 @@ export const LIVE_FAMILY_TYPES: Readonly<
     'compose-post',
     'creative-dna',
     'creative-dna-deployments',
+    'creative-hook-posts',
     'creative-insight-search',
     'creative-life',
     'creative-playbook-mix',

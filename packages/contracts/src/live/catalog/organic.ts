@@ -354,6 +354,21 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     requires: SOCIAL,
   },
   {
+    type: 'creative-hook-posts',
+    product: 'organic',
+    archetype: 'media_grid',
+    title: { es: 'Ganchos que funcionan', en: 'Hooks that work' },
+    question: {
+      es: '¿Qué ganchos usan nuestras publicaciones que mejor funcionan, y cuáles son?',
+      en: 'Which hooks do our best posts use, and which posts are they?',
+    },
+    size: 'XL',
+    kind: 'read',
+    source: TOP_POSTS,
+    params: [...ANALYTICS_PARAMS],
+    requires: SOCIAL,
+  },
+  {
     type: 'organic-bottom-posts',
     product: 'organic',
     archetype: 'media_grid',
@@ -565,7 +580,13 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
   },
   {
     type: 'organic-platform-compare',
-    morphsFrom: ['organic-kpi-strip', 'organic-facebook-page', 'organic-tiktok-account', 'organic-youtube-channel', 'organic-linkedin-page'],
+    morphsFrom: [
+      'organic-kpi-strip',
+      'organic-facebook-page',
+      'organic-tiktok-account',
+      'organic-youtube-channel',
+      'organic-linkedin-page',
+    ],
     product: 'organic',
     archetype: 'comparison',
     title: { es: 'Plataforma contra plataforma', en: 'Platform vs platform' },
