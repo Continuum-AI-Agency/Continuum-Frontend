@@ -44,16 +44,20 @@ function useFallbackHandlers(props: ArchetypeRendererProps): BriefPromptHandlers
 }
 
 /** The three buttons alone, for a body that draws the brief's text itself (the shell's BriefHeadline). */
-export function HomeBriefPrompts(props: ArchetypeRendererProps) {
+export function HomeBriefPrompts({
+  layout,
+  ...props
+}: ArchetypeRendererProps & { layout?: 'row' | 'column' }) {
   const live = useOptionalLiveContext();
   // Outside the Live shell (a shared snapshot, a gallery) nothing can ask or approve: no buttons.
-  return live ? <ShellBriefPrompts {...props} live={live} /> : null;
+  return live ? <ShellBriefPrompts {...props} live={live} layout={layout} /> : null;
 }
 
 function ShellBriefPrompts({
   live,
+  layout,
   ...props
-}: ArchetypeRendererProps & { live: LiveContextValue }) {
+}: ArchetypeRendererProps & { live: LiveContextValue; layout?: 'row' | 'column' }) {
   const { brandId, offline } = live;
   const shell = useBriefPromptHandlers();
   const fallback = useFallbackHandlers(props);
@@ -64,6 +68,7 @@ function ShellBriefPrompts({
       offline={offline}
       onAsk={handlers.onAsk}
       onOpen={handlers.onOpen}
+      layout={layout}
     />
   );
 }

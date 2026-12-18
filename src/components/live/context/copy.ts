@@ -37,6 +37,10 @@ type ContextCopy = {
   found: string;
   freeTextPlaceholder: string;
   save: string;
+  /** Closes a question without an answer: it does not matter for this brand. */
+  notImportant: string;
+  notImportantHint: string;
+  skipped: string;
   saving: string;
   saved: string;
   connect: string;
@@ -88,6 +92,9 @@ const ES: ContextCopy = {
   found: 'Lo que encontré',
   freeTextPlaceholder: 'O escribe tu respuesta',
   save: 'Guardar',
+  notImportant: 'No es importante',
+  notImportantHint: 'Cierra la pregunta: no hace falta contestarla',
+  skipped: 'No se vuelve a preguntar',
   saving: 'Guardando…',
   saved: 'Guardado en el conocimiento de marca',
   connect: 'Conectar',
@@ -148,6 +155,9 @@ const EN: ContextCopy = {
   found: 'What I found',
   freeTextPlaceholder: 'Or type your answer',
   save: 'Save',
+  notImportant: 'Not important',
+  notImportantHint: 'Closes the question: no need to answer it',
+  skipped: 'Will not be asked again',
   saving: 'Saving…',
   saved: 'Saved to brand knowledge',
   connect: 'Connect',

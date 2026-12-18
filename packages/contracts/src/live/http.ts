@@ -232,6 +232,11 @@ export const liveContextAnswerRequestSchema = z.object({
   /** The chosen option or the free text, in the user's words. */
   answer: z.string().trim().min(1).max(2000),
   locale: z.enum(['es', 'en']),
+  /**
+   * The person said it does not matter for the brand ("No es importante"): the question closes and
+   * counts as met, and the fact says so instead of filling the template with `answer`.
+   */
+  skip: z.boolean().optional(),
 });
 export type LiveContextAnswerRequest = z.infer<typeof liveContextAnswerRequestSchema>;
 

@@ -2,10 +2,12 @@
 
 // One "Complete your context" question: what Continuum asks, the options as chips (or a line of
 // text), why it asks, and what it found while reading the brand's platforms. Saving hands the answer
-// to the context route, which stores the fact and writes it to brand knowledge.
+// to the context route, which stores the fact and writes it to brand knowledge. "No es importante"
+// closes the question without an answer (owner, 2026-12-17: not every question needs one); it
+// counts toward the context ring like an answer and is not asked again.
 
 import type { ContextQuestion } from '@continuum/contracts';
-import { Check, Plug, ScanSearch } from 'lucide-react';
+import { Check, Plug, ScanSearch, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +48,7 @@ export function QuestionCard({
         <span className="min-w-0 truncate">
           <span className="font-medium text-foreground">{answerMutation.variables?.answer}</span>
           <span aria-hidden="true"> · </span>
-          {copy.saved}
+          {answerMutation.variables?.skip ? copy.skipped : copy.saved}
         </span>
       </div>
     );
@@ -59,6 +61,13 @@ export function QuestionCard({
       { onSuccess: () => onAnswered?.(question.key) },
     );
   };
+  const skip = () => {
+    if (answerMutation.isPending) return;
+    answerMutation.mutate(
+      { questionKey: question.key, answer: copy.notImportant, skip: true },
+      { onSuccess: () => onAnswered?.(question.key) },
+    );
+  };
 
   return (
     <article
@@ -66,9 +75,24 @@ export function QuestionCard({
       data-question-key={question.key}
       data-testid="context-question"
     >
-      <h3 className="text-sm font-medium leading-snug text-foreground">
-        {question.question[locale]}
-      </h3>
+      <div className="flex items-start gap-2">
+        <h3 className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
+          {question.question[locale]}
+        </h3>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          className="-mr-1.5 -mt-0.5 shrink-0 text-muted-foreground pointer-coarse:min-h-[44px]"
+          onClick={skip}
+          disabled={answerMutation.isPending}
+          title={copy.notImportantHint}
+          data-testid="context-not-important"
+        >
+          <X aria-hidden="true" data-icon="inline-start" />
+          {copy.notImportant}
+        </Button>
+      </div>
 
       <div className="flex gap-2 rounded-md bg-muted/40 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
         <ScanSearch aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-foreground/60" />

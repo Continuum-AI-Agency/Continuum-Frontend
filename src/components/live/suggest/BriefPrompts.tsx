@@ -10,8 +10,11 @@
 // form); it never changes an ad (owner rule: AI suggests, owner approves). A question is asked in
 // a session, the same path the chat's suggested questions take.
 //
-// Open canvas: no border, no box. Each button is a line — violet icon, the words, one line of why —
-// that takes the soft surface only under the pointer or the focus; nothing moves at rest.
+// Two layouts. `row` (a narrow card, a shared snapshot): three lines under the brief, each a violet
+// icon, the words and one line of why, taking the soft surface only under the pointer or focus.
+// `column` (Now's brief, wide enough): a column at the brief's right titled "Consultas sugeridas",
+// each prompt a white card that reads as something to press (owner, 2026-12-17: "que se note más
+// que son consultas sugeridas para invitar al usuario a que las use").
 
 import {
   composeLiveBriefPrompts,
@@ -75,6 +78,7 @@ export function briefPromptsOf(
 
 export type BriefPromptsProps = BriefPromptHandlers & {
   brandId: string;
+  layout?: 'row' | 'column';
   /** No Backend behind the page (a gallery, a preview): draw the standing prompts, never fetch. */
   offline?: boolean;
   className?: string;
@@ -86,7 +90,9 @@ export function BriefPrompts({
   onAsk,
   onOpen,
   className,
+  layout = 'row',
 }: BriefPromptsProps) {
+  const column = layout === 'column';
   const t = useTranslations('dashboard');
   const locale = useSuggestLocale();
   const read = useSuggestedQuestions(brandId, !offline);
@@ -99,7 +105,10 @@ export function BriefPrompts({
         data-state="loading"
         aria-busy="true"
       >
-        <LiveLoading className="grid gap-2 @xl:grid-cols-3" label={t('live_brief_prompts_loading')}>
+        <LiveLoading
+          className={cn('grid gap-2', !column && '@xl:grid-cols-3')}
+          label={t('live_brief_prompts_loading')}
+        >
           <LiveShimmer className="h-11" />
           <LiveShimmer className="h-11" />
           <LiveShimmer className="h-11" />
@@ -114,9 +123,19 @@ export function BriefPrompts({
       className={cn('@container', className)}
       data-testid="brief-prompts"
       data-state="ready"
-      aria-label={t('live_brief_prompts_label')}
+      data-layout={layout}
+      aria-label={column ? undefined : t('live_brief_prompts_label')}
+      aria-labelledby={column ? `${brandId}-brief-prompts` : undefined}
     >
-      <ul className="grid gap-x-4 gap-y-0.5 @xl:grid-cols-3">
+      {column ? (
+        <h3
+          id={`${brandId}-brief-prompts`}
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.04em] text-[var(--live-ink-muted)]"
+        >
+          {t('live_brief_prompts_title')}
+        </h3>
+      ) : null}
+      <ul className={column ? 'flex flex-col gap-2' : 'grid gap-x-4 gap-y-0.5 @xl:grid-cols-3'}>
         {prompts.map((prompt) => {
           const action = prompt.kind === 'action';
           const Icon = action ? ArrowUpRight : MessageCircleQuestion;
@@ -126,8 +145,10 @@ export function BriefPrompts({
               <button
                 type="button"
                 className={cn(
-                  '-mx-2 flex h-full w-[calc(100%+1rem)] flex-col gap-0.5 rounded-[var(--live-radius-md)] bg-transparent px-2 py-1.5 text-left pointer-coarse:min-h-[44px] transition-colors duration-[var(--live-motion-enter)] motion-reduce:transition-none',
-                  'hover:bg-[var(--live-surface)] focus-visible:bg-[var(--live-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                  'flex h-full flex-col gap-0.5 text-left pointer-coarse:min-h-[44px] transition-colors duration-[var(--live-motion-enter)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                  column
+                    ? 'w-full rounded-[var(--live-radius-md)] border border-[var(--live-line)] bg-[var(--live-surface)] px-3 py-2 shadow-[var(--live-chrome-shadow)] hover:border-[var(--live-primary)]'
+                    : '-mx-2 w-[calc(100%+1rem)] rounded-[var(--live-radius-md)] bg-transparent px-2 py-1.5 hover:bg-[var(--live-surface)] focus-visible:bg-[var(--live-surface)]',
                 )}
                 onClick={() => (prompt.kind === 'action' ? onOpen(prompt.open) : onAsk(prompt))}
                 data-testid="brief-prompt"

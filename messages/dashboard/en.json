@@ -1437,6 +1437,7 @@
   "live_digest_slack_failed": "The Slack room could not be saved.",
   "live_mobile_brief_label": "Jaina’s brief",
   "live_brief_prompts_label": "What to ask or do now",
+  "live_brief_prompts_title": "Suggested questions",
   "live_brief_prompts_loading": "Finding what to suggest…",
   "live_brief_prompt_action": "Opens for you to decide: nothing changes on its own.",
   "live_mobile_peek_open": "Open the conversation with Jaina",

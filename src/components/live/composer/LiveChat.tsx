@@ -63,6 +63,7 @@ import { lazyPart } from '../now/lazyPart';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
 import { ChatAnswer } from './ChatAnswer';
+import { ChatGuide } from './ChatGuide';
 import type { AskFromChat } from './ChatLines';
 import {
   DropOverlay,
@@ -976,10 +977,11 @@ export function LiveChat({
         <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
           {lines.length === 0 ? (
             <li className="flex flex-col gap-4">
-              <div className="mx-auto max-w-xs pt-2 text-center">
-                <p className="text-sm font-medium text-foreground">{copy.empty}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{copy.emptyHint}</p>
-              </div>
+              <ChatGuide
+                copy={copy.guide}
+                disabled={busy}
+                onAsk={(question) => void ask(question)}
+              />
               {emptyState}
             </li>
           ) : null}

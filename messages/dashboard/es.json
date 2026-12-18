@@ -1437,6 +1437,7 @@
   "live_digest_slack_failed": "No se pudo guardar la sala de Slack.",
   "live_mobile_brief_label": "El resumen de Jaina",
   "live_brief_prompts_label": "Qué preguntar o hacer ahora",
+  "live_brief_prompts_title": "Consultas sugeridas",
   "live_brief_prompts_loading": "Buscando qué sugerirte…",
   "live_brief_prompt_action": "Abre para que decidas: nada cambia solo.",
   "live_mobile_peek_open": "Abrir la conversación con Jaina",

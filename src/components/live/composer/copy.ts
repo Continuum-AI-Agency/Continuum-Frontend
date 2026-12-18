@@ -24,7 +24,7 @@ export function useChatLocale(): ChatLocale {
 
 export const say = (text: LiveLocalized, locale: ChatLocale): string => text[locale];
 
-type ChatCopy = {
+export type ChatCopy = {
   placeholder: string;
   send: string;
   /** Clears the conversation and the canvas being viewed (the drawer's header button). */
@@ -37,8 +37,13 @@ type ChatCopy = {
   freshUndoFailed: string;
   panel: string;
   close: string;
-  empty: string;
-  emptyHint: string;
+  /** The chat before the first question: a short guide for someone who does not know Continuum. */
+  guide: {
+    title: string;
+    intro: string;
+    examples: Array<{ kind: 'paid' | 'organic' | 'decide'; topic: string; question: string }>;
+    trust: string;
+  };
   routing: string;
   asking: string;
   agent: Record<LiveRoutedAgent, string>;
@@ -132,9 +137,17 @@ const ES: ChatCopy = {
   freshUndoFailed: 'No se pudieron devolver los módulos al lienzo.',
   panel: 'Conversación',
   close: 'Cerrar el chat',
-  empty: 'Una sola conversación para todo',
-  emptyHint:
-    'Lo de pauta lo responde Jaina; lo orgánico, el agente orgánico. Lo que lean aparece en el lienzo que estás viendo.',
+  guide: {
+    title: 'Pregunta lo que quieras sobre tu marketing',
+    intro:
+      'Escribe como le hablarías a tu equipo. Continuum lee tus cuentas conectadas, te responde con datos y deja lo que encuentra en el panel que estás viendo.',
+    examples: [
+      { kind: 'paid', topic: 'Anuncios', question: '¿Cómo van mis anuncios esta semana?' },
+      { kind: 'organic', topic: 'Redes', question: '¿Cuál fue mi mejor publicación del mes?' },
+      { kind: 'decide', topic: 'Qué hacer', question: '¿Qué campaña conviene escalar?' },
+    ],
+    trust: 'Nada cambia en tus cuentas sin tu aprobación.',
+  },
   routing: 'Eligiendo quién responde…',
   asking: '¿Quién responde?',
   agent: { jaina: 'Jaina', organic: 'Agente orgánico' },
@@ -238,9 +251,17 @@ const EN: ChatCopy = {
   freshUndoFailed: 'The modules could not be put back on the canvas.',
   panel: 'Conversation',
   close: 'Close the chat',
-  empty: 'One conversation for everything',
-  emptyHint:
-    'Paid questions go to Jaina; organic ones to the Organic agent. What they read lands on the canvas you are viewing.',
+  guide: {
+    title: 'Ask anything about your marketing',
+    intro:
+      'Write the way you would talk to your team. Continuum reads your connected accounts, answers with data and leaves what it finds on the panel you are viewing.',
+    examples: [
+      { kind: 'paid', topic: 'Ads', question: 'How are my ads doing this week?' },
+      { kind: 'organic', topic: 'Social', question: 'What was my best post this month?' },
+      { kind: 'decide', topic: 'What to do', question: 'Which campaign should I scale?' },
+    ],
+    trust: 'Nothing changes in your accounts without your approval.',
+  },
   routing: 'Picking who answers…',
   asking: 'Who should answer?',
   agent: { jaina: 'Jaina', organic: 'Organic agent' },
