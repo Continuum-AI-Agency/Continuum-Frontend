@@ -94,7 +94,7 @@ function reads(locale: GalleryLocale): Reads {
     },
   });
 
-  const tile = (i: number, group: 'scale' | 'pause', hue: number, cpr: number, spend: number) => ({
+  const tile = (i: number, group: string, hue: number, cpr: number, spend: number) => ({
     id: `ad-${group}-${i}`,
     kind: i % 2 === 0 ? ('video' as const) : ('image' as const),
     thumbnailUrl: swatch(hue),
@@ -160,6 +160,32 @@ function reads(locale: GalleryLocale): Reads {
         tile(5, 'pause', 10, 62, 1_800),
         tile(6, 'pause', 340, 55, 1_100),
         tile(7, 'pause', 30, 48, 700),
+      ],
+    },
+    'creative-angle-winners': {
+      orderedBy: s(
+        'El ganador de cada conjunto, por ángulo · últimos 14 días',
+        "Each ad set's winner, by angle · last 14 days",
+      ),
+      groups: [
+        { key: 'offer_discount', label: s('Oferta con descuento', 'Discount offer'), tone: 'good' },
+        {
+          key: 'risk_reversal_trial',
+          label: s('Pruébalo antes de comprometerte', 'Try before you commit'),
+          tone: 'good',
+        },
+        {
+          key: 'unidentified',
+          label: s('Ángulo sin identificar', 'Angle not identified'),
+          tone: 'neutral',
+        },
+      ],
+      items: [
+        tile(1, 'offer_discount', 25, 12, 2_400),
+        tile(2, 'offer_discount', 45, 15, 1_700),
+        tile(3, 'offer_discount', 65, 19, 900),
+        tile(4, 'risk_reversal_trial', 200, 16, 1_300),
+        tile(5, 'unidentified', 280, 21, 800),
       ],
     },
     'paid-top-ads': pictured(

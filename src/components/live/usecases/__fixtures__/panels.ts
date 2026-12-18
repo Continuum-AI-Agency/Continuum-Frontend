@@ -76,7 +76,7 @@ export const STARTER_PANEL_TYPES: Record<StarterPanelKey, readonly string[]> = {
   creative: [
     'creative-scale-pause',
     'creative-life',
-    'paid-winning-angles',
+    'creative-angle-winners',
     'organic-hook-leaderboard',
     'organic-reels-retention',
   ],

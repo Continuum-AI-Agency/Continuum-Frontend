@@ -899,6 +899,19 @@ const CREATIVE_READS: LiveCatalogEntry[] = [
     integration: META,
   }),
   entry({
+    type: 'creative-angle-winners',
+    archetype: 'media_grid',
+    title: t('Qué ángulo gana', 'Which angle wins'),
+    question: t(
+      '¿Qué ángulos tienen los anuncios que ganan, y cuáles son esos anuncios?',
+      'Which angles do the winning ads use, and which ads are they?',
+    ),
+    size: 'L',
+    source: rpc('paid_media_get_adset_creative_standing'),
+    params: ['window'],
+    integration: META,
+  }),
+  entry({
     type: 'paid-creative-standing',
     archetype: 'media_grid',
     title: t('Creativo ganador por conjunto', 'Winning creative per ad set'),

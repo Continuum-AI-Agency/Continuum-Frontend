@@ -14,7 +14,12 @@ describe('default panels’ invented reads', () => {
   });
 
   it('every creative the Creativos panel names comes with its picture', () => {
-    for (const type of ['creative-scale-pause', 'creative-life', 'organic-reels-retention']) {
+    for (const type of [
+      'creative-scale-pause',
+      'creative-life',
+      'creative-angle-winners',
+      'organic-reels-retention',
+    ]) {
       const data = starterRead(type, 'es') as { items: { thumbnailUrl?: string | null }[] };
       expect(data.items.length).toBeGreaterThan(0);
       expect(data.items.every((item) => Boolean(item.thumbnailUrl))).toBe(true);
