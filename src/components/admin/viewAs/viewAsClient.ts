@@ -113,14 +113,14 @@ export async function listViewAsBrands(client: EdgeInvoker): Promise<ViewAsBrand
   return brands.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** impersonate-user refuses a link with no reason; this is the one call shape that carries it. */
+/** A one-time sign-in link as the target user; impersonate-user needs no reason. */
 export async function requestImpersonationLink(
   client: EdgeInvoker,
-  input: { targetUserId: string; reason: string },
+  input: { targetUserId: string },
 ): Promise<{ ok: true; link: string } | { ok: false; message: string }> {
   const { data, error } = await client.functions.invoke('impersonate-user', {
     method: 'POST',
-    body: { target_id: input.targetUserId, reason: input.reason.trim() },
+    body: { target_id: input.targetUserId },
   });
   if (error) {
     const { message } = await readEdgeError(error, 'Unable to generate link.');

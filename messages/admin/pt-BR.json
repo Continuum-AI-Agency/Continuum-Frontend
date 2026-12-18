@@ -408,10 +408,6 @@
     "platformUnknown": "Plataforma desconhecida",
     "imageAlt": "Imagem do rascunho {index}",
     "status": "{status, select, draft {Rascunho} placeholder {Marcador} approved {Aprovado} scheduled {Agendado} published {Publicado} failed {Falhou} other {Desconhecido}}",
-    "impersonationTitle": "Por que você precisa entrar como {email}?",
-    "impersonationDescription": "A personificação abre uma sessão real como este cliente. Use Ver como quando só precisar olhar. Seu motivo fica registrado no log de auditoria.",
-    "impersonationReasonLabel": "Motivo",
-    "impersonationConfirm": "Gerar link",
     "externalMedia": "Link externo ({host}), não carregado"
   }
 }

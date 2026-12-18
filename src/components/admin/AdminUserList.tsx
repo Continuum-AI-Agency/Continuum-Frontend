@@ -65,7 +65,6 @@ import type {
 import { BrandAccessEditor } from '@/components/admin/BrandAccessEditor';
 import { BrandTransferCombobox } from '@/components/admin/BrandTransferCombobox';
 import { BrandsTab } from '@/components/admin/tabs/BrandsTab';
-import { ImpersonationReasonDialog } from '@/components/admin/viewAs/ImpersonationReasonDialog';
 import { requestImpersonationLink } from '@/components/admin/viewAs/viewAsClient';
 import { ProgramsTab } from '@/components/admin/tabs/ProgramsTab';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -267,8 +266,6 @@ export function AdminUserList({
   const [impersonationDialog, setImpersonationDialog] = useState<ImpersonationDialogState | null>(
     null,
   );
-  // impersonate-user refuses a link without a reason, so the buttons open this first.
-  const [impersonationReasonFor, setImpersonationReasonFor] = useState<AdminUser | null>(null);
 
   const [brands, setBrands] = useState<AdminBrandOption[]>([]);
   const [isBrandLoading, setIsBrandLoading] = useState(false);
@@ -542,15 +539,11 @@ export function AdminUserList({
     }
   }
 
-  function handleImpersonate(user: AdminUser) {
-    setImpersonationReasonFor(user);
-  }
-
-  async function generateImpersonationLink(user: AdminUser, reason: string) {
+  async function handleImpersonate(user: AdminUser) {
     const actionId = `impersonate:${user.id}`;
     setActionPending(actionId, true);
     try {
-      const result = await requestImpersonationLink(supabase, { targetUserId: user.id, reason });
+      const result = await requestImpersonationLink(supabase, { targetUserId: user.id });
       if (!result.ok) {
         throw new Error(await adminEdgeError(new Error(result.message), result.message));
       }
@@ -1447,7 +1440,7 @@ export function AdminUserList({
                                   disabled={Boolean(pendingActions[`impersonate:${user.id}`])}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    handleImpersonate(user);
+                                    void handleImpersonate(user);
                                   }}
                                 >
                                   {uiText.rich('sentence_8fe535707c22', {
@@ -1562,7 +1555,7 @@ export function AdminUserList({
                       size="sm"
                       variant="secondary"
                       disabled={Boolean(pendingActions[`impersonate:${selectedUser.id}`])}
-                      onClick={() => handleImpersonate(selectedUser)}
+                      onClick={() => void handleImpersonate(selectedUser)}
                     >
                       {uiText.rich('sentence_8fe535707c22', {
                         v0: () =>
@@ -2616,17 +2609,6 @@ export function AdminUserList({
           </Card>
         </div>
       </TabsContent>
-
-      <ImpersonationReasonDialog
-        open={Boolean(impersonationReasonFor)}
-        onOpenChange={(open) => !open && setImpersonationReasonFor(null)}
-        targetEmail={impersonationReasonFor?.email ?? ''}
-        onConfirm={(reason) => {
-          const target = impersonationReasonFor;
-          setImpersonationReasonFor(null);
-          if (target) void generateImpersonationLink(target, reason);
-        }}
-      />
 
       <Dialog
         open={Boolean(impersonationDialog)}
