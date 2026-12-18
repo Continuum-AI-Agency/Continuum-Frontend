@@ -11,6 +11,7 @@ import { FileText, Loader2, Plus, Upload } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type DriveQueueItem, GoogleDriveImportButton } from '@/components/integrations/google-drive';
 import { FontUploadReviewDialog } from '@/components/library/FontUploadReviewDialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -74,6 +75,8 @@ type DocumentManagerProps = {
   emptyHint?: string;
   /** Files picked before this list mounted (onboarding's first screen); uploaded once on mount. */
   initialFiles?: File[];
+  /** A Google Drive import finished; `items` is each picked file's outcome. */
+  onDriveImportFinished?: (items: readonly DriveQueueItem[]) => void;
   onInitialFilesTaken?: () => void;
 };
 
@@ -86,6 +89,7 @@ export function DocumentManager({
   emptyHint: providedEmptyHint,
   initialFiles,
   onInitialFilesTaken,
+  onDriveImportFinished,
 }: DocumentManagerProps) {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -281,6 +285,8 @@ export function DocumentManager({
         >
           <CardContent className="space-y-3 p-0">
             <SyncBar
+              brandId={brandId}
+              documents={documents}
               onUploadClick={() => inputRef.current?.click()}
               uploading={anyUploading}
               ready={readyCount}
@@ -293,6 +299,7 @@ export function DocumentManager({
               scope={scope}
               onScopeChange={setScope}
               showScope={!compact}
+              onDriveImportFinished={onDriveImportFinished}
             />
             <ItemPanel
               hasItems={hasItems}
@@ -351,6 +358,8 @@ export function DocumentManager({
 }
 
 function SyncBar({
+  brandId,
+  documents,
   onUploadClick,
   uploading,
   ready,
@@ -363,7 +372,10 @@ function SyncBar({
   scope,
   onScopeChange,
   showScope,
+  onDriveImportFinished,
 }: {
+  brandId: string;
+  documents: readonly DocumentView[];
   onUploadClick: () => void;
   uploading: boolean;
   ready: number;
@@ -377,6 +389,7 @@ function SyncBar({
   onScopeChange: (scope: DocumentScope) => void;
   /** Hidden in the compact onboarding surface, whose uploads are always permanent. */
   showScope: boolean;
+  onDriveImportFinished?: (items: readonly DriveQueueItem[]) => void;
 }) {
   const uiText = useTranslations('common');
   const summary =
@@ -395,6 +408,14 @@ function SyncBar({
           value={uploadCategory}
           onChange={onUploadCategoryChange}
           ariaLabel={uiText('documentNewUploadCategory')}
+        />
+        <GoogleDriveImportButton
+          brandId={brandId}
+          category={uploadCategory}
+          documents={documents}
+          onFinished={onDriveImportFinished}
+          size="xs"
+          className="shadow-sm"
         />
         <button
           type="button"
