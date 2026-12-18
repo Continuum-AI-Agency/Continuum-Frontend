@@ -4,6 +4,8 @@ export const LIVE_FAMILY_TYPES: Readonly<
   Record<'performance' | 'content' | 'competition' | 'operations', readonly string[]>
 > = {
   performance: [
+    'creative-angle-winners',
+    'creative-scale-pause',
     'funnel-to-sale',
     'goal-period-history',
     'goal-progress',
@@ -78,6 +80,7 @@ export const LIVE_FAMILY_TYPES: Readonly<
     'paid-campaign-table',
     'paid-campaign-trend',
     'paid-change-history',
+    'paid-channels-glance',
     'paid-cheapest-placements',
     'paid-conversions-trend',
     'paid-cost-per-result',

@@ -65,10 +65,19 @@ export type LiveRowHeight = 'fit' | 'short' | 'tall';
  */
 const FLOW_ARCHETYPES: ReadonlySet<string> = new Set(['kpi_strip', 'alert', 'feed', 'calendar']);
 
-/** The module draws in flow (FLOW_ARCHETYPES) and has its answer: a pending read draws a
- *  placeholder the size of a cell. */
+/** A media grid split into groups (scale / pause, one per angle): sections stacked, each as tall
+ *  as its tiles, so a fixed row would cut the last ones off. */
+function isGroupedGrid(module: Pick<LiveModule, 'archetype' | 'envelope'>): boolean {
+  if (module.archetype !== 'media_grid' || module.envelope.status !== 'ready') return false;
+  const groups = (module.envelope.data as { groups?: unknown } | null | undefined)?.groups;
+  return Array.isArray(groups) && groups.length > 0;
+}
+
+/** The module draws in flow (FLOW_ARCHETYPES, a grouped grid) and has its answer: a pending read
+ *  draws a placeholder the size of a cell. */
 export function drawsInFlow(module: Pick<LiveModule, 'archetype' | 'envelope'>): boolean {
-  return module.envelope.status === 'ready' && FLOW_ARCHETYPES.has(module.archetype);
+  if (module.envelope.status !== 'ready') return false;
+  return FLOW_ARCHETYPES.has(module.archetype) || isGroupedGrid(module);
 }
 
 /** Figures in a row (a KPI strip, one hero number) read in a short row even when wide. */

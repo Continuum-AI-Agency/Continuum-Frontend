@@ -906,7 +906,7 @@ const CREATIVE_READS: LiveCatalogEntry[] = [
       '¿Qué ángulos tienen los anuncios que ganan, y cuáles son esos anuncios?',
       'Which angles do the winning ads use, and which ads are they?',
     ),
-    size: 'L',
+    size: 'XL',
     source: rpc('paid_media_get_adset_creative_standing'),
     params: ['window'],
     integration: META,
