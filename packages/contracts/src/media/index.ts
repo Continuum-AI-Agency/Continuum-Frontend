@@ -57,6 +57,7 @@ export * from './media-info';
 export * from './metadataSearch';
 export * from './notifications';
 export * from './presentation';
+export * from './presence';
 export * from './preview';
 export * from './preview-approval';
 export * from './psd-static-export';
