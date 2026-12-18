@@ -1628,10 +1628,10 @@ async function benchV2Surfaces(
       )
       .catch(() => notes.push(`${tag}: the brief above Now was still loading at 60 s`));
     await sleep(5_000);
-    // The page and the header with its V2 tools.
+    // The page and the one top bar (tabs and the panel's tools).
     await v2Shot(page, `${tag}-page.png`);
     await page
-      .getByTestId('live-header')
+      .getByTestId('app-top-bar')
       .screenshot({ path: path.join(V2_OUT_DIR, `${tag}-header.png`) });
 
     // Each V2 module body, as drawn.
@@ -1735,7 +1735,7 @@ async function benchV2Surfaces(
       );
     });
     await attempt(`${tag}: the brand dates open from the header`, async () => {
-      await page.getByTestId('live-header').scrollIntoViewIfNeeded();
+      await page.getByTestId('app-top-bar').scrollIntoViewIfNeeded();
       await v2Overlay(
         page,
         tag,

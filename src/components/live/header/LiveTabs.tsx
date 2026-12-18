@@ -6,7 +6,8 @@
 //
 //   - A locked panel wears a lock after its name (the mockup's sign for it).
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
-//     On a phone the row scrolls sideways instead.
+//     On a phone the row is one picker: the open tab, which opens the list of every tab and the
+//     "+" menu's entries (one bar, owner decision 2026-12-17).
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
@@ -14,12 +15,14 @@
 //   - "Ejecutar" (its mockup, 2026-12-15) follows the starters: not a panel but the place where
 //     what was decided gets done, with the count of its open items once the page is idle.
 //
-// The row lives in the app header (bar 1): it is portalled into the slot the header leaves for a
-// page's own controls, as the Performance+ bar is. Without that slot it stands on its own.
+// The row lives in the app header: it is portalled into the slot the header leaves for a page's own
+// controls, as the Performance+ bar is, followed by the open panel's tools (LiveHeader), so Live has
+// one top bar instead of two (owner decision 2026-12-17). Without that slot it stands on its own.
 
 import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
 import {
   Archive,
+  Check,
   ChevronDown,
   CirclePlay,
   Copy,
@@ -62,10 +65,10 @@ import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardP
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useExecuteTabCount } from '../execute/count';
-import { USECASE_ICON } from '../usecases/UseCasePicker';
 import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
+import { USECASE_ICON } from '../usecases/UseCasePicker';
 import {
   TopbarContextMenu,
   TopbarContextMenuContent,
@@ -315,6 +318,8 @@ function SavedTabMenu({
 }
 
 export type LiveTabsProps = {
+  /** The open panel's tools (LiveHeader), drawn after the tabs in the same bar. */
+  tools?: ReactNode;
   onOpenCanvas: (canvasId: string | null) => void;
   onShowSessions?: () => void;
   onRemake?: () => void;
@@ -369,7 +374,13 @@ export function LiveTabs({
         id: canvas.id,
         kind: 'panel',
         label: canvas.name,
-        icon: kind ? STARTER_ICON[kind] : useCase ? USECASE_ICON[useCase] : <LayoutGrid aria-hidden="true" />,
+        icon: kind ? (
+          STARTER_ICON[kind]
+        ) : useCase ? (
+          USECASE_ICON[useCase]
+        ) : (
+          <LayoutGrid aria-hidden="true" />
+        ),
         locked: canvas.locked,
         canvas,
       };
@@ -493,6 +504,91 @@ export function LiveTabs({
     );
   };
 
+  const plusItems = (
+    <>
+      <TopbarMenuItem
+        icon={<Plus />}
+        onClick={() => setCreating(true)}
+        data-testid="live-new-panel"
+      >
+        {t('live_topbar_new_panel')}
+      </TopbarMenuItem>
+      <TopbarMenuItem
+        icon={<Library />}
+        onClick={() => router.push('/dashboard/modules')}
+        data-testid="live-all-modules-link"
+      >
+        {t('live_topbar_library')}
+      </TopbarMenuItem>
+      <TopbarMenuSeparator />
+      {onShowSessions ? (
+        <TopbarMenuItem
+          icon={<History />}
+          onClick={onShowSessions}
+          data-testid="live-menu-sessions"
+        >
+          {t('live_topbar_sessions')}
+        </TopbarMenuItem>
+      ) : null}
+      <TopbarMenuItem
+        icon={<Archive />}
+        onClick={() => setArchiveOpen(true)}
+        data-testid="live-canvas-archive-open"
+      >
+        {nav.archive}
+      </TopbarMenuItem>
+      {onRemake ? (
+        <TopbarMenuItem icon={<Link2 />} onClick={onRemake} data-testid="live-menu-remake">
+          {t('live_topbar_remake')}
+        </TopbarMenuItem>
+      ) : null}
+    </>
+  );
+
+  // A phone has room for one tab: the open one, which lists every tab and the "+" entries.
+  const activeTab = activeIndex >= 0 ? tabs[activeIndex] : null;
+  const phonePicker = (
+    <TopbarMenu>
+      <TopbarMenuTrigger
+        aria-label={t('live_topbar_tabs')}
+        className={topbarTab(true, 'max-w-[170px] data-[popup-open]:opacity-90')}
+        data-testid="live-tabs-picker"
+      >
+        {activeTab ? (
+          <TabLabel tab={activeTab} frozenLabel={frozenLabel} />
+        ) : (
+          <>
+            <History aria-hidden="true" />
+            <span className="max-w-[120px] truncate">{t('live_topbar_sessions')}</span>
+          </>
+        )}
+        <ChevronDown aria-hidden="true" />
+      </TopbarMenuTrigger>
+      <TopbarMenuContent align="start" className="w-[280px]" data-testid="live-tabs-picker-menu">
+        {tabs.map((tab, index) => (
+          <TopbarMenuItem
+            key={tabKey(tab)}
+            icon={tab.icon}
+            onClick={() => openTab(tab)}
+            aria-current={index === activeIndex ? 'page' : undefined}
+            trail={
+              index === activeIndex ? (
+                <Check aria-hidden="true" />
+              ) : tab.locked ? (
+                <Lock aria-label={frozenLabel} role="img" />
+              ) : undefined
+            }
+            data-testid="live-tabs-picker-item"
+          >
+            {tab.label}
+          </TopbarMenuItem>
+        ))}
+        <TopbarMenuSeparator />
+        {plusItems}
+      </TopbarMenuContent>
+    </TopbarMenu>
+  );
+
   const plusMenu = (
     <TopbarMenu>
       <TopbarMenuTrigger
@@ -504,53 +600,18 @@ export function LiveTabs({
         <Plus aria-hidden="true" />
       </TopbarMenuTrigger>
       <TopbarMenuContent align="start" className="w-[260px]" data-testid="live-tab-new-menu">
-        <TopbarMenuItem
-          icon={<Plus />}
-          onClick={() => setCreating(true)}
-          data-testid="live-new-panel"
-        >
-          {t('live_topbar_new_panel')}
-        </TopbarMenuItem>
-        <TopbarMenuItem
-          icon={<Library />}
-          onClick={() => router.push('/dashboard/modules')}
-          data-testid="live-all-modules-link"
-        >
-          {t('live_topbar_library')}
-        </TopbarMenuItem>
-        <TopbarMenuSeparator />
-        {onShowSessions ? (
-          <TopbarMenuItem
-            icon={<History />}
-            onClick={onShowSessions}
-            data-testid="live-menu-sessions"
-          >
-            {t('live_topbar_sessions')}
-          </TopbarMenuItem>
-        ) : null}
-        <TopbarMenuItem
-          icon={<Archive />}
-          onClick={() => setArchiveOpen(true)}
-          data-testid="live-canvas-archive-open"
-        >
-          {nav.archive}
-        </TopbarMenuItem>
-        {onRemake ? (
-          <TopbarMenuItem icon={<Link2 />} onClick={onRemake} data-testid="live-menu-remake">
-            {t('live_topbar_remake')}
-          </TopbarMenuItem>
-        ) : null}
+        {plusItems}
       </TopbarMenuContent>
     </TopbarMenu>
   );
 
   return (
-    <div className="relative flex h-full min-w-0 flex-1 items-end" data-testid="live-tabs-bar">
+    <div className="relative flex h-full min-w-0 flex-1 items-center" data-testid="live-tabs-bar">
       {/* The invisible copy every tab is measured in. */}
       <div
         ref={measureRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute top-0 left-0 flex items-end gap-[2px]"
+        className="pointer-events-none invisible absolute top-0 left-0 flex items-center gap-[2px]"
       >
         {tabs.map((tab, index) => (
           <span key={tabKey(tab)} data-measure-tab className={topbarTab(index === activeIndex)}>
@@ -565,58 +626,61 @@ export function LiveTabs({
           <Plus />
         </span>
       </div>
-      <div
-        ref={rowRef}
-        // On a phone the row scrolls and its end fades, so a tab cut by the edge reads as "more
-        // this way" instead of a broken glyph; the row's end padding lets the last tab clear it.
-        className="flex h-full min-w-0 flex-1 items-end max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)]"
-      >
-        <div
-          role="tablist"
-          aria-label={t('live_topbar_tabs')}
-          className="flex h-full shrink-0 items-end gap-[2px] max-sm:pr-7"
-          data-testid="live-tabs"
-        >
-          {visible.map((index) => {
-            const tab = tabs[index];
-            return tab ? tabButton(tab, index) : null;
-          })}
-        </div>
-        {hidden.length > 0 ? (
-          <TopbarMenu>
-            <TopbarMenuTrigger
-              className={topbarTab(
-                false,
-                'ml-[2px] data-[popup-open]:text-[var(--live-chrome-ink)]',
-              )}
-              data-testid="live-tabs-more"
+      <div ref={rowRef} className="flex h-full min-w-0 flex-1 items-center">
+        {phone ? (
+          phonePicker
+        ) : (
+          <>
+            <div
+              role="tablist"
+              aria-label={t('live_topbar_tabs')}
+              className="flex h-full shrink-0 items-center gap-[2px]"
+              data-testid="live-tabs"
             >
-              <ChevronDown aria-hidden="true" />
-              {t('live_topbar_more', { count: hidden.length })}
-            </TopbarMenuTrigger>
-            <TopbarMenuContent
-              align="start"
-              className="w-[260px]"
-              data-testid="live-tabs-more-menu"
-            >
-              {hidden.map((index) => {
+              {visible.map((index) => {
                 const tab = tabs[index];
-                if (!tab) return null;
-                return (
-                  <TopbarMenuItem
-                    key={tabKey(tab)}
-                    icon={tab.icon}
-                    onClick={() => openTab(tab)}
-                    trail={tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined}
-                  >
-                    {tab.label}
-                  </TopbarMenuItem>
-                );
+                return tab ? tabButton(tab, index) : null;
               })}
-            </TopbarMenuContent>
-          </TopbarMenu>
-        ) : null}
-        <span className="ml-[2px] flex h-full shrink-0 items-end">{plusMenu}</span>
+            </div>
+            {hidden.length > 0 ? (
+              <TopbarMenu>
+                <TopbarMenuTrigger
+                  className={topbarTab(
+                    false,
+                    'ml-[2px] data-[popup-open]:text-[var(--live-chrome-ink)]',
+                  )}
+                  data-testid="live-tabs-more"
+                >
+                  <ChevronDown aria-hidden="true" />
+                  {t('live_topbar_more', { count: hidden.length })}
+                </TopbarMenuTrigger>
+                <TopbarMenuContent
+                  align="start"
+                  className="w-[260px]"
+                  data-testid="live-tabs-more-menu"
+                >
+                  {hidden.map((index) => {
+                    const tab = tabs[index];
+                    if (!tab) return null;
+                    return (
+                      <TopbarMenuItem
+                        key={tabKey(tab)}
+                        icon={tab.icon}
+                        onClick={() => openTab(tab)}
+                        trail={
+                          tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined
+                        }
+                      >
+                        {tab.label}
+                      </TopbarMenuItem>
+                    );
+                  })}
+                </TopbarMenuContent>
+              </TopbarMenu>
+            ) : null}
+            <span className="ml-[2px] flex h-full shrink-0 items-center">{plusMenu}</span>
+          </>
+        )}
       </div>
 
       {archiveOpen ? (
@@ -695,7 +759,7 @@ type SlotLookup =
   | { status: 'none' };
 
 /**
- * The tabs in the app header's slot (bar 1). Without a header (a host that renders none) they
+ * The tabs and the open panel's tools in the app header's slot: one bar. Without a header (a host that renders none) they
  * stand as the page's own first row, in the same bar, so nothing they carry is lost.
  */
 export function LiveTabsInHeader(props: LiveTabsProps) {
@@ -705,15 +769,24 @@ export function LiveTabsInHeader(props: LiveTabsProps) {
     setLookup(slot ? { status: 'found', slot } : { status: 'none' });
   }, []);
   if (lookup.status === 'pending') return null;
-  const tabs = <LiveTabs {...props} />;
-  if (lookup.status === 'found') return createPortal(tabs, lookup.slot);
+  const { tools, ...tabProps } = props;
+  const row = (
+    <div
+      className="flex h-full min-w-0 flex-1 items-center gap-[8px]"
+      data-testid="live-topbar-row"
+    >
+      <LiveTabs {...tabProps} />
+      {tools}
+    </div>
+  );
+  if (lookup.status === 'found') return createPortal(row, lookup.slot);
   return (
     <div
       className={cn(
-        'flex h-[43px] shrink-0 items-end border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
+        'flex h-[43px] shrink-0 items-center border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
       )}
     >
-      {tabs}
+      {row}
     </div>
   );
 }

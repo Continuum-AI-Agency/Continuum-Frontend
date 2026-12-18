@@ -40,6 +40,15 @@ export function brandMonogram(name: string): string {
  * compact switcher (owner-approved mockup, 2026-12-14): a 22px logo, the name cut with an
  * ellipsis, and a chevron.
  */
+/**
+ * The bar's brand name: the part before a tagline ("Easy Fit – La manera de…" → "Easy Fit"). The
+ * full name stays in the trigger's title and in the brand menu.
+ */
+export function shortBrandName(name: string): string {
+  const short = name.split(/\s[–—|-]\s/)[0]?.trim();
+  return short ? short : name;
+}
+
 export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | 'bar' } = {}) {
   const uiText = useTranslations('navigation');
   const { isMobile } = useSidebar();
@@ -96,7 +105,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
               brandMonogram(activeTeam.name)
             )}
           </span>
-          <span className="min-w-0 truncate max-sm:hidden">{activeTeam.name}</span>
+          <span className="min-w-0 truncate max-sm:hidden">{shortBrandName(activeTeam.name)}</span>
           {isSwitching ? (
             <Loader2 className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
           ) : (

@@ -478,7 +478,7 @@ describe('the Live tools are mounted on the page', () => {
   test('header tools, the Recipe on every module, the chat box, and point-and-ask reaching the chat', async () => {
     const { view } = await renderShell('es');
     const tools = screen.getByTestId('live-header-tools');
-    // Bar 2: Contexto; Scout, the competition wall (F27) and the brand's dates (F33) are rows of
+    // The tools beside the tabs: Contexto; Scout, the competition wall (F27) and the brand's dates (F33) are rows of
     // its "…" menu (Herramientas). The agency tools moved to the profile menu. "Acciones" left the
     // bar with Ejecutar (2026-12-15), a panel tab of its own.
     expect(within(tools).queryByTestId('inbox-counter')).toBeNull();
