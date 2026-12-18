@@ -102,7 +102,7 @@ const settled = () =>
     await waitFor(() => expect(saved).not.toBeNull(), { timeout: 120_000 });
     expect(saved).not.toBe(assetId);
     expect(screen.queryByRole('alert')).toBeNull();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
   },
   300_000,
 );

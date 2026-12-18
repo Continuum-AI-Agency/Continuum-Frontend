@@ -1460,5 +1460,12 @@
   "disconnectDraftsUnlinkedCount": "{count, plural, one {# will have no account until you pick one.} other {# will have no account until you pick one.}}",
   "disconnectDuplicateLoginNote": "Another of your logins reaches the same accounts, so they stay connected after you remove this one.",
   "disconnectDraftsRelinkedToast": "{count, plural, one { # draft re-linked to your other login.} other { # drafts re-linked to your other login.}}",
-  "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it."
+  "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it.",
+  "apiUnreachableTitle": "Continuum's servers can't be reached from this browser.",
+  "apiUnreachableBody": "Pages may look empty until the connection comes back. If this keeps happening, check your network, VPN or firewall.",
+  "apiUnreachableDismiss": "Dismiss",
+  "apiTroubleTitle": "Some requests are taking too long or failing.",
+  "apiTroubleBody": "Check whether your changes were saved before trying again.",
+  "impersonationNotice": "You are viewing as {email}; changes affect the customer.",
+  "impersonationNoticeNoEmail": "You are viewing as this customer; changes affect the customer."
 }

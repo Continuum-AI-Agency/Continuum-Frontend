@@ -30,6 +30,8 @@
   "navCanvas": "Canvas",
   "navAutomations": "Automações",
   "navAutomationsHint": "Crie e gerencie fluxos de trabalho de agentes.",
+  "navWatches": "Monitoramento de anúncios",
+  "navWatchesHint": "Acompanhe o desempenho dos anúncios e revise as sugestões de mudanças.",
   "navLibrary": "Biblioteca",
   "navLibraryHint": "Biblioteca de mídia e inspiração de concorrentes para sua marca.",
   "navBrandSpy": "Monitor de marcas",

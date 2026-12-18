@@ -60,6 +60,7 @@ export * from './presentation';
 export * from './preview';
 export * from './preview-approval';
 export * from './psd-static-export';
+export * from './clean-copy-export';
 export * from './public-share-errors';
 export * from './realize';
 export * from './reel-finalize';

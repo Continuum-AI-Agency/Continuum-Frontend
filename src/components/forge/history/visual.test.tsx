@@ -178,6 +178,15 @@ test('incomplete history cannot rule out earlier edits', async () => {
   expect(screen.queryByText(/Nothing has been changed by hand/)).toBeNull();
 });
 
+test('a refused still ends retries even when the other side is pending', async () => {
+  const data = answer(null);
+  const stills = { ...data.stills, from: { state: 'refused', refused: 'text:font:missing:Inter' } };
+  const reads = await compare([{ ...data, stills }]);
+  expect(await screen.findByText('text:font:missing:Inter')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, (STILL_WAITS_MS[0] ?? 0) + 100));
+  expect(reads).toHaveLength(1);
+});
+
 test('missing previews are explicit and never cause background polling', async () => {
   const reads = await compare([answer(null, 'missing')]);
   const section = screen.getByRole('region', { name: 'Compare' });

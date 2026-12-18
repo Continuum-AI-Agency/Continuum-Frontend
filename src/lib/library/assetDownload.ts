@@ -8,7 +8,18 @@
 //
 // It NEVER re-renders anything: `/api/library/sign` reads `media.assets` and hands back
 // a signed URL for bytes that already exist. Downloading is a read.
+//
+// The one opt-in exception is the clean copy: the Backend re-encodes an image from its
+// pixels without EXIF/XMP/IPTC/C2PA and signs that copy. The stored original is never
+// touched, and the default download above stays the byte-identical original.
 
+import {
+  CLEAN_COPY_EXPORT_ROUTE,
+  type CleanCopyExportResponse,
+  cleanCopyExportRequestSchema,
+  cleanCopyExportResponseSchema,
+} from '@continuum/contracts';
+import { http } from '@/lib/api/http';
 import { withForcedDownload } from '@/lib/media/downloadUrl';
 
 export interface LibraryAssetDownload {
@@ -56,4 +67,40 @@ export async function downloadLibraryAsset({
   anchor.download = fileName;
   anchor.rel = 'noopener';
   anchor.click();
+}
+
+/** Saves a signed Storage URL. It is cross-origin, so the save is requested on the URL itself. */
+export function saveSignedUrl(url: string, fileName: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = withForcedDownload(url, fileName);
+  anchor.download = fileName;
+  anchor.rel = 'noopener';
+  anchor.click();
+}
+
+export interface CleanCopyDownload {
+  brandId: string;
+  assetId: string;
+  /** Pin an exact immutable version; omitted cleans the asset head. */
+  versionId?: string;
+}
+
+/**
+ * Asks the Backend for a metadata-free re-encode of a Library image and saves it. Errors
+ * are the Backend's own `ApiError` (status and message intact: 403 no access, 404 gone,
+ * 413 too large, 422 not an image); callers own how they surface them.
+ */
+export async function downloadCleanCopy({
+  brandId,
+  assetId,
+  versionId,
+}: CleanCopyDownload): Promise<CleanCopyExportResponse> {
+  const exported = await http.request<CleanCopyExportResponse>({
+    path: CLEAN_COPY_EXPORT_ROUTE,
+    method: 'POST',
+    schema: cleanCopyExportResponseSchema,
+    body: cleanCopyExportRequestSchema.parse({ brandId, assetId, versionId }),
+  });
+  saveSignedUrl(exported.signedUrl, exported.fileName);
+  return exported;
 }

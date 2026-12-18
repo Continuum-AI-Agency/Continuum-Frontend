@@ -41,6 +41,7 @@ import {
   refusalShown,
 } from './access';
 import { BOUND, type BoundOp, familyOf, OPS, type Region, ROLES } from './ops';
+import { quietEvents } from './quietEvents';
 
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
@@ -158,6 +159,7 @@ function fixtureFetch(fixture: Fixture) {
   const writes: Array<{ method: string; url: string }> = [];
   const cursors = new Map<string, number>();
   const state = { inflight: 0, phase: 0 };
+  const quiet = quietEvents();
   const answerFor = (key: string, write: boolean): Answer | undefined => {
     const entry = fixture.answers[key];
     if (!Array.isArray(entry)) return entry;
@@ -167,6 +169,10 @@ function fixtureFetch(fixture: Fixture) {
     return write ? entry[at] : entry[Math.min(at, entry.length - 1)];
   };
   const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
+    const href = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
+    if (new URL(href, 'http://localhost').pathname.endsWith('/forge/events')) {
+      return quiet.answer(href, init?.signal);
+    }
     state.inflight += 1;
     try {
       const url = new URL(
@@ -215,7 +221,7 @@ function fixtureFetch(fixture: Fixture) {
       state.inflight -= 1;
     }
   };
-  return { fetchStub, steps, writes, state };
+  return { fetchStub, steps, writes, state, events: quiet.events };
 }
 
 const CODE = /\b(?:template_[a-z0-9_]+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g;
@@ -244,7 +250,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
       access,
     };
   }
-  const { fetchStub, steps, writes, state } = fixtureFetch(fixture);
+  const { fetchStub, steps, writes, state, events } = fixtureFetch(fixture);
   const realFetch = globalThis.fetch;
   globalThis.fetch = fetchStub as typeof fetch;
   const client = new QueryClient({
@@ -564,6 +570,7 @@ async function runCase(op: string, fixture: Fixture, bound: BoundOp | undefined)
     client.clear();
     globalThis.fetch = realFetch;
   }
+  if (!error && events.held) error = `driver: ${events.held} events long-poll(s) outlived the panel`;
   const first = steps[0];
   if (!error && first?.answer.code === 'fixture-missing')
     error = `fixture-missing: ${first.fixtureKey}`;

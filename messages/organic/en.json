@@ -515,6 +515,7 @@
   "realize_from_blueprint_2a006d4": "Realize from blueprint",
   "reuse_from_library_search_9214714": "Reuse from library / search",
   "needs_reconnecting_before_it_can_post_259b02f": "Needs reconnecting before it can post",
+  "accountsLoadError": "Could not load accounts",
   "loading_account_e180208": "Loading account…",
   "no_account_connected_d0381c5": "No account connected",
   "choose_account_3be3203": "Choose account",
@@ -1032,6 +1033,7 @@
   "mediaToastReadyTitle": "Media generated",
   "mediaToastAllFailed": "{failed, plural, one {# draft failed.} other {# drafts failed.}}",
   "mediaToastReady": "{ready, plural, one {# draft has media ready} other {# drafts have media ready}}{failed, plural, =0 {.} other {, # failed.}}",
+  "generationInterrupted": "We lost the generation update. Check the draft before starting another run.",
   "streamGenerationFailed": "Generation failed",
   "streamValidationFailed": "Some generated fields didn't validate — please retry.",
   "streamScheduleTime": "Couldn't apply the schedule time{hasPost, select, yes { for post {post, number}} other {}}.",
@@ -1673,5 +1675,15 @@
   "notScheduled": "Not scheduled",
   "newPlatformPost": "New {platform} post",
   "newPost": "New post",
-  "contentIdea": "Content idea"
+  "contentIdea": "Content idea",
+  "draftsLoad": {
+    "failed": "Your drafts couldn't be loaded, so the calendar may be missing posts. Nothing was deleted.",
+    "retry": "Retry",
+    "retrying": "Retrying…"
+  },
+  "draftMedia": {
+    "missing": "Media missing",
+    "missingDescription": "This post's image couldn't be loaded.",
+    "reattach": "Reattach"
+  }
 }

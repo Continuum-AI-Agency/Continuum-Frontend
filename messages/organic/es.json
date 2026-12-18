@@ -515,6 +515,7 @@
   "realize_from_blueprint_2a006d4": "Producir a partir del plan",
   "reuse_from_library_search_9214714": "Reutilizar desde la biblioteca o búsqueda",
   "needs_reconnecting_before_it_can_post_259b02f": "Necesita volver a conectarse antes de publicar",
+  "accountsLoadError": "No se pudieron cargar las cuentas",
   "loading_account_e180208": "Cargando cuenta…",
   "no_account_connected_d0381c5": "No hay ninguna cuenta conectada",
   "choose_account_3be3203": "Elegir cuenta",
@@ -1032,6 +1033,7 @@
   "mediaToastReadyTitle": "Contenido multimedia generado",
   "mediaToastAllFailed": "{failed, plural, one {# borrador falló.} other {# borradores fallaron.}}",
   "mediaToastReady": "{ready, plural, one {# borrador tiene el contenido multimedia listo} other {# borradores tienen el contenido multimedia listo}}{failed, plural,  =0 {.} one {; # falló.} other {; # fallaron.}}",
+  "generationInterrupted": "Se interrumpió el seguimiento de la generación. Revisa el borrador antes de iniciar otra.",
   "streamGenerationFailed": "Error de generación",
   "streamValidationFailed": "Algunos campos generados no pasaron la validación. Inténtalo de nuevo.",
   "streamScheduleTime": "No se pudo aplicar el horario programado{hasPost, select, yes { de la publicación {post, number}} other {}}.",
@@ -1673,5 +1675,15 @@
   "notScheduled": "Sin programar",
   "newPlatformPost": "Nueva publicación para {platform}",
   "newPost": "Nueva publicación",
-  "contentIdea": "Idea de contenido"
+  "contentIdea": "Idea de contenido",
+  "draftsLoad": {
+    "failed": "No se pudieron cargar tus borradores, así que al calendario le pueden faltar publicaciones. No se eliminó nada.",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…"
+  },
+  "draftMedia": {
+    "missing": "Multimedia no disponible",
+    "missingDescription": "No se pudo cargar la imagen de esta publicación.",
+    "reattach": "Volver a adjuntar"
+  }
 }

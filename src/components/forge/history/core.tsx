@@ -170,10 +170,9 @@ export function CompareVersions({
           {visual ? (
             <VisualCompare
               ref={answer}
-              brandId={brandId}
-              assetId={assetId}
-              from={from}
-              to={to}
+              key={`${from}:${to}`}
+              refetch={diff.refetch}
+              fetching={diff.isFetching}
               diff={visual}
               changes={changes}
             />

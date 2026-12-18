@@ -1729,7 +1729,7 @@ export function OrganicDraftPreview({
         });
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
-  const { accounts: publishAccounts, isLoading: accountsLoading } = usePublishAccountsState(
+  const { accounts: publishAccounts, isLoading: accountsLoading, retryAccounts } = usePublishAccountsState(
     brandProfileId ?? null,
   );
   const frameAccounts = React.useMemo(() => {
@@ -1741,7 +1741,11 @@ export function OrganicDraftPreview({
   const frameAccountName =
     frameAccount?.handle?.replace(/^@/, '') ||
     frameAccount?.displayName ||
-    uiText('publishNoAccount');
+    (accountsLoading
+      ? uiText('loading_account_e180208')
+      : retryAccounts && !frameAccounts.length
+        ? uiText('accountsLoadError')
+        : uiText('publishNoAccount'));
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -2264,6 +2268,7 @@ export function OrganicDraftPreview({
             fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
           }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
+          retryAccounts={retryAccounts}
           summary={[formatLabel, whenLabel ?? uiText('notScheduled')].join(' · ')}
           menu={menu}
           onClose={onClose}

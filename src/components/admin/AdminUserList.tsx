@@ -65,6 +65,7 @@ import type {
 import { BrandAccessEditor } from '@/components/admin/BrandAccessEditor';
 import { BrandTransferCombobox } from '@/components/admin/BrandTransferCombobox';
 import { BrandsTab } from '@/components/admin/tabs/BrandsTab';
+import { requestImpersonationLink } from '@/components/admin/viewAs/viewAsClient';
 import { ProgramsTab } from '@/components/admin/tabs/ProgramsTab';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -542,13 +543,12 @@ export function AdminUserList({
     const actionId = `impersonate:${user.id}`;
     setActionPending(actionId, true);
     try {
-      const { data, error } = await supabase.functions.invoke('impersonate-user', {
-        body: { target_id: user.id },
-      });
-      if (error) throw new Error(await adminEdgeError(error, 'Unable to generate link.'));
-      if (!data?.signInLink) throw new Error('Failed to generate link');
-      const copied = await copyImpersonationLinkToClipboard(data.signInLink);
-      if (!copied) setImpersonationDialog({ email: user.email, link: data.signInLink });
+      const result = await requestImpersonationLink(supabase, { targetUserId: user.id });
+      if (!result.ok) {
+        throw new Error(await adminEdgeError(new Error(result.message), result.message));
+      }
+      const copied = await copyImpersonationLinkToClipboard(result.link);
+      if (!copied) setImpersonationDialog({ email: user.email, link: result.link });
       show({
         title: uiText('impersonation_link_ready_d3a4cc4'),
         description: copied ? uiText('m_0aad611ee6') : uiText('m_9a7228e20d'),

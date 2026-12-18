@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import { AppNotices } from '@/components/app-notices/AppNotices';
 import { NavigationTransition } from '@/components/ui/NavigationTransition';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { FeatureMessages } from '@/i18n/FeatureMessages';
@@ -64,6 +65,8 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
       // Unawaited: the nav names /dashboard Live once the Backend answers; no page waits on it.
       liveAccess={hasLiveOnServer(activeBrandId)}
     >
+      {/* Global: a blocked Backend or an impersonated session must be visible on every page. */}
+      <AppNotices userId={user?.id ?? null} email={user?.email ?? null} />
       <NavigationTransition>{children}</NavigationTransition>
     </DashboardLayoutShell>
   );

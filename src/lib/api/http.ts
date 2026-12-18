@@ -1,7 +1,8 @@
 import { getApiBaseUrl } from '@/lib/api/config';
 import { assertOk, markFetchFailure } from '@/lib/api/errors';
 import type { RequestOptions } from '@/lib/api/http.types';
-import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
+import { reportApiReach } from '@/lib/api/reachability';
+import { backendTimeoutPolicy, fetchWithTimeout, isRequestTimeout } from '@/lib/api/timeout';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { liveLocaleHeaders } from '@/lib/live/requestLocale';
 
@@ -19,7 +20,13 @@ export async function request<TResponse = unknown>(
     signal,
     timeoutMs,
   } = options;
-  const baseUrl = getApiBaseUrl();
+  // Only the reads routed by next.config.ts. Keep the bearer, omit app cookies.
+  const appOriginRead =
+    typeof window !== 'undefined' &&
+    method === 'GET' &&
+    (/^\/api\/media\/client-render-jobs(?:\?|$)/.test(path) ||
+      /^\/api\/organic\/(?:publish-accounts|calendar\/drafts\/[a-zA-Z0-9-]+\/publish-plan)(?:\?|$)/.test(path));
+  const baseUrl = appOriginRead ? '' : getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
   const token = await getBrowserAccessToken();
@@ -42,11 +49,23 @@ export async function request<TResponse = unknown>(
     method,
     headers: finalHeaders,
     body: body ? JSON.stringify(body) : undefined,
-    cache,
+    cache: appOriginRead ? 'no-store' : cache,
+    credentials: appOriginRead ? 'omit' : undefined,
     next,
     signal,
   }).catch((error: unknown) => {
+    // A caller that cancelled its own request (unmount, superseded search) says nothing about
+    // whether the Backend is reachable, so it is not reported; a timeout is its own kind.
+    if (!signal?.aborted) {
+      reportApiReach({ path, outcome: isRequestTimeout(error) ? 'timeout' : 'network' });
+    }
     throw markFetchFailure(error);
+  });
+  reportApiReach({
+    path,
+    outcome: 'response',
+    status: response.status,
+    contentType: response.headers.get('content-type'),
   });
 
   await assertOk(response);

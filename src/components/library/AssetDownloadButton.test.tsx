@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
+  CLEAN_COPY_EXPORT_ROUTE,
   type LibraryPlayback,
   type MediaAsset,
   PSD_STATIC_EXPORT_ROUTE,
+  PUBLISH_PROVENANCE_RELEASED,
 } from '@continuum/contracts';
 import {
   act,
@@ -270,6 +272,177 @@ describe('AssetDownloadButton — labelled menu', () => {
     render(<AssetDownloadButton brandId="brand-1" asset={videoAsset()} />);
     await openMenu();
     expect(screen.getByTestId('download-still').hasAttribute('data-disabled')).toBe(false);
+  });
+});
+
+describe('AssetDownloadButton — clean copy (no AI metadata)', () => {
+  const brandId = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+  const assetId = '4ab235c6-33df-4b63-9380-7e0b1f32f871';
+  const versionId = '1c1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a33';
+
+  // Playback answers empty, the sign route answers a signed original, and the clean-copy
+  // route answers `cleanCopy` — so one stub tells the three routes apart.
+  function stubCleanCopyRoutes(cleanCopy: () => Response | Promise<Response>) {
+    const cleanBodies: unknown[] = [];
+    const signBodies: unknown[] = [];
+    globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
+      const target = String(url);
+      if (target.startsWith('/api/library/playback')) {
+        return Response.json({ ...PLAYBACK, rungs: [], audioProxy: null, masters: [] });
+      }
+      const body = JSON.parse(init?.body ?? 'null');
+      if (target.endsWith(CLEAN_COPY_EXPORT_ROUTE)) {
+        cleanBodies.push(body);
+        return cleanCopy();
+      }
+      signBodies.push(body);
+      return Response.json({ signedUrl: 'https://cdn.test/original' });
+    }) as typeof fetch;
+    return { cleanBodies, signBodies };
+  }
+
+  it('is not offered while PUBLISH_PROVENANCE_RELEASED is false (the shipped default)', async () => {
+    expect(PUBLISH_PROVENANCE_RELEASED).toBe(false);
+    const { cleanBodies } = stubCleanCopyRoutes(() => Response.json({}));
+    render(<AssetDownloadButton brandId={brandId} asset={libraryAsset({ id: assetId })} />);
+
+    await openMenu();
+    expect(screen.queryByTestId('download-original')).not.toBeNull();
+    expect(screen.queryByTestId('download-clean-copy')).toBeNull();
+    expect(cleanBodies).toEqual([]);
+  });
+
+  const cleanAnswer = () =>
+    Response.json({
+      assetId,
+      versionId,
+      fileName: 'hero.clean.jpg',
+      mimeType: 'image/jpeg',
+      signedUrl: 'https://cdn.test/clean',
+    });
+
+  for (const [fileName, mimeType] of [
+    ['hero.jpg', 'image/jpeg'],
+    ['hero.png', 'image/png'],
+  ] as const) {
+    it(`offers a ${mimeType} a clean copy and saves the re-encoded file`, async () => {
+      const { cleanBodies, signBodies } = stubCleanCopyRoutes(cleanAnswer);
+      const clicked = captureAnchor();
+      render(
+        <AssetDownloadButton
+          brandId={brandId}
+          asset={libraryAsset({ id: assetId, fileName, mimeType })}
+          versionId={versionId}
+          cleanCopyReleased
+        />,
+      );
+
+      await openMenu();
+      const item = screen.getByTestId('download-clean-copy');
+      expect(item.textContent).toContain('Download clean copy (no AI metadata)');
+      expect(item.textContent).toContain('Invisible watermarks such as SynthID remain.');
+      fireEvent.click(item);
+
+      await waitFor(() => expect(clicked).toHaveLength(1));
+      expect(cleanBodies).toEqual([{ brandId, assetId, versionId }]);
+      // The clean copy never goes through the original's sign route.
+      expect(signBodies).toEqual([]);
+      expect(clicked[0]).toEqual({
+        href: 'https://cdn.test/clean?download=hero.clean.jpg',
+        download: 'hero.clean.jpg',
+      });
+    });
+  }
+
+  it('leaves the default download the byte-identical original beside it', async () => {
+    const { cleanBodies, signBodies } = stubCleanCopyRoutes(cleanAnswer);
+    const clicked = captureAnchor();
+    render(
+      <AssetDownloadButton
+        brandId={brandId}
+        asset={libraryAsset({ id: assetId })}
+        cleanCopyReleased
+      />,
+    );
+
+    await openMenu();
+    expect(screen.queryByTestId('download-clean-copy')).not.toBeNull();
+    fireEvent.click(screen.getByTestId('download-original'));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(signBodies).toEqual([{ brandId, assetId, download: 'hero.jpg' }]);
+    expect(cleanBodies).toEqual([]);
+    expect(clicked[0]?.href).toBe('https://cdn.test/original?download=hero.jpg');
+  });
+
+  it('does not offer a clean copy for a video, an SVG or a PSD', async () => {
+    stubCleanCopyRoutes(cleanAnswer);
+    const assets = [
+      videoAsset(),
+      libraryAsset({ fileName: 'logo.svg', mimeType: 'image/svg+xml' }),
+      libraryAsset({ kind: 'file', fileName: 'art.psd', mimeType: 'image/vnd.adobe.photoshop' }),
+      libraryAsset({ fileName: 'art.psd', mimeType: 'image/vnd.adobe.photoshop' }),
+    ];
+    for (const asset of assets) {
+      const { unmount } = render(
+        <AssetDownloadButton brandId={brandId} asset={asset} cleanCopyReleased />,
+      );
+      await openMenu();
+      expect(screen.queryByTestId('download-clean-copy')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('is never in the grid card icon, which stays the one-click original', () => {
+    render(
+      <AssetDownloadButton
+        brandId={brandId}
+        asset={libraryAsset()}
+        variant="icon"
+        cleanCopyReleased
+      />,
+    );
+    expect(screen.queryByTestId('download-clean-copy')).toBeNull();
+  });
+
+  it('shows the pending state while the copy is made and recovers after a refusal', async () => {
+    let answer: ((response: Response) => void) | null = null;
+    const { cleanBodies } = stubCleanCopyRoutes(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const clicked = captureAnchor();
+    render(
+      <AssetDownloadButton
+        brandId={brandId}
+        asset={libraryAsset({ id: assetId })}
+        cleanCopyReleased
+      />,
+    );
+
+    await openMenu();
+    fireEvent.click(screen.getByTestId('download-clean-copy'));
+
+    const trigger = screen.getByTestId('download-menu');
+    await waitFor(() => expect(answer).not.toBeNull());
+    expect(trigger.textContent).toContain('Preparing clean copy…');
+    expect(trigger.getAttribute('aria-label')).toBe('Preparing clean copy…');
+
+    await act(async () => {
+      answer?.(
+        Response.json(
+          { error: 'not_an_image', message: 'This file is not an image' },
+          { status: 422 },
+        ),
+      );
+    });
+
+    await waitFor(() => expect(trigger.getAttribute('aria-label')).toBe('Download'));
+    expect(trigger.textContent).not.toContain('Preparing clean copy…');
+    expect(cleanBodies).toEqual([{ brandId, assetId }]);
+    expect(clicked).toHaveLength(0);
   });
 });
 

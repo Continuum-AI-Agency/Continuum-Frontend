@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { downloadLibraryAsset } from './assetDownload';
+import { CLEAN_COPY_EXPORT_ROUTE } from '@continuum/contracts';
+import { ApiError } from '@/lib/api/errors';
+import { downloadCleanCopy, downloadLibraryAsset } from './assetDownload';
 
 // The unit under test is the SEQUENCE — sign the stored original, force
 // Content-Disposition, click — because that sequence is what four Airtable filings
@@ -59,7 +61,11 @@ describe('downloadLibraryAsset', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('/api/library/sign');
     // The name travels to the signer: a GCS URL carries it inside its signature.
-    expect(calls[0]?.body).toEqual({ brandId: 'brand-1', assetId: 'asset-1', download: 'hero shot.jpg' });
+    expect(calls[0]?.body).toEqual({
+      brandId: 'brand-1',
+      assetId: 'asset-1',
+      download: 'hero shot.jpg',
+    });
     expect(clicked).toHaveLength(1);
     // The forced param is the whole reason a cross-origin signed URL saves at all.
     expect(clicked[0]?.href).toBe('https://cdn.test/o/abc?token=t&download=hero%20shot.jpg');
@@ -102,6 +108,91 @@ describe('downloadLibraryAsset', () => {
     await expect(
       downloadLibraryAsset({ brandId: 'b', assetId: 'a', fileName: 'x.jpg' }),
     ).rejects.toThrow('Could not mint a download link.');
+    expect(clicked).toHaveLength(0);
+  });
+});
+
+describe('downloadCleanCopy', () => {
+  const brandId = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+  const assetId = '4ab235c6-33df-4b63-9380-7e0b1f32f871';
+  const versionId = '1c1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a33';
+
+  function stubCleanCopyRoute(answer: () => Response) {
+    const calls: { url: string; method?: string; body: unknown }[] = [];
+    globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: string }) => {
+      calls.push({
+        url: String(url),
+        method: init?.method,
+        body: JSON.parse(init?.body ?? 'null'),
+      });
+      return answer();
+    }) as unknown as typeof fetch;
+    return calls;
+  }
+
+  it('asks the Backend for the clean copy of the viewed version and saves it by its name', async () => {
+    const calls = stubCleanCopyRoute(() =>
+      Response.json({
+        assetId,
+        versionId,
+        fileName: 'hero.clean.jpg',
+        mimeType: 'image/jpeg',
+        signedUrl: 'https://cdn.test/clean?token=t',
+      }),
+    );
+    const clicked = captureAnchor();
+
+    const exported = await downloadCleanCopy({ brandId, assetId, versionId });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url.endsWith(CLEAN_COPY_EXPORT_ROUTE)).toBe(true);
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.body).toEqual({ brandId, assetId, versionId });
+    expect(exported.fileName).toBe('hero.clean.jpg');
+    expect(clicked).toEqual([
+      {
+        href: 'https://cdn.test/clean?token=t&download=hero.clean.jpg',
+        download: 'hero.clean.jpg',
+      },
+    ]);
+  });
+
+  it('cleans the head when no version is pinned', async () => {
+    const calls = stubCleanCopyRoute(() =>
+      Response.json({
+        assetId,
+        versionId,
+        fileName: 'hero.png',
+        mimeType: 'image/png',
+        signedUrl: 'https://cdn.test/clean',
+      }),
+    );
+    captureAnchor();
+
+    await downloadCleanCopy({ brandId, assetId });
+
+    expect(calls[0]?.body).toEqual({ brandId, assetId });
+  });
+
+  it('surfaces a 403 with its status and message and saves nothing', async () => {
+    stubCleanCopyRoute(() =>
+      Response.json({ error: 'forbidden', message: 'No access to this brand' }, { status: 403 }),
+    );
+    const clicked = captureAnchor();
+
+    const failure = await downloadCleanCopy({ brandId, assetId }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).status).toBe(403);
+    expect((failure as ApiError).message).toBe('No access to this brand');
+    expect(clicked).toHaveLength(0);
+  });
+
+  it('refuses an answer that is not the contract shape rather than saving a bad link', async () => {
+    stubCleanCopyRoute(() => Response.json({ assetId, signedUrl: 'not a url' }));
+    const clicked = captureAnchor();
+
+    await expect(downloadCleanCopy({ brandId, assetId })).rejects.toThrow();
     expect(clicked).toHaveLength(0);
   });
 });

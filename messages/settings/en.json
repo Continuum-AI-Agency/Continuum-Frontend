@@ -1248,5 +1248,17 @@
   "metaReauthTitle": "Meta stopped accepting this brand's Facebook connection",
   "metaReauthBody": "Posts can't publish and results can't refresh until the connection is reconnected with Facebook.",
   "metaReauthMetaSaid": "Meta said: \"{message}\"",
-  "metaReauthTeammateNote": "This connection belongs to a teammate. They can reconnect it, or you can connect your own Facebook here."
+  "metaReauthTeammateNote": "This connection belongs to a teammate. They can reconnect it, or you can connect your own Facebook here.",
+  "m_0bfc10a242": "Publishing provenance",
+  "m_c2d1ad9e68": "Choose whether images keep their AI metadata when Continuum publishes them.",
+  "m_f4bc281575": "Remove AI metadata when publishing images",
+  "m_7eaa497103": "When on, images are published as a re-encoded copy without EXIF, XMP, IPTC or C2PA metadata. The original in your Library is unchanged, and videos are not changed.",
+  "m_d6352b89a6": "Invisible watermarks such as Google SynthID remain in the pixels. Platforms may still label the post as AI-generated from other signals: their own detection, your account's disclosure settings, or TikTok's AI-generated label.",
+  "m_2f469d5842": "You are responsible for the disclosure rules that apply to you. Every change is recorded in the audit log.",
+  "m_58b9799e31": "Only the brand owner can change this.",
+  "m_a5054a2d75": "Loading publish settings…",
+  "m_91c1f297aa": "Could not load publish settings.",
+  "m_9bbcc7b269": "Try again",
+  "m_d8a44f3ed9": "Could not save the setting. Try again.",
+  "m_a790cd59ae": "Select a brand to manage publish settings."
 }

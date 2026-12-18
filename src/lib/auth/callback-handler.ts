@@ -204,6 +204,10 @@ export async function handleAuthCallbackRequest(request: NextRequest): Promise<N
       IMPERSONATION_COOKIE_VALUE,
       IMPERSONATION_COOKIE_OPTIONS,
     );
+  } else {
+    // Any other sign-in is the person's own: drop a marker an earlier impersonated session left
+    // behind when it ended without Sign out.
+    response.cookies.delete(IMPERSONATION_COOKIE);
   }
 
   response.cookies.delete('continuum_oauth_context');
