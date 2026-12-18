@@ -480,22 +480,31 @@ describe('LiveChat', () => {
     expect(open.getAttribute('data-module-id')).toBe(placed.id);
     const chips = [open];
 
-    // The line brings its first module into view and rings it.
+    // The line brings its first module into view and rings it, scrolling only the canvas (the box
+    // that scrolls around it), never the page's clipped frame (scrollIntoView moved both).
+    const scroller = document.createElement('main');
+    scroller.style.overflowY = 'auto';
+    Object.defineProperty(scroller, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(scroller, 'scrollHeight', { value: 2000, configurable: true });
+    let scrolled = 0;
+    scroller.scrollTo = (() => {
+      scrolled += 1;
+    }) as typeof scroller.scrollTo;
     const target = document.createElement('div');
     target.setAttribute('data-testid', 'live-module');
     target.setAttribute('data-module-id', placed.id);
-    let scrolled = 0;
     target.scrollIntoView = () => {
-      scrolled += 1;
+      throw new Error('scrollIntoView also scrolls the clipped frame');
     };
-    document.body.append(target);
+    scroller.append(target);
+    document.body.append(scroller);
     await act(async () => {
       fireEvent.click(chips[0] as HTMLElement);
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
     expect(scrolled).toBe(1);
     expect(target.hasAttribute('data-live-flash')).toBe(true);
-    target.remove();
+    scroller.remove();
   });
 
   it('takes the whole turn back with one Undo, and only the latest turn', async () => {

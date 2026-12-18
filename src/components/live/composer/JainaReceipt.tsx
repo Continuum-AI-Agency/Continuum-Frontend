@@ -12,6 +12,7 @@
 
 import type { LiveCanvasAction, LiveCanvasReceipt, LiveModule } from '@continuum/contracts';
 import { LayoutGrid, Lock, Sparkles, Undo2 } from 'lucide-react';
+import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { cn } from '@/lib/utils';
 import { type ChatLocale, useChatCopy, useChatLocale } from './copy';
 
@@ -43,7 +44,8 @@ function moduleNode(moduleId: string): HTMLElement | null {
 export function flashModule(moduleId: string): boolean {
   const node = moduleNode(moduleId);
   if (!node) return false;
-  node.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  // Only the canvas scrolls: scrollIntoView also moved Live's clipped frame (lib/live/scrollInto).
+  scrollIntoScroller(node, { block: 'center', smooth: !reducedMotion() });
   const before = { boxShadow: node.style.boxShadow, transition: node.style.transition };
   node.setAttribute('data-live-flash', '');
   node.style.transition = 'box-shadow 300ms ease';

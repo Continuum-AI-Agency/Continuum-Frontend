@@ -33,6 +33,7 @@ import { Link } from '@/i18n/navigation';
 import { useLiveCanvas, useLiveSessions } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveSessionArchived } from '@/lib/live/archive';
 import { relativeTime } from '@/lib/live/format';
+import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { cn } from '@/lib/utils';
 import { type NavCopy, useNavCopy } from '../canvases/navCopy';
 import { LiveCanvasView } from '../now/LiveCanvasView';
@@ -315,9 +316,8 @@ function scrollToModule(sessionId: string, moduleId: string): void {
   const detail = document.querySelector(
     `[data-testid="live-session-detail"][data-session-id="${CSS.escape(sessionId)}"]`,
   );
-  detail
-    ?.querySelector(`[data-module-id="${CSS.escape(moduleId)}"]`)
-    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const node = detail?.querySelector(`[data-module-id="${CSS.escape(moduleId)}"]`);
+  if (node) scrollIntoScroller(node, { block: 'center' });
 }
 
 export function SessionDetail({
