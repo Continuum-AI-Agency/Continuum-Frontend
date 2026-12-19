@@ -50,7 +50,7 @@ export function EvidenceBars({ bars }: { bars: readonly EvidenceBar[] }) {
               transition={
                 reduce
                   ? { duration: 0 }
-                  : { duration: 0.6, delay: 0.05 * index, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: 0.3, delay: 0.05 * index, ease: [0.22, 1, 0.36, 1] }
               }
             />
             {bar.tick != null ? (

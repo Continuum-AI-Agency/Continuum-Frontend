@@ -206,7 +206,7 @@ function ProgressRow({ label, percent }: { label: string; percent: number }) {
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-primary transition-all duration-500"
+          className="h-full rounded-full bg-primary transition-[width] duration-300"
           style={{ width: `${Math.max(percent, 4)}%` }}
         />
       </div>

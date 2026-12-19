@@ -44,7 +44,7 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const GRID: Variants = { hidden: {}, shown: { transition: { staggerChildren: 0.05 } } };
 const SLOT: Variants = {
   hidden: { opacity: 0, y: 14 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE_OUT } },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.3, ease: EASE_OUT } },
 };
 
 export const HOME_BOARD_GRID =

@@ -31,7 +31,7 @@ interface SeriesHoverDimProps {
 export function SeriesHoverDim({
   enabled = true,
   dimOpacity = 0.5,
-  durationSec = 0.4,
+  durationSec = 0.3,
   seriesIndex,
   children,
 }: SeriesHoverDimProps) {

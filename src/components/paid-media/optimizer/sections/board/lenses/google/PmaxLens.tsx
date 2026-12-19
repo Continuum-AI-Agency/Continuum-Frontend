@@ -368,7 +368,7 @@ function ShareBar({ share }: { share: number }) {
         className="absolute inset-y-0 left-0 origin-left rounded-full"
         initial={reduce ? false : { scaleX: 0 }}
         style={{ width: `${share * 100}%`, backgroundColor: BOARD_COLOR.pmax }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       />
     </div>
   );
@@ -746,7 +746,7 @@ export function ChannelSplitView({
                   backgroundColor: BOARD_COLOR.pmax,
                 }}
                 title={`${slice.network} · ${slice.share === null ? '—' : pct(slice.share)} · ${money(slice.spend)}`}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
               />
             </span>
             <span className="text-right text-muted-foreground tabular-nums">
@@ -900,7 +900,7 @@ function PairBars({
                         backgroundColor:
                           ad.role === 'winner' ? BOARD_COLOR.below : BOARD_COLOR.above,
                       }}
-                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                     />
                   </span>
                   <span className="text-muted-foreground tabular-nums">{money(ad.cost)}</span>
