@@ -4,63 +4,11 @@ import type { AssignedAdAccount } from '@/lib/paid-media/accountId';
 import type { CampaignIndexRecord } from '@/lib/paid-media/campaign-indexes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-type AdAccount = {
-  id: string;
-  name: string;
-};
-
-function getEdgeBaseUrl(): string {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
-  if (!supabaseUrl) {
-    throw new Error('Missing Supabase URL configuration');
-  }
-  return supabaseUrl;
-}
-
-function getAnonKey(): string {
-  const anonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!anonKey) {
-    throw new Error('Missing Supabase anon/publishable key configuration');
-  }
-  return anonKey;
-}
-
-/** Fetch timeline ad accounts for a brand, server-side. */
-export async function fetchTimelineAccounts(brandId: string): Promise<AdAccount[]> {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
-    if (!accessToken) return [];
-
-    const response = await fetch(`${getEdgeBaseUrl()}/functions/v1/fetch-timeline-accounts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-        apikey: getAnonKey(),
-      },
-      body: JSON.stringify({ brandId }),
-      cache: 'no-store',
-    });
-
-    if (!response.ok) return [];
-
-    const data = (await response.json()) as { accounts?: AdAccount[] };
-    return Array.isArray(data.accounts) ? data.accounts : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Ad accounts ASSIGNED to this brand — plugin_mcp.list_brand_ad_accounts, the
  * exact set the optimizer's brand-access gate admits, run under the caller's own
  * identity. Retains platform so Meta-only surfaces cannot select Google accounts.
- * Empty on failure, so an outage preserves the existing reachable-account fallback.
+ * Empty on failure: the page then seeds no account and the picker auto-selects one.
  */
 export async function fetchAssignedAdAccounts(brandId: string): Promise<AssignedAdAccount[]> {
   try {

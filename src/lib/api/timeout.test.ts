@@ -193,8 +193,6 @@ describe('appRouteTimeoutPolicy', () => {
       '/api/paid-media/account-insights',
       '/api/paid-media/campaign-insights',
       '/api/paid-media/budget-pacing',
-      '/api/paid-media/timeline',
-      '/api/paid-media/timeline/accounts',
     ]) {
       expect(appRouteTimeoutPolicy(route, 'POST')).toBe(PLATFORM_READ_TIMEOUT_MS);
     }

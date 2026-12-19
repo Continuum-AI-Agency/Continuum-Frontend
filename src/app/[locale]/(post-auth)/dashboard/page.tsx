@@ -63,7 +63,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         brandId={activeBrandId}
         brandName={brandName ?? ''}
         userId={user?.id ?? null}
-        adAccountId={resolveInitialMetaAdAccountId([], assignedAccounts)}
+        adAccountId={resolveInitialMetaAdAccountId(assignedAccounts)}
         initialNow={live.kind === 'ready' ? live.now : null}
         initialTab={tab}
         initialCanvasId={canvasParam && UUID.test(canvasParam) ? canvasParam : null}

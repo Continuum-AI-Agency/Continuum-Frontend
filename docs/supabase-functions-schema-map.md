@@ -71,16 +71,12 @@ Notes:
 ## `DCO_Campaigns` tables
 
 - `rule_action_logs`
-- `timeline_accounts`
-- `timeline_ad_blocks`
-- `timeline_events`
+
+(`timeline_accounts`, `timeline_ad_blocks` and `timeline_events` were retired 2026-12-17 with the DCO timeline.)
 
 Examples:
 
 - `supabase/functions/fetch-rule-action-logs/index.ts:189`
-- `supabase/functions/fetch-timeline-accounts/index.ts:96`
-- `supabase/functions/fetch-timeline-blocks/index.ts:625`
-- `supabase/functions/fetch-timeline-blocks/index.ts:659`
 
 ## `integrations` tables
 
@@ -89,7 +85,6 @@ Examples:
 Examples:
 
 - `supabase/functions/fetch-ad-accounts-for-selector/index.ts:76`
-- `supabase/functions/fetch-timeline-accounts/index.ts:112`
 
 ## `public` tables (implicitly targeted)
 
@@ -184,13 +179,10 @@ No `supabase.functions.invoke(...)` calls were found inside `supabase/functions`
 - `fetch-ad-accounts-for-selector`
 - `fetch-campaigns-for-selector`
 - `fetch-rule-action-logs`
-- `fetch-timeline-accounts`
-- `fetch-timeline-blocks`
 
 ## Uses `integrations`
 
 - `fetch-ad-accounts-for-selector`
-- `fetch-timeline-accounts`
 
 ## Uses `public` brand-insights tables and/or public RPCs
 
@@ -211,11 +203,7 @@ Most business-domain functions (permissions, integrations, brand docs, cache, wo
   - `src/lib/supabase/types.ts:15`
   - `src/lib/supabase/types.ts:2161`
 
-2. Timeline table naming mismatch risk:
-- Functions query `DCO_Campaigns.timeline_ad_blocks`.
-  - `supabase/functions/fetch-timeline-blocks/index.ts:609`
-- Migration index script references `DCO_Campaigns.timeline_blocks`.
-  - `supabase/migrations/20260227124500_add_dco_campaigns_composite_indexes.sql:18`
+2. Timeline table naming mismatch risk: moot since 2026-12-17 (the DCO timeline tables and their edge functions were retired).
 
 3. `get_meta_access_token` migration visibility gap:
 - RPC is used broadly and exists in generated types, but no creation migration was found in `supabase/migrations` during this scan.

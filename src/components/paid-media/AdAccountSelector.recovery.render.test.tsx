@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, waitFor } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import type React from 'react';
 import { render } from '@/i18n/__tests__/render';
 
@@ -45,22 +45,14 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-const originalFetch = global.fetch;
-const timeline = (ok: boolean) =>
-  mock(() =>
-    Promise.resolve({ ok, json: () => Promise.resolve({ accounts: [] }) } as Response),
-  ) as unknown as typeof fetch;
-
 const CHIP = { brandName: 'Diésel', brandLogoUrl: null, platforms: [] };
 
 beforeEach(() => {
   summary = answeredEmpty;
   refresh.mockClear();
-  global.fetch = timeline(true);
 });
 
 afterEach(() => {
-  global.fetch = originalFetch;
   cleanup();
 });
 
@@ -70,24 +62,15 @@ describe('AdAccountSelector recovery', () => {
       <AdAccountSelector brandId="brand-1" onSelect={() => {}} selectedAccountId={null} />,
     );
     await findByRole('link', { name: /connect ad account/i });
-    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(queryByRole('button', { name: 'Retry loading ad accounts' })).toBeNull();
   });
 
-  it('offers Retry beside Connect when the account read failed', async () => {
-    global.fetch = timeline(false);
-    const { findByRole } = render(
-      <AdAccountSelector brandId="brand-1" onSelect={() => {}} selectedAccountId={null} />,
-    );
-    await findByRole('link', { name: /connect ad account/i });
-    expect(await findByRole('button', { name: 'Retry loading ad accounts' })).toBeTruthy();
-  });
-
-  it('offers Retry when the integration summary failed', async () => {
+  it('offers Retry beside Connect when the integration summary failed', async () => {
     summary = { ...answeredEmpty, isError: true };
     const { findByRole } = render(
       <AdAccountSelector brandId="brand-1" onSelect={() => {}} selectedAccountId={null} />,
     );
+    await findByRole('link', { name: /connect ad account/i });
     expect(await findByRole('button', { name: 'Retry loading ad accounts' })).toBeTruthy();
   });
 

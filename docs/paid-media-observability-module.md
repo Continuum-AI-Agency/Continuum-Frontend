@@ -11,6 +11,8 @@ It is designed for high-density, multi-entity monitoring:
 
 This document is the implementation handoff for future agents.
 
+> **DCO timeline retired 2026-12-17.** The DCO timeline (`DCO_Campaigns.timeline_ad_blocks` / `timeline_accounts` / `timeline_events`, the `fetch-timeline-blocks` and `fetch-timeline-accounts` edge functions, `/api/paid-media/timeline*`, `useTimelineBlocks`, `CampaignTimelineWorkspace` and `src/components/paid-media/timeline/`) is gone: its data stopped at 2026-05-22. The workspace is `CampaignAdSetWorkspace`, fed only by live reporting data; ad sets come only from the live ad set read, and no campaign is marked DCO-managed from timeline data. Sections below that describe timeline blocks are kept as history.
+
 ## Product Vision
 Treat paid media like infrastructure observability:
 - Campaigns are top-level entities (like services/clusters).
@@ -23,10 +25,7 @@ Treat paid media like infrastructure observability:
 - Keep existing DB contracts unchanged.
 - Use DB terms directly in UI for now.
 - `daily` is default resolution.
-- `hourly` is DCO-only scope.
-- Blend two sources:
-  - DCO timeline blocks (rebuilt from `DCO_Campaigns.timeline_ad_blocks`): truth for block summaries, campaign status context, and period-over-period deltas.
-  - Live Meta ingestion: baseline metrics and entity enrichment.
+- Live reporting ingestion is the only data source (the DCO timeline blend was retired 2026-12-17).
 
 ## Module Boundaries
 
@@ -40,7 +39,7 @@ Responsibilities:
 - Dock DCO action log below and sync selected campaign.
 
 ### Core Workspace (Explorer + Timeline)
-- `src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx`
+- `src/components/paid-media/dashboard/CampaignAdSetWorkspace.tsx` (replaced `CampaignTimelineWorkspace`, deleted 2026-12-17)
 
 Responsibilities:
 - Single surface for campaign list, ad set list, and time-series context.
@@ -48,10 +47,8 @@ Responsibilities:
 - KPI sort and direction controls.
 - Active-only filtering for campaigns and ad sets.
 - DCO-aware behavior:
-  - hourly filtering to DCO-managed campaigns only,
   - red target overlays,
   - denominator summary (`actual / target`).
-- Fallback from live ad set fetch to timeline-derived ad sets.
 - Meta rate-limit cooldown handling.
 
 ### Docked Action Log
@@ -66,11 +63,8 @@ Responsibilities:
 
 ## Data Sources and Contracts
 
-### 1) Timeline Blocks (DCO)
-- Hook: `src/hooks/timeline/useTimelineBlocks.ts`
-- API route: `src/app/api/paid-media/timeline/route.ts`
-- Edge function: `supabase/functions/fetch-timeline-blocks/index.ts`
-- Type model: `src/types/timeline/index.ts`
+### 1) Timeline Blocks (DCO) — retired 2026-12-17
+The hook, route and edge function below were deleted; `src/types/timeline/index.ts` keeps only `DailyMetric`.
 
 Storage/source notes:
 - Raw source table is `DCO_Campaigns.timeline_ad_blocks`.
@@ -120,7 +114,7 @@ Provides entity-level:
 - Per-entity trend and comparison data via `paid-media-metrics`.
 
 ### Fallback behavior
-- If live ad set fetch fails, timeline ad sets are used when available.
+- If the live ad set fetch fails, the campaign shows the error state (no timeline fallback since 2026-12-17).
 - If an asset is not DCO-managed:
   - no DCO target/delta overlay is shown,
   - baseline metrics still render from live data.
@@ -132,8 +126,7 @@ Provides entity-level:
 - Date range defaults to dashboard preset (`last_7d`, `last_14d`, `last_30d`).
 
 ### Hourly mode
-- Only DCO-managed campaigns are shown.
-- Non-DCO entities are filtered out in workspace list.
+- A chart view (hourly marker buckets and slice window); since 2026-12-17 it lists the same campaigns as daily.
 
 ### Block boundaries
 `block_start` and `block_end` are the authoritative mapping boundaries for timeline block payloads. UI trend and summary context should be interpreted against those boundaries, not against arbitrary local buckets.
@@ -197,7 +190,7 @@ Response headers:
 - `Retry-After: 60`.
 
 ### Frontend cooldown
-`CampaignTimelineWorkspace`:
+`CampaignTimelineWorkspace` (retired 2026-12-17; history):
 - detects rate-limit error text,
 - applies a 60s local cooldown,
 - avoids repeated ad set calls during cooldown,
@@ -211,8 +204,8 @@ Ad set loads are protected by:
 
 ## Auth, Security, and Scope Checks
 
-### Timeline edge
-`fetch-timeline-blocks` enforces:
+### Timeline edge (retired 2026-12-17)
+`fetch-timeline-blocks` enforced:
 - bearer token auth,
 - brand membership via `brand_profiles.permissions`,
 - brand/account scope consistency on `DCO_Campaigns.timeline_ad_blocks`.
@@ -225,39 +218,31 @@ Campaign/ad set/ad fetchers require authenticated user token and Meta token reso
 ### Dashboard load
 1. `PaidMediaDashboard` invokes `fetch-meta-campaigns`.
 2. For each campaign, `/api/paid-metrics` enriches metrics/comparison/trends.
-3. `CampaignTimelineWorkspace` requests timeline blocks via `/api/paid-media/timeline`.
-4. Workspace derives DCO context, sorting/filtering, and chart overlays.
-5. DCO action log table loads and auto-filters by selected campaign.
+3. Workspace derives sorting/filtering and chart overlays from live data.
+4. DCO action log table loads and auto-filters by selected campaign.
 
 ### Campaign expansion
 1. User expands campaign row.
 2. Workspace requests ad sets via `fetch-meta-adsets`.
 3. On success, each ad set optionally enriched by `/api/paid-metrics`.
-4. On failure, timeline-derived ad sets are used if present.
+4. On failure, the campaign shows the error state with Retry.
 
 ## Known Current Constraints
 - DCO delta values currently applied from latest block context, not per-row per-interval historical deltas.
 - `paid-media-metrics/meta` comparison values are partly placeholder logic (mock previous-period math).
-- Timeline merge in `useTimelineBlocks` is intentionally pragmatic and not a full canonical stitch engine.
 - DCO action widget still uses mixed Radix + shadcn composition and can be visually simplified later.
 
 ## Maintenance Guide for Future Agents
 
 ### When adding a new KPI
-1. Add to `MetricKey` and `KPI_COLUMNS` in `CampaignTimelineWorkspace.tsx`.
+1. Add to `MetricKey` and `METRICS` in `CampaignAdSetWorkspace.tsx`.
 2. Update formatters/labels and trend extraction mapping.
 3. Ensure chart tooltip and denominator logic handles the KPI.
 4. Decide whether KPI supports DCO target overlay.
 
-### When changing resolution behavior
-1. Keep API schema in `src/app/api/paid-media/timeline/route.ts` aligned.
-2. Keep edge filter logic in `fetch-timeline-blocks` aligned.
-3. Preserve hourly DCO-only filtering contract unless explicitly changing product rules.
-
 ### When modifying ad set loading
-1. Keep fallback to timeline ad sets.
-2. Keep rate-limit cooldown guard.
-3. Keep in-flight and stale-loading guards to prevent UI hangs.
+1. Keep rate-limit cooldown guard.
+2. Keep in-flight and stale-loading guards to prevent UI hangs.
 
 ### When changing cache policy
 1. Update helper TTL in `_shared/meta-edge-cache.ts`.
@@ -271,13 +256,6 @@ Check in order:
 1. Edge logs for `fetch-meta-adsets` attempt summary and Meta error envelope.
 2. If code `17`/subcode `2446079`, this is account rate limit, not schema break.
 3. Confirm cooldown is active client-side; retry after `Retry-After`.
-4. Verify fallback ad sets are present from timeline blocks.
-
-### Timeline mismatch vs expected range
-1. Verify `startDate`, `endDate`, and `resolution` sent by workspace.
-2. Confirm route validation accepted payload.
-3. Confirm edge query filters by `block_end >= startDate` and `block_start <= endDate`.
-4. Confirm block `summary`/`deltas` correspond to selected block window.
 
 ### Campaign/ad set list feels stale
 1. Check `X-Cache` header (`HIT` vs `MISS`) from Meta edge fetchers.
@@ -287,17 +265,12 @@ Check in order:
 ## Suggested Tests to Keep Stable
 - One expanded campaign at a time in workspace.
 - Active-only hides inactive ad sets when campaign is expanded.
-- Hourly mode excludes non-DCO campaigns.
 - Rate-limit error from ad set fetch triggers cooldown messaging.
-- Timeline proxy rejects invalid schema payloads and forwards edge errors.
 - Action log widget updates campaign filter when selection changes.
 
 ## File Index
 - `src/components/paid-media/dashboard/PaidMediaDashboard.tsx`
-- `src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx`
-- `src/hooks/timeline/useTimelineBlocks.ts`
-- `src/app/api/paid-media/timeline/route.ts`
-- `supabase/functions/fetch-timeline-blocks/index.ts`
+- `src/components/paid-media/dashboard/CampaignAdSetWorkspace.tsx`
 - `src/components/dashboard/DCOActionsWidget.tsx`
 - `src/hooks/useDCOActionLogs.ts`
 - `supabase/functions/fetch-rule-action-logs/index.ts`

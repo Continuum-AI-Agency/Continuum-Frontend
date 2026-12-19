@@ -252,7 +252,6 @@ const PLATFORM_READ_ROUTES: readonly string[] = [
   '/api/paid-media/account-insights',
   '/api/paid-media/campaign-insights',
   '/api/paid-media/budget-pacing',
-  '/api/paid-media/timeline',
 ];
 
 /** The bound for the app's own /api routes, by URL: a platform read gets the platform-read

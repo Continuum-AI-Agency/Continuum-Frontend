@@ -23,24 +23,21 @@ Currency/number/percent formatting is re-implemented in 11+ files with real drif
 - **Organic helper**: `src/components/organic/organic-format.ts` — `formatNumber`, `formatCompactNumber`, `formatRate`, `formatPercentChange`, `formatShortDate`, `formatDateTime`; returns `-` for absent/non-finite. Has tests: `src/components/organic/organic-format.test.ts` (one `describe` per function, exact-string assertions) — use it as the structural pattern.
 - **Straightforward duplicate consumers** (USD-2dp / grouped-int / 2dp-%) to migrate:
   - `src/components/paid-media/dashboard/CampaignAdSetWorkspace.tsx:205` (currency max2; number default; percent `${toFixed(2)}%`)
-  - `src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx:225` (currency max2)
   - `src/components/paid-media/dashboard/PerformanceDetails.tsx:42` (currency **min2**; signed percent)
   - `src/components/paid-media/dashboard/AdSetTable.tsx:82` (currency **min2**)
   - `src/components/paid-media/dashboard/CampaignAccordion.tsx:62` (currency **min2**)
-  - `src/components/paid-media/timeline/TimelineContainer.tsx:57` (currency max2)
-  - `src/components/paid-media/timeline/TimelineCampaignInsights.tsx:11` (currency **max0**, whole-dollar)
   - `src/components/paid-media/budget-pacing/BudgetPacingTable.tsx:23` (currency **max0**, whole-dollar)
 
 ## Behavioral divergences to PRESERVE (do not blindly replace)
 
 The new API must support these; do NOT collapse them:
 1. **Variable currency** — `src/CampaignCanvas/components/EditableAmount.tsx:70` uses a `currency` prop (default USD). New `formatCurrency` must accept a `currency` arg.
-2. **Whole-dollar (`fractionDigits:0`)** — `TimelineCampaignInsights`, `BudgetPacingTable`, `budget-pacing/BudgetPacingSummaryStrip.tsx:15`, `lib/paid-media/heatmap.ts` (≥100), `components/approvals/formatters.ts` (`spend`).
+2. **Whole-dollar (`fractionDigits:0`)** — `BudgetPacingTable`, `budget-pacing/BudgetPacingSummaryStrip.tsx:15`, `lib/paid-media/heatmap.ts` (≥100), `components/approvals/formatters.ts` (`spend`).
 3. **`minimumFractionDigits:2` vs `maximumFractionDigits:2`** — `PerformanceDetails`/`AdSetTable`/`CampaignAccordion` use `min` (`$5.00`), others use `max` (`$5`). Match per consumer via the `fractionDigits` option semantics you choose.
 4. **Magnitude-threshold switching** — `lib/paid-media/heatmap.ts` (max0 ≥100 / max2 <100; compact ≥100k / plain <100k). Keep its logic.
 5. **Signed `±X.X%` deltas** — `PerformanceDetails`, `components/paid-media/PaidMediaReportingWidget.tsx`, `components/dashboard/InstagramOrganicReportingWidget.tsx`, `CampaignAdSetWorkspace.formatDeltaPercent`.
 6. **CTR `/100` rescale** — `components/approvals/formatters.ts:30`.
-7. **Per-metric dispatch tables** — `approvals/formatters.ts` (`METRIC_FORMAT`), `heatmap.formatMetric`, `CampaignAdSetWorkspace.formatMetric`, `CampaignTimelineWorkspace.formatMetricValue`: keep the dispatch logic; they may call the new primitives, but do not replace their key→format maps.
+7. **Per-metric dispatch tables** — `approvals/formatters.ts` (`METRIC_FORMAT`), `heatmap.formatMetric`, `CampaignAdSetWorkspace.formatMetric`: keep the dispatch logic; they may call the new primitives, but do not replace their key→format maps.
 8. **Hand-rolled `k`/`M` casing** — `components/competitors/CompetitorSearchPanel.tsx:42` (lowercase `k`). Out of scope (changing it changes output).
 9. **Token/cost domain** — `src/components/ai-elements/context.tsx` (LLM tokens, sub-cent costs up to ~20 frac digits). **Out of scope.**
 
