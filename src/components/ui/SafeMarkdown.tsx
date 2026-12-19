@@ -1,7 +1,7 @@
 import { cjk } from '@streamdown/cjk';
 import { code } from '@streamdown/code';
 import { math } from '@streamdown/math';
-import { mermaid } from '@streamdown/mermaid';
+import type { DiagramPlugin } from '@streamdown/mermaid';
 import type React from 'react';
 import { harden } from 'rehype-harden';
 import { Streamdown } from 'streamdown';
@@ -32,6 +32,25 @@ const getDefaultOrigin = () => {
     return window.location.origin;
   }
   return 'https://example.com';
+};
+
+// Streamdown asks for a synchronous handle, but only a diagram needs the renderer.
+const mermaid: DiagramPlugin = {
+  name: 'mermaid',
+  type: 'diagram',
+  language: 'mermaid',
+  getMermaid(initialConfig) {
+    let config = initialConfig;
+    return {
+      initialize(next) {
+        config = next;
+      },
+      async render(id, source) {
+        const { mermaid } = await import('@streamdown/mermaid');
+        return mermaid.getMermaid(config).render(id, source);
+      },
+    };
+  },
 };
 
 // Module constants, not literals in the render. Streamdown memoizes per markdown block, and both

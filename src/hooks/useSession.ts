@@ -1,33 +1,49 @@
 'use client';
 
-import type { Session, User } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { useSyncExternalStore } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
-export function useSession() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+// undefined is still hydrating. INITIAL_SESSION supplies the first value, including null.
+let session: Session | null | undefined;
+const listeners = new Set<() => void>();
+let disconnect: (() => void) | undefined;
 
-  useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
-    });
-
+function subscribe(notify: () => void) {
+  if (!disconnect) {
+    let active = true;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
+    } = createSupabaseBrowserClient().auth.onAuthStateChange((_event, next) => {
+      if (!active) return;
+      session = next;
+      for (const listener of listeners) listener();
     });
+    disconnect = () => {
+      active = false;
+      session = undefined;
+      subscription.unsubscribe();
+    };
+  }
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+    if (!listeners.size) {
+      disconnect?.();
+      disconnect = undefined;
+    }
+  };
+}
 
-    return () => subscription.unsubscribe();
-  }, []);
-
-  return { session, user, isLoading };
+export function useSession() {
+  const current = useSyncExternalStore(
+    subscribe,
+    () => session,
+    () => undefined,
+  );
+  return {
+    session: current ?? null,
+    user: current?.user ?? null,
+    isLoading: current === undefined,
+  };
 }

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useToast } from '@/components/ui/ToastProvider';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { coalesceRefresh } from '@/lib/supabase/coalesceRefresh';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { usePersistentState } from '@/lib/usePersistentState';
 import { registerStrategicRunsCatchUp } from './realtimeBus';
@@ -16,6 +17,10 @@ type Props = {
 };
 
 export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
+  return <CompletionListener key={brandId} brandId={brandId} />;
+}
+
+function CompletionListener({ brandId }: Props) {
   const tUi = useTranslations('common');
 
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
@@ -33,11 +38,6 @@ export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
   useEffect(() => {
     lastCompletedAtRef.current = lastCompletedAt;
   }, [lastCompletedAt]);
-
-  useEffect(() => {
-    seenRunIdsRef.current = new Set();
-    lastCompletedAtRef.current = lastCompletedAt;
-  }, [brandId, lastCompletedAt]);
 
   useEffect(() => {
     let isActive = true;
@@ -62,7 +62,8 @@ export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
       queryClient.invalidateQueries({ queryKey: ['strategic-analysis-runs', brandId] });
     };
 
-    const catchUpMissed = async () => {
+    const catchUpMissed = coalesceRefresh(async () => {
+      if (!isActive) return;
       // With no stamp the query is bounded to the newest row: enough to learn where "now" is,
       // and nothing to announce (planCatchUp). With one, everything completed since.
       const since = lastCompletedAtRef.current;
@@ -88,7 +89,7 @@ export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
         setLastCompletedAt(plan.lastCompletedAt);
         lastCompletedAtRef.current = plan.lastCompletedAt;
       }
-    };
+    });
 
     const unregister = registerStrategicRunsCatchUp(brandId, catchUpMissed);
 
@@ -96,7 +97,7 @@ export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
       topic: `strategic_analysis_runs:${brandId}`,
       bindings: [
         {
-          event: 'UPDATE',
+          event: '*',
           // `meta.old` is the reason the helper carries it at all: this is an EDGE
           // detector, not a state read. Splitting the binding per event cannot express
           // "was not completed a moment ago and is now", which is what keeps a run from
@@ -106,7 +107,7 @@ export function StrategicAnalysisRealtimeListener({ brandId }: Props) {
             const previous = meta.old.status;
             const next = row.status;
             const runId = typeof row.id === 'string' ? row.id : null;
-            if (!runId) return;
+            if (!runId || meta.eventType === 'DELETE') return;
             if (previous === 'completed' || next !== 'completed') return;
             if (seenRunIdsRef.current.has(runId)) return;
 

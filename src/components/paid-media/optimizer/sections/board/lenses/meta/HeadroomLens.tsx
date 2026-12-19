@@ -301,7 +301,7 @@ export function HeadroomView({
                 initial={reduce ? false : { r: 0, opacity: 0 }}
                 stroke="var(--card)"
                 strokeWidth={2}
-                transition={{ duration: 0.45, delay: index * 0.06, ease: ENTER_EASE }}
+                transition={{ duration: 0.3, delay: index * 0.06, ease: ENTER_EASE }}
               />
             </g>
           ))}
