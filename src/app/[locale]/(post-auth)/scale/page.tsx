@@ -3,10 +3,7 @@ import { ProductGate } from '@/components/billing/ProductGate';
 import { resolveAutomationDeploymentEnvironment } from '@/lib/automations/access';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { resolveInitialMetaAdAccountId } from '@/lib/paid-media/accountId';
-import {
-  fetchAssignedAdAccounts,
-  fetchTimelineAccounts,
-} from '@/lib/paid-media/paid-media-data.server.ts';
+import { fetchAssignedAdAccounts } from '@/lib/paid-media/paid-media-data.server.ts';
 import PaidMediaClientPage from './PaidMediaClient';
 
 export default async function PaidMediaPage() {
@@ -22,20 +19,15 @@ export default async function PaidMediaPage() {
   const activeBrand = brandSummaries.find((brand) => brand.id === activeBrandId);
   const brandName = activeBrand?.name ?? 'Untitled brand';
 
-  // Fetch accounts in parallel with layout; campaign indexes load client-side
-  // after account selection to avoid a sequential server waterfall.
-  const [initialAccounts, assignedAccounts] = await Promise.all([
-    fetchTimelineAccounts(activeBrandId),
-    fetchAssignedAdAccounts(activeBrandId),
-  ]);
+  // Campaign indexes load client-side after account selection to avoid a sequential
+  // server waterfall.
+  const assignedAccounts = await fetchAssignedAdAccounts(activeBrandId);
 
   // Seed the selection with an ASSIGNED account so first paint never pins one the
-  // brand can merely reach (which the optimizer would then reject). Prefer its
-  // timeline representation, but retain the brand-scoped assignment as a safe
-  // fallback when the timeline Edge lookup is unavailable. An empty assigned set
-  // means "nothing assigned" OR the lookup was unavailable; both preserve today's
-  // first-reachable fallback rather than dead-ending the page.
-  const firstAccountId = resolveInitialMetaAdAccountId(initialAccounts, assignedAccounts);
+  // brand can merely reach (which the optimizer would then reject). With nothing
+  // assigned, or the lookup unavailable, nothing is seeded and the account picker
+  // auto-selects from the integration summary rather than dead-ending the page.
+  const firstAccountId = resolveInitialMetaAdAccountId(assignedAccounts);
 
   return (
     <div className="h-[var(--app-content-h)] min-h-[var(--workspace-min-height)] w-full min-w-0 overflow-hidden">
@@ -43,7 +35,6 @@ export default async function PaidMediaPage() {
         brandProfileId={activeBrandId}
         brandName={brandName}
         brandLogoUrl={activeBrand?.logoUrl ?? null}
-        initialAccounts={initialAccounts}
         initialAdAccountId={firstAccountId}
         deploymentEnvironment={resolveAutomationDeploymentEnvironment({
           nodeEnv: process.env.NODE_ENV,

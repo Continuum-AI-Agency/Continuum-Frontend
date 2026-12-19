@@ -25,7 +25,6 @@ import type { BrandIntegrationAccountSummary } from '@/lib/integrations/brandPro
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import { isAdsManagerAccount } from '@/lib/paid-media/adsManager';
 import type { PaidMediaPlatform } from '@/lib/paid-media/performance-types';
-import { paidMediaRouteFetch } from '@/lib/paid-media/routeFetch';
 import { cn } from '@/lib/utils';
 import { PAID_SETUP_CONNECT_HREF } from './paid-setup-diagnostics';
 
@@ -35,7 +34,7 @@ export type AdAccount = {
 };
 
 // The `act_` prefix is not canonical — Meta returns an account id in either form
-// and the two sources here (timeline vs. integration summary) don't agree. Compare
+// and the two sources here (assigned accounts vs. integration summary) don't agree. Compare
 // bare, mirroring the optimizer's edge gate (_shared/optimizer-edge.ts) so the
 // picker and the gate can never disagree about the same account. Re-exported for the
 // callers that already import it from here; the definition lives in lib so a data
@@ -56,8 +55,6 @@ type AdAccountSelectorProps = {
   onSelect: (accountId: string) => void;
   /** Which ad platform's accounts to surface. Defaults to Meta. */
   platform?: PaidMediaPlatform | 'all';
-  /** Server-provided initial accounts to avoid a client-side fetch waterfall. */
-  initialTimelineAccounts?: AdAccount[];
   /**
    * Ad-account ids ASSIGNED to this brand (plugin_mcp.list_brand_ad_accounts — the
    * exact set the optimizer's brand-access gate admits). When a real array is
@@ -70,8 +67,8 @@ type AdAccountSelectorProps = {
   assignedAccountIds?: string[] | null;
   /**
    * Accounts already known with their names (the brand's assigned accounts). Listed
-   * first and shown at once, so the picker never waits on the integration summary or
-   * the timeline lookup to render an account the page can already name.
+   * first and shown at once, so the picker never waits on the integration summary to
+   * render an account the page can already name.
    */
   knownAccounts?: AdAccount[];
   /** The account to auto-select when the current selection is missing or not visible. */
@@ -165,7 +162,6 @@ export function AdAccountSelector({
   selectedAccountId,
   onSelect,
   platform = 'meta',
-  initialTimelineAccounts,
   assignedAccountIds,
   knownAccounts,
   preferredAccountId,
@@ -176,24 +172,13 @@ export function AdAccountSelector({
   const isGoogleAds = platform === 'google-ads';
   const isAll = platform === 'all';
   const isLinkedIn = platform === 'linkedin';
-  // OpenAI Ads, like Google and LinkedIn, has no timeline endpoint: its accounts come
-  // from the brand integration summary, which the platform-key maps now group under
-  // `openai`.
+  // OpenAI Ads accounts come from the brand integration summary, which the platform-key
+  // maps group under `openai`.
   const isOpenAi = platform === 'openai';
   const { integrations, isLoading, isError, refresh } = useBrandIntegrations(brandId);
   const [open, setOpen] = React.useState(false);
   const [timedOut, setTimedOut] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
-  const hasInitialAccounts = initialTimelineAccounts && initialTimelineAccounts.length > 0;
-  const [timelineAccounts, setTimelineAccounts] = React.useState<AdAccount[]>(
-    initialTimelineAccounts ?? [],
-  );
-  const [timelineAccountsLoaded, setTimelineAccountsLoaded] = React.useState(
-    hasInitialAccounts ?? false,
-  );
-  // The timeline lookup settles "loaded" when it fails too (so the picker never hangs); a failed
-  // one is what a Retry can fix, an answer with no account is not.
-  const [timelineFailed, setTimelineFailed] = React.useState(false);
 
   const adAccounts = React.useMemo(() => {
     const seen = new Set<string>();
@@ -217,8 +202,6 @@ export function AdAccountSelector({
 
     (knownAccounts ?? []).forEach(pushAccount);
 
-    // Google Ads accounts come straight from the brand integration summary —
-    // the Meta-only timeline endpoint has no Google equivalent.
     if (isGoogleAds) {
       pushIntegrationAccounts(integrations?.googleAds?.accounts);
       return merged;
@@ -239,11 +222,10 @@ export function AdAccountSelector({
       return merged;
     }
 
-    timelineAccounts.forEach(pushAccount);
     pushIntegrationAccounts(integrations?.facebook?.accounts);
 
     return merged;
-  }, [integrations, timelineAccounts, knownAccounts, isGoogleAds, isAll, isLinkedIn, isOpenAi]);
+  }, [integrations, knownAccounts, isGoogleAds, isAll, isLinkedIn, isOpenAi]);
 
   // Scope to the brand's ASSIGNED accounts when the caller provides that set.
   // `null`/`undefined` ⇒ feature off (show every reachable account, today's
@@ -255,99 +237,21 @@ export function AdAccountSelector({
     return adAccounts.filter((account) => assigned.has(bareAccountId(account.id)));
   }, [adAccounts, assignedAccountIds]);
 
-  const initialAccountsUsedRef = React.useRef(hasInitialAccounts);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadNonce is a manual re-run signal for the Retry action; it is intentionally not read in the effect body.
-  React.useEffect(() => {
-    // Non-Meta paid platforms have no timeline endpoint — accounts come from
-    // the brand integration summary.
-    if (isGoogleAds || isAll || isLinkedIn || isOpenAi) {
-      initialAccountsUsedRef.current = false;
-      setTimelineAccounts([]);
-      setTimelineFailed(false);
-      setTimelineAccountsLoaded(true);
-      return;
-    }
-
-    // Skip client-side fetch on first render when server-provided data exists
-    if (initialAccountsUsedRef.current) {
-      initialAccountsUsedRef.current = false;
-      return;
-    }
-
-    let isCancelled = false;
-    setTimelineAccountsLoaded(false);
-    setTimelineAccounts([]);
-    setTimelineFailed(false);
-
-    const fetchAccounts = async () => {
-      try {
-        const response = await paidMediaRouteFetch('/api/paid-media/timeline/accounts', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ brandId }),
-          cache: 'no-store',
-        });
-
-        if (!response.ok) {
-          if (!isCancelled) {
-            setTimelineFailed(true);
-            setTimelineAccountsLoaded(true);
-          }
-          return;
-        }
-
-        const payload = (await response.json()) as { accounts?: AdAccount[] };
-        const accounts = Array.isArray(payload.accounts) ? payload.accounts : [];
-        if (!isCancelled) {
-          setTimelineAccounts(accounts);
-          setTimelineAccountsLoaded(true);
-        }
-      } catch {
-        if (!isCancelled) {
-          setTimelineAccounts([]);
-          setTimelineFailed(true);
-          setTimelineAccountsLoaded(true);
-        }
-      }
-    };
-
-    void fetchAccounts();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [brandId, isGoogleAds, isAll, isLinkedIn, isOpenAi, reloadNonce]);
-
   // Auto-select an account when none is selected — and re-select when the current
   // selection is NOT among the visible (assigned) accounts, e.g. a server-seeded
   // account the brand can reach but hasn't assigned. Without the second clause the
   // shared selection could stay pinned to an account the optimizer will reject.
-  // Known accounts are enough to choose from; waiting on the timeline lookup is only
-  // needed when nothing is known yet.
-  const hasKnownAccounts = (knownAccounts?.length ?? 0) > 0;
   React.useEffect(() => {
-    if (!timelineAccountsLoaded && !hasKnownAccounts) return;
     if (visibleAccounts.length === 0) return;
     if (selectedAccountId != null && findAccount(visibleAccounts, selectedAccountId)) return;
     const preferred = preferredAccountId ? findAccount(visibleAccounts, preferredAccountId) : null;
     (onAutoSelect ?? onSelect)((preferred ?? visibleAccounts[0]).id);
-  }, [
-    timelineAccountsLoaded,
-    hasKnownAccounts,
-    selectedAccountId,
-    preferredAccountId,
-    visibleAccounts,
-    onSelect,
-    onAutoSelect,
-  ]);
+  }, [selectedAccountId, preferredAccountId, visibleAccounts, onSelect, onAutoSelect]);
 
   // A hung account load can otherwise sit forever on a disabled "Loading
   // accounts" control. Once we've been settling with nothing to show past the
   // timeout, flip to the recovery state so the user always has a next action.
-  const isSettling = (isLoading || !timelineAccountsLoaded) && visibleAccounts.length === 0;
+  const isSettling = isLoading && visibleAccounts.length === 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadNonce re-arms the timeout after a Retry even when isSettling is unchanged; it is intentionally not read in the body.
   React.useEffect(() => {
     if (!isSettling) {
@@ -364,16 +268,15 @@ export function AdAccountSelector({
     void refresh();
   }, [refresh]);
 
-  const resolved = !isLoading && timelineAccountsLoaded;
   // An integration-summary failure only dead-ends the picker when nothing else named an
   // account; the known accounts are still the right ones to offer.
   const showRecovery =
     (isError && visibleAccounts.length === 0) ||
     timedOut ||
-    (resolved && visibleAccounts.length === 0);
-  // Retry is for a read that failed or never answered. A read that answered with no account
-  // has nothing to retry: Connect is the one next step.
-  const canRetry = isError || timedOut || timelineFailed;
+    (!isLoading && visibleAccounts.length === 0);
+  // Retry is for an integration read that failed or never answered. A read that answered with
+  // no account has nothing to retry: Connect is the one next step.
+  const canRetry = isError || timedOut;
 
   if (showRecovery) {
     // In the Scale bar the pair lives in a slot that shrinks with the header; on a phone the

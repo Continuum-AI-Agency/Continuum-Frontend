@@ -26,7 +26,7 @@ import * as React from 'react';
 import { CampaignCreativeActionsProvider } from '@/CampaignCanvas/components/CampaignCreativeActions';
 import { useDeployRequest } from '@/CampaignCanvas/hooks/useDeployRequest';
 import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
-import { type AdAccount, AdAccountSelector } from '@/components/paid-media/AdAccountSelector';
+import { AdAccountSelector } from '@/components/paid-media/AdAccountSelector';
 import { CampaignsTabSkeleton } from '@/components/paid-media/campaigns/CampaignsTabSkeleton';
 import { usePrefetchScaleCampaigns } from '@/components/paid-media/campaigns/usePrefetchScaleCampaigns';
 import { SavedDashboardsPanel } from '@/components/paid-media/jaina/components/SavedDashboardsPanel';
@@ -228,7 +228,6 @@ type PaidMediaClientPageProps = {
   brandProfileId: string;
   brandName: string;
   brandLogoUrl?: string | null;
-  initialAccounts?: AdAccount[];
   initialAdAccountId?: string | null;
   deploymentEnvironment?: AutomationDeploymentEnvironment;
 };
@@ -246,7 +245,6 @@ export default function PaidMediaClientPage({
   brandProfileId,
   brandName,
   brandLogoUrl = null,
-  initialAccounts,
   initialAdAccountId,
   deploymentEnvironment = 'production',
 }: PaidMediaClientPageProps) {
@@ -861,7 +859,6 @@ export default function PaidMediaClientPage({
               selectedAccountId={selectedAdAccount}
               onSelect={handleUserSelectAdAccount}
               onAutoSelect={handleAutoSelectAdAccount}
-              initialTimelineAccounts={initialAccounts}
               assignedAccountIds={assignedAccountIds}
               knownAccounts={knownAccounts}
               preferredAccountId={preferredAccountId}

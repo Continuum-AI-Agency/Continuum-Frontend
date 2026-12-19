@@ -8,12 +8,29 @@ import { PAID_SETUP_CONNECT_HREF } from './paid-setup-diagnostics';
 
 const mockRefresh = mock(() => Promise.resolve());
 
-const defaultIntegrationsReturn = {
+type IntegrationsState = {
+  integrations: {
+    facebook: {
+      accounts: Array<{ integrationAccountId: string; externalAccountId: string; name: string }>;
+    };
+  } | null;
+  isLoading: boolean;
+  isError: boolean;
+  refresh: () => Promise<void>;
+};
+
+// The integration summary lists two Meta ad accounts; it is the only lookup the picker makes.
+const defaultIntegrationsReturn: IntegrationsState = {
   integrations: {
     facebook: {
       accounts: [
         {
           integrationAccountId: 'integration-1',
+          externalAccountId: 'act_1034406624919675',
+          name: 'SMB_PRACTIHOGAR_ARS',
+        },
+        {
+          integrationAccountId: 'integration-2',
           externalAccountId: 'act_9530520017061961',
           name: 'Parsed Inc',
         },
@@ -25,10 +42,10 @@ const defaultIntegrationsReturn = {
   refresh: mockRefresh,
 };
 
-const mockUseBrandIntegrations = mock(() => defaultIntegrationsReturn);
+const mockUseBrandIntegrations = mock((): IntegrationsState => defaultIntegrationsReturn);
 
 mock.module('@/hooks/useBrandIntegrations', () => ({
-  useBrandIntegrations: (...args: unknown[]) => mockUseBrandIntegrations(...args),
+  useBrandIntegrations: () => mockUseBrandIntegrations(),
 }));
 
 mock.module('next/link', () => ({
@@ -55,19 +72,7 @@ describe('AdAccountSelector', () => {
     mockRefresh.mockClear();
     mockUseBrandIntegrations.mockClear();
     mockUseBrandIntegrations.mockImplementation(() => defaultIntegrationsReturn);
-
-    global.fetch = mock(() =>
-      Promise.resolve({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            accounts: [
-              { id: 'act_1034406624919675', name: 'SMB_PRACTIHOGAR_ARS' },
-              { id: 'act_9530520017061961', name: 'Parsed Inc' },
-            ],
-          }),
-      } as Response),
-    );
+    global.fetch = mock(() => Promise.reject(new Error('the picker makes no request of its own')));
   });
 
   afterEach(() => {
@@ -75,60 +80,59 @@ describe('AdAccountSelector', () => {
     cleanup();
   });
 
-  it('fetches timeline accounts and auto-selects first merged account', async () => {
+  it('auto-selects the first integration account without a request of its own', async () => {
     render(
       <AdAccountSelector brandId="brand_123" selectedAccountId={null} onSelect={mockSelect} />,
     );
-
-    await waitFor(() => {
-      // The read carries the client time limit's signal (routeFetch, appRouteTimeoutPolicy).
-      expect(global.fetch).toHaveBeenCalledWith('/api/paid-media/timeline/accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brandId: 'brand_123' }),
-        cache: 'no-store',
-        signal: expect.any(AbortSignal),
-      });
-    });
 
     await waitFor(() => {
       expect(mockSelect).toHaveBeenCalledWith('act_1034406624919675');
     });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('falls back to integration accounts when timeline accounts fetch fails', async () => {
-    global.fetch = mock(() =>
-      Promise.resolve({
-        ok: false,
-        json: () => Promise.resolve({ error: 'failed' }),
-      } as Response),
-    );
-
+  it('lists known accounts ahead of the integration summary and auto-selects the first', async () => {
     render(
-      <AdAccountSelector brandId="brand_123" selectedAccountId={null} onSelect={mockSelect} />,
+      <AdAccountSelector
+        brandId="brand_123"
+        selectedAccountId={null}
+        onSelect={mockSelect}
+        knownAccounts={[{ id: '9530520017061961', name: 'Parsed Inc (assigned)' }]}
+      />,
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+      expect(mockSelect).toHaveBeenCalledWith('9530520017061961');
     });
+    expect(mockSelect).not.toHaveBeenCalledWith('act_1034406624919675');
   });
 
-  // Retry is offered for a failed read only; an answer with no account offers Connect alone
-  // (AdAccountSelector.recovery.render.test.tsx, PP-DT-E-scale-header-phone-overlap).
-  it('shows a Connect + Retry recovery path when the account read fails', async () => {
+  it('waits, with neither a selection nor the recovery path, while the summary loads', () => {
     mockUseBrandIntegrations.mockImplementation(() => ({
-      integrations: { facebook: { accounts: [] } },
-      isLoading: false,
+      integrations: null,
+      isLoading: true,
       isError: false,
       refresh: mockRefresh,
     }));
 
-    global.fetch = mock(() =>
-      Promise.resolve({
-        ok: false,
-        json: () => Promise.resolve({ error: 'failed' }),
-      } as Response),
+    const { queryByRole, getByRole } = render(
+      <AdAccountSelector brandId="brand_123" selectedAccountId={null} onSelect={mockSelect} />,
     );
+
+    expect(mockSelect).not.toHaveBeenCalled();
+    expect(queryByRole('link', { name: /connect ad account/i })).toBeNull();
+    expect(getByRole('combobox').hasAttribute('disabled')).toBe(true);
+  });
+
+  // Retry is offered for a failed read only; an answer with no account offers Connect alone
+  // (AdAccountSelector.recovery.render.test.tsx, PP-DT-E-scale-header-phone-overlap).
+  it('shows a Connect + Retry recovery path when the integration summary fails, and Retry re-reads it', async () => {
+    mockUseBrandIntegrations.mockImplementation(() => ({
+      integrations: null,
+      isLoading: false,
+      isError: true,
+      refresh: mockRefresh,
+    }));
 
     const { findByRole } = render(
       <AdAccountSelector brandId="brand_123" selectedAccountId={null} onSelect={mockSelect} />,
@@ -143,7 +147,30 @@ describe('AdAccountSelector', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
-  // The merged list is [act_1034406624919675 (SMB), act_9530520017061961 (Parsed Inc)].
+  it('keeps offering the known accounts when the integration summary fails', async () => {
+    mockUseBrandIntegrations.mockImplementation(() => ({
+      integrations: null,
+      isLoading: false,
+      isError: true,
+      refresh: mockRefresh,
+    }));
+
+    const { queryByRole } = render(
+      <AdAccountSelector
+        brandId="brand_123"
+        selectedAccountId={null}
+        onSelect={mockSelect}
+        knownAccounts={[{ id: 'act_9530520017061961', name: 'Parsed Inc' }]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+    });
+    expect(queryByRole('link', { name: /connect ad account/i })).toBeNull();
+  });
+
+  // The listed accounts are [act_1034406624919675 (SMB), act_9530520017061961 (Parsed Inc)].
   // Only the second is assigned to the brand.
 
   it('with assignedAccountIds, auto-selects an ASSIGNED account and skips the unassigned first row', async () => {
@@ -159,7 +186,7 @@ describe('AdAccountSelector', () => {
     await waitFor(() => {
       expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
     });
-    // Never the unassigned account, even though it is first in the merged list.
+    // Never the unassigned account, even though it is first in the list.
     expect(mockSelect).not.toHaveBeenCalledWith('act_1034406624919675');
   });
 
@@ -193,8 +220,8 @@ describe('AdAccountSelector', () => {
     });
   });
 
-  it('with an empty assigned set, shows the recovery path instead of the reachable superset', async () => {
-    const { findByRole } = render(
+  it('with an empty assigned set, shows Connect without Retry instead of the reachable superset', async () => {
+    const { findByRole, queryByRole } = render(
       <AdAccountSelector
         brandId="brand_123"
         selectedAccountId={null}
@@ -205,6 +232,7 @@ describe('AdAccountSelector', () => {
 
     const connectLink = await findByRole('link', { name: /connect ad account/i });
     expect(connectLink.getAttribute('href')).toBe(PAID_SETUP_CONNECT_HREF);
+    expect(queryByRole('button', { name: 'Retry loading ad accounts' })).toBeNull();
     expect(mockSelect).not.toHaveBeenCalled();
   });
 

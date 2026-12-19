@@ -50,16 +50,11 @@ const VIVO_KNOWN = [
 const VIVO_ASSIGNED = VIVO_KNOWN.map((account) => account.id);
 
 describe('AdAccountSelector with known accounts', () => {
-  const originalFetch = global.fetch;
-
   beforeEach(() => {
     mockUseBrandIntegrations.mockImplementation(() => pendingIntegrations);
-    // The timeline lookup never answers: nothing here may wait on it.
-    global.fetch = mock(() => new Promise<Response>(() => {}));
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
     cleanup();
   });
 

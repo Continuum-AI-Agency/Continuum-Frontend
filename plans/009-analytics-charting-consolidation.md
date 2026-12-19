@@ -21,7 +21,7 @@ Two product-analytics SDKs are both live, double-instrumenting events and shippi
 
 - **Analytics — Mixpanel**: `mixpanel-browser` mounted in `src/app/(post-auth)/layout.tsx:57` via `src/components/analytics/MixpanelInit.tsx` (`mixpanel.init`).
 - **Analytics — PostHog**: `posthog-js` (client) + `posthog-node` (server) across ~11 files, incl. `src/lib/posthog-server.ts` and client captures in login / onboarding-callback pages.
-- **Charting — recharts**: ~10 files (`src/components/ui/chart.tsx`, `OrganicMetricsDashboard.tsx`, `CampaignTimelineWorkspace.tsx`, `PerformanceDetails.tsx`, `JainaReportCharts.tsx`, …).
+- **Charting — recharts**: ~10 files (`src/components/ui/chart.tsx`, `OrganicMetricsDashboard.tsx`, `PerformanceDetails.tsx`, `JainaReportCharts.tsx`, …).
 - **Charting — lightweight-charts**: 4 paid-media files (`ObservabilityLightweightChart.tsx`, `BudgetPacingChart.tsx`, `CampaignAdSetWorkspace.tsx`, `PaidMediaDashboard.tsx`). Repo notes indicate it powers the TradingView-style multi-entity paid-media timeline (a deliberate UX).
 
 ## Commands you will need

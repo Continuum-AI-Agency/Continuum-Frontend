@@ -29,22 +29,17 @@ global.ResizeObserver = class ResizeObserver {
 } as unknown as typeof ResizeObserver;
 
 describe('AdAccountSelector (google-ads)', () => {
-  const originalFetch = global.fetch;
   const mockSelect = mock(() => {});
 
   beforeEach(() => {
     mockSelect.mockClear();
-    global.fetch = mock(
-      async () => ({ ok: true, json: async () => ({ accounts: [] }) }) as Response,
-    ) as unknown as typeof fetch;
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
     cleanup();
   });
 
-  it('surfaces Google Ads accounts and skips the Meta timeline fetch', async () => {
+  it('surfaces Google Ads accounts from the integration summary', async () => {
     render(
       <AdAccountSelector
         brandId="brand_123"
@@ -57,8 +52,6 @@ describe('AdAccountSelector (google-ads)', () => {
     await waitFor(() => {
       expect(mockSelect).toHaveBeenCalledWith('123-456-7890');
     });
-
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('lets Jaina select Google Ads from the combined primary-account selector', async () => {
@@ -72,7 +65,6 @@ describe('AdAccountSelector (google-ads)', () => {
       />,
     );
     await waitFor(() => expect(mockSelect).toHaveBeenCalledWith('123-456-7890'));
-    expect(global.fetch).not.toHaveBeenCalled();
     fireEvent.click(rendered.getByRole('combobox'));
     fireEvent.click(rendered.getByRole('option', { name: /Brand Google Ads/ }));
     expect(mockSelect).toHaveBeenCalledWith('123-456-7890');

@@ -90,7 +90,6 @@ Edge functions are deployed to Supabase and called directly via `NEXT_PUBLIC_SUP
 | `fetch-meta-ads`, `fetch-meta-adsets`, `fetch-meta-campaigns` | Meta Ads data fetching |
 | `catalog-create-meta`, `catalog-sync-meta`, `catalog-reconcile-activity`, `catalog-backfill-history` | Product catalog sync with Meta |
 | `fetch-organic-analytics`, `fetch-organic-metrics` | Organic social analytics |
-| `fetch-timeline-accounts`, `fetch-timeline-blocks` | Organic calendar timeline data |
 | `paid-media-metrics` | Paid media performance metrics |
 | `fetch-ad-accounts-for-selector`, `fetch-campaigns-for-selector` | Ad account and campaign pickers |
 | `fetch-rule-action-logs` | DCO rule action log fetching |
