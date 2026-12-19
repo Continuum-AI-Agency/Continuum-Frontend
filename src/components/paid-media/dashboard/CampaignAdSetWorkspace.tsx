@@ -598,6 +598,14 @@ export function buildAggregatedMetricsContext(
   };
 }
 
+/**
+ * Only a campaign that has never been read loads on its own. A failed read waits for the
+ * banner's Retry: recording the error recreates the loader, so retrying here would loop.
+ */
+export function shouldAutoLoadAdSets(state: { status: AdSetLoadState['status'] } | undefined) {
+  return state === undefined || state.status === 'idle';
+}
+
 async function mapWithConcurrency<T, U>(
   items: T[],
   limit: number,
@@ -1102,10 +1110,7 @@ export function CampaignAdSetWorkspace({
         return;
       }
 
-      const existing = adSetsByCampaign[campaign.id];
-      if (existing?.status === 'loading' || existing?.status === 'success') {
-        return;
-      }
+      if (!shouldAutoLoadAdSets(adSetsByCampaign[campaign.id])) return;
 
       setAdSetsByCampaign((prev) => ({
         ...prev,
@@ -1750,6 +1755,16 @@ export function CampaignAdSetWorkspace({
       errorCode: s!.errorCode,
       retryAfter: s!.retryAfter,
     }));
+
+  const retryFailedAdSets = React.useCallback(() => {
+    setAdSetsByCampaign((prev) => {
+      const next = { ...prev };
+      for (const campaignId of scopedCampaignIds) {
+        if (next[campaignId]?.status === 'error') delete next[campaignId];
+      }
+      return next;
+    });
+  }, [scopedCampaignIds]);
 
   const scopeRailItems = React.useMemo(() => {
     const indexItems = filteredIndexCards.map((entry) => ({
@@ -2857,6 +2872,7 @@ export function CampaignAdSetWorkspace({
                       message={adSetErrors[0]?.message}
                       platform={platform}
                       retryAfter={adSetErrors[0]?.retryAfter}
+                      onRetry={retryFailedAdSets}
                     />
                   ) : null}
 

@@ -11,7 +11,12 @@ const mockRefresh = mock(() => Promise.resolve());
 type IntegrationsState = {
   integrations: {
     facebook: {
-      accounts: Array<{ integrationAccountId: string; externalAccountId: string; name: string }>;
+      accounts: Array<{
+        integrationAccountId: string;
+        externalAccountId: string;
+        name: string;
+        type: string;
+      }>;
     };
   } | null;
   isLoading: boolean;
@@ -28,11 +33,13 @@ const defaultIntegrationsReturn: IntegrationsState = {
           integrationAccountId: 'integration-1',
           externalAccountId: 'act_1034406624919675',
           name: 'SMB_PRACTIHOGAR_ARS',
+          type: 'meta_ad_account',
         },
         {
           integrationAccountId: 'integration-2',
           externalAccountId: 'act_9530520017061961',
           name: 'Parsed Inc',
+          type: 'meta_ad_account',
         },
       ],
     },
@@ -89,6 +96,34 @@ describe('AdAccountSelector', () => {
       expect(mockSelect).toHaveBeenCalledWith('act_1034406624919675');
     });
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('never offers a Facebook Page from the Meta group as an ad account', async () => {
+    mockUseBrandIntegrations.mockImplementation(() => ({
+      ...defaultIntegrationsReturn,
+      integrations: {
+        facebook: {
+          accounts: [
+            {
+              integrationAccountId: 'integration-page',
+              externalAccountId: '112233445566',
+              name: 'Practihogar Page',
+              type: 'facebook_page',
+            },
+            ...(defaultIntegrationsReturn.integrations?.facebook.accounts ?? []),
+          ],
+        },
+      },
+    }));
+
+    render(
+      <AdAccountSelector brandId="brand_123" selectedAccountId={null} onSelect={mockSelect} />,
+    );
+
+    await waitFor(() => {
+      expect(mockSelect).toHaveBeenCalledWith('act_1034406624919675');
+    });
+    expect(mockSelect).not.toHaveBeenCalledWith('112233445566');
   });
 
   it('lists known accounts ahead of the integration summary and auto-selects the first', async () => {

@@ -222,7 +222,9 @@ export function AdAccountSelector({
       return merged;
     }
 
-    pushIntegrationAccounts(integrations?.facebook?.accounts);
+    pushIntegrationAccounts(
+      integrations?.facebook?.accounts.filter((account) => account.type === 'meta_ad_account'),
+    );
 
     return merged;
   }, [integrations, knownAccounts, isGoogleAds, isAll, isLinkedIn, isOpenAi]);
