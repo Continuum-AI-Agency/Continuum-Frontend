@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { templateAuthoringArtboardCreateRequestSchema, templateAuthoringArtboardCreateResponseSchema, templateAuthoringArtboardDuplicateRequestSchema, templateAuthoringArtboardDuplicateResponseSchema, templateAuthoringArtboardResizeRequestSchema, templateAuthoringArtboardResizeResponseSchema } from './template-authoring-artboard';
 
 const request = {

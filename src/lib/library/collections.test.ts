@@ -38,7 +38,7 @@ describe('fetchLibraryCollections', () => {
 
   it('throws on a failed read so a caller can tell an outage from an empty library', async () => {
     stubFetch({ ok: false, status: 503 });
-    expect(fetchLibraryCollections(BRAND_ID)).rejects.toThrow(
+    await expect(fetchLibraryCollections(BRAND_ID)).rejects.toThrow(
       'Unable to load Library collections (503)',
     );
   });

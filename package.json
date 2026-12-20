@@ -2,7 +2,7 @@
   "name": "continuum",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "packages/contracts"
   ],
@@ -14,7 +14,7 @@
     "build": "bun run i18n:check && next typegen && bun run typecheck:build && next build && node scripts/compile-hints.mjs && bun run bundle:check",
     "start": "next start",
     "lint": "cd .. && bun run agent:check -- --scope Continuum-Frontend",
-    "typecheck": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc --noEmit",
+    "typecheck": "node scripts/slotted.mjs tsc:Continuum-Frontend bun check --no-script ${CI:+--force}",
     "typecheck:e2e": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc -p tsconfig.e2e.json --noEmit",
     "typecheck:build": "GOMEMLIMIT=${GOMEMLIMIT:-7000MiB} node scripts/slotted.mjs tsc:Continuum-Frontend tsc --noEmit --pretty false --project ${NEXT_TSCONFIG_PATH:-tsconfig.build.json}",
     "bundle:check": "node scripts/check-vercel-bundle-budget.mjs",
@@ -305,7 +305,7 @@
     "@tailwindcss/postcss": "^4.2.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/color": "^4.2.1",
     "@types/d3-array": "^3.2.1",
     "@types/d3-geo": "^3.1.0",
