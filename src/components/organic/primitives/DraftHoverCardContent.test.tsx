@@ -96,7 +96,7 @@ describe('DraftHoverCardContent', () => {
     render(<DraftHoverCardContent draft={baseDraft()} />);
 
     const preview = screen.getByTestId('planner-draft-hover-preview');
-    expect(preview.className).toContain('w-[208px]');
+    expect(preview.className).toContain('max-w-[calc(100vw-2rem)]');
     expect(preview.querySelectorAll('button')).toHaveLength(0);
     expect(screen.getByText('Draft')).toBeTruthy();
     expect(screen.getByText('Instagram')).toBeTruthy();

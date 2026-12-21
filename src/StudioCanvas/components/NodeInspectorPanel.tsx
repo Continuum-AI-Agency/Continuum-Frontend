@@ -15,7 +15,12 @@
 // ADDITIVE for this wave: the node context menus keep their config copies. Slimming
 // them is a separate change against files this shell does not own.
 
-import { actionDef, STUDIO_NODE_REGISTRY, type StudioNodeType } from '@continuum/contracts';
+import {
+  actionDef,
+  isActionId,
+  STUDIO_NODE_REGISTRY,
+  type StudioNodeType,
+} from '@continuum/contracts';
 import {
   Blocks,
   Combine,
@@ -41,16 +46,12 @@ import type {
   StudioNode,
   VideoGenNodeData,
 } from '../types';
+import { isImplementedAction } from '../utils/actions/runAction';
 import { moduleIdForNode } from '../utils/moduleFold';
+import { BulkInspector, bulkEditableType } from './BulkInspector';
 import { CanvasFloatingPanel } from './CanvasFloatingPanel';
-import { ActionSection } from './inspector/ActionSection';
-import { ApiRenderSection } from './inspector/ApiRenderSection';
-import { ExtendVideoSection } from './inspector/ExtendVideoSection';
-import { GenericSection } from './inspector/GenericSection';
+import { ConfigSection } from './inspector/ConfigSection';
 import { GroundingSection } from './inspector/GroundingSection';
-import { ImageGenSection } from './inspector/ImageGenSection';
-import { OmniGenSection } from './inspector/OmniGenSection';
-import { VideoGenSection } from './inspector/VideoGenSection';
 import { SaveTechniqueDialog } from './SaveTechniqueDialog';
 
 /** Only the types with a hand-written section; everything else is humanized. */
@@ -85,46 +86,6 @@ function nodeTitle(node: StudioNode, metadata: (source: string) => string): stri
       humanizeType(type) ??
       'Node',
   );
-}
-
-function ConfigSection({
-  node,
-  onPatch,
-}: {
-  node: StudioNode;
-  onPatch: (patch: Record<string, unknown>) => void;
-}) {
-  switch (node.type) {
-    case 'action':
-      return <ActionSection nodeId={node.id} data={node.data as ActionNodeData} />;
-    case 'apiRender':
-      return (
-        <ApiRenderSection
-          nodeId={node.id}
-          data={node.data as ApiRenderNodeData}
-          onPatch={onPatch}
-        />
-      );
-    case 'nanoGen':
-      return <ImageGenSection data={node.data as NanoGenNodeData} onPatch={onPatch} />;
-    case 'videoGen':
-    case 'veoDirector':
-    case 'veoFast':
-      return (
-        <VideoGenSection
-          nodeId={node.id}
-          nodeType={node.type}
-          data={node.data as VideoGenNodeData}
-          onPatch={onPatch}
-        />
-      );
-    case 'omniGen':
-      return <OmniGenSection data={node.data as OmniGenNodeData} onPatch={onPatch} />;
-    case 'extendVideo':
-      return <ExtendVideoSection data={node.data as ExtendVideoNodeData} onPatch={onPatch} />;
-    default:
-      return <GenericSection node={node} onPatch={onPatch} />;
-  }
 }
 
 function BulkAction({
@@ -173,6 +134,20 @@ export function NodeInspectorPanel({
 
   const multiple = selected.length > 1;
   const node = selected[0];
+  const runLabel = () => {
+    if (multiple || !onRunSelection) return;
+    if (node.type === 'nanoGen') return translateUi('canvasRunImage');
+    if (['videoGen', 'veoDirector', 'veoFast'].includes(node.type ?? ''))
+      return translateUi('canvasRunVideo');
+    if (node.type === 'action') {
+      const { actionId } = node.data as ActionNodeData;
+      if (isActionId(actionId) && isImplementedAction(actionId) && !actionDef(actionId)?.comingSoon)
+        return translateUi('canvasRunAction', { name: nodeTitle(node, metadata) });
+    }
+    if (node.type === 'omniGen' || node.type === 'extendVideo' || node.type === 'lipSync')
+      return translateUi('run_node_79567976');
+  };
+  const label = runLabel();
 
   // The counterpart to expanding, which lives on the collapsed card itself. Offered
   // whenever the whole selection sits inside ONE applied technique; membership is the
@@ -192,6 +167,13 @@ export function NodeInspectorPanel({
     deselectAll();
   };
 
+  const saveTechnique = (
+    <BulkAction
+      icon={Blocks}
+      label={translateUi('save_as_technique_8110164f')}
+      onClick={() => setIsSaveTechniqueOpen(true)}
+    />
+  );
   return (
     <CanvasFloatingPanel
       title={
@@ -214,16 +196,19 @@ export function NodeInspectorPanel({
       className="mr-1 w-[320px]"
     >
       <div className="flex flex-col gap-4 p-3" data-testid="node-inspector">
-        {/* First, not last: the panel body scrolls, and an action at its bottom
-            lands under the minimap and the composer where nothing can click it.
-            Offered at any selection size — one configured generator with open
-            inputs is as legitimate a technique as a whole branch. */}
-        <BulkAction
-          icon={Blocks}
-          label={translateUi('save_as_technique_8110164f')}
-          onClick={() => setIsSaveTechniqueOpen(true)}
-        />
-
+        {label && onRunSelection ? (
+          <Button
+            type="button"
+            variant="cta"
+            size="sm"
+            disabled={Boolean(node.data.isExecuting)}
+            onClick={() => onRunSelection([node.id])}
+          >
+            <Play aria-hidden />
+            <span className="truncate">{label}</span>
+          </Button>
+        ) : null}
+        {multiple ? saveTechnique : null}
         {collapsibleModuleId ? (
           <BulkAction
             icon={Combine}
@@ -236,9 +221,13 @@ export function NodeInspectorPanel({
 
         {multiple ? (
           <>
-            <p className="text-xs text-muted-foreground">
-              {translateUi('per_node_settings_stay_on_the_node__d98d8127')}
-            </p>
+            {bulkEditableType(selected) ? (
+              <BulkInspector nodes={selected} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {translateUi('per_node_settings_stay_on_the_node__d98d8127')}
+              </p>
+            )}
             <div className="flex flex-col gap-1.5">
               {onRunSelection ? (
                 <BulkAction
@@ -273,6 +262,7 @@ export function NodeInspectorPanel({
             ) : null}
           </>
         )}
+        {!multiple ? saveTechnique : null}
       </div>
 
       {/* Mounted only while open: the port inference is a full pass over the

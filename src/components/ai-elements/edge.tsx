@@ -96,7 +96,7 @@ const Animated = ({
   );
 };
 
-type DataType = 'text' | 'image' | 'video' | 'audio' | 'document';
+type DataType = 'text' | 'image' | 'video' | 'audio' | 'document' | 'direction';
 
 type DataTypeEdgeData = {
   dataType?: DataType;
@@ -111,6 +111,7 @@ const getDataTypeColorToken = (dataType?: DataType) => {
   if (dataType === 'video') return 'var(--edge-video)';
   if (dataType === 'audio') return 'var(--edge-audio, #10b981)';
   if (dataType === 'document') return 'var(--edge-document, #f59e0b)';
+  if (dataType === 'direction') return 'var(--edge-direction)';
   return 'var(--edge-text)';
 };
 

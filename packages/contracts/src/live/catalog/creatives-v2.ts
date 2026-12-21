@@ -40,6 +40,7 @@ const t = (es: string, en: string): LiveLocalized => ({ es, en });
 export const LIVE_CREATIVES_HTTP_PATHS = {
   /** GET ?brandId=&colorBy=&cursor=&limit= → CreativeWallResponse (one page of the wall). */
   wall: '/api/live/creatives/wall',
+  canvasSource: '/api/live/creatives/canvas-source',
   /** GET ?brandId=&adId= → CreativeMediaResponse (the playable video for a hover). */
   media: '/api/live/creatives/media',
   /** GET ?brandId=&adId= → CreativeRetentionResponse (F25). */
@@ -233,6 +234,35 @@ export const creativeAdQuerySchema = z.object({
   locale: z.enum(['es', 'en']).optional(),
 });
 export type CreativeAdQuery = z.infer<typeof creativeAdQuerySchema>;
+
+// No URLs or operation payloads cross this boundary. The Canvas client also checks
+// the room's current output before offering to use it as a generation reference.
+export const creativeCanvasQuerySchema = creativeAdQuerySchema.extend({
+  accountId: z.string().regex(/^(act_)?[0-9]+$/),
+});
+export const creativeCanvasSourceSchema = z.object({
+  roomId: z.string().uuid(),
+  nodeId: z.string().min(1),
+  assetId: z.string().uuid(),
+  versionId: z.string().uuid(),
+  kind: z.enum(['image', 'video']),
+});
+export type CreativeCanvasSource = z.infer<typeof creativeCanvasSourceSchema>;
+export const creativeCanvasResponseSchema = z.object({
+  adId: z.string().min(1),
+  source: creativeCanvasSourceSchema.nullable(),
+  target: z
+    .object({
+      adAccountId: z.string().min(1),
+      campaignId: z.string().min(1),
+      adsetId: z.string().min(1),
+      targetAdId: z.string().min(1),
+      targetAdName: z.string().min(1),
+      expectedCreativeId: z.string().min(1),
+    })
+    .nullable(),
+});
+export type CreativeCanvasResponse = z.infer<typeof creativeCanvasResponseSchema>;
 
 export const creativeMediaResponseSchema = z.object({
   adId: z.string().min(1),

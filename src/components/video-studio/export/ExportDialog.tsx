@@ -113,12 +113,14 @@ export function ExportDialog({
   open,
   onOpenChange,
   allVariants = false,
+  onUseOutput,
 }: {
   studio: VideoStudioContext;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Opens on every variant of the brief family instead of this cut alone. */
   allVariants?: boolean;
+  onUseOutput?: (status: ExportStatus) => Promise<void>;
 }): React.ReactNode {
   const registryText = useStudioMetadata();
 
@@ -138,6 +140,8 @@ export function ExportDialog({
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<ExportStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const canvasExport = Boolean(onUseOutput);
+  const [applying, setApplying] = useState(false);
   const runOpRef = useRef(studio.runOp);
   useEffect(() => {
     runOpRef.current = studio.runOp;
@@ -151,7 +155,10 @@ export function ExportDialog({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       try {
-        const next = await runOpRef.current('export_status', { jobId });
+        const next = await runOpRef.current('export_status', {
+          jobId,
+          ...(canvasExport ? { canvasOutput: true } : {}),
+        });
         if (cancelled) return;
         setStatus(next);
         if (next.state === 'completed' || next.state === 'failed') return;
@@ -167,7 +174,7 @@ export function ExportDialog({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [jobId, open]);
+  }, [jobId, open, canvasExport]);
 
   const blockers = editorRenderBlockers(studio.project);
   const warnings = exportPresetWarnings(preset, studio.project.durationSec);
@@ -328,6 +335,24 @@ export function ExportDialog({
 
         {!all && status?.state === 'completed' ? (
           <div className="flex flex-wrap items-center gap-2" data-testid="export-complete">
+            {onUseOutput && status.canvasOutput && status.assetId ? (
+              <Button
+                disabled={applying}
+                onClick={async () => {
+                  setApplying(true);
+                  setError(null);
+                  try {
+                    await onUseOutput(status);
+                  } catch (cause) {
+                    setError(errorText(cause));
+                  } finally {
+                    setApplying(false);
+                  }
+                }}
+              >
+                {translateUi('canvasEditorUseOutput')}
+              </Button>
+            ) : null}
             {status.downloadUrl ? (
               <a href={status.downloadUrl} download className={buttonVariants()}>
                 <Download data-icon="inline-start" /> {translateUi('download_mp4_4ec38a29')}

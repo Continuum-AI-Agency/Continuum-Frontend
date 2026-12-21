@@ -972,6 +972,7 @@ function ManagedEndpointSummary({
 }
 
 export function NodeConfigurationEditor({
+  organicReview = false,
   node,
   disabled,
   onChange,
@@ -986,6 +987,7 @@ export function NodeConfigurationEditor({
   sourceCapabilities: AutomationCapabilitiesResponse | null;
   webhookDestinations?: AutomationWebhookDestination[];
   webhookEndpoints?: AutomationWebhookEndpoint[];
+  organicReview?: boolean;
   /** Scopes every action picker's list. Absent ⇒ each picker degrades to its
    *  raw-id field rather than offering a list it cannot scope. */
   brandId?: string;
@@ -1704,24 +1706,42 @@ export function NodeConfigurationEditor({
       // A pipeline declares its own generators, its own media and its own outputs, and it
       // runs in a throwaway workspace of its own. Leaving Generator, Outputs and the
       // workspace picker on screen would offer three settings the run ignores.
-      const onPipeline = request.pipelineId !== null;
+      const onPipeline = !organicReview && request.pipelineId !== null;
+      const migratePipeline =
+        organicReview && (request.pipelineId !== null || request.pipelineInputs.length > 0);
       return (
         <>
           <ActionCapabilityNotice type={node.type} capabilities={sourceCapabilities} />
-          <PipelinePicker
-            brandId={brandId}
-            value={request.pipelineId}
-            disabled={disabled}
-            onChange={(pipelineId) =>
-              onChange({
-                ...request,
-                pipelineId,
-                // A pipeline produces its own declared outputs; the adapter refuses any
-                // other count, so switching to one cannot leave a stale 4 behind.
-                ...(pipelineId === null ? {} : { maxOutputs: 1 }),
-              })
-            }
-          />
+          {organicReview ? (
+            <>
+              <p className="text-xs leading-4 text-muted-foreground">{uiText('aiReviewHint')}</p>
+              {migratePipeline ? (
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onChange({ ...request, pipelineId: null, pipelineInputs: [] })}
+                >
+                  {uiText('aiReviewSwitch')}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <PipelinePicker
+              brandId={brandId}
+              value={request.pipelineId}
+              disabled={disabled}
+              onChange={(pipelineId) =>
+                onChange({
+                  ...request,
+                  pipelineId,
+                  // A pipeline produces its own declared outputs; the adapter refuses any
+                  // other count, so switching to one cannot leave a stale 4 behind.
+                  ...(pipelineId === null ? {} : { maxOutputs: 1 }),
+                })
+              }
+            />
+          )}
           {onPipeline ? null : (
             <Choice
               label={uiText('generator_1ade60a')}
@@ -1766,17 +1786,20 @@ export function NodeConfigurationEditor({
           )}
           {onPipeline ? null : (
             <AiStudioRoomPicker
+              required={organicReview}
               brandId={brandId}
               value={request.roomId}
               disabled={disabled}
               onChange={(roomId) => onChange({ ...request, roomId })}
             />
           )}
-          <p className="text-xs leading-4 text-muted-foreground">
-            {onPipeline
-              ? uiText('this_text_is_written_to_every_text_input_port_ecc0ce5')
-              : uiText('an_automation_runs_headless_so_it_can_only_re_ab0f362')}
-          </p>
+          {organicReview ? null : (
+            <p className="text-xs leading-4 text-muted-foreground">
+              {onPipeline
+                ? uiText('this_text_is_written_to_every_text_input_port_ecc0ce5')
+                : uiText('an_automation_runs_headless_so_it_can_only_re_ab0f362')}
+            </p>
+          )}
         </>
       );
     }

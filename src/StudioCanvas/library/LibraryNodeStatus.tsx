@@ -17,6 +17,7 @@ import { canvasLibraryDrift } from '@continuum/contracts';
 import { CheckCircle2, GitBranchPlus, Info, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useId, useMemo, useState } from 'react';
+import { partitionThreadsByVersion } from '@/components/library/detail/commentVersions';
 import { useAssetComments } from '@/components/library/detail/useAssetComments';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -177,6 +178,7 @@ export function LibraryNodeStatus({ nodeId, data }: { nodeId: string; data: unkn
           <NodeCommentThreads
             brandId={brandId}
             assetId={asset.id}
+            headVersionId={asset.headVersionId}
             versionId={ref.versionId ?? asset.headVersionId ?? undefined}
           />
         </PopoverContent>
@@ -258,16 +260,26 @@ export function LibraryNodeStatus({ nodeId, data }: { nodeId: string; data: unkn
 function NodeCommentThreads({
   brandId,
   assetId,
+  headVersionId,
   versionId,
 }: {
   brandId: string;
+  headVersionId: string | null;
   assetId: string;
   versionId: string | undefined;
 }) {
   const translateUi = useUiTranslations('library');
 
   const { comments, loading, error, postComment, setResolved } = useAssetComments(brandId, assetId);
-  const threads = useMemo(() => buildCommentThreads(comments), [comments]);
+  const threads = useMemo(
+    () =>
+      partitionThreadsByVersion({
+        threads: buildCommentThreads(comments),
+        headVersionId,
+        viewedVersionId: versionId ?? null,
+      }).current,
+    [comments, headVersionId, versionId],
+  );
   const [showResolved, setShowResolved] = useState(false);
   const shown = showResolved ? [...threads.open, ...threads.resolved] : threads.open;
 

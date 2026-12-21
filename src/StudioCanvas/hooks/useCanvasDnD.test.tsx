@@ -193,48 +193,29 @@ describe('useCanvasDnD', () => {
     expect(resolveCreativeAssetDrop).not.toHaveBeenCalled();
   });
 
-  it('appends a catalog node at the flow position the drop landed on', async () => {
+  it('places a palette pick through the same path a drop takes, at the point given', async () => {
     const { result } = renderHook(() => useCanvasDnD());
+    const payload = buildElementDragPayload({ elementId: 'element-2', name: 'Bo', category: 'product' });
 
     await act(async () => {
-      await result.current.onDrop(
-        buildDragEvent({
-          data: { 'application/reactflow': 'nanoGen' },
-          clientX: 300,
-          clientY: 150,
-        }),
+      await result.current.placeDrop(
+        { getData: (mime: string) => (mime === ELEMENT_DRAG_TYPE ? payload : '') },
+        { x: 300, y: 150 },
       );
     });
 
     expect(takeSnapshot).toHaveBeenCalledTimes(1);
     expect(screenToFlowPosition).toHaveBeenCalledWith({ x: 300, y: 150 });
-    expect(setNodes).toHaveBeenCalledTimes(1);
-
-    const nodes = appendedNodes();
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0].type).toBe('nanoGen');
-    expect(nodes[0].position).toEqual(FLOW_POSITION);
+    expect(appendedNodes()[0]).toMatchObject({ type: 'element', position: FLOW_POSITION });
     expect(triggerSave).toHaveBeenCalledTimes(1);
-    expect(setEdges).not.toHaveBeenCalled();
   });
 
-  it.each(['veoDirector', 'veoFast'])('canonicalizes %s to a videoGen node', async (dropped) => {
+  it('bails out when no payload it understands rides along', async () => {
     const { result } = renderHook(() => useCanvasDnD());
 
+    // The bare node-type MIME nothing ever set is no longer read at all.
     await act(async () => {
-      await result.current.onDrop(buildDragEvent({ data: { 'application/reactflow': dropped } }));
-    });
-
-    expect(appendedNodes()[0].type).toBe('videoGen');
-  });
-
-  it('falls through an unrecognized node type and bails out when no asset payload rides along', async () => {
-    const { result } = renderHook(() => useCanvasDnD());
-
-    await act(async () => {
-      await result.current.onDrop(
-        buildDragEvent({ data: { 'application/reactflow': 'notANodeType' } }),
-      );
+      await result.current.onDrop(buildDragEvent({ data: { 'application/reactflow': 'nanoGen' } }));
     });
 
     expect(setNodes).not.toHaveBeenCalled();

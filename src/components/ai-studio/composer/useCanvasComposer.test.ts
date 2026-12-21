@@ -176,3 +176,39 @@ describe('useCanvasComposer — settling and dismissing a turn', () => {
     expect(hook.result.current).not.toHaveProperty('decideProposal');
   });
 });
+
+describe('useCanvasComposer — one turn is one undo step', () => {
+  beforeEach(() => {
+    useStudioStore.setState({
+      nodes: [],
+      edges: [],
+      history: { past: [], future: [] },
+      undoGroup: null,
+    });
+  });
+  afterEach(cleanup);
+
+  const node = (id: string) => ({ id, type: 'default', position: { x: 0, y: 0 }, data: {} });
+
+  it('undoes every patch the turn streamed back to the graph before it', async () => {
+    useStudioStore.getState().setNodes([node('mine')] as never);
+    streamBehaviour = async ({ onFrame }) => {
+      onFrame({ type: 'composer.started', data: { roomId: 'room-1', runId: 'run-1' } });
+      onFrame({ type: 'composer.patch', data: { nodes: [node('mine'), node('a')], edges: [] } });
+      onFrame({
+        type: 'composer.patch',
+        data: { nodes: [node('mine'), node('a'), node('b')], edges: [] },
+      });
+      onFrame({ type: 'response.done', data: { summary: 'Built it.', changed: true } });
+    };
+    const hook = renderHook(() => useCanvasComposer('brand-1', 'room-1'));
+    await act(async () => {
+      await hook.result.current.submit('build me a workflow');
+    });
+
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['mine', 'a', 'b']);
+    expect(useStudioStore.getState().history.past).toHaveLength(1);
+    act(() => useStudioStore.getState().undo());
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['mine']);
+  });
+});

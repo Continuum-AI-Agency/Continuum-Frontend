@@ -1,13 +1,10 @@
 'use client';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
-import { useToast } from '@/components/ui/ToastProvider';
-import { useUiErrorSentence } from '@/i18n/errors';
-import { enqueueBlueprintExpansion, enqueueCopyGeneration } from '@/lib/organic/draftEnrichment';
-import { useCalendarStore } from '@/lib/organic/store';
-import { useDestructiveConfirmation } from '../primitives/DestructiveConfirmation';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { resolveDraftMediaStage } from '../primitives/DraftLifecycle';
 import type { OrganicCalendarDraft } from '../primitives/types';
+import { handOffCreativeBrief } from './useAiStudioHandoff';
 
 export type LadderStepId = 'copy' | 'blueprint' | 'media';
 
@@ -39,76 +36,44 @@ export type DraftLadder = {
 
 type LadderOptions = {
   brandProfileId?: string;
-  /** Stage 3 already exists (useGenerateDraftMedia / the library picker); the ladder delegates. */
+  /**
+   * Stage 3 is not a job the ladder enqueues: the caller asks the Organic chat for a Canvas
+   * proposal (useCreativeHandoff) or opens the library picker, so media never generates here.
+   */
   onMediaStep: () => void;
 };
 
-/**
- * Enqueue one ladder step for one draft: the Backend job, the optimistic "streaming" stamp the
- * Realtime refetch later replaces, and the error toast. The editor's ladder and the calendar
- * card's own Generate action both run through it, so the two cannot behave differently.
- */
 export function useLadderStepRequest(brandProfileId: string | undefined) {
-  const uiText = useTranslations('organic');
-  const formatUiError = useUiErrorSentence();
-  const updateDraft = useCalendarStore((state) => state.updateDraft);
-  const { show } = useToast();
-  const [isBusy, setIsBusy] = React.useState(false);
-
+  const t = useTranslations('organic');
+  const workspace = useCreativeWorkspace();
   const requestStep = React.useCallback(
-    async (
-      draft: Pick<OrganicCalendarDraft, 'id' | 'backendDraftId'>,
-      step: 'copy' | 'blueprint',
-      regenerate = false,
-    ) => {
-      const backendDraftId = draft.backendDraftId;
-      if (!brandProfileId || !backendDraftId) return;
-      setIsBusy(true);
-      try {
-        const request = regenerate
-          ? { brandId: brandProfileId, regenerate: true }
-          : { brandId: brandProfileId };
-        if (step === 'copy') {
-          await enqueueCopyGeneration(backendDraftId, request);
-        } else {
-          await enqueueBlueprintExpansion(backendDraftId, request);
-        }
-        updateDraft(draft.id, (current) => ({
-          ...current,
-          status: 'streaming',
-          generationError: undefined,
-          generationStage: step === 'copy' ? 'Generating copy…' : 'Building blueprint…',
-        }));
-      } catch (error) {
-        show({
-          title: uiText('enrichmentActionFailed', { step }),
-          description: formatUiError(error),
-          variant: 'error',
-        });
-      } finally {
-        setIsBusy(false);
-      }
+    (draft: OrganicCalendarDraft, step: 'copy' | 'blueprint', regenerate = false) => {
+      const draftId = draft.backendDraftId;
+      if (!brandProfileId || !draftId) return;
+      const instruction = t(
+        step === 'blueprint'
+          ? 'creativeDraftBlueprint'
+          : regenerate
+            ? 'creativeRewrite'
+            : 'creativeCopy',
+        { draftId },
+      );
+      const brief = [instruction, draft.title, draft.brief, draft.captionPreview]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 4000);
+      handOffCreativeBrief(brief, workspace, (href) => window.location.assign(href));
     },
-    [brandProfileId, show, updateDraft, formatUiError, uiText],
+    [brandProfileId, t, workspace],
   );
-
-  return { requestStep, isBusy };
+  return { requestStep, isBusy: false };
 }
 
-/**
- * Derive the three-step enrichment ladder for one draft, and dispatch the step the
- * user can act on.
- *
- * Stage 1 (copy) auto-enqueues stage 2 (blueprint) on the Backend, so Blueprint
- * normally advances on its own; its Build action is the recovery path for a draft the
- * auto-enqueue left stranded at text_only.
- */
 export function useDraftEnrichmentLadder(
   draft: OrganicCalendarDraft,
   { brandProfileId, onMediaStep }: LadderOptions,
 ): DraftLadder {
   const uiText = useTranslations('organic');
-  const { requestDestructiveConfirmation } = useDestructiveConfirmation();
   const { requestStep, isBusy } = useLadderStepRequest(brandProfileId);
 
   const mediaStage = resolveDraftMediaStage(draft);
@@ -195,27 +160,9 @@ export function useDraftEnrichmentLadder(
   const canRewriteCopy =
     hasCopy && !isStreaming && mediaStage !== 'realizing' && mediaStage !== 'realized';
 
-  // A rewrite replaces the caption and hashtags that are already there, so it asks first.
   const rewriteCopy = React.useCallback(() => {
-    if (!canRewriteCopy || isBusy || !draft.backendDraftId) return;
-    void (async () => {
-      const confirmed = await requestDestructiveConfirmation({
-        title: uiText('rewrite_the_copy_62adc52'),
-        description: uiText('the_current_caption_and_hashtags_are_replaced_3cc8ff5'),
-        confirmLabel: uiText('rewrite_copy_90f176b'),
-      });
-      if (!confirmed) return;
-      await runLadderRequest('copy', true);
-    })();
-  }, [
-    canRewriteCopy,
-    draft.backendDraftId,
-    isBusy,
-    requestDestructiveConfirmation,
-    runLadderRequest,
-    uiText,
-  ]);
-
+    if (canRewriteCopy && draft.backendDraftId) runLadderRequest('copy', true);
+  }, [canRewriteCopy, draft.backendDraftId, runLadderRequest]);
   return {
     steps,
     activeStep,

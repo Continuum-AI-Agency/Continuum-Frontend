@@ -17,6 +17,8 @@ import { useReviewQueue } from '@/hooks/useReviewQueue';
 import { useBrandStyles } from '@/hooks/useStylesShelf';
 import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
 
 /** How far (px, with a flick's velocity counted in) a card travels before it counts. */
 const SWIPE_THRESHOLD = 140;
@@ -253,6 +255,7 @@ function ReviseForm({ item, brandEffects, onSubmit, onCancel }: ReviseFormProps)
 export function ReviewQueue({ brandId }: { brandId: string }) {
   const uiText = useTranslations('organic');
   const formatUiError = useUiErrorMessage();
+  const workspace = useCreativeWorkspace();
   const { items, isLoading, error, decide } = useReviewQueue(brandId);
   const { styles } = useBrandStyles(brandId);
   const [revising, setRevising] = useState(false);
@@ -267,6 +270,17 @@ export function ReviewQueue({ brandId }: { brandId: string }) {
     keyboardDecided.current = fromKeyboard;
     setRevising(false);
     try {
+      if (decision.decision === 'revise') {
+        const brief = [
+          uiText('creativeDraftBlueprint', { draftId: item.draftId }),
+          decision.note,
+          decision.effectId,
+        ]
+          .filter(Boolean)
+          .join('\n');
+        handOffCreativeBrief(brief, workspace, (href) => window.location.assign(href));
+        return;
+      }
       await decide({ draftId: item.draftId, decision });
       setAnnouncement(uiText(DONE[decision.decision]));
     } catch (cause) {

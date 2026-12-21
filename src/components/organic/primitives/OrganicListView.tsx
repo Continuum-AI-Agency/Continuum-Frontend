@@ -122,7 +122,7 @@ function DraftRowThumbnail({ draft: persistedDraft }: { draft: OrganicCalendarDr
  * with no further fallback (`shift` only rescues the alignment axis, never the
  * side axis). Anchoring below with `align="start"` puts the overflow on the axis
  * `shift` can actually correct. The explicit width matches the card the content
- * renders, so the collision box is not 48px wider than what the user sees.
+ * renders, so the collision box fits the visible card.
  */
 function DraftRowHoverPreview({ draft }: { draft: OrganicCalendarDraft }) {
   return (
@@ -131,7 +131,7 @@ function DraftRowHoverPreview({ draft }: { draft: OrganicCalendarDraft }) {
       align="start"
       sideOffset={4}
       collisionPadding={12}
-      className="w-[208px] border-none bg-transparent p-0 shadow-none"
+      className="w-fit border-none bg-transparent p-0 shadow-none"
     >
       <DraftHoverCardContent draft={draft} />
     </HoverCardContent>
@@ -165,7 +165,7 @@ const DraftRow = React.memo(function DraftRow({
   const caption = useCardCaption(draft);
 
   return (
-    <HoverCard openDelay={300} closeDelay={120}>
+    <HoverCard openDelay={200} closeDelay={120}>
       <ContextMenu>
         <HoverCardTrigger
           render={
@@ -282,7 +282,7 @@ const BacklogRow = React.memo(function BacklogRow({
   const uiText = useTranslations('organic');
   const caption = useCardCaption(draft);
   return (
-    <HoverCard openDelay={300} closeDelay={120}>
+    <HoverCard openDelay={200} closeDelay={120}>
       <HoverCardTrigger
         render={
           <div

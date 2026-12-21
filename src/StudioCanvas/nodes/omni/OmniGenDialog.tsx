@@ -34,9 +34,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { NodeVideoPreview } from '../../components/NodeVideoPreview';
+import { ReferenceTextarea } from '../../components/ReferenceTextarea';
 import type { OmniGenNodeData, OmniVariation } from '../../types';
 
 const PERSIST_DEBOUNCE_MS = 150;
@@ -55,6 +55,7 @@ function useLocalResolutionsMessages() {
 }
 
 export interface OmniGenDialogProps {
+  nodeId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 
@@ -83,6 +84,7 @@ export interface OmniGenDialogProps {
 }
 
 export function OmniGenDialog({
+  nodeId,
   open,
   onOpenChange,
   aspectRatio,
@@ -322,10 +324,11 @@ export function OmniGenDialog({
         <div className="border-t border-border/60 p-3">
           <div className="relative">
             {slash.menuProps ? <SlashMenu {...slash.menuProps} /> : null}
-            <Textarea
+            <ReferenceTextarea
+              nodeId={mode === 'generate' ? nodeId : undefined}
               ref={slash.ref}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onValueChange={setDraft}
               onSelect={slash.onSelect}
               onBlur={slash.close}
               placeholder={

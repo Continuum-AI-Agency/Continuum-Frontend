@@ -1525,5 +1525,8 @@
   "live_usecases_fatigue_proposed_forge": "Con variaciones de Forge para aprobar.",
   "live_usecases_fatigue_proposed_task": "Sin plantilla de Forge todavía: queda como tarea.",
   "live_usecases_fatigue_view": "Ver en Ejecutar",
-  "live_usecases_fatigue_failed": "No se pudo proponer."
+  "live_usecases_fatigue_failed": "No se pudo proponer.",
+  "live_review_studio": "Revisar ejecución",
+  "liveAdOpen": "Crear variantes en Canvas",
+  "liveAdFailed": "No pudimos abrir este anuncio. Inténtalo de nuevo."
 }

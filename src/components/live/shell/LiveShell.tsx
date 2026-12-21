@@ -476,6 +476,15 @@ export function LiveShell({
                   executeAudience={executeAudience}
                 />
                 <LiveHeader
+                  onReviewStudio={
+                    openCanvasRow?.locked
+                      ? undefined
+                      : (roomId, nodeIds) =>
+                          place('canvas-run', {
+                            roomId,
+                            ...(nodeIds.length ? { nodeIds: JSON.stringify(nodeIds) } : {}),
+                          })
+                  }
                   brandId={brandId}
                   userId={userId}
                   initialNow={initialNow ?? null}

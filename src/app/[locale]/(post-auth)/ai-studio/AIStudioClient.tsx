@@ -126,19 +126,9 @@ function AIStudioContent({
     null;
 
   return (
-    <div className="fixed inset-x-0 top-0 h-dvh md:left-[var(--app-sidebar-width,3.5rem)] isolate flex flex-col overflow-hidden bg-slate-950 text-white">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_20%,rgba(59,130,246,0.15),transparent_35%),radial-gradient(circle_at_88%_12%,rgba(59,130,246,0.12),transparent_32%),linear-gradient(180deg,rgba(10,12,24,0.95) 0%,rgba(10,12,24,0.98) 50%,rgba(7,9,18,1) 100%)]" />
-
+    <div className="fixed inset-x-0 top-0 h-dvh md:left-[var(--app-sidebar-width,3.5rem)] isolate flex flex-col overflow-hidden bg-background text-foreground">
       <main className="relative z-[1] flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-2">
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-base font-semibold text-white">AI Studio</h1>
-            <span className="text-sm text-gray-400">
-              {translateUi('buildFlowsFor', { brandName })}
-            </span>
-          </div>
-        </div>
-
+        <h1 className="sr-only">{translateUi('buildFlowsFor', { brandName })}</h1>
         {plannerDraftMissing ? <PlannerDraftMissingNotice /> : null}
 
         {plannerCompositions?.current && selectedComposition ? (

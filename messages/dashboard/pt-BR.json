@@ -1525,5 +1525,8 @@
   "live_usecases_fatigue_proposed_forge": "Com variações do Forge para aprovar.",
   "live_usecases_fatigue_proposed_task": "Ainda sem modelo do Forge: fica como tarefa.",
   "live_usecases_fatigue_view": "Ver em Executar",
-  "live_usecases_fatigue_failed": "Não foi possível propor."
+  "live_usecases_fatigue_failed": "Não foi possível propor.",
+  "live_review_studio": "Revisar execução",
+  "liveAdOpen": "Criar variações no Canvas",
+  "liveAdFailed": "Não foi possível abrir este anúncio. Tente novamente."
 }

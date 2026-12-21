@@ -1,4 +1,8 @@
 {
+  "chatMediaPosition": "{position} de {count}",
+  "chatOwnPost": "Sua publicação",
+  "chatCompetitorPost": "Publicação da concorrência",
+  "chatVideoPoster": "Capa do vídeo",
   "appDescription": "Continuum AI – Crie, organize e publique experiências de marketing com agilidade.",
   "language": "Idioma",
   "changeLanguage": "Alterar idioma",
@@ -1262,6 +1266,7 @@
   "m_f190c98ece": "Sua mensagem",
   "m_5cb9afc059": "Ponto de controle",
   "m_0c77aeece8": "Mídia",
+  "creativeLive": "Live",
   "m_a3f80b87a4": "Canvas",
   "m_32b1d5a784": "Fluxo",
   "m_ec9f630c86": "Habilidade",

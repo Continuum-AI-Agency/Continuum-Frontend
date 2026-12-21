@@ -8,6 +8,7 @@ import {
   PLATFORM_EXPORT_PRESETS,
   type PlatformExportPresetId,
   TEXT_TEMPLATES,
+  type VideoEditorOpOutput,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
 import {
@@ -25,7 +26,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -39,7 +40,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { EditorAgentPanel } from '@/components/video-studio/agent/EditorAgentPanel';
 import { BriefDialog, type BriefSeed } from '@/components/video-studio/brief/BriefDialog';
 import {
   briefOffered,
@@ -76,6 +76,7 @@ import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
 import { probeAudioDuration, probeVideoDuration } from '../mediaProbe';
 import { libraryVersionKey, useExactPreviewUrls } from '../useClipPreviewUrls';
 import {
+  editorDialogIsOpen,
   TIMELINE_SHORTCUT_KEYS,
   type TimelineShortcut,
   useTimelineKeymap,
@@ -116,7 +117,11 @@ const NO_POOL: TimelineInputSource[] = [];
 const Inspector = memo(WorkspaceInspector);
 const Media = memo(MediaPanel);
 const Palette = memo(CommandPalette);
-const AgentPanel = memo(EditorAgentPanel);
+const AgentPanel = lazy(async () => ({
+  default: memo(
+    (await import('@/components/video-studio/agent/EditorAgentPanel')).EditorAgentPanel,
+  ),
+}));
 const GraphPanel = memo(GraphPoolPanel);
 const GeneratePanel = memo(QuickStartPanel);
 const TextShelf = memo(TextTemplateShelf);
@@ -130,12 +135,6 @@ const acceptsDrag = (event: React.DragEvent) =>
 
 /** ⌘C copies clips only when clips are selected and no text is — text copy stays native. */
 const hasTextSelection = () => (window.getSelection()?.toString() ?? '').length > 0;
-
-/** Any open dialog — ⌘K, Export, a Library picker — outranks the Brief offering itself. */
-const aDialogIsOpen = () =>
-  document.querySelector(
-    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]',
-  ) !== null;
 
 /**
  * Edit mode: CapCut's layout over the durable project. Media | Graph | Generate on the
@@ -151,7 +150,10 @@ export function EditWorkspace({
   brandId,
   origin,
   productionAvailable,
+  inPane = false,
   onOpenProduction,
+  onClose,
+  onUseOutput,
 }: {
   controller: EditorProjectController & {
     project: NonNullable<EditorProjectController['project']>;
@@ -159,7 +161,10 @@ export function EditWorkspace({
   brandId: string;
   origin: 'canvas' | 'library';
   productionAvailable: boolean;
+  inPane?: boolean;
   onOpenProduction: () => void;
+  onClose?: () => void;
+  onUseOutput?: (status: VideoEditorOpOutput<'export_status'>) => Promise<void>;
 }) {
   const registryText = useStudioMetadata();
 
@@ -215,7 +220,7 @@ export function EditWorkspace({
     if (!assetId || !placesAsset(project, assetId)) return;
     offerFor.current = null;
     if (project.brief || briefOffered(project.projectId)) return;
-    if (agentRunning.current || aDialogIsOpen()) return;
+    if (agentRunning.current || editorDialogIsOpen()) return;
     rememberBriefOffered(project.projectId);
     openBrief();
   }, [openBrief, project]);
@@ -323,24 +328,38 @@ export function EditWorkspace({
   // The canvas node already counts what is wired into it ("4 inputs · 4 clips"), but those
   // clips sat only in the Graph tab, so an edit opened from the canvas read as empty and
   // people re-uploaded them (Airtable #405). An empty edit starts from them, once per open.
-  // ponytail: two tabs opening the same empty edit at once both lay them down; undo fixes it.
   const seededFromCanvas = useRef(false);
+  const workspaceOpen = useRef(false);
+  useEffect(() => {
+    workspaceOpen.current = true;
+    return () => {
+      workspaceOpen.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (origin !== 'canvas' || seededFromCanvas.current) return;
     seededFromCanvas.current = true;
+    const initial = projectRef.current;
+    if (initial.production.shots.length || initial.tracks.some((track) => track.clips.length)) {
+      return;
+    }
     void (async () => {
       const { assets } = await runOp('get_pool', {});
-      for (const clip of canvasStartingCut(projectRef.current, assets)) {
-        await runOp('add_clip', clip);
-      }
-    })().catch((error) =>
+      if (!workspaceOpen.current) return;
+      await apply((current) =>
+        workspaceOpen.current && current.projectId === initial.projectId
+          ? canvasStartingCut(current, assets)
+          : null,
+      );
+    })().catch((error) => {
+      if (!workspaceOpen.current) return;
       show({
         title: translateUi('could_not_add_the_clips_wired_on_th_51bd513b'),
         description: errorText(error),
         variant: 'error',
-      }),
-    );
-  }, [origin, runOp, show, translateUi]);
+      });
+    });
+  }, [apply, origin, runOp, show, translateUi]);
 
   const importFiles = useCallback(
     (files: readonly File[], at?: { atSec: number; trackId?: string }) => {
@@ -531,6 +550,7 @@ export function EditWorkspace({
     [apply, deleteClips, redo, store, undo],
   );
   useTimelineKeymap({
+    inPane,
     enabled: !paletteOpen && !exportOpen && !briefOpen,
     getPlayheadSec: store.getSec,
     totalSec: project.durationSec,
@@ -832,11 +852,15 @@ export function EditWorkspace({
             disabled: !canExport,
             run: () => setExportOpen(true),
           },
-          {
-            id: 'agent',
-            label: translateUi('ask_the_agent_1805e2f1'),
-            run: () => setRightTab('agent'),
-          },
+          ...(inPane
+            ? []
+            : [
+                {
+                  id: 'agent',
+                  label: translateUi('ask_the_agent_1805e2f1'),
+                  run: () => setRightTab('agent'),
+                },
+              ]),
           {
             id: 'generate',
             label: translateUi('generate_media_279349a3'),
@@ -864,6 +888,7 @@ export function EditWorkspace({
     cutPauses,
     detectBeats,
     hasSelection,
+    inPane,
     onAddTrack,
     onOpenProduction,
     onPlaceTemplate,
@@ -947,6 +972,18 @@ export function EditWorkspace({
     [autoCaptions, cutOnBeat, cutPauses, detectBeats, quickOp, runOp, store, translateUi],
   );
 
+  const inspector = (
+    <Inspector
+      project={project}
+      clipId={selectedId}
+      previewUrl={selectedId ? urls.get(selectedId) : undefined}
+      sourceDurationSec={selectedId ? sourceDurationFor(selectedId) : undefined}
+      onEdit={onEdit}
+      runOp={runOp}
+      store={store}
+      onDeselect={onDeselect}
+    />
+  );
   const key = TIMELINE_SHORTCUT_KEYS;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: drop anywhere to import; the Media tab's Import button is the keyboard path.
@@ -966,14 +1003,26 @@ export function EditWorkspace({
         importFiles([...event.dataTransfer.files]);
       }}
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
-        <Link
-          href={origin === 'library' ? '/library' : '/ai-studio'}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8')}
-          aria-label={translateUi('backToOrigin', { origin })}
-        >
-          <ArrowLeft className="size-4" />
-        </Link>
+      <header className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border/60 px-3 py-2">
+        {onClose ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={onClose}
+            aria-label={translateUi('backToOrigin', { origin })}
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        ) : (
+          <Link
+            href={origin === 'library' ? '/library' : '/ai-studio'}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8')}
+            aria-label={translateUi('backToOrigin', { origin })}
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+        )}
         <div className="min-w-0">
           <h1 className="truncate text-sm font-semibold tracking-tight">{project.title}</h1>
           <p className="text-2xs text-muted-foreground" data-testid="project-revision">
@@ -1131,10 +1180,14 @@ export function EditWorkspace({
                 onValueChange={(value) => setLeftTab(String(value))}
                 className="flex h-full min-h-0 flex-col"
               >
-                <TabsList className="mx-2 mt-2 shrink-0">
+                <TabsList className="mx-2 mt-2 w-auto shrink-0 justify-start overflow-x-auto">
                   <TabsTrigger value="media">{translateUi('media_d357175c')}</TabsTrigger>
                   <TabsTrigger value="text">{translateUi('text_71988c4d')}</TabsTrigger>
-                  <TabsTrigger value="graph">{translateUi('graph_32ab018f')}</TabsTrigger>
+                  <TabsTrigger value="graph">
+                    {origin === 'canvas'
+                      ? translateUi('canvas_3824a9f4')
+                      : translateUi('graph_32ab018f')}
+                  </TabsTrigger>
                   <TabsTrigger value="generate">{translateUi('generate_49e49bb4')}</TabsTrigger>
                 </TabsList>
                 {/* Kept mounted: a recording in progress lives here and survives a tab switch. */}
@@ -1174,31 +1227,28 @@ export function EditWorkspace({
             </ResizablePanel>
             <ResizableHandle />
             <ResizablePanel id="studio-right" defaultSize="26%" minSize="16%" className="min-w-0">
-              <Tabs
-                value={rightTab}
-                onValueChange={(value) => setRightTab(String(value))}
-                className="flex h-full min-h-0 flex-col"
-              >
-                <TabsList className="mx-2 mt-2 shrink-0">
-                  <TabsTrigger value="inspector">{translateUi('inspector_da188e3b')}</TabsTrigger>
-                  <TabsTrigger value="agent">{translateUi('agent_11b39c93')}</TabsTrigger>
-                </TabsList>
-                <TabsContent value="inspector" className="min-h-0 flex-1 p-2">
-                  <Inspector
-                    project={project}
-                    clipId={selectedId}
-                    previewUrl={selectedId ? urls.get(selectedId) : undefined}
-                    sourceDurationSec={selectedId ? sourceDurationFor(selectedId) : undefined}
-                    onEdit={onEdit}
-                    runOp={runOp}
-                    store={store}
-                    onDeselect={onDeselect}
-                  />
-                </TabsContent>
-                <TabsContent value="agent" className="min-h-0 flex-1">
-                  <AgentPanel studio={studio} onRunningChange={onAgentRunning} />
-                </TabsContent>
-              </Tabs>
+              {inPane ? (
+                <div className="h-full min-h-0 p-2">{inspector}</div>
+              ) : (
+                <Tabs
+                  value={rightTab}
+                  onValueChange={(value) => setRightTab(String(value))}
+                  className="flex h-full min-h-0 flex-col"
+                >
+                  <TabsList className="mx-2 mt-2 shrink-0">
+                    <TabsTrigger value="inspector">{translateUi('inspector_da188e3b')}</TabsTrigger>
+                    <TabsTrigger value="agent">{translateUi('agent_11b39c93')}</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="inspector" className="min-h-0 flex-1 p-2">
+                    {inspector}
+                  </TabsContent>
+                  <TabsContent value="agent" className="min-h-0 flex-1">
+                    <Suspense fallback={<Spinner className="size-4" />}>
+                      <AgentPanel studio={studio} onRunningChange={onAgentRunning} />
+                    </Suspense>
+                  </TabsContent>
+                </Tabs>
+              )}
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
@@ -1226,7 +1276,12 @@ export function EditWorkspace({
         </ResizablePanel>
       </ResizablePanelGroup>
 
-      <ExportDialog studio={studio} open={exportOpen} onOpenChange={setExportOpen} />
+      <ExportDialog
+        studio={studio}
+        onUseOutput={onUseOutput}
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+      />
       <BriefDialog
         studio={studio}
         open={briefOpen}

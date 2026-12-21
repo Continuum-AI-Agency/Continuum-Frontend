@@ -12,16 +12,18 @@
 // positions because folding never moved them.
 
 import type { CanvasTechniquePort } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Blocks, Maximize2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
+import { memo } from 'react';
 
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { useModuleFoldStore } from '../stores/useModuleFoldStore';
 import { COLLAPSED_NODE_TYPE, type CollapsedModuleData } from '../utils/moduleFold';
 import { EDGE_COLOR_BY_MODALITY } from './modalityPreview';
 import { NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const PORT_ROW_HEIGHT = 22;
 const FIRST_PORT_TOP = 52;
@@ -53,12 +55,12 @@ function PortColumn({ ports, side }: { ports: CanvasTechniquePort[]; side: 'inpu
         </div>
       ))}
       {ports.map((port, index) => (
-        <Handle
+        <PortHandle
           key={`handle-${port.id}`}
           type={isInput ? 'target' : 'source'}
           position={isInput ? Position.Left : Position.Right}
           id={port.id}
-          className="studio-handle !size-3"
+          className="!size-3"
           style={handleStyle(port, index)}
         />
       ))}
@@ -66,7 +68,10 @@ function PortColumn({ ports, side }: { ports: CanvasTechniquePort[]; side: 'inpu
   );
 }
 
-export function TechniqueNode({ data, selected }: NodeProps<ReactFlowNode<CollapsedModuleData>>) {
+export const TechniqueNode = memo(function TechniqueNode({
+  data,
+  selected,
+}: NodeProps<ReactFlowNode<CollapsedModuleData>>) {
   const translateUi = useUiTranslations('studio');
 
   const expandModule = useModuleFoldStore((state) => state.expandModule);
@@ -107,7 +112,7 @@ export function TechniqueNode({ data, selected }: NodeProps<ReactFlowNode<Collap
       <PortColumn ports={data.outputPorts} side="output" />
     </div>
   );
-}
+});
 
 /**
  * Composed into the canvas node map at the shell, NOT added to `canvasNodeTypes`:

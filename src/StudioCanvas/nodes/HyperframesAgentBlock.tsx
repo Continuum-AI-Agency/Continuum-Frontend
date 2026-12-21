@@ -9,15 +9,10 @@ import {
   type HyperframesAgentEvent,
   type HyperframesStoryAngle,
   hyperframesAgentEventSchema,
+  hyperframesStoryboardInputKey,
   type MotionTarget,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import {
   AlertTriangle,
   Check,
@@ -55,19 +50,21 @@ import { sendHyperframesToEditor } from '@/lib/hyperframes-agent/sendToEditor';
 import { createShareLink } from '@/lib/library/share';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
+import { ReferenceTextarea } from '../components/ReferenceTextarea';
 import { useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
 import { toggleBrandPiece, toggleSkillId } from '../utils/brandEnforcement';
 import {
-  hyperframesStoryboardInputKey,
   inspectHyperframesInputs,
   startHyperframesAgentNode,
 } from '../utils/startHyperframesAgent';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 const STATUS_KEYS = {
   queued: 'queued_661ff40a',
@@ -112,8 +109,7 @@ export function HyperframesAgentBlock({
   const runtime = useCanvasRuntime();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const runRecord = useAgentRunStore((state) =>
     data.activeRunId ? state.runs[data.activeRunId] : undefined,
   );
@@ -507,11 +503,12 @@ export function HyperframesAgentBlock({
           <NodeBadge>{displayedStatus}</NodeBadge>
         </NodeTitleBar>
         <NodeContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
-          <textarea
+          <ReferenceTextarea
+            nodeId={id}
             value={data.prompt}
-            onChange={(event) =>
+            onValueChange={(prompt) =>
               updateNodeData(id, {
-                prompt: event.target.value,
+                prompt,
                 status: data.status === 'completed' ? 'idle' : data.status,
               })
             }
@@ -1097,35 +1094,35 @@ export function HyperframesAgentBlock({
         </NodeContent>
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_PROMPT_INPUT_HANDLE}
         style={{ top: '20%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-slate-400"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_IMAGE_INPUT_HANDLE}
         style={{ top: '40%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-pink-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_VIDEO_INPUT_HANDLE}
         style={{ top: '60%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-blue-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_AUDIO_INPUT_HANDLE}
         style={{ top: '80%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-amber-500"
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={HYPERFRAMES_VIDEO_OUTPUT_HANDLE}

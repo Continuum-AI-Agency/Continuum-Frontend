@@ -10,7 +10,7 @@ import {
   ROUTER_OUTPUT_HANDLE,
   type StudioEmittedModality,
 } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Share2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -19,6 +19,7 @@ import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import type { RouterNodeData } from '../types';
 import { EDGE_COLOR_BY_MODALITY, ModalityPreview } from './modalityPreview';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const MODALITY_LABEL: Readonly<Record<StudioEmittedModality, string>> = {
   image: 'Image',
@@ -62,18 +63,18 @@ export function RouterNode({ data, selected }: NodeProps<ReactFlowNode<RouterNod
           />
         </NodeContent>
       </CanvasNode>
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={ROUTER_INPUT_HANDLE}
-        className="studio-handle !size-3"
+        className="!size-3"
         style={handleStyle(locked)}
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={ROUTER_OUTPUT_HANDLE}
-        className="studio-handle !size-3"
+        className="!size-3"
         style={handleStyle(locked)}
       />
     </div>

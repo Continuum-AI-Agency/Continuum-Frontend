@@ -1,86 +1,129 @@
 import {
+  type ConnectionLineComponent,
   type Edge,
   MiniMap,
+  type OnConnectEnd,
+  type OnMoveEnd,
   type Connection as ReactFlowConnection,
+  type ReactFlowProps,
   ReactFlowProvider,
   reconnectEdge,
   SelectionMode,
   useReactFlow,
 } from '@xyflow/react';
+import dynamic from 'next/dynamic';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHasLive } from '@/components/navigation/LiveNavProvider';
 import { useRouter } from '@/i18n/navigation';
+import { readStudioBookmark, rememberStudio } from '@/lib/ai-studio/workspaceSwitch';
+import { LiveAdHandoff } from './LiveAdHandoff';
 import '@xyflow/react/dist/style.css';
-import type { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu';
-import { type ActionId, type UnsplashPhoto, validateWorkflowGraph } from '@continuum/contracts';
-import { AtSign, Camera, FolderOpen, Palette } from 'lucide-react';
+import {
+  type ElementRecord,
+  getAllowedSourceHandles,
+  type MediaAsset,
+  type UnfurlMediaItem,
+  type UnsplashPhoto,
+  validateWorkflowGraph,
+} from '@continuum/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { Palette } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
 import { useShallow } from 'zustand/react/shallow';
 import { Canvas } from '@/components/ai-elements/canvas';
-import { Connection as ConnectionLine } from '@/components/ai-elements/connection';
 import { Controls } from '@/components/ai-elements/controls';
 import { Panel } from '@/components/ai-elements/panel';
 import { CanvasMediaLoader } from '@/components/ai-studio/CanvasMediaLoader';
 import { AIStudioChat } from '@/components/ai-studio/chat/AIStudioChat';
 import { CanvasComposer } from '@/components/ai-studio/composer/CanvasComposer';
+import { ElementsPanel } from '@/components/ai-studio/elements/ElementsPanel';
 import { useCanvasRealtime } from '@/components/ai-studio/hooks/useCanvasRealtime';
 import { useCanvasRooms } from '@/components/ai-studio/hooks/useCanvasRooms';
 import { useCanvasRunRequests } from '@/components/ai-studio/hooks/useCanvasRunRequests';
-import { StudioMediaLibraryPanel } from '@/components/creative-assets/StudioMediaLibraryPanel';
+import { CreativeCanvasPreview } from '@/components/organic/CreativeCanvasPreview';
+import { useCreativeWorkspace } from '@/components/organic/CreativeWorkspaceContext';
 import { Cursor } from '@/components/realtime/cursor';
 import { StylesShelfLazy } from '@/components/styles/StylesShelfLazy';
-import { Button } from '@/components/ui/button';
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { useToast } from '@/components/ui/ToastProvider';
 import { canvasRoomHref } from '@/lib/ai-studio/canvasRoomLocation';
+import { useElements } from '@/lib/ai-studio/elements';
 import { inlineRemoteImage } from '@/lib/ai-studio/inlineRemoteImage';
-import {
-  type TechniqueItem,
-  techniqueApplyOptions,
-  useTechniques,
-} from '@/lib/ai-studio/techniques';
+import { buildElementDragPayload, ELEMENT_DRAG_TYPE } from '@/lib/ai-studio/referenceDrop';
+import { isTechnique, techniqueApplyOptions, useTechniques } from '@/lib/ai-studio/techniques';
+import { listAiStudioWorkflowsAction } from '@/lib/ai-studio/workflowActions';
 import { trackUnsplashDownload } from '@/lib/api/aiStudioUnsplash.client';
+import {
+  buildStudioAssetDropPayload,
+  STUDIO_ASSET_DROP_MIME,
+} from '@/lib/creative-assets/studioAssetDrop';
 import type { PlannerAiStudioHandoff } from '@/lib/organic/ai-studio-bridge';
 import { CanvasRuntimeProvider } from '../contexts/CanvasRuntimeContext';
 import { useApplyBackToPlanner } from '../hooks/useApplyBackToPlanner';
 import { useApplyWorkflow } from '../hooks/useApplyWorkflow';
 import { useCanvasDnD } from '../hooks/useCanvasDnD';
 import { useCanvasKeyboardShortcuts } from '../hooks/useCanvasKeyboardShortcuts';
-import { useEdgeDropNode } from '../hooks/useEdgeDropNode';
+import { useCanvasRun } from '../hooks/useCanvasRun';
+import { type PendingWire, useEdgeDropNode, wireEdgeFor } from '../hooks/useEdgeDropNode';
 import { CANVAS_NODE_TYPES_WITH_FOLD, useFoldedGraph } from '../hooks/useFoldedGraph';
 import { usePlannerSeedHydration } from '../hooks/usePlannerSeedHydration';
+import { useSelectionWires } from '../hooks/useSelectionWires';
+import { useStructuralNodes } from '../hooks/useStructuralNodes';
 import { useTimelineRenderContinuations } from '../hooks/useTimelineRenderContinuations';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { LibraryContextSync } from '../library/LibraryContextSync';
-import { useStudioStore } from '../stores/useStudioStore';
+import { pipelineNodeFor } from '../nodes/pipeline/pipelineNodes';
+import {
+  listCuratedPipelineTemplates,
+  pipelineTemplatePin,
+} from '../nodes/pipeline/pipelineTemplates.client';
+import {
+  CanvasVideoEditorProvider,
+  useCanvasEditorPane,
+} from '../nodes/timeline/CanvasVideoEditor';
+import { nodesBeforeDrag, useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
 import { FULL_BRAND_BOOK_PIECES } from '../utils/brandEnforcement';
 import { buildReferenceNodes, type ReferenceMediaItem } from '../utils/buildReferenceNodes';
+import { createNodeConfig } from '../utils/createNodeConfig';
 import { computeReadyNodeIds, computeStyledEdges } from '../utils/edgeStyling';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
 import { arrivalFrameKey } from '../utils/frameArrival';
+import { frameSample } from '../utils/frameSample';
 import { inlineReferenceImageNodes } from '../utils/inlineReferenceImageNodes';
-import { isValidConnection } from '../utils/isValidConnection';
 import { layoutInRow } from '../utils/layoutImportedNodes';
 import { seedFocusNodeId } from '../utils/seedStarterFlow';
-import type { VideoGeneratorModel } from '../utils/videoModel';
-import type { StudioCanvasNodeType } from './addNodeCatalog';
+import {
+  createWireCheck,
+  shouldDetachWire,
+  wireMessage,
+  wireRadius,
+} from '../utils/wireValidation';
+import { partitionSavedWorkflows } from '../utils/workflowList';
+import { AddPalette, type AddPaletteProps, type AddPaletteTemplate } from './AddPalette';
+import type { AddNodeRow, StudioCanvasNodeType } from './addNodeCatalog';
+import { AgentPresenceLayer } from './agent/AgentPresenceLayer';
 import { CanvasContextMenuContent } from './CanvasContextMenuContent';
 import { CanvasFloatingPanel } from './CanvasFloatingPanel';
 import { CanvasShortcutsPanel } from './CanvasShortcutsPanel';
+import { CanvasTools } from './CanvasTools';
 import { CanvasValidationPanel } from './CanvasValidationPanel';
-import { createNodeConfig, edgeTypes, nodeTypes } from './canvasNodeTypes';
-import { InstagramMediaBrowser } from './InstagramMediaBrowser';
-import { InteractionModeToggle } from './InteractionModeToggle';
+import { edgeTypes } from './canvasNodeTypes';
 import { LoadWorkflowDialog } from './LoadWorkflowDialog';
 import { NodeInspectorPanel } from './NodeInspectorPanel';
+import { PublishPipelinePanel } from './publish/PublishPipelinePanel';
 import { SaveWorkflowDialog } from './SaveWorkflowDialog';
-import { SourceDropNodePicker } from './SourceDropNodePicker';
 import { StudioCanvasHeader } from './StudioCanvasHeader';
-import { UnsplashBrowser } from './UnsplashBrowser';
+import { StudioConnectionLine } from './StudioConnectionLine';
+
+const ReviewDialog = dynamic(() => import('../review/ReviewDialog').then((m) => m.ReviewDialog));
+const CustomActionDialog = dynamic(() =>
+  import('./CustomActionDialog').then((m) => m.CustomActionDialog),
+);
+const CANVAS_GRID = { gap: 32, size: 1.5 };
+const DEFAULT_EDGE_OPTIONS = { type: 'dataType', animated: false, className: 'studio-edge' };
 
 function Flow({
   brandProfileId,
@@ -116,6 +159,7 @@ function Flow({
     setBrandId,
     setActiveRoomId,
     updateNodeData,
+    defaultEdgeType,
   } = useStudioStore(
     useShallow((state) => ({
       nodes: state.nodes,
@@ -133,13 +177,27 @@ function Flow({
       setBrandId: state.setBrandId,
       setActiveRoomId: state.setActiveRoomId,
       updateNodeData: state.updateNodeData,
+      defaultEdgeType: state.defaultEdgeType,
     })),
   );
 
   const { remoteCursors, updateCursor, isLoading } = realtime;
 
-  // Pick up MCP-issued run requests for this room and execute them on the open
-  // canvas (results persist + broadcast through the normal autosave path).
+  // Only ids, types and data feed what is derived from the graph, so a drag frame
+  // re-derives nothing.
+  const stationaryNodes = nodesBeforeDrag(nodes);
+  const structuralNodes = useStructuralNodes(stationaryNodes);
+
+  // Once the user has moved the camera, they are steering. Framing every agent write
+  // after that yanks the view away from what they are doing and, zoomed out on a large
+  // room, mounts every node at once.
+  const userSteeredCameraRef = useRef(false);
+  const onMoveStart = useCallback((event: MouseEvent | TouchEvent | null) => {
+    if (event) userSteeredCameraRef.current = true;
+  }, []);
+
+  // Follow this room's server runs, whoever started them (Run, an MCP agent, another tab):
+  // per-node status from the run row; the server files each output into the graph.
   useCanvasRunRequests(brandProfileId || '', activeRoomId);
   useTimelineRenderContinuations(brandProfileId, activeRoomId);
 
@@ -147,7 +205,7 @@ function Flow({
   const lastMousePositionRef = useRef({ x: 240, y: 180 });
   const contextMenuAnchorRef = useRef<{ x: number; y: number } | null>(null);
 
-  const { screenToFlowPosition, fitView, setCenter, zoomIn, zoomOut } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter, zoomIn, zoomOut, setViewport } = useReactFlow();
   const [canvasReady, setCanvasReady] = useState(false);
 
   useEffect(() => {
@@ -167,7 +225,6 @@ function Flow({
   // wins — that one names a specific node the caller already chose.
   const seedFocus = organicPlannerSeed ? seedFocusNodeId(organicPlannerSeed) : undefined;
   const targetNodeId = focusNodeId ?? seedFocus;
-
   // One automatic frame per target, and per arrival batch. A position change used
   // to be part of the key, so dragging the focused node — or any later edit while
   // ?focusNodeId= was still in the URL — animated the camera back to its midpoint.
@@ -179,7 +236,87 @@ function Flow({
     cameraRoomRef.current = activeRoomId;
     focusedNodeRef.current = null;
     framedArrivalRef.current = null;
+    userSteeredCameraRef.current = false;
   }, [activeRoomId]);
+  const { show } = useToast();
+  const params = useSearchParams();
+  const resume = params?.get('resume') === '1';
+  const [review, setReview] = useState<{ ids: string[]; versions?: string[] } | null>(null);
+  const [customActionOpen, setCustomActionOpen] = useState(false);
+  const reviewSelection = useCallback((ids: string[]) => setReview({ ids }), []);
+  const openReview = useCallback(
+    () =>
+      reviewSelection(
+        useStudioStore
+          .getState()
+          .nodes.filter((n) => n.selected)
+          .map((n) => n.id),
+      ),
+    [reviewSelection],
+  );
+  const openActionBuilder = useCallback(() => setCustomActionOpen(true), []);
+  const openedSelection = useRef<string | null>(null);
+  useEffect(() => {
+    setReview(null);
+    setCustomActionOpen(false);
+    openedSelection.current = null;
+  }, [activeRoomId, brandProfileId]);
+  const modalOpen = Boolean(review || customActionOpen);
+  useEffect(() => {
+    if (!modalOpen) return;
+    const { setKeyboardScope } = useStudioStore.getState();
+    setKeyboardScope('modal');
+    return () => setKeyboardScope('canvas');
+  }, [modalOpen]);
+  useEffect(() => {
+    if (
+      !canvasReady ||
+      isLoading ||
+      !activeRoomId ||
+      params?.get('roomId') !== activeRoomId ||
+      !params.has('studioSelection') ||
+      !nodes.length
+    )
+      return;
+    const key = params.toString();
+    if (openedSelection.current === key) return;
+    const requested = new Set(params.getAll('studioSelection'));
+    const targets = nodes.filter((n) => requested.has(n.id));
+    openedSelection.current = key;
+    if (!targets.length) {
+      show({ title: translateUi('reviewMissing'), variant: 'error' });
+      return;
+    }
+    userSteeredCameraRef.current = true;
+    setNodes(
+      nodes.map((n) =>
+        Boolean(n.selected) === requested.has(n.id) ? n : { ...n, selected: requested.has(n.id) },
+      ),
+    );
+    void fitView({ nodes: targets, padding: 0.25 });
+    const versions = params.getAll('reviewVersion');
+    if (versions.length) setReview({ ids: targets.map((n) => n.id), versions });
+  }, [activeRoomId, params, canvasReady, isLoading, nodes, setNodes, fitView, show, translateUi]);
+  const bookmark = useMemo(() => {
+    if (!resume || targetNodeId || !brandProfileId) return;
+    const saved = readStudioBookmark(brandProfileId);
+    return saved?.roomId === activeRoomId ? saved : undefined;
+  }, [resume, targetNodeId, brandProfileId, activeRoomId]);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!bookmark || restored.current || !canvasReady || isLoading || !nodes.length) return;
+    const saved = bookmark;
+    restored.current = true;
+    userSteeredCameraRef.current = true;
+    const ids = new Set(saved.nodeIds);
+    setNodes(
+      nodes.map((n) =>
+        Boolean(n.selected) === ids.has(n.id) ? n : { ...n, selected: ids.has(n.id) },
+      ),
+    );
+    void setViewport(saved.viewport);
+  }, [bookmark, canvasReady, isLoading, nodes, setNodes, setViewport]);
+
   useEffect(() => {
     if (!targetNodeId || isLoading || !canvasReady) return;
     if (focusedNodeRef.current === targetNodeId) return;
@@ -220,16 +357,13 @@ function Flow({
   // The arrival ids stay set after that first frame. Keying the effect on `nodes`
   // without remembering the batch re-ran fitView on every edit, measurement, and
   // pan-driven mount, which animated the camera back to the graph midpoint.
-  // ponytail: React Flow's default minZoom (0.5) caps how far this can pull back, so a
-  // canvas wider than ~2 viewports still leaves nodes outside — narrow the frame to the
-  // arrival plus what is already in view, or lower minZoom, if that becomes the complaint.
   const { arrivedNodeIds } = realtime;
   useEffect(() => {
-    if (targetNodeId) return;
+    if (targetNodeId || userSteeredCameraRef.current) return;
     const key = arrivalFrameKey(
       framedArrivalRef.current,
       arrivedNodeIds,
-      new Set(nodes.map((node) => node.id)),
+      new Set(structuralNodes.map((node) => node.id)),
     );
     if (!key) return;
     const handle = requestAnimationFrame(() => {
@@ -237,7 +371,7 @@ function Flow({
       fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 350 });
     });
     return () => cancelAnimationFrame(handle);
-  }, [arrivedNodeIds, nodes, fitView, targetNodeId]);
+  }, [arrivedNodeIds, structuralNodes, fitView, targetNodeId]);
 
   // When the walkthrough seeds starter nodes, frame them so the tour's node
   // steps always have an on-screen target. Runs once per Flow instance.
@@ -252,28 +386,25 @@ function Flow({
     return () => cancelAnimationFrame(handle);
   }, [nodes, fitView]);
 
-  const {
-    onConnectStart,
-    onConnectEnd,
-    pendingSourceDrop,
-    resolveSourceDropPick,
-    dismissSourceDropPick,
-  } = useEdgeDropNode();
-  const { show } = useToast();
+  // The Add palette, open at a screen point; `wire` when a dropped wire opened it.
+  const [palette, setPalette] = useState<{
+    anchor: { x: number; y: number };
+    wire?: PendingWire;
+    initialSection?: AddPaletteProps['initialSection'];
+    initialFilter?: AddPaletteProps['initialFilter'];
+  } | null>(null);
+  const openPaletteAt = useCallback((anchor: { x: number; y: number }) => {
+    setPalette({ anchor });
+  }, []);
+  const openWirePalette = useCallback((wire: PendingWire) => {
+    setPalette({ anchor: wire.screenPosition, wire });
+  }, []);
+  const { onConnectStart, onConnectEnd: finishWireDrop } = useEdgeDropNode(openWirePalette);
+
   const [isLoadWorkflowOpen, setIsLoadWorkflowOpen] = useState(false);
-  const [isInstagramBrowserOpen, setIsInstagramBrowserOpen] = useState(false);
-  const [isUnsplashBrowserOpen, setIsUnsplashBrowserOpen] = useState(false);
-  const [isLibraryBrowserOpen, setIsLibraryBrowserOpen] = useState(false);
+  const [isElementsOpen, setIsElementsOpen] = useState(false);
   const [isStylesOpen, setIsStylesOpen] = useState(false);
   const [isSaveWorkflowOpen, setIsSaveWorkflowOpen] = useState(false);
-  // Where an added node lands: the right-click point, pinned when the Add Node submenu
-  // opens. Read from a ref at add time rather than lastMousePositionRef, because the
-  // submenus are portalled outside the canvas wrapper and the mouse crosses live canvas
-  // on the way to them — and because Base UI nulls contextMenuAnchorRef on close, which
-  // can run before a row's own click handler.
-  const addNodeAnchorRef = useRef<{ x: number; y: number } | null>(null);
-  // A cmdk row is not a menu item, so choosing one closes nothing by itself.
-  const contextMenuActionsRef = useRef<ContextMenuPrimitive.Root.Actions | null>(null);
   // Team chat open/closed lifted here so the composer can reserve the chat panel's
   // footprint and the two overlays never fight for the same bottom-right region.
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -288,14 +419,48 @@ function Flow({
 
   // The Composer builds; the user runs. Same execution path as the toolbar's Run
   // Flow — the composed workflow is an ordinary canvas, with nothing special about it.
-  const composerExecutionControls = useWorkflowExecution();
-  const selectedNodeIds = useMemo(
-    () => nodes.filter((node) => node.selected).map((node) => node.id),
-    [nodes],
+  const { start: runFlow } = useCanvasRun();
+  const selectedNodes = useMemo(
+    () => stationaryNodes.filter((node) => node.selected),
+    [stationaryNodes],
   );
+  const creative = useCreativeWorkspace();
+  const reportSelection = creative?.selection;
+  const editingNodeId = useCanvasEditorPane();
+  const selectedNodeIds = useMemo(() => selectedNodes.map((node) => node.id), [selectedNodes]);
+  useEffect(() => {
+    reportSelection?.(editingNodeId ? [editingNodeId] : selectedNodeIds);
+  }, [editingNodeId, reportSelection, selectedNodeIds]);
+  const source = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
+  const handles = useMemo(() => (source ? getAllowedSourceHandles(source) : []), [source]);
+  const sourceId = source?.id;
+  const handleId = handles.length === 1 ? handles[0] : undefined;
   const handleComposerRun = useCallback(() => {
-    void executeWorkflow(composerExecutionControls, { brandId: brandProfileId });
-  }, [composerExecutionControls, brandProfileId]);
+    void runFlow(selectedNodeIds.length ? { nodeIds: selectedNodeIds } : {});
+  }, [runFlow, selectedNodeIds]);
+
+  const openTools = useCallback(
+    (connect: boolean, initialSection?: AddPaletteProps['initialSection']) => {
+      const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+      if (!bounds) return;
+      const anchor = { x: bounds.left + bounds.width * 0.45, y: bounds.top + bounds.height * 0.32 };
+      if (connect && sourceId && handleId) {
+        openWirePalette({
+          nodeId: sourceId,
+          handleId,
+          handleType: 'source',
+          screenPosition: anchor,
+          compatibleOnly: true,
+        });
+      } else {
+        setPalette({ anchor, initialSection });
+      }
+    },
+    [sourceId, handleId, openWirePalette],
+  );
+  const addTool = useCallback(() => openTools(false), [openTools]);
+  const connectTool = useCallback(() => openTools(true), [openTools]);
+  const toggleStyles = useCallback(() => setIsStylesOpen((open) => !open), []);
 
   // Applies full brand-book enforcement to every selected generation node at once,
   // so the user can brand-enforce a whole flow in one action. Reference/text nodes
@@ -330,17 +495,18 @@ function Flow({
     });
   }, [nodes, show, triggerSave, updateNodeData, translateUi]);
 
-  // Places unfurled media as unattached reference nodes, laid out in a centered
-  // row at the viewport center. Nodes have no edges, so they are inert references
-  // until the user wires them into a generator.
+  // Places unfurled media as unattached reference nodes, laid out in a row centred on
+  // the palette's point. Nodes have no edges, so they are inert references until the
+  // user wires them into a generator.
   const placeImportedReferenceNodes = useCallback(
-    (items: ReferenceMediaItem[], { inline = true }: { inline?: boolean } = {}) => {
+    (
+      items: ReferenceMediaItem[],
+      at: { x: number; y: number },
+      { inline = true }: { inline?: boolean } = {},
+    ) => {
       if (items.length === 0) return;
       takeSnapshot();
-      const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1024;
-      const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 768;
-      const center = screenToFlowPosition({ x: viewportWidth / 2, y: viewportHeight / 2 });
-      const positions = layoutInRow(items.length, center);
+      const positions = layoutInRow(items.length, screenToFlowPosition(at));
       const built = buildReferenceNodes(items, positions, () => uuidv4());
       const newNodes = built.map(
         (node) =>
@@ -375,7 +541,7 @@ function Flow({
   // Selecting a photo is also the moment Unsplash must be told about — that ping
   // credits the photographer, so it fires here and is deliberately not awaited.
   const placeUnsplashPhoto = useCallback(
-    (photo: UnsplashPhoto) => {
+    (photo: UnsplashPhoto, at: { x: number; y: number }) => {
       if (brandProfileId) {
         void trackUnsplashDownload({
           brandId: brandProfileId,
@@ -398,89 +564,153 @@ function Flow({
             },
           },
         ],
+        at,
         { inline: false },
       );
     },
     [brandProfileId, placeImportedReferenceNodes],
   );
 
+  const cursor = useMemo(
+    () =>
+      frameSample<{ x: number; y: number }>((position) => {
+        if (!reactFlowWrapper.current) return;
+        const { x, y } = screenToFlowPosition(position);
+        updateCursor(x, y);
+      }),
+    [screenToFlowPosition, updateCursor],
+  );
+  useEffect(() => cursor.cancel, [cursor, activeRoomId]);
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
       lastMousePositionRef.current = { x: event.clientX, y: event.clientY };
-      if (!reactFlowWrapper.current) return;
-      const { x, y } = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      updateCursor(x, y);
+      cursor.push(lastMousePositionRef.current);
     },
-    [screenToFlowPosition, updateCursor],
+    [cursor],
   );
 
-  const addNodeAtPointer = useCallback(
-    (
-      type: StudioCanvasNodeType,
-      options?: { model?: VideoGeneratorModel; actionId?: ActionId },
-    ) => {
+  const { placeDrop, onDragOver, onDrop, onNodeDragStart, onNodeDragStop } = useCanvasDnD();
+  const applyWorkflow = useApplyWorkflow();
+
+  // A palette node row becomes the same node the agent write path and every other add
+  // creates, at the palette's point; after a wire drop it is wired to that wire.
+  const addNodeFromPalette = useCallback(
+    (row: Pick<AddNodeRow, 'type' | 'model' | 'actionId'>, at = palette) => {
+      if (!at) return;
       takeSnapshot();
-      const anchorPosition = contextMenuAnchorRef.current ?? lastMousePositionRef.current;
-      const position = screenToFlowPosition(anchorPosition);
-      const canonicalType: StudioCanvasNodeType =
-        type === 'veoDirector' || type === 'veoFast' ? 'videoGen' : type;
-      const { data, style } = createNodeConfig(canonicalType, options);
-
-      const newNode: StudioNode = {
-        id: uuidv4(),
-        type: canonicalType,
-        position,
-        data: data as StudioNode['data'],
-        style,
+      const node = paletteNode(row, uuidv4());
+      const placed = {
+        ...node,
+        position: screenToFlowPosition(at.anchor),
+        selected: true,
       } as StudioNode;
-
-      setNodes(nodes.concat(newNode));
+      setNodes([...nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), placed]);
+      const edge = at.wire ? wireEdgeFor(at.wire, placed, nodes, edges, defaultEdgeType) : null;
+      if (edge) setEdges(edges.concat(edge));
       triggerSave();
     },
-    [nodes, screenToFlowPosition, setNodes, takeSnapshot, triggerSave],
+    [
+      palette,
+      nodes,
+      edges,
+      defaultEdgeType,
+      screenToFlowPosition,
+      setNodes,
+      setEdges,
+      takeSnapshot,
+      triggerSave,
+    ],
   );
 
-  const handleAddNodeOpenChange = useCallback((open: boolean) => {
-    if (open) {
-      addNodeAnchorRef.current = contextMenuAnchorRef.current ?? lastMousePositionRef.current;
-    }
-  }, []);
+  // Judged once per wire against the graph as it was when the wire landed: re-judging on
+  // every remote write would reshuffle the list under the pointer.
+  const paletteWire = palette?.wire;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the graph is read at open time on purpose (above)
+  const wireFilter = useMemo<AddPaletteProps['wire']>(() => {
+    if (!paletteWire) return undefined;
+    return {
+      compatibleOnly: paletteWire.compatibleOnly,
+      accepts: (row) =>
+        wireEdgeFor(paletteWire, paletteNode(row, '__candidate__'), nodes, edges) !== null,
+    };
+  }, [paletteWire]);
 
-  const addNodeFromPalette = useCallback(
-    (
-      type: StudioCanvasNodeType,
-      options?: { model?: VideoGeneratorModel; actionId?: ActionId },
-    ) => {
-      if (addNodeAnchorRef.current) lastMousePositionRef.current = addNodeAnchorRef.current;
-      addNodeAtPointer(type, options);
-      contextMenuActionsRef.current?.close();
+  const applyTemplate = useCallback(
+    (item: AddPaletteTemplate, { collapsed }: { collapsed: boolean }) => {
+      if (!palette) return;
+      const position = screenToFlowPosition(palette.anchor);
+      if (item.kind === 'technique') {
+        void applyWorkflow(item.technique.workflow, techniqueApplyOptions(position, collapsed));
+        return;
+      }
+      if (item.kind === 'workflow') {
+        void applyWorkflow(item.workflow, { position });
+        return;
+      }
+      // A pipeline lands as ONE pinned node, never as its sub-graph; a curated one is adopted
+      // into the brand's pipelines first.
+      void pipelineTemplatePin(item, brandProfileId)
+        .then((pin) => {
+          if (!pin) throw new Error('Not a published pipeline');
+          const store = useStudioStore.getState();
+          store.takeSnapshot();
+          store.setNodes(store.nodes.concat(pipelineNodeFor(pin, uuidv4(), position)));
+          store.triggerSave();
+        })
+        .catch(() => show({ title: translateUi('pipelineTemplateFailed'), variant: 'error' }));
     },
-    [addNodeAtPointer],
+    [applyWorkflow, brandProfileId, palette, screenToFlowPosition, show, translateUi],
   );
 
-  // The Techniques submenu: the same anchor a node add lands on, through the one apply
-  // path every saved graph travels (useApplyWorkflow snapshots, saves and fits the view).
-  const techniques = useTechniques(brandProfileId);
-  const applyWorkflow = useApplyWorkflow();
-  const applyTechniqueFromPalette = useCallback(
-    (technique: TechniqueItem, { collapsed }: { collapsed: boolean }) => {
-      const anchor = addNodeAnchorRef.current ?? lastMousePositionRef.current;
-      const position = screenToFlowPosition(anchor);
-      contextMenuActionsRef.current?.close();
-      void applyWorkflow(technique.workflow, techniqueApplyOptions(position, collapsed));
+  // An Element or Library asset picked in the palette is placed exactly as if it had
+  // been dragged to the palette's point — the drop path also wires it to a generator there.
+  const placeTransfer = useCallback(
+    (mime: string, payload: string) => {
+      if (!palette) return;
+      void placeDrop({ getData: (type) => (type === mime ? payload : '') }, palette.anchor);
     },
-    [applyWorkflow, screenToFlowPosition],
+    [palette, placeDrop],
+  );
+  const placeElement = useCallback(
+    (element: ElementRecord) =>
+      placeTransfer(
+        ELEMENT_DRAG_TYPE,
+        buildElementDragPayload({
+          elementId: element.id,
+          name: element.name,
+          category: element.category,
+        }),
+      ),
+    [placeTransfer],
+  );
+  const placeAsset = useCallback(
+    (asset: MediaAsset) =>
+      placeTransfer(STUDIO_ASSET_DROP_MIME, JSON.stringify(buildStudioAssetDropPayload(asset))),
+    [placeTransfer],
   );
 
+  const [contextNodeId, setContextNodeId] = useState<string | null>(null);
   const handleCanvasContextMenu = useCallback((event: MouseEvent | React.MouseEvent) => {
     contextMenuAnchorRef.current = { x: event.clientX, y: event.clientY };
+    setContextNodeId(null);
+  }, []);
+  // A node without a menu of its own bubbles its right-click to the canvas menu.
+  const handleNodeContextMenu = useCallback((event: React.MouseEvent, node: { id: string }) => {
+    contextMenuAnchorRef.current = { x: event.clientX, y: event.clientY };
+    setContextNodeId(node.id);
   }, []);
 
-  const handleContextMenuOpenChange = useCallback((open: boolean) => {
-    if (!open) {
-      contextMenuAnchorRef.current = null;
-    }
-  }, []);
+  const openPaletteAtPointer = useCallback(() => {
+    openPaletteAt(lastMousePositionRef.current);
+  }, [openPaletteAt]);
+
+  const handleDoubleClick = useCallback(
+    (event: React.MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.react-flow__pane')) return;
+      openPaletteAt({ x: event.clientX, y: event.clientY });
+    },
+    [openPaletteAt],
+  );
 
   const clearCanvas = useCallback(() => {
     takeSnapshot();
@@ -491,22 +721,28 @@ function Flow({
 
   usePlannerSeedHydration({ organicPlannerSeed, activeRoomId, isLoading });
 
-  useCanvasKeyboardShortcuts();
+  useCanvasKeyboardShortcuts(openPaletteAtPointer);
 
-  const readyNodeIds = useMemo(() => computeReadyNodeIds(nodes, edges), [edges, nodes]);
-
-  const styledEdges = useMemo(
-    () => computeStyledEdges(edges, nodes, readyNodeIds),
-    [edges, nodes, readyNodeIds],
+  const readyNodeIds = useMemo(
+    () => computeReadyNodeIds(structuralNodes, edges),
+    [edges, structuralNodes],
   );
 
-  const { onDragOver, onDrop, onNodeDragStart, onNodeDragStop } = useCanvasDnD();
+  const styledEdges = useMemo(
+    () => computeStyledEdges(edges, structuralNodes, readyNodeIds),
+    [edges, structuralNodes, readyNodeIds],
+  );
 
+  const [connectionRadius, setConnectionRadius] = useState(wireRadius(1));
+  const onMoveEnd = useCallback<OnMoveEnd>(
+    (_, viewport) => setConnectionRadius(wireRadius(viewport.zoom)),
+    [],
+  );
+  const reconnecting = useRef<string | undefined>(undefined);
+  const check = useMemo(() => createWireCheck(structuralNodes, edges), [structuralNodes, edges]);
   const isValidConnectionCallback = useCallback(
-    (connection: ReactFlowConnection | Edge) => {
-      return isValidConnection(connection, edges, nodes);
-    },
-    [edges, nodes],
+    (candidate: ReactFlowConnection | Edge) => check(candidate, reconnecting.current) === 'valid',
+    [check],
   );
 
   // Collapsed-technique fold: a pure display derivation between the store and the
@@ -518,45 +754,57 @@ function Flow({
     isValidConnection: isValidConnectionCallback,
   });
   const validationIssues = useMemo(
-    () => validateWorkflowGraph({ nodes, edges }).issues,
-    [edges, nodes],
+    () => validateWorkflowGraph({ nodes: structuralNodes, edges }).issues,
+    [edges, structuralNodes],
   );
 
-  // xyflow only fires onReconnect when the dragged endpoint lands on a handle. Dropping it
-  // on empty canvas fires nothing at all, so without the pair below the edge silently snaps
-  // back: the user watches the image detach and reattach, and the publisher keeps counting
-  // it as connected because state.edges never changed.
-  const reconnectLandedOnHandle = useRef(false);
+  const checkDrawnWire = useCallback(
+    (candidate: ReactFlowConnection) =>
+      check(folded.resolveConnection(candidate), reconnecting.current),
+    [check, folded.resolveConnection],
+  );
+  const { connect, preview } = useSelectionWires(folded.nodes, folded.onConnect, reconnecting);
+  const ConnectionLine = useCallback<ConnectionLineComponent>(
+    (props) => <StudioConnectionLine {...props} check={checkDrawnWire} preview={preview} />,
+    [checkDrawnWire, preview],
+  );
 
-  const onReconnectStart = useCallback(() => {
-    reconnectLandedOnHandle.current = false;
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) => {
+      if (state.fromHandle && state.toHandle && !state.isValid) {
+        show({
+          title: translateUi('that_connection_does_not_fit_84445a7c'),
+          description: translateUi(
+            wireMessage(state.fromHandle, state.toHandle, false, checkDrawnWire),
+          ),
+          variant: 'error',
+        });
+      }
+      if (!reconnecting.current) finishWireDrop(event, state);
+    },
+    [checkDrawnWire, show, translateUi, finishWireDrop],
+  );
+
+  const onReconnectStart = useCallback((_event: React.MouseEvent, edge: Edge) => {
+    reconnecting.current = edge.id;
   }, []);
 
   const onReconnect = useCallback(
     (oldEdge: Edge, connection: ReactFlowConnection) => {
-      // Set before validating: an incompatible handle is still a drop on a handle, and that
-      // must keep the edge — we warn instead — rather than fall through to deletion.
-      reconnectLandedOnHandle.current = true;
-      const normalized = connection as ReactFlowConnection;
-      const remainingEdges = edges.filter((edge) => edge.id !== oldEdge.id);
-      if (!isValidConnection(normalized, remainingEdges, nodes)) {
-        show({
-          title: translateUi('that_connection_does_not_fit_84445a7c'),
-          description: translateUi('choose_a_compatible_port_with_avail_35a42cb4'),
-          variant: 'error',
-        });
-        return;
-      }
+      const resolved = folded.resolveConnection(connection);
+      if (check(resolved, oldEdge.id) !== 'valid') return;
       takeSnapshot();
-      setEdges(reconnectEdge(oldEdge, normalized, edges));
+      setEdges(reconnectEdge(oldEdge, resolved, edges));
       triggerSave();
     },
-    [edges, nodes, setEdges, show, takeSnapshot, triggerSave, translateUi],
+    [check, folded.resolveConnection, edges, setEdges, takeSnapshot, triggerSave],
   );
 
-  const onReconnectEnd = useCallback(
-    (_event: MouseEvent | TouchEvent, oldEdge: Edge) => {
-      if (reconnectLandedOnHandle.current) return;
+  // React Flow skips onReconnect entirely on an incompatible drop.
+  const onReconnectEnd = useCallback<NonNullable<ReactFlowProps['onReconnectEnd']>>(
+    (event, oldEdge, _side, state) => {
+      reconnecting.current = undefined;
+      if (!shouldDetachWire(event, state)) return;
       takeSnapshot();
       setEdges(edges.filter((edge) => edge.id !== oldEdge.id));
       triggerSave();
@@ -572,33 +820,40 @@ function Flow({
     // biome-ignore lint/a11y/noStaticElementInteractions: canvas wrapper tracks cursor position for real-time collaboration; no semantic role applies
     <div
       className="relative h-full min-h-0 w-full"
+      style={{ '--port-scale': connectionRadius / wireRadius(1) } as React.CSSProperties}
       ref={reactFlowWrapper}
       onMouseMove={handleMouseMove}
+      onDoubleClick={handleDoubleClick}
     >
       {/* A modal editor portals to document.body but stays inside the REACT tree under
           the trigger, so its right-clicks bubble into ContextMenuTrigger's onContextMenu
           and open the canvas menu over the dialog. Base UI's trigger has no disabled prop
           of its own — it reads the menu ROOT's `disabled` off the store and bails before
           opening — so the stand-down belongs here, on the root, mirroring deleteKeyCode. */}
-      <ContextMenu
-        disabled={keyboardScope === 'modal'}
-        onOpenChange={handleContextMenuOpenChange}
-        actionsRef={contextMenuActionsRef}
-      >
+      <ContextMenu disabled={keyboardScope === 'modal'}>
         <ContextMenuTrigger className="block h-full w-full">
           <Canvas
-            onInit={() => setCanvasReady(true)}
+            fitView={!bookmark}
+            minZoom={0.1}
+            backgroundProps={CANVAS_GRID}
+            fitViewOptions={STUDIO_FIT_VIEW_OPTIONS}
+            onInit={(flow) => {
+              setConnectionRadius(wireRadius(flow.getZoom()));
+              setCanvasReady(true);
+            }}
+            onMoveEnd={onMoveEnd}
             // React Flow mounts every node in the graph unless told otherwise, so a
             // 300-node canvas rendered 300 nodes to show the ~20 that fit on screen —
             // and pulled 440 MB of full-resolution media to do it. Culling to the
             // viewport is the difference between work that is seen and work that is not.
             // Off-screen nodes unmount, which is why useDebouncedSave flushes on unmount.
             onlyRenderVisibleElements
+            onMoveStart={onMoveStart}
             nodes={folded.nodes}
             edges={folded.edges}
             onNodesChange={folded.onNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={folded.onConnect}
+            onConnect={connect}
             onReconnect={onReconnect}
             onReconnectStart={onReconnectStart}
             onReconnectEnd={onReconnectEnd}
@@ -613,9 +868,7 @@ function Flow({
             onConnectEnd={onConnectEnd}
             isValidConnection={folded.isValidConnection}
             connectionLineComponent={ConnectionLine}
-            // Default 20px is tight against our 12-16px handles, especially on
-            // video-generator nodes stacking up to 6 target handles closely.
-            connectionRadius={24}
+            connectionRadius={connectionRadius}
             // While a modal editor owns the keyboard, disable React Flow's own
             // Backspace/Delete node-deletion. Spread conditionally: passing
             // deleteKeyCode={undefined} would still override the Canvas default
@@ -628,68 +881,17 @@ function Flow({
             selectionMode={SelectionMode.Partial}
             className="studio-canvas"
             onPaneContextMenu={handleCanvasContextMenu}
-            defaultEdgeOptions={{
-              type: 'dataType',
-              animated: false,
-              className: 'studio-edge',
-            }}
+            onNodeContextMenu={handleNodeContextMenu}
+            defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
           >
-            <Panel
-              position="top-left"
-              className="flex items-center gap-2 bg-background/95 p-1 backdrop-blur"
-            >
-              <InteractionModeToggle />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsLibraryBrowserOpen((open) => !open)}
-                aria-label={translateUi('browse_media_library_7eccde04')}
-              >
-                <FolderOpen className="mr-2 h-4 w-4" /> {translateUi('library_dc20b3d5')}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsInstagramBrowserOpen((open) => !open)}
-                aria-label={translateUi('import_media_from_instagram_5c66fa8a')}
-              >
-                <AtSign className="mr-2 h-4 w-4" /> {translateUi(
-                  'import_from_instagram_ee939f89',
-                )}{' '}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsUnsplashBrowserOpen((open) => !open)}
-                aria-label={translateUi('search_unsplash_photos_ca8b90c3')}
-              >
-                <Camera className="mr-2 h-4 w-4" />
-                Unsplash
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsStylesOpen((open) => !open)}
-                aria-label={translateUi('browse_styles_83e5ad00')}
-              >
-                <Palette className="mr-2 h-4 w-4" /> {translateUi('styles_3626e7fd')}
-              </Button>
-            </Panel>
-
-            {isLibraryBrowserOpen && (
-              <CanvasFloatingPanel
-                title={translateUi('media_library_3b414fc1')}
-                icon={<FolderOpen className="size-4" aria-hidden />}
-                onClose={() => setIsLibraryBrowserOpen(false)}
-                className="h-[560px] w-[360px]"
-              >
-                <StudioMediaLibraryPanel brandProfileId={brandProfileId || ''} />
-              </CanvasFloatingPanel>
-            )}
+            <CanvasTools
+              onReview={openReview}
+              onCreateAction={brandProfileId ? openActionBuilder : undefined}
+              onAdd={addTool}
+              onConnect={handleId ? connectTool : undefined}
+              onStyles={toggleStyles}
+              stylesOpen={isStylesOpen}
+            />
 
             {isStylesOpen && (
               <CanvasFloatingPanel
@@ -702,22 +904,6 @@ function Flow({
               </CanvasFloatingPanel>
             )}
 
-            {isInstagramBrowserOpen && (
-              <InstagramMediaBrowser
-                brandProfileId={brandProfileId}
-                onPlace={placeImportedReferenceNodes}
-                onClose={() => setIsInstagramBrowserOpen(false)}
-              />
-            )}
-
-            {isUnsplashBrowserOpen && (
-              <UnsplashBrowser
-                brandProfileId={brandProfileId}
-                onPick={placeUnsplashPhoto}
-                onClose={() => setIsUnsplashBrowserOpen(false)}
-              />
-            )}
-
             <CanvasValidationPanel
               issues={validationIssues}
               onFocusIssue={(nodeId) => {
@@ -726,11 +912,16 @@ function Flow({
               }}
             />
 
-            <NodeInspectorPanel onEnforceBrandBook={enforceBrandBookOnSelection} />
+            <NodeInspectorPanel
+              onRunSelection={(nodeIds) => void runFlow({ nodeIds })}
+              onEnforceBrandBook={enforceBrandBookOnSelection}
+            />
 
             <Controls fitViewOptions={STUDIO_FIT_VIEW_OPTIONS} />
             {/* Same corner as Controls; the left margin clears the control bar so they sit side by side. */}
             <MiniMap position="bottom-left" className="!ml-14 !border !bg-background/95" />
+
+            <AgentPresenceLayer brandProfileId={brandProfileId} roomId={activeRoomId} />
 
             {Object.entries(remoteCursors).map(([userId, cursor]) => (
               <Cursor
@@ -742,41 +933,40 @@ function Flow({
               />
             ))}
 
-            {pendingSourceDrop && (
-              <SourceDropNodePicker
-                candidates={pendingSourceDrop.candidates}
-                screenPosition={pendingSourceDrop.screenPosition}
-                onSelect={resolveSourceDropPick}
-                onDismiss={dismissSourceDropPick}
-              />
+            {creative ? (
+              <CreativeCanvasPreview roomId={activeRoomId} />
+            ) : (
+              <Panel
+                position="bottom-right"
+                className="mb-4 mr-4 border-none bg-transparent p-0 shadow-none"
+              >
+                <AIStudioChat
+                  brandProfileId={brandProfileId || ''}
+                  roomId={activeRoomId}
+                  onOpenChange={setIsChatOpen}
+                />
+              </Panel>
             )}
-
-            <Panel
-              position="bottom-right"
-              className="mb-4 mr-4 border-none bg-transparent p-0 shadow-none"
-            >
-              <AIStudioChat
-                brandProfileId={brandProfileId || ''}
-                roomId={activeRoomId}
-                onOpenChange={setIsChatOpen}
-              />
-            </Panel>
 
             <CanvasShortcutsPanel />
           </Canvas>
         </ContextMenuTrigger>
 
         <CanvasContextMenuContent
-          addNode={addNodeFromPalette}
-          onAddNodeOpenChange={handleAddNodeOpenChange}
-          techniques={techniques}
-          onApplyTechnique={applyTechniqueFromPalette}
+          addGenerator={(type) => {
+            const anchor = contextMenuAnchorRef.current;
+            if (anchor) addNodeFromPalette({ type }, { anchor });
+          }}
+          openAddPalette={(initialFilter) => {
+            const anchor = contextMenuAnchorRef.current;
+            if (anchor) setPalette({ anchor, initialFilter });
+          }}
           openLoadWorkflow={() => setIsLoadWorkflowOpen(true)}
-          openInstagram={() => setIsInstagramBrowserOpen(true)}
           openSave={openSave}
           enforceBrandBookOnSelection={enforceBrandBookOnSelection}
           clearCanvas={clearCanvas}
-          hasSelection={nodes.some((node) => node.selected)}
+          hasSelection={selectedNodeIds.length > 0}
+          contextNodeId={contextNodeId}
           interactionMode={interactionMode}
           setInteractionMode={setInteractionMode}
           zoomIn={zoomIn}
@@ -786,13 +976,43 @@ function Flow({
       </ContextMenu>
       {/* Overlaid on the canvas rather than mounted as a React Flow Panel: the hero
           state centres itself on an empty canvas, which the Panel grid cannot express. */}
-      <CanvasComposer
-        brandProfileId={brandProfileId}
-        roomId={activeRoomId}
-        isCanvasEmpty={nodes.length === 0}
-        selectedNodeIds={selectedNodeIds}
-        chatOpen={isChatOpen}
-        onRun={handleComposerRun}
+      {!creative && (
+        <CanvasComposer
+          brandProfileId={brandProfileId}
+          roomId={activeRoomId}
+          isCanvasEmpty={nodes.length === 0}
+          selectedNodeIds={selectedNodeIds}
+          chatOpen={isChatOpen}
+          onStart={(section) => openTools(false, section)}
+          onClearSelection={() =>
+            setNodes(nodes.map((n) => (n.selected ? { ...n, selected: false } : n)))
+          }
+          onRun={handleComposerRun}
+        />
+      )}
+      {palette ? (
+        <CanvasAddPalette
+          initialSection={palette.initialSection}
+          initialFilter={palette.initialFilter}
+          anchor={palette.anchor}
+          brandProfileId={brandProfileId}
+          wire={wireFilter}
+          onClose={() => setPalette(null)}
+          onAddNode={addNodeFromPalette}
+          onPlaceElement={placeElement}
+          onManageElements={() => setIsElementsOpen(true)}
+          onApplyTemplate={applyTemplate}
+          onPlaceAsset={placeAsset}
+          onPlaceUnsplash={(photo) => placeUnsplashPhoto(photo, palette.anchor)}
+          onPlaceInstagram={(items: UnfurlMediaItem[]) =>
+            placeImportedReferenceNodes(items, palette.anchor)
+          }
+        />
+      ) : null}
+      <ElementsPanel
+        open={isElementsOpen}
+        onOpenChange={setIsElementsOpen}
+        brandId={brandProfileId}
       />
       <LoadWorkflowDialog
         brandProfileId={brandProfileId}
@@ -808,7 +1028,87 @@ function Flow({
         roomId={activeRoomId}
         selection={saveSelectionNodes}
       />
+      <LiveAdHandoff
+        brandId={brandProfileId}
+        roomId={activeRoomId}
+        ready={canvasReady && !isLoading}
+        onReview={reviewSelection}
+      />
+      {review && (
+        <ReviewDialog
+          key={JSON.stringify([brandProfileId, activeRoomId, review])}
+          brandId={brandProfileId}
+          roomId={activeRoomId}
+          selection={review}
+          onClose={() => setReview(null)}
+        />
+      )}
+      {customActionOpen && brandProfileId && (
+        <CustomActionDialog
+          key={brandProfileId}
+          open
+          onOpenChange={setCustomActionOpen}
+          brandProfileId={brandProfileId}
+        />
+      )}
+      <PublishPipelinePanel brandProfileId={brandProfileId} roomId={activeRoomId} />
     </div>
+  );
+}
+
+/** The node a palette row creates. The legacy Veo aliases are born as `videoGen`. */
+function paletteNode(row: Pick<AddNodeRow, 'type' | 'model' | 'actionId'>, id: string) {
+  const type: StudioCanvasNodeType =
+    row.type === 'veoDirector' || row.type === 'veoFast' ? 'videoGen' : row.type;
+  const { data, style } = createNodeConfig(
+    type,
+    row.model ? { model: row.model } : row.actionId ? { actionId: row.actionId } : undefined,
+  );
+  return { id, type, data, style, position: { x: 0, y: 0 } };
+}
+
+/**
+ * The palette's lists, fetched only while it is open: a canvas nobody adds to never pays
+ * for the brand's Elements, workflows or techniques.
+ */
+function CanvasAddPalette(props: Omit<AddPaletteProps, 'elements' | 'templates'>) {
+  const { brandProfileId } = props;
+  const elements = useElements(brandProfileId);
+  const techniques = useTechniques(brandProfileId);
+  const workflows = useQuery({
+    queryKey: ['add-palette-workflows', brandProfileId],
+    queryFn: () => listAiStudioWorkflowsAction(brandProfileId as string),
+    enabled: Boolean(brandProfileId),
+  });
+  const curated = useQuery({
+    queryKey: ['add-palette-curated-pipelines', brandProfileId],
+    queryFn: () => listCuratedPipelineTemplates(brandProfileId as string),
+    enabled: Boolean(brandProfileId),
+  });
+  const templates = useMemo(() => {
+    // A published pipeline leaves the saved list (see partitionSavedWorkflows); a technique
+    // is already listed through useTechniques with its ports.
+    const { saved, pipelines } = partitionSavedWorkflows(workflows.data ?? []);
+    const items: AddPaletteTemplate[] = [
+      ...techniques.items.map((technique) => ({ kind: 'technique' as const, technique })),
+      ...saved
+        .filter((workflow) => !isTechnique(workflow))
+        .map((workflow) => ({ kind: 'workflow' as const, workflow })),
+      ...pipelines.map((workflow) => ({ kind: 'pipeline' as const, workflow })),
+      ...(curated.data ?? []).map((template) => ({ kind: 'curated' as const, template })),
+    ];
+    return {
+      items,
+      isLoading: techniques.isLoading || workflows.isLoading || curated.isLoading,
+    };
+  }, [techniques, workflows.data, workflows.isLoading, curated.data, curated.isLoading]);
+
+  return (
+    <AddPalette
+      {...props}
+      elements={{ items: elements.elements, isLoading: elements.isLoading }}
+      templates={templates}
+    />
   );
 }
 
@@ -828,6 +1128,9 @@ export function StudioCanvas({
   organicPlannerSeed,
 }: StudioCanvasProps) {
   const router = useRouter();
+  const hasLive = useHasLive();
+  const { show } = useToast();
+  const t = useUiTranslations('studio');
   const searchParams = useSearchParams();
   const currentSearch = searchParams.toString();
   const { rooms, isLoading: roomsLoading } = useCanvasRooms(brandProfileId || '');
@@ -838,21 +1141,26 @@ export function StudioCanvas({
   // before any effect gets a chance to correct it. Stamping the brand onto the selection and
   // deriving the room during render makes that pair unrepresentable, while the
   // server-resolved initialRoomId still connects on first paint.
+  const workspace = useCreativeWorkspace();
+  const bindRoom = workspace?.bindRoom;
+  const registerFlush = workspace?.registerFlush;
   const [roomSelection, setRoomSelection] = useState<{
     brandProfileId?: string;
     roomId?: string;
   }>(() => ({ brandProfileId, roomId: initialRoomId }));
   const activeRoomId =
-    roomSelection.brandProfileId === brandProfileId ? roomSelection.roomId : undefined;
+    workspace?.roomId ??
+    (roomSelection.brandProfileId === brandProfileId ? roomSelection.roomId : undefined);
   const selectRoom = useCallback(
     (roomId: string | undefined) => {
       if (roomId !== activeRoomId) {
         useStudioStore.getState().resetForRoomSwitch();
       }
       setRoomSelection({ brandProfileId, roomId });
-      router.replace(canvasRoomHref(currentSearch, roomId), { scroll: false });
+      if (bindRoom && roomId) bindRoom(roomId);
+      else router.replace(canvasRoomHref(currentSearch, roomId), { scroll: false });
     },
-    [activeRoomId, brandProfileId, currentSearch, router],
+    [activeRoomId, bindRoom, brandProfileId, currentSearch, router],
   );
   const plannerApply = useApplyBackToPlanner({ brandProfileId, organicPlannerSeed, focusNodeId });
 
@@ -879,6 +1187,13 @@ export function StudioCanvas({
   }, [activeRoomId, brandProfileId, rooms, selectRoom]);
 
   const realtime = useCanvasRealtime(brandProfileId || '', activeRoomId);
+  useEffect(() => {
+    if (activeRoomId && !workspace?.roomId) bindRoom?.(activeRoomId);
+  }, [activeRoomId, workspace?.roomId, bindRoom]);
+  useEffect(
+    () => registerFlush?.(realtime.flushSaveChecked),
+    [registerFlush, realtime.flushSaveChecked],
+  );
   const canvasRuntime = useMemo(
     () =>
       brandProfileId && activeRoomId
@@ -886,9 +1201,10 @@ export function StudioCanvas({
             brandProfileId,
             roomId: activeRoomId,
             flushSave: realtime.saveCanvasToDatabase,
+            flushSaveChecked: realtime.flushSaveChecked,
           }
         : null,
-    [activeRoomId, brandProfileId, realtime.saveCanvasToDatabase],
+    [activeRoomId, brandProfileId, realtime.saveCanvasToDatabase, realtime.flushSaveChecked],
   );
   return (
     <ReactFlowProvider>
@@ -898,22 +1214,46 @@ export function StudioCanvas({
             brandProfileId={brandProfileId}
             activeRoomId={activeRoomId}
             onRoomChange={selectRoom}
+            onLive={
+              hasLive && activeRoomId && brandProfileId
+                ? async (viewport) => {
+                    const saved = await realtime.flushSaveChecked();
+                    const current = useStudioStore.getState();
+                    if (current.brandId !== brandProfileId || current.activeRoomId !== activeRoomId)
+                      return;
+                    if (
+                      !saved ||
+                      !rememberStudio(brandProfileId, {
+                        roomId: activeRoomId,
+                        nodeIds: current.nodes.filter((n) => n.selected).map((n) => n.id),
+                        viewport,
+                      })
+                    ) {
+                      show({ title: t('saveBeforeLive'), variant: 'error' });
+                      return;
+                    }
+                    router.push('/dashboard');
+                  }
+                : undefined
+            }
             roomsLoading={roomsLoading}
             realtime={realtime}
             apply={plannerApply}
           />
         )}
 
-        <main className="relative flex-1 min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950">
+        <main className="relative flex-1 min-h-0 overflow-hidden bg-background">
           <CanvasRuntimeProvider value={canvasRuntime}>
             <LibraryContextSync />
-            <Flow
-              brandProfileId={brandProfileId}
-              realtime={realtime}
-              activeRoomId={activeRoomId}
-              focusNodeId={focusNodeId}
-              organicPlannerSeed={organicPlannerSeed}
-            />
+            <CanvasVideoEditorProvider key={brandProfileId} inPane={embedded}>
+              <Flow
+                brandProfileId={brandProfileId}
+                realtime={realtime}
+                activeRoomId={activeRoomId}
+                focusNodeId={focusNodeId}
+                organicPlannerSeed={organicPlannerSeed}
+              />
+            </CanvasVideoEditorProvider>
           </CanvasRuntimeProvider>
         </main>
       </div>

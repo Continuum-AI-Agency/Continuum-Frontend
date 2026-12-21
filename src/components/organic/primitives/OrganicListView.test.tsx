@@ -283,7 +283,7 @@ describe('OrganicListView', () => {
 
   // #225 (off-screen card): `side="right"` on a full-width row flipped to `left`
   // and landed off the viewport, and the primitive's baked-in w-80 made the
-  // collision box 48px wider than the 272px card the user actually sees.
+  // collision box wider than the card the user actually sees.
   it('anchors the hover preview on the shift-correctable axis at the card width', () => {
     renderList({ days: [makeDay([makeDraft()])] });
 
@@ -291,7 +291,7 @@ describe('OrganicListView', () => {
     expect(content.getAttribute('data-side')).toBe('bottom');
     expect(content.getAttribute('data-align')).toBe('start');
     expect(content.getAttribute('data-collision-padding')).toBe('12');
-    expect(content.className).toContain('w-[208px]');
+    expect(content.className).toContain('w-fit');
     expect(content.className).not.toContain('w-80');
   });
 

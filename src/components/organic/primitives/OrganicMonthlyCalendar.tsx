@@ -12,6 +12,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
@@ -42,6 +43,7 @@ import { AddPostContextMenu } from './AddPostContextMenu';
 import { AddPostMenu } from './AddPostMenu';
 import { formatDayId, formatWallClockLabel } from './calendar-utils';
 import { CardTargets, StatusDot } from './DraftCardBadges';
+import { resolveDraftMediaAssetUrl } from './DraftCardMedia';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { draftStatusPresentation, statusFrameClasses } from './draft-card-styles';
@@ -114,6 +116,7 @@ function buildMonthGrid(weekStart: Date): Date[] {
 
 const DraftChip = React.memo(function DraftChip({
   draft,
+  solo,
   isSelected,
   isMultiSelected,
   onSelect,
@@ -122,6 +125,7 @@ const DraftChip = React.memo(function DraftChip({
   onDelete,
 }: {
   draft: OrganicCalendarDraft;
+  solo: boolean;
   isSelected: boolean;
   isMultiSelected: boolean;
   onSelect: (id: string) => void;
@@ -130,6 +134,10 @@ const DraftChip = React.memo(function DraftChip({
   onDelete?: (id: string) => void;
 }) {
   const uiText = useTranslations('organic');
+  const locale = useLocale();
+  // A month can have 42 cells. Reuse available stills here and let hover refresh missing media.
+  const cover = solo ? resolveDraftMediaAssetUrl(draft) : null;
+  const [failedCover, setFailedCover] = React.useState<string | null>(null);
   const platform = draft.platforms[0] ?? 'instagram';
   const beginEditingDraft = useCalendarStore((state) => state.beginEditingDraft);
   const duplicateDraft = useCalendarStore((state) => state.duplicateDraft);
@@ -154,7 +162,7 @@ const DraftChip = React.memo(function DraftChip({
         if (isDragging) return;
         setIsPreviewOpen(next);
       }}
-      openDelay={300}
+      openDelay={180}
       closeDelay={100}
     >
       <ContextMenu>
@@ -177,6 +185,11 @@ const DraftChip = React.memo(function DraftChip({
                     type="button"
                     ref={setActivatorNodeRef}
                     {...activatorAttributes}
+                    onFocus={(event) => {
+                      if (!isDragging && event.currentTarget.matches(':focus-visible'))
+                        setIsPreviewOpen(true);
+                    }}
+                    onBlur={() => setIsPreviewOpen(false)}
                     data-draft-id={draft.id}
                     data-draft-card=""
                     data-group-id={draft.groupId ?? undefined}
@@ -188,6 +201,7 @@ const DraftChip = React.memo(function DraftChip({
                       // month-view drag also swapped the preview panel — which is exactly why
                       // the month grid felt like it had no drag and drop at all.
                       if (isDragging) return;
+                      setIsPreviewOpen(false);
                       if (e.shiftKey && onToggleSelection) {
                         onToggleSelection(draft.id);
                         return;
@@ -196,24 +210,51 @@ const DraftChip = React.memo(function DraftChip({
                     }}
                     className={cn(
                       'flex w-full cursor-pointer items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-xs font-medium leading-tight transition-opacity hover:opacity-80',
-                      statusFrameClasses(platform, draft.status, 'chip'),
+                      solo
+                        ? 'min-h-11 flex-wrap justify-center gap-1 rounded-lg border border-border/70 bg-background p-0.5 shadow-xs hover:border-primary/50 hover:opacity-100 @[58px]/day:justify-between @[58px]/day:p-1 @[100px]/day:p-1.5'
+                        : '',
+                      !solo && statusFrameClasses(platform, draft.status, 'chip'),
                       // `primary`: Tailwind emits no `*-brand-primary` utilities (the token is
                       // declared in :root, not @theme), so these rings drew in currentColor.
                       isSelected && 'ring-1 ring-primary ring-offset-1',
                       isMultiSelected && !isSelected && 'ring-1 ring-primary/50',
                       saveFailed && !isSelected && 'ring-1 ring-destructive/60',
                     )}
-                    // The chip is coloured by PLATFORM, so without the dot and this title the
-                    // month grid was the one surface that named no status at all.
+                    // Keep status available on dense days where only the dot and platform fit.
                     title={`${saveFailed ? uiText('this_post_failed_to_save_open_it_to_recreate_cdc7e1a') : statusLabel} · ${draft.title || uiText('untitled_f59ab8d')}`}
                     data-save-failed={saveFailed ? '' : undefined}
                   >
+                    {cover && cover !== failedCover && !cover.startsWith('data:') && (
+                      <Image
+                        unoptimized
+                        width={144}
+                        height={80}
+                        loading="lazy"
+                        alt=""
+                        draggable={false}
+                        src={cover}
+                        onError={() => setFailedCover(cover)}
+                        className="h-9 w-full rounded-md object-cover @[58px]/day:h-11 @[100px]/day:h-14"
+                      />
+                    )}
                     {saveFailed ? (
                       <AlertTriangle className="size-3 shrink-0 text-destructive" aria-hidden />
                     ) : (
                       <StatusDot status={draft.status} />
                     )}
-                    <span className="min-w-0 flex-1 truncate">
+                    {solo && draft.timeLabel && (
+                      <span className="sr-only text-[11px] tabular-nums text-muted-foreground @[96px]/day:not-sr-only @[96px]/day:flex-1">
+                        {formatWallClockLabel(draft.timeLabel, locale)}
+                      </span>
+                    )}
+                    <span
+                      className={cn(
+                        'min-w-0 truncate',
+                        solo
+                          ? 'sr-only order-last @[58px]/day:not-sr-only @[58px]/day:w-full'
+                          : 'flex-1',
+                      )}
+                    >
                       {draft.title || uiText('untitled_f59ab8d')}
                     </span>
                     <CardTargets draft={draft} className="max-w-[50%] text-3xs font-normal" />
@@ -262,7 +303,7 @@ const DraftChip = React.memo(function DraftChip({
       <HoverCardContent
         side="right"
         align="start"
-        className="p-0 border-none bg-transparent shadow-none"
+        className="w-fit p-0 border-none bg-transparent shadow-none"
       >
         <DraftHoverCardContent draft={draft} />
       </HoverCardContent>
@@ -309,7 +350,7 @@ const PostedContentChip = React.memo(function PostedContentChip({
   }, [metricsHref, router]);
 
   return (
-    <HoverCard open={previewOpen} onOpenChange={setPreviewOpen} openDelay={300} closeDelay={100}>
+    <HoverCard open={previewOpen} onOpenChange={setPreviewOpen} openDelay={200} closeDelay={100}>
       <HoverCardTrigger
         render={
           <button
@@ -436,7 +477,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
       data-planner-cell={`planner-cell::${dayId}`}
       onClick={() => onFocusDay(dayId)}
       className={cn(
-        'group relative border-b border-r border-border/30 p-1.5 last:border-r-0',
+        '@container/day group relative min-w-0 border-b border-r border-border/60 p-0.5 last:border-r-0 @[480px]/month:p-1.5',
         !isCurrentMonth && 'opacity-40',
         isToday && 'bg-primary/[0.04]',
         isOver && 'bg-primary/10',
@@ -469,6 +510,7 @@ const MonthDayCell = React.memo(function MonthDayCell({
           <DraftChip
             key={draft.id}
             draft={draft}
+            solo={drafts.length === 1 && posts.length === 0}
             isSelected={draft.id === selectedDraftId}
             isMultiSelected={selectedDraftIdSet.has(draft.id)}
             onSelect={onSelectDraft}
@@ -586,7 +628,7 @@ export function OrganicMonthlyCalendar({
   const dayLabels = React.useMemo(() => weekdayLabels(uiLocale), [uiLocale]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-card/50 p-2">
+    <div className="@container/month flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background p-2">
       <header className="mb-2 flex shrink-0 items-center justify-between ps-1.5 pe-0.5">
         <h2 translate="no" className="text-lg font-semibold tracking-tight text-foreground">
           {monthLabel}

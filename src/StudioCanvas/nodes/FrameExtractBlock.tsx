@@ -1,10 +1,9 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Camera, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -13,13 +12,13 @@ import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
 import { NumberScrubField } from '@/components/ui/number-field';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { FrameExtractNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 export function FrameExtractBlock({
   id,
@@ -28,22 +27,14 @@ export function FrameExtractBlock({
 }: NodeProps<ReactFlowNode<FrameExtractNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
-  const edges = useEdges();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
-  const brandId = useStudioStore((state) => state.brandId);
-  const roomId = useStudioStore((state) => state.activeRoomId);
-  const hasVideo = edges.some((edge) => edge.target === id && edge.targetHandle === 'video');
+  const hasVideo = useNodeConnections({ id, handleType: 'target', handleId: 'video' }).length > 0;
   const selector = data.selector ?? 'last';
 
   const extract = useCallback(async () => {
-    await executeWorkflow(executionControls, {
-      targetNodeId: id,
-      clearDownstream: false,
-      brandId,
-      roomId,
-    });
-  }, [brandId, executionControls, id, roomId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   return (
     <div className="relative size-full min-h-[220px] min-w-[280px]">
@@ -126,18 +117,18 @@ export function FrameExtractBlock({
           ) : null}
         </NodeContent>
       </CanvasNode>
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id="video"
-        className="studio-handle !size-3"
+        className="!size-3"
         style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id="image"
-        className="studio-handle !size-3"
+        className="!size-3"
         style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
       />
     </div>

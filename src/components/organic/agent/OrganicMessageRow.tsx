@@ -23,10 +23,12 @@ import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ConceptPlan } from './ConceptPlan';
+import { CreativeContextCard } from './CreativeContextCard';
 import { milestonesForMessage } from './deriveOrganicAnchors';
 import { HeadlessBatchCard } from './HeadlessBatchCard';
 import { MediaLibrarySearchResults } from './MediaLibrarySearchResults';
 import { MessageActions } from './MessageActions';
+import { collectResults, OrganicResultCard } from './OrganicResultCard';
 import { OrganicThinkingPanel } from './OrganicThinkingPanel';
 import { ToolCallPipelineCards } from './PipelinePlacementGrid';
 import { presentAgentMessage } from './presentAgentMessage';
@@ -230,6 +232,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
     [msg.id, msg.metadata?.attachments, resolve],
   );
   const openPlannerDraft = useOpenPlannerDraft();
+  const { results, remaining } = useMemo(
+    () => collectResults(msg.role === 'assistant' ? msg.toolCalls : undefined, msg.uiCards),
+    [msg.role, msg.toolCalls, msg.uiCards],
+  );
 
   return (
     <>
@@ -266,6 +272,17 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
             </>
           )}
           <OrganicThinkingPanel toolCalls={msg.toolCalls ?? []} isStreaming={isStreamingRow} />
+          {msg.role === 'assistant' && msg.toolCalls?.length ? (
+            <CreativeContextCard brandId={brandId} toolCalls={msg.toolCalls} />
+          ) : null}
+          {Array.from(results, ([id, result]) => (
+            <OrganicResultCard
+              key={id}
+              {...result}
+              brandId={brandId}
+              openDraft={openPlannerDraft}
+            />
+          ))}
           <ToolCallPipelineCards
             toolCalls={msg.toolCalls ?? []}
             cardsByToolCallId={pipelineCardsByToolCallId}
@@ -287,10 +304,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
               ))}
             </div>
           )}
-          {msg.uiCards && msg.uiCards.length > 0 && (
+          {remaining && remaining.length > 0 && (
             <div className="space-y-2">
               <AnimatePresence initial={false}>
-                {msg.uiCards.map((card, i) => {
+                {remaining.map((card, i) => {
                   const ease = [0.16, 1, 0.3, 1] as [number, number, number, number];
                   if (card.type === 'trend_chart') {
                     return (

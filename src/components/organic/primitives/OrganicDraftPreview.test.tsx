@@ -545,11 +545,11 @@ describe('OrganicDraftPreview — media state', () => {
     // The media zone is live without an edit mode: the storyboard and its next step show.
     expect(screen.getAllByText('Blueprint ready').length).toBeGreaterThan(0);
     expect(screen.getByAltText('Test post — storyboard frame 1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate final media' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create in Canvas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Use your own creative' })).toBeTruthy();
   });
 
-  it('offers Generate media and Enrich in the empty media zone after a text preview revision', () => {
+  it('offers only Create in Canvas in the empty media zone after a text preview revision', () => {
     render(
       <OrganicDraftPreview
         draft={baseDraft({
@@ -559,14 +559,14 @@ describe('OrganicDraftPreview — media state', () => {
         brandProfileId="brand-1"
       />,
     );
-    expect(screen.getByRole('button', { name: 'Generate media' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Enrich (sketch first)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create in Canvas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enrich (sketch first)' })).toBeNull();
   });
 
   it('offers no stage actions in the empty media zone for a draft without a persisted backend id', () => {
     render(<OrganicDraftPreview draft={baseDraft()} brandProfileId="brand-1" />);
     expect(screen.getByTestId('drop-zone')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Generate media' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create in Canvas' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enrich (sketch first)' })).toBeNull();
   });
 

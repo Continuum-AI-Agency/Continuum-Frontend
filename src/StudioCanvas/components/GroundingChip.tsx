@@ -31,6 +31,7 @@ import {
 import { useBrandBook } from '@/lib/brands/useBrandBook.client';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
+import { selectNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import {
   brandBookModeDetail,
@@ -99,11 +100,14 @@ export function GroundingChip({
    * A canvas holds dozens of chips and `state.nodes` gets a new identity on every drag
    * frame, so selecting the array would re-render all of them continuously. Selecting the
    * joined section list means Zustand compares by value and a chip only re-renders when
-   * its own wired set actually changes.
+   * its own wired set actually changes. Read off the node's own neighbourhood, so each
+   * chip costs its own degree per store update rather than the whole graph.
    */
-  const wiredKey = useStudioStore((state) =>
-    nodeId ? suppressedDesignSections(nodeId, state.nodes, state.edges).sort().join(',') : '',
-  );
+  const wiredKey = useStudioStore((state) => {
+    if (!nodeId) return '';
+    const local = selectNodeNeighborhood(state, nodeId);
+    return suppressedDesignSections(nodeId, local.nodes, local.edges).sort().join(',');
+  });
   const contextual: DesignGroundingContext | undefined = React.useMemo(() => {
     const autoApplied = nodeType
       ? SECTION_AUTO_APPLY[nodeType as keyof typeof SECTION_AUTO_APPLY]

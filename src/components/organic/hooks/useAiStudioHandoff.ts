@@ -1,52 +1,220 @@
 'use client';
 
+// The Planner's one road into creative work. A creative action on a draft (create media,
+// revise it, sketch it, open it in the studio) never generates anything itself: it writes
+// a brief naming the draft, its brand and the account it posts from, and hands that brief
+// to the Organic chat composer through the creative workspace. The person reads the brief,
+// edits it if they like, and sends it; the agent answers with a Canvas proposal that shows
+// its steps and cost before anything runs. Outside the workspace provider the same brief
+// travels as a deep link, /organic?brief=<encoded>, which the provider reads on mount.
+//
+// The second half drains edits that AI Studio applies back to a draft. New handoffs no
+// longer open AI Studio, but a studio tab opened before this change still writes its
+// pending-apply payload and returns to /organic?draftId=, so the Planner keeps consuming it.
+
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 
+import { useCreativeWorkspace } from '@/components/organic/CreativeWorkspaceContext';
 import { useToast } from '@/components/ui/ToastProvider';
 import {
   AI_STUDIO_CONTEXT_STORAGE_PREFIX,
-  aiStudioHandoffIssue,
   brandStorageKeyAiStudioLastDraft,
-  buildAiStudioHandoffStorageCandidates,
   buildAiStudioStorageKey,
   buildPendingApplyStorageKey,
   buildSessionHistoryStorageKey,
-  deriveCarouselSlideSeeds,
-  normalizeDraftPostType,
   type PlannerAiStudioHandoff,
   type PlannerAiStudioRevision,
   plannerAiStudioApplyResponseSchema,
   plannerAiStudioHandoffSchema,
-  resolveWorkflowConcept,
 } from '@/lib/organic/ai-studio-bridge';
-import { resolveCarouselSlideCount } from '@/lib/organic/carousel';
-import { getLocalStorageJSON, removeLocalStorage, setLocalStorageJSON } from '@/lib/storage';
+import { organicPlatformLabel } from '@/lib/organic/platforms';
+import { getLocalStorageJSON, removeLocalStorage } from '@/lib/storage';
 import * as storeRegistry from '@/lib/storage/storeRegistry';
 import { brandStorageKeyAiStudioKeyIndex, migrateLegacyAiStudioKeyIndex } from '@/lib/storage-keys';
 import type { OrganicCalendarDraft } from '../primitives/types';
+
+/** The workspace provider reads at most this much of a `?brief=` deep link. */
+export const CREATIVE_BRIEF_MAX_CHARS = 4000;
+/** One proposal covers a handful of posts; past this the brief names how many it left out. */
+export const CREATIVE_BRIEF_MAX_DRAFTS = 6;
+const BRIEF_FIELD_MAX_CHARS = 240;
+const UNASSIGNED_ACCOUNT_ID = 'unassigned';
+
+export type CreativeSurface = 'chat' | 'canvas' | 'planner';
+
+/** The two workspace operations a handoff needs; the provider's value satisfies it. */
+export type CreativeWorkspaceHandle = {
+  requestCreative: (brief: string) => void;
+  focus: (surface: CreativeSurface) => void;
+};
+
+/** Brief copy lookup, relative to `organic.creativeHandoff`. */
+export type CreativeBriefText = (
+  key: keyof typeof import('../../../../messages/organic/en.json').creativeHandoff,
+  values?: Record<string, string | number>,
+) => string;
+
+export type CreativeBriefContext = {
+  brandName?: string;
+};
+
+function clampText(value: string, max: number): string {
+  const collapsed = value.replace(/\s+/g, ' ').trim();
+  return collapsed.length > max ? `${collapsed.slice(0, max - 1).trimEnd()}…` : collapsed;
+}
+
+/** A draft that is still being written or is an empty slot has nothing to brief yet. */
+export function isDraftReadyForCreative(draft: Pick<OrganicCalendarDraft, 'status'>): boolean {
+  return draft.status !== 'streaming' && draft.status !== 'placeholder';
+}
+
+function attachedMediaCount(draft: OrganicCalendarDraft): number {
+  const published = draft.publishingAssets?.length ?? 0;
+  if (published > 0) return published;
+  const suggestion = draft.mediaSuggestion;
+  return suggestion?.assetUrl || suggestion?.assetBase64 ? 1 : 0;
+}
+
+function accountIdFor(draft: OrganicCalendarDraft, platform: string): string | null {
+  const member = draft.groupMembers?.find((entry) => entry.platform === platform);
+  const accountId = member ? member.accountId : draft.targetAccountId;
+  return accountId && accountId !== UNASSIGNED_ACCOUNT_ID ? accountId : null;
+}
+
+function directionOf(draft: OrganicCalendarDraft): string {
+  return (
+    draft.creativeDirectionPrompt?.trim() ||
+    draft.creativeIdea?.trim() ||
+    draft.brief?.trim() ||
+    draft.summary?.trim() ||
+    ''
+  );
+}
+
+function draftBriefLines(
+  draft: OrganicCalendarDraft,
+  position: number | null,
+  text: CreativeBriefText,
+): string[] {
+  const lines = [
+    text('briefPost', {
+      hasPosition: position === null ? 'no' : 'yes',
+      position: position ?? 0,
+      format: draft.format || 'Post',
+      scheduled: draft.dateLabel.trim() ? 'yes' : 'no',
+      date: draft.dateLabel.trim(),
+      time: draft.timeLabel.trim(),
+    }),
+  ];
+  const platforms = draft.platforms.length > 0 ? draft.platforms : ['instagram'];
+  for (const platform of platforms) {
+    const accountId = accountIdFor(draft, platform);
+    lines.push(
+      accountId
+        ? text('briefAccount', { platform: organicPlatformLabel(platform), accountId })
+        : text('briefAccountMissing', { platform: organicPlatformLabel(platform) }),
+    );
+  }
+  if (draft.backendDraftId) lines.push(text('briefDraftId', { draftId: draft.backendDraftId }));
+  if (draft.title.trim()) {
+    lines.push(text('briefTitle', { value: clampText(draft.title, BRIEF_FIELD_MAX_CHARS) }));
+  }
+  const direction = directionOf(draft);
+  if (direction) {
+    lines.push(text('briefDirection', { value: clampText(direction, BRIEF_FIELD_MAX_CHARS) }));
+  }
+  if (draft.captionPreview?.trim()) {
+    lines.push(
+      text('briefCaption', { value: clampText(draft.captionPreview, BRIEF_FIELD_MAX_CHARS) }),
+    );
+  }
+  const mediaCount = attachedMediaCount(draft);
+  lines.push(
+    mediaCount > 0 ? text('briefMediaAttached', { count: mediaCount }) : text('briefMediaNone'),
+  );
+  return lines;
+}
+
+/**
+ * The brief one or more Planner drafts hand to the Organic chat. It names the brand, each
+ * post's platform and account, the draft id the proposal places its result back onto, and
+ * what the draft already says, so the agent proposes for THIS post rather than a generic one.
+ */
+export function buildCreativeBrief(
+  drafts: readonly OrganicCalendarDraft[],
+  context: CreativeBriefContext,
+  text: CreativeBriefText,
+): string {
+  const included = drafts.slice(0, CREATIVE_BRIEF_MAX_DRAFTS);
+  const omitted = drafts.length - included.length;
+  const sections = [text('briefIntro', { count: included.length })];
+  const brandName = context.brandName?.trim();
+  if (brandName) sections.push(text('briefBrand', { name: brandName }));
+  included.forEach((draft, index) => {
+    sections.push(draftBriefLines(draft, included.length > 1 ? index + 1 : null, text).join('\n'));
+  });
+  if (omitted > 0) sections.push(text('briefOmitted', { count: omitted }));
+  return sections.join('\n\n');
+}
+
+/** The deep link a brief travels as when no workspace provider is mounted. */
+export function creativeBriefHref(brief: string): string {
+  const params = new URLSearchParams({ brief: brief.slice(0, CREATIVE_BRIEF_MAX_CHARS) });
+  return `/organic?${params.toString()}`;
+}
+
+/**
+ * Put the brief in front of the person: in the workspace's editable chat composer when a
+ * provider is mounted, otherwise on the Organic page that mounts one.
+ */
+export function handOffCreativeBrief(
+  brief: string,
+  workspace: CreativeWorkspaceHandle | null,
+  navigate: (href: string) => void,
+): void {
+  if (workspace) {
+    workspace.requestCreative(brief);
+    workspace.focus('chat');
+    return;
+  }
+  navigate(creativeBriefHref(brief));
+}
+
+type UseCreativeHandoffOptions = {
+  brandName?: string;
+};
+
+export function useCreativeHandoff({ brandName }: UseCreativeHandoffOptions) {
+  const uiText = useTranslations('organic');
+  const router = useRouter();
+  const { show } = useToast();
+  const workspace = useCreativeWorkspace();
+
+  const requestCreativeFor = React.useCallback(
+    (drafts: readonly OrganicCalendarDraft[]) => {
+      if (drafts.length === 0) return;
+      const ready = drafts.filter(isDraftReadyForCreative);
+      if (ready.length === 0) {
+        show({ title: uiText('creativeHandoff.waitForDraft'), variant: 'warning' });
+        return;
+      }
+      const brief = buildCreativeBrief(ready, { brandName }, (key, values) =>
+        uiText(`creativeHandoff.${key}`, values),
+      );
+      handOffCreativeBrief(brief, workspace, (href) => router.push(href));
+    },
+    [brandName, router, show, uiText, workspace],
+  );
+
+  return { requestCreativeFor };
+}
 
 function readDraftKeyIndex(brandId: string): string[] {
   if (!brandId) return [];
   migrateLegacyAiStudioKeyIndex(brandId);
   return getLocalStorageJSON<string[]>(brandStorageKeyAiStudioKeyIndex(brandId), []);
-}
-
-function registerDraftKey(brandId: string, storageKey: string): void {
-  if (!brandId) return;
-  const index = readDraftKeyIndex(brandId);
-  if (!index.includes(storageKey)) {
-    setLocalStorageJSON(brandStorageKeyAiStudioKeyIndex(brandId), [...index, storageKey]);
-  }
-}
-
-function pruneStaleAiStudioContextEntries(brandId: string, activeDraftId: string): void {
-  if (!brandId) return;
-  const activeKey = buildAiStudioStorageKey(activeDraftId);
-  const staleKeys = readDraftKeyIndex(brandId).filter((k) => k !== activeKey);
-  staleKeys.forEach((k) => removeLocalStorage(k));
-  setLocalStorageJSON(brandStorageKeyAiStudioKeyIndex(brandId), [activeKey]);
 }
 
 function purgeAllAiStudioHandoffEntries(brandId: string): void {
@@ -80,10 +248,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
-type UseAiStudioHandoffOptions = {
+type UseAiStudioApplyOnReturnOptions = {
   brandProfileId: string | undefined;
-  weekStartId: string;
-  selectedDraft: OrganicCalendarDraft | null | undefined;
   updateDraftById: (
     draftId: string,
     updater: (draft: OrganicCalendarDraft) => OrganicCalendarDraft,
@@ -95,169 +261,17 @@ type UseAiStudioHandoffOptions = {
   isCalendarHydrated: boolean;
 };
 
-/**
- * Stamps the planner identity onto whichever route we hand the canvas.
- *
- * Relative on purpose: `openHref` is an in-app path, and `URL` needs a base to parse
- * one, so the base is supplied and thrown away rather than string-concatenating a `?`
- * onto a href that may already carry a query.
- */
-export function withPlannerHandoffParams(href: string | undefined, draftId: string): string {
-  const base = href ?? '/ai-studio?mode=canvas';
-  const url = new URL(base, 'https://local.invalid');
-  url.searchParams.set('source', 'organic-planner');
-  url.searchParams.set('draftId', draftId);
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
-export function useAiStudioHandoff({
+export function useAiStudioApplyOnReturn({
   brandProfileId,
-  weekStartId,
-  selectedDraft,
   updateDraftById,
   setSelectedDraftId,
   isCalendarHydrated,
-}: UseAiStudioHandoffOptions) {
+}: UseAiStudioApplyOnReturnOptions): void {
   const uiText = useTranslations('organic');
-  const router = useRouter();
   const { show } = useToast();
   // Guards the one-shot apply-on-return so it consumes the pending-apply blob
   // exactly once, after hydration, rather than on every render.
   const appliedRef = React.useRef(false);
-
-  const deriveAiStudioPrompts = React.useCallback((draft: OrganicCalendarDraft) => {
-    const creativeDirectionPrompt =
-      draft.creativeDirectionPrompt?.trim() ||
-      draft.creativeIdea?.trim() ||
-      draft.summary?.trim() ||
-      draft.title.trim();
-
-    const thumbnailPrompt =
-      draft.thumbnailPrompt?.trim() ||
-      draft.mediaSuggestion?.prompt?.trim() ||
-      draft.assetHints?.[0]?.suggestion?.trim() ||
-      '';
-
-    return { creativeDirectionPrompt, thumbnailPrompt };
-  }, []);
-
-  const buildAiStudioContext = React.useCallback(
-    (draft: OrganicCalendarDraft): PlannerAiStudioHandoff => {
-      const prompts = deriveAiStudioPrompts(draft);
-      const postType = normalizeDraftPostType(draft.format);
-      const platform =
-        draft.platforms[0] === 'linkedin'
-          ? 'linkedin'
-          : draft.platforms[0] === 'tiktok'
-            ? 'tiktok'
-            : 'instagram';
-      const workflowConcept = resolveWorkflowConcept({ platform, postType });
-      const slides =
-        postType === 'carousel'
-          ? deriveCarouselSlideSeeds({
-              assets: draft.mediaSuggestion?.assets,
-              assetHints: draft.assetHints,
-              // The headless realize writes every slide into publishingAssets and
-              // mirrors only the PRIMARY onto mediaSuggestion.assetUrl, so reading
-              // that alone carried slide 1 across and left slides 2..N blank (#307).
-              realized: draft.publishingAssets,
-            })
-          : [];
-
-      return {
-        schemaVersion: 'planner_ai_handoff_v1',
-        draftId: draft.id,
-        backendDraftId: draft.backendDraftId,
-        brandProfileId: brandProfileId ?? '',
-        sourceUpdatedAt: draft.updatedAt ?? '',
-        weekStartId,
-        platform,
-        postType,
-        workflowConcept,
-        format: draft.format,
-        // A carousel's slide count is evidenced, not declared: `slideCount` is only
-        // ever restored from a persisted snapshot, so an agent-generated draft has
-        // none and `mediaCount` defaults to 1. Reading those alone collapsed every
-        // agent carousel to a single slide in AI Studio.
-        authoritativeCount:
-          postType === 'carousel'
-            ? Math.max(
-                1,
-                resolveCarouselSlideCount({
-                  slideCount: draft.slideCount,
-                  realizedMediaCount: Math.max(
-                    draft.publishingAssets?.length ?? 0,
-                    draft.mediaSuggestion?.assets?.length ?? 0,
-                    draft.mediaCount ?? 0,
-                  ),
-                }),
-                slides.length,
-              )
-            : 1,
-        title: draft.title,
-        summary: draft.summary,
-        captionPreview: draft.captionPreview,
-        seedTrendId: draft.seedTrendId,
-        creativeDirectionPrompt: prompts.creativeDirectionPrompt,
-        thumbnailPrompt: prompts.thumbnailPrompt,
-        mediaSuggestion: draft.mediaSuggestion
-          ? {
-              assetUrl:
-                typeof draft.mediaSuggestion.assetUrl === 'string'
-                  ? draft.mediaSuggestion.assetUrl
-                  : undefined,
-              assetBase64:
-                typeof draft.mediaSuggestion.assetBase64 === 'string'
-                  ? draft.mediaSuggestion.assetBase64
-                  : undefined,
-              generationContext: draft.mediaSuggestion.generationContext,
-            }
-          : undefined,
-        assetHints: draft.assetHints,
-        slides: slides.length > 0 ? slides : undefined,
-        updatedAt: new Date().toISOString(),
-      };
-    },
-    [brandProfileId, deriveAiStudioPrompts, weekStartId],
-  );
-
-  const persistAiStudioContext = React.useCallback(
-    (payload: PlannerAiStudioHandoff): boolean => {
-      if (typeof window === 'undefined') return false;
-      if (!brandProfileId) return false;
-      const storageKey = buildAiStudioStorageKey(payload.draftId);
-      const candidates = buildAiStudioHandoffStorageCandidates(payload);
-      let didPruneStaleEntries = false;
-
-      for (const candidate of candidates) {
-        setLocalStorageJSON(storageKey, candidate);
-        const written = getLocalStorageJSON<unknown>(storageKey, null);
-        if (written !== null) {
-          registerDraftKey(brandProfileId, storageKey);
-          setLocalStorageJSON(brandStorageKeyAiStudioLastDraft(brandProfileId), payload.draftId);
-          return true;
-        }
-        if (!didPruneStaleEntries) {
-          pruneStaleAiStudioContextEntries(brandProfileId, payload.draftId);
-          didPruneStaleEntries = true;
-        }
-      }
-
-      return false;
-    },
-    [brandProfileId],
-  );
-
-  // Debounced persist of handoff context when selected draft changes
-  React.useEffect(() => {
-    if (typeof window === 'undefined' || !selectedDraft) return;
-    const timer = setTimeout(() => {
-      const parsed = plannerAiStudioHandoffSchema.safeParse(buildAiStudioContext(selectedDraft));
-      if (!parsed.success) return;
-      persistAiStudioContext(parsed.data);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [buildAiStudioContext, persistAiStudioContext, selectedDraft]);
 
   // Sync pending apply response from AI Studio on return. The apply route has already
   // saved the creative through the backend's field funnel; this mirrors it into the store.
@@ -394,53 +408,4 @@ export function useAiStudioHandoff({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCalendarHydrated, uiText]);
-
-  const openDraft = React.useCallback(
-    (draft: OrganicCalendarDraft) => {
-      const issue = aiStudioHandoffIssue(draft);
-      if (issue) {
-        show({
-          title: uiText('ai_studio_unavailable_318fb47'),
-          description: issue,
-          variant: 'warning',
-        });
-        return;
-      }
-      const parsed = plannerAiStudioHandoffSchema.safeParse(buildAiStudioContext(draft));
-      if (!parsed.success) return;
-      const persisted = persistAiStudioContext(parsed.data);
-      if (!persisted) {
-        show({
-          title: uiText('handoff_preparation_failed_fca96f3'),
-          description: uiText('unable_to_prepare_handoff_data_try_closing_ot_c53d815'),
-          variant: 'error',
-        });
-        return;
-      }
-      // The composition link is minted as a bare timeline focus (`?roomId=&focusNodeId=`)
-      // and carries no handoff identity. Pushing it as-is dropped `source`/`draftId`,
-      // which is what AIStudioClient needs to build the planner seed — and without the
-      // seed the canvas header renders no Apply Back to Planner block at all, so the
-      // control the user came to press is not disabled, it is absent. Every reel with
-      // generated clips took this branch, which is why "the replace button does nothing".
-      const compositionHref = draft.mediaSuggestion?.reel?.composition?.openHref;
-      router.push(withPlannerHandoffParams(compositionHref, draft.id));
-    },
-    [buildAiStudioContext, persistAiStudioContext, router, show, uiText],
-  );
-
-  const handleOpenInAiStudio = React.useCallback(() => {
-    if (!selectedDraft || !brandProfileId) return;
-    openDraft(selectedDraft);
-  }, [brandProfileId, openDraft, selectedDraft]);
-
-  const handleOpenDraftInAiStudio = React.useCallback(
-    (draft: OrganicCalendarDraft) => {
-      if (!brandProfileId) return;
-      openDraft(draft);
-    },
-    [brandProfileId, openDraft],
-  );
-
-  return { handleOpenInAiStudio, handleOpenDraftInAiStudio };
 }

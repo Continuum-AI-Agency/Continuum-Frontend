@@ -7,14 +7,11 @@ import {
   timelineDocumentFingerprint,
 } from '@continuum/contracts';
 import {
-  Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import {
   Copy,
@@ -46,12 +43,8 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useUiErrorMessage } from '@/i18n/errors';
-import { useRouter } from '@/i18n/navigation';
-import { studioVideoHref } from '@/lib/ai-studio/studioVideoHref';
 import {
   applyVideoProjectCommands,
-  createVideoProject,
   getVideoProject,
   getVideoProjectSummary,
   resolveVideoProject,
@@ -63,44 +56,23 @@ import { useStudioStore } from '../stores/useStudioStore';
 import type { TimelineEditorNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
+import { useCanvasEditorPane, useOpenCanvasEditor } from './timeline/CanvasVideoEditor';
 import { useCanvasTimelineAdapter } from './timeline/useCanvasTimelineAdapter';
 import { useTimelineRender } from './timeline/useTimelineRender';
 
 // Compact launcher for the Video Editor (timelineEditor) break-point node. The
-// real editing happens at `/studio/video/[projectId]`. The node surfaces the
+// editor is hosted above the graph, so the node can unmount. It surfaces the
 // input pool, a clip count, the awaiting gate, and the rendered output. Inputs
 // land on a single multi-connection `media-in` pool handle. `view=motion` opens
 // Assembly on the property timeline; `view=assembly` skips the production funnel.
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
 
 export function TimelineEditorBlock({
   id,
   data,
   selected,
 }: NodeProps<ReactFlowNode<TimelineEditorNodeData>>) {
-  const uiErrorText = useUiErrorMessage();
-
   const translateUi = useUiTranslations('studio');
 
   const updateNode = useStudioStore((state) => state.updateNode);
@@ -108,7 +80,8 @@ export function TimelineEditorBlock({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const { show } = useToast();
-  const router = useRouter();
+  const openEditor = useOpenCanvasEditor();
+  const paneEditor = useCanvasEditorPane();
   const roomId = useStudioStore((state) => state.activeRoomId);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   // The editor runs against a host adapter, not the canvas store. The canvas one
@@ -123,112 +96,88 @@ export function TimelineEditorBlock({
   } = useTimelineRender(adapter);
 
   const [isHovered, setIsHovered] = useState(false);
-  const projectSetup = useRef(false);
   const seedSetup = useRef(false);
   const handledRenderRequests = useRef(new Set<string>());
 
-  const edges = useEdges();
-  const openStudio = (view: 'assembly' | 'motion' = 'assembly') => {
-    if (!data.videoProjectId) return;
-    router.push(
-      studioVideoHref({
-        projectId: data.videoProjectId,
-        origin: 'canvas',
-        view,
-      }),
-    );
-  };
-
-  useEffect(() => {
-    if (!adapter.brandId || !roomId || data.videoProjectId || projectSetup.current) return;
-    projectSetup.current = true;
-    let cancelled = false;
-    // Room-qualified: node ids repeat across canvases (#405), a project belongs to one room.
-    const binding = {
-      bindingType: 'canvas_node' as const,
-      externalId: canvasNodeBindingId(roomId, id),
-    };
-    void (async () => {
-      let projectId = await resolveVideoProject({ brandId: adapter.brandId as string, binding });
-      if (!projectId) {
-        try {
-          const project = await createVideoProject({
-            brandId: adapter.brandId as string,
-            title:
-              typeof data.label === 'string' && data.label.trim()
-                ? data.label
-                : translateUi('video_production_6228b399'),
-            width: 1080,
-            height: 1920,
-            binding,
-          });
-          projectId = project.projectId;
-        } catch (error) {
-          // A second tab may have won the unique binding race. Resolve once more
-          // before surfacing an error.
-          projectId = await resolveVideoProject({ brandId: adapter.brandId as string, binding });
-          if (!projectId) throw error;
-        }
-      }
-      if (cancelled) return;
-      const summary = await getVideoProjectSummary(projectId);
-      updateNode(id, (node) => ({
-        ...node,
-        data: {
-          ...(node.data as TimelineEditorNodeData),
-          videoProjectId: projectId,
-          videoProductionSummary: summary,
-        },
-      }));
-      triggerSave();
-    })().catch((error) => {
-      projectSetup.current = false;
-      if (cancelled) return;
-      show({
-        title: translateUi('video_production_unavailable_a4b16930'),
-        description: uiErrorText(error),
-        variant: 'error',
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    adapter.brandId,
-    data.label,
-    data.videoProjectId,
+  const mediaConnections = useNodeConnections({
     id,
-    roomId,
-    show,
-    triggerSave,
-    updateNode,
-    uiErrorText,
-    translateUi,
-  ]);
+    handleType: 'target',
+    handleId: TIMELINE_MEDIA_INPUT_HANDLE,
+  });
+  const openStudio = (view: 'assembly' | 'motion' = 'assembly') => {
+    void openEditor?.(id, data.videoProjectId, view);
+  };
+  // Unseeded Organic nodes can bind on first open instead of writing a project on mount.
+  const prepare = paneEditor === undefined || Boolean(data.productionSeed);
+  const editorDisabled = !openEditor || (prepare && !data.videoProjectId);
 
   useEffect(() => {
-    if (!data.videoProjectId) return;
-    const refresh = () =>
-      void getVideoProjectSummary(data.videoProjectId as string)
-        .then((summary) => {
+    if (prepare && openEditor && !data.videoProjectId) void openEditor(id, undefined, 'prepare');
+  }, [id, openEditor, data.videoProjectId, prepare]);
+
+  useEffect(() => {
+    const projectId = data.videoProjectId;
+    // The active editor owns a realtime project subscription. Refresh once on return.
+    if (!projectId || paneEditor) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', refresh, { once: true });
+        return;
+      }
+      try {
+        const summary = await getVideoProjectSummary(projectId);
+        if (cancelled) return;
+        const current = useStudioStore.getState().nodes.find((node) => node.id === id);
+        const saved = (current?.data as TimelineEditorNodeData)?.videoProductionSummary;
+        if (
+          !saved ||
+          summary.revision > saved.revision ||
+          (summary.revision === saved.revision && summary.activeJobs !== saved.activeJobs)
+        ) {
           updateNode(id, (node) => ({
             ...node,
             data: { ...(node.data as TimelineEditorNodeData), videoProductionSummary: summary },
           }));
-        })
-        .catch(() => undefined);
-    refresh();
-    const interval = window.setInterval(refresh, 5_000);
-    return () => window.clearInterval(interval);
-  }, [data.videoProjectId, id, updateNode]);
+        }
+      } catch {
+        // Keep the last good summary during a transient read failure.
+      }
+      if (!cancelled) timer = setTimeout(refresh, 5000);
+    };
+    void refresh();
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', refresh);
+      clearTimeout(timer);
+    };
+  }, [data.videoProjectId, id, updateNode, paneEditor]);
 
   useEffect(() => {
     const seed = data.productionSeed;
-    if (!seed || !data.videoProjectId || data.videoProductionSeeded || seedSetup.current) return;
+    const brandId = adapter.brandId;
+    const projectId = data.videoProjectId;
+    if (
+      !openEditor ||
+      !seed ||
+      !projectId ||
+      !brandId ||
+      !roomId ||
+      data.videoProductionSeeded ||
+      seedSetup.current
+    )
+      return;
     seedSetup.current = true;
     let cancelled = false;
     void (async () => {
-      const project = await getVideoProject(data.videoProjectId as string);
+      const resolved = await resolveVideoProject({
+        brandId,
+        binding: { bindingType: 'canvas_node', externalId: canvasNodeBindingId(roomId, id) },
+      });
+      if (cancelled || resolved !== projectId) return;
+      const project = await getVideoProject(projectId);
+      if (cancelled) return;
       const poolById = new Map(adapter.pool.map((source) => [source.nodeId, source]));
       const references = seed.references.flatMap((reference) => {
         const source = poolById.get(reference.nodeId);
@@ -300,9 +249,13 @@ export function TimelineEditorBlock({
     });
     return () => {
       cancelled = true;
+      seedSetup.current = false;
     };
   }, [
+    adapter.brandId,
     adapter.pool,
+    roomId,
+    openEditor,
     data.productionSeed,
     data.videoProductionSeeded,
     data.videoProjectId,
@@ -329,6 +282,7 @@ export function TimelineEditorBlock({
   useEffect(() => {
     const request = data.agentRenderRequest;
     if (
+      !openEditor ||
       !request ||
       request.status !== 'pending' ||
       !support ||
@@ -369,19 +323,11 @@ export function TimelineEditorBlock({
         settle('error', 'The browser render queue could not accept this request.');
       }
     });
-  }, [adapter, data.agentRenderRequest, id, render, support, triggerSave, updateNode]);
+  }, [adapter, data.agentRenderRequest, id, openEditor, render, support, triggerSave, updateNode]);
 
   const inputCount = useMemo(
-    () =>
-      new Set(
-        edges
-          .filter(
-            (edge) =>
-              edge.target === id && (edge.targetHandle ?? '') === TIMELINE_MEDIA_INPUT_HANDLE,
-          )
-          .map((edge) => edge.source),
-      ).size,
-    [edges, id],
+    () => new Set(mediaConnections.map((connection) => connection.source)).size,
+    [mediaConnections],
   );
 
   const clipCount = (data.items ?? []).length;
@@ -454,6 +400,7 @@ export function TimelineEditorBlock({
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7"
+                  disabled={editorDisabled}
                   onClick={() => {
                     openStudio('assembly');
                   }}
@@ -468,7 +415,7 @@ export function TimelineEditorBlock({
                   onClick={() => {
                     openStudio('motion');
                   }}
-                  disabled={!data.videoProjectId}
+                  disabled={editorDisabled}
                   title={translateUi('edit_motion_8d0989c4')}
                 >
                   <Diamond className="h-4 w-4" />
@@ -484,7 +431,7 @@ export function TimelineEditorBlock({
                     }
                     void render();
                   }}
-                  disabled={data.videoProjectId ? false : renderDisabled}
+                  disabled={data.videoProjectId ? editorDisabled : renderDisabled || !openEditor}
                   title={
                     data.videoProjectId
                       ? translateUi('open_production_2fbe3ddd')
@@ -614,6 +561,7 @@ export function TimelineEditorBlock({
                           size="sm"
                           className="nodrag mt-1.5 h-6 text-2xs"
                           onMouseDown={(event) => event.stopPropagation()}
+                          disabled={!openEditor}
                           onClick={(event) => {
                             event.stopPropagation();
                             void render();
@@ -648,6 +596,8 @@ export function TimelineEditorBlock({
                       variant="default"
                       size="sm"
                       className="h-8 flex-1 justify-center text-xs"
+                      disabled={editorDisabled}
+                      title={!openEditor ? translateUi('canvasEditorAccess') : undefined}
                       onClick={() => {
                         openStudio('assembly');
                       }}
@@ -657,11 +607,12 @@ export function TimelineEditorBlock({
                         ? translateUi('open_production_2fbe3ddd')
                         : translateUi('open_editor_550697e0')}
                     </Button>
-                    {data.videoProjectId ? (
+                    {data.videoProjectId || !prepare ? (
                       <Button
                         variant="outline"
                         size="sm"
                         className="h-8 justify-center text-xs"
+                        disabled={editorDisabled}
                         onClick={() => {
                           openStudio('motion');
                         }}
@@ -682,12 +633,13 @@ export function TimelineEditorBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <LimitedHandle
+                      <PortHandle
+                        nodeId={id}
                         type="target"
                         position={Position.Left}
                         id={TIMELINE_MEDIA_INPUT_HANDLE}
                         maxConnections={TIMELINE_MEDIA_POOL_LIMIT}
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />
@@ -704,11 +656,11 @@ export function TimelineEditorBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />
@@ -723,10 +675,10 @@ export function TimelineEditorBlock({
         <ContextMenuContent className="w-56">
           <ContextMenuLabel>{translateUi('video_editor_d9393765')}</ContextMenuLabel>
           <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => openStudio('assembly')} disabled={!data.videoProjectId}>
+          <ContextMenuItem onClick={() => openStudio('assembly')} disabled={editorDisabled}>
             <SquarePen className="mr-2 h-4 w-4" /> {translateUi('open_editor_550697e0')}
           </ContextMenuItem>
-          <ContextMenuItem onClick={() => openStudio('motion')} disabled={!data.videoProjectId}>
+          <ContextMenuItem onClick={() => openStudio('motion')} disabled={editorDisabled}>
             <Diamond className="mr-2 h-4 w-4" /> {translateUi('edit_motion_8d0989c4')}
           </ContextMenuItem>
           <ContextMenuItem
@@ -734,7 +686,7 @@ export function TimelineEditorBlock({
               if (data.videoProjectId) openStudio();
               else void render();
             }}
-            disabled={data.videoProjectId ? false : renderDisabled}
+            disabled={data.videoProjectId ? editorDisabled : renderDisabled || !openEditor}
           >
             <Play className="mr-2 h-4 w-4" />
             {data.videoProjectId
@@ -757,6 +709,7 @@ export function TimelineEditorBlock({
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

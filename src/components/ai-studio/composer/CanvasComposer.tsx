@@ -33,6 +33,7 @@ import { warmLaya } from '@/lib/api/layaWarm';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
 import { LoadWorkflowDialog } from '@/StudioCanvas/components/LoadWorkflowDialog';
+import { AgentModeToggle, AgentPlan, AgentRunCard } from './AgentPanel';
 import { createCanvasComposerMentionProvider } from './canvasContextProvider';
 import {
   expandElementMentions,
@@ -43,6 +44,7 @@ import { PipelineProposalCard } from './PipelineProposalCard';
 import {
   type CanvasComposerState,
   type ComposerPipelineProposal,
+  type ComposerRunRequest,
   type ComposerTurn,
   useCanvasComposer,
 } from './useCanvasComposer';
@@ -76,6 +78,8 @@ interface CanvasComposerProps {
   roomId?: string;
   /** Whether the canvas currently has any nodes — decides hero vs bar. */
   isCanvasEmpty: boolean;
+  onStart?: (section: 'elements' | 'templates' | 'library') => void;
+  onClearSelection?: () => void;
   selectedNodeIds: string[];
   /** Whether the Team chat panel is open, so the bar can clear its footprint. */
   chatOpen?: boolean;
@@ -87,6 +91,8 @@ export function CanvasComposer({
   brandProfileId,
   roomId,
   isCanvasEmpty,
+  onStart,
+  onClearSelection,
   selectedNodeIds,
   chatOpen = false,
   onRun,
@@ -107,8 +113,16 @@ export function CanvasComposer({
     brandId: brandProfileId,
     sessionId: roomId,
   });
-  const { state, turns, submit, cancel, clear, dismiss, resolvePipelineProposal } =
-    useCanvasComposer(brandProfileId, roomId);
+  const {
+    state,
+    turns,
+    submit,
+    cancel,
+    clear,
+    dismiss,
+    resolvePipelineProposal,
+    resolveRunRequest,
+  } = useCanvasComposer(brandProfileId, roomId);
 
   // Pressing Run hands the graph to the canvas executor, which then owns the
   // feedback (node spinners, or a preflight toast naming the blocked node). The
@@ -152,6 +166,7 @@ export function CanvasComposer({
   const roomRunStreaming = useAgentRunStore(roomId ? isSessionStreaming(roomId) : () => false);
   const isRunning = state.status === 'running' || roomRunStreaming;
 
+  const [minimized, setMinimized] = useState(false);
   const hero = isCanvasEmpty && state.status === 'idle' && !expanded && !roomRunStreaming;
 
   const attachedRow = attachedWorkflows.length > 0 && (
@@ -285,6 +300,7 @@ export function CanvasComposer({
           >
             {thinking ? translateUi('thinking_a20d12c5') : translateUi('fast_6c582b62')}
           </Button>
+          <AgentModeToggle />
         </>
       }
     />
@@ -304,6 +320,7 @@ export function CanvasComposer({
     </>
   );
 
+  const compactable = !isCanvasEmpty && !expanded && state.status === 'idle' && !isRunning;
   return (
     <div
       className={cn(
@@ -315,7 +332,28 @@ export function CanvasComposer({
         className,
       )}
     >
-      <div className="pointer-events-auto w-full max-w-2xl">
+      <div
+        className={cn('pointer-events-auto w-full max-w-2xl', compactable && minimized && 'w-auto')}
+      >
+        {compactable ? (
+          <div className="mb-1 flex justify-center gap-1">
+            {selectedNodeIds.length > 0 && onClearSelection ? (
+              <Button size="sm" variant="outline" onClick={onClearSelection}>
+                {translateUi('value0_nodes_selected_6413c674', { count: selectedNodeIds.length })}
+                <X className="size-3" />
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setMinimized(!minimized)}
+              aria-expanded={!minimized}
+            >
+              <Wand2 className="size-3" />
+              {translateUi(minimized ? 'composer_9cb2832c' : 'hideComposer')}
+            </Button>
+          </div>
+        ) : null}
         {hero ? (
           <div className="mb-4 text-center">
             <h2 className="text-2xl font-semibold tracking-tight">
@@ -364,6 +402,7 @@ export function CanvasComposer({
                       onRun={runAndRetireCard}
                       onCancel={cancel}
                       onResolveProposal={(outcome) => resolvePipelineProposal(turn.id, outcome)}
+                      onResolveRunRequest={(outcome) => resolveRunRequest(turn.id, outcome)}
                     />
                   ))
                 )}
@@ -384,23 +423,41 @@ export function CanvasComposer({
                 const turnId = turns.at(-1)?.id;
                 if (turnId) resolvePipelineProposal(turnId, outcome);
               }}
+              onResolveRunRequest={(outcome) => {
+                const turnId = turns.at(-1)?.id;
+                if (turnId) resolveRunRequest(turnId, outcome);
+              }}
             />
-            {inputRow}
+            <div hidden={compactable && minimized}>{inputRow}</div>
           </>
         )}
 
         {hero ? (
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {EXAMPLES.map((example) => (
-              <button
-                key={example}
-                type="button"
-                onClick={() => setQueuedText(example)}
-                className="rounded-full border bg-background/80 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                {example}
-              </button>
-            ))}
+            {onStart ? (
+              <>
+                <Button size="sm" variant="outline" onClick={() => onStart('elements')}>
+                  {translateUi('startElement')}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => onStart('library')}>
+                  {translateUi('startAsset')}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => onStart('templates')}>
+                  {translateUi('startWorkflow')}
+                </Button>
+              </>
+            ) : (
+              EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  onClick={() => setQueuedText(example)}
+                  className="rounded-full border bg-background/80 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  {example}
+                </button>
+              ))
+            )}
           </div>
         ) : null}
       </div>
@@ -409,6 +466,7 @@ export function CanvasComposer({
 }
 
 type ProposalOutcome = NonNullable<ComposerPipelineProposal['outcome']>;
+type RunRequestOutcome = NonNullable<ComposerRunRequest['outcome']>;
 
 function ProposalSlot({
   proposal,
@@ -433,12 +491,14 @@ function TurnMessages({
   onRun,
   onCancel,
   onResolveProposal,
+  onResolveRunRequest,
 }: {
   turn: ComposerTurn;
   isLast: boolean;
   onRun: () => void;
   onCancel: () => void;
   onResolveProposal: (outcome: ProposalOutcome) => void;
+  onResolveRunRequest: (outcome: RunRequestOutcome) => void;
 }) {
   const translateUi = useUiTranslations('studio');
 
@@ -477,6 +537,8 @@ function TurnMessages({
               </Button>
             ) : null}
           </div>
+
+          <AgentPlan plan={state.plan} />
 
           {state.status === 'error' ? (
             <span className="flex items-start gap-2 text-destructive">
@@ -521,6 +583,10 @@ function TurnMessages({
           ) : null}
 
           <ProposalSlot proposal={state.pipelineProposal} onResolve={onResolveProposal} />
+
+          {state.runRequest ? (
+            <AgentRunCard request={state.runRequest} onResolve={onResolveRunRequest} />
+          ) : null}
         </div>
       </Message>
       {graphChanged && state.graph ? (
@@ -656,12 +722,14 @@ function ComposerProgress({
   onDismiss,
   onRun,
   onResolveProposal,
+  onResolveRunRequest,
 }: {
   state: CanvasComposerState;
   references?: AgentMentionReference[];
   onDismiss: () => void;
   onRun: () => void;
   onResolveProposal: (outcome: ProposalOutcome) => void;
+  onResolveRunRequest: (outcome: RunRequestOutcome) => void;
 }) {
   const translateUi = useUiTranslations('studio');
 
@@ -678,6 +746,10 @@ function ComposerProgress({
               <TraceStep status="running" title={latestStep ?? translateUi('thinking_a02f1cea')} />
             </Trace>
           ) : null}
+
+          <div className="mt-2 empty:hidden">
+            <AgentPlan plan={state.plan} />
+          </div>
 
           {state.status === 'error' ? (
             <p className="flex items-start gap-2 text-destructive">
@@ -715,6 +787,12 @@ function ComposerProgress({
           <div className="mt-2 empty:hidden">
             <ProposalSlot proposal={state.pipelineProposal} onResolve={onResolveProposal} />
           </div>
+
+          {state.runRequest ? (
+            <div className="mt-2">
+              <AgentRunCard request={state.runRequest} onResolve={onResolveRunRequest} />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">

@@ -45,9 +45,11 @@ const renderNode = (data: NanoGenNodeData) =>
 
 const byText = (selector: string, text: string): HTMLElement => {
   const match = Array.from(document.querySelectorAll(selector)).find((node) =>
-    node.textContent?.startsWith(text),
+    Array.from(node.childNodes).some(
+      (child) => child.nodeType === 3 && child.textContent?.trim() === text,
+    ),
   );
-  if (!match) throw new Error(`no ${selector} starting with "${text}"`);
+  if (!match) throw new Error(`no ${selector} matching "${text}"`);
   return match as HTMLElement;
 };
 
@@ -68,9 +70,6 @@ const openSizePicker = async (data: NanoGenNodeData) => {
   renderNode(data);
   await act(async () => {
     fireEvent.contextMenu(document.querySelector('[data-testid="studio-node-preview"]') as Element);
-  });
-  await act(async () => {
-    fireEvent.click(byText('[role="menuitem"]', 'Size'));
   });
 };
 
@@ -102,7 +101,7 @@ describe('ImageGenBlock model picker', () => {
     expect(modelItem('GPT Image 2.5 Flare').textContent).toContain('Azure');
   });
 
-  // `byText` matches by prefix, so "GPT Image 2" alone would also match the 2.5 items.
+  // Match GPT Image 2 separately from its 2.5 siblings.
   const gptImage2Item = (): Element | undefined =>
     Array.from(document.querySelectorAll('[role="menuitemcheckbox"]')).find((node) =>
       /^GPT Image 2(?!\.5)/.test(node.textContent ?? ''),
@@ -140,7 +139,7 @@ describe('ImageGenBlock model picker', () => {
 
     cleanup();
     await openModelPicker({ positivePrompt: 'a sneaker' } as NanoGenNodeData);
-    expect(modelItem('Nano Banana 2 Lite').getAttribute('aria-checked')).toBe('true');
+    expect(modelItem('Nano Banana 3').getAttribute('aria-checked')).toBe('true');
   });
 
   it('greys the model out for the session once a run comes back model_unavailable', async () => {
@@ -172,6 +171,6 @@ describe('ImageGenBlock model picker', () => {
 
     cleanup();
     await openSizePicker(nodeData({ model: 'nano-banana-2-lite' }));
-    expect(document.querySelector('[role="menuitem"]')?.textContent).not.toContain('Size');
+    expect(document.querySelector('[role="menu"]')?.textContent).not.toContain('4K');
   });
 });

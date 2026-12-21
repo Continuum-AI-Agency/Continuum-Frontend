@@ -1,14 +1,11 @@
 import type { BrandBookPieceKind, DesignSection } from '@continuum/contracts';
 import { VIDEO_REFERENCE_VIDEO_HANDLE } from '@continuum/contracts';
 import {
-  Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Download, Play, SquarePen, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -42,39 +39,20 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OmniGenNodeData, OmniVariation } from '../types';
 import { OMNI_GENERATOR_NODE_BOUNDS } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { type AssistFailure, omniEditTurn } from '../utils/nodeAssist';
 import { NodeDownloadButton } from './NodeDownloadButton';
 import { OmniGenDialog } from './omni/OmniGenDialog';
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 const newVariationId = (): string => {
   try {
@@ -103,10 +81,14 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useEdges();
+  const { nodes } = useNodeNeighborhood(id);
+  const [videoEdge] = useNodeConnections({
+    id,
+    handleType: 'target',
+    handleId: VIDEO_REFERENCE_VIDEO_HANDLE,
+  });
   const patch = useNodeConfigPatch();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -133,12 +115,8 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
 
   // A clip wired into ref-video turns a run into an edit or extend of THAT clip.
   const videoInput = useMemo(() => {
-    const edge = edges.find(
-      (candidate) =>
-        candidate.target === id && candidate.targetHandle === VIDEO_REFERENCE_VIDEO_HANDLE,
-    );
-    if (!edge) return undefined;
-    const source = nodes.find((node) => node.id === edge.source);
+    if (!videoEdge) return undefined;
+    const source = nodes.find((node) => node.id === videoEdge.source);
     if (!source) return undefined;
     const sourceData = (source.data ?? {}) as Record<string, unknown>;
     const label =
@@ -146,7 +124,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
       source.type ||
       translateUi('wired_clip_a10ad7e4');
     return { label, previewUrl: videoSourceOf(sourceData) };
-  }, [edges, id, nodes, translateUi]);
+  }, [nodes, translateUi, videoEdge]);
 
   // Re-snap the box to whatever the model actually returned — the requested
   // `data.aspectRatio` stays untouched, it is what the next run will ask for.
@@ -208,8 +186,8 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
   );
 
   const handleRun = useCallback(async () => {
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const handleGenerate = useCallback(
     async (prompt: string) => {
@@ -284,43 +262,55 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
         },
       }));
 
-      const result = await executionControls.executeOmniTurn(id, {
+      const result = await omniEditTurn({
         brandId,
         turn: 'edit',
         prompt: instruction,
         aspectRatio,
         resolution,
         previousInteractionId: base.interactionId,
-      });
+      }).catch(
+        (error: unknown): AssistFailure => ({
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+          billingRefused: false,
+        }),
+      );
+      if (!result.ok && !result.billingRefused) {
+        show({
+          title: translateUi('omni_generation_failed_0c757f6c'),
+          description: result.error,
+          variant: 'error',
+        });
+      }
 
       updateNode(id, (node) => {
         const current = (node.data as OmniGenNodeData).variations ?? [];
         const patched = current.map((variation): OmniVariation => {
           if (variation.id !== variationId) return variation;
-          if (result.success && result.output) {
+          if (result.ok) {
             return {
               ...variation,
               status: 'done',
-              videoUrl: result.output.url,
-              storagePath: result.output.storagePath,
-              bucket: result.output.storageBucket,
+              videoUrl: result.video.url,
+              storagePath: result.video.storagePath,
+              bucket: result.video.bucket,
               interactionId: result.interactionId,
             };
           }
-          return { ...variation, status: 'error', error: result.error ?? 'Edit failed' };
+          return { ...variation, status: 'error', error: result.error };
         });
-        const succeeded = result.success && result.output;
         return {
           ...node,
           data: {
             ...(node.data as OmniGenNodeData),
             variations: patched,
-            ...(succeeded
+            ...(result.ok
               ? {
-                  generatedVideo: result.output!.url,
-                  generatedVideoUrl: result.output!.url,
-                  generatedVideoStoragePath: result.output!.storagePath,
-                  generatedVideoBucket: result.output!.storageBucket,
+                  generatedVideo: result.video.url,
+                  generatedVideoUrl: result.video.url,
+                  generatedVideoStoragePath: result.video.storagePath,
+                  generatedVideoBucket: result.video.bucket,
                   previousInteractionId: result.interactionId,
                 }
               : {}),
@@ -333,13 +323,11 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
       activeVariation,
       aspectRatio,
       brandId,
-      executionControls,
       id,
       resolution,
       show,
       triggerSave,
       updateNode,
-
       translateUi,
     ],
   );
@@ -493,6 +481,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
 
               {editorOpen ? (
                 <OmniGenDialog
+                  nodeId={id}
                   open={editorOpen}
                   onOpenChange={setEditorOpen}
                   aspectRatio={aspectRatio}
@@ -521,11 +510,11 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                        className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                       />
                     }
                   />
@@ -545,12 +534,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
                           maxConnections={1}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('prompt_5c391238')}
@@ -572,12 +562,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="ref-images"
                           maxConnections={3}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('ref_images_max_3_8852cf8e')}
@@ -599,12 +590,13 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id={VIDEO_REFERENCE_VIDEO_HANDLE}
                           maxConnections={1}
-                          className="studio-handle !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100 z-50 pointer-events-none">
                           {translateUi('clip_in_1_a1483dbe')}
@@ -657,6 +649,7 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

@@ -1,419 +1,127 @@
-import { describe, expect, it } from 'bun:test';
-
-import {
-  mediaExpandResponseSchema,
-  mediaRealizeFrameSchema,
-  reelVideoBatchFrameSchema,
-} from '@continuum/contracts';
-import type { OrganicCalendarDraft } from '../primitives/types';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { act, cleanup, screen } from '@testing-library/react';
+import * as React from 'react';
+import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
+import { ToastProvider } from '@/components/ui/ToastProvider';
+import { renderHook } from '@/i18n/__tests__/render';
 import { patchUnlessUserSupplied } from './attachWinsGuard';
-import { formatMediaReadyToast } from './mediaToastCopy';
-import { friendlyReelError, reelProgressLabel } from './useGenerateDraftMedia';
+import { useGenerateDraftMedia } from './useGenerateDraftMedia';
 
-// Unit test: verify that the NDJSON schemas correctly parse frames that
-// useGenerateDraftMedia would receive from each endpoint.
+// happy-dom does not expose SyntaxError on its window object, which crashes
+// @testing-library/dom's querySelectorAll internals.
+(globalThis as unknown as { window: { SyntaxError: typeof SyntaxError } }).window.SyntaxError =
+  SyntaxError;
+Object.assign(globalThis, {
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+});
 
-describe('useGenerateDraftMedia — contract schema coverage', () => {
-  describe('image/carousel → /media/realize (mediaRealizeFrameSchema)', () => {
-    it('parses realize_batch_started', () => {
-      const result = mediaRealizeFrameSchema.safeParse({ type: 'realize_batch_started', total: 3 });
-      expect(result.success).toBe(true);
+// No mock.module: it is process-wide in bun. Stubbing fetch exercises the real request.
+const originalFetch = globalThis.fetch;
+type FetchCall = { url: string; method: string | undefined; body: Record<string, unknown> };
+let calls: FetchCall[] = [];
+let respond: () => Response;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const draft = (over: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft =>
+  ({
+    id: 'fe-1',
+    backendDraftId: 'be-1',
+    title: 'Launch day',
+    summary: '',
+    timeLabel: '9:00 AM',
+    dateLabel: 'Mon, Dec 21',
+    status: 'draft',
+    platforms: ['instagram'],
+    format: 'Post',
+    objective: '',
+    captionPreview: '',
+    tags: [],
+    mediaCount: 0,
+    mediaSuggestion: { mediaStatus: 'pending' },
+    ...over,
+  }) as OrganicCalendarDraft;
+
+const wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(ToastProvider, null, children);
+
+const renderMedia = () => renderHook(() => useGenerateDraftMedia(), { wrapper }).result;
+
+beforeEach(() => {
+  calls = [];
+  respond = () => json({ jobs: [{ draftId: 'be-1', jobId: 'job-1' }] });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({
+      url: String(input),
+      method: init?.method,
+      body: JSON.parse(String(init?.body ?? '{}')),
     });
+    return respond();
+  }) as typeof fetch;
+});
 
-    it('parses realize_started', () => {
-      const result = mediaRealizeFrameSchema.safeParse({ type: 'realize_started', draftId: 'd1' });
-      expect(result.success).toBe(true);
-    });
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  cleanup();
+});
 
-    it('parses realize_progress', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_progress',
-        draftId: 'd1',
-        stage: 'generating',
-        message: 'Creating image…',
-      });
-      expect(result.success).toBe(true);
-      if (result.success && result.data.type === 'realize_progress') {
-        expect(result.data.stage).toBe('generating');
-        expect(result.data.message).toBe('Creating image…');
-      }
-    });
-
-    it('parses realize_ready with kind=image', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_ready',
-        draftId: 'd1',
-        kind: 'image',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses realize_ready with kind=carousel', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_ready',
-        draftId: 'd2',
-        kind: 'carousel',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses realize_ready carrying render-ready publishingAssets + assetUrl', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_ready',
-        draftId: 'd1',
-        kind: 'carousel',
-        assetUrl: 'https://signed.example/primary.png',
-        publishingAssets: [
-          {
-            role: 'slide_1',
-            kind: 'image',
-            slideIndex: 1,
-            bucket: 'brand-profile-assets',
-            storagePath: 'organic/d1/slide1.png',
-            storageUrl: 'https://signed.example/slide1.png',
-            mimeType: 'image/png',
-          },
-        ],
-      });
-      expect(result.success).toBe(true);
-      if (result.success && result.data.type === 'realize_ready') {
-        expect(result.data.publishingAssets?.[0]?.storageUrl).toBe(
-          'https://signed.example/slide1.png',
-        );
-        expect(result.data.assetUrl).toBe('https://signed.example/primary.png');
-      }
-    });
-
-    it('parses realize_failed', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_failed',
-        draftId: 'd3',
-        error: 'Blueprint missing visual_technical output.',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses realize_batch_completed', () => {
-      const result = mediaRealizeFrameSchema.safeParse({
-        type: 'realize_batch_completed',
-        ready: 2,
-        failed: 1,
-      });
-      expect(result.success).toBe(true);
-      if (result.success && result.data.type === 'realize_batch_completed') {
-        expect(result.data.ready).toBe(2);
-        expect(result.data.failed).toBe(1);
-      }
-    });
-
-    it('rejects an unknown frame type', () => {
-      const result = mediaRealizeFrameSchema.safeParse({ type: 'unknown_type', draftId: 'd1' });
-      expect(result.success).toBe(false);
-    });
-  });
-
-  describe('reel/video → /reels/generate (reelVideoBatchFrameSchema)', () => {
-    it('parses batch_started', () => {
-      const result = reelVideoBatchFrameSchema.safeParse({ type: 'batch_started', total: 1 });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses reel_started', () => {
-      const result = reelVideoBatchFrameSchema.safeParse({
-        type: 'reel_started',
-        draftId: 'd-reel-1',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses reel_progress', () => {
-      const result = reelVideoBatchFrameSchema.safeParse({
-        type: 'reel_progress',
-        draftId: 'd-reel-1',
-        stage: 'generating_scenes',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses reel_failed', () => {
-      const result = reelVideoBatchFrameSchema.safeParse({
-        type: 'reel_failed',
-        draftId: 'd-reel-2',
-        error: 'Veo generation timed out.',
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it('parses batch_completed', () => {
-      const result = reelVideoBatchFrameSchema.safeParse({
-        type: 'batch_completed',
-        ready: 1,
-        failed: 0,
-      });
-      expect(result.success).toBe(true);
-    });
-  });
-
-  describe('text-stage enrich → /media/expand (mediaExpandResponseSchema)', () => {
-    it('parses a mixed enqueued/skipped jobs response', () => {
-      const result = mediaExpandResponseSchema.safeParse({
-        jobs: [
-          { draftId: 'd1', jobId: 'job-1' },
-          { draftId: 'd2', jobId: null, error: 'already_realized' },
-        ],
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.jobs[0].jobId).toBe('job-1');
-        expect(result.data.jobs[1].error).toBe('already_realized');
-      }
-    });
-
-    it('rejects a job entry without a draftId', () => {
-      const result = mediaExpandResponseSchema.safeParse({ jobs: [{ jobId: 'job-1' }] });
-      expect(result.success).toBe(false);
-    });
-  });
-
-  describe('reel_progress heartbeat telemetry', () => {
-    const parseProgress = (extra: Record<string, unknown>) => {
-      const parsed = reelVideoBatchFrameSchema.safeParse({
-        type: 'reel_progress',
-        draftId: 'd-reel-1',
-        stage: 'generating_scenes',
-        ...extra,
-      });
-      expect(parsed.success).toBe(true);
-      if (!parsed.success || parsed.data.type !== 'reel_progress') {
-        throw new Error('expected a reel_progress frame');
-      }
-      return parsed.data;
-    };
-
-    it('parses a heartbeat frame carrying elapsed/eta/budget telemetry', () => {
-      const frame = parseProgress({
-        message: 'Rendering 3 scene clips — 20s elapsed, ~115s remaining',
-        elapsedSec: 20,
-        etaSec: 115,
-        budgetSec: 300,
-        sceneCount: 3,
-      });
-      expect(frame.elapsedSec).toBe(20);
-      expect(frame.etaSec).toBe(115);
-      expect(frame.budgetSec).toBe(300);
-      expect(frame.sceneCount).toBe(3);
-    });
-
-    it('shows the backend heartbeat message instead of a silent spinner label', () => {
-      const frame = parseProgress({
-        message: 'Rendering 3 scene clips — 20s elapsed, ~115s remaining',
-        elapsedSec: 20,
-        etaSec: 115,
-      });
-      expect(reelProgressLabel(frame)).toBe(
-        'Rendering 3 scene clips — 20s elapsed, ~115s remaining',
-      );
-    });
-
-    it('composes elapsed/eta onto the stage label when the frame carries no message', () => {
-      const frame = parseProgress({ elapsedSec: 40, etaSec: 95 });
-      expect(reelProgressLabel(frame)).toBe('Generating clips… — 40s elapsed, ~95s remaining');
-    });
-
-    it('keeps the plain stage label for a stage-only progress frame', () => {
-      expect(reelProgressLabel(parseProgress({}))).toBe('Generating clips…');
-      expect(reelProgressLabel(parseProgress({ stage: 'persisting' }))).toBe('Saving composition…');
-    });
-  });
-
-  describe('reel preflight error mapping', () => {
-    it('maps reel_scenes_missing_enrich_first to an Enrich-first message', () => {
-      expect(friendlyReelError('reel_scenes_missing_enrich_first')).toContain('Enrich');
-    });
-
-    it('passes unknown errors through verbatim', () => {
-      expect(friendlyReelError('Veo generation timed out.')).toBe('Veo generation timed out.');
-    });
-  });
-
-  describe('format dispatch routing', () => {
-    const REEL_FORMATS = ['reel', 'video'];
-    const IMAGE_FORMATS = ['post', 'carousel', 'story', 'hyperframe'];
-
-    it('routes reel/video formats to the reel endpoint', () => {
-      for (const format of REEL_FORMATS) {
-        const isReel = ['reel', 'video'].includes(format.toLowerCase());
-        expect(isReel).toBe(true);
-      }
-    });
-
-    it('routes non-reel formats to the realize endpoint', () => {
-      for (const format of IMAGE_FORMATS) {
-        const isReel = ['reel', 'video'].includes(format.toLowerCase());
-        expect(isReel).toBe(false);
-      }
-    });
+describe('useGenerateDraftMedia — no hidden generation', () => {
+  it('exposes no realize or reel-generation entry point', () => {
+    const result = renderMedia();
+    expect(Object.keys(result.current).sort()).toEqual(['stitchDraftReel', 'stitchingDraftIds']);
   });
 });
 
-// The realize stream writes optimistic mediaStatus transitions back to the
-// store. patchUnlessUserSupplied is the FE mirror of the backend attach-wins
-// guard: if the user has attached their own creative mid-generation, no in-flight
-// frame may overwrite it. This keeps "assign your own media" intact even while a
-// headless generation the user also triggered is still streaming results.
+describe('useGenerateDraftMedia — stitchDraftReel', () => {
+  it('opens the shared render inbox and makes no request', async () => {
+    let opened = 0;
+    const onOpen = () => {
+      opened += 1;
+    };
+    window.addEventListener('continuum:client-render:open-inbox', onOpen);
+    const result = renderMedia();
+
+    await act(async () => {
+      await result.current.stitchDraftReel('brand-1', {
+        feId: 'fe-1',
+        backendDraftId: 'be-1',
+        durationSec: 12,
+      });
+    });
+    window.removeEventListener('continuum:client-render:open-inbox', onOpen);
+
+    expect(opened).toBe(1);
+    expect(calls).toHaveLength(0);
+    expect(await screen.findByText('Reel ready to render')).toBeTruthy();
+  });
+});
+
 describe('useGenerateDraftMedia — attach-wins guard (patchUnlessUserSupplied)', () => {
-  function draftWith(
+  const withStatus = (
     mediaStatus: NonNullable<OrganicCalendarDraft['mediaSuggestion']>['mediaStatus'],
-    extra: Record<string, unknown> = {},
-  ): OrganicCalendarDraft {
-    return {
-      id: 'd1',
-      title: 't',
-      summary: '',
-      timeLabel: '',
-      dateLabel: '',
-      status: 'placeholder',
-      platforms: ['instagram'],
-      format: 'Post',
-      objective: '',
-      captionPreview: '',
-      tags: [],
-      mediaCount: 0,
-      mediaSuggestion: { mediaStatus, ...extra },
-    } as OrganicCalendarDraft;
-  }
+  ) => draft({ mediaSuggestion: { mediaStatus, assetUrl: 'mine.jpg' } });
 
-  function applyTo(draft: OrganicCalendarDraft): OrganicCalendarDraft {
-    let captured = draft;
-    const updateDraft = (_id: string, fn: (d: OrganicCalendarDraft) => OrganicCalendarDraft) => {
-      captured = fn(draft);
-    };
-    patchUnlessUserSupplied(updateDraft, 'd1', (d) => ({
-      ...d,
-      generationStage: undefined,
-      mediaSuggestion: { ...d.mediaSuggestion, mediaStatus: 'ready', assetUrl: 'generated.jpg' },
-    }));
-    return captured;
-  }
-
-  it('applies a realization frame when the draft is still generating', () => {
-    const result = applyTo(draftWith('generating'));
-    expect(result.mediaSuggestion?.mediaStatus).toBe('ready');
-    expect(result.mediaSuggestion?.assetUrl).toBe('generated.jpg');
-  });
-
-  it("preserves the user's creative when the draft became user_supplied mid-flight", () => {
-    const result = applyTo(draftWith('user_supplied', { assetUrl: 'mine.jpg' }));
-    expect(result.mediaSuggestion?.mediaStatus).toBe('user_supplied');
-    expect(result.mediaSuggestion?.assetUrl).toBe('mine.jpg');
-  });
-});
-
-// realize_ready now carries the persisted render-ready assets so the card shows
-// the generated creative immediately. This mirrors the exact updater the hook
-// applies on that frame (publishingAssets + mediaSuggestion.assetUrl/signedUrl),
-// guarded by attach-wins.
-describe('useGenerateDraftMedia — realize_ready mounts generated media', () => {
-  const PUBLISHING_ASSETS = [
-    {
-      role: 'primary',
-      kind: 'image' as const,
-      bucket: 'brand-profile-assets',
-      storagePath: 'organic/d1/creative.png',
-      storageUrl: 'https://signed.example/creative.png',
-      mimeType: 'image/png',
-    },
-  ];
-  const ASSET_URL = 'https://signed.example/creative.png';
-
-  function draftWith(
-    mediaStatus: NonNullable<OrganicCalendarDraft['mediaSuggestion']>['mediaStatus'],
-    extra: Record<string, unknown> = {},
-  ): OrganicCalendarDraft {
-    return {
-      id: 'd1',
-      title: 't',
-      summary: '',
-      timeLabel: '',
-      dateLabel: '',
-      status: 'placeholder',
-      platforms: ['instagram'],
-      format: 'Post',
-      objective: '',
-      captionPreview: '',
-      tags: [],
-      mediaCount: 0,
-      mediaSuggestion: { mediaStatus, ...extra },
-    } as OrganicCalendarDraft;
-  }
-
-  function applyRealizeReady(draft: OrganicCalendarDraft): OrganicCalendarDraft {
-    let captured = draft;
-    const updateDraft = (_id: string, fn: (d: OrganicCalendarDraft) => OrganicCalendarDraft) => {
-      captured = fn(draft);
-    };
-    patchUnlessUserSupplied(updateDraft, 'd1', (d) => ({
-      ...d,
-      generationStage: undefined,
-      generationError: undefined,
-      publishingAssets: PUBLISHING_ASSETS,
-      mediaSuggestion: {
-        ...d.mediaSuggestion,
-        mediaStatus: 'ready',
-        assetUrl: ASSET_URL,
-        signedUrl: ASSET_URL,
+  const applyTo = (target: OrganicCalendarDraft): OrganicCalendarDraft => {
+    let captured = target;
+    patchUnlessUserSupplied(
+      (_id, fn) => {
+        captured = fn(target);
       },
-    }));
+      target.id,
+      (d) => ({ ...d, status: 'streaming' }),
+    );
     return captured;
-  }
+  };
 
-  it('mounts publishingAssets + assetUrl so the card renders without a refetch', () => {
-    const result = applyRealizeReady(draftWith('generating'));
-    expect(result.mediaSuggestion?.mediaStatus).toBe('ready');
-    expect(result.mediaSuggestion?.assetUrl).toBe(ASSET_URL);
-    expect(result.mediaSuggestion?.signedUrl).toBe(ASSET_URL);
-    expect(result.publishingAssets?.[0]?.storageUrl).toBe(ASSET_URL);
+  it('applies the optimistic patch while the draft still waits for media', () => {
+    expect(applyTo(withStatus('pending')).status).toBe('streaming');
   });
 
-  it('does not clobber a user creative attached mid-realize', () => {
-    const result = applyRealizeReady(draftWith('user_supplied', { assetUrl: 'mine.jpg' }));
-    expect(result.mediaSuggestion?.mediaStatus).toBe('user_supplied');
+  it("preserves the user's creative when they attached their own mid-flight", () => {
+    const result = applyTo(withStatus('user_supplied'));
+    expect(result.status).toBe('draft');
     expect(result.mediaSuggestion?.assetUrl).toBe('mine.jpg');
-    expect(result.publishingAssets).toBeUndefined();
-  });
-});
-
-// The realize_batch_completed toast delegates its copy to formatMediaReadyToast,
-// so the frame counts and the rendered grammar stay in agreement ('1 draft has',
-// never '1 draft have').
-describe('useGenerateDraftMedia — realize_batch_completed toast copy', () => {
-  it('feeds the batch frame counts through the shared copy helper', () => {
-    const parsed = mediaRealizeFrameSchema.safeParse({
-      type: 'realize_batch_completed',
-      ready: 1,
-      failed: 0,
-    });
-    expect(parsed.success).toBe(true);
-    if (parsed.success && parsed.data.type === 'realize_batch_completed') {
-      expect(formatMediaReadyToast(parsed.data.ready, parsed.data.failed)).toEqual({
-        title: 'Media generated',
-        description: '1 draft has media ready.',
-      });
-    }
-  });
-
-  it('reports a failure-only batch with the failure title', () => {
-    const parsed = mediaRealizeFrameSchema.safeParse({
-      type: 'realize_batch_completed',
-      ready: 0,
-      failed: 2,
-    });
-    expect(parsed.success).toBe(true);
-    if (parsed.success && parsed.data.type === 'realize_batch_completed') {
-      expect(formatMediaReadyToast(parsed.data.ready, parsed.data.failed)).toEqual({
-        title: 'Media generation failed',
-        description: '2 drafts failed.',
-      });
-    }
   });
 });

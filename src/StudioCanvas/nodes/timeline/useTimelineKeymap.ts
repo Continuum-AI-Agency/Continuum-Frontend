@@ -110,6 +110,7 @@ const SEEK_STEPS: Partial<Record<TimelineShortcut, number>> = {
 
 export interface TimelineKeymapParams {
   enabled: boolean;
+  inPane?: boolean;
   /** Read at key time: the playhead moves every frame and must not re-render the host. */
   getPlayheadSec: () => number;
   totalSec: number;
@@ -155,7 +156,8 @@ const isRangeTarget = (target: EventTarget | null): boolean =>
  */
 const MODAL_SELECTOR =
   '[data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="sheet-content"],[role="dialog"][aria-modal="true"]';
-const dialogIsOpen = (): boolean => Boolean(document.querySelector(MODAL_SELECTOR));
+export const editorDialogIsOpen = (): boolean =>
+  Boolean(document.querySelector(`:is(${MODAL_SELECTOR}):not([data-canvas-editor])`));
 
 export function useTimelineKeymap(params: TimelineKeymapParams): void {
   const paramsRef = useRef(params);
@@ -166,7 +168,12 @@ export function useTimelineKeymap(params: TimelineKeymapParams): void {
     if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const current = paramsRef.current;
-      if (!current.enabled || isTextEntryTarget(event.target) || dialogIsOpen()) return;
+      if (!current.enabled || isTextEntryTarget(event.target) || editorDialogIsOpen()) return;
+      const pane =
+        current.inPane && event.target instanceof Element
+          ? event.target.closest<HTMLElement>('[data-canvas-editor]')
+          : null;
+      if (current.inPane && !pane) return;
       const shortcut = resolveTimelineShortcut(event);
       if (!shortcut) return;
       const clamp = (sec: number) => Math.max(0, Math.min(current.totalSec, sec));
@@ -186,7 +193,8 @@ export function useTimelineKeymap(params: TimelineKeymapParams): void {
       if (!handler) return;
       // Space plays; it never re-presses whichever toolbar button was clicked last.
       if (shortcut === 'togglePlay' && document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
+        if (pane) pane.focus({ preventScroll: true });
+        else document.activeElement.blur();
       }
       if (handler() === false) return;
       event.preventDefault();

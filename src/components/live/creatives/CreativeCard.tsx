@@ -24,6 +24,7 @@ import { askJainaAbout } from '../composer/references';
 import { useCreativeMedia, useCreativeRetention } from './api';
 import { type CreativesLocale, useCreativesCopy } from './copy';
 import { LifeBar } from './LifeBar';
+import { LiveAdCanvasButton } from './LiveAdCanvasButton';
 import { pieceReference } from './reference';
 
 /** The selection a piece stands for: the ad, by name, with its spend as drawn. */
@@ -95,6 +96,16 @@ function CardBody({
   const retention = useCreativeRetention(brandId, piece.adId, locale, video);
   const source = media.data?.mediaUrl ?? null;
   const { performance } = piece;
+  const verdict =
+    performance.tone === 'good'
+      ? copy.better
+      : performance.tone === 'bad'
+        ? copy.worse
+        : performance.ratio === null
+          ? copy.noMeasure
+          : copy.aboutAverage;
+  const ratio = ratioText(performance.ratio);
+  const comparison = [verdict, ratio && copy.vsAverage(ratio)].filter(Boolean).join(' · ');
   const metrics = [
     piece.spend,
     piece.impressions,
@@ -166,6 +177,13 @@ function CardBody({
         ) : null}
       </div>
 
+      {canAsk && (
+        <LiveAdCanvasButton
+          piece={piece}
+          brandId={brandId}
+          verdict={`${performance.value.label} · ${comparison}`}
+        />
+      )}
       <section className="flex flex-col gap-2" aria-label={copy.performance}>
         <h4 className="text-xs font-medium text-muted-foreground">{copy.performance}</h4>
         <div className="flex items-baseline justify-between gap-2">
@@ -180,16 +198,7 @@ function CardBody({
           className={cn('text-xs font-medium', TONE_TEXT[performance.tone])}
           data-testid="creative-verdict"
         >
-          {performance.tone === 'good'
-            ? copy.better
-            : performance.tone === 'bad'
-              ? copy.worse
-              : performance.ratio === null
-                ? copy.noMeasure
-                : copy.aboutAverage}
-          {ratioText(performance.ratio)
-            ? ` · ${copy.vsAverage(ratioText(performance.ratio) as string)}`
-            : ''}
+          {comparison}
         </p>
       </section>
 

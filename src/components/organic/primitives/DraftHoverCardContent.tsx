@@ -22,9 +22,9 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
     // reminder of the copy; selecting the draft remains the route to editing or publishing.
     <div
       data-testid="planner-draft-hover-preview"
-      className="w-[208px] overflow-hidden rounded-lg border border-border/80 bg-card shadow-lg shadow-black/15"
+      className="max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl"
     >
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-2xs font-medium">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-medium">
         <span className="text-foreground">
           {draftStatusPresentation(draft.status, uiText).label}
         </span>
@@ -33,26 +33,26 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
         </span>
       </div>
       {hasMedia && (
-        <div className="h-28 overflow-hidden">
+        <div className="h-56 max-h-[40dvh] overflow-hidden bg-muted [&_img]:object-contain">
           <DraftCardMedia
             draft={draft}
             aspectClass="h-full"
             className="w-full rounded-none"
-            sizes="208px"
+            sizes="288px"
           />
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5 px-2.5 py-2">
-        <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">{title}</p>
-        <p className="line-clamp-3 text-2xs leading-snug text-muted-foreground">
+      <div className="flex flex-col gap-2 px-3.5 py-3">
+        <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{title}</p>
+        <p className="line-clamp-3 text-sm leading-snug text-muted-foreground">
           {hasCaption ? draft.captionPreview : uiText('no_caption_yet_498a486')}
         </p>
-        <p className="text-3xs font-medium uppercase tracking-wide text-muted-foreground/70">
+        <p className="text-xs font-medium text-muted-foreground">
           {organicPublishFormatLabel(draft.format, uiText)} · {draft.dateLabel} ·{' '}
           {formatWallClockLabel(draft.timeLabel, uiLocale)}
         </p>
-        <p className="border-t border-border/60 pt-1 text-3xs text-muted-foreground">
+        <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">
           {uiText('click_to_review_1342c84')}
         </p>
       </div>

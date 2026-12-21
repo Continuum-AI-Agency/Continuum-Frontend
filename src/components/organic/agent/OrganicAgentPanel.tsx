@@ -25,7 +25,6 @@ import { useChatAttachments } from '@/components/chat/useChatAttachments';
 import { useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import { DocumentInspectorProvider } from '@/components/documents/inspector/DocumentInspectorProvider';
 import { useCalendarRunStream } from '@/components/organic/hooks/useCalendarRunStream';
-import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
@@ -86,10 +85,13 @@ import { useBrandSkills } from '@/lib/organic/skills';
 import { useCalendarStore } from '@/lib/organic/store';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
 import type { OrganicCalendarDraft } from '../primitives/types';
+import { CreativeProposalCard } from '../proposals/CreativeProposalCard';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
+import { CanvasDirection } from './CanvasDirection';
 import { buildCanvasReference, getCanvasPreview } from './canvasMentions';
 import { resolveConceptPreviewUrls } from './conceptPreview';
 import { DraftTrayPreview } from './DraftTrayPreview';
@@ -105,7 +107,6 @@ import {
 import { OrganicSessionSidebar } from './OrganicSessionSidebar';
 import { PromptPickerButton } from './PromptPickerButton';
 import { type RestoredSession, restoreSessionFromMessages } from './restoreSession';
-import { retryJobInPlace } from './retryJobInPlace';
 import { SkillPickerButton } from './SkillPickerButton';
 import { organicSessionContent } from './sessionContent';
 import { ToolApprovalCard } from './ToolApprovalCard';
@@ -449,57 +450,50 @@ export function OrganicAgentPanel({
   const backlogDrafts = useCalendarStore((s) => s.backlogDrafts);
   const selectedDraftId = useCalendarStore((s) => s.selectedDraftId);
   const selectedTrendIds = useCalendarStore((s) => s.selectedTrendIds);
-  const canvasNodes = useStudioStore((s) => s.nodes);
-  // Chat-side approve-through: the same Stage-2 (expandDrafts) / Stage-3
-  // (generateDraftMedia) client fns the planner uses, keyed onto the planner
-  // store's feId when the row is hydrated there (optimistic patches then land on
-  // the visible card); the backend draft id is a safe no-op fallback otherwise.
-  const { generateDraftMedia, expandDrafts } = useGenerateDraftMedia();
-  const resolveCalendarFeId = useCallback((backendDraftId: string): string => {
-    for (const day of useCalendarStore.getState().days) {
-      const hit = day.slots.find(
-        (slot) => slot.backendDraftId === backendDraftId || slot.id === backendDraftId,
-      );
-      if (hit) return hit.id;
-    }
-    return backendDraftId;
+  // A node drag changes positions every frame. Mention data changes only with the node's content.
+  const selectMentions = useMemo(() => {
+    const cache = new WeakMap<
+      StudioNode['data'],
+      { id: string; type: StudioNode['type']; suggestion: AgentMentionSuggestion }
+    >();
+    return (state: ReturnType<typeof useStudioStore.getState>) =>
+      state.nodes.map((node) => {
+        const previous = cache.get(node.data);
+        if (previous && previous.id === node.id && previous.type === node.type)
+          return previous.suggestion;
+        const suggestion = canvasNodeToMentionSuggestion(node);
+        cache.set(node.data, { id: node.id, type: node.type, suggestion });
+        return suggestion;
+      });
   }, []);
+  const canvasSuggestions = useStudioStore(useShallow(selectMentions));
+  const creative = useCreativeWorkspace();
   const handleEnrichDraftFromChat = useCallback(
     (draftId: string) => {
-      void expandDrafts(brandId, [{ feId: resolveCalendarFeId(draftId), backendDraftId: draftId }]);
+      const brief = uiText('creativeDraftBlueprint', { draftId });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, expandDrafts, resolveCalendarFeId],
+    [creative, uiText],
   );
   const handleGenerateMediaFromChat = useCallback(
-    (draftId: string, format: string, previewRevision: string) => {
-      void generateDraftMedia(brandId, [
-        {
-          feId: resolveCalendarFeId(draftId),
-          backendDraftId: draftId,
-          format: format || 'post',
-          previewRevision,
-        },
-      ]);
+    (draftId: string, format: string) => {
+      const brief = uiText('creativeDraftBrief', { draftId, format: format || 'post' });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, generateDraftMedia, resolveCalendarFeId],
+    [creative, uiText],
   );
-  /** Retry (failed job) and Recreate draft (missing draft) — see retryJobInPlace. */
   const handleRetryJobFromChat = useCallback(
     (jobId: string) => {
-      void retryJobInPlace({
-        jobId,
-        brandId,
-        state: { jobs: state.jobs, pipeline: state.pipeline },
-        dispatch,
-        notifyFailure: (message) =>
-          show({
-            title: uiText('could_not_retry_that_generation_a9adf46'),
-            description: message,
-            variant: 'error',
-          }),
-      });
+      const draftId = state.pipeline[jobId]?.draftId ?? state.jobs[jobId]?.draftId;
+      const brief = draftId
+        ? uiText('creativeDraftBlueprint', { draftId })
+        : uiText('creativeRetry', { jobId });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, show, state.jobs, state.pipeline, uiText],
+    [creative, state.jobs, state.pipeline, uiText],
   );
 
   const {
@@ -554,6 +548,21 @@ export function OrganicAgentPanel({
     updateSessionTags,
   } = useOrganicSessions(brandId, user?.id ?? null, initialSessionId);
 
+  const { bindSession, refresh, prepareTurn, brief, setBrief } = creative ?? {};
+  useEffect(() => {
+    if (activeSessionId) bindSession?.(activeSessionId);
+  }, [activeSessionId, bindSession]);
+  useEffect(() => {
+    if (brief) {
+      setQueuedPromptText(brief);
+      setBrief?.('');
+    }
+  }, [brief, setBrief]);
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    if (wasStreaming.current && !isStreaming) void refresh?.();
+    wasStreaming.current = isStreaming;
+  }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
 
   // Provenance header: an AI-initiated session links back to the run that started it.
@@ -807,7 +816,7 @@ export function OrganicAgentPanel({
   );
 
   const handleSubmit = useCallback(
-    (
+    async (
       value: string,
       submittedAttachments: Attachment[] = [],
       references: AgentMentionReference[] = [],
@@ -819,6 +828,10 @@ export function OrganicAgentPanel({
         isStreaming || isSessionStreaming(currentSessionId ?? '')(useAgentRunStore.getState());
       if (!value.trim() || !currentSessionId || sessionBusy) return;
 
+      if (prepareTurn && !(await prepareTurn(currentSessionId))) {
+        setQueuedPromptText(value);
+        return;
+      }
       const content = value.trim();
       const messageId = crypto.randomUUID();
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
@@ -874,6 +887,7 @@ export function OrganicAgentPanel({
     },
     [
       state.sessionId,
+      prepareTurn,
       isStreaming,
       brandId,
       scopedPlatformAccountIds,
@@ -1260,7 +1274,6 @@ export function OrganicAgentPanel({
       ),
     );
 
-    const canvasSuggestions = canvasNodes.map(canvasNodeToMentionSuggestion);
     const brandSkillSuggestions = brandSkills.map((s) => skillToMentionSuggestion(s, 'Skills'));
     const librarySkillSuggestions = brandSkillTemplates.map((s) =>
       skillToMentionSuggestion(s, 'Library'),
@@ -1311,7 +1324,7 @@ export function OrganicAgentPanel({
   }, [
     backlogDrafts,
     calendarDays,
-    canvasNodes,
+    canvasSuggestions,
     brandSkills,
     brandSkillTemplates,
     mentionContext,
@@ -1849,6 +1862,16 @@ export function OrganicAgentPanel({
                     </MessageRowBoundary>
                   );
                 })}
+                {creative?.proposal && creative.sessionId === activeSessionId && (
+                  <CreativeProposalCard
+                    brandId={brandId}
+                    proposal={creative.proposal}
+                    busy={creative.busy || composerBusy}
+                    onDecision={creative.onDecision}
+                    onRevise={creative.onRevise}
+                    onFocus={creative.onFocus}
+                  />
+                )}
                 {state.pendingToolApprovals.length > 0 && (
                   <div className="flex gap-3 overflow-x-auto pb-1 pl-1">
                     {state.pendingToolApprovals.map((approval) => (
@@ -1915,6 +1938,15 @@ export function OrganicAgentPanel({
                 </div>
               </div>
             ) : null}
+            {creative?.roomId &&
+              creative.sessionId === activeSessionId &&
+              creative.selectionCount > 0 && (
+                <CanvasDirection
+                  count={creative.selectionCount}
+                  disabled={inputDisabled || composerBusy}
+                  onChoose={setQueuedPromptText}
+                />
+              )}
             <PromptInput
               onSubmit={(value, submitted, references) =>
                 handleSubmit(value, submitted, references)

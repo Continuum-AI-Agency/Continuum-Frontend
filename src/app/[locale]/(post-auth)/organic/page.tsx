@@ -1,4 +1,5 @@
 import type { OrganicMetricPlatform } from '@continuum/contracts';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
@@ -14,9 +15,18 @@ import { PlannerViewSkeleton } from '@/components/organic/primitives/PlannerView
 import type { OrganicTrendGroup, OrganicTrendType } from '@/components/organic/primitives/types';
 import { ReviewQueueLazy } from '@/components/organic/review/ReviewQueueLazy';
 import { CommentRulesWorkspaceLazy } from '@/components/organic/rules/CommentRulesWorkspaceLazy';
+import {
+  parseLayoutCookie,
+  resolveStudioLayout,
+  restrictLayout,
+  STUDIO_LAYOUT_COOKIE,
+  type StudioLayout,
+} from '@/components/organic/workspace/workspaceLayout';
 import { StylesShelfLazy } from '@/components/styles/StylesShelfLazy';
 import { Skeleton } from '@/components/ui/skeleton';
+import { resolveInitialCanvasRoomId } from '@/lib/ai-studio/canvas-room.server.ts';
 import { fetchBrandInsights } from '@/lib/api/brandInsights.server.ts';
+import { decideProductGate } from '@/lib/billing/productAccess';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { ensureOnboardingState } from '@/lib/onboarding/storage';
@@ -57,7 +67,11 @@ async function OrganicContent({
   initialComposeTrendId,
   initialComposePlatform,
   initialAgentSessionId,
+  studioLayout,
+  requestedRoomId,
 }: {
+  studioLayout: StudioLayout;
+  requestedRoomId: string | null;
   initialSelectedDraftId: string | null;
   initialWeekStart: string | null;
   initialView: 'week' | 'month' | 'list';
@@ -66,10 +80,13 @@ async function OrganicContent({
   initialAgentSessionId: string | null;
 }) {
   const uiText = await getTranslations('organic');
-  const { activeBrandId, brandSummaries } = await getActiveBrandContext();
+  const { activeBrandId, brandSummaries, brandAccess } = await getActiveBrandContext();
   if (!activeBrandId) {
     redirect('/onboarding');
   }
+  // The canvas pane is AI Studio's canvas, so it follows AI Studio's product access.
+  const canvasAvailable = decideProductGate('ai-studio', brandAccess).kind === 'allow';
+  const layout = canvasAvailable ? studioLayout : restrictLayout(studioLayout, ['chat', 'planner']);
   const brandName = brandSummaries?.find((b) => b.id === activeBrandId)?.name;
 
   // These reads depend only on activeBrandId, so run them together.
@@ -79,6 +96,7 @@ async function OrganicContent({
     insightsResult,
     brandDocsResult,
     brandTimeZoneResult,
+    canvasRoomResult,
   ] = await Promise.allSettled([
     ensureOnboardingState(activeBrandId),
     fetchBrandIntegrationSummary(activeBrandId),
@@ -112,7 +130,16 @@ async function OrganicContent({
       // stored as 'Etc/UTC'.
       return data?.timezone === 'UTC' ? undefined : data?.timezone;
     })(),
+    // Only an open canvas pane needs a room before first paint (so realtime connects at
+    // once, as in AI Studio); a requested room is proven to belong to this brand.
+    layout.panes.includes('canvas')
+      ? resolveInitialCanvasRoomId(activeBrandId, requestedRoomId ?? undefined)
+      : Promise.resolve(null),
   ]);
+  if (canvasRoomResult.status === 'rejected') {
+    console.error('[OrganicPage] Failed to resolve the canvas room', canvasRoomResult.reason);
+  }
+  const initialRoomId = canvasRoomResult.status === 'fulfilled' ? canvasRoomResult.value : null;
 
   if (onboardingResult.status === 'rejected') {
     throw onboardingResult.reason;
@@ -371,6 +398,9 @@ async function OrganicContent({
       <OrganicNoticeBridge brandId={brandProfileId} insightsError={insightsError} />
       <OrganicWorkspaceTabs
         brandId={brandProfileId}
+        initialStudioLayout={layout}
+        initialRoomId={initialRoomId}
+        canvasAvailable={canvasAvailable}
         rulesSlot={
           <CommentRulesWorkspaceLazy
             brandId={brandProfileId}
@@ -496,6 +526,21 @@ export default async function OrganicPage({ searchParams }: OrganicPageProps) {
     typeof agentSessionIdRaw === 'string' && agentSessionIdRaw.trim().length > 0
       ? agentSessionIdRaw
       : null;
+  // Studio panes: the URL (including the old tab=planner|agent links) over the layout the
+  // person left open last time, which is a cookie so this first paint already shows it.
+  const urlParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolvedSearchParams)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (typeof first === 'string') urlParams.set(key, first);
+  }
+  const cookieStore = await cookies();
+  const studioLayout = resolveStudioLayout(
+    urlParams,
+    parseLayoutCookie(cookieStore.get(STUDIO_LAYOUT_COOKIE)?.value),
+  );
+  const roomIdRaw = resolvedSearchParams.roomId;
+  const requestedRoomId =
+    typeof roomIdRaw === 'string' && UUID_RE.test(roomIdRaw) ? roomIdRaw : null;
 
   return (
     <div className="h-[var(--app-content-h)] min-h-[var(--workspace-min-height)] w-full min-w-0 overflow-hidden">
@@ -507,6 +552,8 @@ export default async function OrganicPage({ searchParams }: OrganicPageProps) {
           initialComposeTrendId={initialComposeTrendId}
           initialComposePlatform={initialComposePlatform}
           initialAgentSessionId={initialAgentSessionId}
+          studioLayout={studioLayout}
+          requestedRoomId={requestedRoomId}
         />
       </Suspense>
     </div>

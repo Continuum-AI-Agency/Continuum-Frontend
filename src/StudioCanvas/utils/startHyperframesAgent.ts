@@ -9,6 +9,7 @@ import {
   HYPERFRAMES_PROMPT_INPUT_HANDLE,
   HYPERFRAMES_VIDEO_INPUT_HANDLE,
   type HyperframesAgentAssetRef,
+  hyperframesStoryboardInputKey,
   type MotionTarget,
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
@@ -176,30 +177,6 @@ export const resolveHyperframesPrompt = (
     ? (data.revisionPrompt ?? data.prompt)
     : (connectedPrompt ?? data.prompt)
   ).trim();
-
-export const hyperframesStoryboardInputKey = (input: {
-  prompt: string;
-  assets: HyperframesAgentAssetRef[];
-  energy: HyperframesAgentNodeData['energy'];
-  aspectRatio: HyperframesAgentNodeData['aspectRatio'];
-  durationSeconds: number;
-}): string =>
-  JSON.stringify({
-    prompt: input.prompt.trim(),
-    assets: input.assets.map(
-      ({ assetId, assetVersionId, kind, purpose, elementId, elementUseIntent }) => ({
-        assetId,
-        assetVersionId,
-        kind,
-        purpose,
-        elementId,
-        elementUseIntent,
-      }),
-    ),
-    energy: input.energy,
-    aspectRatio: input.aspectRatio,
-    durationSeconds: input.durationSeconds,
-  });
 
 export async function startHyperframesAgentNode(params: {
   nodeId: string;

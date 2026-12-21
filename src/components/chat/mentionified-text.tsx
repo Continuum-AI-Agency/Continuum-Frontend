@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import React from 'react';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import type { AgentMentionReference } from '@/lib/agent-references';
 import {
   type SignedChatMediaTile,
@@ -24,6 +23,7 @@ import {
 } from '@/lib/media/chatMediaRefs';
 import { translateControlLabel } from '@/lib/ui/controlLabels';
 import { cn } from '@/lib/utils';
+import { ChatPreview, SourcePreviewCard } from './ChatPreview';
 
 const URL_SPLIT_RE = /(https?:\/\/[^\s<>"]+)/;
 
@@ -454,33 +454,50 @@ function InlineMention({
   if (!reference) return trigger;
 
   return (
-    <HoverCard openDelay={160} closeDelay={100}>
-      <HoverCardTrigger
-        render={
-          <button
-            type="button"
-            className="inline align-baseline border-0 bg-transparent p-0 text-left"
-            aria-label={`${translateControlLabel(typeLabel(reference.type), tUi)}: ${label}`}
-          >
-            {trigger}
-          </button>
-        }
+    <ChatPreview
+      openDelay={160}
+      closeDelay={100}
+      className="w-80"
+      trigger={
+        <button
+          type="button"
+          className="inline rounded-sm border-0 bg-transparent p-0 text-left align-baseline focus-visible:outline-2 focus-visible:outline-primary"
+          aria-label={`${translateControlLabel(typeLabel(reference.type), tUi)}: ${label}`}
+        >
+          {trigger}
+        </button>
+      }
+    >
+      <MentionHoverBody
+        reference={reference}
+        still={stills && libraryKey ? thumbUrl : undefined}
+        onStillError={stills && libraryKey ? () => stills.recover(libraryKey) : undefined}
       />
-      <HoverCardContent
-        align="start"
-        side="top"
-        className={cn(
-          'w-80 p-3',
-          (reference.type === 'media_asset' || reference.type === 'canvas_node') && 'p-3',
-        )}
-      >
-        <MentionHoverBody
-          reference={reference}
-          still={stills && libraryKey ? thumbUrl : undefined}
-          onStillError={stills && libraryKey ? () => stills.recover(libraryKey) : undefined}
-        />
-      </HoverCardContent>
-    </HoverCard>
+    </ChatPreview>
+  );
+}
+
+/** A link in a turn: previewed (host, path, security) on hover, focus or a first tap. */
+function SourceLink({ href, className }: { href: string; className?: string }) {
+  return (
+    <ChatPreview
+      trigger={
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            'break-all text-sky-500 underline underline-offset-2 hover:text-sky-400 focus-visible:outline-2 focus-visible:outline-primary',
+            className,
+          )}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {href}
+        </a>
+      }
+    >
+      <SourcePreviewCard href={href} />
+    </ChatPreview>
   );
 }
 
@@ -525,21 +542,7 @@ export function MentionifiedText({
     <span ref={signs ? observe : undefined} className={className}>
       {urlParts.flatMap((part, urlIdx) => {
         if (urlIdx % 2 === 1) {
-          return (
-            <a
-              key={`u${urlIdx}`}
-              href={part}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                'break-all text-sky-500 underline underline-offset-2 hover:text-sky-400',
-                linkClassName,
-              )}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {part}
-            </a>
-          );
+          return <SourceLink key={`u${urlIdx}`} href={part} className={linkClassName} />;
         }
 
         if (!mentionSplitRe) return [part];

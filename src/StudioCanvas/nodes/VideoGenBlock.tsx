@@ -11,14 +11,11 @@ import {
   videoResolutionRequiresEightSeconds,
 } from '@continuum/contracts';
 import {
-  Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
+  useNodeConnections,
 } from '@xyflow/react';
 import { ChevronDown, Clock, Copy, Download, Play, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -31,6 +28,7 @@ import {
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,
+  ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
@@ -55,8 +53,8 @@ import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoGenNodeData } from '../types';
 import {
@@ -65,7 +63,6 @@ import {
 } from '../utils/aspectRatioSizing';
 import { toggleBrandPiece, toggleDesignSection, toggleSkillId } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import {
   getVideoGeneratorImageLimit,
   getVideoGeneratorImageReferenceHandle,
@@ -80,31 +77,9 @@ import {
   videoModelOptionGroups,
 } from '../utils/videoModel';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
-
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
+import { VideoEditMenuItem } from './timeline/VideoEditMenuItem';
 
 // Computed once: the catalog is static, so re-deriving it per render buys nothing.
 const MODEL_GROUPS = videoModelOptionGroups();
@@ -124,8 +99,8 @@ export function VideoGenBlock({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const flowEdges = useEdges();
-  const executionControls = useWorkflowExecution();
+  const incoming = useNodeConnections({ id, handleType: 'target' });
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -146,26 +121,14 @@ export function VideoGenBlock({
   const supportsReferenceVideo = targetHandles.includes('ref-video');
   const referenceImageHandle = getVideoGeneratorImageReferenceHandle(model, referenceMode);
 
-  const promptConnections = flowEdges.filter(
-    (edge) => edge.target === id && ['prompt-in', 'prompt'].includes(edge.targetHandle ?? ''),
-  ).length;
-  const negativeConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'negative',
-  ).length;
-  const firstFrameConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'first-frame',
-  ).length;
-  const lastFrameConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'last-frame',
-  ).length;
-  const referenceVideoConnections = flowEdges.filter(
-    (edge) => edge.target === id && edge.targetHandle === 'ref-video',
-  ).length;
-  const refImageCount = flowEdges.filter(
-    (edge) =>
-      edge.target === id &&
-      (edge.targetHandle === 'ref-images' || edge.targetHandle === 'ref-image'),
-  ).length;
+  const wiredInto = (...handles: string[]) =>
+    incoming.filter((connection) => handles.includes(connection.targetHandle ?? '')).length;
+  const promptConnections = wiredInto('prompt-in', 'prompt');
+  const negativeConnections = wiredInto('negative');
+  const firstFrameConnections = wiredInto('first-frame');
+  const lastFrameConnections = wiredInto('last-frame');
+  const referenceVideoConnections = wiredInto('ref-video');
+  const refImageCount = wiredInto('ref-images', 'ref-image');
 
   // What the node will ACTUALLY render at, not what is merely stored: above 720p Veo
   // renders 8s whatever the node says, and so does any render carrying a reference, so
@@ -380,8 +343,8 @@ export function VideoGenBlock({
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run video node', { nodeId: id, model });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId, model]);
+    await start({ nodeIds: [id] });
+  }, [start, id, model]);
 
   const fileBaseName = `video-${id}`;
 
@@ -586,11 +549,11 @@ export function VideoGenBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                        className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                       />
                     }
                   />
@@ -610,12 +573,13 @@ export function VideoGenBlock({
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="prompt-in"
                           maxConnections={1}
-                          className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                           {translateUi('prompt_5c391238')}
@@ -639,12 +603,13 @@ export function VideoGenBlock({
                           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
                         }}
                       >
-                        <LimitedHandle
+                        <PortHandle
+                          nodeId={id}
                           type="target"
                           position={Position.Left}
                           id="negative"
                           maxConnections={1}
-                          className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                          className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                         />
                         <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                           {translateUi('negative_prompt_e2203ddc')}
@@ -670,12 +635,13 @@ export function VideoGenBlock({
                               ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                             }}
                           >
-                            <LimitedHandle
+                            <PortHandle
+                              nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="first-frame"
                               maxConnections={1}
-                              className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                              className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                             />
                             <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                               {translateUi('first_frame_c5cf3d9e')}
@@ -699,12 +665,13 @@ export function VideoGenBlock({
                               ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                             }}
                           >
-                            <LimitedHandle
+                            <PortHandle
+                              nodeId={id}
                               type="target"
                               position={Position.Left}
                               id="last-frame"
                               maxConnections={1}
-                              className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                              className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                             />
                             <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                               {translateUi('last_frame_1f3800e3')}
@@ -731,12 +698,13 @@ export function VideoGenBlock({
                             ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
                           }}
                         >
-                          <LimitedHandle
+                          <PortHandle
+                            nodeId={id}
                             type="target"
                             position={Position.Left}
                             id={referenceImageHandle}
                             maxConnections={imageLimit}
-                            className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                            className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                           />
                           <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                             {translateUi('ref_images_b23274eb')}
@@ -771,12 +739,13 @@ export function VideoGenBlock({
                             ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)',
                           }}
                         >
-                          <LimitedHandle
+                          <PortHandle
+                            nodeId={id}
                             type="target"
                             position={Position.Left}
                             id="ref-video"
                             maxConnections={1}
-                            className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                            className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                           />
                           <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                             {translateUi('ref_video_max_1_353289d0')}
@@ -804,8 +773,9 @@ export function VideoGenBlock({
             </div>
           }
         />
-        <ContextMenuContent className="w-56">
+        <ContextMenuContent className="w-64">
           <ContextMenuLabel>{translateUi('video_generator_a67b2a8e')}</ContextMenuLabel>
+          {displayVideo && <VideoEditMenuItem nodeId={id} />}
           {/* Provider is a HEADING here, not another hover level. Six models behind
               Model → Google → Veo 3.1 was three hover-throughs to change one setting
               (#260), and it left this picker shaped differently from the image node's,
@@ -839,11 +809,12 @@ export function VideoGenBlock({
               ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>{translateUi('reference_mode_ecff97a1')}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-48">
+          <ContextMenuGroup>
+            <ContextMenuLabel>{translateUi('reference_mode_ecff97a1')}</ContextMenuLabel>
+            <div className="grid grid-cols-1 gap-1">
               {availableReferenceModes.map((option) => (
                 <ContextMenuCheckboxItem
+                  className="text-xs data-checked:bg-accent data-checked:font-medium"
                   key={option}
                   checked={referenceMode === option}
                   disabled={availableReferenceModes.length === 1}
@@ -852,13 +823,14 @@ export function VideoGenBlock({
                   {VIDEO_GENERATOR_REFERENCE_MODE_LABELS[option]}
                 </ContextMenuCheckboxItem>
               ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>{translateUi('aspect_ratio_556f85ef')}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-36">
+            </div>
+          </ContextMenuGroup>
+          <ContextMenuGroup>
+            <ContextMenuLabel>{translateUi('aspect_ratio_556f85ef')}</ContextMenuLabel>
+            <div className="grid grid-cols-3 gap-1">
               {['16:9', '9:16'].map((value) => (
                 <ContextMenuCheckboxItem
+                  className="text-xs data-checked:bg-accent data-checked:font-medium"
                   key={value}
                   checked={(data.aspectRatio ?? '16:9') === value}
                   onClick={() => handleAspectRatioChange(value)}
@@ -866,13 +838,14 @@ export function VideoGenBlock({
                   {value}
                 </ContextMenuCheckboxItem>
               ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>{translateUi('resolution_d4055faf')}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-36">
+            </div>
+          </ContextMenuGroup>
+          <ContextMenuGroup>
+            <ContextMenuLabel>{translateUi('resolution_d4055faf')}</ContextMenuLabel>
+            <div className="grid grid-cols-3 gap-1">
               {getVideoGeneratorResolutions(model).map((value) => (
                 <ContextMenuCheckboxItem
+                  className="text-xs data-checked:bg-accent data-checked:font-medium"
                   key={value}
                   checked={(data.resolution ?? '720p').toLowerCase() === value.toLowerCase()}
                   onClick={() => handleResolutionChange(value)}
@@ -880,8 +853,8 @@ export function VideoGenBlock({
                   {value}
                 </ContextMenuCheckboxItem>
               ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
+            </div>
+          </ContextMenuGroup>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={handleRun}>
             <Play className="mr-2 h-4 w-4" /> {translateUi('run_node_79567976')}{' '}
@@ -902,6 +875,7 @@ export function VideoGenBlock({
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

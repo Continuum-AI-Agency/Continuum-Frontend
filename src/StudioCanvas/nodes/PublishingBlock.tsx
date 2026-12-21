@@ -3,16 +3,11 @@
 import {
   type CanvasPublishingFormat,
   type PaidCanvasTarget,
+  type PaidCanvasCreativeReplacementResponse,
   PUBLISH_IMAGE_INPUT_HANDLE,
   PUBLISH_VIDEO_INPUT_HANDLE,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Copy, Megaphone, Send, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -24,11 +19,14 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { PublisherNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
-import { publishingApi } from './publish/publishingApi';
+import { PortHandle } from './PortHandle';
+import { CreatePausedAd } from './publish/CreatePausedAd';
+import { publishingApi, waitingForPaidApproval } from './publish/publishingApi';
 import { resolvePublishingAssets } from './publish/resolvePublishingAssets';
 
 function useLocalFormatOptionsMessages() {
@@ -80,14 +78,18 @@ export function PaidPublisherBlock({
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { show } = useToast();
+  const [account, setAccount] = useState('');
+  const [review, setReview] = useState<{
+    key: string;
+    preview: Extract<PaidCanvasCreativeReplacementResponse, { mode: 'preview' }>;
+  }>();
   const [query, setQuery] = useState('');
   const [paidTargets, setPaidTargets] = useState<PaidCanvasTarget[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionPending, setActionPending] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const format = data.format ?? 'image';
   const handles = inputHandles({ ...data, format });
 
@@ -109,10 +111,23 @@ export function PaidPublisherBlock({
   const expectedAssetCount = format === 'carousel' ? handles.length : 1;
   const assetsReady = assets.length === expectedAssetCount;
 
+  const reviewKey = JSON.stringify([
+    brandId,
+    data.adAccountId,
+    data.campaignId,
+    data.adsetId,
+    data.targetAdId,
+    data.expectedCreativeId,
+    format,
+    assets,
+  ]);
+  const preview = review?.key === reviewKey ? review.preview : undefined;
   const paidLevel = !data.campaignId ? 'campaign' : !data.adsetId ? 'adset' : 'ad';
 
   useEffect(() => {
     if (!brandId) return;
+    let current = true;
+    setPaidTargets([]);
     const timer = window.setTimeout(async () => {
       setLoading(true);
       setSearchError(null);
@@ -126,17 +141,22 @@ export function PaidPublisherBlock({
           query: query || undefined,
           limit: 20,
         });
+        if (!current) return;
         if (result.adAccountId !== data.adAccountId) {
           patchData({ adAccountId: result.adAccountId });
         }
         setPaidTargets(result.items);
       } catch (error) {
+        if (!current) return;
         setSearchError(error instanceof Error ? error.message : 'Search failed');
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
   }, [
     brandId,
     data.adAccountId,
@@ -209,28 +229,32 @@ export function PaidPublisherBlock({
         format,
         assets,
       };
-      const result = data.confirmToken
+      const result = preview
         ? await publishingApi.replacePaid({
             ...identity,
             mode: 'confirm',
-            confirmToken: data.confirmToken,
+            confirmToken: preview.confirmToken,
           })
         : await publishingApi.replacePaid({ ...identity, mode: 'preview' });
       if (result.mode === 'preview') {
-        patchData({
-          confirmToken: result.confirmToken,
-          confirmationExpiresAt: result.expiresAt,
-          error: undefined,
-        });
+        setReview({ key: reviewKey, preview: result });
         show({
-          title: result.requiresApproval
+          title: result.active
             ? translateUi('active_ad_replacement_ready_3582ac05')
             : translateUi('paused_ad_draft_ready_b5585370'),
           description: translateUi('review_the_selected_ad_and_click_co_441ddd10'),
           variant: 'warning',
         });
-      } else {
+      } else if (result.mode === 'indeterminate') {
+        setReview(undefined);
         patchData({
+          confirmToken: undefined,
+          paidReceipt: { status: 'indeterminate', operationId: result.operationId },
+        });
+      } else {
+        setReview(undefined);
+        patchData({
+          paidReceipt: undefined,
           confirmToken: undefined,
           replacementId: result.replacementId,
           previousCreativeId: result.previousCreativeId,
@@ -246,6 +270,11 @@ export function PaidPublisherBlock({
         });
       }
     } catch (error) {
+      if (preview?.requiresApproval && waitingForPaidApproval(error)) {
+        show({ title: translateUi('paidAdminRequired'), variant: 'warning' });
+        return;
+      }
+      setReview(undefined);
       const message = uiErrorText(error);
       patchData({ error: message, confirmToken: undefined });
       show({
@@ -256,9 +285,25 @@ export function PaidPublisherBlock({
     } finally {
       setActionPending(false);
     }
-  }, [assets, brandId, data, format, patchData, show, uiErrorText, translateUi]);
+  }, [
+    assets,
+    brandId,
+    data,
+    format,
+    patchData,
+    show,
+    uiErrorText,
+    translateUi,
+    preview,
+    reviewKey,
+  ]);
 
-  const actionDisabled = actionPending || !assetsReady || !data.targetAdId;
+  const actionDisabled =
+    actionPending ||
+    !assetsReady ||
+    !data.targetAdId ||
+    !data.expectedCreativeId ||
+    data.paidReceipt?.status === 'indeterminate';
 
   return (
     <div
@@ -282,16 +327,20 @@ export function PaidPublisherBlock({
         <NodeTitleBar icon={Megaphone} label={translateUi('paid_ad_204bde5d')}>
           <NodeBadge>Meta</NodeBadge>
         </NodeTitleBar>
-        <NodeContent className="flex min-h-0 flex-1 flex-col gap-1.5 p-1.5 text-xs">
+        <NodeContent className="nowheel flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5 text-xs [&>*]:shrink-0">
           {/* Terminal handoff — a canvas run never executes a publisher sink. The
               delivery below is the explicit handoff (same service as studio_deliver). */}
           <p
             data-testid="publisher-handoff-state"
             className="-mx-1.5 -mt-1.5 border-b border-border/60 bg-muted/50 px-2 py-1 text-2xs text-muted-foreground"
           >
-            {data.publishedAt
-              ? translateUi('delivered_ad_creative_replaced_d21fe15c')
-              : translateUi('delivery_handoff_a_canvas_run_never_5b17a56d')}
+            {data.paidReceipt?.status === 'PAUSED'
+              ? translateUi('pausedAdCreated', { adId: data.paidReceipt.adId })
+              : data.paidReceipt?.status === 'indeterminate'
+                ? translateUi('paidUncertain', { operationId: data.paidReceipt.operationId })
+                : data.publishedAt
+                  ? translateUi('delivered_ad_creative_replaced_d21fe15c')
+                  : translateUi('delivery_handoff_a_canvas_run_never_5b17a56d')}
           </p>
 
           <select
@@ -336,6 +385,28 @@ export function PaidPublisherBlock({
               ? translateUi('meta_account_value0_c37c14e2', { value0: String(data.adAccountId) })
               : translateUi('resolving_meta_account_f151c8e1')}
           </p>
+          {!data.campaignId && (
+            <div className="nodrag flex gap-1">
+              <Input
+                className="h-7 min-w-0 text-xs"
+                aria-label={translateUi('paidAccount')}
+                placeholder={translateUi('paidAccount')}
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!/^(act_)?[0-9]+$/.test(account.trim())}
+                onClick={() => {
+                  patchData({ adAccountId: account.trim(), confirmToken: undefined });
+                  setAccount('');
+                }}
+              >
+                {translateUi('paidChange')}
+              </Button>
+            </div>
+          )}
           {data.campaignId ? (
             <button
               type="button"
@@ -372,6 +443,39 @@ export function PaidPublisherBlock({
             </button>
           ) : null}
 
+          {brandId &&
+            data.adAccountId &&
+            data.campaignId &&
+            data.adsetId &&
+            format !== 'carousel' &&
+            assetsReady &&
+            assets[0] &&
+            data.paidReceipt?.status !== 'indeterminate' && (
+              <CreatePausedAd
+                key={reviewKey}
+                brandId={brandId}
+                adAccountId={data.adAccountId}
+                campaignId={data.campaignId}
+                adsetId={data.adsetId}
+                asset={assets[0]}
+                onReceipt={(result) => {
+                  setReview(undefined);
+                  patchData({
+                    confirmToken: undefined,
+                    paidReceipt:
+                      result.mode === 'confirm'
+                        ? {
+                            status: result.status,
+                            adId: result.adId,
+                            creativeId: result.creativeId,
+                            appliedAt: result.appliedAt,
+                            operationId: result.operationId,
+                          }
+                        : { status: 'indeterminate', operationId: result.operationId },
+                  });
+                }}
+              />
+            )}
           <Input
             className="nodrag h-8 text-xs"
             placeholder={translateUi('paidTargetSearch', { level: paidLevel })}
@@ -379,7 +483,7 @@ export function PaidPublisherBlock({
             onChange={(event) => setQuery(event.target.value)}
           />
 
-          <div className="nodrag -mx-1.5 min-h-0 flex-1 overflow-y-auto border-y border-border/60">
+          <div className="nodrag -mx-1.5 min-h-20 flex-1 overflow-y-auto border-y border-border/60">
             {loading ? (
               <p className="p-2 text-muted-foreground">{translateUi('searching_c31723ab')}</p>
             ) : null}
@@ -425,6 +529,21 @@ export function PaidPublisherBlock({
               'library_assets_connected_f3532389',
             )}{' '}
           </p>
+          {preview && (
+            <div role="status" className="break-words text-2xs">
+              {translateUi('paidReview', {
+                ad: data.targetAdName ?? data.targetAdId ?? '',
+                creative: data.expectedCreativeId ?? '',
+                assets: assets.map((asset) => asset.versionId ?? asset.assetId).join(', '),
+              })}
+              {preview.requiresApproval && (
+                <p>
+                  {translateUi('paidAdminRequired')} · …{preview.confirmToken.slice(-6)} ·{' '}
+                  {new Date(preview.expiresAt).toLocaleTimeString()}
+                </p>
+              )}
+            </div>
+          )}
           {data.error ? (
             <p className="rounded bg-destructive/10 p-2 text-2xs text-destructive">
               {workflowNodeError(data, translateUi)}
@@ -443,7 +562,7 @@ export function PaidPublisherBlock({
             <Send className="mr-1.5" />
             {actionPending
               ? translateUi('working_5474eef8')
-              : data.confirmToken
+              : preview
                 ? translateUi('confirm_replacement_60b87460')
                 : translateUi('preview_replacement_bb66a07b')}
           </Button>
@@ -475,11 +594,11 @@ export function PaidPublisherBlock({
           style={{ top: `${((index + 1) / (handles.length + 1)) * 100}%` }}
           title={handle.label}
         >
-          <Handle
+          <PortHandle
             type="target"
             position={Position.Left}
             id={handle.id}
-            className="studio-handle !h-4 !w-4 !border-2"
+            className="!h-4 !w-4 !border-2"
           />
         </div>
       ))}

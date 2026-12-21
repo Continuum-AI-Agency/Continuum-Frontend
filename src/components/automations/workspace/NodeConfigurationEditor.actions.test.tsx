@@ -29,12 +29,17 @@ function makeNode(type: AutomationWorkflowNode['type']): AutomationWorkflowNode 
 
 /** Renders the editor with no brand in scope, which is the degraded path every
  *  picker must support: the stored id stays editable as plain text. */
-function renderEditor(node: AutomationWorkflowNode, onChange: (config: unknown) => void) {
+function renderEditor(
+  node: AutomationWorkflowNode,
+  onChange: (config: unknown) => void,
+  organicReview = false,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <NodeConfigurationEditor
         node={node}
+        organicReview={organicReview}
         disabled={false}
         sourceCapabilities={null}
         onChange={onChange as never}
@@ -158,6 +163,21 @@ describe('action.organic_publish editor', () => {
 });
 
 describe('action.ai_studio_generate editor', () => {
+  test('Organic requires a review room and migrates a stored pipeline without exposing new pipeline choices', () => {
+    const node = makeNode('action.ai_studio_generate');
+    if (node.type !== 'action.ai_studio_generate') throw new Error('missing studio action');
+    node.config.pipelineId = PIPELINE_ID;
+    node.config.pipelineInputs = [{ portId: 'brief', text: 'example' }];
+    const changed = mock();
+    renderEditor(node, changed, true);
+    expect(screen.getByText(/Organic saves a proposal/)).toBeTruthy();
+    expect(screen.getByPlaceholderText('Choose a saved Canvas room')).toBeTruthy();
+    expect(screen.queryByLabelText(/published pipeline/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace pipeline with a proposal' }));
+    expect(changed.mock.calls[0]?.[0]).toMatchObject({ pipelineId: null, pipelineInputs: [] });
+    expectParses(node, changed.mock.calls[0]?.[0]);
+  });
+
   test('exposes the generator and output bound rather than a workflow id', () => {
     const node = makeNode('action.ai_studio_generate');
     const onChange = mock();

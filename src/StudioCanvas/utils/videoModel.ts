@@ -15,7 +15,6 @@ export type {
 } from '@continuum/contracts';
 export {
   DEFAULT_VIDEO_GENERATOR_MODEL,
-  getVideoGeneratorBackendModel,
   getVideoGeneratorImageLimit,
   getVideoGeneratorImageReferenceHandle,
   getVideoGeneratorProvider,
@@ -25,9 +24,7 @@ export {
   isVideoGeneratorNodeType,
   resolveVideoGeneratorModel,
   resolveVideoGeneratorReferenceMode,
-  supportsVideoGeneratorFrameInputs,
   supportsVideoGeneratorReferenceImages,
-  supportsVideoGeneratorReferenceVideo,
   VIDEO_FRAME_HANDLES,
   VIDEO_GENERATOR_MODEL_GROUPS,
   VIDEO_GENERATOR_MODEL_LABELS,

@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { Textarea } from '@/components/ui/textarea';
 import { useSession } from '@/hooks/useSession';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { readCanvasLibraryContext } from '@/lib/creative-assets/canvasLibrarySource';
 import { requestAssetReviewOperation } from '@/lib/library/creativeOperations';
 import {
   fetchReviewPingTargets,
@@ -27,10 +28,15 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export type RequestReviewButtonProps = {
   brandId: string;
-  asset: MediaAsset;
+  asset: Pick<MediaAsset, 'id' | 'title' | 'fileName'>;
+  expectedVersionId?: string;
 };
 
-export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps) {
+export function RequestReviewButton({
+  brandId,
+  asset,
+  expectedVersionId,
+}: RequestReviewButtonProps) {
   const uiErrorText = useUiErrorMessage();
 
   const translateUi = useUiTranslations('library');
@@ -76,7 +82,22 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
     setSubmitting(true);
     try {
       const trimmedMessage = message.trim();
-      await requestAssetReviewOperation(createSupabaseBrowserClient(), {
+      const client = createSupabaseBrowserClient();
+      if (expectedVersionId) {
+        const { assets } = await readCanvasLibraryContext(client, {
+          brandId,
+          assetIds: [asset.id],
+        });
+        if (
+          !assets.some(
+            (a) => a.id === asset.id && !a.deletedAt && a.headVersionId === expectedVersionId,
+          )
+        ) {
+          toast.show({ title: translateUi('reviewVersionChanged'), variant: 'error' });
+          return;
+        }
+      }
+      const request = await requestAssetReviewOperation(client, {
         brandId,
         assetId: asset.id,
         reviewerUserIds: [...selectedIds],
@@ -84,6 +105,10 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
         ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
         idempotencyKey: crypto.randomUUID(),
       });
+      if (expectedVersionId && request.versionId !== expectedVersionId) {
+        toast.show({ title: translateUi('reviewHeadMoved'), variant: 'error' });
+        return;
+      }
       const result = await sendReviewPing({
         brandId,
         assetId: asset.id,

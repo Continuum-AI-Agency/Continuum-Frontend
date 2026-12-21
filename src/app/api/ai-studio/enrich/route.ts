@@ -12,7 +12,8 @@
 // workflow. Path 2 is therefore the primary path for all locally-uploaded docs.
 //
 // Streaming: SSE with `text` delta events + `complete` event so
-// useWorkflowExecution can stream the enriched prompt token-by-token.
+// the prompt box's Enrich (StudioCanvas/utils/nodeAssist.ts) streams the enriched prompt
+// token-by-token.
 
 import { claimsIdentityOf } from '@/lib/auth/claims';
 import { type NextRequest, NextResponse } from 'next/server';

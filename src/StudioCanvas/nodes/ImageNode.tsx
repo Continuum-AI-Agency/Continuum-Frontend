@@ -4,20 +4,17 @@ import {
   type ImageReformatCompletedData,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import {
-  CheckCircle2,
   Copy,
   Crop,
   Expand,
   Image as ImageIcon,
-  Loader2,
   RotateCw,
   Scaling,
   SquarePen,
@@ -25,7 +22,6 @@ import {
   Unlink,
   Upload,
   X,
-  XCircle,
 } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -44,6 +40,7 @@ import {
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,
+  ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
@@ -75,6 +72,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ImageNodeData, ImageReferenceType, StudioNode } from '../types';
 import { simplifyAspectRatio, snapNodeDimensionsToAspectRatio } from '../utils/aspectRatioSizing';
@@ -85,7 +83,9 @@ import { resolveCanvasDropBase64 } from '../utils/resolveCanvasDropBase64';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
 import { stageAndUploadReferenceFile, uploadReferenceFile } from '../utils/uploadReferenceFile';
 import { NodeDownloadButton } from './NodeDownloadButton';
-import { referenceStatusBadge } from './referenceStatusBadge';
+import { PortHandle } from './PortHandle';
+import { ReferenceCaption } from './ReferenceCaption';
+import { VideoEditMenuItem } from './timeline/VideoEditMenuItem';
 
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
@@ -112,16 +112,14 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const [preview, setPreview] = useState<string | undefined>(data.image);
   const [refType, setRefType] = useState<string>(data.referenceType || 'default');
   const [markupOpen, setMarkupOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
-  const refBadge = referenceStatusBadge(data.referenceStatus, translateUi);
 
   const handleRefTypeChange = useCallback(
     (value: string) => {
@@ -132,9 +130,11 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     [id, updateNodeData, triggerSave],
   );
 
-  const imageConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'image',
-  ).length;
+  const imageConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'image',
+  }).length;
 
   const snapNodeToAspectRatio = useCallback(
     (value: string) => {
@@ -516,7 +516,11 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
           referenceStatus: 'ready',
         },
       };
-      store.setNodes(resolveCollisions([...store.nodes, derivedNode]) as StudioNode[]);
+      store.setNodes(
+        resolveCollisions([...store.nodes, derivedNode], {
+          movedIds: new Set([derivedNode.id]),
+        }) as StudioNode[],
+      );
       store.triggerSave();
       show({
         title: translateUi('value0_copy_added_562d8295', { value0: String(result.aspectRatio) }),
@@ -568,6 +572,13 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                 isVisible={selected}
                 lineClassName="border-brand-primary/60"
                 handleClassName="h-3 w-3 bg-brand-primary border-2 border-background rounded-full"
+              />
+              <ReferenceCaption
+                fileName={data.fileName}
+                referenceStatus={data.referenceStatus}
+                hasMarkup={data.hasMarkup}
+                attribution={preview ? data.attribution : undefined}
+                onRetry={handleRetryUpload}
               />
               <CanvasNode
                 handles={{ target: false, source: false }}
@@ -708,81 +719,6 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                           draggable={false}
                         />
                       )}
-                      {data.hasMarkup && (
-                        <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-amber-500/90 px-1.5 py-0.5 text-3xs font-medium text-white shadow-sm">
-                          <SquarePen className="h-2.5 w-2.5" />
-                          <span>{translateUi('marked_up_fd4d094c')}</span>
-                        </div>
-                      )}
-                      {/* Stock licences require the photographer to be credited
-                          and linked wherever the photo is shown, so the credit
-                          travels with the node rather than living in the picker. */}
-                      {data.attribution && (
-                        <div className="absolute inset-x-0 bottom-0 z-10 truncate bg-black/55 px-1.5 py-0.5 text-3xs text-white">
-                          <a
-                            href={data.attribution.photographerUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="hover:underline"
-                            onMouseDown={(event) => event.stopPropagation()}
-                          >
-                            {data.attribution.photographerName}
-                          </a>
-                          {translateUi('unsplashCreditOn')}
-                          <a
-                            href={data.attribution.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="hover:underline"
-                            onMouseDown={(event) => event.stopPropagation()}
-                          >
-                            Unsplash
-                          </a>
-                        </div>
-                      )}
-                      {refBadge && refBadge.tone !== 'error' && (
-                        <div
-                          className={cn(
-                            'absolute top-2 right-2 z-10 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-medium text-white shadow-sm',
-                            refBadge.tone === 'processing' && 'bg-blue-500/90',
-                            refBadge.tone === 'ready' && 'bg-emerald-500/90',
-                          )}
-                        >
-                          {refBadge.tone === 'processing' && (
-                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                          )}
-                          {refBadge.tone === 'ready' && <CheckCircle2 className="h-2.5 w-2.5" />}
-                          <span>{refBadge.label}</span>
-                        </div>
-                      )}
-                      {refBadge && refBadge.tone === 'error' && (
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <div className="absolute top-2 right-2 z-10 flex cursor-help items-center gap-1 rounded-full bg-red-500/90 px-1.5 py-0.5 text-3xs font-medium text-white shadow-sm">
-                                <XCircle className="h-2.5 w-2.5" />
-                                <span>{refBadge.label}</span>
-                              </div>
-                            }
-                          />
-                          <TooltipContent className="flex max-w-[220px] flex-col items-start gap-1.5">
-                            <p className="text-xs">
-                              {translateUi('upload_failed_try_again_eb575f9b')}
-                            </p>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="h-6 px-2 text-xs"
-                              onMouseDown={(event) => event.stopPropagation()}
-                              onClick={handleRetryUpload}
-                            >
-                              <RotateCw className="mr-1 h-3 w-3" /> {translateUi(
-                                'retry_942087cc',
-                              )}{' '}
-                            </Button>
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
                     </div>
                   ) : (
                     <Label
@@ -812,24 +748,18 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                     className="hidden"
                     onChange={handleFileUpload}
                   />
-
-                  {data.fileName && (
-                    <div className="absolute bottom-0 left-0 right-0 px-2 py-1 bg-surface/90 backdrop-blur border-t border-subtle text-3xs text-secondary truncate">
-                      {data.fileName}
-                    </div>
-                  )}
                 </NodeContent>
               </CanvasNode>
 
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="image"
                       style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />
@@ -843,7 +773,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
             </div>
           }
         />
-        <ContextMenuContent className="w-56">
+        <ContextMenuContent className="w-64">
           <ContextMenuLabel>{translateUi('image_reference_09054aa6')}</ContextMenuLabel>
           <ContextMenuSub>
             <ContextMenuSubTrigger>{translateUi('reference_type_20a7ecd1')}</ContextMenuSubTrigger>
@@ -862,47 +792,37 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
           {preview && (
             <>
               <ContextMenuSeparator />
-              <ContextMenuSub>
-                <ContextMenuSubTrigger
-                  disabled={quickReformat.unavailable || Boolean(quickReformat.running)}
-                >
-                  <Scaling className="mr-2 h-4 w-4" /> {translateUi('reformat_image_b86c06cf')}
-                </ContextMenuSubTrigger>
-                <ContextMenuSubContent className="w-52">
-                  <ContextMenuSub>
-                    <ContextMenuSubTrigger>
-                      <Crop className="mr-2 h-4 w-4" /> {translateUi('fast_crop_6fae1d28')}
-                    </ContextMenuSubTrigger>
-                    <ContextMenuSubContent className="w-48">
-                      {IMAGE_REFORMAT_PRESETS.map((preset) => (
-                        <ContextMenuItem
-                          key={preset}
-                          onClick={() => void quickReformat.reformat('crop', preset)}
-                        >
-                          {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
-                        </ContextMenuItem>
-                      ))}
-                    </ContextMenuSubContent>
-                  </ContextMenuSub>
-                  <ContextMenuSub>
-                    <ContextMenuSubTrigger>
-                      <Expand className="mr-2 h-4 w-4" /> {translateUi(
-                        'smart_expand_7ac343b0',
-                      )}{' '}
-                    </ContextMenuSubTrigger>
-                    <ContextMenuSubContent className="w-48">
-                      {IMAGE_REFORMAT_PRESETS.map((preset) => (
-                        <ContextMenuItem
-                          key={preset}
-                          onClick={() => void quickReformat.reformat('smart_expand', preset)}
-                        >
-                          {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
-                        </ContextMenuItem>
-                      ))}
-                    </ContextMenuSubContent>
-                  </ContextMenuSub>
-                </ContextMenuSubContent>
-              </ContextMenuSub>
+              <VideoEditMenuItem nodeId={id} />
+              {(['crop', 'smart_expand'] as const).map((operation) => (
+                <ContextMenuGroup key={operation}>
+                  <ContextMenuLabel className="flex items-center gap-2">
+                    {operation === 'crop' ? (
+                      <>
+                        <Crop className="size-4" />
+                        {translateUi('fast_crop_6fae1d28')}
+                      </>
+                    ) : (
+                      <>
+                        <Expand className="size-4" />
+                        {translateUi('smart_expand_7ac343b0')}
+                      </>
+                    )}
+                  </ContextMenuLabel>
+                  <div className="flex flex-wrap gap-1">
+                    {IMAGE_REFORMAT_PRESETS.map((preset) => (
+                      <ContextMenuItem
+                        key={preset}
+                        className="bg-muted text-xs"
+                        disabled={quickReformat.unavailable || Boolean(quickReformat.running)}
+                        onClick={() => void quickReformat.reformat(operation, preset)}
+                      >
+                        {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
+                      </ContextMenuItem>
+                    ))}
+                  </div>
+                </ContextMenuGroup>
+              ))}
+              <ContextMenuSeparator />
               <ContextMenuItem onClick={() => setMarkupOpen(true)}>
                 <SquarePen className="mr-2 h-4 w-4" /> {translateUi('markup_image_b4118435')}
               </ContextMenuItem>
@@ -923,10 +843,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

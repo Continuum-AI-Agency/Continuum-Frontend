@@ -164,6 +164,27 @@ export const STUDIO_NODE_REGISTRY = {
     runnable: false,
     producesMedia: false,
   },
+  unsplashSearch: {
+    label: 'Unsplash Search',
+    description:
+      'Fresh Unsplash photos for a query on every run, credited and saved to the Library',
+    category: 'image',
+    provider: 'continuum',
+    purpose:
+      'a re-runnable Unsplash source — `data.query` and `data.count` (1–24). Every run searches again and emits the photos as a collection on `image`, hotlinked with their photographer credit (never stored: Unsplash requires its urls be used as returned), so generators wired to it run once per photo',
+    runnable: true,
+    producesMedia: true,
+  },
+  instagramPull: {
+    label: 'Instagram Pull',
+    description: "An account's latest posts on every run, saved to the Library",
+    category: 'image',
+    provider: 'continuum',
+    purpose:
+      "a re-runnable Instagram source — `data.handle` (empty = the brand's own connected account; otherwise a public business or creator account) and `data.count` (1–24). Every run reads the latest posts, saves each cover to the Library, and emits them as a collection on `image`",
+    runnable: true,
+    producesMedia: true,
+  },
   layerEditor: {
     label: 'Layer Editor',
     description: 'Stack, place and blend stills into one composed image',
@@ -261,6 +282,27 @@ export const STUDIO_NODE_REGISTRY = {
     producesMedia: true,
     signatureFields: FAST_CUT_SIGNATURE_FIELDS,
   },
+  direction: {
+    label: 'Direction',
+    description: 'The cut as JSON — shot order and exact durations',
+    category: 'video',
+    provider: 'continuum',
+    purpose:
+      'the cut as an editable JSON sequence in `data.sequence`: an ordered list of shots, each `{id, durationSec, prompt}` (generate it) or `{id, durationSec, assetId, inSec?}` (cut it from a Library clip). `shots` fans every wired generator out once per generated shot, at the shortest length its model renders that covers the shot; `direction` wires into a `sequence` node, which makes the cut. A shot may come in with `transition: {type: crossDissolve|fade|dipWhite, durationSec}` (crossDissolve overlaps the shot before; fade/dipWhite dip through black/white)',
+    // Settles at once, like a batch: its outputs are its own data.
+    runnable: true,
+    producesMedia: false,
+  },
+  sequence: {
+    label: 'Sequence',
+    description: 'Cut the shots of a Direction in order, each to its exact length',
+    category: 'video',
+    provider: 'continuum',
+    purpose:
+      'makes the cut a `direction` describes: wire the direction into `direction-in` and the generators that fanned over its `shots` into `clips-in` (nothing, when every shot is a Library clip). Trims each shot to [inSec, inSec + durationSec] on a 30 fps grid, splices them in direction order and files one MP4 in the Library. ONE music bed may go into `audio-in` (data.musicGainDb, default -12; data.clipAudio keep|mute)',
+    runnable: true,
+    producesMedia: true,
+  },
   hyperframesAgent: {
     label: 'HyperFrames Agent',
     description: 'Agentic HTML video creation with media references',
@@ -336,7 +378,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'action',
     provider: 'continuum',
     purpose:
-      'holds a LIST of inputs (text, images or videos, one kind per batch) and fans the nodes downstream of it out over every item. Two batches can be combined pairwise ("zip") or as every combination ("cross"). Capped at 100 items',
+      'holds a LIST of inputs (text, images or videos, one kind per batch) and fans the nodes downstream of it out over every item. Two batches can be combined pairwise ("zip") or as every combination ("cross"). Capped at 500 items',
     runnable: true,
     // A batch emits references to items that already exist. Nothing new to register.
     producesMedia: false,
@@ -399,13 +441,24 @@ export const STUDIO_NODE_REGISTRY = {
   },
   paidPublisher: {
     label: 'Paid Ad',
-    description: 'Replace creative on a paused or active Meta ad',
+    description: 'Create a paused Meta ad or replace creative on an existing ad',
     category: 'action',
     provider: 'continuum',
     purpose: 'terminal sink — replaces image, carousel, or video creative on an existing Meta ad',
     runnable: false,
     producesMedia: false,
     sink: 'paid',
+  },
+  pipeline: {
+    label: 'Pipeline',
+    description: 'A published pipeline as one box — pinned to a revision, run on the server',
+    category: 'action',
+    provider: 'continuum',
+    purpose:
+      "a published pipeline pinned to one revision, shown collapsed. Its handles are the revision's declared ports (`in:<port>` / `out:<port>`); a run executes the whole pinned pipeline on the server and files each output port's result. Placed from the Templates section with its pin; never created empty",
+    runnable: true,
+    // The pipeline's own generators register what they make; the box files those refs.
+    producesMedia: false,
   },
   apiRender: {
     label: 'Forge Render',
@@ -468,3 +521,49 @@ export const STUDIO_PUBLISHER_NODE_KINDS: Readonly<
 /** The signature recipe for a type, when it is signature-tracked. */
 export const studioNodeSignatureFields = (type: StudioNodeType): readonly string[] | undefined =>
   studioNodeDefinition(type).signatureFields;
+
+/** Task order is shared by discovery in Studio and agent clients. */
+export const STUDIO_TASKS = [
+  'sources',
+  'generate',
+  'edit',
+  'assemble',
+  'automate',
+  'deliver',
+] as const;
+export const STUDIO_NODE_TASK = {
+  string: 'sources',
+  note: 'sources',
+  image: 'sources',
+  video: 'sources',
+  audio: 'sources',
+  document: 'sources',
+  element: 'sources',
+  designRef: 'sources',
+  unsplashSearch: 'sources',
+  instagramPull: 'sources',
+  nanoGen: 'generate',
+  videoGen: 'generate',
+  veoDirector: 'generate',
+  veoFast: 'generate',
+  omniGen: 'generate',
+  hyperframesAgent: 'generate',
+  lipSync: 'generate',
+  action: 'edit',
+  layerEditor: 'edit',
+  extendVideo: 'edit',
+  frameExtract: 'edit',
+  videoDecode: 'edit',
+  timelineEditor: 'assemble',
+  direction: 'assemble',
+  sequence: 'assemble',
+  fastCut: 'assemble',
+  batch: 'automate',
+  router: 'automate',
+  pipeline: 'automate',
+  apiRender: 'automate',
+  export: 'deliver',
+  plannerDraft: 'deliver',
+  organicPublish: 'deliver',
+  paidPublisher: 'deliver',
+} as const satisfies Record<StudioNodeType, (typeof STUDIO_TASKS)[number]>;

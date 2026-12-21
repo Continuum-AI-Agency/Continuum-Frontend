@@ -1525,5 +1525,8 @@
   "live_usecases_fatigue_proposed_forge": "With Forge variations to approve.",
   "live_usecases_fatigue_proposed_task": "No Forge template yet: it stays a task.",
   "live_usecases_fatigue_view": "View in Execute",
-  "live_usecases_fatigue_failed": "Could not propose it."
+  "live_usecases_fatigue_failed": "Could not propose it.",
+  "live_review_studio": "Review canvas run",
+  "liveAdOpen": "Create variations in Canvas",
+  "liveAdFailed": "Couldn’t open this ad. Try again."
 }

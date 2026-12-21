@@ -1,9 +1,7 @@
 'use client';
 
 import {
-  DEFAULT_REEL_VIDEO_BATCH_MAX,
   matchPublishFormat,
-  type OneShotPostResponse,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
   type PublishPlatform,
@@ -36,7 +34,6 @@ import { brandStorageKeyAiStudioLastDraft } from '@/lib/organic/ai-studio-bridge
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
-import { mapOneShotPostResponseToCalendarDraft } from '@/lib/organic/mapPlacementToDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
@@ -49,9 +46,8 @@ import { getLocalStorageJSON, removeLocalStorage, setLocalStorageJSON } from '@/
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
 import { buildCalendarPlanRequest } from '../calendar-plan/buildCalendarPlanRequest';
-import { CalendarPlanCard } from '../calendar-plan/CalendarPlanCard';
 import { useCalendarPlan } from '../calendar-plan/useCalendarPlan';
-import { useAiStudioHandoff } from '../hooks/useAiStudioHandoff';
+import { useAiStudioApplyOnReturn, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
 import { useCalendarDnD } from '../hooks/useCalendarDnD';
@@ -114,7 +110,6 @@ import type {
   OrganicCalendarPostedContent,
   OrganicCreationStep,
   OrganicEditorSlide,
-  OrganicPlatformTag,
   OrganicTrendType,
 } from './types';
 
@@ -277,6 +272,7 @@ function OrganicCalendarWorkspaceInner({
     gridError,
     dateRange,
     setDateRange,
+    focusedDayId,
     setFocusedDayId,
     editingDraftId,
     beginEditingDraft,
@@ -307,6 +303,7 @@ function OrganicCalendarWorkspaceInner({
       gridError: state.gridError,
       dateRange: state.dateRange,
       setDateRange: state.setDateRange,
+      focusedDayId: state.focusedDayId,
       setFocusedDayId: state.setFocusedDayId,
       editingDraftId: state.editingDraftId,
       beginEditingDraft: state.beginEditingDraft,
@@ -519,6 +516,7 @@ function OrganicCalendarWorkspaceInner({
   }, [trendTypes, trends]);
 
   const { weekStart, setWeekStart, monthAnchorDate, setMonthAnchorDate } = usePlannerDateAnchors({
+    focusedDayId,
     initialWeekStart: initialWeekStart ?? undefined,
     persistedWeekStartId,
     now: new Date(
@@ -758,12 +756,8 @@ function OrganicCalendarWorkspaceInner({
     [gridDays, weekStart, uiLocale],
   );
 
-  // Generate proposes a plan for the visible week; nothing is generated until the plan
-  // card is approved, and the run then reports through BulkRunPanel under the toolbar.
-  // The button waits for the drafts fetch: before hydration the week is a one-day scaffold
-  // and a click proposed two slots for a week that holds a sketched placeholder.
-  const calendarPlan = useCalendarPlan();
-  const proposeCalendarPlan = calendarPlan.propose;
+  // Preserve the week and actual placement targets as an editable chat brief.
+  const proposeCalendarPlan = useCalendarPlan();
   const handleGeneratePlan = React.useCallback(() => {
     if (!brandProfileId) return;
     void proposeCalendarPlan(
@@ -1216,20 +1210,6 @@ function OrganicCalendarWorkspaceInner({
     [bulkDeleteDrafts, requestDraftDeletion],
   );
 
-  const handleOneShotCreated = React.useCallback(
-    (response: OneShotPostResponse) => {
-      const created = mapOneShotPostResponseToCalendarDraft(response);
-      if (!created) {
-        void refetchCalendarDrafts();
-        return;
-      }
-
-      addDraft(created.dayId, created.draft);
-      handleSelect(created.draft.id, false);
-    },
-    [addDraft, handleSelect, refetchCalendarDrafts],
-  );
-
   // One-click "Generate from this trend": open the composer pre-seeded with the
   // trend tagged, on the trend's best schedulable platform.
   const handleGenerateFromTrend = React.useCallback(
@@ -1262,22 +1242,24 @@ function OrganicCalendarWorkspaceInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { handleOpenDraftInAiStudio } = useAiStudioHandoff({
+  useAiStudioApplyOnReturn({
     brandProfileId,
-    weekStartId,
-    selectedDraft,
     updateDraftById,
     setSelectedDraftId,
     isCalendarHydrated,
   });
 
-  // The AI Studio context's value: every draft card reads it, so it must not change per edit.
-  const handleOpenDraftInStudio = React.useCallback(
+  // Every creative action on a draft (open in the studio, enrich, generate media) asks the
+  // Organic chat for a Canvas proposal about that draft; nothing generates from here.
+  const { requestCreativeFor } = useCreativeHandoff({ brandName });
+
+  // The handoff context's value: every draft card reads it, so it must not change per edit.
+  const handleRequestDraftCreative = React.useCallback(
     (draftId: string) => {
       const found = findLoadedDraft(draftId);
-      if (found) handleOpenDraftInAiStudio(found);
+      if (found) requestCreativeFor([found]);
     },
-    [handleOpenDraftInAiStudio],
+    [requestCreativeFor],
   );
 
   const { approveAndSchedule } = useApproveScheduleDraft();
@@ -1324,49 +1306,8 @@ function OrganicCalendarWorkspaceInner({
     [rescheduleMany, selectedIds, clearAll],
   );
 
-  // Bulk "Generate media" — opt-in Step-3 realization for image/carousel/reel
-  // drafts. Reel and image batches both flow through this single hook so the
-  // in-flight feed registers a backendJobId and server-side cancel works.
-  const {
-    generateDraftMedia,
-    isGenerating: isGeneratingMedia,
-    expandDrafts,
-    stitchDraftReel,
-    stitchingDraftIds,
-  } = useGenerateDraftMedia();
-
-  // Per-card stage CTAs: "Enrich" (Stage-2 blueprint sketch) on a text-only
-  // card, "Generate final media" (Stage-3 realize, format-routed) on a
-  // storyboard-ready card. Both need the persisted backend row.
-  const handleEnrichDraft = React.useCallback(
-    (draftId: string) => {
-      const draft = findLoadedDraft(draftId);
-      if (!brandProfileId || !draft?.backendDraftId) return;
-      void expandDrafts(brandProfileId, [{ feId: draft.id, backendDraftId: draft.backendDraftId }]);
-    },
-    [brandProfileId, expandDrafts],
-  );
-
-  const handleRealizeDraft = React.useCallback(
-    (draftId: string) => {
-      const draft = findLoadedDraft(draftId);
-      if (draft?.mediaSuggestion?.reel?.composition) {
-        handleOpenDraftInAiStudio(draft);
-        return;
-      }
-      const previewRevision = draft?.mediaSuggestion?.previewRevision;
-      if (!brandProfileId || !draft?.backendDraftId || !previewRevision) return;
-      void generateDraftMedia(brandProfileId, [
-        {
-          feId: draft.id,
-          backendDraftId: draft.backendDraftId,
-          format: draft.format ?? '',
-          previewRevision,
-        },
-      ]);
-    },
-    [brandProfileId, generateDraftMedia, handleOpenDraftInAiStudio],
-  );
+  // The render inbox claims a reel whose composition already exists; it generates nothing.
+  const { stitchDraftReel, stitchingDraftIds } = useGenerateDraftMedia();
 
   const handleStitchDraft = React.useCallback(
     (draftId: string) => {
@@ -1390,87 +1331,22 @@ function OrganicCalendarWorkspaceInner({
     [brandProfileId, stitchDraftReel],
   );
 
-  // Selected reel drafts that carry a persisted storyboard and have not yet been
-  // prepared as editable compositions — the eligible set for the gated batch.
-  const reelTargets = React.useMemo(() => {
+  // Bulk "Generate media" asks for ONE Canvas proposal covering the selected drafts that
+  // still have no media of their own (not ready, not user-supplied).
+  const creativeTargets = React.useMemo(() => {
     const selected = new Set(selectedIds);
-    return drafts
-      .filter((d) => selected.has(d.id))
-      .filter((d) => {
-        const format = (d.format ?? '').toLowerCase();
-        const reel = d.mediaSuggestion?.reel;
-        const hasStoryboard = Array.isArray(reel?.scenes) && reel.scenes.length > 0;
-        return (
-          (format === 'reel' || format === 'video') &&
-          hasStoryboard &&
-          reel?.generated !== true &&
-          !reel?.composition &&
-          Boolean(d.backendDraftId)
-        );
-      })
-      .filter((d) => Boolean(d.mediaSuggestion?.previewRevision))
-      .map((d) => ({
-        id: d.id,
-        backendDraftId: d.backendDraftId as string,
-        previewRevision: d.mediaSuggestion?.previewRevision as string,
-      }));
+    return drafts.filter((d) => {
+      if (!selected.has(d.id) || !d.backendDraftId) return false;
+      const ms = d.mediaSuggestion?.mediaStatus;
+      return !ms || ms === 'pending' || ms === 'generating';
+    });
   }, [drafts, selectedIds]);
 
-  const handleGenerateReels = React.useCallback(() => {
-    if (!brandProfileId || reelTargets.length === 0) return;
-    // Cap the batch client-side (the backend also enforces this) so the user
-    // gets clear feedback instead of an opaque 400.
-    const capped = reelTargets.slice(0, DEFAULT_REEL_VIDEO_BATCH_MAX);
-    if (typeof window !== 'undefined') {
-      const approxClips = capped.length * 4;
-      const confirmed = window.confirm(
-        uiText('reelBatchConfirmation', {
-          count: capped.length,
-          clips: approxClips,
-          hasOverflow: reelTargets.length > capped.length ? 'yes' : 'no',
-          selected: reelTargets.length,
-          maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
-        }),
-      );
-      if (!confirmed) return;
-    }
-    void generateDraftMedia(
-      brandProfileId,
-      capped.map((t) => ({
-        feId: t.id,
-        backendDraftId: t.backendDraftId,
-        format: 'reel',
-        previewRevision: t.previewRevision,
-      })),
-    );
-  }, [brandProfileId, reelTargets, generateDraftMedia, uiText]);
-
-  const mediaGenerationTargets = React.useMemo(() => {
-    const selected = new Set(selectedIds);
-    return drafts
-      .filter(
-        (d) =>
-          selected.has(d.id) &&
-          Boolean(d.backendDraftId) &&
-          Boolean(d.mediaSuggestion?.previewRevision),
-      )
-      .filter((d) => {
-        // Only include drafts pending media generation (not already ready or user-supplied).
-        const ms = d.mediaSuggestion?.mediaStatus;
-        return !ms || ms === 'pending' || ms === 'generating';
-      })
-      .map((d) => ({
-        feId: d.id,
-        backendDraftId: d.backendDraftId as string,
-        format: d.format ?? '',
-        previewRevision: d.mediaSuggestion?.previewRevision as string,
-      }));
-  }, [drafts, selectedIds]);
-
-  const handleBulkGenerateMedia = React.useCallback(() => {
-    if (!brandProfileId || mediaGenerationTargets.length === 0) return;
-    void generateDraftMedia(brandProfileId, mediaGenerationTargets);
-  }, [brandProfileId, mediaGenerationTargets, generateDraftMedia]);
+  const handleBulkRequestCreative = React.useCallback(() => {
+    if (creativeTargets.length === 0) return;
+    requestCreativeFor(creativeTargets);
+    clearAll();
+  }, [clearAll, creativeTargets, requestCreativeFor]);
 
   // Bulk "Attach creative…" — open a library picker once, apply the selection to
   // all selected drafts. The picker's onAttach gives us a resolved PublishingAsset[]
@@ -1726,7 +1602,7 @@ function OrganicCalendarWorkspaceInner({
   const showDock = viewMode !== 'month';
 
   return (
-    <AiStudioHandoffProvider onOpen={brandProfileId ? handleOpenDraftInStudio : null}>
+    <AiStudioHandoffProvider onOpen={brandProfileId ? handleRequestDraftCreative : null}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: planner root is a keyboard-shortcut surface for the whole grid (delete/select), not a single control */}
       <div
         ref={plannerRootRef}
@@ -1784,7 +1660,7 @@ function OrganicCalendarWorkspaceInner({
                     onGeneratePlan={
                       brandProfileId && isCalendarHydrated ? handleGeneratePlan : undefined
                     }
-                    isProposingPlan={calendarPlan.state.phase === 'proposing'}
+                    isProposingPlan={false}
                     onOpenTrends={() => setTrendsDrawerOpen(true)}
                     onCreatePost={(options) =>
                       handleGoDraft({
@@ -1805,13 +1681,6 @@ function OrganicCalendarWorkspaceInner({
                     isFetchingPostedContent={isFetchingPostedContent}
                     onFetchPostedContent={fetchExternalPosts}
                   />
-                  {brandProfileId ? (
-                    <CalendarPlanCard
-                      state={calendarPlan.state}
-                      brandId={brandProfileId}
-                      onDecide={calendarPlan.decide}
-                    />
-                  ) : null}
                 </div>
 
                 {/* One local Suspense boundary and one keyed crossfade with NO exit.
@@ -1868,8 +1737,8 @@ function OrganicCalendarWorkspaceInner({
                             onToggleSelection={handleToggleDraftSelection}
                             onRegenerate={handleRegenerate}
                             onClearFailure={handleClearFailure}
-                            onEnrich={handleEnrichDraft}
-                            onRealize={handleRealizeDraft}
+                            onEnrich={handleRequestDraftCreative}
+                            onRealize={handleRequestDraftCreative}
                             onStitch={handleStitchDraft}
                             onNativeDrop={handleNativeDrop}
                             onSelectPost={handleSelectPost}
@@ -1957,7 +1826,6 @@ function OrganicCalendarWorkspaceInner({
                     trends={resolvedTrends}
                     platformAccountIds={draftAccountIds}
                     initialTrendIds={aiComposer.seedTrendIds}
-                    onCreated={handleOneShotCreated}
                   />
                 )}
               </section>
@@ -1986,18 +1854,12 @@ function OrganicCalendarWorkspaceInner({
           onDelete={handleBulkDelete}
           onMove={handleBulkMove}
           onApprove={handleBulkApprove}
-          reelCount={reelTargets.length}
-          onGenerateReels={brandProfileId ? handleGenerateReels : undefined}
-          isGeneratingReels={isGeneratingMedia}
           onAttachCreative={
             brandProfileId && attachTargetDraftIds.length > 0 ? handleBulkAttachCreative : undefined
           }
           onGenerateMedia={
-            brandProfileId && mediaGenerationTargets.length > 0
-              ? handleBulkGenerateMedia
-              : undefined
+            brandProfileId && creativeTargets.length > 0 ? handleBulkRequestCreative : undefined
           }
-          isGeneratingMedia={isGeneratingMedia}
         />
         {/* Bulk attach creative — one picker selection applied to all selected drafts. */}
         {brandProfileId && (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { BatchItem } from '@continuum/contracts';
-import { crossBatches, zipBatches } from '@continuum/contracts';
+import { crossBatches, MAX_BATCH_ITEMS, zipBatches } from '@continuum/contracts';
 
 import type { NodeOutput } from '../../types/execution';
 import { batchMatrix, matrixCellLabel } from './matrix';
@@ -58,17 +58,11 @@ describe('batchMatrix — cross', () => {
     expect(layout.cellAt(-1, 0)).toBeUndefined();
   });
 
-  it('flags a cell the 100 cap never ran', () => {
-    const wide = Array.from({ length: 11 }, (_, index) => item(`r${index}`));
-    const layout = batchMatrix({
-      combine: 'cross',
-      left: items('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'),
-      right: wide,
-      outputs: [],
-    });
-    expect(layout.cellAt(0, 0)?.capped).toBe(false);
-    // 10 x 11 = 110 pairs; everything from index 100 on was never run.
-    expect(layout.cellAt(9, 10)?.capped).toBe(true);
+  it('agrees with the execution cap at the last run pair and first skipped pair', () => {
+    const right = Array.from({ length: MAX_BATCH_ITEMS }, (_, index) => item(`r${index}`));
+    const layout = batchMatrix({ combine: 'cross', left: items('a', 'b'), right, outputs: [] });
+    expect(layout.cellAt(0, MAX_BATCH_ITEMS - 1)?.capped).toBe(false);
+    expect(layout.cellAt(1, 0)?.capped).toBe(true);
   });
 });
 

@@ -9,12 +9,14 @@
 
 import {
   CREATIVE_WALL_PAGE_SIZE,
+  type CreativeCanvasResponse,
   type CreativeColorBy,
   type CreativeMediaResponse,
   type CreativeRenewalResponse,
   type CreativeRetentionResponse,
   type CreativeUpsellResponse,
   type CreativeWallResponse,
+  creativeCanvasResponseSchema,
   creativeMediaResponseSchema,
   creativeRenewalResponseSchema,
   creativeRetentionResponseSchema,
@@ -41,6 +43,12 @@ const qs = (params: Record<string, string | number | undefined>) =>
     .join('&');
 
 export const creativesApi = {
+  canvasSource: (brandId: string, adId: string, accountId: string) =>
+    request<CreativeCanvasResponse>({
+      path: `${LIVE_CREATIVES_HTTP_PATHS.canvasSource}?${qs({ brandId, adId, accountId })}`,
+      schema: creativeCanvasResponseSchema,
+      cache: 'no-store',
+    }),
   wall: (
     brandId: string,
     options: { colorBy: CreativeColorBy; cursor: number; limit?: number; locale: CreativesLocale },

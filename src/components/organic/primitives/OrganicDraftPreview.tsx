@@ -27,9 +27,7 @@ import {
   ChevronRight,
   Info,
   Library,
-  Loader2,
   Maximize2,
-  PencilRuler,
   Replace,
   Send,
   Trash2,
@@ -45,7 +43,6 @@ import {
 } from '@/components/organic/hooks/useDraftMediaPlacement';
 import { useDraftWithFreshMedia } from '@/components/organic/hooks/useDraftWithFreshMedia';
 import { useDraftMembership } from '@/components/organic/hooks/useFanOutDraft';
-import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
 import { usePublishDraft } from '@/components/organic/hooks/usePublishDraft';
 import { usePublishPlan } from '@/components/organic/hooks/usePublishPlan';
 import {
@@ -59,7 +56,6 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { uploadDraftCreatives } from '@/lib/creative-assets/uploadDraftCreative';
-import { aiStudioHandoffIssue } from '@/lib/organic/ai-studio-bridge';
 import { evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { groupMemberDrafts, isGroup, resolveFrameDraft } from '@/lib/organic/groupDraft';
 import { platformVerdicts } from '@/lib/organic/platformSelection';
@@ -77,6 +73,7 @@ import { formatScheduleWithZone } from '@/lib/organic/scheduleLabel';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
 import { resolveDraftHook } from '@/lib/virality/draftHook';
+import { isDraftReadyForCreative, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useDraftEnrichmentLadder } from '../hooks/useDraftEnrichmentLadder';
 import {
   scheduleFieldPatch,
@@ -84,7 +81,6 @@ import {
   useDraftFieldPersistence,
 } from '../hooks/useDraftFieldEditor';
 import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
-import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { BlueprintStoryboard, resolveStoryboardFrames } from './BlueprintStoryboard';
 import { CarouselSlideStrip } from './CarouselSlideStrip';
 import { type DraftMediaKind, resolveDraftMedia } from './DraftCardMedia';
@@ -114,7 +110,6 @@ import { type DropZoneFallbackAction, PreviewMediaDropZone } from './PreviewMedi
 import { PublishFailureNotice } from './PublishFailureNotice';
 import { SocialPostFrame } from './SocialPostFrame';
 import {
-  frameDayLabel,
   frameFormatLabel,
   type LoadedMediaSize,
   loadedMediaSize,
@@ -503,12 +498,8 @@ function InteractiveCarouselMediaArea({
   onSelectSlide,
   onStepSlide,
   placement,
-  onGenerate,
-  canGenerate,
-  isGenerating,
-  onEnrich,
-  canEnrich,
-  isEnriching,
+  onCreate,
+  canCreate,
   onEnlargeFrame,
   onEnlargeSlide,
   overlayChrome,
@@ -523,12 +514,8 @@ function InteractiveCarouselMediaArea({
   onFilesChosen?: (files: File[]) => void;
   isUploading?: boolean;
   placement?: ReturnType<typeof useDraftMediaPlacement>;
-  onGenerate: () => void;
-  canGenerate: boolean;
-  isGenerating: boolean;
-  onEnrich?: () => void;
-  canEnrich?: boolean;
-  isEnriching?: boolean;
+  onCreate: () => void;
+  canCreate: boolean;
   onEnlargeFrame: (index: number) => void;
 }) {
   const uiText = useTranslations('organic');
@@ -569,30 +556,17 @@ function InteractiveCarouselMediaArea({
         ? 'fallback'
         : 'idle';
 
-  // The empty slot offers the agent path first: headless realize, plus the
-  // text-stage blueprint sketch when the draft has no storyboard yet. Library
-  // and upload halves stay below as the manual alternatives.
+  // The empty slot offers the agent path first: a Canvas proposal drafted in the Organic
+  // chat, never a hidden generation. Library and upload halves stay below as the manual
+  // alternatives.
   const fallbackActions: DropZoneFallbackAction[] = [];
-  if (canGenerate) {
+  if (canCreate && !showStoryboard) {
     fallbackActions.push({
-      key: 'generate',
-      label: uiText('generate_media_279349a'),
-      busyLabel: 'Generating media…',
-      title: uiText('let_the_agent_realize_final_media_for_this_dr_57bdea7'),
+      key: 'create',
+      label: uiText('creativeHandoff.action'),
+      title: uiText('creativeHandoff.actionHint'),
       icon: <Wand2 className="h-4 w-4" />,
-      busy: isGenerating,
-      onSelect: onGenerate,
-    });
-  }
-  if (canEnrich && onEnrich) {
-    fallbackActions.push({
-      key: 'enrich',
-      label: uiText('enrich_sketch_first_96d7f36'),
-      busyLabel: 'Sketching blueprint…',
-      title: uiText('sketch_a_low_cost_blueprint_first_then_approv_d1d4a58'),
-      icon: <PencilRuler className="h-4 w-4" />,
-      busy: isEnriching,
-      onSelect: onEnrich,
+      onSelect: onCreate,
     });
   }
 
@@ -631,9 +605,9 @@ function InteractiveCarouselMediaArea({
         <BlueprintStoryboard
           frames={storyboardFrames}
           alt={alt}
-          canGenerate={canGenerate}
-          isGenerating={isGenerating}
-          onGenerate={onGenerate}
+          canGenerate={canCreate}
+          isGenerating={false}
+          onGenerate={onCreate}
           onUseOwn={onActivate}
           onEnlargeFrame={onEnlargeFrame}
         />
@@ -918,7 +892,7 @@ export function OrganicDraftPreview({
   const editingDraftId = useCalendarStore((state) => state.editingDraftId);
   const setEditingDraftId = useCalendarStore((state) => state.setEditingDraftId);
   const { requestDraftDeletion } = useDraftDeletionConfirmation();
-  const openInStudio = useOpenDraftInAiStudio();
+  const { requestCreativeFor } = useCreativeHandoff({ brandName });
   const draftForPreview = useDraftWithFreshMedia(draft, brandProfileId);
   const isHyperframeFormat = draft.format.toLowerCase() === 'hyperframe';
   const creativeDirection = resolveCreativeDirection(draft);
@@ -1071,11 +1045,6 @@ export function OrganicDraftPreview({
     kind: 'blueprint' | 'slide';
     index: number;
   } | null>(null);
-
-  // Manual drafts construct from scratch (upload + Library, no headless gen).
-  const isManual = draft.origin === 'manual';
-
-  const { generateDraftMedia, isGenerating, expandDrafts, isExpanding } = useGenerateDraftMedia();
 
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -1397,33 +1366,11 @@ export function OrganicDraftPreview({
     [brandProfileId, handleAttachAssets],
   );
 
-  const handleGenerateMedia = React.useCallback(() => {
-    // Requires a persisted backend draft; the realize stream keys updates off feId.
-    const previewRevision = draft.mediaSuggestion?.previewRevision;
-    if (!brandProfileId || !draft.backendDraftId || !previewRevision) return;
-    void generateDraftMedia(brandProfileId, [
-      {
-        feId: draft.id,
-        backendDraftId: draft.backendDraftId,
-        format: draft.format,
-        previewRevision,
-      },
-    ]);
-  }, [
-    brandProfileId,
-    draft.id,
-    draft.backendDraftId,
-    draft.format,
-    draft.mediaSuggestion?.previewRevision,
-    generateDraftMedia,
-  ]);
-
-  // Stage-2 "Enrich (sketch first)": queue a durable blueprint sketch instead of
-  // jumping straight to final pixels. Text-stage secondary action only.
-  const handleEnrichMedia = React.useCallback(() => {
-    if (!brandProfileId || !draft.backendDraftId) return;
-    void expandDrafts(brandProfileId, [{ feId: draft.id, backendDraftId: draft.backendDraftId }]);
-  }, [brandProfileId, draft.id, draft.backendDraftId, expandDrafts]);
+  // Every creative action here asks the Organic chat for a Canvas proposal about this
+  // post: the card row carries the group's platforms and accounts the brief names.
+  const handleRequestCreative = React.useCallback(() => {
+    requestCreativeFor([storedDraft]);
+  }, [requestCreativeFor, storedDraft]);
 
   const handleDelete = React.useCallback(() => {
     requestDraftDeletion([storedDraft.id], bulkDeleteDrafts);
@@ -1432,27 +1379,23 @@ export function OrganicDraftPreview({
   const mediaStatusVariant = resolveMediaStatusVariant(draft);
   const mediaIsPending = mediaStatusVariant === 'pending';
   const mediaIsUserSupplied = draft.mediaSuggestion?.mediaStatus === 'user_supplied';
-  // Generation requires a persisted backend draft id (autosave assigns one within
-  // ~500ms); manual drafts never headless-generate.
-  const canGenerate =
+  // A proposal places its result back onto the persisted row, so it waits for the
+  // autosave's backend id (~500ms) and for any copy still streaming in.
+  const canCreate =
     mediaIsPending &&
     !mediaIsUserSupplied &&
-    !isManual &&
     !!draft.backendDraftId &&
-    !!draft.mediaSuggestion?.previewRevision;
-  // Enrich is the text-stage sibling of Generate: once a storyboard exists the
-  // BlueprintStoryboard + realize flow is the approval surface instead.
-  const canEnrich = canGenerate && resolveDraftMediaStage(draft) === 'text_only';
+    isDraftReadyForCreative(storedDraft);
 
-  // The Media rung delegates to the existing Stage-3 paths: headless realize when the
-  // draft can generate, the library picker otherwise (manual drafts never headless-gen).
+  // The Media rung asks for a Canvas proposal when the slot can take one, and opens the
+  // library picker otherwise.
   const handleMediaStep = React.useCallback(() => {
-    if (canGenerate) {
-      handleGenerateMedia();
+    if (canCreate) {
+      handleRequestCreative();
       return;
     }
     openMediaPicker();
-  }, [canGenerate, handleGenerateMedia, openMediaPicker]);
+  }, [canCreate, handleRequestCreative, openMediaPicker]);
 
   const ladder = useDraftEnrichmentLadder(draft, { brandProfileId, onMediaStep: handleMediaStep });
 
@@ -1482,11 +1425,6 @@ export function OrganicDraftPreview({
           setMediaSelectOpen(open);
         }}
         onAttachAssets={handleAttachAssets}
-        // Generate lives in the media zone below and in the ⋯ menu; a third copy in the
-        // picker was one of the six ways to reach it.
-        onGenerate={handleGenerateMedia}
-        canGenerate={false}
-        isGenerating={isGenerating}
         anchor={anchor}
       />
     ) : null;
@@ -1505,12 +1443,8 @@ export function OrganicDraftPreview({
       onSelectSlide={selectSlide}
       onStepSlide={stepSlide}
       placement={placement}
-      onGenerate={handleGenerateMedia}
-      canGenerate={canGenerate}
-      isGenerating={isGenerating}
-      onEnrich={handleEnrichMedia}
-      canEnrich={canEnrich}
-      isEnriching={isExpanding}
+      onCreate={handleRequestCreative}
+      canCreate={canCreate}
       onEnlargeFrame={(index) => setLightbox({ kind: 'blueprint', index })}
       onEnlargeSlide={(index) => setLightbox({ kind: 'slide', index })}
       overlayChrome={overlayChrome}
@@ -1780,11 +1714,13 @@ export function OrganicDraftPreview({
   const menu = (
     <PostCommandMenu
       onOpenInStudio={
-        openInStudio
+        brandProfileId
           ? {
-              label: uiText('open_in_ai_studio_2de2e41'),
-              onSelect: () => openInStudio(draft.id),
-              disabledReason: aiStudioHandoffIssue(draft),
+              label: uiText('creativeHandoff.action'),
+              onSelect: handleRequestCreative,
+              disabledReason: isDraftReadyForCreative(storedDraft)
+                ? null
+                : uiText('creativeHandoff.waitForDraft'),
             }
           : undefined
       }
@@ -2062,12 +1998,7 @@ export function OrganicDraftPreview({
               {draftStatusPresentation(draft.status, uiText).label} ·{' '}
               {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
             </p>
-            <MediaEnrichmentSummary
-              draft={draft}
-              onReuseLibrary={() => setMediaSelectOpen(true)}
-              onRealize={handleGenerateMedia}
-              canRealize={false}
-            />
+            <MediaEnrichmentSummary draft={draft} onReuseLibrary={() => setMediaSelectOpen(true)} />
             {draftHook && brandProfileId ? (
               <div className="flex items-center gap-2 rounded-lg border border-border/60 px-3 py-2">
                 <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

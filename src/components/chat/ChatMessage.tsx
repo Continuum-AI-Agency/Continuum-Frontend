@@ -43,7 +43,6 @@ export function ChatMessage({
   children,
 }: ChatMessageProps) {
   const isUser = role === 'user';
-  const speakerMark = avatar ?? (isUser ? null : <Sparkles className="size-3.5" aria-hidden />);
 
   return (
     // No scrollAnchor: an anchored item makes the scroller park it at the top of the viewport and
@@ -51,23 +50,13 @@ export function ChatMessage({
     // messageId stays so the minimap can still jump here and report this turn as on-screen.
     <MessageScrollerItem messageId={id}>
       <Message align={isUser ? 'end' : 'start'} className={className}>
-        {speakerMark ? (
-          // Top-aligned, not bottom: an answer can run for screens, and an avatar parked at
-          // its foot no longer marks where the turn began.
-          <MessageAvatar
-            className={cn(
-              'self-start',
-              !avatar && !isUser && 'mt-0.5 size-6 min-w-6 bg-primary/10 text-primary',
-            )}
-          >
-            {speakerMark}
-          </MessageAvatar>
-        ) : null}
+        {avatar ? <MessageAvatar className="self-start">{avatar}</MessageAvatar> : null}
         <MessageContent>
           {header ? (
             <MessageHeader>{header}</MessageHeader>
           ) : isUser ? null : (
-            <MessageHeader className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground/80">
+            <MessageHeader className="gap-2 text-[14px] font-semibold text-foreground">
+              {!avatar && <Sparkles className="size-4 text-primary" aria-hidden />}
               {speaker}
             </MessageHeader>
           )}

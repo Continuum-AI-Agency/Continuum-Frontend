@@ -25079,6 +25079,83 @@ export type Database = {
   }
   organic: {
     Tables: {
+      creative_proposals: {
+        Row: {
+          brand_id: string
+          created_at: string
+          decisions: Json
+          id: string
+          proposal: Json
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          created_at?: string
+          decisions?: Json
+          id: string
+          proposal: Json
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          decisions?: Json
+          id?: string
+          proposal?: Json
+          revision?: number
+          room_id?: string
+          session_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creative_proposals_brand_id_user_id_session_id_fkey"
+            columns: ["brand_id", "user_id", "session_id"]
+            isOneToOne: false
+            referencedRelation: "creative_workspaces"
+            referencedColumns: ["brand_id", "user_id", "session_id"]
+          },
+        ]
+      }
+      creative_workspaces: {
+        Row: {
+          brand_id: string
+          room_id: string
+          selection: string[]
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          room_id: string
+          selection?: string[]
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          room_id?: string
+          selection?: string[]
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       autopilot_settings: {
         Row: {
           accounts: Json
@@ -25480,6 +25557,7 @@ export type Database = {
           brand_id: string
           created_at: string
           duration_ms: number | null
+          efficiency: Json | null
           finish_reason: string | null
           id: string
           input_tokens: number | null
@@ -25501,6 +25579,7 @@ export type Database = {
           brand_id: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null
@@ -25522,6 +25601,7 @@ export type Database = {
           brand_id?: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null

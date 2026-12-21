@@ -144,24 +144,6 @@
     "reason": "Keyboard shortcut syntax; the action label is translated separately."
   },
   {
-    "file": "src/StudioCanvas/components/StudioCanvas.tsx",
-    "kind": "text",
-    "text": "Unsplash",
-    "reason": "External image provider proper name and required attribution identity."
-  },
-  {
-    "file": "src/StudioCanvas/components/StudioCanvasHeader.tsx",
-    "kind": "text",
-    "text": "Studio",
-    "reason": "Product workspace name, retained as a proper name."
-  },
-  {
-    "file": "src/StudioCanvas/components/UnsplashBrowser.tsx",
-    "kind": "attribute",
-    "text": "Unsplash",
-    "reason": "External image provider proper name and required attribution identity."
-  },
-  {
     "file": "src/StudioCanvas/components/UnsplashBrowser.tsx",
     "kind": "text",
     "text": "Unsplash",
@@ -180,7 +162,7 @@
     "reason": "Standard frames-per-second unit symbol; frame rate values and precision remain unchanged."
   },
   {
-    "file": "src/StudioCanvas/nodes/ImageNode.tsx",
+    "file": "src/StudioCanvas/nodes/ReferenceCaption.tsx",
     "kind": "text",
     "text": "Unsplash",
     "reason": "External image provider proper name and required attribution identity."
@@ -238,12 +220,6 @@
     "kind": "attribute",
     "text": "loop or wiggle(2, 0.1)",
     "reason": "Executable expression example; translating function names or numeric syntax would make it invalid."
-  },
-  {
-    "file": "src/app/[locale]/(post-auth)/ai-studio/AIStudioClient.tsx",
-    "kind": "text",
-    "text": "AI Studio",
-    "reason": "Product workspace name, retained as a proper name."
   },
   {
     "file": "src/components/automations/workspace/NodeConfigurationEditor.tsx",
@@ -580,5 +556,23 @@
     "kind": "dynamic text",
     "text": "{value}.canvas · {value}",
     "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/StudioCanvas/components/AddPalette.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
+    "file": "src/StudioCanvas/components/CanvasContextMenuContent.tsx",
+    "kind": "text",
+    "text": "Tab",
+    "reason": "Keyboard shortcut syntax; the action label is translated separately."
+  },
+  {
+    "file": "src/components/ai-studio/composer/AgentPanel.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard shortcut syntax; the action label is translated separately."
   }
 ]

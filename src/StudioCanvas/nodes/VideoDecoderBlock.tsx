@@ -1,10 +1,9 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Clapperboard, Copy, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -24,12 +23,12 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoDecodeNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { PortHandle } from './PortHandle';
 
 export function VideoDecoderBlock({
   id,
@@ -41,13 +40,12 @@ export function VideoDecoderBlock({
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
-  const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
 
-  const hasVideoInput = edges.some((edge) => edge.target === id && edge.targetHandle === 'video');
+  const hasVideoInput =
+    useNodeConnections({ id, handleType: 'target', handleId: 'video' }).length > 0;
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -64,18 +62,9 @@ export function VideoDecoderBlock({
         e.stopPropagation();
       }
       if (data.isExecuting) return;
-
-      try {
-        await executeWorkflow(executionControls, {
-          targetNodeId: id,
-          clearDownstream: false,
-          brandId,
-        });
-      } catch (err) {
-        console.error('Video decode trigger failed', err);
-      }
+      await start({ nodeIds: [id] });
     },
-    [id, executionControls, data.isExecuting, brandId],
+    [id, start, data.isExecuting],
   );
 
   return (
@@ -154,12 +143,12 @@ export function VideoDecoderBlock({
             </CanvasNode>
 
             <div className="absolute -left-2 top-10 flex flex-col gap-3 z-10">
-              <Handle
+              <PortHandle
                 type="target"
                 position={Position.Left}
                 id="video"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
-                className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
               />
             </div>
 
@@ -167,11 +156,11 @@ export function VideoDecoderBlock({
               className="absolute -right-2 top-1/2 -translate-y-1/2 flex flex-col items-center group/handle pointer-events-none"
               style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
             >
-              <Handle
+              <PortHandle
                 type="source"
                 position={Position.Right}
                 id="text"
-                className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto"
+                className="!w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto"
               />
             </div>
           </div>

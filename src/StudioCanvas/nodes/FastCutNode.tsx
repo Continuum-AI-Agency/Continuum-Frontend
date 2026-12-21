@@ -1,7 +1,7 @@
 import { workflowNodeError } from '../utils/workflowUiFailure';
 // The Fast Cut block: footage on `media-in`, one music bed on `audio-in`, a montage out.
-// The cut is planned and rendered on the server from the saved room (executeWorkflow's
-// fastCut branch); this node holds the settings, previews what they do to the ladder with
+// The cut is planned and rendered on the server from the saved room (the server run's
+// fastCut step); this node holds the settings, previews what they do to the ladder with
 // the real planner, and plays what the server filed back.
 
 import {
@@ -18,12 +18,11 @@ import {
   STUDIO_NODE_REGISTRY,
 } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Play, Scissors, Trash2 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
@@ -56,13 +55,13 @@ import { formatDecimal } from '@/lib/format/decimal';
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useNodeConfigPatch } from '../hooks/useNodeConfigPatch';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { FastCutNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { FAST_CUT_PREVIEW_BPM, fastCutPreview, fastCutSettings } from './fastCutPreview';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const PACING_LABELS: Record<CutPacing, string> = {
   steady: 'Steady',
@@ -117,9 +116,8 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const patch = useNodeConfigPatch();
-  const edges = useEdges();
 
   const { pacing, rung, bars, transients, layout } = data;
   const settings = useMemo(
@@ -129,12 +127,14 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const preview = useMemo(() => fastCutPreview(settings), [settings]);
   const write = (change: Partial<FastCutNodeData>) => patch(id, 'fastCut', change);
 
-  const poolCount = edges.filter(
-    (edge) => edge.target === id && edge.targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE,
-  ).length;
-  const hasBed = edges.some(
-    (edge) => edge.target === id && edge.targetHandle === FAST_CUT_AUDIO_INPUT_HANDLE,
-  );
+  const poolCount = useNodeConnections({
+    id,
+    handleType: 'target',
+    handleId: FAST_CUT_MEDIA_INPUT_HANDLE,
+  }).length;
+  const hasBed =
+    useNodeConnections({ id, handleType: 'target', handleId: FAST_CUT_AUDIO_INPUT_HANDLE }).length >
+    0;
 
   // Signed from the Library asset the server filed, so a saved montage still plays once the
   // URL the run handed back has expired; that URL covers the wait.
@@ -160,8 +160,8 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
     .join(' · ');
 
   const handleRun = useCallback(async () => {
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const maxRungCuts = preview.ok ? Math.max(1, ...preview.rungs.map((row) => row.cuts)) : 1;
   const isToolbarVisible = selected || isHovered || Boolean(data.isToolbarVisible);
@@ -425,11 +425,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                   className="group/handle relative flex flex-col items-center"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id={FAST_CUT_MEDIA_INPUT_HANDLE}
-                    className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   <span className="studio-handle-pill pointer-events-none absolute left-6 top-1/2 z-50 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100">
                     {translateUi('footage_pool_clips_stills_elements_10303071')}
@@ -439,11 +439,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                   className="group/handle relative flex flex-col items-center"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id={FAST_CUT_AUDIO_INPUT_HANDLE}
-                    className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   <span className="studio-handle-pill pointer-events-none absolute left-6 top-1/2 z-50 -translate-y-1/2 whitespace-nowrap px-2 py-1 text-2xs font-medium opacity-0 shadow-md transition-opacity group-hover/handle:opacity-100">
                     {translateUi('music_bed_one_audio_node_3ec39200')}
@@ -458,11 +458,11 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id={FAST_CUT_VIDEO_OUTPUT_HANDLE}
-                        className="studio-handle pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                        className="pointer-events-auto !h-4 !w-4 !border-2 shadow-sm transition-transform hover:scale-125"
                       />
                     }
                   />

@@ -10,10 +10,9 @@ import { MEDIA_LIBRARY_BUCKET, uploadMediaAsset } from '@/lib/library/uploadMedi
  * which lands a real, browsable `media.assets` row and kicks off auto-analysis.
  *
  * Storing the durable coordinates rather than only the signed URL is what makes the
- * output survive a reload (signed URLs expire; bucket + path are re-signable), and it
- * is also what lets `executeWorkflow`'s existing `registerCanvasIfDurable` register the
- * composite during a run: that helper refuses `data:` URLs and needs a bucket and a
- * storage path, so a data-URL-only output would silently never reach the Library.
+ * output survive a reload (signed URLs expire; bucket + path are re-signable), and a
+ * server run reads an input from Storage by those coordinates: a data-URL-only output
+ * would never reach the Library or a run.
  */
 export interface PersistedLayerComposite {
   assetId: string;

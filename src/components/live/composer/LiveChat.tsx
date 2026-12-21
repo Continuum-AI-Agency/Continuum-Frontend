@@ -42,6 +42,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { MentionifiedText } from '@/components/chat/mentionified-text';
+import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';
@@ -467,10 +469,21 @@ export function LiveChat({
   openRef.current = onOpenChange;
   const setOpen = useCallback((next: boolean) => openRef.current?.(next), []);
 
+  // The conversation on screen, read when an async read answers: a read for the conversation,
+  // brand or account the person has left never writes into the one they are in now.
+  const scopeRef = useRef<ChatScope>({ brandId, accountId: adAccountId, sessionId });
+  scopeRef.current = { brandId, accountId: adAccountId, sessionId };
+
   // A dropped answer picks up where it broke off; when the turn finished out of this page's
   // sight, the history read shows its final answer instead.
   const turnResume = useTurnResumeController(() => {
-    void fetchChatHistory({ brandId, adAccountId, sessionId }).then((history) => {
+    const asked = scopeRef.current;
+    void fetchChatHistory({
+      brandId: asked.brandId ?? brandId,
+      adAccountId: asked.accountId ?? null,
+      sessionId: asked.sessionId ?? sessionId,
+    }).then((history) => {
+      if (!isSameChatScope(asked, scopeRef.current)) return;
       if (history.jaina.length > 0) setJainaMessagesRef.current(history.jaina);
     });
   });
@@ -497,6 +510,7 @@ export function LiveChat({
     onSessionChange?.(sessionId);
   }, [sessionId, onSessionChange]);
 
+
   // A session asked for (a reload, "Continue session") is rebuilt from both agents' history once
   // its id is the chat's; a session minted here has none to read.
   const [restoring, setRestoring] = useState<string | null>(requestedSessionId);
@@ -511,6 +525,21 @@ export function LiveChat({
     // Only a new requested id switches; the local id changing must not loop back here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedSessionId]);
+
+  // Another brand is another conversation. The chat can stay mounted across a brand switch, and
+  // its turns, its streams and its session id all belong to the brand it was opened for: none of
+  // it may answer, or be continued, under the next one. The canvas is the shell's, so it is left.
+  const brandRef = useRef(brandId);
+  useEffect(() => {
+    if (brandRef.current === brandId) return;
+    brandRef.current = brandId;
+    organic.detach();
+    setLines([]);
+    setRestoring(null);
+    setSessionId(newId());
+    // Only a brand change resets; `organic` is a stable controller for this purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandId]);
 
   const setJainaMessagesRef = useRef(jaina.setMessages);
   setJainaMessagesRef.current = jaina.setMessages;
@@ -962,8 +991,11 @@ export function LiveChat({
                 data-testid="live-chat-turn"
                 data-status={line.status}
               >
-                <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                  {line.text}
+                <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+                  <MentionifiedText
+                    text={line.text}
+                    linkClassName="text-primary-foreground underline hover:text-primary-foreground/80"
+                  />
                   {line.selection ? (
                     <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
                       {copy.about} “{line.selection.title}” ·{' '}

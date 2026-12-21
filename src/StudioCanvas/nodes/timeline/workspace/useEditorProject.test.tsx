@@ -11,6 +11,7 @@ import type { RowBroadcastSubscription } from '@/lib/supabase/realtime';
 const ID = '22222222-2222-4222-8222-222222222222';
 let project = createEditorProjectV2({ projectId: ID, title: 'Edit', width: 640, height: 640 });
 let reads = 0;
+let alreadySubscribed = false;
 let subscription: RowBroadcastSubscription | undefined;
 const notices: string[] = [];
 const show = (notice: { title: string }) => notices.push(notice.title);
@@ -38,6 +39,7 @@ mock.module('@/lib/api/videoEditorOps.client', () => ({
 mock.module('@/lib/supabase/realtime', () => ({
   subscribeToRowBroadcasts: (input: RowBroadcastSubscription) => {
     subscription = input;
+    if (alreadySubscribed) void input.onSubscribed?.();
     return () => undefined;
   },
 }));
@@ -61,6 +63,10 @@ mock.module('@/lib/supabase/client', () => ({
 const { useEditorProject } = await import('./useEditorProject');
 afterEach(() => {
   cleanup();
+  alreadySubscribed = false;
+  reads = 0;
+  notices.length = 0;
+  project = createEditorProjectV2({ projectId: ID, title: 'Edit', width: 640, height: 640 });
 });
 
 test('a pending draft does not refresh or claim a future revision; real edits still refresh', async () => {
@@ -82,4 +88,35 @@ test('a pending draft does not refresh or claim a future revision; real edits st
   expect(reads).toBe(3);
   expect(result.current.project?.revision).toBe(2);
   expect(result.current.canUndo).toBe(true);
+});
+
+test('warm subscription shares the initial snapshot and catches a later reconnect', async () => {
+  alreadySubscribed = true;
+  const { result } = renderHook(() => useEditorProject(ID));
+  await waitFor(() => expect(result.current.project).not.toBeNull());
+  expect(reads).toBe(1);
+  project = { ...project, revision: 3, fingerprint: 'a'.repeat(64) };
+  await act(async () => {
+    await subscription?.onSubscribed?.();
+  });
+  expect(result.current.project?.revision).toBe(3);
+  expect(reads).toBe(2);
+});
+
+test('duplicate broadcasts share an in-flight revision while newer edits still refresh', async () => {
+  const { result } = renderHook(() => useEditorProject(ID));
+  await waitFor(() => expect(result.current.project).not.toBeNull());
+  const update = (revision: number) =>
+    subscription?.bindings[0]?.onRow({ revision }, { eventType: 'UPDATE', old: {} });
+  await act(async () => {
+    project = { ...project, revision: 1, fingerprint: 'a'.repeat(64) };
+    update(1);
+    update(1);
+    project = { ...project, revision: 2, fingerprint: 'b'.repeat(64) };
+    update(2);
+    update(2);
+  });
+  expect(reads).toBe(3);
+  expect(notices).toHaveLength(2);
+  expect(result.current.project?.revision).toBe(2);
 });

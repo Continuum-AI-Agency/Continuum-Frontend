@@ -32,12 +32,15 @@ import { cn } from '@/lib/utils';
 
 type Props = {
   brandProfileId: string;
+  /** Set by the canvas Add palette: a click or Enter on a tile places it at the palette's
+   *  point. Without it a tile is drag-only, as in the Library sidebar. */
+  onPick?: (asset: MediaAsset) => void;
 };
 
 // The unified media library, surfaced inside the ai-studio sheet. Mirrors the
 // library page's filter + search semantics and makes every asset grabbable onto
 // the canvas via the shared asset_drop contract.
-export function StudioMediaLibraryPanel({ brandProfileId }: Props) {
+export function StudioMediaLibraryPanel({ brandProfileId, onPick }: Props) {
   const translateUi = useUiTranslations('studio');
 
   const uiText = useTranslations('common');
@@ -145,7 +148,7 @@ export function StudioMediaLibraryPanel({ brandProfileId }: Props) {
         ) : (
           <div className="grid grid-cols-2 gap-2">
             {assets.map((asset) => (
-              <StudioAssetTile key={asset.id} asset={asset} brandId={brandProfileId} />
+              <StudioAssetTile key={asset.id} asset={asset} brandId={brandProfileId} onPick={onPick} />
             ))}
           </div>
         )}
@@ -291,7 +294,15 @@ function InspirationEmptyState({ pull }: { pull: InspirationPull }) {
   );
 }
 
-function StudioAssetTile({ asset, brandId }: { asset: MediaAsset; brandId: string }) {
+function StudioAssetTile({
+  asset,
+  brandId,
+  onPick,
+}: {
+  asset: MediaAsset;
+  brandId: string;
+  onPick?: (asset: MediaAsset) => void;
+}) {
   const translateUi = useUiTranslations('studio');
 
   const uiText = useTranslations('common');
@@ -300,7 +311,7 @@ function StudioAssetTile({ asset, brandId }: { asset: MediaAsset; brandId: strin
   const label = asset.title ?? asset.fileName;
 
   // Detail surfaces on hover (in context), not on click. Drag-to-canvas stays
-  // on the trigger via dragstart; click is intentionally left free.
+  // on the trigger via dragstart; click is left free unless a picker owns it.
   return (
     <>
       <HoverCard openDelay={150} closeDelay={100}>
@@ -310,6 +321,21 @@ function StudioAssetTile({ asset, brandId }: { asset: MediaAsset; brandId: strin
             <div
               draggable
               onDragStart={(e) => setStudioAssetDragData(e.dataTransfer, asset)}
+              {...(onPick
+                ? {
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-label': label,
+                    onClick: () => onPick(asset),
+                    onKeyDown: (event: React.KeyboardEvent) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onPick(asset);
+                      }
+                    },
+                  }
+                : {})}
               className="group relative aspect-square cursor-grab overflow-hidden rounded-lg bg-black/40 outline outline-1 outline-white/10 active:scale-[0.96] [transition-property:scale]"
             >
               {url || isVideo ? (

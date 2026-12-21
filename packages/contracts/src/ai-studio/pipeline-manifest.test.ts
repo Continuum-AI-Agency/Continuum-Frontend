@@ -35,8 +35,6 @@ const manifest = (over: Partial<PipelineManifest> = {}): PipelineManifest => ({
     runnable_when_fed: true,
     blocked_when_fed: '',
     generators: 1,
-    generator_cap: 3,
-    over_cap: false,
     requires_authorisation: false,
   },
   runnable: true,
@@ -99,17 +97,6 @@ describe('pipelineBlockedReason', () => {
       }),
     );
     expect(reason).toBe('It needs a browser: x');
-  });
-
-  it('reports the generator cap when the graph is over it', () => {
-    expect(
-      pipelineBlockedReason(
-        manifest({
-          runnable: false,
-          headless: { ...manifest().headless, over_cap: true, generators: 7 },
-        }),
-      ),
-    ).toBe('It runs 7 generators, over the 3 one unattended run may start.');
   });
 
   it('falls back to a sentence rather than an empty string', () => {

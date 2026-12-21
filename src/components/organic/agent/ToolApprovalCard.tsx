@@ -1,17 +1,18 @@
 'use client';
 
 import { findStampedCandidate, publishAccountLabel } from '@continuum/contracts';
-import { Check, X } from 'lucide-react';
+import { CalendarClock, Check, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   AgentButton,
   AgentDecisionCard,
-  MetaRow,
   PlatformTag,
 } from '@/components/shared/agent-cards/agentCardKit';
 import { MediaCostPlanList } from '@/components/shared/agent-cards/MediaCostPlanList';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { CardContent, CardFooter } from '@/components/ui/card';
 import {
   ContextMenu,
@@ -36,6 +37,7 @@ type ContentInput = {
   scheduledFor?: string;
   scheduledAt?: string;
   scheduled_at?: string;
+  scheduledDate?: string | null;
   /**
    * The exact caption that will publish. The publishing tools' own descriptions tell the model
    * "the user is approving this string" — yet it used to appear only inside a truncated JSON dump
@@ -71,33 +73,31 @@ function matchAccount(
   { account, accountId, platform }: { account: string; accountId?: string; platform?: string },
 ): { candidate: PublishAccount; needsReauth: boolean } | null {
   if (accountId) return findStampedCandidate(accounts, accountId);
-  const candidate = accounts.find(
-    (option) => option.platform === platform && sameLabel(publishAccountLabel(option), account),
+  const matches = accounts.filter(
+    (option) =>
+      (!platform || option.platform === platform) &&
+      sameLabel(publishAccountLabel(option), account),
   );
+  const candidate = matches.length === 1 ? matches[0] : null;
   return candidate ? { candidate, needsReauth: candidate.needsReauth } : null;
 }
 
 function ApprovalAccount({
-  brandId,
   account,
-  accountId,
-  platform,
+  match,
 }: {
-  brandId?: string | null;
   account: string;
-  accountId?: string;
-  platform?: string;
+  match: ReturnType<typeof matchAccount>;
 }) {
   const uiText = useTranslations('organic');
-  const { accounts } = usePublishAccountsState(brandId);
   if (account.trim().startsWith('unavailable')) {
     return (
-      <div data-slot="approval-account" className="text-xs text-amber-700 dark:text-amber-300">
+      <div data-slot="approval-account" className="text-sm text-amber-700 dark:text-amber-300">
         <p className="font-medium">{uiText('account_unavailable_7283040')}</p>
       </div>
     );
   }
-  const match = matchAccount(accounts, { account, accountId, platform });
+
   const name = match
     ? publishAccountLabel(match.candidate)
     : isUuid(account)
@@ -111,14 +111,14 @@ function ApprovalAccount({
     >
       <Avatar className="size-6">
         {match?.candidate.avatarUrl ? <AvatarImage src={match.candidate.avatarUrl} alt="" /> : null}
-        <AvatarFallback className="text-2xs">
+        <AvatarFallback className="text-sm">
           {name.replace(/^@/, '').charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-foreground">{name}</p>
+        <p className="break-all text-sm font-medium text-foreground">{name}</p>
         {match?.needsReauth ? (
-          <p className="text-2xs text-amber-700 dark:text-amber-300">
+          <p className="text-sm text-amber-700 dark:text-amber-300">
             {uiText('needsReconnecting')} ·{' '}
             <Link
               href="/settings?section=integrations"
@@ -142,12 +142,14 @@ function formatScheduledAt(
   raw: string | undefined,
   locale: import('@/i18n/config').UiLocale,
 ): string | null {
-  if (!raw) return null;
+  if (!raw || !Number.isFinite(Date.parse(raw))) return null;
   try {
     return new Date(raw).toLocaleString(locale, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
+      year: 'numeric',
+      timeZoneName: 'short',
       hour: 'numeric',
       minute: '2-digit',
     });
@@ -176,153 +178,297 @@ type ToolApprovalCardProps = {
 };
 
 export function ToolApprovalCard(props: ToolApprovalCardProps) {
+  const { approval, brandId } = props;
+  // An approval id and tool call bind the server's signed payload. Never carry a
+  // confirmation or the local submit lock into a replacement request.
+  const key = JSON.stringify([
+    brandId,
+    approval.approvalId,
+    approval.toolCallId,
+    approval.toolName,
+    approval.input,
+    approval.costPlan,
+    approval.batchPreview,
+  ]);
+  return <Decision key={key} {...props} />;
+}
+
+function Decision(props: ToolApprovalCardProps) {
   const { approval } = props;
-  // A batch spends money: with no readable quote it gets the batch card's fail-closed state,
-  // never the generic card's live Approve.
-  if (approval.toolName === 'headlessBatchCreate') {
+  const lock = useRef(false);
+  const [sending, setSending] = useState(false);
+  const decide = (approve: boolean) => {
+    if (lock.current || props.disabled) return;
+    lock.current = true;
+    setSending(true);
+    // The owner removes this card synchronously and restores undelivered requests.
+    if (approve) props.onApproveAction();
+    else props.onDenyAction();
+  };
+  const actions = {
+    disabled: props.disabled || sending,
+    onApproveAction: () => decide(true),
+    onDenyAction: () => decide(false),
+  };
+  // The specialized batch card checks both the quoted maximum and remaining window.
+  if (approval.toolName === 'headlessBatchCreate')
     return (
       <HeadlessBatchApprovalCard
         quote={approval.batchPreview ?? null}
         costPlan={approval.costPlan ?? null}
-        onApproveAction={props.onApproveAction}
-        onDenyAction={props.onDenyAction}
-        disabled={props.disabled}
+        {...actions}
       />
     );
-  }
-  return <GenericToolApprovalCard {...props} />;
+  const content = parseContentInput(approval.input);
+  const account = typeof content.account === 'string' ? content.account.trim() : '';
+  const details = { ...props, ...actions, content, account, sending };
+  return account ? <AccountDecision {...details} /> : <Review {...details} match={null} />;
 }
 
-function GenericToolApprovalCard({
+type ReviewProps = ToolApprovalCardProps & {
+  content: ContentInput;
+  account: string;
+  sending: boolean;
+};
+function AccountDecision(props: ReviewProps) {
+  const { accounts } = usePublishAccountsState(props.brandId);
+  const { accountId, platform } = props.content;
+  const match = matchAccount(accounts, { account: props.account, accountId, platform });
+  return <Review {...props} match={match} />;
+}
+
+function Review({
   approval,
-  brandId,
+  account,
+  content,
+  match,
+  disabled,
+  sending,
   onApproveAction,
   onDenyAction,
-  disabled,
-}: ToolApprovalCardProps) {
-  const uiText = useTranslations('organic');
-  const uiLocale = useLocale();
-  const content = parseContentInput(approval.input);
-  const platform = content.platform;
-  const format = content.format;
-  const scheduledAt = formatScheduledAt(
-    content.scheduledFor ?? content.scheduledAt ?? content.scheduled_at,
-    uiLocale,
+}: ReviewProps & { match: ReturnType<typeof matchAccount> }) {
+  const t = useTranslations('organic');
+  const studio = useTranslations('studio');
+  const locale = useLocale();
+  const heading = useId();
+  const details = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [pending, setPending] = useState(false);
+  const { toolName } = approval;
+  const publish = toolName === 'publishDraft';
+  const schedule = toolName === 'approveDraft';
+  const action = (() => {
+    switch (toolName) {
+      case 'publishDraft':
+        return t('approvalPublishNow');
+      case 'approveDraft':
+        return t('approve_schedule_aa6cea6');
+      case 'updateDraft':
+        return t('approvalUpdateCalendar');
+      case 'applyBrandBookEdit':
+        return t('approvalBrandBook');
+      case 'deleteDraft':
+        return t('approvalDeleteDraft');
+      case 'cancelPostJob':
+        return t('approvalCancelPost');
+      case 'createDraft':
+        return studio('create_draft_07d07af2');
+      case 'assign_creative_to_draft':
+        return t('attach_creative_20bedb6');
+      case 'setTrialReel':
+        return t('publishOptionLabel', { option: 'trial' });
+      default:
+        return null;
+    }
+  })();
+  const title = action ?? toolName;
+  const platform =
+    typeof content.platform === 'string' ? content.platform : match?.candidate.platform;
+  const format = typeof content.format === 'string' ? content.format : null;
+  const raw =
+    content.scheduledFor ?? content.scheduledAt ?? content.scheduled_at ?? content.scheduledDate;
+  const scheduledAt = !publish && typeof raw === 'string' ? formatScheduledAt(raw, locale) : null;
+  const caption = typeof content.finalCaption === 'string' ? content.finalCaption : '';
+  const angle = [content.angle, content.topic, content.description, content.objective].find(
+    (v): v is string => typeof v === 'string' && !!v.trim(),
   );
-  const caption = content.finalCaption;
-  const angle = content.angle ?? content.topic ?? content.description;
   const batchSize = Array.isArray(content.draftIds) ? content.draftIds.length : 0;
-  const account = typeof content.account === 'string' ? content.account.trim() : '';
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger
+  const missingDestination =
+    !account || account.startsWith('unavailable') || (!match && isUuid(account));
+  const mismatch =
+    match &&
+    (platform !== match.candidate.platform ||
+      (!isUuid(account) && !sameLabel(account, publishAccountLabel(match.candidate))));
+  const blocked =
+    disabled ||
+    ((schedule || publish) &&
+      (missingDestination || match?.needsReauth || !caption.trim() || !!mismatch));
+  if (blocked && pending) setPending(false);
+  const restoring = useRef(false);
+  useLayoutEffect(() => {
+    if (!pending && restoring.current) trigger.current?.focus();
+    restoring.current = false;
+  }, [pending]);
+  const cancel = () => {
+    restoring.current = true;
+    setPending(false);
+  };
+  const summary = inputSummary(approval.input);
+  const card = (
+    <HoverCard openDelay={400}>
+      <HoverCardTrigger
         render={
-          <HoverCard openDelay={400}>
-            <HoverCardTrigger
-              render={
-                <AgentDecisionCard className="mt-0 w-[210px] shrink-0 cursor-default transition-colors hover:border-border/70">
-                  <CardContent className="space-y-2.5 px-3.5 pt-3.5 pb-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {platform && <PlatformTag platform={platform} />}
-                      {format && (
-                        <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {format}
-                        </span>
-                      )}
-                    </div>
-                    {account ? (
-                      <ApprovalAccount
-                        brandId={brandId}
-                        account={account}
-                        accountId={
-                          typeof content.accountId === 'string' ? content.accountId : undefined
-                        }
-                        platform={platform}
-                      />
-                    ) : null}
-                    {scheduledAt && <MetaRow items={[scheduledAt]} className="text-xs" />}
-                    {caption ? (
-                      <div>
-                        <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {uiText('caption_87d296e')}
-                        </p>
-                        <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap rounded bg-muted/50 p-1.5 text-xs leading-relaxed text-foreground/90">
-                          {caption}
-                        </p>
-                      </div>
-                    ) : null}
-                    {angle && !caption && (
-                      <p className="line-clamp-3 text-sm leading-relaxed text-foreground/80">
-                        {angle}
-                      </p>
-                    )}
-                    {batchSize > 0 && (
-                      <p className="text-sm leading-relaxed text-foreground/80">
-                        {uiText('generate_batch_creative', { count: batchSize })}
-                      </p>
-                    )}
-                    {!platform && !angle && !caption && batchSize === 0 && (
-                      <p className="text-xs text-muted-foreground">{approval.toolName}</p>
-                    )}
-                    {approval.costPlan ? <MediaCostPlanList plan={approval.costPlan} /> : null}
-                  </CardContent>
-                  <CardFooter className="flex items-center justify-end gap-1 border-t border-border/50 px-3 py-2">
-                    <AgentButton
-                      variant="ghost"
-                      disabled={disabled}
-                      onClick={onDenyAction}
-                      className="h-7 min-h-0 gap-1 px-2.5 text-xs"
-                    >
-                      <X className="h-3 w-3" />
-                      {uiText('deny_05a2d73')}
-                    </AgentButton>
-                    <AgentButton
-                      variant="primary"
-                      disabled={disabled}
-                      onClick={onApproveAction}
-                      className="h-7 min-h-0 gap-1 px-2.5 text-xs"
-                    >
-                      <Check className="h-3 w-3" />
-                      {uiText('approve_6007acb')}
-                    </AgentButton>
-                  </CardFooter>
-                </AgentDecisionCard>
-              }
-            />
-            <HoverCardContent side="top" align="start" className="w-72 p-0">
-              <div className="space-y-2 p-3.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {approval.toolName}
-                </p>
-                <pre className="max-h-52 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/60 p-2.5 text-2xs leading-relaxed text-muted-foreground">
-                  {inputSummary(approval.input)}
-                </pre>
+          <AgentDecisionCard
+            role="group"
+            aria-labelledby={heading}
+            aria-busy={disabled || undefined}
+            className="mt-0 w-80 max-w-full shrink-0 rounded-xl border-foreground/15 bg-background text-foreground"
+          >
+            <CardContent className="flex min-w-0 flex-col gap-2 px-3.5 pb-2.5 pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3
+                  id={heading}
+                  className="mr-auto break-words text-[16px] font-semibold tracking-tight"
+                >
+                  {title}
+                </h3>
+                {platform ? <PlatformTag platform={platform} /> : null}
+                {format ? <span className="text-sm text-muted-foreground">{format}</span> : null}
               </div>
-            </HoverCardContent>
-          </HoverCard>
+              <div id={details} className="flex min-w-0 flex-col gap-2 text-sm leading-relaxed">
+                {account ? (
+                  <ApprovalAccount account={account} match={match} />
+                ) : schedule || publish ? (
+                  <p role="alert">{t('publishUnknownAccount')}</p>
+                ) : null}
+                {(schedule || publish) && (!caption.trim() || mismatch) ? (
+                  <p role="alert" className="text-destructive">
+                    {mismatch ? t('account_unavailable_7283040') : t('no_caption_b7e50ba')}
+                  </p>
+                ) : null}
+                {scheduledAt ? (
+                  <p className="flex items-center gap-1.5 tabular-nums">
+                    <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+                    {scheduledAt}
+                  </p>
+                ) : null}
+                {caption ? (
+                  <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words border-t border-foreground/10 pt-2 text-[14px]">
+                    {caption}
+                  </p>
+                ) : angle ? (
+                  <p className="break-words">{angle}</p>
+                ) : null}
+                {schedule && !scheduledAt ? (
+                  <p className="text-muted-foreground">{t('approvalSchedulePlanned')}</p>
+                ) : null}
+                {batchSize > 0 ? <p>{t('generate_batch_creative', { count: batchSize })}</p> : null}
+                {!caption && !angle && !batchSize ? (
+                  <details open>
+                    <summary className="cursor-pointer text-muted-foreground">
+                      {t('details_45989de')}
+                    </summary>
+                    <code className="block max-h-40 overflow-y-auto whitespace-pre-wrap break-all">
+                      {summary}
+                    </code>
+                  </details>
+                ) : null}
+              </div>
+              {approval.costPlan ? <MediaCostPlanList plan={approval.costPlan} /> : null}
+            </CardContent>
+            <CardFooter className="flex flex-wrap items-center justify-end gap-1 border-t border-foreground/10 px-3 py-2">
+              {pending ? (
+                <div
+                  role="alertdialog"
+                  aria-modal="false"
+                  aria-labelledby={heading}
+                  aria-describedby={details}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      event.preventDefault();
+                      cancel();
+                    }
+                  }}
+                  className="flex w-full flex-wrap justify-end gap-1"
+                >
+                  <Button size="sm" variant="ghost" onClick={cancel} autoFocus>
+                    {t('cancel_19766ed')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={publish || toolName === 'deleteDraft' ? 'destructive' : 'default'}
+                    disabled={blocked}
+                    onClick={(e) => {
+                      if (e.detail < 2) onApproveAction();
+                    }}
+                    className="h-auto min-h-9 max-w-full whitespace-normal border-transparent bg-foreground px-4 text-sm font-semibold text-background [--btn-fill:var(--foreground)] hover:text-background"
+                  >
+                    {t('approvalConfirm', { action: title })}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <AgentButton
+                    variant="ghost"
+                    className="min-h-8 px-2 text-sm"
+                    disabled={disabled}
+                    onClick={onDenyAction}
+                  >
+                    <X aria-hidden className="size-3.5" />
+                    {t('deny_05a2d73')}
+                  </AgentButton>
+                  <Button
+                    ref={trigger}
+                    size="sm"
+                    disabled={blocked}
+                    aria-describedby={details}
+                    onClick={() => {
+                      if (!blocked) setPending(true);
+                    }}
+                    className="h-auto min-h-9 max-w-full whitespace-normal border-transparent bg-foreground px-4 text-sm font-semibold text-background [--btn-fill:var(--foreground)] hover:text-background"
+                  >
+                    {sending ? (
+                      <>
+                        <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                        {t('approvalSubmitting')}
+                      </>
+                    ) : (
+                      <>
+                        <Check aria-hidden className="size-3.5" />
+                        {action ?? t('approve_6007acb')}
+                      </>
+                    )}
+                  </Button>
+                </>
+              )}
+            </CardFooter>
+          </AgentDecisionCard>
         }
       />
-      <ContextMenuContent className="w-44">
-        <ContextMenuLabel className="text-xs text-muted-foreground">
-          {approval.toolName}
-        </ContextMenuLabel>
+      <HoverCardContent side="top" align="start" className="w-72 p-3.5">
+        <p className="mb-2 text-sm font-semibold">{toolName}</p>
+        <pre className="max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-muted/60 p-2.5 text-sm text-muted-foreground">
+          {summary}
+        </pre>
+      </HoverCardContent>
+    </HoverCard>
+  );
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger className="max-w-full shrink-0 select-text">{card}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuLabel>{title}</ContextMenuLabel>
         <ContextMenuSeparator />
-        <ContextMenuItem
-          disabled={disabled}
-          onSelect={onApproveAction}
-          className="gap-2 text-emerald-600 focus:text-emerald-600 dark:text-emerald-400"
-        >
-          <Check className="h-3.5 w-3.5" />
-          {uiText('approve_6007acb')}
+        <ContextMenuItem disabled={blocked || pending} onClick={() => setPending(true)}>
+          {t('review_aff0766')}
         </ContextMenuItem>
         <ContextMenuItem
-          disabled={disabled}
-          onSelect={onDenyAction}
-          className="gap-2 text-destructive focus:text-destructive"
+          disabled={disabled || pending}
+          variant="destructive"
+          onClick={onDenyAction}
         >
-          <X className="h-3.5 w-3.5" />
-          {uiText('deny_05a2d73')}
+          {t('deny_05a2d73')}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

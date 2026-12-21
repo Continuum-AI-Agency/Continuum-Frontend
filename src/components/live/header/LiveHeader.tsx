@@ -45,12 +45,15 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { CreativeTabs } from '@/components/navigation/CreativeTabs';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
+import { readStudioBookmark, studioHref } from '@/lib/ai-studio/workspaceSwitch';
 import { formatCredits } from '@/lib/billing/billingViewModel';
 import { creditsMeter, useShellBilling } from '@/lib/billing/shellBilling';
 import { openTopUp } from '@/lib/billing/topUp';
+import { useBrandRole } from '@/lib/library/useBrandRole';
 import { useLiveCanvas, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
@@ -117,6 +120,7 @@ preloadWhenIdle(MENU_PARTS);
 export type LiveTab = 'now' | 'sessions' | 'execute';
 
 type LiveHeaderProps = {
+  onReviewStudio?: (roomId: string, nodeIds: string[]) => void;
   brandId: string;
   /** Who is looking: the queue marks their own proposals; the email report is theirs. */
   userId?: string | null;
@@ -264,7 +268,44 @@ function CreditsSection() {
   );
 }
 
+function StudioSwitch({
+  brandId,
+  tab,
+  onReviewStudio,
+}: Required<Pick<LiveHeaderProps, 'brandId' | 'tab' | 'onReviewStudio'>>) {
+  const role = useBrandRole(brandId);
+  const canRun = role === 'operator' || role === 'admin' || role === 'owner';
+  const t = useTranslations('dashboard');
+  const router = useRouter();
+  const [studio, setStudio] = useState<ReturnType<typeof readStudioBookmark>>();
+  useEffect(() => {
+    setStudio(readStudioBookmark(brandId));
+  }, [brandId]);
+  if (!canRun && role !== 'viewer') return null;
+  return (
+    <>
+      <CreativeTabs
+        active="live"
+        onSwitch={() => router.push(studioHref(readStudioBookmark(brandId)))}
+      />
+      {canRun && studio && tab === 'now' ? (
+        <button
+          type="button"
+          className="hidden rounded-md border px-2 py-1 text-xs hover:bg-muted lg:block"
+          onClick={() => {
+            const current = readStudioBookmark(brandId);
+            if (current) onReviewStudio(current.roomId, current.nodeIds);
+          }}
+        >
+          {t('live_review_studio')}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function LiveHeader({
+  onReviewStudio,
   brandId,
   userId,
   initialNow,
@@ -373,6 +414,9 @@ export function LiveHeader({
       data-testid="live-header"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
+      {onReviewStudio && executeAudience !== 'client' ? (
+        <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
+      ) : null}
       {inSessions ? (
         <span className="text-[var(--live-chrome-ink-muted)]" data-testid="live-header-title">
           {t('live_topbar_sessions')}

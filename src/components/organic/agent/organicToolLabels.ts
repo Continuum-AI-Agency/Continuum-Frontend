@@ -19,6 +19,9 @@ const TOOL_LABELS: Record<string, string> = {
   listDrafts: 'Calendar drafts',
   getDraft: 'Draft detail',
   webSearch: 'Web search',
+  readCreativeRoom: 'Canvas context',
+  gatherAngleEvidence: 'Creative evidence',
+  proposeCreative: 'Canvas proposal',
   brandGrounding: 'Brand grounding',
 };
 
@@ -43,6 +46,9 @@ const TOOL_MESSAGE_KEYS = {
   listDrafts: 'tool_listDrafts',
   getDraft: 'tool_getDraft',
   webSearch: 'tool_webSearch',
+  readCreativeRoom: 'tool_readCreativeRoom',
+  gatherAngleEvidence: 'tool_gatherAngleEvidence',
+  proposeCreative: 'tool_proposeCreative',
   brandGrounding: 'tool_brandGrounding',
 } as const;
 export type OrganicToolMessageKey =

@@ -15,28 +15,23 @@ import {
   STUDIO_NODE_REGISTRY,
   type StudioNodeType,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { ChevronDown, ChevronUp, Loader2, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
+import { useCanvasRun } from '../../hooks/useCanvasRun';
 import { useStudioMetadata } from '../../hooks/useStudioMetadata';
-import { useWorkflowExecution } from '../../hooks/useWorkflowExecution';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ActionNodeData } from '../../types';
 import { configFieldsFor } from '../../utils/actions/actionConfig';
 import { isImplementedAction } from '../../utils/actions/runAction';
-import { executeWorkflow } from '../../utils/executeWorkflow';
 import { handleStyle, MODALITY_LABEL, ModalityPreview } from '../modalityPreview';
 import { NodeBadge, NodeOverlayNote, NodeTitleBar } from '../NodeChrome';
 import { NodeDownloadButton } from '../NodeDownloadButton';
+import { PortHandle } from '../PortHandle';
 import { ActionBrandNote } from './ActionBrandNote';
 import { ActionConfigPopover } from './ActionConfigPopover';
 
@@ -58,20 +53,12 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
   const translateUi = useUiTranslations('studio');
   const metadata = useStudioMetadata();
 
-  const executionControls = useWorkflowExecution();
-  const brandId = useStudioStore((state) => state.brandId);
-  const roomId = useStudioStore((state) => state.activeRoomId);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { start } = useCanvasRun();
+  const { nodes, edges } = useNodeNeighborhood(id);
 
   const run = useCallback(async () => {
-    await executeWorkflow(executionControls, {
-      targetNodeId: id,
-      clearDownstream: false,
-      brandId,
-      roomId,
-    });
-  }, [brandId, executionControls, id, roomId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const def = actionDef(data.actionId);
   const actionId: ActionId | undefined = isActionId(data.actionId) ? data.actionId : undefined;
@@ -236,12 +223,12 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
         </NodeContent>
       </CanvasNode>
       {targetHandles.map((handle, index) => (
-        <Handle
+        <PortHandle
           key={handle}
           type="target"
           position={Position.Left}
           id={handle}
-          className="studio-handle !size-3"
+          className="!size-3"
           style={handleStyle(
             actionInputPort(data.actionId, handle)?.modality,
             targetHandles.length > 1
@@ -251,12 +238,12 @@ export function ActionNode({ id, data, selected }: NodeProps<ReactFlowNode<Actio
         />
       ))}
       {sourceHandles.map((handle) => (
-        <Handle
+        <PortHandle
           key={handle}
           type="source"
           position={Position.Right}
           id={handle}
-          className="studio-handle !size-3"
+          className="!size-3"
           style={handleStyle(outputModality)}
         />
       ))}

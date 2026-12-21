@@ -57,12 +57,12 @@ describe('PipelineCard media actions', () => {
     fireEvent.click(button);
 
     expect(onEnrichDraft).toHaveBeenCalledWith('draft-1');
-    // The latch blocks a double dispatch.
+    // Returning to a draft must allow the editable brief to be opened again.
     fireEvent.click(button);
-    expect(onEnrichDraft).toHaveBeenCalledTimes(1);
+    expect(onEnrichDraft).toHaveBeenCalledTimes(2);
   });
 
-  it('shows Generate media once the blueprint is ready and passes the format', () => {
+  it('shows Create in Canvas once the blueprint is ready and passes the format', () => {
     const onEnrichDraft = mock(() => {});
     const onGenerateMedia = mock(() => {});
     render(
@@ -77,7 +77,7 @@ describe('PipelineCard media actions', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Enrich/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Generate media/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Create in Canvas/ }));
 
     expect(onGenerateMedia).toHaveBeenCalledWith('draft-1', 'carousel', 'revision-1');
   });
@@ -92,14 +92,14 @@ describe('PipelineCard media actions', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Enrich/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Generate media/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create in Canvas/ })).toBeNull();
   });
 
   it('renders no actions when handlers are not wired (non-chat surfaces)', () => {
     render(<PipelineCard card={card({ textReady: true, blueprintReady: true })} />);
 
     expect(screen.queryByRole('button', { name: /Enrich/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Generate media/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create in Canvas/ })).toBeNull();
   });
 
   it('requires a draftId before offering either action', () => {
@@ -116,7 +116,7 @@ describe('PipelineCard media actions', () => {
 });
 
 // Bug #220. The report was "the image stays frozen … can't make anything": a card that
-// announced "Awaiting media choice" and offered nothing to click. Generate media needs
+// announced "Awaiting media choice" and offered nothing to click. Create in Canvas needs
 // the previewRevision approval token (the Backend rejects an absent/stale one), so the
 // fix cannot be to drop that gate — the card must fall back to the re-expand action,
 // which stamps a fresh token. This describe block IS the invariant.
@@ -143,7 +143,7 @@ describe('PipelineCard awaiting-media-choice invariant', () => {
 
     // No token, so approval must NOT be offered — clicking it would only ever return
     // preview_approval_required.
-    expect(screen.queryByRole('button', { name: /Generate media/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create in Canvas/ })).toBeNull();
     const recovery = screen.getByRole('button', { name: /Enrich/ });
     expect(recovery.getAttribute('title')).toBe(
       'Rebuild the blueprint to refresh its preview approval',
@@ -199,7 +199,7 @@ describe('PipelineCard awaiting-media-choice invariant', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: /Generate media/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Create in Canvas/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Enrich/ })).toBeNull();
   });
 });

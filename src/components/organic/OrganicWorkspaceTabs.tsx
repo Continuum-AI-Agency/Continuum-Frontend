@@ -4,13 +4,28 @@ import type { OrganicMetricPlatform } from '@continuum/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import React, { startTransition } from 'react';
+import { CreativeWorkspaceProvider } from '@/components/organic/CreativeWorkspaceContext';
 import { useGenerationJobsRealtime } from '@/components/organic/hooks/useGenerationJobsRealtime';
 import {
   OpenPlannerDraftProvider,
   useWorkspaceOpenPlannerDraft,
 } from '@/components/organic/openPlannerDraft';
+import {
+  NARROW_STUDIO_QUERY,
+  OrganicStudioShell,
+  StudioPaneToggles,
+  useStudioLayoutController,
+} from '@/components/organic/workspace/OrganicStudioShell';
+import {
+  DEFAULT_STUDIO_LAYOUT,
+  type OrganicView,
+  parseOrganicView,
+  STUDIO_PANES,
+  type StudioLayout,
+  writeStudioUrlState,
+} from '@/components/organic/workspace/workspaceLayout';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { intentProps } from '@/lib/intent';
-import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import { prefetchMetricsDashboard } from '@/lib/prefetch/organic-metrics-cache';
 import { cn } from '@/lib/utils';
 
@@ -34,26 +49,40 @@ type Props = {
   metricsSlot: React.ReactNode;
   metricsPrefetchParams?: MetricsPrefetchParams;
   exploreSlot?: React.ReactNode;
+  /** The Organic agent chat; it shares the studio with the canvas and the planner. */
   agentSlot?: React.ReactNode;
   reviewSlot?: React.ReactNode;
   stylesSlot?: React.ReactNode;
   rulesSlot?: React.ReactNode;
   brandId?: string | null;
+  /** Panes resolved on the server from the URL and the remembered layout. */
+  initialStudioLayout?: StudioLayout;
+  /** A canvas room deep link (`roomId`), already proven to belong to this brand. */
+  initialRoomId?: string | null;
+  /** The canvas pane needs AI Studio; without it the studio offers chat and planner. */
+  canvasAvailable?: boolean;
 };
 
-type OrganicView = 'planner' | 'metrics' | 'explore' | 'agent' | 'review' | 'styles' | 'rules';
+type SecondaryView = Exclude<OrganicView, 'studio'>;
 
-const WORKSPACE_LABELS = {
-  planner: 'workspacePlanner',
+const SECONDARY_LABELS = {
   metrics: 'workspaceMetrics',
   explore: 'workspaceExplore',
-  agent: 'workspaceAgent',
   review: 'workspaceReview',
   styles: 'workspaceStyles',
   rules: 'workspaceRules',
-} as const satisfies Record<OrganicView, string>;
+} as const satisfies Record<SecondaryView, string>;
 
-export function OrganicWorkspaceTabs({
+export function OrganicWorkspaceTabs(props: Props) {
+  const content = <OrganicWorkspace {...props} />;
+  return props.brandId ? (
+    <CreativeWorkspaceProvider brandId={props.brandId}>{content}</CreativeWorkspaceProvider>
+  ) : (
+    content
+  );
+}
+
+function OrganicWorkspace({
   plannerSlot,
   metricsSlot,
   metricsPrefetchParams,
@@ -63,32 +92,37 @@ export function OrganicWorkspaceTabs({
   stylesSlot,
   rulesSlot,
   brandId,
+  initialStudioLayout = DEFAULT_STUDIO_LAYOUT,
+  initialRoomId,
+  canvasAvailable = true,
 }: Props) {
   const uiText = useTranslations('organic');
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const initialView: OrganicView =
-    tabParam === 'metrics' ||
-    tabParam === 'explore' ||
-    tabParam === 'agent' ||
-    tabParam === 'review' ||
-    tabParam === 'styles' ||
-    tabParam === 'rules'
-      ? tabParam
-      : 'planner';
-  const [activeView, setActiveView] = React.useState<OrganicView>(initialView);
-  // Track whether metrics/agent tabs have ever been shown — once mounted, keep alive
-  // so switching back doesn't re-fetch / re-mount the components.
-  const [metricsEverShown, setMetricsEverShown] = React.useState(initialView === 'metrics');
-  const [exploreEverShown, setExploreEverShown] = React.useState(initialView === 'explore');
-  const [agentEverShown, setAgentEverShown] = React.useState(initialView === 'agent');
-  const [reviewEverShown, setReviewEverShown] = React.useState(initialView === 'review');
-  const [stylesEverShown, setStylesEverShown] = React.useState(initialView === 'styles');
-  const [rulesEverShown, setRulesEverShown] = React.useState(initialView === 'rules');
+  const urlView = parseOrganicView(searchParams);
+  const [activeView, setActiveView] = React.useState<OrganicView>(urlView);
+  const hasChat = agentSlot !== undefined;
+  const availablePanes = React.useMemo(
+    () =>
+      STUDIO_PANES.filter(
+        (pane) => (pane !== 'chat' || hasChat) && (pane !== 'canvas' || canvasAvailable),
+      ),
+    [canvasAvailable, hasChat],
+  );
+  const studio = useStudioLayoutController(initialStudioLayout, availablePanes);
+  const { dispatch: dispatchLayout } = studio;
+  const narrow = useMediaQuery(NARROW_STUDIO_QUERY);
+  // Secondary tabs mount on first view, then stay alive so switching back never refetches.
+  const [everShown, setEverShown] = React.useState<ReadonlySet<SecondaryView>>(
+    () => new Set(urlView === 'studio' ? [] : [urlView]),
+  );
+  const markShown = React.useCallback((view: OrganicView) => {
+    if (view === 'studio') return;
+    setEverShown((shown) => (shown.has(view) ? shown : new Set([...shown, view])));
+  }, []);
 
-  // Prefetch metrics data while user is on the planner tab
   React.useEffect(() => {
-    if (activeView !== 'planner' || !metricsPrefetchParams) return;
+    if (activeView !== 'studio' || !metricsPrefetchParams) return;
     const { brandId, integrationAccountId, platform } = metricsPrefetchParams;
     if (!integrationAccountId) return;
 
@@ -111,58 +145,54 @@ export function OrganicWorkspaceTabs({
     };
   }, [activeView, metricsPrefetchParams]);
 
+  // An in-app link to /organic?tab=… (a completion toast, the nav) lands here without a
+  // remount: follow it, and let the old studio tabs focus their pane.
   React.useEffect(() => {
-    const nextView: OrganicView =
-      tabParam === 'metrics' ||
-      tabParam === 'explore' ||
-      tabParam === 'agent' ||
-      tabParam === 'review' ||
-      tabParam === 'styles' ||
-      tabParam === 'rules'
-        ? tabParam
-        : 'planner';
-    if (nextView !== activeView) {
-      setActiveView(nextView);
-      if (nextView === 'metrics') setMetricsEverShown(true);
-      if (nextView === 'explore') setExploreEverShown(true);
-      if (nextView === 'agent') setAgentEverShown(true);
-      if (nextView === 'review') setReviewEverShown(true);
-      if (nextView === 'styles') setStylesEverShown(true);
-      if (nextView === 'rules') setRulesEverShown(true);
-    }
-  }, [activeView, tabParam]);
+    setActiveView(urlView);
+    markShown(urlView);
+    if (tabParam === 'agent') dispatchLayout({ type: 'focus', pane: 'chat' });
+    if (tabParam === 'planner') dispatchLayout({ type: 'focus', pane: 'planner' });
+  }, [dispatchLayout, markShown, tabParam, urlView]);
 
-  const handleValueChange = React.useCallback((value: string) => {
-    const nextView = value as OrganicView;
-
-    const apply = () => {
-      setActiveView(nextView);
-      if (nextView === 'metrics') setMetricsEverShown(true);
-      if (nextView === 'explore') setExploreEverShown(true);
-      if (nextView === 'agent') setAgentEverShown(true);
-      if (nextView === 'review') setReviewEverShown(true);
-      if (nextView === 'styles') setStylesEverShown(true);
-      if (nextView === 'rules') setRulesEverShown(true);
-      // One writer for every planner URL param (see plannerUrlState): still
-      // history.replaceState under the hood, so no Next re-render and no Suspense flash.
-      writePlannerUrlState({ tab: nextView });
-    };
-
-    startTransition(apply);
-  }, []);
+  const showView = React.useCallback(
+    (view: OrganicView) => {
+      startTransition(() => {
+        setActiveView(view);
+        markShown(view);
+        writeStudioUrlState({ view });
+      });
+    },
+    [markShown],
+  );
 
   // "Open this draft" is ONE behaviour (see openPlannerDraft): select it, show the
-  // planner, record the deep link. Every surface under this provider — the ticker
-  // here, the agent panel in `agentSlot` — gets that exact behaviour.
-  const showPlanner = React.useCallback(() => handleValueChange('planner'), [handleValueChange]);
+  // planner, record the deep link. Every surface under this provider — the chat in the
+  // studio, the review queue — gets that exact behaviour.
+  const showPlanner = React.useCallback(() => {
+    showView('studio');
+    dispatchLayout({ type: 'focus', pane: 'planner' });
+  }, [dispatchLayout, showView]);
   const openPlannerDraft = useWorkspaceOpenPlannerDraft(showPlanner);
 
   // Realtime on organic.post_generation_jobs keeps the generation summaries fresh while
-  // the workspace is open. The ticker ITSELF now lives in the header notification bell —
-  // generations outlive this page, and a widget you have to be on /organic to read is a
-  // widget that goes dark exactly when the work matters most.
+  // the workspace is open. The ticker itself lives in the header notification bell.
   const tickerBrandId = brandId ?? metricsPrefetchParams?.brandId ?? null;
   useGenerationJobsRealtime(tickerBrandId);
+
+  const secondaryViews: SecondaryView[] = [
+    'metrics',
+    ...(exploreSlot !== undefined ? (['explore'] as const) : []),
+    ...(reviewSlot !== undefined ? (['review'] as const) : []),
+    ...(stylesSlot !== undefined ? (['styles'] as const) : []),
+    ...(rulesSlot !== undefined ? (['rules'] as const) : []),
+  ];
+  const secondarySlots: Record<SecondaryView, React.ReactNode> = {
+    metrics: metricsSlot,
+    explore: exploreSlot,
+    review: reviewSlot,
+    styles: stylesSlot,
+    rules: rulesSlot,
+  };
 
   return (
     <OpenPlannerDraftProvider value={openPlannerDraft}>
@@ -175,37 +205,27 @@ export function OrganicWorkspaceTabs({
           {/* At phone width the tabs scroll inside their own strip: overflowing the header
             lets a focus or click scroll the whole workspace sideways under the planner. */}
           <div className="flex min-w-0 items-center gap-2">
+            {activeView === 'studio' && brandId ? (
+              <StudioPaneToggles
+                controller={studio}
+                narrow={narrow}
+                onOpenChat={() => dispatchLayout({ type: 'focus', pane: 'chat' })}
+              />
+            ) : null}
             <nav
               className="inline-flex min-w-0 overflow-x-auto rounded-lg border bg-muted/40 p-0.5"
               aria-label={uiText('organic_workspace_d0b8421')}
             >
-              {(
-                [
-                  'planner',
-                  'metrics',
-                  ...(exploreSlot !== undefined ? ['explore'] : []),
-                  ...(agentSlot !== undefined ? ['agent'] : []),
-                  ...(reviewSlot !== undefined ? ['review'] : []),
-                  ...(stylesSlot !== undefined ? ['styles'] : []),
-                  ...(rulesSlot !== undefined ? ['rules'] : []),
-                ] as Array<OrganicView>
-              ).map((view) => {
+              {(['studio', ...secondaryViews] as OrganicView[]).map((view) => {
                 const isActive = activeView === view;
-
                 return (
                   <button
                     key={view}
                     type="button"
-                    data-tour-id={
-                      view === 'metrics'
-                        ? 'organic-metrics-tab'
-                        : view === 'agent'
-                          ? 'organic-agent-tab'
-                          : undefined
-                    }
+                    data-tour-id={view === 'metrics' ? 'organic-metrics-tab' : undefined}
                     // Rules mounts (hidden) on intent, so its chunk and rules load before the click.
-                    {...(view === 'rules' ? intentProps(() => setRulesEverShown(true)) : {})}
-                    onClick={() => handleValueChange(view)}
+                    {...(view === 'rules' ? intentProps(() => markShown('rules')) : {})}
+                    onClick={() => showView(view)}
                     className={cn(
                       'h-7 shrink-0 rounded-md px-3 text-xs font-medium transition-colors sm:h-8 sm:px-3.5 sm:text-sm',
                       isActive
@@ -214,7 +234,9 @@ export function OrganicWorkspaceTabs({
                     )}
                     aria-pressed={isActive}
                   >
-                    {uiText(WORKSPACE_LABELS[view])}
+                    {view === 'studio'
+                      ? uiText('studioShell.tabStudio')
+                      : uiText(SECONDARY_LABELS[view])}
                   </button>
                 );
               })}
@@ -223,67 +245,47 @@ export function OrganicWorkspaceTabs({
         </div>
 
         <ViewTransition>
-          {/* Inline padding lives on each slot, not here: the metrics tab is a
-            full-bleed pane and must not pay the shell gutter a second time. */}
+          {/* Inline padding lives on each slot, not here: the metrics tab and the studio's
+            panes are full-bleed and must not pay the shell gutter a second time. */}
           <div className="min-h-0 overflow-hidden py-[var(--app-shell-pad-block)]">
-            {/* Always render planner — it's the default tab */}
+            {/* The studio is always mounted: the planner is the default surface, and a chat
+              or canvas mid-task must survive a look at metrics. */}
             <div
-              className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]"
-              hidden={activeView !== 'planner'}
+              className="h-full w-full min-h-0 overflow-hidden"
+              hidden={activeView !== 'studio'}
+              data-tour-id="organic-studio"
             >
-              {plannerSlot}
+              {brandId ? (
+                <OrganicStudioShell
+                  brandId={brandId}
+                  controller={studio}
+                  chatSlot={agentSlot}
+                  plannerSlot={plannerSlot}
+                  initialRoomId={initialRoomId}
+                />
+              ) : (
+                <div className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]">
+                  {plannerSlot}
+                </div>
+              )}
             </div>
-            {/* Defer metrics mount until first viewed, then keep alive to avoid re-fetch */}
-            {metricsEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-hidden"
-                hidden={activeView !== 'metrics'}
-              >
-                {metricsSlot}
-              </div>
-            )}
-            {/* Defer explore mount until first viewed, then keep alive */}
-            {exploreSlot !== undefined && exploreEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-y-auto px-[var(--card-pad)]"
-                hidden={activeView !== 'explore'}
-              >
-                {exploreSlot}
-              </div>
-            )}
-            {/* Defer rules mount until first viewed, then keep alive */}
-            {rulesSlot !== undefined && rulesEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]"
-                hidden={activeView !== 'rules'}
-              >
-                {rulesSlot}
-              </div>
-            )}
-            {/* Defer agent mount until first viewed, then keep alive */}
-            {agentSlot !== undefined && agentEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]"
-                hidden={activeView !== 'agent'}
-              >
-                {agentSlot}
-              </div>
-            )}
-            {reviewSlot !== undefined && reviewEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]"
-                hidden={activeView !== 'review'}
-              >
-                {reviewSlot}
-              </div>
-            )}
-            {stylesSlot !== undefined && stylesEverShown && (
-              <div
-                className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]"
-                hidden={activeView !== 'styles'}
-              >
-                {stylesSlot}
-              </div>
+            {secondaryViews.map((view) =>
+              everShown.has(view) ? (
+                <div
+                  key={view}
+                  className={cn(
+                    'h-full w-full min-h-0',
+                    view === 'metrics'
+                      ? 'overflow-hidden'
+                      : view === 'explore'
+                        ? 'overflow-y-auto px-[var(--card-pad)]'
+                        : 'overflow-hidden px-[var(--card-pad)]',
+                  )}
+                  hidden={activeView !== view}
+                >
+                  {secondarySlots[view]}
+                </div>
+              ) : null,
             )}
           </div>
         </ViewTransition>

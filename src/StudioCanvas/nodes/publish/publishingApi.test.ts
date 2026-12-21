@@ -3,6 +3,7 @@ import {
   CAPTION_NOT_SAVED_MESSAGE,
   draftHasSavedCaption,
   publishingApi,
+  scheduleOrganicDraft,
   WRONG_DRAFT_SAVED_MESSAGE,
 } from './publishingApi';
 
@@ -24,7 +25,18 @@ beforeEach(() => {
   writeAnswer = { draftId: DRAFT_ID, updatedAt: '2026-11-19T20:21:00Z', created: false };
   intentAnswer = {
     status: 200,
-    body: { caption: { present: true, length: 12, preview: 'Hola, mundo!' } },
+    body: {
+      caption: { present: true, length: 12, preview: 'Hola, mundo!' },
+      publishable: true,
+      blockers: [],
+      warnings: [],
+      platform: 'instagram',
+      format: 'POST',
+      account: { id: 'ig-1', source: 'draft_column' },
+      media: { count: 1, required: 1, source: 'draft' },
+      intent_hash: 'hash',
+      expected_updated_at: '2026-11-19T20:21:00Z',
+    },
   };
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -84,4 +96,16 @@ describe('draftHasSavedCaption', () => {
 
     expect(await draftHasSavedCaption(DRAFT_ID)).toBe(false);
   });
+});
+
+it('schedules with one conditional request and requires a matching receipt', async () => {
+  const input = {
+    scheduledAt: '2030-11-19T20:21:00Z',
+    expectedUpdatedAt: '2026-11-19T20:21:00Z',
+    confirmationHash: 'reviewed',
+  };
+  writeAnswer = { draftId: OTHER_DRAFT_ID, scheduledAt: input.scheduledAt, status: 'scheduled' };
+  await expect(scheduleOrganicDraft(DRAFT_ID, input)).rejects.toThrow();
+  expect(urls).toHaveLength(1);
+  expect(urls[0]).toContain('/schedule-confirmed');
 });

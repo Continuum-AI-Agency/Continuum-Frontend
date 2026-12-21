@@ -11,7 +11,9 @@ import { AlertTriangle, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { requestDraftRecreate } from '@/lib/organic/agent-retry';
+import type { requestDraftRecreate } from '@/lib/organic/agent-retry';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
 
 type RecreateState =
   | { kind: 'idle' }
@@ -33,7 +35,7 @@ export function MissingDraftPanel({
   onDraftExists,
   onCreatePost,
   onClose,
-  recreate = requestDraftRecreate,
+  recreate,
 }: {
   draftId: string;
   brandId: string | null;
@@ -46,10 +48,18 @@ export function MissingDraftPanel({
   recreate?: typeof requestDraftRecreate;
 }) {
   const uiText = useTranslations('organic');
+  const workspace = useCreativeWorkspace();
   const [state, setState] = React.useState<RecreateState>({ kind: 'idle' });
 
   const handleRecreate = React.useCallback(async () => {
     if (!brandId) return;
+    if (!recreate) {
+      handOffCreativeBrief(uiText('creativeDraftBlueprint', { draftId }), workspace, (href) =>
+        window.location.assign(href),
+      );
+      onClose();
+      return;
+    }
     setState({ kind: 'busy' });
     try {
       const response = await recreate({ draftId, brandId });
@@ -64,7 +74,7 @@ export function MissingDraftPanel({
       else if (code === 'not_retryable') setState({ kind: 'still_generating' });
       else setState({ kind: 'error' });
     }
-  }, [brandId, draftId, onDraftExists, onRecreated, recreate]);
+  }, [brandId, draftId, onDraftExists, onRecreated, recreate, workspace, onClose, uiText]);
 
   const notice =
     state.kind === 'idle' || state.kind === 'busy' ? null : uiText(NOTICE_KEYS[state.kind]);

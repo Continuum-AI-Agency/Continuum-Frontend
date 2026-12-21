@@ -8,7 +8,7 @@ import { hasApprovablePreview } from '@continuum/contracts';
 import type { LucideIcon } from 'lucide-react';
 import { CalendarDays, PencilRuler, RefreshCw, Wand2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useState } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { describeOrganicFailure } from '@/lib/organic/organicActionCopy';
 import { cn } from '@/lib/utils';
 import { type ConceptStatus, isFailureKind } from './conceptStatus';
@@ -161,13 +161,6 @@ export function DraftCardActions({
   leading,
 }: DraftCardActionsProps) {
   const uiText = useTranslations('organic');
-  const [mediaActionSent, setMediaActionSent] = useState(false);
-  const [retrySent, setRetrySent] = useState(false);
-  // A retry that landed moves the card to a new kind; let the next failure retry again.
-  useEffect(() => {
-    setRetrySent(false);
-  }, [status.kind]);
-
   const Action = variant === 'row' ? RowAction : FooterAction;
   const missing = status.kind === 'draft_missing';
   const liveDraftId = missing ? null : draftId;
@@ -199,8 +192,6 @@ export function DraftCardActions({
   if (!leading && !showRetry && !showOpen && !showEnrich && !showGenerateMedia) return null;
 
   const retry = () => {
-    if (retrySent) return;
-    setRetrySent(true);
     onRetry?.();
   };
 
@@ -211,7 +202,6 @@ export function DraftCardActions({
         <Action
           icon={RefreshCw}
           emphasis="primary"
-          disabled={retrySent}
           title={
             missing
               ? uiText('write_this_post_again_into_a_new_draft_86dfe02')
@@ -239,7 +229,6 @@ export function DraftCardActions({
         <Action
           icon={PencilRuler}
           emphasis="primary"
-          disabled={mediaActionSent}
           title={
             status.kind === 'media_failed'
               ? uiText('re_sketch_the_blueprint_and_try_the_media_aga_d541ad2')
@@ -248,27 +237,24 @@ export function DraftCardActions({
                 : uiText('sketch_a_low_cost_blueprint_before_final_medi_031ca7f')
           }
           onClick={() => {
-            setMediaActionSent(true);
             onEnrichDraft?.(liveDraftId);
           }}
         >
-          {mediaActionSent ? uiText('enriching_52ba1a1') : uiText('enrich_2d85f77')}
+          {uiText('enrich_2d85f77')}
         </Action>
       )}
       {showGenerateMedia && liveDraftId && (
         <Action
           icon={Wand2}
           emphasis="primary"
-          disabled={mediaActionSent}
-          title={uiText('render_the_final_media_from_the_approved_blue_f6b3cc2')}
+          title={uiText('creativeHandoff.actionHint')}
           onClick={() => {
-            setMediaActionSent(true);
             if (checkpoint?.previewRevision) {
               onGenerateMedia?.(liveDraftId, format ?? '', checkpoint.previewRevision);
             }
           }}
         >
-          {mediaActionSent ? uiText('generating_d20a447') : uiText('generate_media_279349a')}
+          {uiText('generate_media_279349a')}
         </Action>
       )}
     </>

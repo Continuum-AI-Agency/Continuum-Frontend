@@ -9,7 +9,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import type { BatchRunRecord } from '../../utils/batch/generationFanout';
+import type { BatchRunRecord } from '../../utils/batch/matrix';
 import { matrixFromRunRecord } from '../../utils/batch/matrix';
 import { MatrixResultsDialog } from './MatrixResultsDialog';
 

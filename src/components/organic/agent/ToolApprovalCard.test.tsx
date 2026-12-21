@@ -84,6 +84,7 @@ describe('ToolApprovalCard destination account', () => {
       '/settings?section=integrations',
     );
     expect(getByText('Hi')).toBeTruthy();
+    expect((getByRole('button', { name: 'Publish now' }) as HTMLButtonElement).disabled).toBe(true);
 
     // The hover summary is the raw tool input: its ids are redacted too.
     const trigger = row.closest('[data-slot="hover-card-trigger"]') as HTMLElement;
@@ -95,5 +96,88 @@ describe('ToolApprovalCard destination account', () => {
     });
     expect(document.body.querySelector('pre')?.textContent).toContain('"draftId": "…"');
     expect(document.body.textContent).not.toMatch(UUID);
+  });
+});
+
+describe('approval scope', () => {
+  afterEach(cleanup);
+  function setup() {
+    const approve = mock(() => {});
+    const deny = mock(() => {});
+    const card = (id: string, disabled = false) => (
+      <ToolApprovalCard
+        approval={{
+          approvalId: id,
+          toolCallId: 't1',
+          toolName: 'publishDraft',
+          input: {
+            draftId: DRAFT_ID,
+            platform: 'instagram',
+            account: '@studio',
+            finalCaption: 'A new canvas.',
+          },
+        }}
+        onApproveAction={approve}
+        onDenyAction={deny}
+        disabled={disabled}
+      />
+    );
+    const view = render(card('first'));
+    return { ...view, approve, deny, card };
+  }
+  it('names the live action, gives Escape a safe return and sends only one decision', () => {
+    const { getByRole, queryByRole, approve, deny } = setup();
+    const trigger = getByRole('button', { name: 'Publish now' });
+    fireEvent.click(trigger);
+    expect(approve).not.toHaveBeenCalled();
+    expect(document.activeElement === getByRole('button', { name: 'Cancel' })).toBe(true);
+    fireEvent.keyDown(getByRole('alertdialog'), { key: 'Escape' });
+    expect(queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement === getByRole('button', { name: 'Publish now' })).toBe(true);
+    fireEvent.click(getByRole('button', { name: 'Publish now' }));
+    const confirm = getByRole('button', { name: /Confirm Publish now/i });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    fireEvent.click(getByRole('button', { name: 'Deny' }));
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(deny).not.toHaveBeenCalled();
+  });
+  it('keeps scheduling distinct from publishing now and requires a caption', () => {
+    const approve = mock(() => {});
+    const draft = (finalCaption: string) => (
+      <ToolApprovalCard
+        approval={{
+          approvalId: 'a1',
+          toolCallId: 't1',
+          toolName: 'approveDraft',
+          input: { account: '@studio', draftId: DRAFT_ID, finalCaption },
+        }}
+        onDenyAction={() => {}}
+        onApproveAction={approve}
+      />
+    );
+    const { getByRole, container, rerender } = render(draft(''));
+    expect(
+      (getByRole('button', { name: 'Approve & Schedule' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    rerender(draft('Studio notes'));
+    expect(container.textContent).toContain('saved Planner time');
+    fireEvent.click(getByRole('button', { name: 'Approve & Schedule' }));
+    const confirm = getByRole('button', { name: 'Confirm Approve & Schedule' });
+    fireEvent.click(confirm, { detail: 2 });
+    expect(approve).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    expect(approve).toHaveBeenCalledTimes(1);
+  });
+  it('requires a fresh review when a different approval arrives or the composer was busy', () => {
+    const { getByRole, queryByRole, approve, card, rerender } = setup();
+    fireEvent.click(getByRole('button', { name: 'Publish now' }));
+    rerender(card('second'));
+    expect(queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Publish now' }));
+    rerender(card('second', true));
+    rerender(card('second'));
+    expect(queryByRole('alertdialog')).toBeNull();
+    expect(approve).not.toHaveBeenCalled();
   });
 });

@@ -26,6 +26,7 @@ import { useChat } from '@ai-sdk/react';
 import type { BillingPaymentRequired, JainaUIMessage } from '@continuum/contracts';
 import { DefaultChatTransport, type UIMessageChunk } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { claimDispatchError, type PendingDispatch } from '@/components/chat/sessionScope';
 import type { AgentMentionMetadata } from '@/lib/agent-references';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
@@ -128,9 +129,14 @@ export function useJainaChat({
   onNotice,
   onPaymentRequired,
 }: UseJainaChatOptions) {
-  // The failure callback of the turn currently in flight. `sendMessage` resolves before the fetch
-  // settles, so the only honest place to learn a turn was dropped is the hook's own error path.
-  const dispatchErrorRef = useRef<((message: string) => void) | null>(null);
+  // The failure callback of the turn currently in flight, with the conversation it was sent in.
+  // `sendMessage` resolves before the fetch settles, so the only honest place to learn a turn was
+  // dropped is the hook's own error path. The SDK routes every chat's callbacks through the
+  // latest hook options, so a conversation the reader has left can still report an error here;
+  // it must never mark a turn of the conversation on screen as failed.
+  const dispatchErrorRef = useRef<PendingDispatch | null>(null);
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
   // The transcript the SDK resumes onto, for the transport's reconnect (which is not handed it).
   const messagesRef = useRef<readonly JainaUIMessage[]>(initialMessages ?? []);
   // The chat whose resume check has answered. While that GET is out the SDK keeps the status
@@ -200,11 +206,11 @@ export function useJainaChat({
       }
     },
     onError: (error) => {
-      const notify = dispatchErrorRef.current;
-      dispatchErrorRef.current = null;
+      const claim = claimDispatchError(dispatchErrorRef, sessionIdRef.current);
+      if (claim.owner === 'elsewhere') return;
       const paymentRequired = readPaymentRequired(error);
       if (paymentRequired) onPaymentRequired?.(paymentRequired);
-      notify?.(error instanceof Error ? error.message : 'Jaina did not receive it.');
+      claim.notify?.(error instanceof Error ? error.message : 'Jaina did not receive it.');
     },
     onFinish: () => {
       dispatchErrorRef.current = null;
@@ -221,7 +227,7 @@ export function useJainaChat({
   const sendTurn = useCallback(
     (input: JainaTurnInput) => {
       const { displayText, silent, mentions, onDispatchError, ...request } = input;
-      dispatchErrorRef.current = onDispatchError ?? null;
+      dispatchErrorRef.current = { sessionId: sessionIdRef.current, notify: onDispatchError };
 
       return sendMessage(
         {

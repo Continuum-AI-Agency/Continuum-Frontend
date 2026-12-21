@@ -289,6 +289,7 @@ describe('OrganicMonthlyCalendar status signal', () => {
   it('names the status in the chip title alongside the post title', () => {
     renderMonth();
     expect(chip().getAttribute('title')).toBe('Scheduled · Launch teaser');
+    expect(chip().textContent).toContain('9:00 AM');
   });
 
   it('announces the status next to the title, not just as a colour', () => {

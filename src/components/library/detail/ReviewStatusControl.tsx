@@ -56,8 +56,8 @@ const HISTORY_DISPLAY_LIMIT = 8;
 
 export type ReviewStatusControlProps = {
   brandId: string;
-  asset: MediaAsset;
-  /** The older version on stage; null/absent = the head. */
+  asset: Pick<MediaAsset, 'id' | 'reviewStatus' | 'reviewStateId'>;
+  /** Pin decisions to this version, even if the head changes while reviewing it. */
   version?: { id: string; versionNumber: number } | null;
   onChanged?: () => void;
 };

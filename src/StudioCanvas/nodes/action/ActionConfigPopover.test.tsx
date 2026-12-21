@@ -107,6 +107,20 @@ describe('ActionConfigPopover', () => {
     cleanup();
   });
 
+  it('only shows controls read by the selected blur engine', () => {
+    for (const [action, kind, sliders] of [
+      ['image.blur', 'gaussian', 1],
+      ['image.blur', 'motion', 2],
+      ['image.blur', 'targetColor', 3],
+      ['video.blur', 'gaussian', 1],
+    ] as const) {
+      const { container, unmount } = renderPopover(action, { kind });
+      expect(container.querySelectorAll('[data-slot="slider-field"]')).toHaveLength(sliders);
+      expect(Boolean(container.querySelector('select'))).toBe(action === 'image.blur');
+      unmount();
+    }
+  });
+
   it('renders image.rotate as one bounded slider, never a bare number box', () => {
     const { container } = renderPopover('image.rotate');
 

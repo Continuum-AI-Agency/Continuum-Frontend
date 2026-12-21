@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { render as renderInDom } from '@/i18n/__tests__/render';
@@ -28,6 +28,12 @@ mock.module('@/lib/creative-assets/useStudioLibraryBrowser', () => ({
   }),
 }));
 
+import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
+
+function Brief() {
+  return <output data-testid="brief">{useCreativeWorkspace()?.brief}</output>;
+}
+
 import { AiPostComposer } from './AiPostComposer';
 
 const candidate = (id: string, platform: string, handle: string) => ({
@@ -51,7 +57,12 @@ queryClient.setQueryData(publishAccountsKey('brand-1'), {
 function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>{children}</ToastProvider>
+      <ToastProvider>
+        <CreativeWorkspaceProvider brandId="brand-1">
+          {children}
+          <Brief />
+        </CreativeWorkspaceProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }
@@ -136,10 +147,10 @@ describe('AiPostComposer format', () => {
       target: { value: 'Behind the scenes' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Story' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0][0].format).toBe('story');
+    expect(screen.getByTestId('brief').textContent).toContain('story');
+    expect(create).not.toHaveBeenCalled();
   });
 });
 
@@ -160,7 +171,7 @@ describe('AiPostComposer platforms', () => {
     expect(document.body.textContent).not.toContain('acct-ig');
   });
 
-  it('writes the post for the first platform, then adds the others to its group', async () => {
+  it('proposes all selected accounts together without creating posts', async () => {
     const create = spyOn(oneShotPost, 'createOneShotPost').mockResolvedValue({
       status: 'created',
       draftId: 'row-1',
@@ -188,18 +199,12 @@ describe('AiPostComposer platforms', () => {
       'TikTok: @acme_tt',
     );
     fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'Launch day' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
 
-    await waitFor(() => expect(fanOut).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0][0].platform).toBe('instagram');
-    expect(fanOut.mock.calls[0][0]).toMatchObject({
-      path: '/api/organic/calendar/drafts/row-1/fan-out',
-      method: 'POST',
-      // The new TikTok row posts as the account the composer named, not the server's pick.
-      body: {
-        platforms: ['instagram', 'tiktok'],
-        accounts: { instagram: 'acct-ig', tiktok: 'acct-tt' },
-      },
-    });
+    const brief = screen.getByTestId('brief').textContent;
+    for (const value of ['Launch day', 'acct-ig', 'acct-tt', '2026-07-20T12:00:00.000Z'])
+      expect(brief).toContain(value);
+    expect(create).not.toHaveBeenCalled();
+    expect(fanOut).not.toHaveBeenCalled();
   });
 });

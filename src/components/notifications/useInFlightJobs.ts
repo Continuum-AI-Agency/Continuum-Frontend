@@ -30,7 +30,6 @@ import {
   useOnboardingStarter,
 } from '@/lib/onboarding/starterKit';
 import { cancelOrganicJobOptimistically } from '@/lib/organic/agent-cancellation';
-import { retryOrganicJobOptimistically } from '@/lib/organic/agent-retry';
 import {
   type GenerationSummariesResponse,
   generationSummariesQueryKey,
@@ -288,22 +287,9 @@ export function useInFlightJobs(brandId: string | null): UseInFlightJobsResult {
         return;
       }
       if (!brandId || job.source !== 'organic') return;
-      let revert: () => void = () => {};
-      void retryOrganicJobOptimistically({
-        job: { jobId: job.jobId, brandId },
-        patch: () => {
-          revert = patchGeneration(job.jobId, 'queued', 1);
-        },
-        revert: () => revert(),
-        notifyFailure: (message) =>
-          show({
-            title: tUi('m_b3d0a6b736'),
-            description: message,
-            variant: 'error',
-          }),
-      }).finally(settle);
+      window.location.assign('/organic?' + new URLSearchParams({ retryJob: job.jobId }));
     },
-    [brandId, patchGeneration, settle, show, starter.run, starter.retry, tUi],
+    [brandId, show, starter.run, starter.retry, tUi],
   );
 
   const download = useCallback(

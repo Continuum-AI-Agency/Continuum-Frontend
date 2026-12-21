@@ -1065,7 +1065,7 @@ export function CalendarDraftCard({
   );
 
   const cardWithHover = showHoverPreview ? (
-    // Controlled so a press-and-hold cannot pop the 272px preview under the cursor before
+    // Controlled so a press-and-hold cannot pop the preview under the cursor before
     // the drag sensor's 8px threshold is crossed — the preview then swallowed the drag.
     <HoverCard
       open={isHoverPreviewOpen}
@@ -1073,14 +1073,14 @@ export function CalendarDraftCard({
         if (isDragging) return;
         setIsHoverPreviewOpen(next);
       }}
-      openDelay={400}
+      openDelay={210}
       closeDelay={120}
     >
       <HoverCardTrigger render={triggerButton} />
       <HoverCardContent
         side="right"
         align="start"
-        className="p-0 border-none bg-transparent shadow-none"
+        className="w-fit p-0 border-none bg-transparent shadow-none"
       >
         <DraftHoverCardContent draft={draft} />
       </HoverCardContent>
