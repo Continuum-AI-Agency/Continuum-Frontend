@@ -82,7 +82,8 @@ export const microRenderOutputRequestSchema = z
   })
   .strict();
 
-export const microRenderRequestSchema = z
+/** The request's fields, unrefined: the export wire reuses them without `outputs`. */
+export const microRenderRequestBaseSchema = z
   .object({
     schema: z.literal(MICRO_RENDER_SCHEMA),
     /** The `media.ad_render_jobs` id: names the run in the renderer's logs. */
@@ -123,7 +124,9 @@ export const microRenderRequestSchema = z
      */
     outputs: z.array(microRenderOutputRequestSchema).min(1),
   })
-  .strict()
+  .strict();
+
+export const microRenderRequestSchema = microRenderRequestBaseSchema
   .refine(
     (request) =>
       (request.timeline !== undefined) ===
@@ -151,6 +154,22 @@ export const microRenderRefusalSchema = z
   .strict();
 export type MicroRenderRefusal = z.infer<typeof microRenderRefusalSchema>;
 
+/** sha256 per RGBA8 frame buffer; `root` is sha256 over the 32-byte digests in order. */
+export const FRAME_MANIFEST_ALGO = 'sha256-rgba8' as const;
+
+/**
+ * What a render's frames hashed to before encode, in schedule order. Stored on the job
+ * (`ad_render_jobs.frame_manifest`): an export that re-renders the job must hash to the same root.
+ */
+export const frameManifestSchema = z
+  .object({
+    count: z.number().int().nonnegative(),
+    algo: z.literal(FRAME_MANIFEST_ALGO),
+    root: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict();
+export type FrameManifest = z.infer<typeof frameManifestSchema>;
+
 /** 200: every output rendered, uploaded and validated against the timeline (and each other). */
 export const microRenderResultSchema = z
   .object({
@@ -163,6 +182,8 @@ export const microRenderResultSchema = z
     probe: microMediaToolSchema,
     renderMs: z.number().int().nonnegative(),
     encodeMs: z.number().int().nonnegative(),
+    /** The comp's frame manifest (delivery exports). Optional until every renderer emits it. */
+    frames: frameManifestSchema.optional(),
     /**
      * A Forge-authored HyperFrames package renders under candidate rules: its reference is the
      * browser it was authored in, not After Effects, and the answer says so.
