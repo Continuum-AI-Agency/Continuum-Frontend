@@ -45,31 +45,49 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
-import { useCalendarStore } from '@/lib/organic/store';
+import {
+  accountsForPlatform,
+  type PublishAccount,
+  usePublishAccountsState,
+} from '@/lib/organic/publishTargets';
 import { cn } from '@/lib/utils';
+import { type CreativeWorkspaceNotice, useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { useStoredAccountScope } from '../hooks/useOrganicAccountScope';
+import { AccountPicker } from '../primitives/DraftReviewChrome';
 import {
   allowedActions,
   costByRef,
+  destinationCounts,
+  destinationLock,
   fromLocalInputValue,
   type Gate,
   type GateLock,
   isEditable,
   isQuoteExpired,
+  missingHandoffTargets,
   modelOf,
   type NodeCost,
+  type OpenReviewNote,
+  openReviewNotes,
   type ProgressStep,
   type ProposalAction,
   type ProposalProgress,
+  placementSplit,
+  type SlotDestination,
+  slotDestination,
   promptKeyOf,
   proposalGates,
   proposalProgress,
   type SlotStage,
+  type StepFailure,
   sameInput,
   shortVersion,
+  stepFailure,
   toLocalInputValue,
   withNodePrompt,
   withoutPlacement,
   withPlacement,
+  withPlacementAccount,
 } from './proposalModel';
 
 // One card per Organic Studio creative proposal: the Canvas graph the agent wants to build, what
@@ -88,6 +106,8 @@ export type CreativeProposalCardProps = {
   onRevise: (next: CreativeProposal['input']) => void;
   onDecision: (action: ProposalAction) => void;
   onFocus: (ref: string) => void;
+  /** The Planner rows the handoff selected; any the proposal leaves out is named on the card. */
+  selectedTargets?: readonly { draftId: string; label: string }[];
 };
 
 const primaryAction =
@@ -95,6 +115,8 @@ const primaryAction =
 const usd = (minor: number, locale: UiLocale) => `$${formatDecimal(minor / 100, 2, locale)}`;
 
 export const CreativeProposalCard = memo(CreativeProposalView);
+const NO_TARGETS: readonly { draftId: string; label: string }[] = [];
+const NO_POSTING = {};
 
 function CreativeProposalView({
   brandId,
@@ -103,6 +125,7 @@ function CreativeProposalView({
   onRevise,
   onDecision,
   onFocus,
+  selectedTargets = NO_TARGETS,
 }: CreativeProposalCardProps) {
   const studioText = useTranslations('studio');
   const titleId = useId();
@@ -152,13 +175,34 @@ function CreativeProposalView({
   const editable = isEditable(proposal, busy);
   const input = editable ? draftState.input : proposal.input;
   const dirty = editable && !sameInput(draftState.input, proposal.input);
-  const context = { busy, dirty, now: Date.now() };
+  // Destinations are read from the brand's own publish accounts and the composer's "Publicar en",
+  // never from whichever Planner view happens to be open. The gate checks the reviewed revision.
+  const { accounts, isLoading: accountsLoading } = usePublishAccountsState(brandId);
+  const posting = useStoredAccountScope(brandId)?.postingAccountIds ?? NO_POSTING;
+  const destinationsOf = (placements: CreativeInput['placements']) =>
+    placements.map((placement) => slotDestination(placement, accounts, posting, accountsLoading));
+  const context = {
+    busy,
+    dirty,
+    now: Date.now(),
+    destination: destinationLock(destinationsOf(proposal.input.placements)),
+  };
   const reviewable =
     expires !== null && !Number.isFinite(expires) ? { ...proposal, quote: null } : proposal;
   const gates = proposalGates(reviewable, context);
   const allowed = allowedActions(reviewable, context);
   const costs = costByRef(reviewable.quote, proposal.refToId);
   const progress = proposalProgress(proposal);
+  const failure = stepFailure(proposal);
+  const workspace = useCreativeWorkspace();
+  const notice = workspace?.notice ?? null;
+  // An unsaved revision the latest version replaced can be put back as a local edit; it is
+  // never resubmitted on its own, so it is checked against the new revision before saving.
+  const lostEdit = notice?.unsavedInput;
+  const restorable =
+    lostEdit && isEditable(proposal, busy) && !sameInput(draftState.input, lostEdit)
+      ? lostEdit
+      : null;
 
   const edit = (next: CreativeInput) => {
     setPending(null);
@@ -209,12 +253,16 @@ function CreativeProposalView({
     <SlotsSection
       brandId={brandId}
       input={input}
+      accounts={accounts}
+      destinations={destinationsOf(input.placements)}
       slots={editable ? null : progress.slots}
       editable={editable && !pending}
       onEdit={edit}
       confirming={pending}
+      missing={proposal.status === 'proposed' ? missingHandoffTargets(input, selectedTargets) : []}
     />
   );
+  const reviewNotes = openReviewNotes(proposal, input);
   const nodes = reviewNodes(input);
   const nodeCount = nodes.length;
   const foldNodes =
@@ -312,15 +360,13 @@ function CreativeProposalView({
               {input.title}
             </h3>
           )}
-          {proposal.status === 'failed' && proposal.error ? (
-            <p
-              role="alert"
-              data-field="error"
-              className="flex gap-1.5 text-sm leading-relaxed text-destructive"
-            >
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              <span>{studioText('proposalFailed', { error: proposal.error })}</span>
-            </p>
+          {failure ? <StepFailureNote failure={failure} /> : null}
+          {notice ? (
+            <WorkspaceNotice
+              notice={notice}
+              onDismiss={workspace?.dismissNotice}
+              onRestore={restorable ? () => edit(restorable) : undefined}
+            />
           ) : null}
         </CardHeader>
 
@@ -353,6 +399,9 @@ function CreativeProposalView({
             ) : (
               slots
             ))}
+          {!pending && (
+            <ReviewSection notes={reviewNotes} input={input} busy={busy} onFocus={onFocus} />
+          )}
           <GatesSection gates={gates} allowed={allowed} onAsk={ask} pending={pending} />
           {pending ? (
             <ConfirmPanel
@@ -361,6 +410,7 @@ function CreativeProposalView({
               action={pending}
               proposal={proposal}
               input={input}
+              notes={reviewNotes.length}
               allowed={allowed.has(pending)}
               onCancel={cancel}
               onConfirm={confirm}
@@ -493,6 +543,98 @@ function canvasLabel(progressText: ProgressText, stage: ProposalProgress['canvas
     case 'failed':
       return progressText('progressCanvasFailed');
   }
+}
+
+function StepFailureNote({ failure }: { failure: StepFailure }) {
+  const t = useTranslations('organic.creativeWorkspaceError');
+  return (
+    <div
+      role="alert"
+      data-field="error"
+      data-failure={failure.kind}
+      className="flex gap-1.5 text-sm leading-relaxed text-destructive"
+    >
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <div className="flex flex-col gap-0.5">
+        <span>{t(`step.${failure.kind}`)}</span>
+        <span className="text-foreground/80">{t(`recovery.${failure.recovery}`)}</span>
+        {failure.retrySafe ? null : (
+          <span data-field="retry-unsafe" className="text-foreground/80">
+            {t('retryUnsafe')}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Why the last step did not go through, what is safe next, and whether the latest was reloaded. */
+export function WorkspaceNotice({
+  notice,
+  onDismiss,
+  onRestore,
+}: {
+  notice: CreativeWorkspaceNotice;
+  onDismiss?: () => void;
+  onRestore?: () => void;
+}) {
+  const t = useTranslations('organic.creativeWorkspaceError');
+  return (
+    <div
+      role="alert"
+      data-field="workspace-notice"
+      data-reason={notice.error}
+      data-retry-safe={String(notice.retrySafe)}
+      className="flex gap-1.5 text-sm leading-relaxed text-destructive"
+    >
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-medium">{t(`reason.${notice.error}`)}</span>
+        <span className="text-foreground/80">{t(`recovery.${notice.recovery}`)}</span>
+        {notice.unsavedInput ? (
+          <span data-field="unsaved" className="text-foreground/80">
+            {t('unsaved')}
+          </span>
+        ) : null}
+        {notice.reloaded ? (
+          <span data-field="reloaded" className="text-foreground/80">
+            {t('reloaded')}
+          </span>
+        ) : null}
+        {notice.retrySafe ? null : (
+          <span data-field="retry-unsafe" className="text-foreground/80">
+            {t('retryUnsafe')}
+          </span>
+        )}
+        {onRestore || onDismiss ? (
+          <span className="mt-1 flex flex-wrap gap-2">
+            {onRestore ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                data-action="restore-edits"
+                onClick={onRestore}
+              >
+                {t('restore')}
+              </Button>
+            ) : null}
+            {onDismiss ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                data-action="dismiss-notice"
+                onClick={onDismiss}
+              >
+                {t('dismiss')}
+              </Button>
+            ) : null}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function StepIcon({ state }: { state: ProgressStep['state'] }) {
@@ -995,18 +1137,96 @@ function useSlotTime() {
   };
 }
 
-// Look up only the stamped destination. The selected account can change while reviewing.
-function SlotAccount({ placement }: { placement: CreativeInput['placements'][number] }) {
+// The slot's own account, by @handle or name — never an id — and, when it cannot be placed, why in
+// plain words. While the proposal is editable the account can be changed here on purpose, which
+// makes a new revision to review; nothing else ever moves it.
+function SlotAccount({
+  destination,
+  accountId,
+  accounts,
+  editable,
+  onChange,
+}: {
+  destination: SlotDestination;
+  /** The slot's stamped account, so the picker opens on it. */
+  accountId: string;
+  accounts: PublishAccount[];
+  editable: boolean;
+  onChange: ((accountId: string) => void) | null;
+}) {
   const studioText = useTranslations('studio');
-  const id = placement.accountId;
-  const account = useCalendarStore((state) =>
-    state.accountContext.accountOptions[placement.platform]?.find((option) => option.id === id),
-  );
-  const label = account?.handle ? `@${account.handle.replace(/^@/, '')}` : account?.label;
+  const platform = organicPlatformLabel(destination.platform);
+  const account = destination.label ?? studioText('proposalSlotAccountGone');
+  const issue = slotIssueText(studioText, destination, platform);
   return (
-    <span className="break-all text-sm text-muted-foreground" data-field="slot-account">
-      {studioText('proposalSlotAccount', { account: label || id })}
+    <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
+      <span
+        className="text-sm text-muted-foreground"
+        data-field="slot-account"
+        data-status={destination.status}
+      >
+        {studioText('proposalSlotAccount', { account })}
+      </span>
+      {editable && onChange ? (
+        <AccountPicker
+          accounts={accountsForPlatform(accounts, destination.platform)}
+          selectedAccountId={accountId}
+          onSelect={onChange}
+          groupLabel={studioText('proposalSlotChangeAccount', { platform })}
+          trigger={
+            <Button variant="ghost" size="xs" className="h-6 px-1.5 text-xs">
+              {studioText('proposalSlotChangeAccountShort')}
+            </Button>
+          }
+        />
+      ) : null}
+      {issue ? (
+        <span role="status" className="w-full text-sm text-foreground" data-field="slot-issue">
+          <TriangleAlert className="mr-1 inline size-3.5 text-amber-600" aria-hidden="true" />
+          {issue}
+        </span>
+      ) : null}
     </span>
+  );
+}
+
+function slotIssueText(
+  studioText: StudioText,
+  destination: SlotDestination,
+  platform: string,
+): string | null {
+  switch (destination.status) {
+    case 'ready':
+      return null;
+    case 'checking':
+      return studioText('proposalSlotIssue', { reason: 'checking', platform, chosen: '' });
+    case 'not_reviewed':
+      return studioText('proposalSlotIssue', {
+        reason: destination.label === null ? 'gone' : destination.chosenLabel ? 'changed' : 'rechoose',
+        platform,
+        chosen: destination.chosenLabel ?? '',
+      });
+    default:
+      return studioText('proposalSlotIssue', { reason: destination.status, platform, chosen: '' });
+  }
+}
+
+function DestinationSummary({ destinations }: { destinations: readonly SlotDestination[] }) {
+  const studioText = useTranslations('studio');
+  const rows = destinationCounts(destinations);
+  if (rows.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm" data-field="slot-destinations">
+      {rows.map((row) => (
+        <li key={`${row.platform}:${row.label ?? ''}`} className="text-foreground">
+          {studioText('proposalDestinationCount', {
+            platform: organicPlatformLabel(row.platform),
+            account: row.label ?? studioText('proposalSlotAccountGone'),
+            count: row.count,
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1014,26 +1234,50 @@ function SlotsSection({
   brandId,
   confirming,
   input,
+  accounts,
+  destinations,
   slots,
   editable,
   onEdit,
+  missing,
 }: {
   input: CreativeInput;
   brandId: string;
+  /** This brand's publish accounts, for the deliberate per-slot account change. */
+  accounts: PublishAccount[];
+  /** Where each slot posts, index for index with `input.placements`. */
+  destinations: readonly SlotDestination[];
   confirming: ProposalAction | null;
   /** Per-slot progress; null while the slots are still editable and nothing has run. */
   slots: ProposalProgress['slots'] | null;
   editable: boolean;
   onEdit: (next: CreativeInput) => void;
+  /** Selected Planner posts this proposal leaves out; named so nothing is skipped unseen. */
+  missing: readonly { draftId: string; label: string }[];
 }) {
   const studioText = useTranslations('studio');
   const slotTime = useSlotTime();
   const headingId = useId();
+  const split = placementSplit(input);
   return (
     <section aria-labelledby={headingId} data-section="slots" className="space-y-2">
       <h4 id={headingId} className={confirming ? 'sr-only' : 'text-sm font-medium'}>
         {studioText('proposalSlotsHeading')}
       </h4>
+      <DestinationSummary destinations={destinations} />
+      {split.updates > 0 ? (
+        <p className="text-sm text-muted-foreground" data-field="slot-split">
+          {studioText('proposalSlotsSplit', split)}
+        </p>
+      ) : null}
+      {missing.length > 0 ? (
+        <p role="status" className="text-sm text-foreground" data-field="slot-missing">
+          {studioText('proposalTargetsMissing', {
+            count: missing.length,
+            posts: missing.map((target) => target.label).join('; '),
+          })}
+        </p>
+      ) : null}
       {input.placements.length === 0 ? (
         <p className="text-sm text-muted-foreground">{studioText('proposalSlotsEmpty')}</p>
       ) : (
@@ -1077,12 +1321,33 @@ function SlotsSection({
                 <div className="min-w-0 flex-1 space-y-1.5 [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="text-[14px] font-semibold text-foreground">{platform}</span>
-                    <SlotAccount placement={placement} />
+                    {destinations[index] ? (
+                      <SlotAccount
+                        destination={destinations[index]}
+                        accountId={placement.accountId}
+                        accounts={accounts}
+                        editable={editable}
+                        onChange={
+                          placement.draftId
+                            ? null
+                            : (accountId) => onEdit(withPlacementAccount(input, index, accountId))
+                        }
+                      />
+                    ) : null}
                     <span className="w-full tabular-nums text-foreground" data-field="slot-time">
                       {confirming === 'publish' ? studioText('proposalActionPublish') : time}
                     </span>
                     <span className={confirming ? 'sr-only' : 'text-muted-foreground'}>
                       {studioText('proposalSlotSource', { ref: placement.ref })}
+                    </span>
+                    <span
+                      className="text-muted-foreground"
+                      data-field="slot-kind"
+                      data-kind={placement.draftId ? 'update' : 'new'}
+                    >
+                      {studioText(
+                        placement.draftId ? 'proposalSlotUpdatesDraft' : 'proposalSlotNewDraft',
+                      )}
                     </span>
                     {progress ? (
                       <span className="flex flex-wrap items-center gap-2">
@@ -1114,16 +1379,25 @@ function SlotsSection({
                         className="min-h-10 border-foreground/15 bg-background text-sm shadow-none"
                       />
                       <div className="flex items-center gap-2">
-                        <Input
-                          type="datetime-local"
-                          aria-label={studioText('proposalSlotTimeLabel', { platform })}
-                          value={toLocalInputValue(placement.scheduledAt)}
-                          onChange={(event) => {
-                            const scheduledAt = fromLocalInputValue(event.target.value);
-                            if (scheduledAt) onEdit(withPlacement(input, index, { scheduledAt }));
-                          }}
-                          className="h-8 w-auto max-w-full border-foreground/15 bg-background text-sm shadow-none"
-                        />
+                        {placement.draftId ? (
+                          <span
+                            className="text-sm text-muted-foreground"
+                            data-field="slot-time-locked"
+                          >
+                            {studioText('proposalSlotTimeLocked')}
+                          </span>
+                        ) : (
+                          <Input
+                            type="datetime-local"
+                            aria-label={studioText('proposalSlotTimeLabel', { platform })}
+                            value={toLocalInputValue(placement.scheduledAt)}
+                            onChange={(event) => {
+                              const scheduledAt = fromLocalInputValue(event.target.value);
+                              if (scheduledAt) onEdit(withPlacement(input, index, { scheduledAt }));
+                            }}
+                            className="h-8 w-auto max-w-full border-foreground/15 bg-background text-sm shadow-none"
+                          />
+                        )}
                         <Tooltip>
                           <TooltipTrigger
                             render={
@@ -1192,6 +1466,12 @@ function lockReason(studioText: StudioText, lock: GateLock): string {
       return studioText('proposalLockNeedsPlacements');
     case 'needsPlace':
       return studioText('proposalLockNeedsPlace');
+    case 'destinationChecking':
+    case 'destinationMissing':
+    case 'destinationNotReviewed':
+    case 'destinationReconnect':
+    case 'destinationAmbiguous':
+      return studioText('proposalLockDestination', { lock });
     case 'ended':
       return studioText('proposalLockEnded');
   }
@@ -1217,6 +1497,108 @@ const GATE_ACTIONS: Record<Gate['key'], ProposalAction[]> = {
   place: ['place'],
   deliver: ['schedule', 'publish'],
 };
+
+function reviewMessage(studioText: StudioText, note: OpenReviewNote, other: string): string {
+  const text = note.text ?? '';
+  switch (note.kind) {
+    case 'repeatedCaption':
+      return studioText('reviewRepeatedCaption', { other });
+    case 'repeatedHook':
+      return studioText('reviewRepeatedHook', { other });
+    case 'repeatedScene':
+      return studioText('reviewRepeatedScene', { other });
+    case 'unsourcedFigure':
+      return studioText('reviewUnsourcedFigure', { text });
+    case 'unsourcedPromo':
+      return studioText('reviewUnsourcedPromo', { text });
+    case 'internalText':
+      return studioText('reviewInternalText', { text });
+  }
+}
+
+// Per-piece warnings from the review step, shown before anything is spent. They name the post
+// and say what to change; running stays available and nothing here edits the proposal.
+function ReviewSection({
+  notes,
+  input,
+  busy,
+  onFocus,
+}: {
+  notes: OpenReviewNote[];
+  input: CreativeInput;
+  busy: boolean;
+  onFocus: (ref: string) => void;
+}) {
+  const studioText = useTranslations('studio');
+  const slotTime = useSlotTime();
+  const headingId = useId();
+  if (notes.length === 0) return null;
+  const where = (indexes: readonly number[]) => {
+    const slots = indexes.flatMap((index) => input.placements[index] ?? []);
+    const first = slots[0];
+    if (!first) return null;
+    const platforms = [...new Set(slots.map((slot) => organicPlatformLabel(slot.platform)))];
+    return studioText('reviewWhere', {
+      platforms: platforms.join(', '),
+      time: slotTime(first.scheduledAt),
+    });
+  };
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-section="review"
+      className="space-y-2 border-t border-foreground/10 pt-2"
+    >
+      <h4 id={headingId} className="text-sm font-medium">
+        {studioText('reviewHeading')}
+      </h4>
+      <p className="text-sm text-muted-foreground">
+        {studioText('reviewIntro', { count: notes.length })}
+      </p>
+      <ul className="space-y-2">
+        {notes.map((note) => {
+          const place = where(note.slots) ?? note.ref;
+          const other =
+            (note.otherSlot === undefined ? null : where([note.otherSlot])) ?? note.other ?? '';
+          return (
+            <li
+              key={[note.kind, note.ref, ...note.slots].join(':')}
+              data-review={note.kind}
+              className="flex items-start gap-2 text-sm"
+            >
+              <TriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-300"
+              />
+              <p className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
+                <span className="font-medium text-foreground">{place}</span>{' '}
+                <span className="text-muted-foreground">
+                  {reviewMessage(studioText, note, other)}
+                </span>
+              </p>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      disabled={busy}
+                      aria-label={studioText('proposalFocusNode', { ref: note.ref })}
+                      onClick={() => onFocus(note.ref)}
+                    />
+                  }
+                >
+                  <Crosshair aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{studioText('proposalFocusNode', { ref: note.ref })}</TooltipContent>
+              </Tooltip>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function GatesSection({
   gates,
@@ -1314,6 +1696,7 @@ function ConfirmPanel({
   slots,
   proposal,
   input,
+  notes,
   allowed,
   onCancel,
   onConfirm,
@@ -1322,6 +1705,8 @@ function ConfirmPanel({
   slots: ReactNode;
   proposal: CreativeProposal;
   input: CreativeInput;
+  /** Review notes still open; named once more beside the price, never a second approval. */
+  notes: number;
   allowed: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1415,6 +1800,11 @@ function ConfirmPanel({
       {action === 'run' && quote && quote.unknown.length > 0 ? (
         <p className="text-sm" data-field="confirm-unknown">
           {studioText('proposalConfirmRunUnknown', { count: quote.unknown.length })}
+        </p>
+      ) : null}
+      {action === 'run' && notes > 0 ? (
+        <p className="text-sm text-amber-700 dark:text-amber-300" data-field="confirm-review">
+          {studioText('reviewConfirmRun', { count: notes })}
         </p>
       ) : null}
       {listsSlots && posts > 0 ? <div data-field="confirm-slots">{slots}</div> : null}

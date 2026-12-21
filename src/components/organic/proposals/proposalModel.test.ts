@@ -1,26 +1,44 @@
 import { describe, expect, it } from 'bun:test';
-import { creativeProposalSchema } from '@continuum/contracts';
+import {
+  CREATIVE_STEP_FAILURE_TEXT,
+  creativeProposalSchema,
+  type PublishAccountCandidate,
+} from '@continuum/contracts';
 import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
 import {
+  stepFailure,
   allowedActions,
   canvasStage,
   costByRef,
+  type DestinationLock,
+  destinationCounts,
+  destinationLock,
   fromLocalInputValue,
   isEditable,
+  missingHandoffTargets,
+  openReviewNotes,
+  placementSplit,
   promptKeyOf,
   proposalGates,
   proposalProgress,
   sameInput,
   shortVersion,
+  slotDestination,
   slotReceipt,
   slotStage,
   toLocalInputValue,
   withNodePrompt,
   withoutPlacement,
   withPlacement,
+  withPlacementAccount,
 } from './proposalModel';
 
-const idle = { busy: false, dirty: false, now: Date.parse('2026-12-19T12:00:00Z') };
+const idle = {
+  busy: false,
+  dirty: false,
+  now: Date.parse('2026-12-19T12:00:00Z'),
+  destination: null as DestinationLock | null,
+};
 const states = (proposal = proposalFixture(), context = idle) =>
   proposalGates(proposal, context).map((gate) => `${gate.key}:${gate.state}:${gate.lock ?? '-'}`);
 const actions = (proposal = proposalFixture(), context = idle) =>
@@ -229,5 +247,234 @@ describe('time and version helpers', () => {
 
   it('shortens a version id to eight characters', () => {
     expect(shortVersion('abcdef12-3456-4789-8abc-def012345678')).toBe('abcdef12');
+  });
+});
+
+describe('existing Planner drafts in a proposal', () => {
+  const DRAFT = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+  const base = proposalFixture().input;
+  const target = { ...base.placements[0]!, draftId: DRAFT, draftRevision: 'r1' };
+  const input = {
+    ...base,
+    placements: [target, { ...base.placements[0]!, scheduledAt: '2027-01-06T15:00:00.000Z' }],
+  };
+
+  it('counts updates apart from new posts', () => {
+    expect(placementSplit(input)).toEqual({ updates: 1, created: 1 });
+  });
+
+  it('keeps an existing draft on its Planner time while its caption stays editable', () => {
+    const moved = withPlacement(input, 0, {
+      scheduledAt: '2030-01-01T00:00:00.000Z',
+      caption: 'Nuevo',
+    });
+    expect(moved.placements[0]).toEqual({ ...target, caption: 'Nuevo' });
+    const fresh = withPlacement(input, 1, { scheduledAt: '2030-01-01T00:00:00.000Z' });
+    expect(fresh.placements[1]?.scheduledAt).toBe('2030-01-01T00:00:00.000Z');
+  });
+
+  it('names each selected post the proposal leaves out, in selection order', () => {
+    const selected = [
+      { draftId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000009', label: 'Facebook · lun 4' },
+      { draftId: DRAFT, label: 'Instagram · lun 4' },
+    ];
+    expect(missingHandoffTargets(input, selected)).toEqual([selected[0]]);
+    expect(missingHandoffTargets(input, [])).toEqual([]);
+  });
+});
+
+describe('openReviewNotes', () => {
+  const base = proposalFixture();
+  const slot = base.input.placements[0]!;
+  const week = proposalFixture({
+    input: {
+      ...base.input,
+      nodes: [...base.input.nodes, { ref: 'martes', type: 'imageGeneration', data: {} }],
+      placements: [
+        slot,
+        { ...slot, platform: 'facebook', accountId: 'fb-account-1' },
+        { ...slot, ref: 'martes', caption: 'La primavera ya llegó.', scheduledAt: '2027-01-06T15:00:00.000Z' },
+      ],
+    },
+    review: {
+      notes: [
+        { kind: 'repeatedHook', ref: 'martes', slots: [2], other: 'hero', otherSlot: 0 },
+        { kind: 'unsourcedPromo', ref: 'hero', slots: [0, 1], text: '30% de descuento' },
+        { kind: 'repeatedScene', ref: 'martes', slots: [] },
+      ],
+      sourced: [],
+    },
+  });
+
+  it('returns the saved notes for the shown slots before spend', () => {
+    expect(openReviewNotes(week, week.input)).toEqual(week.review!.notes);
+  });
+
+  it('follows a slot when an earlier one is removed and drops a note whose posts are gone', () => {
+    const withoutInstagram = withoutPlacement(week.input, 0);
+    expect(openReviewNotes(week, withoutInstagram)).toEqual([
+      { kind: 'repeatedHook', ref: 'martes', slots: [1], other: 'hero' },
+      { kind: 'unsourcedPromo', ref: 'hero', slots: [0], text: '30% de descuento' },
+      { kind: 'repeatedScene', ref: 'martes', slots: [] },
+    ]);
+    const onlyHero = { ...week.input, placements: week.input.placements.slice(0, 2), nodes: base.input.nodes };
+    expect(openReviewNotes(week, onlyHero).map((note) => note.kind)).toEqual(['unsourcedPromo']);
+  });
+
+  it('keeps a note while the person edits that caption, and shows nothing once the run starts', () => {
+    const edited = withPlacement(week.input, 0, { caption: 'Primavera sin descuentos.' });
+    expect(openReviewNotes(week, edited)).toEqual(week.review!.notes);
+    expect(openReviewNotes({ ...week, status: 'running' }, week.input)).toEqual([]);
+    expect(openReviewNotes(proposalFixture(), base.input)).toEqual([]);
+  });
+});
+
+describe('stepFailure', () => {
+  it('reads the recorded failure by kind, never by its stored sentence', () => {
+    const failed = (error: string) => proposalFixture({ status: 'failed', error });
+    expect(stepFailure(failed(CREATIVE_STEP_FAILURE_TEXT.approval_interrupted))).toEqual({
+      kind: 'approval_interrupted',
+      recovery: 'check_canvas_and_planner',
+      retrySafe: false,
+    });
+    expect(stepFailure(failed(CREATIVE_STEP_FAILURE_TEXT.run_interrupted))?.retrySafe).toBe(true);
+    expect(stepFailure(failed('relation "x" does not exist'))?.kind).toBe('step_stopped');
+  });
+
+  it('warns about a partial placement while the finished drafts stay', () => {
+    const partial = proposalFixture({
+      status: 'running',
+      error: CREATIVE_STEP_FAILURE_TEXT.placement_partial,
+    });
+    expect(stepFailure(partial)).toEqual({
+      kind: 'placement_partial',
+      recovery: 'check_planner',
+      retrySafe: true,
+    });
+    expect(stepFailure(proposalFixture({ status: 'running' }))).toBeNull();
+    expect(stepFailure(proposalFixture({ status: 'proposed', error: 'x' }))).toBeNull();
+  });
+});
+
+describe('destinations', () => {
+  const candidate = (
+    id: string,
+    handle: string,
+    overrides: Partial<PublishAccountCandidate> = {},
+  ): PublishAccountCandidate => ({
+    id,
+    platform: 'instagram',
+    handle,
+    displayName: null,
+    avatarUrl: null,
+    needsReauth: false,
+    isDefault: false,
+    ...overrides,
+  });
+  const studio = candidate('ig-1', 'studio', { aliases: [{ id: 'ig-1-twin', needsReauth: false }] });
+  const other = candidate('ig-2', 'other');
+  const slot = { platform: 'instagram' as const, accountId: 'ig-1' };
+
+  it('is ready only when a new post goes to the chosen "Post to" account', () => {
+    expect(slotDestination(slot, [studio, other], { instagram: 'ig-1' }, false)).toEqual({
+      status: 'ready',
+      platform: 'instagram',
+      label: '@studio',
+      chosenLabel: null,
+    });
+    // A twin link of the chosen account is that account.
+    expect(slotDestination(slot, [studio], { instagram: 'ig-1-twin' }, false).status).toBe('ready');
+  });
+
+  it('never follows a later choice: a different "Post to" is not_reviewed and names both', () => {
+    expect(slotDestination(slot, [studio, other], { instagram: 'ig-2' }, false)).toEqual({
+      status: 'not_reviewed',
+      platform: 'instagram',
+      label: '@studio',
+      chosenLabel: '@other',
+    });
+  });
+
+  it('separates no choice with one account (missing) from several (ambiguous)', () => {
+    expect(slotDestination(slot, [studio], {}, false).status).toBe('missing');
+    expect(slotDestination(slot, [studio, other], {}, false).status).toBe('ambiguous');
+  });
+
+  it('blocks an expired account and one that is no longer the brand’s', () => {
+    expect(
+      slotDestination(slot, [{ ...studio, needsReauth: true }], { instagram: 'ig-1' }, false)
+        .status,
+    ).toBe('reconnect');
+    expect(slotDestination(slot, [other], { instagram: 'ig-2' }, false)).toMatchObject({
+      status: 'not_reviewed',
+      label: null,
+    });
+    // Same id on another network is not this slot's account.
+    expect(
+      slotDestination(slot, [{ ...studio, platform: 'facebook' }], { instagram: 'ig-1' }, false)
+        .status,
+    ).toBe('not_reviewed');
+  });
+
+  it('keeps an existing draft on its own account whatever "Post to" says', () => {
+    expect(
+      slotDestination({ ...slot, draftId: 'd1' }, [studio, other], { instagram: 'ig-2' }, false)
+        .status,
+    ).toBe('ready');
+  });
+
+  it('reads as checking while accounts load, and that locks too', () => {
+    const checking = slotDestination(slot, [], {}, true);
+    expect(checking.status).toBe('checking');
+    expect(destinationLock([checking])).toBe('checking');
+  });
+
+  it('reports the most serious lock across slots, null when all are ready', () => {
+    const ready = slotDestination(slot, [studio], { instagram: 'ig-1' }, false);
+    const missing = slotDestination(slot, [studio], {}, false);
+    const expired = slotDestination(slot, [{ ...studio, needsReauth: true }], {}, false);
+    expect(destinationLock([ready])).toBeNull();
+    expect(destinationLock([ready, missing])).toBe('missing');
+    expect(destinationLock([missing, expired])).toBe('reconnect');
+  });
+
+  it('counts each network and account once', () => {
+    const ready = slotDestination(slot, [studio], { instagram: 'ig-1' }, false);
+    expect(destinationCounts([ready, ready])).toEqual([
+      { platform: 'instagram', label: '@studio', count: 2 },
+    ]);
+  });
+
+  it('locks place and deliver, never run, on a destination problem', () => {
+    const blocked = { ...idle, destination: 'not_reviewed' as const };
+    expect(states(proposalFixture(), blocked)[0]).toBe('run:open:-');
+    expect(
+      states(
+        proposalFixture({
+          status: 'running',
+          receipts: [
+            { status: 'done' },
+            { ref: 'hero', status: 'ready', versionId: 'v', assetId: 'a' },
+          ],
+        }),
+        blocked,
+      )[1],
+    ).toBe('place:locked:destinationNotReviewed');
+    expect(states(proposalFixture({ status: 'placed' }), blocked)[2]).toBe(
+      'deliver:locked:destinationNotReviewed',
+    );
+    expect(actions(proposalFixture({ status: 'placed' }), blocked)).toEqual(['reject']);
+  });
+
+  it('changes a new slot’s account on purpose, never an existing draft’s', () => {
+    const input = proposalFixture().input;
+    expect(withPlacementAccount(input, 0, 'ig-2').placements[0]?.accountId).toBe('ig-2');
+    const existing = {
+      ...input,
+      placements: [{ ...input.placements[0]!, draftId: '33333333-3333-4333-8333-333333333333' }],
+    };
+    expect(withPlacementAccount(existing, 0, 'ig-2').placements[0]?.accountId).toBe(
+      'ig-account-1',
+    );
   });
 });

@@ -3002,5 +3002,11 @@
   "reviewUnsourcedFigure": "«{text}» no está en la evidencia de esta sesión. Confirma la fuente o quítalo.",
   "reviewUnsourcedPromo": "la oferta «{text}» no viene del brief ni de la evidencia. Confírmala antes de publicar o quítala.",
   "reviewInternalText": "el texto público incluye «{text}», que parece una nota interna. Bórralo.",
-  "reviewConfirmRun": "{count, plural, one {# punto sigue por revisar.} other {# puntos siguen por revisar.}} Ejecutar no los cambia."
+  "reviewConfirmRun": "{count, plural, one {# punto sigue por revisar.} other {# puntos siguen por revisar.}} Ejecutar no los cambia.",
+  "proposalSlotAccountGone": "ya no conectada",
+  "proposalSlotChangeAccount": "Publicar este espacio de {platform} como",
+  "proposalSlotChangeAccountShort": "Cambiar",
+  "proposalSlotIssue": "{reason, select, checking {Revisando esta cuenta de {platform}…} missing {Aún no hay cuenta en “Publicar en” para {platform}. Elige una antes de colocar.} ambiguous {{platform} tiene varias cuentas. Elige una en “Publicar en” antes de colocar.} reconnect {Reconecta esta cuenta de {platform} antes de colocar.} changed {“Publicar en” para {platform} ahora es {chosen}. Esta publicación sigue yendo a la cuenta de arriba; cambia una de las dos para continuar.} rechoose {Vuelve a elegir “Publicar en” para {platform} antes de colocar.} gone {Esta cuenta de {platform} ya no está conectada. Elige otra antes de colocar.} other {Revisa dónde se publica antes de colocar.}}",
+  "proposalDestinationCount": "{platform} {account} · {count, plural, one {# publicación} other {# publicaciones}}",
+  "proposalLockDestination": "{lock, select, destinationChecking {Revisando a dónde van estas publicaciones…} destinationMissing {Primero elige una cuenta en “Publicar en”.} destinationNotReviewed {Cambió un destino. Revísalo antes de colocar o publicar.} destinationReconnect {Primero reconecta la cuenta.} destinationAmbiguous {Hay varias cuentas en una red. Primero elige una en “Publicar en”.} other {Primero revisa a dónde van estas publicaciones.}}"
 }

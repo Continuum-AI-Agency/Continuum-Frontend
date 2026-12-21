@@ -1,11 +1,27 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import type { CreativeProposal } from '@continuum/contracts';
+import {
+  CREATIVE_STEP_FAILURE_TEXT,
+  type CreativeProposal,
+  creativeStepFailureSchema,
+  creativeWorkspaceError,
+  creativeWorkspaceReasonSchema,
+  creativeWorkspaceRecoverySchema,
+} from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
+import { type PublishAccount, publishAccountsKey } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
-import { CreativeProposalCard } from './CreativeProposalCard';
+import {
+  accountScopeStorageKey,
+  resetAccountScopeStore,
+  saveAccountScope,
+} from '../hooks/useOrganicAccountScope';
+import organicEs from '../../../../messages/organic/es.json';
+import organicPt from '../../../../messages/organic/pt-BR.json';
+import { CreativeProposalCard, WorkspaceNotice } from './CreativeProposalCard';
 import packet from './creativeProposal.messages.json';
 import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
 
@@ -27,7 +43,50 @@ function Provider({ children }: { children: ReactNode }) {
   );
 }
 
-function renderCard(proposal: CreativeProposal = proposalFixture(), busy = false) {
+const account = (id: string, handle: string, overrides: Partial<PublishAccount> = {}) =>
+  ({
+    id,
+    platform: 'instagram',
+    handle,
+    displayName: handle.toUpperCase(),
+    avatarUrl: null,
+    needsReauth: false,
+    isDefault: false,
+    ...overrides,
+  }) satisfies PublishAccount;
+
+const STUDIO = account('ig-account-1', 'studio');
+const OTHER = account('ig-other', 'other');
+
+/**
+ * The brand's publish accounts and its "Post to" choice. By default the proposal's account is
+ * the chosen destination, so gates read exactly as they did before destinations were checked.
+ */
+type DestinationSetup = { accounts?: PublishAccount[]; posting?: Record<string, string> | null };
+
+function QueryWrapper({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient());
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+function renderCard(
+  proposal: CreativeProposal = proposalFixture(),
+  busy = false,
+  selectedTargets?: readonly { draftId: string; label: string }[],
+  { accounts = [STUDIO, OTHER], posting = { instagram: STUDIO.id } }: DestinationSetup = {},
+) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(publishAccountsKey('brand'), { accounts });
+  window.localStorage.removeItem(accountScopeStorageKey('brand'));
+  resetAccountScopeStore();
+  if (posting) {
+    saveAccountScope('brand', { platformAccountIds: {}, postingAccountIds: posting });
+  }
+  const Wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <Provider>{children}</Provider>
+    </QueryClientProvider>
+  );
   const onRevise = mock((_next: CreativeProposal['input']) => {});
   const onDecision = mock((_action: string) => {});
   const onFocus = mock((_ref: string) => {});
@@ -39,9 +98,10 @@ function renderCard(proposal: CreativeProposal = proposalFixture(), busy = false
       onRevise={onRevise}
       onDecision={onDecision}
       onFocus={onFocus}
+      selectedTargets={selectedTargets}
     />
   );
-  const view = render(element(proposal), { wrapper: Provider });
+  const view = render(element(proposal), { wrapper: Wrapper });
   const gate = (key: string) => view.container.querySelector(`[data-gate="${key}"]`) as HTMLElement;
   const action = (name: string) =>
     view.container.querySelector(`[data-action="${name}"]`) as HTMLButtonElement;
@@ -103,7 +163,8 @@ describe('CreativeProposalCard progress', () => {
     expect(container.querySelectorAll('[data-slot-index]')).toHaveLength(1);
     expect(container.querySelector('[data-section="gates"]')?.hasAttribute('hidden')).toBe(true);
     expect(dialog.textContent).toContain('Spring is here.');
-    expect(dialog.textContent).toContain('ig-account-1');
+    expect(dialog.textContent).toContain('@studio');
+    expect(dialog.textContent).not.toContain('ig-account-1');
     expect(dialog.textContent).toContain('UTC');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(document.activeElement === action('schedule')).toBe(true);
@@ -606,7 +667,8 @@ describe('CreativeProposalCard', () => {
     const dialog = getByRole('alertdialog', { name: 'Publish 1 post now?' });
     const slots = dialog.querySelector('[data-field="confirm-slots"]') as HTMLElement;
     expect(slots.textContent).toContain('Instagram');
-    expect(slots.textContent).toContain('ig-account-1');
+    expect(slots.textContent).toContain('@studio');
+    expect(slots.textContent).not.toContain('ig-account-1');
     expect(slots.textContent).toContain('Publish now');
     expect(slots.textContent).not.toContain('3:00 PM');
     expect(slots.textContent).toContain('Version abcdef12');
@@ -620,7 +682,8 @@ describe('CreativeProposalCard', () => {
     fireEvent.click(action('schedule'));
     const dialog = getByRole('alertdialog', { name: 'Schedule 1 post?' });
     expect(dialog.textContent).toContain('UTC');
-    expect(dialog.textContent).toContain('ig-account-1');
+    expect(dialog.textContent).toContain('@studio');
+    expect(dialog.textContent).not.toContain('ig-account-1');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(onDecision.mock.calls).toEqual([['schedule']]);
   });
@@ -704,19 +767,112 @@ describe('CreativeProposalCard', () => {
     const { container, queryByRole, action, gate } = renderCard(
       proposalFixture({ status: 'failed', error: 'Generation timed out' }),
     );
-    expect(container.querySelector('[data-field="error"]')?.textContent).toBe(
-      'The last step failed: Generation timed out',
-    );
+    // An unrecognized stored sentence is never printed; it reads as a stopped step.
+    const error = container.querySelector('[data-field="error"]');
+    expect(error?.getAttribute('data-failure')).toBe('step_stopped');
+    expect(error?.textContent).not.toContain('Generation timed out');
+    expect(error?.textContent).toContain('This step stopped.');
     expect(queryByRole('button', { name: 'Reject' })).toBeNull();
     expect(action('run').disabled).toBe(true);
     expect(gate('run').textContent).toContain('This proposal is closed.');
   });
 });
 
+describe('CreativeProposalCard destinations', () => {
+  afterEach(cleanup);
+  const placed = () => proposalFixture({ status: 'placed' });
+  const twoSlots = () => {
+    const base = proposalFixture();
+    const slot = base.input.placements[0]!;
+    return {
+      ...base,
+      input: {
+        ...base.input,
+        placements: [slot, { ...slot, scheduledAt: '2027-01-06T15:00:00.000Z' }],
+      },
+    };
+  };
+
+  it('names each network and account once, with how many posts go there', () => {
+    const { container } = renderCard(twoSlots());
+    const summary = container.querySelector('[data-field="slot-destinations"]');
+    expect(summary?.textContent).toBe('Instagram @studio · 2 posts');
+  });
+
+  it('never retargets a slot when "Post to" changes: it says so and locks delivery', () => {
+    const { container, action, gate } = renderCard(placed(), false, undefined, {
+      posting: { instagram: OTHER.id },
+    });
+    expect(container.querySelector('[data-field="slot-account"]')?.textContent).toContain(
+      '@studio',
+    );
+    expect(container.querySelector('[data-field="slot-issue"]')?.textContent).toContain(
+      '“Post to” for Instagram is now @other',
+    );
+    expect(action('schedule').disabled).toBe(true);
+    expect(action('publish').disabled).toBe(true);
+    expect(gate('deliver').textContent).toContain('A destination changed');
+  });
+
+  it('locks placing until a destination is chosen when the network has several accounts', () => {
+    const running = proposalFixture({ status: 'running', receipts: [{ status: 'done' }, readySlot] });
+    const { action, gate } = renderCard(running, false, undefined, { posting: null });
+    expect(action('place').disabled).toBe(true);
+    expect(gate('place').textContent).toContain('Several accounts on one network');
+  });
+
+  it('locks with one account but no choice, asking for "Post to"', () => {
+    const { action, gate } = renderCard(placed(), false, undefined, {
+      accounts: [STUDIO],
+      posting: null,
+    });
+    expect(action('schedule').disabled).toBe(true);
+    expect(gate('deliver').textContent).toContain('Choose an account in “Post to” first.');
+  });
+
+  it('locks a slot whose account needs reconnecting', () => {
+    const expired = { ...STUDIO, needsReauth: true };
+    const { action, gate, container } = renderCard(placed(), false, undefined, {
+      accounts: [expired],
+    });
+    expect(action('schedule').disabled).toBe(true);
+    expect(gate('deliver').textContent).toContain('Reconnect the account first.');
+    expect(container.querySelector('[data-field="slot-issue"]')?.textContent).toContain(
+      'Reconnect this Instagram account',
+    );
+  });
+
+  it('shows a removed account by state, never by its id', () => {
+    const { container, action } = renderCard(placed(), false, undefined, { accounts: [OTHER] });
+    expect(container.textContent).not.toContain('ig-account-1');
+    expect(container.querySelector('[data-field="slot-account"]')?.textContent).toContain(
+      'no longer connected',
+    );
+    expect(action('schedule').disabled).toBe(true);
+  });
+
+  it('changes a slot account only on purpose, as a new revision to review', () => {
+    const { getByRole, onRevise, onDecision } = renderCard(proposalFixture(), false, undefined, {
+      posting: { instagram: OTHER.id },
+    });
+    fireEvent.click(getByRole('button', { name: 'Change' }));
+    const group = getByRole('radiogroup', { name: 'Post this Instagram slot as' });
+    const other = within(group).getByRole('radio', { name: /@other/ });
+    fireEvent.pointerDown(other);
+    fireEvent.click(other);
+    fireEvent.click(getByRole('button', { name: 'Save revision' }));
+    expect(onRevise).toHaveBeenCalledTimes(1);
+    expect(onRevise.mock.calls[0]?.[0].placements[0]?.accountId).toBe(OTHER.id);
+    expect(onDecision).not.toHaveBeenCalled();
+  });
+});
+
 describe('creative proposal message packet', () => {
   const keys = (messages: Record<string, string>) => Object.keys(messages).sort();
+  // An argument is `{name}` or `{name, type, …}`; a select or plural case body (`{Checking …}`)
+  // starts with a word too, but is never followed straight by `}` or `,`.
   const argsOf = (message: string) =>
-    [...message.matchAll(/\{(\w+)/g)].map((match) => match[1]).sort();
+    [...new Set([...message.matchAll(/\{(\w+)\s*[,}]/g)].map((match) => match[1]))].sort();
 
   it('carries the same keys and arguments in every locale', () => {
     for (const locale of ['es', 'pt-BR'] as const) {
@@ -733,5 +889,245 @@ describe('creative proposal message packet', () => {
     const studio: Record<string, string> = englishMessages.studio;
     for (const [key, message] of Object.entries(packet.en))
       if (key in studio) expect([key, studio[key]]).toEqual([key, message]);
+  });
+});
+
+describe('CreativeProposalCard existing Planner drafts', () => {
+  afterEach(cleanup);
+  const DRAFT = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+
+  it('marks an update apart from a new post, locks its time and names a selected post left out', () => {
+    const base = proposalFixture();
+    const proposal = proposalFixture({
+      input: {
+        ...base.input,
+        placements: [
+          { ...base.input.placements[0]!, draftId: DRAFT, draftRevision: 'r1' },
+          { ...base.input.placements[0]!, scheduledAt: '2027-01-06T15:00:00.000Z' },
+        ],
+      },
+    });
+    const { container, getByText } = renderCard(proposal, false, [
+      { draftId: DRAFT, label: 'Instagram · Mon 4' },
+      { draftId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', label: 'Facebook · Mon 4 · Apertura' },
+    ]);
+    const kinds = [...container.querySelectorAll<HTMLElement>('[data-field="slot-kind"]')].map(
+      (node) => node.dataset.kind,
+    );
+    expect(kinds).toEqual(['update', 'new']);
+    expect(getByText('1 existing draft updated, 1 new post')).toBeTruthy();
+    expect(container.querySelectorAll('[data-field="slot-time-locked"]')).toHaveLength(1);
+    expect(container.querySelectorAll('input[type="datetime-local"]')).toHaveLength(1);
+    const missing = container.querySelector('[data-field="slot-missing"]');
+    expect(missing?.textContent).toContain('1 selected post is not in this proposal');
+    expect(missing?.textContent).toContain('Facebook · Mon 4 · Apertura');
+    expect(missing?.textContent).not.toContain(DRAFT);
+  });
+});
+
+describe('CreativeProposalCard review notes', () => {
+  afterEach(cleanup);
+  const base = proposalFixture();
+  const slot = base.input.placements[0]!;
+  const reviewed = proposalFixture({
+    input: {
+      ...base.input,
+      nodes: [...base.input.nodes, { ref: 'martes', type: 'imageGeneration', data: {} }],
+      placements: [
+        { ...slot, caption: 'Primavera: 30% de descuento en lino.' },
+        { ...slot, platform: 'facebook', caption: 'Primavera: 30% de descuento en lino.' },
+        { ...slot, ref: 'martes', caption: 'Spring is here, again.' },
+      ],
+    },
+    review: {
+      notes: [
+        { kind: 'unsourcedPromo', ref: 'hero', slots: [0, 1], text: '30% de descuento' },
+        { kind: 'repeatedHook', ref: 'martes', slots: [2], other: 'hero', otherSlot: 0 },
+      ],
+      sourced: [],
+    },
+  });
+
+  it('names each piece and what to change before spend, and runs with one confirmation', () => {
+    const { container, action, getByRole, onDecision, onFocus } = renderCard(reviewed);
+    const section = container.querySelector('[data-section="review"]') as HTMLElement;
+    expect(within(section).getByRole('heading', { name: 'Check before spending' })).toBeTruthy();
+    expect(section.textContent).toContain('2 things to check. You can still run');
+    const items = [...section.querySelectorAll<HTMLElement>('[data-review]')];
+    expect(items.map((item) => item.dataset.review)).toEqual(['unsourcedPromo', 'repeatedHook']);
+    expect(items[0]?.textContent).toContain('Instagram, Facebook');
+    expect(items[0]?.textContent).toContain(
+      'the offer “30% de descuento” is not in the brief or the evidence. Confirm it before posting or remove it.',
+    );
+    expect(items[1]?.textContent).toMatch(/it opens almost like Instagram · .+\. Try a different/);
+    fireEvent.click(within(items[1]!).getByRole('button', { name: 'Show martes on the canvas' }));
+    expect(onFocus.mock.calls).toEqual([['martes']]);
+    // The caption the agent wrote is shown as is; the review never rewrites it.
+    expect(container.textContent).not.toContain('Spring is here.');
+
+    expect(action('run').disabled).toBe(false);
+    fireEvent.click(action('run'));
+    const dialog = getByRole('alertdialog');
+    expect(dialog.querySelector('[data-field="confirm-review"]')?.textContent).toBe(
+      '2 review notes are still open. Running does not change them.',
+    );
+    expect(container.querySelector('[data-section="review"]')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
+    expect(onDecision.mock.calls).toEqual([['run']]);
+  });
+
+  it('shows nothing for a clean proposal or after the run starts', () => {
+    const clean = renderCard();
+    expect(clean.container.querySelector('[data-section="review"]')).toBeNull();
+    cleanup();
+    const running = renderCard({ ...reviewed, status: 'running' });
+    expect(running.container.querySelector('[data-section="review"]')).toBeNull();
+  });
+
+  it('reads in light Spanish with the same arguments', () => {
+    const view = render(
+      <NextIntlClientProvider
+        locale="es"
+        timeZone="America/Bogota"
+        messages={{
+          ...englishMessages,
+          studio: { ...packet.en, ...englishMessages.studio, ...packet.es },
+        }}
+        onError={(error) => {
+          throw error;
+        }}
+      >
+        <CreativeProposalCard
+          brandId="brand"
+          proposal={reviewed}
+          busy={false}
+          onRevise={() => {}}
+          onDecision={() => {}}
+          onFocus={() => {}}
+        />
+      </NextIntlClientProvider>,
+      { wrapper: QueryWrapper },
+    );
+    const section = view.container.querySelector('[data-section="review"]') as HTMLElement;
+    expect(section.textContent).toContain('Revisa antes de gastar');
+    expect(section.textContent).toContain('2 puntos por revisar. Puedes ejecutar igual');
+    expect(section.textContent).toContain(
+      'la oferta «30% de descuento» no viene del brief ni de la evidencia.',
+    );
+    expect(section.textContent).toContain('Prueba otra primera frase.');
+  });
+});
+
+describe('CreativeProposalCard failure and recovery', () => {
+  it('localizes a recorded approval failure and warns against approving again', () => {
+    const { container } = renderCard(
+      proposalFixture({
+        status: 'failed',
+        error: CREATIVE_STEP_FAILURE_TEXT.approval_interrupted,
+      }),
+    );
+    const error = container.querySelector('[data-field="error"]') as HTMLElement;
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(error.textContent).toContain('The approval was interrupted.');
+    expect(error.textContent).toContain('Check Canvas and Planner for finished work');
+    expect(error.textContent).not.toContain('Approval interrupted.');
+    expect(error.querySelector('[data-field="retry-unsafe"]')).not.toBeNull();
+  });
+
+  it('names a partial placement while the saved drafts stay', () => {
+    const { container } = renderCard(
+      proposalFixture({
+        status: 'running',
+        error: CREATIVE_STEP_FAILURE_TEXT.placement_partial,
+        receipts: [
+          { status: 'done', runId: 'run-1' },
+          { ...readySlot, draftId: 'draft-1', revision: 'r1', status: 'placed' },
+        ],
+      }),
+    );
+    const error = container.querySelector('[data-field="error"]') as HTMLElement;
+    expect(error.getAttribute('data-failure')).toBe('placement_partial');
+    expect(error.textContent).toContain('placing again adds only the missing ones');
+    expect(error.querySelector('[data-field="retry-unsafe"]')).toBeNull();
+  });
+});
+
+describe('WorkspaceNotice', () => {
+  const notice = (locale: string, messages: Record<string, unknown>, node: ReactNode) =>
+    render(
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="UTC"
+        messages={messages}
+        onError={(error) => {
+          throw error;
+        }}
+      >
+        {node}
+      </NextIntlClientProvider>,
+    );
+
+  it('says what failed, the safe next step, and that the latest was reloaded', () => {
+    const onDismiss = mock(() => {});
+    const onRestore = mock(() => {});
+    const view = notice(
+      'en',
+      englishMessages,
+      <WorkspaceNotice
+        notice={{
+          ...creativeWorkspaceError('proposal_changed'),
+          reloaded: true,
+          unsavedInput: proposalFixture().input,
+        }}
+        onDismiss={onDismiss}
+        onRestore={onRestore}
+      />,
+    );
+    const alert = view.getByRole('alert');
+    expect(alert.dataset.reason).toBe('proposal_changed');
+    expect(alert.textContent).toContain('The proposal changed since you opened it.');
+    expect(alert.textContent).toContain('Review the latest version before continuing.');
+    expect(alert.textContent).toContain('We loaded the latest saved version.');
+    expect(alert.textContent).toContain('Your edits weren’t saved.');
+    fireEvent.click(view.getByRole('button', { name: 'Restore my edits' }));
+    fireEvent.click(view.getByRole('button', { name: 'Dismiss' }));
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads in Spanish and Portuguese, including credits and an unconfirmed approval', () => {
+    const es = notice(
+      'es',
+      { ...englishMessages, organic: organicEs },
+      <WorkspaceNotice notice={{ ...creativeWorkspaceError('insufficient_credits'), reloaded: false }} />,
+    );
+    expect(es.getByRole('alert').textContent).toContain(
+      'No hay créditos suficientes para ejecutar esta propuesta.',
+    );
+    expect(es.getByRole('alert').dataset.retrySafe).toBe('true');
+    cleanup();
+    const pt = notice(
+      'pt-BR',
+      { ...englishMessages, organic: organicPt },
+      <WorkspaceNotice notice={{ ...creativeWorkspaceError('outcome_unknown'), reloaded: true }} />,
+    );
+    const alert = pt.getByRole('alert');
+    expect(alert.textContent).toContain('Não conseguimos confirmar se esta etapa começou.');
+    expect(alert.querySelector('[data-field="retry-unsafe"]')?.textContent).toContain(
+      'Não aprove de novo',
+    );
+  });
+
+  it('has a sentence for every reason, recovery and step in every locale', () => {
+    for (const messages of [englishMessages.organic, organicEs, organicPt]) {
+      const block = (
+        messages as unknown as { creativeWorkspaceError: Record<string, Record<string, string>> }
+      ).creativeWorkspaceError;
+      for (const reason of creativeWorkspaceReasonSchema.options)
+        expect(block.reason[reason]).toBeTruthy();
+      for (const recovery of creativeWorkspaceRecoverySchema.options)
+        expect(block.recovery[recovery]).toBeTruthy();
+      for (const step of creativeStepFailureSchema.options) expect(block.step[step]).toBeTruthy();
+    }
   });
 });

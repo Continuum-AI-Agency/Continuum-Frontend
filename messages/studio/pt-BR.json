@@ -3002,5 +3002,11 @@
   "reviewUnsourcedFigure": "“{text}” não está nas evidências desta sessão. Confirme a fonte ou remova.",
   "reviewUnsourcedPromo": "a oferta “{text}” não vem do briefing nem das evidências. Confirme antes de publicar ou remova.",
   "reviewInternalText": "o texto público inclui “{text}”, que parece uma nota interna. Apague.",
-  "reviewConfirmRun": "{count, plural, one {# ponto continua para revisar.} other {# pontos continuam para revisar.}} Executar não os altera."
+  "reviewConfirmRun": "{count, plural, one {# ponto continua para revisar.} other {# pontos continuam para revisar.}} Executar não os altera.",
+  "proposalSlotAccountGone": "não conectada",
+  "proposalSlotChangeAccount": "Publicar este espaço do {platform} como",
+  "proposalSlotChangeAccountShort": "Trocar",
+  "proposalSlotIssue": "{reason, select, checking {Verificando esta conta do {platform}…} missing {Ainda não há conta em “Publicar em” para {platform}. Escolha uma antes de posicionar.} ambiguous {{platform} tem várias contas. Escolha uma em “Publicar em” antes de posicionar.} reconnect {Reconecte esta conta do {platform} antes de posicionar.} changed {“Publicar em” para {platform} agora é {chosen}. Esta publicação ainda vai para a conta acima; troque uma das duas para continuar.} rechoose {Escolha de novo “Publicar em” para {platform} antes de posicionar.} gone {Esta conta do {platform} não está mais conectada. Escolha outra antes de posicionar.} other {Confira onde isto publica antes de posicionar.}}",
+  "proposalDestinationCount": "{platform} {account} · {count, plural, one {# publicação} other {# publicações}}",
+  "proposalLockDestination": "{lock, select, destinationChecking {Verificando para onde vão estas publicações…} destinationMissing {Primeiro escolha uma conta em “Publicar em”.} destinationNotReviewed {Um destino mudou. Revise antes de posicionar ou publicar.} destinationReconnect {Primeiro reconecte a conta.} destinationAmbiguous {Há várias contas em uma rede. Primeiro escolha uma em “Publicar em”.} other {Primeiro confira para onde vão estas publicações.}}"
 }

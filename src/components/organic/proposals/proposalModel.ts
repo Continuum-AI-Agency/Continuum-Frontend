@@ -1,9 +1,20 @@
-import type {
-  CreativeDecision,
-  CreativeExecutionReceipt,
-  CreativeInput,
-  CreativeProposal,
-  PipelineQuote,
+import {
+  CREATIVE_STEP_FAILURE_GUIDANCE,
+  type CreativeDecision,
+  type CreativeExecutionReceipt,
+  type CreativeInput,
+  type CreativeProposal,
+  type CreativeReviewNote,
+  type CreativeStepFailure,
+  type CreativeWorkspaceRecovery,
+  creativeStepFailureOf,
+  findStampedCandidate,
+  type OrganicDestinationBlockReason,
+  type OrganicPostingAccounts,
+  type PipelineQuote,
+  type PublishAccountCandidate,
+  type PublishPlatform,
+  publishAccountLabel,
 } from '@continuum/contracts';
 
 // The rules a creative proposal card enforces, kept apart from the markup so each one is a
@@ -25,11 +36,33 @@ export type GateLock =
   | 'needsPlacements'
   | 'waitingForOutputs'
   | 'needsPlace'
+  | 'destinationChecking'
+  | 'destinationMissing'
+  | 'destinationNotReviewed'
+  | 'destinationReconnect'
+  | 'destinationAmbiguous'
   | 'ended';
 
 export type Gate = { key: GateKey; state: GateState; lock: GateLock | null };
 
-export type GateContext = { busy: boolean; dirty: boolean; now: number };
+/** Why the proposal's destinations block placing or publishing; null when every slot is ready. */
+export type DestinationLock = OrganicDestinationBlockReason | 'checking';
+
+export type GateContext = {
+  busy: boolean;
+  dirty: boolean;
+  now: number;
+  /** Required: a card that never checked its destinations must not offer to place them. */
+  destination: DestinationLock | null;
+};
+
+const DESTINATION_LOCK: Record<DestinationLock, GateLock> = {
+  checking: 'destinationChecking',
+  missing: 'destinationMissing',
+  not_reviewed: 'destinationNotReviewed',
+  reconnect: 'destinationReconnect',
+  ambiguous: 'destinationAmbiguous',
+};
 
 const RUN_DONE = new Set<CreativeProposal['status']>(['running', 'placed', 'delivered']);
 const PLACE_DONE = new Set<CreativeProposal['status']>(['placed', 'delivered']);
@@ -67,7 +100,9 @@ function placeGate(proposal: CreativeProposal, context: GateContext): Gate {
             return !receipt?.versionId || !receipt.assetId;
           })
         ? 'waitingForOutputs'
-        : null;
+        : context.destination
+          ? DESTINATION_LOCK[context.destination]
+          : null;
   return { key: 'place', state: lock ? 'locked' : 'open', lock };
 }
 
@@ -76,8 +111,9 @@ function deliverGate(proposal: CreativeProposal, context: GateContext): Gate {
   if (proposal.status === 'proposed' || proposal.status === 'running')
     return { key: 'deliver', state: 'locked', lock: 'needsPlace' };
   if (proposal.status !== 'placed') return closedOrApplying('deliver', proposal);
-  return context.busy
-    ? { key: 'deliver', state: 'locked', lock: 'busy' }
+  if (context.busy) return { key: 'deliver', state: 'locked', lock: 'busy' };
+  return context.destination
+    ? { key: 'deliver', state: 'locked', lock: DESTINATION_LOCK[context.destination] }
     : { key: 'deliver', state: 'open', lock: null };
 }
 
@@ -149,8 +185,135 @@ export function withPlacement(
 ): CreativeInput {
   return {
     ...input,
-    placements: input.placements.map((item, at) => (at === index ? { ...item, ...patch } : item)),
+    placements: input.placements.map((item, at) => {
+      if (at !== index) return item;
+      // An existing draft keeps its Planner time: moving it is a Planner edit, not a placement.
+      const allowed = item.draftId ? { caption: patch.caption ?? item.caption } : patch;
+      return { ...item, ...allowed };
+    }),
   };
+}
+
+/**
+ * Point a slot at another of the brand's accounts. Only a deliberate edit on an editable proposal
+ * does this, and it makes the proposal dirty, so it is saved as a new revision and reviewed again.
+ * An existing Planner draft keeps its own account: retargeting it is a Planner edit.
+ */
+export function withPlacementAccount(
+  input: CreativeInput,
+  index: number,
+  accountId: string,
+): CreativeInput {
+  return {
+    ...input,
+    placements: input.placements.map((item, at) =>
+      at === index && !item.draftId ? { ...item, accountId } : item,
+    ),
+  };
+}
+
+/** Where one slot posts, as the reviewer should read it, and whether it may be placed. */
+export type SlotDestination =
+  | { status: 'checking'; platform: PublishPlatform; label: null; chosenLabel: null }
+  | {
+      status: 'ready' | OrganicDestinationBlockReason;
+      platform: PublishPlatform;
+      /** The slot's own account, by @handle or name; null when it no longer resolves. */
+      label: string | null;
+      /** The composer's current "Publicar en" for this network, when it differs. */
+      chosenLabel: string | null;
+    };
+
+/**
+ * Mirror of the Backend's destination rule, so the card never offers what the server refuses.
+ * A slot's account must be one of this brand's candidates on its network and not need
+ * reconnecting. A NEW post must also be the account chosen in "Publicar en" for that network —
+ * the slot is never retargeted to follow a later choice; the mismatch is shown and blocks until
+ * someone changes one of them on purpose. A slot that updates an existing draft keeps the
+ * draft's own account.
+ */
+export function slotDestination(
+  placement: Pick<Placement, 'platform' | 'accountId' | 'draftId'>,
+  accounts: readonly PublishAccountCandidate[],
+  posting: OrganicPostingAccounts,
+  accountsLoading: boolean,
+): SlotDestination {
+  const { platform } = placement;
+  if (accountsLoading) return { status: 'checking', platform, label: null, chosenLabel: null };
+  const candidates = accounts.filter((account) => account.platform === platform);
+  const own = findStampedCandidate(candidates, placement.accountId);
+  const label = own ? publishAccountLabel(own.candidate) : null;
+  if (!own) return { status: 'not_reviewed', platform, label, chosenLabel: null };
+  if (own.needsReauth) return { status: 'reconnect', platform, label, chosenLabel: null };
+  if (placement.draftId) return { status: 'ready', platform, label, chosenLabel: null };
+  const chosenId = posting[platform];
+  if (!chosenId) {
+    return {
+      status: candidates.length > 1 ? 'ambiguous' : 'missing',
+      platform,
+      label,
+      chosenLabel: null,
+    };
+  }
+  const chosen = findStampedCandidate(candidates, chosenId);
+  if (chosen?.candidate.id !== own.candidate.id) {
+    return {
+      status: 'not_reviewed',
+      platform,
+      label,
+      chosenLabel: chosen ? publishAccountLabel(chosen.candidate) : null,
+    };
+  }
+  return { status: 'ready', platform, label, chosenLabel: null };
+}
+
+const LOCK_ORDER: readonly DestinationLock[] = [
+  'checking',
+  'reconnect',
+  'not_reviewed',
+  'ambiguous',
+  'missing',
+];
+
+/** The most serious destination problem across slots; null when every slot is ready. */
+export function destinationLock(slots: readonly SlotDestination[]): DestinationLock | null {
+  for (const lock of LOCK_ORDER) if (slots.some((slot) => slot.status === lock)) return lock;
+  return null;
+}
+
+/**
+ * One line per network and account with how many posts go there — "Instagram @acme · 3 posts" —
+ * so a reviewer sees each destination once, however many slots share it. In first-seen order.
+ */
+export function destinationCounts(
+  slots: readonly SlotDestination[],
+): { platform: PublishPlatform; label: string | null; count: number }[] {
+  const rows = new Map<string, { platform: PublishPlatform; label: string | null; count: number }>();
+  for (const slot of slots) {
+    const key = `${slot.platform}\u0000${slot.label ?? ''}`;
+    const row = rows.get(key);
+    if (row) row.count += 1;
+    else rows.set(key, { platform: slot.platform, label: slot.label, count: 1 });
+  }
+  return [...rows.values()];
+}
+
+/** How many placements update an existing Planner draft, and how many make a new post. */
+export function placementSplit(input: Pick<CreativeInput, 'placements'>): {
+  updates: number;
+  created: number;
+} {
+  const updates = input.placements.filter((placement) => placement.draftId).length;
+  return { updates, created: input.placements.length - updates };
+}
+
+/** The selected Planner rows this proposal does not put anything on, in selection order. */
+export function missingHandoffTargets<T extends { draftId: string }>(
+  input: Pick<CreativeInput, 'placements'>,
+  selected: readonly T[],
+): T[] {
+  const covered = new Set(input.placements.flatMap((p) => (p.draftId ? [p.draftId] : [])));
+  return selected.filter((target) => !covered.has(target.draftId));
 }
 
 export function withoutPlacement(input: CreativeInput, index: number): CreativeInput {
@@ -308,6 +471,35 @@ export function proposalProgress(proposal: CreativeProposal): ProposalProgress {
   return { canvas, slots, steps };
 }
 
+// The review step's notes are computed by the Backend for the saved revision. While the person
+// edits, a note follows its slot by identity, so removing or reordering never pins a warning on
+// another post, and a note whose posts are all gone is dropped. After the run they are history.
+export type OpenReviewNote = CreativeReviewNote & { slots: number[]; otherSlot?: number };
+
+const slotIdentity = (slot: Placement) =>
+  [slot.ref, slot.platform, slot.accountId, slot.scheduledAt, slot.draftId ?? ''].join('|');
+
+export function openReviewNotes(proposal: CreativeProposal, input: CreativeInput): OpenReviewNote[] {
+  if (proposal.status !== 'proposed') return [];
+  const shown = new Map(input.placements.map((slot, index) => [slotIdentity(slot), index]));
+  const moved = (saved: number) => {
+    const slot = proposal.input.placements[saved];
+    return slot ? shown.get(slotIdentity(slot)) : undefined;
+  };
+  const nodes = new Set(input.nodes.map((node) => node.ref));
+  return (proposal.review?.notes ?? []).flatMap((note) => {
+    const slots = note.slots.flatMap((saved) => {
+      const index = moved(saved);
+      return index === undefined ? [] : [index];
+    });
+    const stillThere = note.slots.length ? slots.length > 0 : nodes.has(note.ref);
+    if (!stillThere) return [];
+    const otherSlot = note.otherSlot === undefined ? undefined : moved(note.otherSlot);
+    const { otherSlot: _saved, ...rest } = note;
+    return [{ ...rest, slots, ...(otherSlot === undefined ? {} : { otherSlot }) }];
+  });
+}
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** An ISO instant as the viewer's local wall clock, the value a datetime-local input takes. */
@@ -329,4 +521,23 @@ export function fromLocalInputValue(value: string): string | null {
 /** A short handle for a version id: enough to tell two apart, never the whole uuid. */
 export function shortVersion(id: string): string {
   return id.replace(/-/g, '').slice(0, 8);
+}
+
+export type StepFailure = {
+  kind: CreativeStepFailure;
+  recovery: CreativeWorkspaceRecovery;
+  /** False when approving again could repeat paid work or a post. */
+  retrySafe: boolean;
+};
+
+/**
+ * The failure the Backend recorded on the proposal, read by kind so the card localizes it and
+ * never prints the stored sentence. A partial placement is still running: its finished drafts
+ * stay, and placing again resumes only the missing slots.
+ */
+export function stepFailure(proposal: CreativeProposal): StepFailure | null {
+  if (proposal.status !== 'failed' && proposal.status !== 'running') return null;
+  const kind = creativeStepFailureOf(proposal.error);
+  if (!kind || (proposal.status === 'running' && kind !== 'placement_partial')) return null;
+  return { kind, ...CREATIVE_STEP_FAILURE_GUIDANCE[kind] };
 }

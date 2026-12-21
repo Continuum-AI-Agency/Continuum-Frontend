@@ -6,10 +6,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Suggestion } from '@/components/ai-elements/suggestion';
-import {
-  type AgentDataScopeOption,
-  AgentDataScopePicker,
-} from '@/components/chat/AgentDataScopePicker';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
 import {
   buildAgentAttachmentContext,
@@ -25,6 +21,7 @@ import { useChatAttachments } from '@/components/chat/useChatAttachments';
 import { useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import { DocumentInspectorProvider } from '@/components/documents/inspector/DocumentInspectorProvider';
 import { useCalendarRunStream } from '@/components/organic/hooks/useCalendarRunStream';
+import { useOrganicAccountScope } from '@/components/organic/hooks/useOrganicAccountScope';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
@@ -97,6 +94,7 @@ import { resolveConceptPreviewUrls } from './conceptPreview';
 import { DraftTrayPreview } from './DraftTrayPreview';
 import { deriveOrganicAnchors } from './deriveOrganicAnchors';
 import { MessageRowBoundary } from './MessageRowBoundary';
+import { OrganicAccountScopeControls } from './OrganicAccountScope';
 import {
   NO_ACTIVE_STAGES,
   OrganicMessageRow,
@@ -134,33 +132,9 @@ const SIGNALS_QUESTIONS_FOLDER_KEY = 'folder:Signals:Questions';
 type OrganicAgentPanelProps = {
   brandId: string;
   platformAccountIds: Record<string, string>;
-  platformAccountOptions?: Record<string, Array<{ id: string; label: string }>>;
   mentionContext?: OrganicAgentMentionContext;
   initialSessionId?: string | null;
 };
-
-export function scopeOrganicPlatformAccounts(
-  platformAccountIds: Record<string, string>,
-  selectedPlatforms: string[],
-): Record<string, string> {
-  const selected = new Set(selectedPlatforms);
-  return Object.fromEntries(
-    Object.entries(platformAccountIds).filter(([platform]) => selected.has(platform)),
-  );
-}
-
-export function buildOrganicScopeOptions(
-  platformAccountIds: Record<string, string>,
-  platformAccountOptions: Record<string, Array<{ id: string; label: string }>> = {},
-): AgentDataScopeOption[] {
-  return Object.entries(platformAccountIds).map(([platform, accountId]) => ({
-    id: platform,
-    label: `${organicPlatformLabel(platform)} · ${
-      platformAccountOptions[platform]?.find((option) => option.id === accountId)?.label ??
-      accountId
-    }`,
-  }));
-}
 
 export type OrganicAgentMentionContext = {
   generationId?: string;
@@ -336,7 +310,6 @@ function canvasNodeToMentionSuggestion(node: StudioNode): AgentMentionSuggestion
 export function OrganicAgentPanel({
   brandId,
   platformAccountIds,
-  platformAccountOptions = {},
   mentionContext,
   initialSessionId,
 }: OrganicAgentPanelProps) {
@@ -398,17 +371,11 @@ export function OrganicAgentPanel({
     },
   ];
 
-  const [selectedAccountPlatforms, setSelectedAccountPlatforms] = useState(() =>
-    Object.keys(platformAccountIds),
-  );
-  const scopedPlatformAccountIds = useMemo(
-    () => scopeOrganicPlatformAccounts(platformAccountIds, selectedAccountPlatforms),
-    [platformAccountIds, selectedAccountPlatforms],
-  );
-  const accountScopeOptions = useMemo(
-    () => buildOrganicScopeOptions(platformAccountIds, platformAccountOptions),
-    [platformAccountIds, platformAccountOptions],
-  );
+  // Contexto and Publicar en, resolved against this brand's publish accounts. Every turn sends
+  // both; a context change never moves a destination.
+  const accountScope = useOrganicAccountScope(brandId, platformAccountIds);
+  const accountScopeRequest = accountScope.request;
+  const researchAccountIds = accountScopeRequest.platformAccountIds as Record<string, string>;
   const [state, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
   const { show } = useToast();
   const { attachRun } = useCalendarRunStream();
@@ -875,7 +842,7 @@ export function OrganicAgentPanel({
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
         locale: resolveLocale(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
         images,
         documents,
         // Scopes which ephemeral documents this turn may resolve. Derived from the
@@ -890,7 +857,7 @@ export function OrganicAgentPanel({
       prepareTurn,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       activeSessionId,
       debouncedRefreshSessions,
@@ -939,7 +906,7 @@ export function OrganicAgentPanel({
         ],
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       }).then(({ error }) => {
         // `startControl` resolves with the error rather than rejecting, so a refusal
         // arrives here, never in a `.catch`.
@@ -966,7 +933,7 @@ export function OrganicAgentPanel({
     [
       state.sessionId,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       startControl,
       activeSessionId,
       debouncedRefreshSessions,
@@ -996,7 +963,7 @@ export function OrganicAgentPanel({
         approvals: [{ id: approval.approvalId, approved }],
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       }).then(({ error }) => {
         // `start` resolves with the error rather than rejecting. Every turn names a fresh
         // run, so a failed turn that never named one never reached the agent; one that did
@@ -1029,7 +996,7 @@ export function OrganicAgentPanel({
       state.sessionId,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       activeSessionId,
       debouncedRefreshSessions,
@@ -1087,7 +1054,7 @@ export function OrganicAgentPanel({
         references,
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       })
         .then(() => debouncedRefreshSessions())
         .catch(() => {});
@@ -1098,7 +1065,7 @@ export function OrganicAgentPanel({
       state.messages,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       reattach,
       activeSessionId,
@@ -1403,7 +1370,7 @@ export function OrganicAgentPanel({
         ? primaryInsightsAccount.platform
         : null;
 
-    const postCacheKey = `${brandId}:${JSON.stringify(scopedPlatformAccountIds)}:${organicPostRange.start}:${organicPostRange.end}`;
+    const postCacheKey = `${brandId}:${JSON.stringify(researchAccountIds)}:${organicPostRange.start}:${organicPostRange.end}`;
     let postCache: { key: string; loadedAt: number; suggestions: AgentMentionSuggestion[] } | null =
       null;
     let postRequest: Promise<AgentMentionSuggestion[]> | null = null;
@@ -1414,7 +1381,7 @@ export function OrganicAgentPanel({
       if (postRequest) return postRequest;
       postRequest = fetchOrganicPostMentionSuggestions({
         brandId,
-        accountIds: scopedPlatformAccountIds,
+        accountIds: researchAccountIds,
         ...organicPostRange,
       })
         .then((suggestions) => {
@@ -1697,7 +1664,7 @@ export function OrganicAgentPanel({
     brandId,
     organicPostRange,
     primaryInsightsAccount,
-    scopedPlatformAccountIds,
+    researchAccountIds,
     uiText,
   ]);
 
@@ -1870,6 +1837,7 @@ export function OrganicAgentPanel({
                     onDecision={creative.onDecision}
                     onRevise={creative.onRevise}
                     onFocus={creative.onFocus}
+                    selectedTargets={creative.handoffTargets}
                   />
                 )}
                 {state.pendingToolApprovals.length > 0 && (
@@ -1983,13 +1951,7 @@ export function OrganicAgentPanel({
               onMentionPlatformChange={setMentionPlatform}
               actions={
                 <>
-                  <AgentDataScopePicker
-                    label={uiText('organic_accounts_7d57a82')}
-                    options={accountScopeOptions}
-                    selectedIds={selectedAccountPlatforms}
-                    onChange={setSelectedAccountPlatforms}
-                    disabled={inputDisabled}
-                  />
+                  <OrganicAccountScopeControls scope={accountScope} disabled={inputDisabled} />
                   <SessionContentTray
                     items={sessionContent}
                     onInsert={(item) =>

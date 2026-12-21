@@ -3002,5 +3002,11 @@
   "reviewUnsourcedFigure": "“{text}” is not in this session’s evidence. Confirm the source or remove it.",
   "reviewUnsourcedPromo": "the offer “{text}” is not in the brief or the evidence. Confirm it before posting or remove it.",
   "reviewInternalText": "the public text includes “{text}”, which looks like an internal note. Delete it.",
-  "reviewConfirmRun": "{count, plural, one {# review note is still open.} other {# review notes are still open.}} Running does not change them."
+  "reviewConfirmRun": "{count, plural, one {# review note is still open.} other {# review notes are still open.}} Running does not change them.",
+  "proposalSlotAccountGone": "no longer connected",
+  "proposalSlotChangeAccount": "Post this {platform} slot as",
+  "proposalSlotChangeAccountShort": "Change",
+  "proposalSlotIssue": "{reason, select, checking {Checking this {platform} account…} missing {No “Post to” account for {platform} yet. Choose one before placing.} ambiguous {{platform} has several accounts. Choose one in “Post to” before placing.} reconnect {Reconnect this {platform} account before placing.} changed {“Post to” for {platform} is now {chosen}. This post still goes to the account above; change one of them to continue.} rechoose {“Post to” for {platform} needs choosing again before placing.} gone {This {platform} account is no longer connected. Choose another before placing.} other {Check where this posts before placing.}}",
+  "proposalDestinationCount": "{platform} {account} · {count, plural, one {# post} other {# posts}}",
+  "proposalLockDestination": "{lock, select, destinationChecking {Checking where these posts go…} destinationMissing {Choose an account in “Post to” first.} destinationNotReviewed {A destination changed. Review it before placing or publishing.} destinationReconnect {Reconnect the account first.} destinationAmbiguous {Several accounts on one network. Choose one in “Post to” first.} other {Check where these posts go first.}}"
 }

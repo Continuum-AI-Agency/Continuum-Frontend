@@ -6,6 +6,7 @@ import {
   type AgentRunEventDto,
   type AgentRunStatus,
   isTerminalAgentRunStatus,
+  organicAccountScopeSchema,
   runStatusFromFrameType,
 } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -79,6 +80,36 @@ export function toAgentRunEvent(frame: Record<string, unknown>): AgentRunEventDt
         : ({} as Record<string, unknown>),
   };
 }
+
+/**
+ * The chat POST body. The account scope is parsed through the shared schema and spread as its
+ * top-level keys (`platformAccountIds`, `postingAccountIds`, `accountLabels`), so a turn can never
+ * leave without `postingAccountIds` — `{}` is "no destination", which the Backend refuses to place.
+ */
+export function buildOrganicChatBody(input: AgentChatInput) {
+  // References travel once, top-level. The backend reads body.references first (see
+  // organic/agent/src/runtime/server.ts), so duplicate copies under context/message_metadata
+  // were dead weight.
+  return {
+    brandId: input.brandId,
+    sessionId: input.sessionId,
+    messages: input.messages,
+    references: input.references,
+    approvals: input.approvals,
+    weekStart: input.weekStart,
+    timezone: input.timezone,
+    ...organicAccountScopeSchema.parse(input.accountScope),
+    images: input.images,
+    documents: input.documents,
+    documentScopeKey: input.documentScopeKey,
+    locale: input.locale,
+    live: input.live,
+  };
+}
+
+/** A turn is either sent (a POST carrying its whole input) or re-attached (nothing re-sent). */
+type StreamTurn = { send: AgentChatInput } | { resume: ResumableRun };
+type StreamTarget = { brandId: string; sessionId: string };
 
 type OrganicAgentStreamOptions = {
   onRunStarted?: (runId: string) => void;
@@ -177,10 +208,12 @@ export function useOrganicAgentStream(
 
   const runStream = useCallback(
     async (
-      input: AgentChatInput,
+      input: StreamTarget,
       mode: StreamMode,
-      resume?: ResumableRun,
+      turn: StreamTurn,
     ): Promise<{ error?: string }> => {
+      const resume = 'resume' in turn ? turn.resume : undefined;
+      const sent = 'send' in turn ? turn.send : null;
       if (mode === 'chat') {
         // Detach any previous view; do not cancel the run behind it.
         releaseReader(false);
@@ -357,7 +390,7 @@ export function useOrganicAgentStream(
           const sessionIdFromEvent =
             typeof data?.sessionId === 'string' ? data.sessionId : input.sessionId;
           // The server stored the question before starting the run; the bubble becomes that row.
-          const sentUserMessage = input.messages.findLast((m) => m.role === 'user');
+          const sentUserMessage = sent?.messages.findLast((m) => m.role === 'user');
           if (mode === 'chat' && typeof data?.userMessageId === 'string' && sentUserMessage) {
             dispatch({
               type: 'ADOPT_USER_MESSAGE_ID',
@@ -430,7 +463,7 @@ export function useOrganicAgentStream(
       };
 
       /** Send the turn and fold its live stream until it ends or drops. */
-      const openTurn = async (): Promise<void> => {
+      const openTurn = async (body: AgentChatInput): Promise<void> => {
         // Proxied through the Next.js route at /api/organic/agent/chat
         // (mirrors the Jaina chat-stream pattern). The proxy attaches the
         // Supabase access token server-side from the request cookie and
@@ -442,24 +475,7 @@ export function useOrganicAgentStream(
             'Content-Type': 'application/json',
             Accept: 'application/x-ndjson',
           },
-          // References travel once, top-level. The backend reads body.references
-          // first (see organic/agent/src/runtime/server.ts), so the previous
-          // duplicate copies under context/message_metadata were dead weight.
-          body: JSON.stringify({
-            brandId: input.brandId,
-            sessionId: input.sessionId,
-            messages: input.messages,
-            references: input.references,
-            approvals: input.approvals,
-            weekStart: input.weekStart,
-            timezone: input.timezone,
-            platformAccountIds: input.platformAccountIds,
-            images: input.images,
-            documents: input.documents,
-            documentScopeKey: input.documentScopeKey,
-            locale: input.locale,
-            live: input.live,
-          }),
+          body: JSON.stringify(buildOrganicChatBody(body)),
           signal: controller.signal,
         });
 
@@ -487,7 +503,7 @@ export function useOrganicAgentStream(
       armIdleWatchdog();
 
       try {
-        if (!resume) await openTurn();
+        if (sent) await openTurn(sent);
 
         // Stream closed or broke mid-turn, or this is a re-attach. Until a terminal frame
         // arrives, replay the run's durable log from the last seq this view folded.
@@ -600,20 +616,21 @@ export function useOrganicAgentStream(
     [dispatch, releaseReader],
   );
 
-  const start = useCallback((input: AgentChatInput) => runStream(input, 'chat'), [runStream]);
+  const start = useCallback(
+    (input: AgentChatInput) => runStream(input, 'chat', { send: input }),
+    [runStream],
+  );
   // Pick a run back up after its connection was lost. Only the run's identity is needed: the
   // turn was already sent, and nothing is re-sent.
   const reattach = useCallback(
     (target: { brandId: string; sessionId: string; run: ResumableRun }) =>
-      runStream(
-        { brandId: target.brandId, sessionId: target.sessionId, messages: [] },
-        'chat',
-        target.run,
-      ),
+      runStream({ brandId: target.brandId, sessionId: target.sessionId }, 'chat', {
+        resume: target.run,
+      }),
     [runStream],
   );
   const startControl = useCallback(
-    (input: AgentChatInput) => runStream(input, 'control'),
+    (input: AgentChatInput) => runStream(input, 'control', { send: input }),
     [runStream],
   );
 

@@ -4,6 +4,7 @@ import {
   matchPublishFormat,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
+  type PublishAccountCandidate,
   type PublishPlatform,
   plannerDayIdInZone,
   resolvePlannerTimeZone,
@@ -31,12 +32,17 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Link } from '@/i18n/navigation';
 import { useBrandInsightsRefresh } from '@/lib/brand-insights/useBrandInsightsRefresh';
 import { brandStorageKeyAiStudioLastDraft } from '@/lib/organic/ai-studio-bridge';
+import {
+  defaultDraftTitleKind,
+  isBlankManualDraft,
+} from '@/lib/organic/calendar-draft-persistence';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
+import { nextPostingInstant, planAnchorDay, planPlaceholdersFrom } from '@/lib/organic/planSlots';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { usePublishAccounts } from '@/lib/organic/publishTargets';
@@ -46,8 +52,6 @@ import type { Trend } from '@/lib/organic/trends';
 import { getLocalStorageJSON, removeLocalStorage, setLocalStorageJSON } from '@/lib/storage';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
-import { buildCalendarPlanRequest } from '../calendar-plan/buildCalendarPlanRequest';
-import { useCalendarPlan } from '../calendar-plan/useCalendarPlan';
 import { useAiStudioApplyOnReturn, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
@@ -134,6 +138,11 @@ const OrganicTrendsDrawer = dynamic(
   () => import('./OrganicTrendsDrawer').then((m) => m.OrganicTrendsDrawer),
   { ssr: false },
 );
+// Gesture-gated: the week choice renders only after "Generate plan" is pressed.
+const CalendarPlanDialog = dynamic(
+  () => import('../calendar-plan/CalendarPlanDialog').then((m) => m.CalendarPlanDialog),
+  { ssr: false },
+);
 // Gesture-gated too: a preview renders only once a post is selected. Warmed on idle below,
 // so the first click does not wait on the chunk.
 const OrganicDraftPreview = dynamic(
@@ -213,6 +222,15 @@ function formatPostedWhen(
     day: 'numeric',
   });
   return `${day} · ${post.timeLabel}`;
+}
+
+/** The first platform, in the contracts order, with an account that can take a post now. */
+function firstConnectedPlatform(
+  accounts: readonly PublishAccountCandidate[],
+): PublishPlatform | undefined {
+  return PUBLISH_PLATFORM_ORDER.find((platform) =>
+    accounts.some((account) => account.platform === platform && !account.needsReauth),
+  );
 }
 
 export function OrganicCalendarWorkspaceClient(props: OrganicCalendarWorkspaceClientProps) {
@@ -786,10 +804,18 @@ function OrganicCalendarWorkspaceInner({
   // the banner and the toolbar's counts honest while a lens is on.
   const showPlanned = useCalendarStore((state) => state.showPlanned);
   const gridDays = React.useMemo(() => {
-    const titleOf = placeholderTitler({
+    const localTitle = placeholderTitler({
       newPost: uiText('newPost'),
       newPlatformPost: (platform) => uiText('newPlatformPost', { platform }),
     });
+    // A default title reads in the viewer's language and for the post's platforms now, in
+    // whatever language it was created; a title someone typed is shown as typed.
+    const titleOf = (draft: OrganicCalendarDraft) => {
+      const kind = defaultDraftTitleKind(draft.title);
+      if (kind === 'idea') return uiText('contentIdea');
+      if (kind === 'post') return localTitle({ ...draft, title: uiText('newPost') });
+      return draft.title;
+    };
     const localizedDays = calendarDays.map((day) =>
       localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
@@ -813,29 +839,19 @@ function OrganicCalendarWorkspaceInner({
     [gridDays, weekStart, uiLocale],
   );
 
-  // Preserve the week and actual placement targets as an editable chat brief.
-  const proposeCalendarPlan = useCalendarPlan();
-  const handleGeneratePlan = React.useCallback(() => {
-    if (!brandProfileId) return;
-    void proposeCalendarPlan(
-      buildCalendarPlanRequest({
-        brandId: brandProfileId,
-        weekStart,
-        weekDays: visibleWeekDays,
-        activePlatforms,
-        accountIds: draftAccountIds,
-        selectedTrendIds,
-      }),
-    );
-  }, [
-    activePlatforms,
-    brandProfileId,
-    draftAccountIds,
-    proposeCalendarPlan,
-    selectedTrendIds,
-    visibleWeekDays,
-    weekStart,
-  ]);
+  // "Generate plan" first asks which week and which connected accounts, then hands the agent
+  // an editable chat brief. The week opens on what the user is looking at, never one already over.
+  const [planDialogOpen, setPlanDialogOpen] = React.useState(false);
+  const planAnchorDayId = planAnchorDay({
+    focusedDayId,
+    viewMode,
+    weekStartId,
+    monthFirstDayId: formatDayId(
+      new Date(monthAnchorDate.getFullYear(), monthAnchorDate.getMonth(), 1),
+    ),
+  });
+  const planPlaceholders = React.useMemo(() => planPlaceholdersFrom(calendarDays), [calendarDays]);
+  const handleGeneratePlan = React.useCallback(() => setPlanDialogOpen(true), []);
 
   // List VIEW MODEL: the loaded set narrowed to the custom timeframe (null = all).
   // Undated drafts (the "unscheduled" sentinel) bypass the date filter so they are
@@ -1138,6 +1154,7 @@ function OrganicCalendarWorkspaceInner({
     }) => {
       const selectedPlatform =
         (isPostPlatform(context?.platform) && context?.platform) ||
+        firstConnectedPlatform(publishAccounts) ||
         activePlatforms.find(isPostPlatform) ||
         'instagram';
 
@@ -1192,7 +1209,15 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(draftId, false);
       return draftId;
     },
-    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId, uiText],
+    [
+      activePlatforms,
+      addDraft,
+      draftAccountIds,
+      handleSelect,
+      publishAccounts,
+      resolveDefaultCreateDayId,
+      uiText,
+    ],
   );
 
   // "Create with AI" composer (direction + tagged creatives + trends → durable job).
@@ -1215,11 +1240,16 @@ function OrganicCalendarWorkspaceInner({
       // AI mode opens the composer and tasks a durable single-post agent; manual
       // mode seeds an editable draft from scratch.
       if (mode === 'ai') {
-        const platform = (isPostPlatform(context?.platform) && context?.platform) || 'instagram';
-        const dayId = (context?.dayId ?? resolveDefaultCreateDayId()).slice(0, 10);
-        const scheduledAt = /^\d{4}-\d{2}-\d{2}$/.test(dayId)
-          ? `${dayId}T12:00:00.000Z`
-          : new Date().toISOString();
+        const platform =
+          (isPostPlatform(context?.platform) && context?.platform) ||
+          firstConnectedPlatform(publishAccounts) ||
+          activePlatforms.find(isPostPlatform) ||
+          'instagram';
+        // The day's posting time in the BRAND's zone. `${dayId}T12:00Z` read as 7:00 in Bogotá.
+        const scheduledAt = nextPostingInstant(
+          (context?.dayId ?? resolveDefaultCreateDayId()).slice(0, 10),
+          { nowMs: Date.now(), timeZone: plannerTimeZone },
+        );
         setAiComposer({
           platform: platform as OrganicPlatformKey,
           scheduledAt,
@@ -1236,7 +1266,13 @@ function OrganicCalendarWorkspaceInner({
         format: context?.format,
       });
     },
-    [createQuickDraft, resolveDefaultCreateDayId],
+    [
+      activePlatforms,
+      createQuickDraft,
+      plannerTimeZone,
+      publishAccounts,
+      resolveDefaultCreateDayId,
+    ],
   );
 
   // Month and list menus name the platform `platformKey`; the create flow calls it `platform`.
@@ -1599,11 +1635,19 @@ function OrganicCalendarWorkspaceInner({
             type="button"
             size="xs"
             variant="outline"
+            // Keeping a post nobody has written yet keeps it as an idea for that day: an
+            // explicit placeholder, saved as such, never a blank "New Instagram post".
             onClick={() =>
-              updateDraftById(previewDraft.id, (draft) => ({
-                ...draft,
-                untouchedQuickDraft: undefined,
-              }))
+              updateDraftById(previewDraft.id, (draft) =>
+                isBlankManualDraft(draft)
+                  ? {
+                      ...draft,
+                      untouchedQuickDraft: undefined,
+                      status: 'placeholder',
+                      title: uiText('contentIdea'),
+                    }
+                  : { ...draft, untouchedQuickDraft: undefined },
+              )
             }
           >
             {uiText('save_post_idea_80dcded')}
@@ -1938,11 +1982,24 @@ function OrganicCalendarWorkspaceInner({
                     brandProfileId={brandProfileId}
                     platform={aiComposer.platform}
                     scheduledAt={aiComposer.scheduledAt}
+                    timeZone={plannerTimeZone}
                     trends={resolvedTrends}
                     platformAccountIds={draftAccountIds}
                     initialTrendIds={aiComposer.seedTrendIds}
                   />
                 )}
+                {brandProfileId && planDialogOpen ? (
+                  <CalendarPlanDialog
+                    open
+                    onOpenChange={setPlanDialogOpen}
+                    brandId={brandProfileId}
+                    timeZone={plannerTimeZone}
+                    anchorDayId={planAnchorDayId}
+                    plannerAccountIds={draftAccountIds}
+                    placeholders={planPlaceholders}
+                    selectedTrendIds={selectedTrendIds}
+                  />
+                ) : null}
               </section>
             }
           />

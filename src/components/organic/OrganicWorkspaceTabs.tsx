@@ -121,29 +121,11 @@ function OrganicWorkspace({
     setEverShown((shown) => (shown.has(view) ? shown : new Set([...shown, view])));
   }, []);
 
-  React.useEffect(() => {
-    if (activeView !== 'studio' || !metricsPrefetchParams) return;
-    const { brandId, integrationAccountId, platform } = metricsPrefetchParams;
-    if (!integrationAccountId) return;
-
-    const idleHandle =
-      typeof requestIdleCallback === 'function'
-        ? requestIdleCallback(() =>
-            prefetchMetricsDashboard({ brandId, integrationAccountId, platform }),
-          )
-        : setTimeout(
-            () => prefetchMetricsDashboard({ brandId, integrationAccountId, platform }),
-            2000,
-          );
-
-    return () => {
-      if (typeof cancelIdleCallback === 'function' && typeof idleHandle === 'number') {
-        cancelIdleCallback(idleHandle);
-      } else {
-        clearTimeout(idleHandle as ReturnType<typeof setTimeout>);
-      }
-    };
-  }, [activeView, metricsPrefetchParams]);
+  const warmMetrics = () => {
+    if (activeView !== 'metrics' && metricsPrefetchParams) {
+      prefetchMetricsDashboard(metricsPrefetchParams);
+    }
+  };
 
   // An in-app link to /organic?tab=… (a completion toast, the nav) lands here without a
   // remount: follow it, and let the old studio tabs focus their pane.
@@ -222,6 +204,8 @@ function OrganicWorkspace({
                   <button
                     key={view}
                     type="button"
+                    onPointerEnter={view === 'metrics' ? warmMetrics : undefined}
+                    onFocus={view === 'metrics' ? warmMetrics : undefined}
                     data-tour-id={view === 'metrics' ? 'organic-metrics-tab' : undefined}
                     // Rules mounts (hidden) on intent, so its chunk and rules load before the click.
                     {...(view === 'rules' ? intentProps(() => markShown('rules')) : {})}

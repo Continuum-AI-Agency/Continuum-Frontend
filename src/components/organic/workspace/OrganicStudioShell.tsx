@@ -447,6 +447,7 @@ function WideStudio({
     }
   };
   const expanded = layout.expanded;
+  const paneInert = (pane: StudioPane) => (expanded ? expanded !== pane : pane === hidden);
 
   // Expanding collapses the other panes to zero instead of unmounting them, and restoring
   // puts back the sizes the person had dragged to.
@@ -529,7 +530,13 @@ function WideStudio({
             collapsedSize={0}
             className="min-w-0"
           >
-            <div className="h-full" inert={expanded ? expanded !== pane : pane === hidden}>
+            {/* A hidden or covered pane is inert on purpose; data-keep-inert tells the stranded
+                lock guard it is this component's state, not a lock to release. */}
+            <div
+              className="h-full"
+              inert={paneInert(pane)}
+              data-keep-inert={paneInert(pane) ? '' : undefined}
+            >
               {pane === 'canvas' ? (
                 <CanvasPane
                   brandId={brandId}

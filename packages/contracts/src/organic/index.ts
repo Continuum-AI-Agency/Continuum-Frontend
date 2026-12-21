@@ -1,3 +1,4 @@
+export * from './account-scope';
 export * from './aeo';
 export * from './agent-jobs';
 export * from './annotatedTrend';
@@ -36,3 +37,4 @@ export * from './publish-settings';
 export * from './quick-create';
 export * from './ui-errors';
 export * from './winners';
+export * from './workspace-error';
