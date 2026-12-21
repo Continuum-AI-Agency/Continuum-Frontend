@@ -41,6 +41,7 @@ import {
   isStreamingPlaceholderMessage,
   normalizeJainaMarkdownTables,
 } from '../jainaUtils';
+import { JAINA_BODY_PROSE } from '../reading';
 import type { JainaChatMessage } from '../types';
 import { ClarificationCard } from './ClarificationCard';
 import { CreativesSection } from './CreativesSection';
@@ -340,7 +341,7 @@ function JainaMessageItemImpl({
               <div className="relative">
                 <JainaProse
                   content={normalizeJainaMarkdownTables(message.content)}
-                  className="text-base leading-7 text-foreground"
+                  className={JAINA_BODY_PROSE}
                   mode={isStreaming ? 'streaming' : 'static'}
                   isAnimating={isStreaming}
                 />
@@ -366,7 +367,7 @@ function JainaMessageItemImpl({
             {structuredFallbackContent ? (
               <JainaProse
                 content={normalizeJainaMarkdownTables(structuredFallbackContent)}
-                className="text-base leading-7 text-foreground"
+                className={JAINA_BODY_PROSE}
                 mode="static"
                 isAnimating={false}
               />

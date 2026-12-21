@@ -30,7 +30,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { inboxQueryKeys } from '@/components/live/inbox';
+import { inboxQueryKeys } from '@/components/live/inbox/api';
 import { request } from '@/lib/api/http';
 import type { CreativesLocale } from './copy';
 

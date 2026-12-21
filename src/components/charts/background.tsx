@@ -30,7 +30,7 @@ export interface BackgroundProps extends PatternPresetOptions {
   fadeVerticalLength?: number;
 }
 
-const BACKGROUND_ENTER_FADE_MS = 420;
+const BACKGROUND_ENTER_FADE_MS = 300;
 
 function clampFadeLength(length: number): number {
   return Math.min(45, Math.max(0, length));

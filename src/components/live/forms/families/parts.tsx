@@ -3,11 +3,14 @@
 // past the fifth fold into one "Others" part made of their real values, never an invented rest.
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { Grow, Sweep } from '../motion';
+import { prefer } from '../prefers';
 import { type ItemsShape, measuredItems } from '../shape';
 import {
   arcPath,
   Chart,
   clip,
+  fitHeight,
   fmt,
   INK,
   Label,
@@ -15,7 +18,9 @@ import {
   n1,
   partColor,
   pctOf,
+  TINT_UNDER_TEXT,
   textWidth,
+  useChartBox,
   VIEW_W,
 } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -103,15 +108,25 @@ function leaderRead(shape: ItemsShape, locale: ArchetypeLocale, withHero: boolea
 
 // --- donut ---------------------------------------------------------------------------------
 
+/** Wider than this (width over height), the legend sits beside the ring instead of under it. */
+const DONUT_SIDE_LEGEND = 1.6;
+
 function DonutChart({ shape, locale }: FormChartProps<'items'>) {
   const parts = partsOf(shape, locale);
   const total = totalOf(parts);
-  const cx = VIEW_W / 2;
-  const cy = 78;
+  const box = useChartBox();
+  const beside = box.h > 0 && box.w / box.h > DONUT_SIDE_LEGEND;
+  // Beside: a square ring as tall as the slot. Under: the slot's width, a ring as tall as fits.
+  const height = beside ? fitHeight(box, 156, 120, 300) : fitHeight(box, 156, 140, 260);
+  const width = beside ? height : box.w;
+  const cx = width / 2;
+  const cy = height / 2;
+  const outer = Math.max(40, Math.min(height / 2 - 6, width / 2 - 6, 130));
+  const inner = outer * 0.66;
   let angle = -Math.PI / 2;
-  return (
-    <>
-      <Chart height={156} label={shape.metric.label}>
+  const ring = (
+    <Chart height={height} label={shape.metric.label} width={width}>
+      <Sweep cx={cx} cy={cy} r={outer}>
         {parts.map((part, index) => {
           const sweep = total > 0 ? (part.value / total) * Math.PI * 2 : 0;
           const a0 = angle;
@@ -121,22 +136,41 @@ function DonutChart({ shape, locale }: FormChartProps<'items'>) {
           const end = a0 + Math.min(sweep, Math.PI * 2 - 0.001) - 0.012;
           return (
             <path
-              d={arcPath(cx, cy, 46, 70, a0 + 0.012, Math.max(a0 + 0.012, end))}
+              d={arcPath(cx, cy, inner, outer, a0 + 0.012, Math.max(a0 + 0.012, end))}
               data-form-item={part.key}
               fill={partColor(index)}
               key={part.key}
             />
           );
         })}
-        <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
-          {fmt(shape.metric, total, locale)}
-        </Label>
-        <Label anchor="middle" x={cx} y={cy + 20}>
-          {say(locale, 'total', 'total')}
-        </Label>
-      </Chart>
-      {partsLegend(parts, total)}
-    </>
+      </Sweep>
+      <Label anchor="middle" size={17} tone="value" x={cx} y={cy + 4}>
+        {fmt(shape.metric, total, locale)}
+      </Label>
+      <Label anchor="middle" x={cx} y={cy + 20}>
+        {say(locale, 'total', 'total')}
+      </Label>
+    </Chart>
+  );
+  if (!beside) {
+    return (
+      <>
+        {ring}
+        {partsLegend(parts, total)}
+      </>
+    );
+  }
+  return (
+    // The row takes the slot's height and the ring's column that whole height, so the ring (drawn
+    // as tall as the slot) is held to it: with no height of its own the column let a wide card's
+    // ring grow past the card.
+    <div
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-4"
+      data-testid="live-form-donut-beside"
+    >
+      <div className="flex h-full min-h-0 min-w-0 shrink-0 basis-[42%] items-center">{ring}</div>
+      <div className="min-w-0 flex-1">{partsLegend(parts, total)}</div>
+    </div>
   );
 }
 
@@ -145,6 +179,7 @@ const donut = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 80,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -193,37 +228,43 @@ const TREEMAP_H = 170;
 
 function TreemapChart({ shape, locale }: FormChartProps<'items'>) {
   const parts = partsOf(shape, locale, 8).filter((part) => part.value > 0);
+  const box = useChartBox();
+  const height = fitHeight(box, TREEMAP_H, 120, 360);
   const rects = splitRects(
     parts.map((part, index) => ({ ...part, index })),
     0,
     0,
-    VIEW_W,
-    TREEMAP_H,
+    box.w,
+    height,
   );
   return (
-    <Chart height={TREEMAP_H} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={box.w}>
       {rects.map((rect) => {
-        const fits = rect.w > 70 && rect.h > 34;
+        const value = fmt(shape.metric, rect.value, locale);
+        // The name and its value are printed only where both fit the tile, cut by their drawn
+        // width: a name in capitals cut by character count ran past its tile, over the next one.
+        const room = rect.w - 14;
+        const fits = rect.h > 38 && room >= Math.max(textWidth(value), 40);
         return (
           <g data-form-item={rect.key} key={rect.key}>
             <rect
               fill={partColor(rect.index)}
-              fillOpacity={0.85}
+              fillOpacity={TINT_UNDER_TEXT}
               height={n1(Math.max(rect.h - 2, 1))}
               rx={5}
               width={n1(Math.max(rect.w - 2, 1))}
               x={n1(rect.x + 1)}
               y={n1(rect.y + 1)}
             >
-              <title>{`${rect.label}: ${fmt(shape.metric, rect.value, locale)}`}</title>
+              <title>{`${rect.label}: ${value}`}</title>
             </rect>
             {fits ? (
               <>
-                <Label max={Math.floor(rect.w / 6.5)} tone="inverse" x={rect.x + 7} y={rect.y + 17}>
+                <Label fit={room} tone="text" x={rect.x + 7} y={rect.y + 17}>
                   {rect.label}
                 </Label>
-                <Label tone="inverse" x={rect.x + 7} y={rect.y + 31}>
-                  {fmt(shape.metric, rect.value, locale)}
+                <Label tone="value" x={rect.x + 7} y={rect.y + 32}>
+                  {value}
                 </Label>
               </>
             ) : null}
@@ -239,6 +280,10 @@ const treemap = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 75,
+  prefers: (shape) => {
+    const parts = partsOf(shape, 'en', 8).length;
+    return prefer(4, parts > 6 ? 8 : 6, 'both', parts > 6);
+  },
   fits: (shape) =>
     canAdd(shape) && measuredItems(shape).filter((item) => item.value > 0).length >= 4,
   Chart: TreemapChart,
@@ -274,9 +319,12 @@ function WaffleChart({ shape, locale }: FormChartProps<'items'>) {
   const size = 20;
   const gap = 4;
   const ox = (VIEW_W - (10 * size + 9 * gap)) / 2;
-  const squares: { key: string; color: string; x: number; y: number }[] = [];
+  // Each part's squares are one mark: pointing at any square points at the part.
+  const groups: { key: string; squares: { key: string; color: string; x: number; y: number }[] }[] =
+    [];
   let k = 0;
   parts.forEach((part, index) => {
+    const squares = [];
     for (let j = 0; j < (cells[index] ?? 0); j += 1, k += 1) {
       squares.push({
         key: `${part.key}-${j}`,
@@ -285,20 +333,25 @@ function WaffleChart({ shape, locale }: FormChartProps<'items'>) {
         y: Math.floor(k / 10) * (size + gap),
       });
     }
+    groups.push({ key: part.key, squares });
   });
   return (
     <>
       <Chart height={10 * (size + gap) - gap} label={shape.metric.label}>
-        {squares.map((square) => (
-          <rect
-            fill={square.color}
-            height={size}
-            key={square.key}
-            rx={4}
-            width={size}
-            x={n1(square.x)}
-            y={n1(square.y)}
-          />
+        {groups.map((group) => (
+          <g data-form-item={group.key} key={group.key}>
+            {group.squares.map((square) => (
+              <rect
+                fill={square.color}
+                height={size}
+                key={square.key}
+                rx={4}
+                width={size}
+                x={n1(square.x)}
+                y={n1(square.y)}
+              />
+            ))}
+          </g>
         ))}
       </Chart>
       {partsLegend(parts, total)}
@@ -311,6 +364,7 @@ const waffle = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 45,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -350,16 +404,19 @@ function StackedChart({ shape, locale }: FormChartProps<'items'>) {
           x += w;
           return (
             <g data-form-item={part.key} key={part.key}>
-              <rect
-                fill={partColor(index)}
-                height={40}
-                rx={5}
-                width={n1(Math.max(w - 2, 1))}
-                x={n1(x0)}
-                y={0}
-              />
+              <Grow from="left" index={index}>
+                <rect
+                  fill={partColor(index)}
+                  fillOpacity={TINT_UNDER_TEXT}
+                  height={40}
+                  rx={5}
+                  width={n1(Math.max(w - 2, 1))}
+                  x={n1(x0)}
+                  y={0}
+                />
+              </Grow>
               {w > 40 ? (
-                <Label tone="inverse" x={x0 + 8} y={25}>
+                <Label tone="value" x={x0 + 8} y={25}>
                   {`${pctOf(part.value, total)}%`}
                 </Label>
               ) : null}
@@ -377,6 +434,7 @@ const stacked100 = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 40,
+  prefers: () => prefer(4, 6, 'x'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en').length;
@@ -470,6 +528,7 @@ const waterfall = defineForm({
   kind: 'items' as const,
   family: 'parts',
   rank: 35,
+  prefers: (shape) => prefer(4, partsOf(shape, 'en', 6).length > 5 ? 8 : 6, 'x'),
   fits: (shape) => {
     if (!canAdd(shape)) return false;
     const count = partsOf(shape, 'en', 6).length;

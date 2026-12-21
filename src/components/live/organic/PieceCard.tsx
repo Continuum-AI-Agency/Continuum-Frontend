@@ -11,7 +11,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, ImageOff, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton, ToneBadge, ToneDot } from '@/components/live/archetypes/primitives';
-import { SelectableMark } from '@/components/live/ask';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -149,7 +149,7 @@ export function PieceCard({
           <p
             className={cn(
               'line-clamp-3 text-muted-foreground text-xs leading-snug',
-              readiness === 'blocked' && 'text-amber-800 dark:text-amber-300',
+              readiness === 'blocked' && 'text-warning',
             )}
           >
             {card.body}

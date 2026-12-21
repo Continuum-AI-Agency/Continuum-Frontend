@@ -1,6 +1,6 @@
-// The words lane S's surfaces say — compare, explanation level, visibility, presentation, share
-// links and the email report — in the two languages Live ships in. What a module says (titles,
-// figures, the reading sentence) arrives from the Backend or from the contracts' client copy.
+// The words lane S's surfaces say — compare, presentation, share links and the email report — in
+// the two languages Live ships in. What a module says (titles, figures, the reading sentence)
+// arrives from the Backend.
 
 import type { LiveLocalized } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
@@ -30,23 +30,8 @@ export type ShareCopy = {
   showModules: string;
   hideModules: string;
   notMeasured: string;
-  // F11
-  explainLabel: string;
-  expert: string;
-  client: string;
-  technicalHidden: string;
-  hiddenFigures: (labels: string) => string;
-  // F40
-  visibleToClient: string;
-  agencyOnly: string;
-  canvasVisibleToClient: string;
-  clientView: string;
-  agencyView: string;
-  clientViewEmptyTitle: string;
   /** The Now canvas's name as a person reads it (the row's own name is a system name). */
   nowCanvas: string;
-  clientViewEmptyBody: string;
-  visibilityFailed: string;
   // F39 presentation
   present: string;
   presentTitle: string;
@@ -59,11 +44,6 @@ export type ShareCopy = {
   share: string;
   shareTitle: string;
   shareDescription: string;
-  shareWho: string;
-  shareWhoClient: string;
-  shareWhoAgency: string;
-  shareLevel: string;
-  shareLevelForced: string;
   shareExpiry: string;
   shareExpiryNever: string;
   shareExpiryDays: (days: number) => string;
@@ -94,6 +74,7 @@ export type ShareCopy = {
   pulseTimezone: string;
   pulseExternal: string;
   pulseExternalHint: string;
+  pulseExternalPlaceholder: string;
   pulseIncludeMe: string;
   pulseSave: string;
   pulseCancel: string;
@@ -126,57 +107,38 @@ const ES: ShareCopy = {
   showModules: 'Ver cada módulo',
   hideModules: 'Ocultar módulos',
   notMeasured: 'sin medir',
-  explainLabel: 'Nivel de explicación',
-  expert: 'Experto',
-  client: 'Cliente',
-  technicalHidden: 'Este módulo muestra una métrica técnica; la vista cliente no lo muestra.',
-  hiddenFigures: (labels) => `Oculto en la vista cliente: ${labels}`,
-  visibleToClient: 'Visible para el cliente',
-  agencyOnly: 'Solo agencia',
-  canvasVisibleToClient: 'Canvas visible para el cliente',
-  clientView: 'Vista cliente',
-  agencyView: 'Vista agencia',
-  clientViewEmptyTitle: 'El cliente todavía no ve ningún módulo',
   nowCanvas: 'Ahora',
-  clientViewEmptyBody:
-    'Marca «Visible para el cliente» en los módulos que quieras mostrarle; los demás se quedan en la vista agencia.',
-  visibilityFailed: 'No se pudo cambiar la visibilidad.',
   present: 'Presentar',
   presentTitle: 'Modo presentación',
   presentNext: 'Siguiente',
   presentPrevious: 'Anterior',
   presentClose: 'Salir',
   presentCounter: (index, total) => `${index} de ${total}`,
-  presentEmpty: 'No hay módulos para presentar en este nivel.',
+  presentEmpty: 'No hay módulos para presentar.',
   share: 'Compartir',
-  shareTitle: 'Compartir como link de solo lectura',
+  shareTitle: 'Compartir como enlace de solo lectura',
   shareDescription:
-    'El link congela los datos de este canvas con fecha y hora. Quien lo abra no necesita cuenta y no ve nada más.',
-  shareWho: 'Para quién',
-  shareWhoClient: 'Cliente: solo los módulos marcados para el cliente',
-  shareWhoAgency: 'Equipo: los módulos marcados para el cliente, con la explicación que elijas',
-  shareLevel: 'Explicación',
-  shareLevelForced: 'Un link para el cliente siempre usa la explicación para cliente.',
+    'El enlace guarda una copia de los datos de este lienzo con fecha y hora. Quien lo abra no necesita cuenta y no ve nada más.',
   shareExpiry: 'Vence',
   shareExpiryNever: 'Hasta que lo desactives',
   shareExpiryDays: (days) => `En ${days} días`,
-  shareCreate: 'Crear link',
-  shareCreated: 'Link creado',
-  shareCopy: 'Copiar link',
+  shareCreate: 'Crear enlace',
+  shareCreated: 'Enlace creado',
+  shareCopy: 'Copiar enlace',
   shareCopied: 'Copiado',
   shareRevoke: 'Desactivar',
   shareRevoked: 'Desactivado',
   shareExpired: 'Vencido',
-  shareExisting: 'Links de este canvas',
-  shareNone: 'Todavía no hay links.',
-  shareFailed: 'No se pudo crear el link.',
-  shareNothing: 'Ningún módulo de este canvas está marcado para el cliente.',
+  shareExisting: 'Enlaces de este lienzo',
+  shareNone: 'Todavía no hay enlaces.',
+  shareFailed: 'No se pudo crear el enlace.',
+  shareNothing: 'Ningún módulo de este lienzo está marcado para el cliente.',
   frozenAt: (when) => `Datos al ${when}`,
   pulse: 'Reporte por email',
   pulseTitle: 'Convertir en reporte periódico por email',
   pulseDescription:
-    'El email muestra este canvas: en cada envío se congela su vista cliente y se mandan sus frases de lectura con el link de solo lectura.',
-  pulseNotFixed: 'Solo un canvas guardado y bloqueado puede convertirse en el reporte periódico.',
+    'El email muestra este lienzo: en cada envío se guarda una copia de su vista cliente y se mandan sus frases de lectura con el enlace de solo lectura.',
+  pulseNotFixed: 'Solo un lienzo guardado y bloqueado puede convertirse en el reporte periódico.',
   pulseCadence: 'Frecuencia',
   pulseWeekly: 'Semanal',
   pulseBiweekly: 'Cada dos semanas',
@@ -187,23 +149,24 @@ const ES: ShareCopy = {
   pulseTimezone: 'Zona horaria',
   pulseExternal: 'Otros correos',
   pulseExternalHint: 'Separados por coma.',
+  pulseExternalPlaceholder: 'cliente@empresa.com',
   pulseIncludeMe: 'Enviármelo a mí',
   pulseSave: 'Guardar reporte',
   pulseCancel: 'Desactivar reporte',
   pulseCurrent: (when) => `Próximo envío: ${when}`,
-  pulseNone: 'Este canvas no tiene un envío programado.',
+  pulseNone: 'Este lienzo no tiene un envío programado.',
   pulseForbidden: 'Solo un operador, admin o dueño de la marca puede programar el envío.',
   pulseFailed: 'No se pudo guardar el reporte.',
   pulseSaved: 'Reporte guardado',
   weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
   readOnly: 'Solo lectura',
   sharedBy: (brand) => `Compartido por ${brand}`,
-  linkGone: 'Este link ya no está disponible',
-  linkExpired: 'El link venció.',
+  linkGone: 'Este enlace ya no está disponible',
+  linkExpired: 'El enlace venció.',
   linkRevoked: 'Quien lo compartió lo desactivó.',
-  linkMissing: 'Este link no existe.',
+  linkMissing: 'Este enlace no existe.',
   linkBusy: 'Demasiadas visitas seguidas. Intenta de nuevo en un minuto.',
-  linkUnavailable: 'No pudimos abrir el link en este momento. Intenta de nuevo en un rato.',
+  linkUnavailable: 'No pudimos abrir el enlace en este momento. Intenta de nuevo en un rato.',
 };
 
 const EN: ShareCopy = {
@@ -218,37 +181,18 @@ const EN: ShareCopy = {
   showModules: 'Show each module',
   hideModules: 'Hide modules',
   notMeasured: 'not measured',
-  explainLabel: 'Explanation level',
-  expert: 'Expert',
-  client: 'Client',
-  technicalHidden: 'This module shows a technical metric; the client view leaves it out.',
-  hiddenFigures: (labels) => `Hidden in the client view: ${labels}`,
-  visibleToClient: 'Visible to the client',
-  agencyOnly: 'Agency only',
-  canvasVisibleToClient: 'Canvas visible to the client',
-  clientView: 'Client view',
-  agencyView: 'Agency view',
-  clientViewEmptyTitle: 'The client sees no module yet',
   nowCanvas: 'Now',
-  clientViewEmptyBody:
-    'Turn on “Visible to the client” on the modules you want to show; the rest stay in the agency view.',
-  visibilityFailed: 'The visibility could not be changed.',
   present: 'Present',
   presentTitle: 'Presentation mode',
   presentNext: 'Next',
   presentPrevious: 'Previous',
   presentClose: 'Exit',
   presentCounter: (index, total) => `${index} of ${total}`,
-  presentEmpty: 'There are no modules to present at this level.',
+  presentEmpty: 'There are no modules to present.',
   share: 'Share',
   shareTitle: 'Share as a read-only link',
   shareDescription:
-    'The link freezes this canvas’s data with a date and time. Whoever opens it needs no account and sees nothing else.',
-  shareWho: 'Who it is for',
-  shareWhoClient: 'Client: only the modules marked for the client',
-  shareWhoAgency: 'Team: the modules marked for the client, at the level you choose',
-  shareLevel: 'Explanation',
-  shareLevelForced: 'A client link always uses the client explanation.',
+    'The link keeps a copy of this canvas’s data with a date and time. Whoever opens it needs no account and sees nothing else.',
   shareExpiry: 'Expires',
   shareExpiryNever: 'When you turn it off',
   shareExpiryDays: (days) => `In ${days} days`,
@@ -267,7 +211,7 @@ const EN: ShareCopy = {
   pulse: 'Email report',
   pulseTitle: 'Turn into the periodic email report',
   pulseDescription:
-    'The email shows this canvas: each send freezes its client view and mails its reading sentences with the read-only link.',
+    'The email shows this canvas: each send keeps a copy of its client view and mails its reading sentences with the read-only link.',
   pulseNotFixed: 'Only a saved, locked canvas can become the periodic report.',
   pulseCadence: 'Cadence',
   pulseWeekly: 'Weekly',
@@ -279,6 +223,7 @@ const EN: ShareCopy = {
   pulseTimezone: 'Time zone',
   pulseExternal: 'Other emails',
   pulseExternalHint: 'Comma separated.',
+  pulseExternalPlaceholder: 'client@company.com',
   pulseIncludeMe: 'Send it to me',
   pulseSave: 'Save report',
   pulseCancel: 'Turn off report',

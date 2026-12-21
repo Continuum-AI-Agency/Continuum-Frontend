@@ -17,7 +17,9 @@ import { ApiError } from '@/lib/api/errors';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
 import type { CallLiveApi } from './api';
+import { CallLiveIndicator } from './CallLiveIndicator';
 import { CallLivePanel } from './CallLivePanel';
+import { createCallLiveSession } from './session';
 import {
   recognitionLang,
   type SpeechRecognitionLike,
@@ -28,6 +30,7 @@ import {
 afterEach(cleanup);
 
 const BRAND_A = '00000000-0000-4000-8000-0000000000a1';
+const BRAND_B = '00000000-0000-4000-8000-0000000000b2';
 const STREAM = '00000000-0000-4000-8000-0000000000e5';
 const CALL = '00000000-0000-4000-8000-0000000000f6';
 const CANVAS = '00000000-0000-4000-8000-0000000000d4';
@@ -143,6 +146,10 @@ class FakeRecognition implements SpeechRecognitionLike {
   stop() {
     this.onend?.();
   }
+  fail(error: string) {
+    this.onerror?.({ error });
+    this.onend?.();
+  }
   heard(text: string, isFinal: boolean) {
     const result = Object.assign([{ transcript: text }], { isFinal });
     this.onresult?.({ resultIndex: 0, results: Object.assign([result], {}) });
@@ -218,6 +225,25 @@ describe('CallLivePanel', () => {
     }
   });
 
+  it("a brand's client is told the same, not that the call failed (the Backend says client_forbidden)", async () => {
+    const { api } = fakeApi();
+    const refusing: CallLiveApi = {
+      ...api,
+      start: async () => {
+        throw new ApiError('client_forbidden', 403, 'client_forbidden', {
+          error: 'client_forbidden',
+        });
+      },
+    };
+    render(
+      <Providers locale="es">
+        <CallLivePanel brandId={BRAND_A} api={refusing} speech={null} />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la llamada' }));
+    expect(await screen.findByText(/un operador o un admin la empieza/)).toBeTruthy();
+  });
+
   it('with speech recognition: the mic toggle sends each final result, and the end shows the review', async () => {
     const { api, chunks } = fakeApi();
     const opened: string[] = [];
@@ -258,5 +284,94 @@ describe('CallLivePanel', () => {
     fireEvent.click(screen.getByTestId('call-live-end'));
     await screen.findByTestId('call-review');
     expect(screen.getByText(/1 request in the Inbox \(proposed, not run\)/)).toBeTruthy();
+  });
+
+  it('the call keeps listening after the panel closes (the canvas is opened), and the header indicator stops it', async () => {
+    const { api, chunks } = fakeApi();
+    const session = createCallLiveSession({ api, speech: FakeRecognition });
+    const panel = render(
+      <Providers locale="en">
+        <CallLivePanel brandId={BRAND_A} session={session} />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start the call' }));
+    fireEvent.click(await screen.findByTestId('call-live-mic'));
+    const recognizer = FakeRecognition.last as FakeRecognition;
+    // The Agency sheet closes to show the canvas: the panel unmounts, the microphone does not stop.
+    panel.unmount();
+    act(() => recognizer.heard('how much did we spend on meta this week?', true));
+    await waitFor(() => expect(chunks).toHaveLength(1));
+    expect(chunks[0]?.via).toBe('speech');
+
+    let opened = 0;
+    render(
+      <Providers locale="en">
+        <CallLiveIndicator brandId={BRAND_A} session={session} onOpenPanel={() => (opened += 1)} />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open the live call' }));
+    expect(opened).toBe(1);
+    expect(screen.getByText('Live · Listening')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop listening' }));
+    expect(session.get().listening).toBe(false);
+    expect(screen.getByText('Live')).toBeTruthy();
+
+    // Reopened, the panel shows the same call with its question.
+    render(
+      <Providers locale="en">
+        <CallLivePanel brandId={BRAND_A} session={session} />
+      </Providers>,
+    );
+    expect(screen.getAllByTestId('call-live-question')).toHaveLength(1);
+  });
+
+  it('another brand sees no call, and switching brands stops the microphone', async () => {
+    const { api } = fakeApi();
+    const session = createCallLiveSession({ api, speech: FakeRecognition });
+    await session.start(BRAND_A, 'Weekly review', 'en');
+    session.startMic('en-US', 'en');
+    expect(session.get().listening).toBe(true);
+    render(
+      <Providers locale="en">
+        <CallLiveIndicator brandId={BRAND_B} session={session} onOpenPanel={() => undefined} />
+      </Providers>,
+    );
+    expect(screen.queryByTestId('call-live-indicator')).toBeNull();
+    expect(session.get().listening).toBe(false);
+  });
+
+  it('a recognizer that fails says why instead of "Listening…" forever', async () => {
+    for (const [error, said] of [
+      ['network', /speech recognition is not responding/],
+      ['audio-capture', /could not find a microphone/],
+      ['not-allowed', /did not allow the microphone/],
+    ] as const) {
+      const { api } = fakeApi();
+      render(
+        <Providers locale="en">
+          <CallLivePanel brandId={BRAND_A} api={api} speech={FakeRecognition} />
+        </Providers>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Start the call' }));
+      fireEvent.click(await screen.findByTestId('call-live-mic'));
+      const recognizer = FakeRecognition.last as FakeRecognition;
+      act(() => recognizer.fail(error));
+      expect(recognizer.started).toBe(1);
+      expect(screen.getByTestId('call-live-mic-problem').textContent).toMatch(said);
+      expect(screen.queryByText('Listening…')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('a recognizer that keeps ending with nothing heard stops being restarted', async () => {
+    const { api } = fakeApi();
+    const session = createCallLiveSession({ api, speech: FakeRecognition });
+    await session.start(BRAND_A, 'Weekly review', 'en');
+    session.startMic('en-US', 'en');
+    const recognizer = FakeRecognition.last as FakeRecognition;
+    for (let i = 0; i < 10; i += 1) recognizer.onend?.();
+    expect(recognizer.started).toBe(6);
+    expect(session.get().listening).toBe(false);
+    expect(session.get().micProblem).toBe('unavailable');
   });
 });

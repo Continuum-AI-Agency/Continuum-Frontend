@@ -9,6 +9,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import {
   PIECE,
   SYNTHETIC_BRAND_ID,
@@ -110,7 +112,11 @@ function Providers({ locale = 'es', children }: { locale?: string; children: Rea
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+        timeZone="UTC"
+      >
         {children}
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -324,7 +330,9 @@ describe('moving a piece', () => {
     });
     await waitFor(() => expect(day('2099-01-06').contains(card(PIECE.unscheduled))).toBe(true));
     // The tray empties, so its column goes.
-    await waitFor(() => expect(document.querySelector('[data-day="unscheduled"]') === null).toBe(true));
+    await waitFor(() =>
+      expect(document.querySelector('[data-day="unscheduled"]') === null).toBe(true),
+    );
   });
 });
 

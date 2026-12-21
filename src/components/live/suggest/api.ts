@@ -24,15 +24,9 @@ import { useEffect, useRef } from 'react';
 import { request } from '@/lib/api/http';
 import { PLATFORM_READ_TIMEOUT_MS } from '@/lib/api/timeout';
 import type { SuggestLocale } from './copy';
+import { SUGGEST_READ_STALE_MS, suggestQueryKeys } from './keys';
 
-export const suggestQueryKeys = {
-  all: (brandId: string) => ['live', brandId, 'suggest'] as const,
-  summary: (brandId: string, locale: SuggestLocale) =>
-    ['live', brandId, 'suggest', 'summary', locale] as const,
-  questions: (brandId: string) => ['live', brandId, 'suggest', 'questions'] as const,
-  modules: (brandId: string) => ['live', brandId, 'suggest', 'modules'] as const,
-  health: (brandId: string) => ['live', brandId, 'suggest', 'health'] as const,
-};
+export { suggestQueryKeys };
 
 const query = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
 
@@ -69,7 +63,7 @@ export const suggestApi = {
     }),
 };
 
-const READ_STALE_MS = 60_000;
+const READ_STALE_MS = SUGGEST_READ_STALE_MS;
 /** A visit ends after 30 quiet minutes on the Backend; a heartbeat well inside that keeps it open. */
 const HEARTBEAT_MS = 10 * 60_000;
 
@@ -98,12 +92,14 @@ export function useVisitStamp(brandId: string, enabled: boolean) {
   }, [enabled]);
 }
 
-export function useSuggestedQuestions(brandId: string) {
+/** The suggested questions and the brief's three prompts (one read serves the chat and the brief). */
+export function useSuggestedQuestions(brandId: string, enabled = true) {
   return useQuery({
     queryKey: suggestQueryKeys.questions(brandId),
     queryFn: () => suggestApi.questions(brandId),
     staleTime: READ_STALE_MS,
     retry: 1,
+    enabled,
   });
 }
 
@@ -116,10 +112,11 @@ export function useModuleSuggestions(brandId: string) {
   });
 }
 
-export function useConnectionHealth(brandId: string) {
+export function useConnectionHealth(brandId: string, enabled = true) {
   return useQuery({
     queryKey: suggestQueryKeys.health(brandId),
     queryFn: () => suggestApi.health(brandId),
+    enabled,
     staleTime: READ_STALE_MS,
     retry: 1,
   });

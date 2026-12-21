@@ -3,6 +3,7 @@ import {
   adoptBrandRecord,
   adoptRowCompletion,
   adoptRowLogo,
+  adoptRowName,
   canPersistBrandRecord,
   completedAtToPersist,
 } from './brandRecordGuard';
@@ -121,5 +122,28 @@ describe('completedAtToPersist', () => {
 
   it('leaves an incomplete brand incomplete', () => {
     expect(completedAtToPersist(null, null)).toBeNull();
+  });
+});
+
+describe('adoptRowName', () => {
+  const state = createDefaultOnboardingState({
+    id: 'creator-1',
+    email: 'creator@example.com',
+  } as Parameters<typeof createDefaultOnboardingState>[0]);
+
+  it("takes the row's name over the creator's stale default, so a rename by an admin sticks", () => {
+    const stale = { ...state, brand: { ...state.brand, name: "creator's Brand" } };
+    expect(adoptRowName(stale, 'Acme').brand.name).toBe('Acme');
+  });
+
+  it('returns the same state when the names already agree', () => {
+    const same = { ...state, brand: { ...state.brand, name: 'Acme' } };
+    expect(adoptRowName(same, 'Acme')).toBe(same);
+  });
+
+  it('keeps the state name when the row has none', () => {
+    const named = { ...state, brand: { ...state.brand, name: 'Acme' } };
+    expect(adoptRowName(named, null)).toBe(named);
+    expect(adoptRowName(named, '  ')).toBe(named);
   });
 });

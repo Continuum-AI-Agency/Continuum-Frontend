@@ -342,13 +342,13 @@ export function CalendarDraftCard({
   const applyCustomTime = React.useCallback(() => {
     const normalized = normalizeTimeLabel(pendingTime.trim());
     if (!normalized) {
-      setTimeError('Use format like 9:00 AM or 14:00');
+      setTimeError(uiText('use_format_like_9_00_am_or_14_00_8838815'));
       return;
     }
     setTimeError(null);
     changeTime(normalized);
     setTimePickerOpen(false);
-  }, [changeTime, pendingTime]);
+  }, [changeTime, pendingTime, uiText]);
 
   const triggerButton = (
     <Popover open={timePickerOpen} onOpenChange={setTimePickerOpen}>

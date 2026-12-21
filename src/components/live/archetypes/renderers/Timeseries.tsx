@@ -4,39 +4,35 @@
 // reference line (target CPA, daily budget) and the window's headline figure above. A gap in the
 // data stays a gap: an unmeasured point is never drawn as zero. Two or more series get a legend
 // that also names each series' last value; every chart carries a table view for screen readers.
-// V2: the optional event_marks overlay draws dated events as thin vertical marks (the tooltip of
-// an instant names them) and thresholds as dashed lines, and lists both under the chart.
+// V2: the optional event_marks overlay draws dated events as thin vertical marks (the readout of
+// an instant names them) and thresholds as dashed lines, and lists both under the chart. Stage 6:
+// out-of-normal points (`anomalies`) wear a ring, their reason in the readout. The chart is the
+// forms' own TrendPlot (forms/trend.tsx): SVG, or canvas past 2,000 points. Stage 6.7: a single
+// daily series may carry the week ahead (`projection`), drawn after the last actual day.
 
-import type { LiveEventMark, LiveFigure, TimeseriesData } from '@continuum/contracts';
-import { useMemo } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
-import {
-  SelectableMark,
-  timeseriesInstantElements,
-  useSelectTimeseriesPoint,
-} from '@/components/live/ask';
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
+import type { LiveFigure, TimeseriesData } from '@continuum/contracts';
+import { useMemo, useRef } from 'react';
+import { timeseriesInstantElements } from '@/components/live/ask/elements';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
+import { ChartMotionKey } from '../../forms/motion';
+import { useFormPointing } from '../../forms/pointing';
+import { metricOf, type SeriesShape } from '../../forms/shape';
+import { FittedSlot } from '../../forms/slot';
+import { TrendPlot } from '../../forms/trend';
+import { LiveEmpty } from '../../states/LiveStates';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { fitClass } from '../fit';
-import { formatAxisValue, formatInUnit, formatTick } from '../format';
+import { formatInUnit, formatTick } from '../format';
 import {
   ArchetypeRoot,
   DeltaChip,
   FigureValue,
   figureValueClass,
   seriesColor,
-  TONE_STROKE,
 } from '../primitives';
-import { type ArchetypeSize, type ArchetypeViewProps, ROWS_BY_SIZE } from '../types';
+import { type ArchetypeViewProps, ROWS_BY_SIZE } from '../types';
 import { EventMarksList, eventStroke, snapEventsToInstants, thresholdsInUnit } from './EventMarks';
-
-const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-20', M: 'h-36', L: 'h-56', XL: 'h-64' };
 
 type ChartRow = { t: string } & Record<string, number | string | null>;
 
@@ -78,54 +74,41 @@ function unitFigure(data: TimeseriesData, label: string, value: number | null): 
   return { label, value, unit: data.unit, ...(data.currency ? { currency: data.currency } : {}) };
 }
 
-function format(data: TimeseriesData, value: number, locale: ArchetypeLocale): string {
-  return formatInUnit(value, data.unit, data.currency, locale);
+function numberOrNull(value: number | string | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** The dot an event mark wears at the top of its line; its title names the events. */
-function EventMarkLabel({
-  viewBox,
-  events,
-}: {
-  viewBox?: { x?: number; y?: number };
-  events: readonly LiveEventMark[];
-}) {
-  const x = viewBox?.x ?? 0;
-  const y = (viewBox?.y ?? 0) + 3;
-  const first = events[0];
-  if (!first) return null;
-  return (
-    <g data-event-mark={first.type}>
-      <circle
-        cx={x}
-        cy={y}
-        fill="var(--background)"
-        r={3.5}
-        stroke={eventStroke(first.type)}
-        strokeWidth={1.5}
-      />
-      <title>{events.map((event) => `${event.label} · ${event.source}`).join('\n')}</title>
-    </g>
-  );
+function format(data: TimeseriesData, value: number, locale: ArchetypeLocale): string {
+  return formatInUnit(value, data.unit, data.currency, locale);
 }
 
 export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'timeseries'>) {
   const copy = useArchetypeCopy();
   const locale = useArchetypeLocale();
   const rows = useMemo(() => timeseriesRows(data), [data]);
-  const onChartClick = useSelectTimeseriesPoint(module, data);
   const measured = data.series.some((series) => series.points.some((point) => point.value != null));
-  const config = useMemo(
-    () =>
-      Object.fromEntries(
-        data.series.map((series, index) => [
-          `s${index}`,
-          { label: series.label, color: seriesColor(index) },
-        ]),
-      ) satisfies ChartConfig,
-    [data.series],
+  const chartRef = useRef<HTMLDivElement>(null);
+  // The instants as the forms read them, so each one is askable like a form's day (pointing.ts).
+  const shape = useMemo<SeriesShape>(
+    () => ({
+      kind: 'series',
+      metric: metricOf({
+        label: data.summary?.label ?? data.series[0]?.label ?? '',
+        unit: data.unit,
+        ...(data.currency ? { currency: data.currency } : {}),
+      }),
+      granularity: data.granularity,
+      series: data.series.map((series, index) => ({
+        key: series.key,
+        label: series.label,
+        points: rows.map((row) => ({ t: row.t, value: numberOrNull(row[`s${index}`]) })),
+      })),
+      events: [],
+      anomalies: data.anomalies ?? [],
+    }),
+    [data, rows],
   );
-  const axes = size !== 'S';
+  useFormPointing(chartRef, module, shape, measured);
   const multi = data.series.length > 1;
   const placedEvents = useMemo(
     () =>
@@ -155,120 +138,38 @@ export function TimeseriesView({ module, data, size }: ArchetypeViewProps<'times
         </div>
       ) : null}
       {measured ? (
-        <ChartContainer
-          aria-hidden="true"
-          className={cn('aspect-auto w-full', CHART_HEIGHT[size], fitClass.chart)}
-          config={config}
-          data-testid="live-timeseries-chart"
-        >
-          <LineChart
-            data={rows}
-            margin={{ left: axes ? 0 : 2, right: 8, top: 6, bottom: 0 }}
-            onClick={onChartClick}
-          >
-            {axes ? <CartesianGrid strokeDasharray="2 4" vertical={false} /> : null}
-            <XAxis
-              axisLine={false}
-              dataKey="t"
-              hide={!axes}
-              minTickGap={24}
-              tickFormatter={(t: string) => formatTick(t, data.granularity, locale)}
-              tickLine={false}
-              tickMargin={6}
-            />
-            <YAxis
-              axisLine={false}
-              hide={!axes}
-              tickFormatter={(value: number) =>
-                formatAxisValue(value, data.unit, data.currency, locale)
-              }
-              tickLine={false}
-              width={56}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  formatter={(value, name) => (
-                    <span className="flex w-full justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {config[name as string]?.label ?? name}
-                      </span>
-                      <span className="font-medium tabular-nums">
-                        {typeof value === 'number'
-                          ? format(data, value, locale)
-                          : copy.notMeasuredShort}
-                      </span>
-                    </span>
-                  )}
-                  labelFormatter={(_, payload) => {
-                    const t = payload?.[0]?.payload?.t;
-                    if (typeof t !== 'string') return null;
-                    const events = placedEvents.get(t) ?? [];
-                    return (
-                      <span className="flex flex-col gap-0.5">
-                        <span>{formatTick(t, data.granularity, locale)}</span>
-                        {events.map((event, index) => (
-                          <span
-                            className="font-normal text-muted-foreground"
-                            data-tooltip-event=""
-                            key={`${event.ref ?? event.date}:${index}`}
-                          >
-                            {event.label} · {event.source}
-                          </span>
-                        ))}
-                      </span>
-                    );
-                  }}
-                />
-              }
-            />
-            {data.reference?.value != null ? (
-              <ReferenceLine
-                ifOverflow="extendDomain"
-                stroke="var(--muted-foreground)"
-                strokeDasharray="4 4"
-                y={data.reference.value}
+        <div className={cn('min-w-0', fitClass.chart)} ref={chartRef}>
+          <FittedSlot className="h-full" testId="live-timeseries-chart">
+            <ChartMotionKey value={`${module.id}:data`}>
+              <TrendPlot
+                anomalies={data.anomalies ?? []}
+                axes={size !== 'S'}
+                eventStroke={(event) => eventStroke(event.type)}
+                events={placedEvents}
+                granularity={data.granularity}
+                instants={rows.map((row) => row.t)}
+                label={shape.metric.label}
+                lines={data.series.map((series, index) => ({
+                  key: series.key,
+                  label: series.label,
+                  values: shape.series[index]?.points.map((point) => point.value) ?? [],
+                  color: seriesColor(index),
+                }))}
+                locale={locale}
+                projection={data.projection ?? null}
+                {...(data.reference?.value != null
+                  ? { reference: { value: data.reference.value, label: data.reference.label } }
+                  : {})}
+                size={size}
+                thresholds={thresholds}
+                unit={data.unit}
+                {...(data.currency ? { currency: data.currency } : {})}
               />
-            ) : null}
-            {thresholds.map((threshold) => (
-              <ReferenceLine
-                ifOverflow="extendDomain"
-                key={`threshold:${threshold.label}:${threshold.value}`}
-                stroke={TONE_STROKE[threshold.tone ?? 'warning']}
-                strokeDasharray="6 3"
-                y={threshold.value}
-              />
-            ))}
-            {[...placedEvents.entries()].map(([t, events]) => (
-              <ReferenceLine
-                key={`event:${t}`}
-                label={<EventMarkLabel events={events} />}
-                stroke={eventStroke(events[0]?.type ?? 'decision')}
-                strokeDasharray="2 3"
-                strokeOpacity={0.6}
-                x={t}
-              />
-            ))}
-            {data.series.map((series, index) => (
-              <Line
-                connectNulls={false}
-                dataKey={`s${index}`}
-                dot={false}
-                isAnimationActive={false}
-                key={series.key}
-                name={`s${index}`}
-                stroke={`var(--color-s${index})`}
-                strokeLinecap="round"
-                strokeWidth={2}
-                type="monotone"
-              />
-            ))}
-          </LineChart>
-        </ChartContainer>
+            </ChartMotionKey>
+          </FittedSlot>
+        </div>
       ) : (
-        <p className="text-muted-foreground text-xs" data-not-measured="">
-          {copy.noPoints}
-        </p>
+        <LiveEmpty data-not-measured="" inline message={copy.noPoints} />
       )}
       {multi || data.reference ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="live-timeseries-legend">

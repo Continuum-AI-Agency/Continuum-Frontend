@@ -37,18 +37,6 @@ export type DraftLadder = {
   isComplete: boolean;
 };
 
-const STEP_LABELS: Record<LadderStepId, string> = {
-  copy: 'Copy',
-  blueprint: 'Blueprint',
-  media: 'Media',
-};
-
-const ACTION_LABELS: Record<LadderStepId, string> = {
-  copy: 'Generate copy',
-  blueprint: 'Build blueprint',
-  media: 'Realize media',
-};
-
 type LadderOptions = {
   brandProfileId?: string;
   /** Stage 3 already exists (useGenerateDraftMedia / the library picker); the ladder delegates. */
@@ -160,11 +148,15 @@ export function useDraftEnrichmentLadder(
               : 'locked';
 
     return [
-      { id: 'copy', label: STEP_LABELS.copy, state: copyState },
-      { id: 'blueprint', label: STEP_LABELS.blueprint, state: blueprintState },
-      { id: 'media', label: STEP_LABELS.media, state: mediaState },
+      { id: 'copy', label: uiText('ladderStep', { step: 'copy' }), state: copyState },
+      {
+        id: 'blueprint',
+        label: uiText('ladderStep', { step: 'blueprint' }),
+        state: blueprintState,
+      },
+      { id: 'media', label: uiText('ladderStep', { step: 'media' }), state: mediaState },
     ];
-  }, [blueprintLanded, draft.status, hasCopy, isStreaming, mediaStage]);
+  }, [blueprintLanded, draft.status, hasCopy, isStreaming, mediaStage, uiText]);
 
   const activeStep =
     steps.find((step) => step.state === 'current' || step.state === 'failed')?.id ?? null;
@@ -179,9 +171,9 @@ export function useDraftEnrichmentLadder(
     activeStep === null
       ? null
       : needsBackendDraft && !draft.backendDraftId
-        ? 'Saving…'
+        ? uiText('saving_23e3929')
         : !brandProfileId
-          ? 'No brand selected'
+          ? uiText('no_brand_selected_fbf312c')
           : null;
 
   const runLadderRequest = React.useCallback(
@@ -210,7 +202,7 @@ export function useDraftEnrichmentLadder(
       const confirmed = await requestDestructiveConfirmation({
         title: uiText('rewrite_the_copy_62adc52'),
         description: uiText('the_current_caption_and_hashtags_are_replaced_3cc8ff5'),
-        confirmLabel: 'Rewrite copy',
+        confirmLabel: uiText('rewrite_copy_90f176b'),
       });
       if (!confirmed) return;
       await runLadderRequest('copy', true);
@@ -227,7 +219,7 @@ export function useDraftEnrichmentLadder(
   return {
     steps,
     activeStep,
-    actionLabel: activeStep ? ACTION_LABELS[activeStep] : null,
+    actionLabel: activeStep ? uiText('ladderAction', { step: activeStep }) : null,
     run,
     canRewriteCopy,
     rewriteCopy,

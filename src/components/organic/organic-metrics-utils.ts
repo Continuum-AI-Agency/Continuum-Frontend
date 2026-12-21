@@ -527,23 +527,10 @@ export function resolveReportViewState(input: {
   return 'loading';
 }
 
+// The per-post history wording lives in the `organic` catalog (postHistoryProgress,
+// postHistoryAccountStandin, postHistoryEmpty, postAllTimeNoComparison); these are its numbers.
 export const POST_HISTORY_TRACKED_DAYS = 7;
 export const POST_COMPARISON_UNLOCK_DAYS = 14;
-
-// One wording for the per-post history accrual. It previously shipped in three
-// different phrasings across the quick look and the snapshot panel, which read as
-// three separate limitations rather than one.
-export function postHistoryProgressCopy(trackedDays: number): string {
-  return `Tracking this post's daily numbers as they come in — ${trackedDays} of ${POST_HISTORY_TRACKED_DAYS} days so far.`;
-}
-
-export const POST_HISTORY_ACCOUNT_STANDIN_COPY =
-  "Not enough daily numbers for this post yet, so this shows the whole account's trend instead.";
-
-export const POST_HISTORY_EMPTY_COPY =
-  'Daily tracking for this post starts today. Check back tomorrow for its first trend.';
-
-export const POST_COMPARISON_UNLOCK_COPY = `Change vs the week before appears after ${POST_COMPARISON_UNLOCK_DAYS} days of tracking.`;
 
 // Backend-computed period-over-period comparison (current 7d vs prior 7d) —
 // see periodComparisonFromBreakdown in fetch-organic-analytics/lib/post-snapshots.ts.

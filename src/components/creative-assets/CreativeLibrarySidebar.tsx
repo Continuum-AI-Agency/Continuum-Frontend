@@ -54,7 +54,7 @@ export function CreativeLibrarySidebar({
         <SheetPrimitive.Portal>
           <SheetPrimitive.Popup
             className={cn(
-              'fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500',
+              'fixed z-50 flex flex-col gap-4 shadow-lg transition ease-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
               'bg-slate-950/95 border-l border-white/10 text-white backdrop-blur-xl',
               'data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right',
               'data-[state=open]:animate-in data-[state=open]:slide-in-from-right',

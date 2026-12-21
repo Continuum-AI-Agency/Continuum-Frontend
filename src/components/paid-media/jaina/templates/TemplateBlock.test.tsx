@@ -65,6 +65,31 @@ describe('TemplateExecutive (explained_ranking)', () => {
     expectFigureParity(container);
   });
 
+  it('sets the sentence as the lead: 17px semibold, never 20px', () => {
+    const { container } = render(<TemplateExecutive block={block} />);
+    const lead = container.querySelector('[data-summary-part="lead"]');
+    expect(lead?.className).toContain('text-[17px]');
+    expect(lead?.className).toContain('font-semibold');
+    expect(lead?.className).not.toContain('text-xl');
+    // One sentence: nothing is left over for a body paragraph.
+    expect(container.querySelector('[data-summary-part="body"]')).toBeNull();
+  });
+
+  it('keeps only the first sentence at the lead step when the narration runs longer', () => {
+    const longer: AnswerTemplateBlockV2 = {
+      ...block,
+      executive: { ...block.executive, sentence: 'First sentence here. Second sentence here.' },
+    };
+    const { container } = render(<TemplateExecutive block={longer} />);
+    expect(container.querySelector('[data-summary-part="lead"]')?.textContent).toBe(
+      'First sentence here.',
+    );
+    const body = container.querySelector('[data-summary-part="body"]');
+    expect(body?.textContent).toBe('Second sentence here.');
+    expect(body?.className).toContain('text-md');
+    expect(body?.className).not.toContain('font-semibold');
+  });
+
   it('charts every ranked campaign against the average of its result', () => {
     const { container } = render(<TemplateExecutive block={block} />);
     const chart = container.querySelector('[data-template-chart="bar_horizontal"]');

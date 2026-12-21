@@ -391,7 +391,7 @@ export const CampaignCanvas = ({
       );
       return;
     }
-    void fitView({ duration: 800 });
+    void fitView({ duration: 300 });
   }, [fitView, inColumns, setViewport]);
   const selectedIds = useMemo(
     () => new Set(nodes.filter((node) => node.selected).map((node) => node.id)),
@@ -656,7 +656,7 @@ export const CampaignCanvas = ({
                   v0: () => <ContextMenuShortcut>⇧F</ContextMenuShortcut>,
                 })}
               </ContextMenuItem>
-              <ContextMenuItem onClick={() => fitView({ padding: 0.5, duration: 800 })}>
+              <ContextMenuItem onClick={() => fitView({ padding: 0.5, duration: 300 })}>
                 {uiText('zoom_to_content_9d7bcbf')}
               </ContextMenuItem>
             </ContextMenuSubContent>

@@ -6,7 +6,8 @@
 // the read listed them. The share and the figure are always written, never left to the mark.
 
 import type { BreakdownData } from '@continuum/contracts';
-import { breakdownSliceElement, SelectableRow } from '@/components/live/ask';
+import { breakdownSliceElement } from '@/components/live/ask/elements';
+import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { fitClass } from '../fit';

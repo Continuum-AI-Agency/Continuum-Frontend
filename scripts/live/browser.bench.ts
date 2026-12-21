@@ -14,7 +14,8 @@
  *   2. The Frontend dev server from this tree on its own dist dir, on production Supabase,
  *      pointed at that Backend (API_URL and NEXT_PUBLIC_API_URL).
  *   3. A real member session for the bench brand's owner (magic link → verifyOtp → the
- *      @supabase/ssr cookie the app writes), pinned to the bench brand (LIVE_BENCH_BRAND_ID).
+ *      @supabase/ssr cookie the app writes), pinned to the bench brand (LIVE_BENCH_BRAND_ID, or the
+ *      brand it was merged into: a merged brand is inactive and out of the Live beta).
  *   4. Installed Chrome opens /es/dashboard at 1440 and 390 px, light and dark.
  *
  * What it asserts on the RENDERED page:
@@ -23,14 +24,14 @@
  *     any frame, a ready frame never empty, every ready figure label of a kpi_strip / metric_hero
  *     on screen with a digit, and a missing / unavailable frame that says why.
  *   - The layout: no two module cells overlap, no frame overflows sideways, no sideways scroll.
- *   - The canvas stream: the headline first, then one section per turn, newest first (the "on
- *     open" section last); every module the Backend holds that is not removed is drawn in full
- *     (nothing ages off to a shelf); on desktop the canvas scrolls down inside its stage and never
- *     sideways.
- *   - The header: the inbox counter shows the Backend's own pending count, the context meter its
+ *   - The canvas stream: the headline first, then the editorial sections (key figures,
+ *     protagonists, the named families in order); every module the Backend holds that is not
+ *     removed is drawn in full (nothing ages off to a shelf); on desktop the canvas scrolls down
+ *     inside its stage and never sideways.
+ *   - The header: Ejecutar shows the Backend's own pending count (when deployed), the context meter its
  *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
- *     opens its drawer, "Chat" opens the chat drawer, and (desktop) the first button hides the
- *     Ahora / Lienzos column so the canvas takes its width.
+ *     opens its drawer, "Chat" opens the chat drawer, and (desktop) Ahora is a panel tab, with no
+ *     side column, so the canvas takes the stage's width.
  *   - The Recipe: a chip opens with at most LIVE_RECIPE_MAX_ALTERNATIVES alternatives.
  *   - Point and ask: a bar (a mark of a breakdown, ranked list, comparison, chart or table) opens
  *     the "ask about this" popover naming what was pointed at.
@@ -75,6 +76,7 @@ import {
 } from '../../e2e/support/auth';
 import { createBenchRecorder } from '../../e2e/support/benchRecorder';
 import { benchBrowserChannel, PROD_SUPABASE_URL } from '../../e2e/support/prodEnv';
+import { LIVE_FAMILIES } from '../../src/components/live/layout/families';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(here, '../..');
@@ -176,8 +178,11 @@ function requireEnv(env: Record<string, string>, key: string): string {
 
 /** The brand and owner every Live browser bench signs in as (Continuum-Backend/.env
  *  LIVE_BENCH_BRAND_ID / LIVE_BENCH_OWNER_EMAIL). */
-const BRAND_ID = requireEnv(backendEnv, 'LIVE_BENCH_BRAND_ID');
+const CONFIGURED_BRAND_ID = requireEnv(backendEnv, 'LIVE_BENCH_BRAND_ID');
 const OWNER_EMAIL = requireEnv(backendEnv, 'LIVE_BENCH_OWNER_EMAIL');
+/** The brand the run signs into: the configured one, or the brand it was merged into
+ *  (resolveBenchBrand, set in main before anything reads or writes). */
+let BRAND_ID = CONFIGURED_BRAND_ID;
 
 const freePort = (): Promise<number> =>
   new Promise((found, failed) => {
@@ -315,6 +320,28 @@ const service = () =>
   createClient(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+/**
+ * A brand retired by a merge (`brand_profiles.merged_into`) is inactive and leaves the Live beta,
+ * so the bench follows it to the brand it was merged into (up to 5 hops, as
+ * brand_profiles.resolve_merged_brand does) instead of failing on 403 live_not_enabled.
+ */
+async function resolveBenchBrand(brandId: string): Promise<string> {
+  let current = brandId;
+  for (let hop = 0; hop < 5; hop += 1) {
+    const { data, error } = await service()
+      .schema('brand_profiles')
+      .from('brand_profiles')
+      .select('merged_into')
+      .eq('id', current)
+      .maybeSingle();
+    if (error) throw new Error(`bench brand read: ${error.message}`);
+    const next = (data as { merged_into?: string | null } | null)?.merged_into;
+    if (!next) return current;
+    current = next;
+  }
+  return current;
+}
 
 type LiveSnapshot = Record<(typeof LIVE_TABLES)[number], Set<string>>;
 type VisitRow = { since_at: string; last_seen_at: string } | null;
@@ -581,9 +608,70 @@ async function readModules(page: Page): Promise<ModuleReading[]> {
   );
 }
 
-/** Pairs of module cells whose boxes overlap by more than a pixel. */
+/**
+ * Every frame read while it is on screen. The grid skips drawing the named sections that are off
+ * screen (LiveGrid.tsx SKIPPED_OFF_SCREEN, content-visibility: auto, 99a5bb6be), so a frame below
+ * the fold reads as empty text and no marks until a person scrolls to it. Each frame is scrolled
+ * into view and read there, as a person would see it; the page goes back to the top after.
+ */
+async function readModulesRevealed(page: Page): Promise<ModuleReading[]> {
+  const frames = page.locator('[data-testid="live-module"]');
+  const count = await frames.count();
+  for (let index = 0; index < count; index += 1) {
+    await frames
+      .nth(index)
+      .scrollIntoViewIfNeeded({ timeout: 5_000 })
+      .catch(() => undefined);
+    await sleep(120);
+  }
+  await sleep(600);
+  const read = new Map<string, ModuleReading>();
+  for (let index = 0; index < count; index += 1) {
+    const frame = frames.nth(index);
+    await frame.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => undefined);
+    const one = await frame
+      .evaluate((node) => {
+        const element = node as HTMLElement;
+        const body = element.querySelector(
+          '[data-testid="live-module-body"]',
+        ) as HTMLElement | null;
+        return {
+          id: element.dataset.moduleId ?? '',
+          type: element.dataset.moduleType ?? '',
+          archetype: element.dataset.archetype ?? '',
+          envelope: element.dataset.envelope ?? '',
+          text: (body ?? element).innerText.trim(),
+          marks: body ? body.querySelectorAll('svg, img, canvas').length : 0,
+          section: element.closest('[data-testid="live-cell"]')?.getAttribute('data-section') ?? '',
+          overflow: Math.max(0, element.scrollWidth - element.clientWidth),
+        };
+      })
+      .catch(() => null);
+    if (one) read.set(`${one.id}#${index}`, one);
+  }
+  await page
+    .evaluate(() => {
+      const grid = document.querySelector('[data-testid="live-grid"]') as HTMLElement | null;
+      grid?.scrollTo({ top: 0 });
+      window.scrollTo({ top: 0 });
+    })
+    .catch(() => undefined);
+  await sleep(300);
+  return [...read.values()];
+}
+
+/** Pairs of module cells whose boxes overlap by more than a pixel. The off-screen sections the
+ *  grid skips (content-visibility: auto) keep stale boxes for their cells, so every section is laid
+ *  out for the measurement and given back after. */
 async function overlappingCells(page: Page): Promise<string[]> {
-  return page.$$eval('[data-testid="live-cell"]', (nodes) => {
+  await page
+    .addStyleTag({
+      content: '[data-testid="live-canvas-section"] { content-visibility: visible !important; }',
+    })
+    .then((tag) => tag.evaluate((node) => node.setAttribute('data-bench-measure-style', '')))
+    .catch(() => undefined);
+  await sleep(300);
+  const hits = await page.$$eval('[data-testid="live-cell"]', (nodes) => {
     const boxes = nodes.map((node) => {
       const rect = node.getBoundingClientRect();
       const id =
@@ -603,6 +691,10 @@ async function overlappingCells(page: Page): Promise<string[]> {
     }
     return hits;
   });
+  await page
+    .evaluate(() => document.querySelector('style[data-bench-measure-style]')?.remove())
+    .catch(() => undefined);
+  return hits;
 }
 
 async function sidewaysScroll(page: Page): Promise<string | null> {
@@ -619,13 +711,14 @@ async function sidewaysScroll(page: Page): Promise<string | null> {
 
 /**
  * The canvas stream as drawn: whether the grid scrolls down inside its stage and never sideways,
- * the section turns top to bottom ("open" for the seeded section), and whether the headline sits
+ * the section keys top to bottom (kpis, lead, family:<family>; "personal:" inside the reader's own
+ * layer), and whether the headline sits
  * above every section.
  */
 async function canvasStream(page: Page): Promise<{
   scrollsDown: boolean;
   sideways: number;
-  turns: string[];
+  sections: string[];
   headlineFirst: boolean;
   headlineId: string;
 }> {
@@ -644,7 +737,10 @@ async function canvasStream(page: Page): Promise<{
     return {
       scrollsDown: style ? ['auto', 'scroll'].includes(style.overflowY) : false,
       sideways: grid ? Math.max(0, grid.scrollWidth - grid.clientWidth) : 0,
-      turns: sections.map((section) => section.dataset.sectionTurn ?? ''),
+      sections: sections.map(
+        (section) =>
+          `${section.closest('[data-testid="live-now-personal-layer"]') ? 'personal:' : ''}${section.dataset.section ?? ''}`,
+      ),
       headlineFirst,
       headlineId:
         headline?.querySelector('[data-testid="live-module"]')?.getAttribute('data-module-id') ??
@@ -653,12 +749,32 @@ async function canvasStream(page: Page): Promise<{
   });
 }
 
-/** Section turns are newest first, with the seeded ("open") section only at the bottom. */
-function turnsNewestFirst(turns: readonly string[]): boolean {
-  const opened = turns.indexOf('open');
-  if (opened !== -1 && opened !== turns.length - 1) return false;
-  const numbered = turns.filter((turn) => turn !== 'open').map(Number);
-  return numbered.every((turn, index) => index === 0 || turn < (numbered[index - 1] ?? Infinity));
+/**
+ * The editorial canvas's section order (solver.ts streamProblems, since 9e564e9db): the key
+ * figures, the protagonists, then the named families in LIVE_FAMILIES order, each at most once.
+ */
+function sectionsInEditorialOrder(drawn: readonly string[]): boolean {
+  // Now draws two streams (owner decision 2026-12-13, LiveCanvasView `layered`): the shared base,
+  // then the reader's personal layer ("personal:" here); each keeps the order on its own, and the
+  // personal layer sits below the whole base.
+  const personalAt = drawn.findIndex((key) => key.startsWith('personal:'));
+  if (personalAt >= 0 && drawn.slice(personalAt).some((key) => !key.startsWith('personal:')))
+    return false;
+  const base = personalAt >= 0 ? drawn.slice(0, personalAt) : [...drawn];
+  const personal = personalAt >= 0 ? drawn.slice(personalAt).map((key) => key.slice(9)) : [];
+  return inOrder(base) && inOrder(personal);
+}
+
+function inOrder(keys: readonly string[]): boolean {
+  const rankOf = (key: string) => {
+    if (key === 'kpis') return 0;
+    if (key === 'lead') return 1;
+    const family = key.startsWith('family:') ? key.slice('family:'.length) : '';
+    const at = (LIVE_FAMILIES as readonly string[]).indexOf(family);
+    return at >= 0 ? 2 + at : Number.NaN;
+  };
+  const ranks = keys.map(rankOf);
+  return ranks.every((rank, index) => rank > (index === 0 ? -1 : (ranks[index - 1] ?? Infinity)));
 }
 
 /** V3.1: the header's tools live in its "…" menu; opens it (idempotent). */
@@ -668,10 +784,52 @@ async function openHeaderMenu(page: Page): Promise<void> {
   await page.getByTestId('live-header-menu-panel').waitFor({ state: 'visible', timeout: 10_000 });
 }
 
-/** V3.1: the chat is a drawer the header's "Chat" opens (idempotent). */
+/**
+ * The canvas's share items (link, PDF, Pulse) are a header menu of their own since the top bars
+ * (LiveHeader.tsx `live-share-menu` → `live-share-menu-panel`); on a phone that chip is hidden and
+ * the same items are the "…" menu's Compartir submenu (`live-menu-share`). The toolbar the "…"
+ * menu used to hold (CanvasShareActions, `live-share-actions`) is no longer drawn.
+ */
+async function openShareMenu(page: Page): Promise<void> {
+  const chip = page.getByTestId('live-share-menu');
+  if (await chip.isVisible().catch(() => false)) {
+    if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
+    await page.getByTestId('live-share-menu-panel').waitFor({ state: 'visible', timeout: 10_000 });
+    return;
+  }
+  await openHeaderMenu(page);
+  const submenu = page.getByTestId('live-menu-share');
+  await submenu.hover();
+  await submenu.click({ timeout: 10_000 }).catch(() => undefined);
+  await page.getByTestId('live-share').waitFor({ state: 'visible', timeout: 10_000 });
+}
+
+/** The profile menu (the sidebar's avatar; on a phone the sidebar is a sheet its trigger opens),
+ *  where the agency tools moved (ProfileMenu.tsx `profile-agency`). */
+async function openProfileMenu(page: Page): Promise<void> {
+  const trigger = page.locator('[data-testid="profile-menu-trigger"]:visible').first();
+  if ((await trigger.count()) === 0) {
+    await page.locator('[data-sidebar="trigger"]:visible').first().click({ timeout: 10_000 });
+    await sleep(500);
+  }
+  await page
+    .locator('[data-testid="profile-menu-trigger"]:visible')
+    .first()
+    .click({ timeout: 10_000 });
+  await page.getByTestId('profile-menu').waitFor({ state: 'visible', timeout: 10_000 });
+}
+
+/** V3.1: the chat is a drawer the header's "Chat" opens (idempotent). On a phone the header's
+ *  Chat chip is hidden (LiveHeader.tsx, `max-sm:hidden`) and Chat is a row of its "…" menu
+ *  (`live-menu-chat`). */
 async function openChat(page: Page): Promise<void> {
   const toggle = page.getByTestId('live-chat-toggle');
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  if ((await toggle.getAttribute('aria-pressed')) === 'true') return;
+  if (await toggle.isVisible().catch(() => false)) await toggle.click();
+  else {
+    await openHeaderMenu(page);
+    await page.getByTestId('live-menu-chat').click({ timeout: 10_000 });
+  }
   await sleep(700);
 }
 
@@ -682,7 +840,11 @@ async function closeChat(page: Page): Promise<void> {
   // with the drawer's own X.
   const close = page.getByTestId('live-chat-close');
   if (await close.isVisible().catch(() => false)) await close.click();
-  else await toggle.click();
+  else if (await toggle.isVisible().catch(() => false)) await toggle.click();
+  else {
+    await openHeaderMenu(page);
+    await page.getByTestId('live-menu-chat').click({ timeout: 10_000 });
+  }
   await sleep(700);
 }
 
@@ -762,6 +924,19 @@ async function newContext(
   await context.addInitScript((scheme) => {
     window.localStorage.setItem('theme', JSON.stringify(scheme));
   }, variant.scheme);
+  // This is a dev server: Next's dev overlay (<nextjs-portal>) opens on any console error and sits
+  // over the page, taking every click (each later step timed out on it). It is not the product:
+  // it is hidden, and the errors that open it are still graded ("no console error from the app").
+  await context.addInitScript(() => {
+    const hide = () => {
+      const style = document.createElement('style');
+      style.textContent =
+        'nextjs-portal { display: none !important; pointer-events: none !important; }';
+      document.documentElement.appendChild(style);
+    };
+    if (document.documentElement) hide();
+    else document.addEventListener('DOMContentLoaded', hide, { once: true });
+  });
   return context;
 }
 
@@ -880,8 +1055,8 @@ async function benchVariant(
         'WARN',
         neverLanded.map((m) => m.type).join(', '),
       );
-    // Nothing sits on a shelf any more: every frame draws its body.
-    const bodies = modules;
+    // Nothing sits on a shelf any more: every frame draws its body, read while on screen.
+    const bodies = await readModulesRevealed(page);
 
     const bad = modules
       .filter((m) => BAD_TEXT.test(m.text))
@@ -967,14 +1142,14 @@ async function benchVariant(
     const sideways = await sidewaysScroll(page);
     check(`${tag}: no sideways scroll`, sideways === null, sideways ?? undefined);
 
-    // The canvas stream: the headline first, sections newest first, scrolling down only.
+    // The canvas stream: the headline first, then the editorial sections, scrolling down only.
     const stream = await canvasStream(page);
     check(
-      `${tag}: the headline sits first and the sections run newest turn first`,
+      `${tag}: the headline sits first and the sections run key figures, protagonists, families`,
       stream.headlineFirst &&
-        turnsNewestFirst(stream.turns) &&
+        sectionsInEditorialOrder(stream.sections) &&
         (expected.head === null || stream.headlineId === expected.head),
-      `headline ${stream.headlineId || 'none'}, sections ${stream.turns.join(' > ') || 'none'}`,
+      `headline ${stream.headlineId || 'none'}, sections ${stream.sections.join(' > ') || 'none'}`,
     );
     check(
       `${tag}: the canvas never scrolls sideways`,
@@ -989,22 +1164,43 @@ async function benchVariant(
       );
     }
 
-    // Header tools.
-    const inbox = page.getByTestId('inbox-counter');
-    await inbox.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    const shownPending = await page
-      .waitForFunction(
-        () => document.querySelector('[data-testid="inbox-counter"]')?.getAttribute('data-pending'),
-        null,
-        { timeout: 30_000 },
-      )
-      .then((handle) => handle.jsonValue())
-      .catch(() => null);
-    check(
-      `${tag}: the inbox counter shows the Backend's pending count (${expected.pending})`,
-      shownPending !== null && Number(shownPending) === expected.pending,
-      `page ${shownPending ?? 'nothing'}`,
-    );
+    // The recommended actions waiting for a decision: since Ejecutar (2026-12-15) their count is
+    // Ejecutar's "N por decidir" (bar 2's "Acciones" chip is gone). Read there when the tab is
+    // deployed; before the migration the tab says it is not available and this check says so.
+    await page
+      .getByTestId('live-tab-execute')
+      .click()
+      .catch(() => undefined);
+    const executeState = await Promise.race([
+      page
+        .getByTestId('execute-view')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'ready' as const),
+      page
+        .getByTestId('execute-not-deployed')
+        .waitFor({ timeout: 30_000 })
+        .then(() => 'not_deployed' as const),
+    ]).catch(() => 'missing' as const);
+    if (executeState === 'ready') {
+      const shownPending = await page
+        .getByTestId('execute-open-inbox')
+        .textContent({ timeout: 10_000 })
+        .then((text) => Number(/\d+/.exec(text ?? '')?.[0] ?? '0'))
+        .catch(() => 0);
+      check(
+        `${tag}: Ejecutar shows the Backend's pending count (${expected.pending})`,
+        shownPending === expected.pending,
+        `page ${shownPending}`,
+      );
+    } else {
+      console.log(
+        `[browser.bench] ${tag}: Ejecutar is ${executeState}; the pending count was not read there`,
+      );
+    }
+    await page
+      .getByTestId('live-tab-now')
+      .click()
+      .catch(() => undefined);
     const shownScore = await page
       .waitForFunction(
         () =>
@@ -1049,32 +1245,27 @@ async function benchVariant(
     if (!briefSettled) notes.push(`${tag}: the brief in the chat drawer was still loading at 45 s`);
     await shoot(page, `${tag}-chat.png`, false, { width: variant.width, height: variant.height });
     await closeChat(page).catch(() => undefined);
-    // The left column (Ahora + Lienzos) hides from the header's first button and the canvas takes
-    // its width; shown again, it is back. Desktop only: below lg the column is not drawn.
+    // The Ahora / Lienzos column left the page with the top bars (8594e0dfd, owner-approved
+    // mockup 2026-12-14): Ahora and the saved canvases are panel tabs, and the canvas takes the
+    // stage's width. Desktop only (the phone's tab row scrolls).
     if (variant.width >= 1024) {
-      const sidebarToggle = page.getByTestId('live-sidebar-toggle');
-      const sidebar = page.getByTestId('live-sidebar');
-      const canvasWidth = async () =>
-        (await page.getByTestId('live-canvas').boundingBox().catch(() => null))?.width ?? 0;
-      const before = await canvasWidth();
-      await sidebarToggle.click().catch(() => undefined);
-      await sleep(700);
-      const hiddenOpen = await sidebar.getAttribute('data-open').catch(() => null);
-      const widened = await canvasWidth();
+      const canvasWidth =
+        (
+          await page
+            .getByTestId('live-canvas')
+            .boundingBox()
+            .catch(() => null)
+        )?.width ?? 0;
+      const tabNow = await page
+        .getByTestId('live-tabs')
+        .getByTestId('live-tab-now')
+        .isVisible()
+        .catch(() => false);
+      const column = await page.getByTestId('live-sidebar').count();
       check(
-        `${tag}: the header hides the Ahora / Lienzos column and the canvas takes its width`,
-        hiddenOpen === 'false' && widened > before + 150,
-        `canvas ${Math.round(before)} → ${Math.round(widened)} px`,
-      );
-      await shoot(page, `${tag}-no-sidebar.png`, false, {
-        width: variant.width,
-        height: variant.height,
-      });
-      await sidebarToggle.click().catch(() => undefined);
-      await sleep(700);
-      check(
-        `${tag}: the column comes back from the same button`,
-        (await sidebar.getAttribute('data-open').catch(() => null)) === 'true',
+        `${tag}: Ahora is a panel tab, no side column, and the canvas takes the stage's width`,
+        tabNow && column === 0 && canvasWidth >= variant.width * 0.85,
+        `tab Ahora ${tabNow ? 'shown' : 'missing'}; side column ${column}; canvas ${Math.round(canvasWidth)} of ${variant.width} px`,
       );
     }
     await shoot(page, `${tag}.png`, false, { width: variant.width, height: variant.height });
@@ -1100,27 +1291,29 @@ async function benchVariant(
         }
       };
 
-      // Recipe (V3.1): the chips live in each module's "…" menu, under "Ajustar". Open the menu of
-      // the first module that has an enabled chip, then press the first chip inside it: it opens
-      // with at most the cap of alternatives.
-      // The chips are rendered only inside the open menu, so each module's menu is opened in turn
-      // until one holds an enabled chip.
+      // Recipe: its chips moved out of the module's "…" menu into "Cambiar esto…" on every card
+      // that has a Recipe (now/ChangeThis.tsx, f7257bdb2): the pencil opens a popover holding the
+      // Recipe bar. Open the first card's popover that has an enabled chip, then press the chip:
+      // it opens with at most the cap of alternatives.
       await attempt(`${tag}: a Recipe chip opens`, async () => {
         const hosts = page.locator(
-          '[data-testid="live-module"]:has([data-testid="live-module-menu"])',
+          '[data-testid="live-module"]:has([data-testid="live-module-change"])',
         );
-        const menu = page.getByTestId('live-module-menu-content');
-        const enabledChip = menu.locator(
-          '[data-testid="live-module-adjust"] [data-testid="recipe-chip"]:not([disabled])',
-        );
+        const menu = page.getByTestId('live-module-change-content');
+        const enabledChip = menu.locator('[data-testid="recipe-chip"]:not([disabled])');
         let found = false;
         for (let index = 0; index < Math.min(await hosts.count(), 12) && !found; index += 1) {
           const host = hosts.nth(index);
           await host.scrollIntoViewIfNeeded({ timeout: 10_000 });
           await host.hover();
-          await host.getByTestId('live-module-menu').first().click({ timeout: 15_000 });
+          await host.getByTestId('live-module-change').first().click({ timeout: 15_000 });
           await menu.waitFor({ state: 'visible', timeout: 10_000 });
-          found = (await enabledChip.count()) > 0;
+          // The Recipe bar loads on reach and reads the module's Recipe: give it a moment.
+          found = await enabledChip
+            .first()
+            .waitFor({ state: 'visible', timeout: 8_000 })
+            .then(() => true)
+            .catch(() => false);
           if (!found) {
             await page.keyboard.press('Escape');
             await menu.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
@@ -1130,7 +1323,7 @@ async function benchVariant(
           check(
             `${tag}: a Recipe chip is on a module`,
             false,
-            'no module menu holds an enabled recipe-chip',
+            'no "Cambiar esto" popover holds an enabled recipe-chip',
           );
         } else {
           await enabledChip.first().click({ timeout: 15_000 });
@@ -1149,7 +1342,7 @@ async function benchVariant(
           await page.screenshot({ path: path.join(OUT_DIR, `${tag}-recipe-chip.png`) });
           await page.keyboard.press('Escape');
           await options.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
-          // The chip's popover closes first; a second Escape closes the module menu behind it.
+          // The chip's popover closes first; a second Escape closes "Cambiar esto" behind it.
           await page.keyboard.press('Escape').catch(() => undefined);
         }
       });
@@ -1435,10 +1628,10 @@ async function benchV2Surfaces(
       )
       .catch(() => notes.push(`${tag}: the brief above Now was still loading at 60 s`));
     await sleep(5_000);
-    // The page and the header with its V2 tools.
+    // The page and the one top bar (tabs and the panel's tools).
     await v2Shot(page, `${tag}-page.png`);
     await page
-      .getByTestId('live-header')
+      .getByTestId('app-top-bar')
       .screenshot({ path: path.join(V2_OUT_DIR, `${tag}-header.png`) });
 
     // Each V2 module body, as drawn.
@@ -1461,13 +1654,19 @@ async function benchV2Surfaces(
     }
 
     // S — the canvas toolbar (V3.1: in the header's "…" menu), a module's share controls (V3.1:
-    // in its own "…" menu), compare, explain level, client view.
-    await attempt(`${tag}: the canvas share toolbar is in the header menu`, async () => {
-      await openHeaderMenu(page);
-      const bar = page.getByTestId('live-share-actions');
-      await bar.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-share-toolbar.png`) });
-      check(`${tag}: the canvas share toolbar is in the header menu`, await bar.isVisible());
+    // in its own "…" menu) and compare.
+    await attempt(`${tag}: the canvas share menu holds link, PDF`, async () => {
+      await openShareMenu(page);
+      const link = page.getByTestId('live-share');
+      const pdf = page.getByTestId('live-download-pdf');
+      await v2Shot(page, `${tag}-share-menu.png`);
+      check(
+        `${tag}: the canvas share menu holds link, PDF`,
+        (await link.isVisible()) && (await pdf.isVisible()),
+      );
       await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape').catch(() => undefined);
+      await sleep(300);
     });
     await attempt(`${tag}: a module's compare menu opens`, async () => {
       const { content } = await openModuleMenu(page);
@@ -1484,47 +1683,6 @@ async function benchV2Surfaces(
       await v2Shot(page, `${tag}-compare-menu.png`);
       check(`${tag}: a module's compare menu opens`, menu);
       await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the explain toggle redraws a module at the client level`, async () => {
-      await page.keyboard.press('Escape');
-      await sleep(300);
-      const { frame, content } = await openModuleMenu(page);
-      // The toggle's items are buttons (expert, client), whatever role the primitive gives them.
-      await content
-        .getByTestId('live-explain-toggle')
-        .locator('button')
-        .nth(1)
-        .click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      const level = await frame
-        .locator('[data-testid="live-explained-module"][data-explain-level="client"]')
-        .waitFor({ state: 'attached', timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      await sleep(400);
-      await frame.screenshot({ path: path.join(V2_OUT_DIR, `${tag}-explain-client.png`) });
-      check(`${tag}: the explain toggle redraws a module at the client level`, level);
-      const back = await openModuleMenu(page);
-      await back.content.getByTestId('live-explain-toggle').locator('button').first().click();
-      await page.keyboard.press('Escape');
-    });
-    await attempt(`${tag}: the client view keeps only client-visible modules`, async () => {
-      const before = (await readModules(page)).length;
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click({ timeout: 10_000 });
-      await page.keyboard.press('Escape');
-      await sleep(1_000);
-      const after = (await readModules(page)).length;
-      await v2Shot(page, `${tag}-client-view.png`);
-      check(
-        `${tag}: the client view keeps only client-visible modules`,
-        after <= before,
-        `${before} → ${after} modules`,
-      );
-      await openHeaderMenu(page);
-      await page.getByTestId('live-client-view').getByRole('switch').click();
-      await page.keyboard.press('Escape');
-      await sleep(600);
     });
     await attempt(`${tag}: presentation mode opens`, async () => {
       await v2Overlay(
@@ -1545,7 +1703,7 @@ async function benchV2Surfaces(
         tag,
         'the share dialog opens (no link is created)',
         async () => {
-          await openHeaderMenu(page);
+          await openShareMenu(page);
           await page.getByTestId('live-share').click({ timeout: 10_000 });
         },
         '[data-testid="live-share-dialog"]',
@@ -1577,7 +1735,7 @@ async function benchV2Surfaces(
       );
     });
     await attempt(`${tag}: the brand dates open from the header`, async () => {
-      await page.getByTestId('live-header').scrollIntoViewIfNeeded();
+      await page.getByTestId('app-top-bar').scrollIntoViewIfNeeded();
       await v2Overlay(
         page,
         tag,
@@ -1586,7 +1744,7 @@ async function benchV2Surfaces(
           await openHeaderMenu(page);
           await page.getByTestId('brand-dates-button').click({ timeout: 10_000 });
         },
-        '[data-slot="popover-content"], [role="dialog"]',
+        '[data-slot="popover-content"]:visible, [role="dialog"]:visible',
         `${tag}-brand-dates.png`,
         4_000,
       );
@@ -1610,10 +1768,12 @@ async function benchV2Surfaces(
     });
 
     // A — the agency sheet: brands, handoff, a spoken rule, a call.
+    // The agency tools moved from the header to the profile menu's "Agencia" (ProfileMenu.tsx).
     await attempt(`${tag}: the agency tools open`, async () => {
-      await openHeaderMenu(page);
-      await page.getByTestId('agency-tools-button').click({ timeout: 10_000 });
-      const sheet = page.getByRole('dialog').first();
+      await openProfileMenu(page);
+      await page.getByTestId('profile-agency').click({ timeout: 10_000 });
+      // On a phone the sidebar is itself a dialog (its drawer): name the agency sheet.
+      const sheet = page.getByRole('dialog', { name: /^(Agencia|Agency)$/ });
       await sheet.waitFor({ state: 'visible', timeout: 15_000 });
       const cards = await page
         .getByTestId('portfolio-card')
@@ -1634,6 +1794,12 @@ async function benchV2Surfaces(
       }
       await page.keyboard.press('Escape');
       await sleep(400);
+      // The agency sheet opened from the phone's sidebar drawer: close the drawer too.
+      const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"]');
+      if (await drawer.isVisible().catch(() => false)) {
+        await page.keyboard.press('Escape');
+        await drawer.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+      }
     });
 
     // X — the knowledge map in the Context drawer.
@@ -1662,9 +1828,10 @@ async function benchV2Surfaces(
       await sleep(400);
     });
 
-    // E — a session's replay in Sessions (an entry of the header's "…" menu).
+    // E — a session's replay in Conversaciones (since the top bars, an entry of the panel tabs'
+    // "+" menu: LiveTabs.tsx `live-tab-new` → `live-menu-sessions`).
     await attempt(`${tag}: a session opens with its replay`, async () => {
-      await openHeaderMenu(page);
+      await page.getByTestId('live-tab-new').click({ timeout: 10_000 });
       await page.getByTestId('live-menu-sessions').click({ timeout: 10_000 });
       await page
         .getByTestId('live-session-row')
@@ -1736,6 +1903,12 @@ async function main(): Promise<void> {
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY = ANON_KEY;
   process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_KEY;
   process.env.PLAYWRIGHT_BASE_URL = `http://localhost:${FE_PORT}`;
+
+  BRAND_ID = await resolveBenchBrand(CONFIGURED_BRAND_ID);
+  if (BRAND_ID !== CONFIGURED_BRAND_ID)
+    notes.push(
+      `LIVE_BENCH_BRAND_ID ${CONFIGURED_BRAND_ID.slice(0, 8)}… was merged into ${BRAND_ID.slice(0, 8)}…: the run uses the survivor (update Continuum-Backend/.env)`,
+    );
 
   // Identity and the rows to put back first: nothing is running yet if GoTrue is slow to answer.
   const runStartedAt = new Date().toISOString();

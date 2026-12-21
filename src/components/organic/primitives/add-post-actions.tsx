@@ -1,4 +1,5 @@
 import { Clapperboard, GalleryHorizontalEnd, PencilLine, Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 import type { CreatePostOptions } from './planner-platforms';
 
@@ -6,10 +7,11 @@ import type { CreatePostOptions } from './planner-platforms';
 // (AddPostMenu) and the day-cell right-click menu (AddPostContextMenu) both render
 // these actions, so the two entry points can never drift apart.
 
+// `copy` selects the action's label and hint in the `organic` catalog
+// (addPostActionLabel / addPostActionHint).
 export type AddPostAction = {
   id: string;
-  label: string;
-  hint: string;
+  copy: 'manual_post' | 'manual_carousel' | 'manual_reel' | 'ai_one_shot';
   Icon: typeof PencilLine;
   options: Pick<CreatePostOptions, 'status' | 'mode' | 'format'>;
 };
@@ -17,22 +19,19 @@ export type AddPostAction = {
 export const MANUAL_ADD_POST_ACTIONS: ReadonlyArray<AddPostAction> = [
   {
     id: 'manual-post',
-    label: 'New post',
-    hint: 'Single image or text',
+    copy: 'manual_post',
     Icon: PencilLine,
     options: { status: 'draft', mode: 'manual', format: 'Post' },
   },
   {
     id: 'manual-carousel',
-    label: 'New carousel',
-    hint: 'Multi-slide gallery',
+    copy: 'manual_carousel',
     Icon: GalleryHorizontalEnd,
     options: { status: 'draft', mode: 'manual', format: 'Carousel' },
   },
   {
     id: 'manual-reel',
-    label: 'New reel',
-    hint: 'Short-form video',
+    copy: 'manual_reel',
     Icon: Clapperboard,
     options: { status: 'draft', mode: 'manual', format: 'Reel' },
   },
@@ -42,19 +41,23 @@ export const MANUAL_ADD_POST_ACTIONS: ReadonlyArray<AddPostAction> = [
 // platform, which submits to POST /api/organic/agent/posts/one-shot.
 export const AI_ONE_SHOT_ACTION: AddPostAction = {
   id: 'ai-one-shot',
-  label: 'AI one-shot post',
-  hint: 'Let the agent draft it',
+  copy: 'ai_one_shot',
   Icon: Sparkles,
   options: { status: 'placeholder', mode: 'ai' },
 };
 
 export function AddPostActionBody({ action }: { action: AddPostAction }) {
+  const uiText = useTranslations('organic');
   return (
     <div className="flex items-center gap-2">
       <action.Icon className="size-4 shrink-0" />
       <div className="flex flex-col">
-        <span className="text-sm font-medium">{action.label}</span>
-        <span className="text-xs text-muted-foreground">{action.hint}</span>
+        <span className="text-sm font-medium">
+          {uiText('addPostActionLabel', { action: action.copy })}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {uiText('addPostActionHint', { action: action.copy })}
+        </span>
       </div>
     </div>
   );

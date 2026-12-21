@@ -13,12 +13,12 @@
 
 import type { CreativeColorBy, CreativePiece, LiveModule } from '@continuum/contracts';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useCreativeWall } from './api';
 import { CreativeCard } from './CreativeCard';
 import { CreativeTile } from './CreativeTile';
@@ -90,37 +90,32 @@ export function CreativeWall({ module, brandId, className }: CreativeWallProps) 
 
   if (wall.isPending)
     return (
-      <div
-        className="grid grid-cols-4 gap-1.5"
-        data-testid="creative-wall-loading"
-        aria-busy="true"
-      >
+      <LiveLoading className="grid grid-cols-4 gap-1.5" data-testid="creative-wall-loading">
         {Array.from({ length: 8 }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
-          <Skeleton
+          <LiveShimmer
+            // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
             key={i}
-            className={cn('aspect-square rounded-md', i === 0 && 'col-span-2 row-span-2')}
+            className={cn('aspect-square', i === 0 && 'col-span-2 row-span-2')}
           />
         ))}
-      </div>
+      </LiveLoading>
     );
   if (wall.isError && !first)
     return (
-      <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground" role="alert">
-        <span className="flex items-center gap-1.5">
-          <AlertCircle className="size-4" aria-hidden />
-          {copy.readFailed}
-        </span>
-        <Button size="sm" variant="outline" onClick={() => void wall.refetch()}>
-          {copy.retry}
-        </Button>
-      </div>
+      <LiveError
+        onRetry={() => void wall.refetch()}
+        reason={copy.readFailed}
+        retryLabel={copy.retry}
+      />
     );
   if (first && first.status !== 'ready')
     return (
-      <p className="text-sm text-muted-foreground" data-testid="creative-wall-missing">
-        {first.reason}
-      </p>
+      <LiveEmpty
+        className="text-sm"
+        data-testid="creative-wall-missing"
+        inline
+        message={first.reason}
+      />
     );
   if (!ready) return null;
 

@@ -3,17 +3,17 @@
 import { parseBrandMd } from '@continuum/contracts';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { resetBrandMd, saveBrandMd } from '@/lib/api/brandBook.client';
 import { ApiError } from '@/lib/api/errors';
 import { BrandBrainSections } from './BrandBrain/BrandBrainSections';
-import { readBrainDoc, writeBrainDoc } from './BrandBrain/brandBrain';
+import { writeBrainDoc } from './BrandBrain/brandBrain';
 import { useBrandMdDirty } from './BrandMdDirtyContext';
 
 type Props = {
@@ -27,9 +27,8 @@ type Props = {
   canEdit: boolean;
 };
 
-export function canSaveBrandMd(draft: string): boolean {
-  const hasFrontMatter = draft.trimStart().startsWith('---');
-  return !hasFrontMatter || parseBrandMd(draft).tokens !== null;
+export function canSaveBrandMd(parsed: ReturnType<typeof parseBrandMd>): boolean {
+  return parsed.tokens !== null || !parsed.raw.trimStart().startsWith('---');
 }
 
 // brand.md editor: the Brand Brain sections by default, the raw document (YAML front
@@ -75,14 +74,14 @@ export function BrandMdEditor({
     setDraft(next);
   }, [initialBrandMd]);
 
-  const parsed = parseBrandMd(draft);
+  const parsed = useMemo(() => parseBrandMd(draft), [draft]);
   const brainDoc = parsed.tokens ? { tokens: parsed.tokens, body: parsed.body } : null;
   // Chosen once: a document the sections cannot parse opens on the raw view.
-  const [initialTab] = useState(() => (readBrainDoc(initialBrandMd ?? '') ? 'sections' : 'raw'));
+  const [initialTab] = useState(() => (parsed.tokens ? 'sections' : 'raw'));
   const frontMatterValid = parsed.tokens !== null;
   // If there is no front-matter fence at all, show "not present" rather than "invalid".
   const hasFrontMatter = draft.trimStart().startsWith('---');
-  const saveIsValid = canSaveBrandMd(draft);
+  const saveIsValid = canSaveBrandMd(parsed);
 
   const handleSave = () => {
     startTransition(async () => {

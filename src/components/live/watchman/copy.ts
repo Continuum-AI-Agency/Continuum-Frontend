@@ -95,9 +95,9 @@ type Copy = {
 };
 
 const ES: Copy = {
-  button: 'Watchman',
-  buttonAria: (rules, alerts) => `Watchman: ${rules} reglas activas, ${alerts} alertas recientes`,
-  title: 'Watchman',
+  button: 'Scout',
+  buttonAria: (rules, alerts) => `Scout: ${rules} reglas activas, ${alerts} alertas recientes`,
+  title: 'Scout',
   description: 'Vigila tus métricas de pago y te avisa cuando cruzan la línea que tú fijas.',
   tabRules: 'Reglas',
   tabAlerts: 'Alertas',
@@ -111,8 +111,8 @@ const ES: Copy = {
   emptyPinsHint:
     'Jaina, el Optimizer o tú pueden fijar métricas, módulos o alertas para tenerlos a la vista.',
   loading: 'Cargando…',
-  failed: 'No se pudo leer Watchman.',
-  notEnabled: 'Watchman en Live aún no está activo para esta marca.',
+  failed: 'No se pudo leer Scout.',
+  notEnabled: 'Scout en Live aún no está activo para esta marca.',
   retry: 'Reintentar',
   enabled: 'Activa',
   paused: 'Pausada',
@@ -171,7 +171,7 @@ const ES: Copy = {
     `Si ${metric} de ${scope} ${op} ${threshold} (${window})`,
   thenLabel: 'Entonces',
   viaLabel: 'Por',
-  aloneTitle: 'Lo que Watchman hace solo',
+  aloneTitle: 'Lo que Scout hace solo',
   aloneItems: [
     'Lee tus métricas reales cada hora (días completos, hasta ayer).',
     'Te avisa una sola vez por ventana y respeta una pausa de 12 h tras cada aviso.',
@@ -203,9 +203,9 @@ const ES: Copy = {
 };
 
 const EN: Copy = {
-  button: 'Watchman',
-  buttonAria: (rules, alerts) => `Watchman: ${rules} active rules, ${alerts} recent alerts`,
-  title: 'Watchman',
+  button: 'Scout',
+  buttonAria: (rules, alerts) => `Scout: ${rules} active rules, ${alerts} recent alerts`,
+  title: 'Scout',
   description: 'Watches your paid metrics and tells you when they cross the line you set.',
   tabRules: 'Rules',
   tabAlerts: 'Alerts',
@@ -219,8 +219,8 @@ const EN: Copy = {
   emptyPinsHint:
     'Jaina, the Optimizer or you can pin metrics, modules or alerts to keep them in view.',
   loading: 'Loading…',
-  failed: 'Watchman could not be read.',
-  notEnabled: 'Watchman in Live is not enabled for this brand yet.',
+  failed: 'Scout could not be read.',
+  notEnabled: 'Scout in Live is not enabled for this brand yet.',
   retry: 'Retry',
   enabled: 'Active',
   paused: 'Paused',
@@ -279,7 +279,7 @@ const EN: Copy = {
     `If ${metric} on ${scope} ${op} ${threshold} (${window})`,
   thenLabel: 'Then',
   viaLabel: 'Via',
-  aloneTitle: 'What Watchman does on its own',
+  aloneTitle: 'What Scout does on its own',
   aloneItems: [
     'Reads your real metrics every hour (complete days, through yesterday).',
     'Tells you once per window and waits 12 h after each alert.',

@@ -52,7 +52,7 @@ export function HyperFramePlayer({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const handlePlay = React.useCallback(async () => {
     if (!hyperframe || !hasText(hyperframe.htmlPath)) {
-      setErrorMessage('This HyperFrame has no playable composition yet.');
+      setErrorMessage(uiText('this_hyperframe_has_no_playable_composition_y_0d34147'));
       setState('error');
       return;
     }
@@ -69,7 +69,7 @@ export function HyperFramePlayer({
             })
           : null);
       if (!filmUrl) {
-        setErrorMessage('Shader preview is still rendering.');
+        setErrorMessage(uiText('shader_preview_is_still_rendering_17a0576'));
         setState('error');
         return;
       }
@@ -83,13 +83,13 @@ export function HyperFramePlayer({
       path: hyperframe.htmlPath,
     });
     if (!url) {
-      setErrorMessage('Could not load the HyperFrame composition.');
+      setErrorMessage(uiText('could_not_load_the_hyperframe_composition_6b011d1'));
       setState('error');
       return;
     }
     setSignedUrl(url);
     setState('playing');
-  }, [brandId, hyperframe, renderedPreviewUrl, usesRenderedShaderPreview]);
+  }, [brandId, hyperframe, renderedPreviewUrl, uiText, usesRenderedShaderPreview]);
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border/70 bg-black">

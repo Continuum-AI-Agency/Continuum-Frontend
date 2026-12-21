@@ -98,12 +98,6 @@ export function groupDraftsByCell(
   return map;
 }
 
-// A platform earns a row as soon as it has a draft or a published post, even when the
-// brand has no publishing connection for it. That row can only ever read, so it says so.
-function readOnlyPlatformNotice(platformLabel: string): string {
-  return `${platformLabel} is not connected for publishing, so nothing can be scheduled here. Posts already live on ${platformLabel} still appear in this row.`;
-}
-
 const DayHeader = React.memo(function DayHeader({
   dayId,
   label,
@@ -120,7 +114,9 @@ const DayHeader = React.memo(function DayHeader({
   const locale = usePlannerLocale();
   const isDayId = /^\d{4}-\d{2}-\d{2}$/.test(dayId);
   // From the id, not the label: a Spanish label is "23 nov", so its last word is the month.
-  const dayNumber = isDayId ? String(Number(dayId.slice(8))) : (dateLabel.split(' ').at(-1) ?? dateLabel);
+  const dayNumber = isDayId
+    ? String(Number(dayId.slice(8)))
+    : (dateLabel.split(' ').at(-1) ?? dateLabel);
   const weekday = isDayId ? formatCalendarDate(dayId, locale, { weekday: 'short' }) : label;
 
   return (
@@ -175,6 +171,10 @@ export function PlannerMatrix({
   onSelectPost,
 }: PlannerMatrixProps) {
   const uiText = useTranslations('organic');
+  // A platform earns a row as soon as it has a draft or a published post, even when the
+  // brand has no publishing connection for it. That row can only ever read, so it says so.
+  const readOnlyPlatformNotice = (platformLabel: string) =>
+    uiText('is_not_connected_for_publishing_so_nothing_ca_4f354b6', { platform: platformLabel });
   const gridStatus = useCalendarStore((state) => state.gridStatus);
   const gridProgress = useCalendarStore((state) => state.gridProgress);
 

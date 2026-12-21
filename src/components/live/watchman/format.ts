@@ -1,33 +1,40 @@
 // Pure wording for the Watchman overlay: a rule as one sentence, a threshold in its unit. Unit
 // tested; no figure is made up here — every number comes from the rule or the alert.
 
-import type {
-  PaidWatchAlert,
-  PaidWatchMetric,
-  PaidWatchOp,
-  PaidWatchRule,
+import {
+  formatFigureValue,
+  type LiveUnit,
+  type PaidWatchAlert,
+  type PaidWatchMetric,
+  type PaidWatchOp,
+  type PaidWatchRule,
 } from '@continuum/contracts';
 import { WATCHMAN_COPY, type WatchmanLocale } from './copy';
 
 const isChangeOp = (op: PaidWatchOp) => op === 'change_up_pct' || op === 'change_down_pct';
 
-function trimNumber(value: number, locale: WatchmanLocale): string {
-  return new Intl.NumberFormat(locale === 'es' ? 'es-MX' : 'en-US', {
-    maximumFractionDigits: 2,
-  }).format(value);
+/** The Live unit a metric's value is in. Money metrics carry no currency here (rules are
+ *  account-agnostic), so they read as a bare figure — never a guessed "$". */
+function metricUnit(metric: PaidWatchMetric): LiveUnit {
+  if (metric === 'ctr' || metric === 'pace_pct') return 'percent';
+  if (metric === 'roas') return 'multiplier';
+  return 'count';
 }
 
-/** A threshold in the metric's own unit: `20`, `1.5%`, `2.5x`; a % change as a percent. */
+/** A plain number in the shared Live spelling (contracts live/format). */
+function trimNumber(value: number, locale: WatchmanLocale): string {
+  return formatFigureValue(value, 'count', undefined, locale);
+}
+
+/** A threshold in the metric's own unit: `20`, `1.5%`, `2.50×`; a % change as a percent. */
 export function formatThreshold(
   metric: PaidWatchMetric,
   op: PaidWatchOp,
   value: number,
   locale: WatchmanLocale,
 ): string {
-  if (isChangeOp(op)) return `${trimNumber(Math.abs(value), locale)}%`;
-  if (metric === 'ctr' || metric === 'pace_pct') return `${trimNumber(value, locale)}%`;
-  if (metric === 'roas') return `${trimNumber(value, locale)}x`;
-  return trimNumber(value, locale);
+  if (isChangeOp(op)) return formatFigureValue(Math.abs(value), 'percent', undefined, locale);
+  return formatFigureValue(value, metricUnit(metric), undefined, locale);
 }
 
 /** "If CPL (cost per lead) on Brand A goes over 20 (yesterday)". */

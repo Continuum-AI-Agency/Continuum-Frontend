@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { HEADLESS_CONCEPTS } from '../headless-content/concepts';
+import { type MediaCostPlan, mediaCostLine, mediaCostPlan } from '../headless-content/costPlan';
 import { headlessCreativeBlocksSchema } from '../headless-content/styles';
 import { chatMediaItemSchema } from './chat-media';
 import { organicGeneratablePlatformSchema } from './publishing';
@@ -221,6 +222,83 @@ export function quoteHeadlessBatch(
     refusal,
   };
 }
+
+/**
+ * A typical first pass of each piece, before its director writes it: a four-beat reel is four
+ * ~4 s Omni clips on three opening stills; a still set is three 4K slides, each with the edit
+ * that makes room for its type. The batch's cap is the quote's bound, which holds the worst case.
+ */
+const TYPICAL_REEL = { clips: 4, clipSec: 4, openingStills: 3 } as const;
+const TYPICAL_STILL_SET = { slides: 3 } as const;
+
+/** The typical first pass of a set of pieces, priced line by line, held to `capUsd`. */
+export function typicalHeadlessCostPlan(input: {
+  reels: number;
+  stillSets: number;
+  capUsd: number;
+  note?: string;
+}): MediaCostPlan {
+  const { reels, stillSets } = input;
+  return mediaCostPlan(
+    [
+      ...(reels
+        ? [
+            mediaCostLine(
+              'video',
+              `Omni clips · ${reels} reel${reels === 1 ? '' : 's'} × ~${TYPICAL_REEL.clips} beats of ~${TYPICAL_REEL.clipSec} s`,
+              'gemini-omni-flash',
+              reels * TYPICAL_REEL.clips * TYPICAL_REEL.clipSec,
+            ),
+            mediaCostLine(
+              'image',
+              `Opening stills · ~${TYPICAL_REEL.openingStills} a reel`,
+              'nano-banana-2@512px',
+              reels * TYPICAL_REEL.openingStills,
+            ),
+          ]
+        : []),
+      ...(stillSets
+        ? [
+            mediaCostLine(
+              'image',
+              `4K slides · ${stillSets} still set${stillSets === 1 ? '' : 's'} × ~${TYPICAL_STILL_SET.slides}`,
+              'nano-banana-2@4k',
+              stillSets * TYPICAL_STILL_SET.slides,
+            ),
+            mediaCostLine(
+              'image',
+              'Room-for-type edits · one a slide',
+              'nano-banana-2@4k',
+              stillSets * TYPICAL_STILL_SET.slides,
+            ),
+          ]
+        : []),
+    ],
+    input.capUsd,
+    [
+      'Each director writes its piece after approval, so beats and slides are typical counts.',
+      input.note ?? '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+}
+
+/** A batch's card: its typical pieces, held to the quote's bound (the worst case it reserves). */
+export const headlessBatchCostPlan = (quote: HeadlessBatchQuote): MediaCostPlan =>
+  typicalHeadlessCostPlan({
+    reels: quote.reels,
+    stillSets: quote.stillSets,
+    capUsd: quote.boundUsd,
+    note: [
+      quote.castPackUsd
+        ? `The cap holds up to ${dollars(quote.castPackUsd)} of character packs for the drafted cast.`
+        : '',
+      quote.copyUsd ? `Captions: ${dollars(quote.copyUsd)} of copy.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  });
 
 // --- The cast a headless piece waits on (A5: shared with the Frontend's cast card) ------------
 

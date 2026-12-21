@@ -91,6 +91,11 @@ export type Competitor = z.infer<typeof competitorSchema>;
 export const metaPageSearchResultSchema = z.object({
   pageId: z.string(),
   pageName: z.string(),
+  // The Ad Library advertiser search also says which Instagram account the Page is linked
+  // to and how established it is; a brand name alone matches franchise and fan Pages too.
+  instagramUsername: z.string().nullable().optional(),
+  verified: z.boolean().optional(),
+  likes: z.number().int().nonnegative().nullable().optional(),
 });
 export type MetaPageSearchResult = z.infer<typeof metaPageSearchResultSchema>;
 
@@ -162,6 +167,8 @@ export const competitorAdSchema = z.object({
   cta: z.string().nullable(),
   snapshotUrl: z.string().url().nullable(),
   imageUrl: z.string().url().nullable(),
+  /** The creative's video file when the source exposes one (the Ad Library UI lane does; Graph does not). */
+  videoUrl: z.string().url().nullable().optional(),
   deliveryStart: z.string().nullable(),
   deliveryStop: z.string().nullable(),
   creationTime: z.string().nullable(),
@@ -308,6 +315,8 @@ export * from './health-chip';
 // The Inspiration Library: analysed, ranked posts and the act routes on one post.
 export * from './inspiration';
 export * from './organicQuery';
+export * from './moves';
+export * from './adLibraryWorker';
 // Onboarding-derived competitor recommendations (Competitors tab).
 export * from './recommended';
 export * from './savedBoards';
@@ -315,9 +324,9 @@ export * from './savedBoards';
 export * from './saveToLibrary';
 // Discovery smart search + swipe-file saved boards (foreplay-style surfaces).
 export * from './smartSearch';
-// TikTok trends in the brand's markets (official Discovery API; no per-account feed).
-export * from './tiktokTrends';
 // Durable top-posts-of-top-competitors digest (Pulse email + organic agent grounding).
 export * from './topPostsDigest';
-export * from './ui-errors';
 export * from './whatsWorking';
+// TikTok trends in the brand's markets (official Discovery API; no per-account feed).
+export * from './tiktokTrends';
+export * from './ui-errors';

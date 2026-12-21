@@ -9,7 +9,8 @@
 import type { AnswerTemplateBlockV2, CheckpointBlockV2 } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { JAINA_LEAD } from '../blocks/modules';
-import { JAINA_ANSWER_PROSE } from '../reading';
+import { splitLeadSentence } from '../leadSentence';
+import { JAINA_ANSWER_PROSE, JAINA_BODY_PROSE } from '../reading';
 import { FigureText } from './Figure';
 import { Steps } from './layouts/Steps';
 import { TEMPLATE_RENDERERS } from './registry';
@@ -19,11 +20,21 @@ export const isAnswerTemplateBlock = (block: CheckpointBlockV2): block is Answer
 
 export function TemplateExecutive({ block }: { block: AnswerTemplateBlockV2 }) {
   const { Hero } = TEMPLATE_RENDERERS[block.template_id];
+  // The executive is meant to be one sentence; when the narration ran longer, only the first
+  // sentence takes the lead step.
+  const split = splitLeadSentence(block.executive.sentence);
+  const lead = split.lead || split.rest;
+  const rest = split.lead ? split.rest : '';
   return (
     <div className="space-y-3" data-template={block.template_id} data-template-part="executive">
-      <p className={cn(JAINA_ANSWER_PROSE, JAINA_LEAD)}>
-        <FigureText text={block.executive.sentence} figures={block.figures} />
+      <p className={cn(JAINA_ANSWER_PROSE, JAINA_LEAD)} data-summary-part="lead">
+        <FigureText text={lead} figures={block.figures} />
       </p>
+      {rest ? (
+        <p className={JAINA_BODY_PROSE} data-summary-part="body">
+          <FigureText text={rest} figures={block.figures} />
+        </p>
+      ) : null}
       <Hero block={block} />
     </div>
   );

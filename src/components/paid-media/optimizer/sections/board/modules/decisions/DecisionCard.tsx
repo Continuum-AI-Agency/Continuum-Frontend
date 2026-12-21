@@ -18,7 +18,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
-import { CHECKLIST_STATUS } from '../../../platformCards/platformCardModel';
+import { CHECKLIST_STATUS, platformCardTitle } from '../../../platformCards/platformCardModel';
+import { useBoardLocale, useBoardText } from '../../boardText';
 import type { BoardPlatform } from '../../types';
 import { DecisionControlView, type DismissState, DismissView } from './DecisionControls';
 import { type DecisionControl, type DismissControl, OPEN_PLATFORM_LABEL } from './decisionControl';
@@ -90,6 +91,17 @@ export function DecisionCardView({
   onCreatePortfolio,
 }: DecisionCardViewProps) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
+  const uiLocale = useBoardLocale();
+  const title = card.platformCard
+    ? platformCardTitle(card.platformCard, uiText, uiLocale)
+    : card.title;
+  // The engine stores this card's sentence in English; its title and bars already say the share
+  // lost, the cost and both budgets in the page's language.
+  const figure =
+    uiLocale !== 'en' && card.platformCard?.variant === 'google_budget_limited'
+      ? null
+      : card.figure;
   const [stepsOpen, setStepsOpen] = useState(false);
   const stepsId = useId();
   const hasSteps = card.steps.length > 0;
@@ -115,10 +127,10 @@ export function DecisionCardView({
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge data-testid="decision-tier" variant={TIER_BADGE[card.tier]}>
                 {card.tier === 'low' ? null : <AlertTriangleIcon aria-hidden="true" />}
-                {DECISION_TIER_LABEL[card.tier]}
+                {word(DECISION_TIER_LABEL[card.tier])}
               </Badge>
               <Badge data-testid="decision-group" variant="outline">
-                {DECISION_FILTER_LABEL[card.group]}
+                {word(DECISION_FILTER_LABEL[card.group])}
               </Badge>
               {card.doubted ? (
                 <span className="text-warning text-xs" data-testid="decision-doubted">
@@ -130,15 +142,15 @@ export function DecisionCardView({
               className="break-words text-pretty font-semibold text-foreground text-sm leading-snug"
               data-testid="decision-title"
             >
-              {card.title}
+              {title}
             </h4>
-            {card.figure ? (
+            {figure ? (
               <p
                 className="line-clamp-3 break-words text-muted-foreground text-xs leading-relaxed"
                 data-testid="decision-figure"
-                title={card.figure}
+                title={figure}
               >
-                {card.figure}
+                {figure}
               </p>
             ) : null}
             <EvidenceBars bars={card.bars} />
@@ -186,7 +198,7 @@ export function DecisionCardView({
                       rel="noopener noreferrer"
                       target="_blank"
                     >
-                      {OPEN_PLATFORM_LABEL[platform]}
+                      {word(OPEN_PLATFORM_LABEL[platform])}
                       <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
                     </a>
                   ) : null}
@@ -214,7 +226,7 @@ export function DecisionCardView({
                 data-testid="decision-impact"
                 variant="secondary"
               >
-                {card.impact}
+                {word(card.impact)}
               </Badge>
             ) : null}
             {dismissState === 'done' ? (

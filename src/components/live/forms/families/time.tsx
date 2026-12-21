@@ -1,10 +1,40 @@
 // In time: how something moved, point by point or across the month. Every form here draws a
 // series shape; single-series forms draw the first series. Dates arrive as ISO days
 // ('YYYY-MM-DD') and are read at noon UTC so a timezone never moves a point to another day.
+// The single-series trends (area-peak, band) carry the series' projection after its last day,
+// drawn by the same layer as the data view's TrendPlot (../projection.tsx).
 
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { AnomalyMarks, DayReader } from '../DayReader';
+import { joinedRuns, LineLayer } from '../lines';
+import { DrawIn, Grow, Sweep } from '../motion';
+import { prefer, seriesPrefers } from '../prefers';
+import {
+  ProjectionLayer,
+  type ProjectionPlan,
+  ProjectionWhy,
+  planProjection,
+  projectionExtent,
+  projectionLabel,
+  projectionStart,
+} from '../projection';
 import { meanOf, measuredPoints, type SeriesShape, type VisualPoint } from '../shape';
-import { arcPath, Chart, fmt, INK, Label, Legend, n1, partColor, pctDiff, VIEW_W } from '../svg';
+import {
+  arcPath,
+  Chart,
+  clipToWidth,
+  fitHeight,
+  fmt,
+  INK,
+  Label,
+  Legend,
+  labelWidth,
+  n1,
+  partColor,
+  pctDiff,
+  useChartBox,
+  VIEW_W,
+} from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 type Measured = { t: string; value: number; index: number };
@@ -19,14 +49,30 @@ function dayOf(t: string): Date | null {
 
 const DAY_MS = 86_400_000;
 
+/** Width each point wants: a line packs tighter than a column. */
+const LINE_POINT_PX = 18;
+const COLUMN_POINT_PX = 24;
+
+const longestSeries = (shape: SeriesShape) =>
+  Math.max(0, ...shape.series.map((series) => series.points.length));
+
+/** One formatter per locale and pattern: building an Intl.DateTimeFormat costs far more than a
+ *  format, and a canvas labels hundreds of points on its first paint. */
+const DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(locale: ArchetypeLocale, options: Intl.DateTimeFormatOptions) {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = DATE_FORMATS.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    DATE_FORMATS.set(key, format);
+  }
+  return format;
+}
+
 function shortDay(t: string, locale: ArchetypeLocale): string {
   const date = dayOf(t);
   if (!date) return t;
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(date);
+  return dateFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 function pointLabel(
@@ -38,16 +84,12 @@ function pointLabel(
   if (granularity === 'hour') {
     const date = new Date(t);
     if (Number.isNaN(date.getTime())) return t;
-    return new Intl.DateTimeFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(date);
+    return dateFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(date);
   }
   if (granularity === 'month') {
     const date = dayOf(t);
     if (!date) return t;
-    return new Intl.DateTimeFormat(locale, {
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(date);
+    return dateFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
   }
   return shortDay(t, locale);
 }
@@ -56,7 +98,7 @@ function pointLabel(
 function weekdayName(day: number, locale: ArchetypeLocale, width: 'long' | 'short'): string {
   // 2024-01-07 is a Sunday; add `day` days to it.
   const date = new Date(Date.UTC(2024, 0, 7 + day, 12));
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(date);
+  return dateFormat(locale, { weekday: width, timeZone: 'UTC' }).format(date);
 }
 
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
@@ -115,61 +157,180 @@ function perUnit(shape: SeriesShape, locale: ArchetypeLocale): string {
   }
 }
 
+/** The projection a single-series trend form draws after its first series' days: none when it
+ *  names another series or was skipped (a skipped one only says why, with ProjectionWhy). */
+function formProjection(shape: SeriesShape): {
+  plan: ProjectionPlan;
+  actualCount: number;
+  start: { index: number; value: number } | null;
+} {
+  const series = shape.series[0];
+  const actual = series?.points ?? [];
+  const named = shape.projection?.series;
+  const projection = named === undefined || named === series?.key ? shape.projection : null;
+  return {
+    plan: planProjection(
+      projection,
+      actual.map((point) => point.t),
+    ),
+    actualCount: actual.length,
+    start: projectionStart(
+      actual.map((point) => point.value),
+      actual.length,
+    ),
+  };
+}
+
+/** The projection drawn over a single-series trend form, with its words unless the form is small. */
+function FormProjection({
+  shape,
+  locale,
+  size,
+  projected,
+  x,
+  y,
+  top,
+  bottom,
+}: Pick<FormChartProps<'series'>, 'shape' | 'locale' | 'size'> & {
+  projected: ReturnType<typeof formProjection>;
+  x: (index: number) => number;
+  y: (value: number) => number;
+  top: number;
+  bottom: number;
+}) {
+  const { plan, actualCount, start } = projected;
+  return (
+    <>
+      <ProjectionWhy locale={locale} projection={shape.projection} />
+      {plan.ahead ? (
+        <ProjectionLayer
+          actualCount={actualCount}
+          bottom={bottom}
+          color={INK.accent}
+          future={plan.future}
+          label={
+            size === 'S'
+              ? null
+              : projectionLabel(plan.ahead, shape.metric.unit, shape.metric.currency, locale)
+          }
+          start={start}
+          top={top}
+          x={x}
+          y={y}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function linePath(points: readonly { x: number; y: number }[]): string {
   return points.map((point) => `${n1(point.x)},${n1(point.y)}`).join(' ');
 }
 
 /** Text anchor that keeps a label inside 0..320 for a label centred at x. */
-function anchorFor(x: number): 'start' | 'middle' | 'end' {
-  return x < 70 ? 'start' : x > VIEW_W - 70 ? 'end' : 'middle';
+function anchorFor(width: number, x: number): 'start' | 'middle' | 'end' {
+  return x < 70 ? 'start' : x > width - 70 ? 'end' : 'middle';
+}
+
+// --- reference line --------------------------------------------------------------------------
+
+/** The read's horizontal reference (a target CPA, a daily budget), when it carries a value. */
+function referenceOf(shape: SeriesShape): { value: number; label: string } | null {
+  const value = shape.reference?.value;
+  if (value == null || !Number.isFinite(value)) return null;
+  return { value, label: shape.reference?.label ?? '' };
+}
+
+/** The values a trend's scale must reach so its reference line is drawn inside the chart. */
+function referenceExtent(shape: SeriesShape): number[] {
+  const reference = referenceOf(shape);
+  return reference ? [reference.value] : [];
+}
+
+/** A dashed line across the chart at the reference, named at its start ("CPA objetivo 12 US$"). */
+function ReferenceLine({
+  shape,
+  locale,
+  y,
+  width,
+}: {
+  shape: SeriesShape;
+  locale: ArchetypeLocale;
+  y: (value: number) => number;
+  width: number;
+}) {
+  const reference = referenceOf(shape);
+  if (!reference) return null;
+  const at = y(reference.value);
+  const words = `${reference.label || say(locale, 'meta', 'target')} ${fmt(shape.metric, reference.value, locale)}`;
+  return (
+    <g data-form-reference={reference.value} pointerEvents="none">
+      <line
+        stroke={INK.muted}
+        strokeDasharray="6 4"
+        strokeWidth={1.25}
+        x1={0}
+        x2={width}
+        y1={n1(at)}
+        y2={n1(at)}
+      />
+      <Label halo max={30} x={2} y={at < 16 ? at + 12 : at - 4}>
+        {words}
+      </Label>
+    </g>
+  );
 }
 
 // --- multi-line ------------------------------------------------------------------------------
 
 function MultiLineChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 280);
   const lines = shape.series.map((series) => measuredPoints(series.points));
-  const all = lines.flat().map((point) => point.value);
+  const all = [...lines.flat().map((point) => point.value), ...referenceExtent(shape)];
   const min = Math.min(...all);
   const max = Math.max(...all);
   const span = max - min || 1;
   const length = Math.max(...shape.series.map((series) => series.points.length), 2);
-  const x = (index: number) => 4 + (index / (length - 1)) * (VIEW_W - 8);
+  const x = (index: number) => 4 + (index / (length - 1)) * (W - 8);
   const y = (value: number) => height - 20 - ((value - min) / span) * (height - 32);
   const first = shape.series[0]?.points[0]?.t;
   const last = shape.series[0]?.points[shape.series[0].points.length - 1]?.t;
   return (
     <>
-      <Chart height={height} label={shape.metric.label}>
-        <line stroke={INK.line} x1={0} x2={VIEW_W} y1={height - 20} y2={height - 20} />
-        {lines.map((points, i) => {
-          const color = partColor(i);
-          const end = points[points.length - 1];
-          return (
-            <g data-form-series={shape.series[i]?.key} key={shape.series[i]?.key ?? i}>
-              <polyline
-                fill="none"
-                points={linePath(points.map((point) => ({ x: x(point.index), y: y(point.value) })))}
-                stroke={color}
-                strokeLinejoin="round"
-                strokeWidth={2}
-              />
-              {end ? (
-                <circle cx={n1(x(end.index))} cy={n1(y(end.value))} fill={color} r={3.5} />
-              ) : null}
-            </g>
-          );
-        })}
+      <Chart interactive width={W} height={height} label={shape.metric.label}>
+        <line stroke={INK.line} x1={0} x2={W} y1={height - 20} y2={height - 20} />
+        <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
+        <LineLayer
+          height={height}
+          lines={lines.map((points, i) => ({
+            key: shape.series[i]?.key ?? String(i),
+            color: partColor(i),
+            runs: joinedRuns([points.map((point) => ({ x: x(point.index), y: y(point.value) }))]),
+            end: true,
+          }))}
+          width={W}
+        />
+        <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
         {first ? (
           <Label x={0} y={height - 4}>
             {pointLabel(first, shape.granularity, locale)}
           </Label>
         ) : null}
         {last ? (
-          <Label anchor="end" x={VIEW_W} y={height - 4}>
+          <Label anchor="end" x={W} y={height - 4}>
             {pointLabel(last, shape.granularity, locale)}
           </Label>
         ) : null}
+        <DayReader
+          base={height - 20}
+          locale={locale}
+          shape={shape}
+          when={(t) => pointLabel(t, shape.granularity, locale)}
+          x={x}
+          y={y}
+        />
       </Chart>
       <Legend
         entries={shape.series.map((series, i) => {
@@ -189,6 +350,7 @@ const multiLine = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 110,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), shape.series.length, LINE_POINT_PX),
   fits: (shape) => shape.series.length >= 2,
   Chart: MultiLineChart,
   read: (shape, locale) => {
@@ -217,16 +379,25 @@ const multiLine = defineForm({
 
 // --- area-peak -------------------------------------------------------------------------------
 
-function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 120;
+function AreaPeakChart({ shape, locale, size }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 120, 100, 280);
   const series = shape.series[0];
   const points = firstPoints(shape);
-  const total = Math.max((series?.points.length ?? 2) - 1, 1);
-  const max = Math.max(...points.map((point) => point.value));
-  const min = Math.min(0, ...points.map((point) => point.value));
+  const projected = formProjection(shape);
+  const { plotted } = projected.plan;
+  const total = Math.max(plotted.length - 1, 1);
+  const values = [
+    ...points.map((point) => point.value),
+    ...projectionExtent(projected.plan),
+    ...referenceExtent(shape),
+  ];
+  const max = Math.max(...values);
+  const min = Math.min(0, ...values);
   const span = max - min || 1;
   const base = height - 18;
-  const x = (index: number) => (index / total) * VIEW_W;
+  const x = (index: number) => (index / total) * W;
   const y = (value: number) => base - ((value - min) / span) * (base - 22);
   const peak = points.reduce(
     (top, point) => (point.value > top.value ? point : top),
@@ -236,38 +407,65 @@ function AreaPeakChart({ shape, locale }: FormChartProps<'series'>) {
   const first = coords[0];
   const lastCoord = coords[coords.length - 1];
   const px = x(peak.index);
-  const peakAnchor = px > VIEW_W - 90 ? 'end' : px < 90 ? 'start' : 'middle';
+  const peakAnchor = px > W - 90 ? 'end' : px < 90 ? 'start' : 'middle';
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} x1={0} x2={VIEW_W} y1={base} y2={base} />
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
       {first && lastCoord ? (
-        <polygon
-          fill={INK.accent}
-          fillOpacity={0.14}
-          points={`${n1(first.x)},${base} ${linePath(coords)} ${n1(lastCoord.x)},${base}`}
+        <LineLayer
+          height={height}
+          lines={[
+            {
+              key: series?.key ?? 'series',
+              color: INK.accent,
+              runs: [coords],
+              fillTo: base,
+              fillOpacity: 0.14,
+            },
+          ]}
+          width={W}
         />
       ) : null}
-      <polyline
-        fill="none"
-        points={linePath(coords)}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={2}
+      <FormProjection
+        bottom={base}
+        locale={locale}
+        projected={projected}
+        shape={shape}
+        size={size}
+        top={8}
+        x={x}
+        y={y}
       />
-      <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
-      <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
-        {`${fmt(shape.metric, peak.value, locale)} · ${pointLabel(peak.t, shape.granularity, locale)}`}
-      </Label>
+      <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
+      {/* The peak's label steps aside while a day is read, so the two never overprint. */}
+      <g
+        className="transition-opacity [svg:has([data-testid=live-form-day])_&]:opacity-0"
+        data-form-peak=""
+      >
+        <circle cx={n1(px)} cy={n1(y(peak.value))} fill={INK.accent} r={4} />
+        <Label anchor={peakAnchor} tone="value" x={px} y={y(peak.value) - 8}>
+          {`${fmt(shape.metric, peak.value, locale)} · ${pointLabel(peak.t, shape.granularity, locale)}`}
+        </Label>
+      </g>
       {series?.points[0] ? (
         <Label x={0} y={height - 4}>
           {pointLabel(series.points[0].t, shape.granularity, locale)}
         </Label>
       ) : null}
-      {series?.points[total] ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
-          {pointLabel(series.points[total].t, shape.granularity, locale)}
+      {plotted.length > 1 ? (
+        <Label anchor="end" x={W} y={height - 4}>
+          {pointLabel(plotted[total] as string, shape.granularity, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={x}
+        y={y}
+      />
     </Chart>
   );
 }
@@ -277,6 +475,7 @@ const areaPeak = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 100,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => firstPoints(shape).length >= 3,
   Chart: AreaPeakChart,
   read: (shape, locale) => {
@@ -304,52 +503,64 @@ const areaPeak = defineForm({
 // --- daily-columns ---------------------------------------------------------------------------
 
 function DailyColumnsChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 118;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 118, 100, 280);
   const base = height - 18;
   const series = shape.series[0];
   const length = series?.points.length ?? 1;
   const points = firstPoints(shape);
   const values = points.map((point) => point.value);
-  const max = Math.max(...values, 0) || 1;
+  const max = Math.max(...values, ...referenceExtent(shape), 0) || 1;
   const mean = meanOf(values);
   const best = bestOf(shape, points);
-  const bw = VIEW_W / length;
+  const bw = W / length;
   const y = (value: number) => base - (Math.max(value, 0) / max) * (base - 14);
   return (
-    <Chart height={height} label={shape.metric.label}>
-      {points.map((point) => (
-        <rect
-          data-form-best={point === best ? '' : undefined}
-          fill={point === best ? INK.accent : INK.dim}
-          height={n1(base - y(point.value))}
-          key={point.index}
-          rx={2}
-          width={n1(Math.max(bw - 3, 1))}
-          x={n1(point.index * bw + 1.5)}
-          y={n1(y(point.value))}
-        />
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
+      {points.map((point, order) => (
+        <Grow from="bottom" index={order} key={point.index}>
+          <rect
+            data-form-best={point === best ? '' : undefined}
+            fill={point === best ? INK.accent : INK.dim}
+            height={n1(base - y(point.value))}
+            rx={2}
+            width={n1(Math.max(bw - 3, 1))}
+            x={n1(point.index * bw + 1.5)}
+            y={n1(y(point.value))}
+          />
+        </Grow>
       ))}
       <line
         stroke={INK.text}
         strokeDasharray="3 3"
         x1={0}
-        x2={VIEW_W}
+        x2={W}
         y1={n1(y(mean))}
         y2={n1(y(mean))}
       />
-      <Label anchor="end" x={VIEW_W} y={y(mean) - 5}>
+      <Label anchor="end" x={W} y={y(mean) - 5}>
         {`${say(locale, 'promedio', 'average')} ${fmt(shape.metric, mean, locale)}`}
       </Label>
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
       {series?.points[0] ? (
         <Label x={0} y={height - 4}>
           {pointLabel(series.points[0].t, shape.granularity, locale)}
         </Label>
       ) : null}
       {series?.points[length - 1] ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
+        <Label anchor="end" x={W} y={height - 4}>
           {pointLabel(series.points[length - 1]?.t ?? '', shape.granularity, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={(index) => (index + 0.5) * bw}
+        y={y}
+      />
     </Chart>
   );
 }
@@ -359,6 +570,7 @@ const dailyColumns = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 90,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, COLUMN_POINT_PX),
   fits: (shape) => {
     const length = shape.series[0]?.points.length ?? 0;
     return (
@@ -411,39 +623,66 @@ function bandOf(shape: SeriesShape) {
   return { points, mean, sd, lo, hi, outside };
 }
 
-function BandChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
+function BandChart({ shape, locale, size }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 280);
   const base = height - 16;
   const { points, lo, hi } = bandOf(shape);
-  const length = Math.max((shape.series[0]?.points.length ?? 2) - 1, 1);
-  const values = points.map((point) => point.value);
+  const projected = formProjection(shape);
+  const length = Math.max(projected.plan.plotted.length - 1, 1);
+  const values = [
+    ...points.map((point) => point.value),
+    ...projectionExtent(projected.plan),
+    ...referenceExtent(shape),
+  ];
   const max = Math.max(...values, hi);
   const min = Math.min(...values, lo, 0);
   const span = max - min || 1;
-  const x = (index: number) => 4 + (index / length) * (VIEW_W - 8);
+  const x = (index: number) => 4 + (index / length) * (W - 8);
   const y = (value: number) => base - ((value - min) / span) * (base - 10);
   const worst = worstOf(shape, points);
   const goodColor = (value: number) => {
+    if (shape.metric.neutral) return INK.accent;
     const high = value > hi;
     return high === shape.metric.lowIsGood ? INK.bad : INK.good;
   };
+  // The normal range describes the measured days: it stops where the projection starts.
+  const normalEnd = projected.plan.future.length ? x(projected.actualCount - 0.5) : W;
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart interactive width={W} height={height} label={shape.metric.label}>
       <rect
         fill={INK.accent}
         fillOpacity={0.1}
         height={n1(Math.max(y(lo) - y(hi), 1))}
-        width={VIEW_W}
+        width={n1(normalEnd)}
         x={0}
         y={n1(y(hi))}
       />
-      <polyline
-        fill="none"
-        points={linePath(points.map((point) => ({ x: x(point.index), y: y(point.value) })))}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={1.8}
+      <ReferenceLine locale={locale} shape={shape} width={W} y={y} />
+      <LineLayer
+        height={height}
+        lines={[
+          {
+            key: shape.series[0]?.key ?? 'series',
+            color: INK.accent,
+            runs: [points.map((point) => ({ x: x(point.index), y: y(point.value) }))],
+            width: 1.8,
+          },
+        ]}
+        width={W}
       />
+      <FormProjection
+        bottom={base}
+        locale={locale}
+        projected={projected}
+        shape={shape}
+        size={size}
+        top={10}
+        x={x}
+        y={y}
+      />
+      <AnomalyMarks locale={locale} shape={shape} x={x} y={y} />
       {points
         .filter((point) => point.value > hi || point.value < lo)
         .map((point) => (
@@ -456,12 +695,12 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
             r={4}
           />
         ))}
-      <Label anchor="end" x={VIEW_W - 4} y={y(hi) + 13}>
+      <Label anchor="end" x={normalEnd - 4} y={y(hi) + 13}>
         {say(locale, 'lo normal', 'normal range')}
       </Label>
       {worst ? (
         <Label
-          anchor={anchorFor(x(worst.index))}
+          anchor={anchorFor(W, x(worst.index))}
           tone="value"
           x={x(worst.index)}
           y={Math.max(y(worst.value) - 8, 10)}
@@ -469,6 +708,14 @@ function BandChart({ shape, locale }: FormChartProps<'series'>) {
           {fmt(shape.metric, worst.value, locale)}
         </Label>
       ) : null}
+      <DayReader
+        base={base}
+        locale={locale}
+        shape={shape}
+        when={(t) => pointLabel(t, shape.granularity, locale)}
+        x={x}
+        y={y}
+      />
     </Chart>
   );
 }
@@ -478,6 +725,7 @@ const band = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 80,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => firstPoints(shape).length >= 10,
   Chart: BandChart,
   read: (shape, locale) => {
@@ -523,8 +771,14 @@ function weekdayMeans(shape: SeriesShape): { day: number; value: number }[] {
   });
 }
 
+/** A calendar reads up to about a year of days; past that a line says more. */
+const MAX_CALENDAR_DAYS = 400;
+
 const dailyFits = (shape: SeriesShape) =>
   shape.granularity === 'day' && datedPoints(shape).length >= 14;
+
+const calendarFits = (shape: SeriesShape) =>
+  dailyFits(shape) && datedPoints(shape).length <= MAX_CALENDAR_DAYS;
 
 function WeekHeatChart({ shape, locale }: FormChartProps<'series'>) {
   const points = datedPoints(shape);
@@ -562,6 +816,7 @@ function WeekHeatChart({ shape, locale }: FormChartProps<'series'>) {
       ))}
       {cells.map(({ point, week, col, strength }) => (
         <rect
+          data-form-item={point.t}
           fill={`color-mix(in srgb, ${color} ${strength}%, ${INK.card})`}
           height={rowH - 2}
           key={point.index}
@@ -594,7 +849,7 @@ const weekHeat = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 70,
-  fits: dailyFits,
+  fits: calendarFits,
   Chart: WeekHeatChart,
   read: (shape, locale) => {
     const best = bestOf(shape, weekdayMeans(shape));
@@ -624,34 +879,57 @@ function WeekdayRoseChart({ shape, locale }: FormChartProps<'series'>) {
   return (
     <Chart height={190} label={shape.metric.label}>
       <circle cx={cx} cy={cy} fill="none" r={rMax} stroke={INK.line} />
-      {MONDAY_FIRST.map((day, k) => {
-        const mean = means.find((entry) => entry.day === day);
-        const a0 = -Math.PI / 2 + k * step + 0.05;
-        const a1 = a0 + step - 0.1;
-        const am = (a0 + a1) / 2;
-        const r1 = mean ? r0 + (Math.max(mean.value, 0) / max) * (rMax - r0) : r0;
-        return (
-          <g key={day}>
-            {mean ? (
-              <path
-                d={arcPath(cx, cy, r0, Math.max(r1, r0 + 1), a0, a1)}
-                data-form-best={mean === best ? '' : undefined}
-                fill={mean === best ? INK.accent : INK.dim}
+      <Sweep cx={cx} cy={cy} r={rMax + 24}>
+        {MONDAY_FIRST.map((day, k) => {
+          const mean = means.find((entry) => entry.day === day);
+          const a0 = -Math.PI / 2 + k * step + 0.05;
+          const a1 = a0 + step - 0.1;
+          const am = (a0 + a1) / 2;
+          const r1 = mean ? r0 + (Math.max(mean.value, 0) / max) * (rMax - r0) : r0;
+          return (
+            <g key={day}>
+              {mean ? (
+                <path
+                  d={arcPath(cx, cy, r0, Math.max(r1, r0 + 1), a0, a1)}
+                  data-form-best={mean === best ? '' : undefined}
+                  fill={mean === best ? INK.accent : INK.dim}
+                >
+                  <title>{`${weekdayName(day, locale, 'long')} · ${fmt(shape.metric, mean.value, locale)}`}</title>
+                </path>
+              ) : null}
+              <Label
+                anchor="middle"
+                tone="text"
+                x={cx + (rMax + 12) * Math.cos(am)}
+                y={cy + (rMax + 12) * Math.sin(am) + 4}
               >
-                <title>{`${weekdayName(day, locale, 'long')} · ${fmt(shape.metric, mean.value, locale)}`}</title>
-              </path>
-            ) : null}
-            <Label
-              anchor="middle"
-              tone="text"
-              x={cx + (rMax + 12) * Math.cos(am)}
-              y={cy + (rMax + 12) * Math.sin(am) + 4}
-            >
-              {weekdayName(day, locale, 'short').slice(0, 3)}
-            </Label>
-          </g>
-        );
-      })}
+                {weekdayName(day, locale, 'short').slice(0, 3)}
+              </Label>
+            </g>
+          );
+        })}
+      </Sweep>
+      <g data-form-days="">
+        {datedPoints(shape).map((point) => {
+          const k = MONDAY_FIRST.indexOf(point.date.getUTCDay());
+          // Each day sits in its weekday's sector at its own value, spread across the sector by
+          // week so the days of one weekday do not stack on one spot.
+          const spread = ((Math.floor(point.index / 7) % 5) + 1) / 6;
+          const a = -Math.PI / 2 + k * step + 0.05 + spread * (step - 0.1);
+          const r = r0 + (Math.max(point.value, 0) / max) * (rMax - r0);
+          return (
+            <circle
+              cx={n1(cx + Math.min(r, rMax + 6) * Math.cos(a))}
+              cy={n1(cy + Math.min(r, rMax + 6) * Math.sin(a))}
+              data-form-item={point.t}
+              fill={INK.text}
+              fillOpacity={0.55}
+              key={point.t}
+              r={2}
+            />
+          );
+        })}
+      </g>
     </Chart>
   );
 }
@@ -661,6 +939,7 @@ const weekdayRose = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 65,
+  prefers: () => prefer(3, 4, 'none'),
   fits: dailyFits,
   Chart: WeekdayRoseChart,
   read: (shape, locale) => {
@@ -711,28 +990,42 @@ function quartiles(values: readonly number[]): { q1: number; q3: number } {
 }
 
 function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
   const values = firstPoints(shape).map((point) => point.value);
   const buckets = bucketsOf(values);
-  const height = 116;
+  const height = fitHeight(box, 116, 100, 260);
   const base = height - 18;
-  const bw = VIEW_W / buckets.length;
+  const bw = W / buckets.length;
   const max = Math.max(...buckets.map((bucket) => bucket.count)) || 1;
   const mode = buckets.findIndex((bucket) => bucket.count === max);
   const y = (count: number) => base - (count / max) * (base - 14);
   const first = buckets[0];
   const last = buckets[buckets.length - 1];
+  // Every day is one unit of its bar's height: pointing at a slice reads that day.
+  const unit = base - y(1) || 1;
+  const filled = new Map<number, number>();
+  const days = firstPoints(shape).flatMap((point) => {
+    const i = buckets.findIndex((bucket) => point.value >= bucket.from && point.value < bucket.to);
+    if (i < 0) return [];
+    const below = filled.get(i) ?? 0;
+    filled.set(i, below + 1);
+    return [{ point, i, below }];
+  });
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart width={W} height={height} label={shape.metric.label}>
       {buckets.map((bucket, i) => (
         <g key={bucket.from}>
-          <rect
-            fill={i === mode ? INK.accent : INK.dim}
-            height={n1(base - y(bucket.count))}
-            rx={3}
-            width={n1(Math.max(bw - 4, 1))}
-            x={n1(i * bw + 2)}
-            y={n1(y(bucket.count))}
-          />
+          <Grow from="bottom" index={i}>
+            <rect
+              fill={i === mode ? INK.accent : INK.dim}
+              height={n1(base - y(bucket.count))}
+              rx={3}
+              width={n1(Math.max(bw - 4, 1))}
+              x={n1(i * bw + 2)}
+              y={n1(y(bucket.count))}
+            />
+          </Grow>
           {bucket.count > 0 ? (
             <Label anchor="middle" tone="value" x={i * bw + bw / 2} y={y(bucket.count) - 4}>
               {String(bucket.count)}
@@ -740,13 +1033,26 @@ function HistogramChart({ shape, locale }: FormChartProps<'series'>) {
           ) : null}
         </g>
       ))}
+      <g data-form-days="">
+        {days.map(({ point, i, below }) => (
+          <rect
+            data-form-item={point.t}
+            fill="transparent"
+            height={n1(unit)}
+            key={point.t}
+            width={n1(Math.max(bw - 4, 1))}
+            x={n1(i * bw + 2)}
+            y={n1(base - (below + 1) * unit)}
+          />
+        ))}
+      </g>
       {first ? (
         <Label x={0} y={height - 4}>
           {fmt(shape.metric, first.from, locale)}
         </Label>
       ) : null}
       {last ? (
-        <Label anchor="end" x={VIEW_W} y={height - 4}>
+        <Label anchor="end" x={W} y={height - 4}>
           {fmt(shape.metric, last.to, locale)}
         </Label>
       ) : null}
@@ -759,6 +1065,7 @@ const histogram = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 55,
+  prefers: () => prefer(4, 6, 'x'),
   fits: (shape) => firstPoints(shape).length >= 14,
   Chart: HistogramChart,
   read: (shape, locale) => {
@@ -784,7 +1091,12 @@ const histogram = defineForm({
 
 // --- events-line -----------------------------------------------------------------------------
 
-type TimelineEvent = { t: string; title: string; detail: string; tone: 'accent' | 'good' | 'bad' };
+export type TimelineEvent = {
+  t: string;
+  title: string;
+  detail: string;
+  tone: 'accent' | 'good' | 'bad';
+};
 
 function windowOf(shape: SeriesShape): { from: Date; to: Date } | null {
   const points = shape.series[0]?.points ?? [];
@@ -811,7 +1123,7 @@ function timelineOf(
   shape: SeriesShape,
   locale: ArchetypeLocale,
 ): { events: TimelineEvent[]; derived: boolean } {
-  const fromPayload = eventsInWindow(shape).slice(0, 4);
+  const fromPayload = eventsInWindow(shape);
   if (fromPayload.length > 0) {
     return {
       derived: false,
@@ -832,8 +1144,8 @@ function timelineOf(
     (top, point) => (point.value < top.value ? point : top),
     points[0] as Measured,
   );
-  const highTone = shape.metric.lowIsGood ? 'bad' : 'good';
-  const lowTone = shape.metric.lowIsGood ? 'good' : 'bad';
+  const highTone = shape.metric.neutral ? 'accent' : shape.metric.lowIsGood ? 'bad' : 'good';
+  const lowTone = shape.metric.neutral ? 'accent' : shape.metric.lowIsGood ? 'good' : 'bad';
   const events: TimelineEvent[] = [
     {
       t: high.t,
@@ -852,9 +1164,116 @@ function timelineOf(
   return { derived: true, events: events.sort((a, b) => index(a.t) - index(b.t)) };
 }
 
+/** The events of one day, or of neighbouring days whose labels had no room apart: one mark. */
+type EventGroup = { events: TimelineEvent[] };
+
+/** A group with its label placed: the row it sits in and the box it takes. */
+export type PlacedEventGroup = {
+  events: TimelineEvent[];
+  /** Where the group's first event falls, in viewBox units. */
+  x: number;
+  row: 0 | 1;
+  left: number;
+  width: number;
+  title: string;
+  detail: string;
+};
+
+const EVENT_LABEL_SIZE = 11;
+/** Room kept between two labels in one row, and around a mark's leader under a label. */
+const EVENT_LABEL_GAP = 8;
+
+const groupKey = (t: string) => (dayOf(t) ? t.slice(0, 10) : t);
+
+function groupWords(
+  group: EventGroup,
+  locale: ArchetypeLocale,
+  maxWidth: number,
+): { title: string; detail: string } {
+  const first = group.events[0] as TimelineEvent;
+  const last = group.events[group.events.length - 1] as TimelineEvent;
+  const more = group.events.length - 1;
+  const when =
+    groupKey(first.t) === groupKey(last.t)
+      ? first.detail
+      : `${dayOf(first.t) ? shortDay(first.t, locale) : first.t} – ${dayOf(last.t) ? shortDay(last.t, locale) : last.t}`;
+  return {
+    title: clipToWidth(first.title, maxWidth, EVENT_LABEL_SIZE),
+    detail: clipToWidth(
+      more > 0 ? `${when} · +${more} ${say(locale, 'más', 'more')}` : when,
+      maxWidth,
+      EVENT_LABEL_SIZE,
+    ),
+  };
+}
+
+/**
+ * Event labels in two rows over the line, none over another. Events of one day are one mark with
+ * a count ("13 oct · +3 más"); a mark whose label finds no room in either row (nor beside the
+ * leader of a mark in the other row) joins the mark before it, which then names the span.
+ */
+export function placeEventLabels(
+  events: readonly TimelineEvent[],
+  xOf: (t: string) => number,
+  width: number,
+  locale: ArchetypeLocale,
+): PlacedEventGroup[] {
+  let groups: EventGroup[] = [];
+  for (const event of events) {
+    const last = groups[groups.length - 1];
+    const lastEvent = last?.events[last.events.length - 1];
+    if (last && lastEvent && groupKey(lastEvent.t) === groupKey(event.t)) last.events.push(event);
+    else groups.push({ events: [event] });
+  }
+  const maxWidth = Math.min(150, width * 0.46);
+  for (let guard = 0; guard <= events.length; guard += 1) {
+    const placed: PlacedEventGroup[] = [];
+    let clash = -1;
+    for (const [index, group] of groups.entries()) {
+      const words = groupWords(group, locale, maxWidth);
+      const w = Math.max(
+        labelWidth(words.title, EVENT_LABEL_SIZE),
+        labelWidth(words.detail, EVENT_LABEL_SIZE),
+      );
+      const x = xOf((group.events[0] as TimelineEvent).t);
+      const left = Math.min(Math.max(x - w / 2, 2), Math.max(2, width - 2 - w));
+      const free = (row: 0 | 1) =>
+        placed.every((other) => {
+          if (other.row === row)
+            return (
+              left >= other.left + other.width + EVENT_LABEL_GAP ||
+              left + w + EVENT_LABEL_GAP <= other.left
+            );
+          // The upper row's leaders run down through the lower row: no label over one.
+          const [upper, lower] = row === 0 ? [{ x }, other] : [other, { left, width: w }];
+          return (
+            upper.x < lower.left - EVENT_LABEL_GAP / 2 ||
+            upper.x > lower.left + lower.width + EVENT_LABEL_GAP / 2
+          );
+        });
+      const row = free(0) ? 0 : free(1) ? 1 : null;
+      if (row === null) {
+        clash = index;
+        break;
+      }
+      placed.push({ events: group.events, x, row, left, width: w, ...words });
+    }
+    if (clash <= 0) return placed;
+    const before = groups[clash - 1] as EventGroup;
+    const joined = { events: [...before.events, ...(groups[clash] as EventGroup).events] };
+    groups = [...groups.slice(0, clash - 1), joined, ...groups.slice(clash + 1)];
+  }
+  return [];
+}
+
+/** Rows of event labels: a title and its day, then the next row under it. */
+const EVENT_ROW_H = 30;
+const EVENT_TITLE_Y = 11;
+
 function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
-  const height = 130;
-  const mid = 70;
+  const box = useChartBox();
+  const W = box.w;
+  const height = fitHeight(box, 130, 110, 240);
   const { events } = timelineOf(shape, locale);
   const window = windowOf(shape);
   const points = shape.series[0]?.points ?? [];
@@ -868,34 +1287,86 @@ function EventsLineChart({ shape, locale }: FormChartProps<'series'>) {
     const index = points.findIndex((point) => point.t === t);
     return Math.max(index, 0) / total;
   };
+  const xOf = (t: string) => 8 + position(t) * (W - 16);
+  // The metric itself, under the marks: the line the events happened to.
+  const measured = firstPoints(shape);
+  const values = measured.map((point) => point.value);
+  const min = values.length ? Math.min(...values) : 0;
+  const span = values.length ? Math.max(...values) - min || 1 : 1;
+  const base = height - 18;
+  const top = EVENT_ROW_H * 2 + 6;
+  const y = (value: number) => base - ((value - min) / span) * (base - top);
+  const valueAt = new Map(measured.map((point) => [point.t, point.value]));
+  const groups = placeEventLabels(events, xOf, W, locale);
   const color = { accent: INK.accent, good: INK.good, bad: INK.bad } as const;
+  const first = points[0]?.t;
+  const last = points[points.length - 1]?.t;
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} strokeWidth={2} x1={10} x2={VIEW_W - 10} y1={mid} y2={mid} />
-      {events.map((event, i) => {
-        const x = 10 + position(event.t) * (VIEW_W - 20);
-        const up = i % 2 === 0;
-        const anchor = anchorFor(x);
-        const ty = up ? mid - 44 : mid + 32;
+    <Chart width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} x1={0} x2={W} y1={base} y2={base} />
+      <LineLayer
+        height={height}
+        lines={[
+          {
+            key: shape.series[0]?.key ?? 'series',
+            color: INK.accent,
+            runs: joinedRuns([measured.map((point) => ({ x: xOf(point.t), y: y(point.value) }))]),
+            fillTo: base,
+            fillOpacity: 0.08,
+          },
+        ]}
+        width={W}
+      />
+      {groups.map((group) => {
+        const lead = group.events[0] as TimelineEvent;
+        const titleY = EVENT_TITLE_Y + group.row * EVENT_ROW_H;
+        const markY = (t: string) => {
+          const value = valueAt.get(t);
+          return value === undefined ? base : y(value);
+        };
         return (
-          <g data-form-event="" key={`${event.t}-${event.title}`}>
+          <g
+            data-form-event=""
+            data-form-event-count={group.events.length}
+            data-form-item={valueAt.has(lead.t) ? lead.t : undefined}
+            key={`${lead.t}-${lead.title}`}
+          >
             <line
-              stroke={color[event.tone]}
-              x1={n1(x)}
-              x2={n1(x)}
-              y1={mid}
-              y2={up ? mid - 18 : mid + 18}
+              stroke={color[lead.tone]}
+              strokeOpacity={0.6}
+              x1={n1(group.x)}
+              x2={n1(group.x)}
+              y1={titleY + 18}
+              y2={n1(markY(lead.t))}
             />
-            <circle cx={n1(x)} cy={mid} fill={color[event.tone]} r={5} />
-            <Label anchor={anchor} max={24} tone="text" x={x} y={ty}>
-              {event.title}
+            {[...new Set(group.events.map((event) => event.t))].map((t) => (
+              <circle
+                cx={n1(xOf(t))}
+                cy={n1(markY(t))}
+                fill={color[lead.tone]}
+                key={t}
+                r={t === lead.t ? 4.5 : 3}
+              />
+            ))}
+            <Label short={group.title} tone="text" x={group.left} y={titleY}>
+              {group.events.map((event) => event.title).join(' · ')}
             </Label>
-            <Label anchor={anchor} max={28} x={x} y={ty + 14}>
-              {event.detail}
+            <Label x={group.left} y={titleY + 14}>
+              {group.detail}
             </Label>
           </g>
         );
       })}
+      {first ? (
+        <Label x={0} y={height - 4}>
+          {pointLabel(first, shape.granularity, locale)}
+        </Label>
+      ) : null}
+      {last ? (
+        <Label anchor="end" x={W} y={height - 4}>
+          {pointLabel(last, shape.granularity, locale)}
+        </Label>
+      ) : null}
     </Chart>
   );
 }
@@ -905,6 +1376,7 @@ const eventsLine = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 75,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   fits: (shape) => eventsInWindow(shape).length >= 1 || firstPoints(shape).length >= 10,
   Chart: EventsLineChart,
   read: (shape, locale) => {
@@ -962,33 +1434,49 @@ function monthOf(shape: SeriesShape) {
 }
 
 function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
+  const box = useChartBox();
+  const W = box.w;
   const month = monthOf(shape);
   if (!month) return null;
-  const height = 120;
+  const height = fitHeight(box, 120, 100, 280);
   const base = height - 18;
   const top = Math.max(month.projected, month.sum) * 1.05 || 1;
-  const x = (day: number) => 8 + ((day - 1) / Math.max(month.days - 1, 1)) * (VIEW_W - 16);
+  const x = (day: number) => 8 + ((day - 1) / Math.max(month.days - 1, 1)) * (W - 16);
   const y = (value: number) => base - (value / top) * (base - 12);
   let running = 0;
   const coords = month.inMonth.map((point) => {
     running += point.value;
-    return { x: x(point.date.getUTCDate()), y: y(running) };
+    return { t: point.t, x: x(point.date.getUTCDate()), y: y(running) };
   });
   const firstDay = month.inMonth[0]?.date.getUTCDate() ?? 1;
   const end = coords[coords.length - 1];
-  const monthName = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
+  const monthName = dateFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
     new Date(Date.UTC(month.year, month.month, 15)),
   );
   return (
-    <Chart height={height} label={shape.metric.label}>
-      <line stroke={INK.line} x1={8} x2={VIEW_W - 8} y1={base} y2={base} />
-      <polyline
-        fill="none"
-        points={`${n1(x(firstDay))},${n1(y(0))} ${linePath(coords)}`}
-        stroke={INK.accent}
-        strokeLinejoin="round"
-        strokeWidth={2.4}
-      />
+    <Chart width={W} height={height} label={shape.metric.label}>
+      <line stroke={INK.line} x1={8} x2={W - 8} y1={base} y2={base} />
+      <DrawIn>
+        <polyline
+          fill="none"
+          points={`${n1(x(firstDay))},${n1(y(0))} ${linePath(coords)}`}
+          stroke={INK.accent}
+          strokeLinejoin="round"
+          strokeWidth={2.4}
+        />
+      </DrawIn>
+      <g data-form-days="">
+        {coords.map((coord) => (
+          <circle
+            cx={n1(coord.x)}
+            cy={n1(coord.y)}
+            data-form-item={coord.t}
+            fill={INK.accent}
+            key={coord.t}
+            r={2.2}
+          />
+        ))}
+      </g>
       {end ? (
         <>
           <line
@@ -1008,7 +1496,7 @@ function MonthPaceChart({ shape, locale }: FormChartProps<'series'>) {
         </>
       ) : null}
       <Label x={8} y={height - 4}>{`1 ${monthName}`}</Label>
-      <Label anchor="end" x={VIEW_W - 8} y={height - 4}>{`${month.days} ${monthName}`}</Label>
+      <Label anchor="end" x={W - 8} y={height - 4}>{`${month.days} ${monthName}`}</Label>
     </Chart>
   );
 }
@@ -1018,6 +1506,7 @@ const monthPace = defineForm({
   kind: 'series' as const,
   family: 'time',
   rank: 60,
+  prefers: (shape) => seriesPrefers(longestSeries(shape), 1, LINE_POINT_PX),
   estimate: true,
   fits: (shape) =>
     shape.granularity === 'day' &&

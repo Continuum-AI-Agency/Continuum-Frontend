@@ -221,14 +221,18 @@ async function expectOnTop(locator: Locator, timeout?: number): Promise<void> {
 
 const POINTER_AWAY = { x: DESKTOP.width - 40, y: DESKTOP.height / 2 };
 const rail = (page: Page) => page.locator('[data-side="left"][data-state]');
-const widgetCard = (page: Page) => page.getByTestId('sidebar-billing-card');
+// The plan and credits moved from the rail's widget to the avatar's profile menu (Live top bars,
+// 2026-12-14): "Plan y créditos ›" carries the same accessible name and opens the same breakdown.
+const widgetCard = (page: Page) => page.getByTestId('profile-billing-card');
+const widget = (page: Page) => page.getByTestId('profile-billing');
 
-// This wave ships the widget and its preview, not AppSidebar's hover-expand — and that
-// hover-expand races the Canvas: its `?roomId=` write after load re-collapses a hovered rail
-// (the BUG-198 guard), and a lost mouseleave leaves one stuck open. So the rail is set
-// explicitly with the sidebar's own shortcut (Ctrl/Cmd+B), which pins the state AND clears any
-// hover-expand on every press, with the pointer parked away so nothing re-hovers it.
+// This wave ships the breakdown, not AppSidebar's hover-expand — and that hover-expand races the
+// Canvas: its `?roomId=` write after load re-collapses a hovered rail (the BUG-198 guard), and a
+// lost mouseleave leaves one stuck open. So the rail is set explicitly with the sidebar's own
+// shortcut (Ctrl/Cmd+B), which pins the state AND clears any hover-expand on every press, with
+// the pointer parked away so nothing re-hovers it.
 async function pinRail(page: Page, state: 'expanded' | 'collapsed'): Promise<void> {
+  await page.keyboard.press('Escape');
   await page.mouse.move(POINTER_AWAY.x, POINTER_AWAY.y);
   await expect(async () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -237,32 +241,37 @@ async function pinRail(page: Page, state: 'expanded' | 'collapsed'): Promise<voi
   }).toPass({ timeout: 15_000 });
 }
 
-/**
- * Opens the widget's preview by keyboard focus (it opens on :focus-visible, which a keypress
- * makes it) and returns it once it is painted on top. Independent of the rail's state.
- */
+/** Opens the profile menu (the avatar at the bottom of the rail) and returns its billing row. */
+async function openProfileMenu(page: Page, scope: Page | Locator = page): Promise<Locator> {
+  const row = widget(page);
+  if (await row.isVisible().catch(() => false)) return row;
+  await scope.getByTestId('profile-menu-trigger').first().click();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  return row;
+}
+
+/** Opens the breakdown by keyboard (the submenu opens on ArrowRight) and returns it on top. */
 async function focusOpen(page: Page): Promise<Locator> {
-  const widget = page.getByTestId('sidebar-billing');
   const card = widgetCard(page);
-  await page.mouse.move(POINTER_AWAY.x, POINTER_AWAY.y);
   await expect(async () => {
-    await widget.blur();
-    await expect(card).toBeHidden({ timeout: 5_000 });
-    await page.keyboard.press('Shift');
-    await widget.focus();
+    const row = await openProfileMenu(page);
+    await row.focus();
+    await page.keyboard.press('ArrowRight');
     await expectOnTop(card, 5_000);
   }).toPass({ timeout: 60_000 });
   return card;
 }
 
 async function closePreview(page: Page): Promise<void> {
-  await page.getByTestId('sidebar-billing').blur();
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('profile-menu')).toBeHidden({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await page.mouse.move(POINTER_AWAY.x, POINTER_AWAY.y);
-  await expect(widgetCard(page)).toBeHidden();
 }
 
-// The widget, captured with the preview open, on a pinned-expanded and a collapsed rail. Leaves
-// the rail collapsed, which is the app's default.
+// The breakdown, captured open, on a pinned-expanded and a collapsed rail. Leaves the rail
+// collapsed, which is the app's default.
 async function shootWidget(page: Page, name: string): Promise<void> {
   mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const capture = (file: string) =>
@@ -280,37 +289,38 @@ async function shootWidget(page: Page, name: string): Promise<void> {
   }
 }
 
-// On a phone the sidebar is a sheet opened from the header. The full-bleed Canvas covers the
-// header, so this capture is taken on a regular page.
+// On a phone the sidebar is a sheet opened from the header; the profile menu opens from the
+// avatar inside it. The full-bleed Canvas covers the header, so this is taken on a regular page.
 async function shootWidgetMobile(page: Page, name: string): Promise<void> {
   mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.setViewportSize(MOBILE);
   await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
-  const widget = page.getByRole('dialog').getByTestId('sidebar-billing');
-  await expect(widget).toBeVisible();
+  const row = await openProfileMenu(page, page.getByRole('dialog'));
+  await expect(row).toBeVisible();
   await page.screenshot({
     path: path.join(SCREENSHOT_DIR, `${name}-${MOBILE.width}x${MOBILE.height}.png`),
     animations: 'disabled',
     style: HIDE_TOASTS,
   });
+  await closePreview(page);
   await page.keyboard.press('Escape');
-  await expect(widget).toBeHidden();
   await page.setViewportSize(DESKTOP);
 }
 
-/** The widget's open preview card (keyboard path; see focusOpen). */
+/** The open breakdown (keyboard path; see focusOpen). */
 function openWidgetPreview(page: Page): Promise<Locator> {
   return focusOpen(page);
 }
 
 /**
- * Hovering opens the same preview. Checked on a page nothing rewrites the URL of, and only the
- * preview is asserted — never the rail's hover-expand.
+ * Hovering the row opens the same breakdown. Checked on a page nothing rewrites the URL of, and
+ * only the breakdown is asserted — never the rail's hover-expand.
  */
 async function expectHoverOpensPreview(page: Page): Promise<void> {
   await expect(async () => {
     await closePreview(page);
-    await page.getByTestId('sidebar-billing').hover();
+    const row = await openProfileMenu(page);
+    await row.hover();
     await expectOnTop(widgetCard(page), 5_000);
   }).toPass({ timeout: 60_000 });
   await closePreview(page);
@@ -526,17 +536,16 @@ test.describe('billing:settings:e2e:bench', () => {
         },
       );
 
-      await step('sidebar widget shows Organic Plus · 1,000 credits on the Canvas', async () => {
+      await step('Plan y créditos shows Organic Plus · 1,000 credits on the Canvas', async () => {
         await page.goto('/ai-studio');
-        const widget = page.getByTestId('sidebar-billing');
-        await expect(widget).toHaveAccessibleName(
-          'Billing: Organic Plus, 1,000 credits remaining',
-          { timeout: 120_000 },
-        );
+        await expect(page.getByTestId('profile-menu-trigger')).toBeVisible({ timeout: 120_000 });
+        const row = await openProfileMenu(page);
+        await expect(row).toHaveAccessibleName('Billing: Organic Plus, 1,000 credits remaining', {
+          timeout: 120_000,
+        });
         await expect(page).toHaveURL(/\/ai-studio/);
         const card = await openWidgetPreview(page);
-        await expect(widget).toContainText('Organic Plus');
-        await expect(widget).toContainText('1,000 credits');
+        await expect(card).toContainText('Organic Plus');
         await expect(card).toContainText('1,000 credits remaining');
         await expect(card).toContainText(/Included left this period\s*1,000 of 1,000/);
         await expect(card).toContainText(/Rollover\s*0/);
@@ -549,15 +558,16 @@ test.describe('billing:settings:e2e:bench', () => {
       await step(
         'clicking the widget lands on Billing with the credit-pack section in view',
         async () => {
-          // Pinned open, the widget does not move under the pointer mid-click.
+          // Pinned open, the rail does not move under the pointer mid-click.
           await pinRail(page, 'expanded');
-          await page.getByTestId('sidebar-billing').click();
+          await openWidgetPreview(page);
+          await page.getByTestId('profile-billing-open').click();
           await page.waitForURL(/\/settings\?section=billing#credits$/);
           const credits = page.locator('#credits');
           await expect(credits).toBeInViewport({ timeout: 60_000 });
           await expect(credits).toHaveAttribute('data-highlighted', 'true');
           await expect(credits.getByRole('button', { name: 'Buy credits' })).toBeVisible();
-          await expect(page.getByTestId('sidebar-billing')).toHaveAccessibleName(
+          await expect(await openProfileMenu(page)).toHaveAccessibleName(
             'Billing: Organic Plus, 1,000 credits remaining',
           );
           await expectHoverOpensPreview(page);
@@ -646,9 +656,10 @@ test.describe('billing:settings:e2e:bench', () => {
       });
 
       await step('the member still sees the brand plan and credits in the sidebar', async () => {
-        await expect(page.getByTestId('sidebar-billing')).toHaveAccessibleName(
+        await expect(await openProfileMenu(page)).toHaveAccessibleName(
           'Billing: Organic Plus, 1,000 credits remaining',
         );
+        await closePreview(page);
       });
 
       await step('billing-api answers the member 403 billing_manager_required', async () => {
@@ -682,11 +693,11 @@ test.describe('billing:settings:e2e:bench', () => {
         await shoot(page, 'contract-managed');
       });
 
-      await step('the Contract widget reads Managed plan · unmetered', async () => {
-        const widget = page.getByTestId('sidebar-billing');
-        await expect(widget).toHaveAccessibleName('Billing: Managed plan · unmetered');
+      await step('the Contract plan reads Managed plan · unmetered', async () => {
+        const row = await openProfileMenu(page);
+        await expect(row).toHaveAccessibleName('Billing: Managed plan · unmetered');
         const card = await openWidgetPreview(page);
-        await expect(widget).toContainText('Managed plan · unmetered');
+        await expect(card).toContainText('Managed plan');
         await expect(card).toContainText("Canvas use isn't metered");
         await shootWidget(page, 'widget-contract');
         await shootWidgetMobile(page, 'widget-contract');
@@ -819,29 +830,32 @@ test.describe('billing:settings:e2e:bench', () => {
 
     try {
       const before = await wallets();
-      const sessionId = await step('the X section sells an X pack through payment Checkout', async () => {
-        await page.goto(billingSettingsPath);
-        await expect(xCredits.getByTestId('x-credits-available')).toBeVisible();
-        await xCredits.getByTestId('top-up-pack-1').click();
-        await xCredits.getByRole('button', { name: 'Buy X credits · $10' }).click();
-        await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 60_000 });
-        const id = page.url().match(/cs_test_[A-Za-z0-9]+/)?.[0];
-        if (!id) throw new Error(`no test-mode session id in ${page.url()}`);
-        const session = await stripe.checkout.sessions.retrieve(id);
-        expect(session).toMatchObject({
-          livemode: false,
-          mode: 'payment',
-          customer: customerId,
-          amount_total: 1_000,
-          metadata: {
-            continuum_brand_id: ownerBrandId,
-            continuum_credit_pack: '1',
-            continuum_credit_wallet: 'x',
-          },
-        });
-        expect(session.success_url).toContain('xbalance=');
-        return id;
-      });
+      const sessionId = await step(
+        'the X section sells an X pack through payment Checkout',
+        async () => {
+          await page.goto(billingSettingsPath);
+          await expect(xCredits.getByTestId('x-credits-available')).toBeVisible();
+          await xCredits.getByTestId('top-up-pack-1').click();
+          await xCredits.getByRole('button', { name: 'Buy X credits · $10' }).click();
+          await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 60_000 });
+          const id = page.url().match(/cs_test_[A-Za-z0-9]+/)?.[0];
+          if (!id) throw new Error(`no test-mode session id in ${page.url()}`);
+          const session = await stripe.checkout.sessions.retrieve(id);
+          expect(session).toMatchObject({
+            livemode: false,
+            mode: 'payment',
+            customer: customerId,
+            amount_total: 1_000,
+            metadata: {
+              continuum_brand_id: ownerBrandId,
+              continuum_credit_pack: '1',
+              continuum_credit_wallet: 'x',
+            },
+          });
+          expect(session.success_url).toContain('xbalance=');
+          return id;
+        },
+      );
 
       await step('pay with 4242 and return to Settings → Billing', async () => {
         await payWithTestCard(page, EMAILS.owner);

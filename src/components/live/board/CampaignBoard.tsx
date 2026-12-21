@@ -18,10 +18,10 @@ import {
 import { CheckCheck, Inbox, Rocket } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { ArchetypeBody } from '@/components/live/archetypes';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { FigureValue, ToneBadge, ToneDot } from '@/components/live/archetypes/primitives';
-import { openInbox } from '@/components/live/organic';
+import { openInbox } from '@/components/live/organic/api';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
@@ -130,7 +130,7 @@ function StageColumn({
       aria-label={column.label}
       className={cn(
         'flex min-w-0 flex-col gap-2 rounded-lg bg-muted/40 p-2',
-        column.tone === 'warning' && 'ring-1 ring-amber-500/30',
+        column.tone === 'warning' && 'ring-1 ring-warning/30',
       )}
       data-stage={column.key}
     >

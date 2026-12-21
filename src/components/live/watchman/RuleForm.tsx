@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { ApiError } from '@/lib/api/errors';
+import { useLiveErrorText } from '../errorCopy';
 import { useCreateRule, useUpdateRule, useWatchScopes } from './api';
 import { useWatchmanCopy, WATCHABLE_METRICS } from './copy';
 
@@ -52,6 +52,7 @@ type RuleFormProps = {
 
 export function RuleForm({ brandId, rule, onDone, onCancel }: RuleFormProps) {
   const copy = useWatchmanCopy();
+  const liveErrorText = useLiveErrorText();
   const editing = Boolean(rule);
   const scopes = useWatchScopes(brandId, !editing);
   const create = useCreateRule(brandId);
@@ -82,10 +83,7 @@ export function RuleForm({ brandId, rule, onDone, onCancel }: RuleFormProps) {
     !(chosen?.level === 'portfolio' && ruleWindow === 'd1');
   const pending = create.isPending || update.isPending;
   const error = create.error ?? update.error;
-  const errorText =
-    error instanceof ApiError
-      ? ((error.payload as { message?: string } | undefined)?.message ?? error.message)
-      : error?.message;
+  const errorText = error ? liveErrorText(error, copy.failed) : null;
 
   const submit = async () => {
     if (!valid) return;

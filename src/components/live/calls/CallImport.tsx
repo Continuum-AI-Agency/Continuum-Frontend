@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useBrandRole } from '@/lib/library/useBrandRole';
 import { cn } from '@/lib/utils';
 import { useCreateCall } from './api';
 import { CallReview, type CallReviewProps } from './CallReview';
@@ -58,6 +59,12 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
       setFileError(copy.fileUnsupported);
     }
   };
+
+  // A brand's client files no calls (the Backend refuses them): no form that can only fail. The
+  // role is widened as BoardPrivacy reads it (brand_role also answers `client`); while it loads, or
+  // when it cannot be read, the form shows and the server still decides.
+  const role: string | null | undefined = useBrandRole(brandId);
+  if (role === 'client') return null;
 
   const submit = () => {
     const source: LiveCallSource = file ? 'upload' : 'paste';

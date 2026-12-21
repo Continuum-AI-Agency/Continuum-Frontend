@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import recordedJson from './__fixtures__/context.recorded.json';
 import type * as ContextModule from './index';
 
@@ -74,7 +75,8 @@ afterEach(() => {
 });
 
 /** The one app message the drawer reads: the Sheet's close label. */
-const SHEET_MESSAGES = { common: { close_7d9eb7a: 'Close' } };
+// The sheet's close label, and the dashboard catalog the shared Live states (states/) speak from.
+const SHEET_MESSAGES = { common: { close_7d9eb7a: 'Close' }, dashboard: dashboardEs };
 
 function Providers({ locale, children }: { locale: string; children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -156,10 +158,33 @@ describe('context meter + drawer on recorded beta-brand context', () => {
     });
     await within(drawer).findByText('Guardado en el conocimiento de marca');
     if (next) {
-      expect(
-        await within(drawer).findByRole('heading', { name: next.question.es }),
-      ).toBeTruthy();
+      expect(await within(drawer).findByRole('heading', { name: next.question.es })).toBeTruthy();
       expect(within(drawer).getAllByTestId('context-question').length).toBe(1);
+    }
+  });
+
+  it('closes a question as "No es importante" without answering it, and asks the next', async () => {
+    render(
+      <Providers locale="es">
+        <Context.ContextMeterButton brandId={BRAND} />
+      </Providers>,
+    );
+    const drawer = await openDrawer();
+    const [first, next] = QUESTIONS.questions;
+    if (!first) throw new Error('the recorded context has no question');
+    const card = await within(drawer).findByTestId('context-question');
+    fireEvent.click(within(card).getByTestId('context-not-important'));
+    await waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({
+      brandId: BRAND,
+      questionKey: first.key,
+      answer: 'No es importante',
+      locale: 'es',
+      skip: true,
+    });
+    await within(drawer).findByText('No se vuelve a preguntar');
+    if (next) {
+      expect(await within(drawer).findByRole('heading', { name: next.question.es })).toBeTruthy();
     }
   });
 

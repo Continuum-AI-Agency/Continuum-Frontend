@@ -41,7 +41,7 @@
   "shared_via_continuum_a8b0db5": "Compartilhado pelo Continuum",
   "previous_a57b08a": "Anterior",
   "this_link_is_invalid_or_has_expired_5998ac3": "Este link é inválido ou expirou.",
-  "10_contact_us_6ceee7b": "10. Fale conosco",
+  "10_contact_us_6ceee7b": "11. Fale conosco",
   "12_contact_us_0e66d2d": "12. Fale conosco",
   "this_window_will_close_automatically_05b09c1": "Esta janela será fechada automaticamente.",
   "checking_ec963ff": "Verificando…",
@@ -258,5 +258,16 @@
   "roleViewer": "Visualizador",
   "reviewer": "Revisor",
   "sharedCollectionDefault": "Coleção compartilhada",
-  "sharedAssetDefault": "Arquivo compartilhado"
+  "sharedAssetDefault": "Arquivo compartilhado",
+  "liveHandoffTitle": "Este quadro do Live pertence a outra conta",
+  "liveHandoffSignedInAs": "Você entrou no Continuum como {email}, e esta conta não pode abrir a marca a que este quadro pertence.",
+  "liveHandoffSignedInUnknown": "A conta do Continuum conectada aqui não pode abrir a marca a que este quadro pertence.",
+  "liveHandoffSwitchHint": "O Claude pode estar conectado com outra conta do Continuum. Saia, entre com essa conta e abra o link pelo Claude novamente.",
+  "liveHandoffSwitchAccount": "Trocar de conta",
+  "liveHandoffStay": "Ficar no meu painel",
+  "privacyGoogleHeading": "10. Dados de usuário do Google",
+  "privacyGoogleAccess": "Se você conectar o Google Drive, o Continuum pede acesso apenas aos arquivos que você escolhe no seletor de arquivos do Google (a permissão “drive.file”), além do seu nome e e-mail para mostrar qual conta do Google está conectada. Copiamos os arquivos escolhidos para a base de conhecimento da sua marca para que os recursos do Continuum, incluindo os de IA, possam lê-los para você. Não podemos ver nem abrir nenhum outro arquivo do seu Drive.",
+  "privacyGoogleLimitedUse": "O uso e a transferência, pelo Continuum, de informações recebidas das APIs do Google para qualquer outro aplicativo seguirão a <policy>Política de dados do usuário dos serviços de API do Google</policy>, incluindo os requisitos de uso limitado.",
+  "privacyGoogleNoTraining": "Não usamos dados de usuário do Google para desenvolver, melhorar ou treinar modelos gerais de IA ou aprendizado de máquina, não os vendemos e não os usamos para publicidade. As pessoas do Continuum não os leem, a menos que você peça suporte ou que seja necessário por segurança ou para cumprir a lei.",
+  "privacyGoogleRetention": "Os arquivos importados ficam na sua base de conhecimento até você arquivá-los. Um arquivo arquivado deixa de ser usado imediatamente e é excluído 30 dias depois. Você pode desconectar o Google a qualquer momento em Configurações; quando nenhuma conexão do Continuum usa mais essa conta do Google, também revogamos nosso acesso no Google. Você pode remover o acesso do Continuum a qualquer momento nas conexões de terceiros da sua Conta do Google e pode nos pedir para excluir os dados importados escrevendo para o endereço abaixo."
 }

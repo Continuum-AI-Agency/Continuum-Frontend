@@ -15,19 +15,19 @@ import type { ArchetypeViewProps } from '../types';
 const SEVERITY = {
   info: {
     icon: Info,
-    text: 'text-sky-700 dark:text-sky-300',
-    stripe: 'bg-sky-500',
-    border: 'border-sky-500/30',
+    text: 'text-[var(--live-info-ink)]',
+    stripe: 'bg-[var(--live-info)]',
+    border: 'border-[color-mix(in_srgb,var(--live-info)_30%,transparent)]',
   },
   warning: {
     icon: TriangleAlert,
-    text: 'text-amber-800 dark:text-amber-300',
+    text: 'text-[var(--live-warn-ink)]',
     stripe: 'bg-warning',
     border: 'border-warning/40',
   },
   critical: {
     icon: OctagonAlert,
-    text: 'text-red-700 dark:text-red-300',
+    text: 'text-destructive-ink',
     stripe: 'bg-destructive',
     border: 'border-destructive/40',
   },

@@ -158,6 +158,47 @@ describe('renderForcedBrandBlock', () => {
   });
 });
 
+// HyperFrames writes HTML: a hex is a CSS value it sets, and a family name is a font stack it
+// declares. It never receives the palette swatch image, so the described block above left a
+// brand without an uploaded design system with no colour and no typeface at all (the
+// hyperframes:brand bench, 2026-11-10). The literal rendering is for that surface only.
+describe('renderForcedBrandBlock — literal tokens (HTML composition)', () => {
+  it('states every brand hex with its role', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['colors'], { tokens: 'literal' });
+    expect(block).toContain('#0a1f44 (primary, Navy)');
+    expect(block).toContain('#f5a623 (accent)');
+    expect(block).not.toContain('palette swatch');
+  });
+
+  it('names every family with its role and note', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['typography'], { tokens: 'literal' });
+    expect(block).toContain('"Söhne" (display — Semibold for headlines)');
+    expect(block).toContain('"Inter" (body)');
+  });
+
+  it('still says the values are styling, never copy', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['full'], { tokens: 'literal' });
+    expect(block).toContain('NEVER text to render');
+    expect(block).toContain('CSS');
+  });
+
+  it('narrowing still narrows', () => {
+    const { block, renderedPieces } = renderForcedBrandBlock(makeTokens(), ['colors'], {
+      tokens: 'literal',
+    });
+    expect(renderedPieces).toEqual(['colors']);
+    expect(block).not.toContain('Typography');
+  });
+
+  it('leaves the described default untouched for every other consumer', () => {
+    const described = renderForcedBrandBlock(makeTokens(), ['full']);
+    expect(renderForcedBrandBlock(makeTokens(), ['full'], { tokens: 'described' })).toEqual(
+      described,
+    );
+    expect(described.block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
 describe('schemas', () => {
   it('brandEnforcementSchema defaults pieces to an empty array', () => {
     expect(brandEnforcementSchema.parse({})).toEqual({ pieces: [] });

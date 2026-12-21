@@ -2,32 +2,43 @@
 // (`brand_profile_integration_accounts`). To assign new ones, the user opens
 // `AssignmentsDialog`. Never reach for the caller's full user_integrations list
 // here — that's `UserConnectionsSwitcher`'s job. The one read of the caller's
-// connections is `ownedConnections` (id/provider/status only), used solely to
-// warn that a Meta connection was never shared with this brand.
+// connections is `ownedConnections` (id/provider/status only), used to warn that a
+// Meta connection was never shared with this brand and to flag a dead connection.
+//
+// The accounts are drawn as the connections board (BrandConnectionsBoard): one row per platform
+// with its state, accounts, last sync and one fix. The connection lights come from the same
+// integration_health_check reading Live uses; when that read is unavailable the board judges
+// from the stored account statuses alone.
 'use client';
 
-import { Plug, Plus, TriangleAlert } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { TriangleAlert } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
+import { useConnectionHealth } from '@/components/live/suggest/connectionHealth';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
-import {
-  IntegrationSwitcher,
-  type IntegrationSwitcherData,
-  type IntegrationSwitcherItemStatus,
-  type IntegrationSwitcherTab,
-} from '@/components/shadcn-studio/card/integration-switcher';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
+import { capiQueryKeys, fetchCapiSources } from '@/lib/api/conversionsApi';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
 import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
-import { integrationTabKey } from '@/lib/integrations/platform';
 import type { BrandMember } from '@/lib/onboarding/state';
-import { PLATFORM_ICONS, PLATFORM_LABELS } from '../shell/platformIcons';
+import { BrandConnectionsBoard } from './BrandConnectionsBoard';
+import { buildConnectionBoard } from './connectionBoard';
+
+// The person's own Granola (every user): loaded on its own so /settings' first load does not
+// carry Live's contracts.
+const GranolaConnectionCard = dynamic(
+  () =>
+    import('@/components/live/granola/GranolaConnectionCard').then((m) => m.GranolaConnectionCard),
+  { ssr: false },
+);
 
 type BrandIntegrationsSwitcherProps = {
   initialSummary?: BrandIntegrationSummary;
@@ -35,11 +46,9 @@ type BrandIntegrationsSwitcherProps = {
   currentUserId: string;
   /** The caller's own connections; drives the "Meta not shared with this brand" warning. */
   ownedConnections?: OwnedConnection[];
+  /** integration account id → when it was last refreshed (server read; the caller's own only). */
+  syncTimes?: Record<string, string>;
 };
-
-function statusFor(status: string | null): IntegrationSwitcherItemStatus {
-  return status && status.toLowerCase() === 'active' ? 'checked' : 'copy';
-}
 
 function extractAssignedIntegrationAccountIds(summary?: BrandIntegrationSummary): string[] {
   if (!summary) return [];
@@ -59,6 +68,7 @@ export function BrandIntegrationsSwitcher({
   members,
   currentUserId,
   ownedConnections = [],
+  syncTimes,
 }: BrandIntegrationsSwitcherProps) {
   const tUi = useTranslations('settings');
 
@@ -67,47 +77,34 @@ export function BrandIntegrationsSwitcher({
   const [assignmentsOpen, setAssignmentsOpen] = useState(false);
   const resolvedSummary = integrations ?? initialSummary;
 
-  const { tabs, data, hasAny } = useMemo(() => {
-    const summary = resolvedSummary ?? null;
-    if (!summary)
-      return {
-        tabs: [] as IntegrationSwitcherTab[],
-        data: {} as IntegrationSwitcherData,
-        hasAny: false,
-      };
+  const health = useConnectionHealth(activeBrandId ?? '');
+  const salesSources = useQuery({
+    queryKey: capiQueryKeys.sources(activeBrandId ?? ''),
+    queryFn: () => fetchCapiSources(activeBrandId ?? ''),
+    enabled: Boolean(activeBrandId),
+    retry: false,
+  });
 
-    const tabs: IntegrationSwitcherTab[] = [];
-    const data: IntegrationSwitcherData = {};
-
-    (Object.keys(summary) as PlatformKey[]).forEach((platformKey) => {
-      for (const account of summary[platformKey]?.accounts ?? []) {
-        const tabKey = integrationTabKey(platformKey, account.type);
-        if (!data[tabKey]) {
-          data[tabKey] = [];
-          tabs.push({
-            id: tabKey,
-            name: PLATFORM_LABELS[tabKey] ?? tabKey,
-            icon: PLATFORM_ICONS[tabKey] ?? Plug,
-          });
-        }
-        const isTeammate = account.ownerUserId !== null && account.ownerUserId !== currentUserId;
-        data[tabKey].push({
-          id:
-            account.externalAccountId ?? account.alias ?? account.integrationAccountId.slice(0, 6),
-          title: account.name || account.alias || tUi('m_5c0de372dc'),
-          icon: PLATFORM_ICONS[tabKey] ?? Plug,
-          status: statusFor(account.status),
-          subtitle: isTeammate
-            ? tUi('m_2895be94f7', {
-                v0: String(getMemberDisplayName(members, account.ownerUserId)),
-              })
-            : undefined,
-        });
-      }
-    });
-
-    return { tabs, data, hasAny: tabs.length > 0 };
-  }, [resolvedSummary, members, currentUserId, tUi]);
+  const rows = useMemo(
+    () =>
+      buildConnectionBoard({
+        summary: resolvedSummary,
+        currentUserId,
+        lights: health.data?.lights ?? null,
+        ownedConnections,
+        syncTimes,
+        salesSources: salesSources.isError ? null : salesSources.data,
+      }),
+    [
+      resolvedSummary,
+      currentUserId,
+      health.data,
+      ownedConnections,
+      syncTimes,
+      salesSources.isError,
+      salesSources.data,
+    ],
+  );
 
   const assignedIds = useMemo(
     () => extractAssignedIntegrationAccountIds(resolvedSummary),
@@ -124,19 +121,6 @@ export function BrandIntegrationsSwitcher({
   );
 
   const openAssignments = () => setAssignmentsOpen(true);
-
-  const assignButton = (
-    <Button
-      variant="outline"
-      size="sm"
-      className="gap-1"
-      onClick={openAssignments}
-      disabled={!activeBrandId || isLoading}
-    >
-      <Plus className="h-4 w-4" />
-      {tUi('m_4abf45a49c')}
-    </Button>
-  );
 
   return (
     <>
@@ -158,25 +142,13 @@ export function BrandIntegrationsSwitcher({
           </AlertDescription>
         </Alert>
       ) : null}
-      {hasAny ? (
-        <div className="space-y-3">
-          <IntegrationSwitcher
-            integrations={tabs}
-            data={data}
-            className="max-w-none"
-            tabBarTrailing={assignButton}
-          />
-        </div>
-      ) : (
-        <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
-          <Plug className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden />
-          <p className="text-sm font-medium text-foreground">{tUi('m_7dd6f2b491')}</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-            {tUi('m_29e259077a')}
-          </p>
-          <div className="mt-4 inline-block">{assignButton}</div>
-        </div>
-      )}
+      <BrandConnectionsBoard
+        rows={rows}
+        onAssign={openAssignments}
+        assignDisabled={!activeBrandId || isLoading}
+        teammateName={(userId) => String(getMemberDisplayName(members, userId))}
+      />
+      <GranolaConnectionCard className="mt-3" />
 
       {activeBrandId ? (
         <AssignmentsDialog

@@ -11,6 +11,7 @@ import {
   adoptBrandRecord,
   adoptRowCompletion,
   adoptRowLogo,
+  adoptRowName,
   type BrandRecordFields,
   canPersistBrandRecord,
   completedAtToPersist,
@@ -130,8 +131,13 @@ async function ensureBrandProfileRecord(
   options: {
     reuseMatchingBrand?: boolean;
     onlyEmptyShell?: boolean;
-    /** Set on a load: an existing row is reported here; its logo is never overwritten (adoptRowLogo). */
-    onExistingRow?: (row: Pick<BrandRecordFields, 'logo_path' | 'completed_at'>) => void;
+    /**
+     * Set on a load: an existing row is reported here; its name and logo are never overwritten
+     * (adoptRowName, adoptRowLogo).
+     */
+    onExistingRow?: (
+      row: Pick<BrandRecordFields, 'brand_name' | 'logo_path' | 'completed_at'>,
+    ) => void;
   } = {},
 ): Promise<string> {
   const { data: rawData, error } = await supabase
@@ -181,7 +187,9 @@ async function ensureBrandProfileRecord(
     return brandId;
   }
 
-  const brandName = resolveBrandProfileName(state);
+  // On a load the row keeps its own name: the state's may be stale (adoptRowName).
+  const brandName =
+    rowOwnsLogo && data?.brand_name?.trim() ? data.brand_name : resolveBrandProfileName(state);
   const logoPath = rowOwnsLogo && data ? data.logo_path : (state?.brand?.logoPath ?? null);
   const completedAt = completedAtToPersist(state?.completedAt, data?.completed_at ?? null);
   // The end-of-onboarding toggle. Persisted on the same row whose completed_at
@@ -727,7 +735,9 @@ async function loadOnboardingContext(requestedBrandId?: string): Promise<Onboard
   // Independent reads: the brand row check only reads the state's name, logo, completion and
   // email opt-in, none of which the documents sync touches.
   // Typed by assertion: TS does not see the callback's assignment and would narrow it to never.
-  let existingRow = undefined as Pick<BrandRecordFields, 'logo_path' | 'completed_at'> | undefined;
+  let existingRow = undefined as
+    | Pick<BrandRecordFields, 'brand_name' | 'logo_path' | 'completed_at'>
+    | undefined;
   const [documentsDirty, resolvedBrandId] = await Promise.all([
     syncBrandDocuments(supabase, normalizedMetadata, brandId),
     ensureBrandProfileRecord(supabase, brandId, owner, normalizedMetadata.brands[brandId], {
@@ -740,7 +750,7 @@ async function loadOnboardingContext(requestedBrandId?: string): Promise<Onboard
   const loadedState = normalizedMetadata.brands[brandId];
   if (existingRow !== undefined) {
     normalizedMetadata.brands[brandId] = adoptRowCompletion(
-      adoptRowLogo(loadedState, existingRow.logo_path),
+      adoptRowName(adoptRowLogo(loadedState, existingRow.logo_path), existingRow.brand_name),
       existingRow.completed_at,
     );
   }
@@ -1158,12 +1168,30 @@ export async function deleteBrandFromMetadata(
   return { nextActiveBrandId: metadata.activeBrandId ?? null };
 }
 
+/**
+ * Renames the brand for everyone. The row is written directly, so any owner or admin can rename
+ * it, not only its creator: the state write alone reaches the row only for the creator, and the
+ * Settings form used to say "saved" while the brand kept its old name. A rename the database
+ * refuses (RLS matches no row) is an error, never a silent success.
+ */
 export async function renameBrandProfile(brandId: string, name: string): Promise<OnboardingState> {
-  return updateBrandState(brandId, (state) =>
-    mergeOnboardingState(state, {
+  const state = await updateBrandState(brandId, (current) =>
+    mergeOnboardingState(current, {
       brand: { name },
     }),
   );
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase
+    .schema('brand_profiles')
+    .from('brand_profiles')
+    .update({ brand_name: name, updated_at: new Date().toISOString() })
+    .eq('id', brandId)
+    .select('id');
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error('You do not have permission to rename this brand.');
+  }
+  return state;
 }
 
 export async function removeMemberFromBrand(

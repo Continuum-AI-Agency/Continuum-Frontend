@@ -54,6 +54,7 @@ const SERIES: SeriesShape = {
   metric: metricOf(spend(1)),
   granularity: 'day',
   events: [],
+  anomalies: [],
   series: [
     { key: 'a', label: 'Spend', points: days(12, (i) => 100 + i * 10) },
     { key: 'b', label: 'Results', points: days(12, (i) => 5 + i * 2) },

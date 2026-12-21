@@ -11,11 +11,12 @@ import { ExternalLink, MessageSquareReply } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type ListeningFilters, useListeningFeed, useProposeReply } from './api';
 import {
   LIVE_LISTENING_MAX_REPLY_CHARS,
@@ -93,7 +94,7 @@ function ReplyBox({
       <p className="text-muted-foreground text-xs">{copy.replyHint}</p>
       {error ? (
         <p className="text-destructive text-xs" role="alert">
-          {error instanceof ApiError ? error.message : copy.replyFailed}
+          {liveErrorText(error, locale, copy.replyFailed)}
         </p>
       ) : null}
       <div className="flex gap-2">
@@ -310,22 +311,18 @@ export function ListeningFeedView({
       </div>
       <SourceNotes feed={feed} />
       {feed.items.length === 0 ? (
-        <div
-          className="flex flex-col items-center gap-2 py-8 text-center"
+        <LiveEmpty
+          action={
+            filtered ? (
+              <Button onClick={() => onFilters({})} size="sm" variant="outline">
+                {copy.clearFilters}
+              </Button>
+            ) : undefined
+          }
           data-testid="listening-empty"
-        >
-          <p className="font-medium text-sm">
-            {nothingAtAll ? copy.emptyTitle : copy.noMatchTitle}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {nothingAtAll ? copy.emptyBody : copy.noMatchBody}
-          </p>
-          {filtered ? (
-            <Button onClick={() => onFilters({})} size="sm" variant="outline">
-              {copy.clearFilters}
-            </Button>
-          ) : null}
-        </div>
+          message={nothingAtAll ? copy.emptyBody : copy.noMatchBody}
+          title={nothingAtAll ? copy.emptyTitle : copy.noMatchTitle}
+        />
       ) : (
         <>
           <p className="text-muted-foreground text-xs" data-testid="listening-showing">
@@ -357,35 +354,22 @@ export function ListeningFeed({ brandId, enabled = true }: { brandId: string; en
   if (feed.isError) {
     const notEnabled = feed.error instanceof ApiError && feed.error.status === 403;
     return (
-      <div
-        className="flex flex-col items-center gap-3 py-8 text-center"
+      <LiveError
         data-testid="listening-error"
-      >
-        <p className="text-muted-foreground text-sm">
-          {notEnabled ? copy.notEnabled : copy.failed}
-        </p>
-        {notEnabled ? null : (
-          <Button onClick={() => feed.refetch()} size="sm" variant="outline">
-            {copy.retry}
-          </Button>
-        )}
-      </div>
+        onRetry={notEnabled ? undefined : () => void feed.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   if (!feed.data) {
     return (
-      <div
-        aria-busy="true"
-        aria-label={copy.loading}
-        className="flex flex-col gap-3"
-        data-testid="listening-loading"
-        role="status"
-      >
-        <Skeleton className="h-8 w-full" />
+      <LiveLoading data-testid="listening-loading" label={copy.loading}>
+        <LiveShimmer className="h-8 w-full" />
         {[0, 1, 2].map((slot) => (
-          <Skeleton className="h-20 w-full" key={slot} />
+          <LiveShimmer className="h-20 w-full" key={slot} />
         ))}
-      </div>
+      </LiveLoading>
     );
   }
   return (

@@ -27,7 +27,7 @@ import {
 } from '@/lib/jaina/reportDelivery';
 import type { CheckpointReportV2, ExecutionObjective } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
-import { answerLanguage } from '../answerLanguage';
+import { type AnswerLanguage, answerLanguage } from '../answerLanguage';
 import { AnswerLanguageProvider } from '../answerLanguageContext';
 import { BlockRenderer } from '../blocks/BlockRenderer';
 import { countBlockCitations } from '../blocks/citations';
@@ -37,7 +37,8 @@ import { JAINA_LEAD, JAINA_MODULE_GAP } from '../blocks/modules';
 import { narrativeThreeOf } from '../blocks/narrativeShape';
 import { JainaProse } from '../blocks/prose';
 import { normalizeJainaMarkdownTables } from '../jainaUtils';
-import { JAINA_ANSWER_PROSE, JAINA_EVIDENCE_PROSE } from '../reading';
+import { splitLeadSentence } from '../leadSentence';
+import { JAINA_ANSWER_PROSE, JAINA_BODY_PROSE, JAINA_EVIDENCE_PROSE } from '../reading';
 import {
   buildJainaReportV2SheetsExportRequest,
   createJainaReportV2HtmlFile,
@@ -177,6 +178,36 @@ type JainaReportV2Props = {
   sourcePrompt?: string | null;
   onSuggestionClick?: (query: string) => void;
 };
+
+/**
+ * The executive summary: its first sentence at the lead step, the rest as body. One
+ * `data-report-part="sentence"` container either way, so placement and export find it.
+ */
+function ExecutiveSummary({
+  summary,
+  language,
+  mode,
+}: {
+  summary: string;
+  language: AnswerLanguage;
+  mode: 'streaming' | 'static';
+}) {
+  const { lead, rest } = splitLeadSentence(normalizeJainaMarkdownTables(summary));
+  return (
+    <div data-report-part="sentence" lang={language} className="flex flex-col gap-2">
+      {lead ? (
+        <div data-summary-part="lead">
+          <JainaProse content={lead} className={cn(JAINA_ANSWER_PROSE, JAINA_LEAD)} mode={mode} />
+        </div>
+      ) : null}
+      {rest ? (
+        <div data-summary-part="body">
+          <JainaProse content={rest} className={JAINA_BODY_PROSE} mode={mode} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function JainaReportV2({
   report,
@@ -367,14 +398,14 @@ export function JainaReportV2({
         {/* A templated answer's sentence IS the executive answer: printing Phase B's summary
          *  above it would state the answer twice, in two sets of words and possibly two sets
          *  of numbers. Only a report with no (visible) template block keeps the summary. */}
+        {/* Only the summary's FIRST sentence is set as the lead; the sentences after it are
+         *  body. The lead style on the whole summary made a four-sentence answer a wall. */}
         {report.executive_summary && templateBlocks.length === 0 ? (
-          <div data-report-part="sentence" lang={language}>
-            <JainaProse
-              content={normalizeJainaMarkdownTables(report.executive_summary)}
-              className={cn(JAINA_ANSWER_PROSE, JAINA_LEAD)}
-              mode={isStreaming ? 'streaming' : 'static'}
-            />
-          </div>
+          <ExecutiveSummary
+            summary={report.executive_summary}
+            language={language}
+            mode={isStreaming ? 'streaming' : 'static'}
+          />
         ) : null}
 
         {/* The rest of the answer — the reading, the moves — set as part of it. */}

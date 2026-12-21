@@ -19,7 +19,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import type { ArchetypeActions } from '@/components/live/archetypes';
+import type { ArchetypeActions } from '@/components/live/archetypes/actions';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useRouter } from '@/i18n/navigation';
 import { liveApi, useLiveOp, useRefreshLiveModule } from '@/lib/live/api';

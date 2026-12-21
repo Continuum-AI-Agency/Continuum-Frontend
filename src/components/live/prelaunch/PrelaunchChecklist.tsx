@@ -75,9 +75,9 @@ const STATUS_STYLE: Record<
   PrelaunchStatus,
   { icon: typeof CircleCheck; tone: string; badge: 'success' | 'warning' | 'destructive' | 'muted' }
 > = {
-  green: { icon: CircleCheck, tone: 'text-emerald-600 dark:text-emerald-400', badge: 'success' },
-  yellow: { icon: TriangleAlert, tone: 'text-amber-600 dark:text-amber-400', badge: 'warning' },
-  red: { icon: CircleX, tone: 'text-red-600 dark:text-red-400', badge: 'destructive' },
+  green: { icon: CircleCheck, tone: 'text-success-ink', badge: 'success' },
+  yellow: { icon: TriangleAlert, tone: 'text-warning', badge: 'warning' },
+  red: { icon: CircleX, tone: 'text-destructive-ink', badge: 'destructive' },
   skipped: { icon: CircleMinus, tone: 'text-muted-foreground', badge: 'muted' },
 };
 
@@ -258,7 +258,7 @@ export function PrelaunchChecklist({
             data-testid="prelaunch-error"
             role="alert"
           >
-            <p className="text-sm text-red-600 dark:text-red-400">{failedMessage}</p>
+            <p className="text-sm text-destructive-ink">{failedMessage}</p>
             <Button type="button" size="sm" variant="outline" onClick={() => review.refetch()}>
               {copy.retry}
             </Button>
@@ -284,10 +284,7 @@ export function PrelaunchChecklist({
             {carriedException.note}
           </p>
           {uncoveredKeys.length > 0 && (
-            <p
-              className="text-xs text-amber-700 dark:text-amber-400"
-              data-testid="prelaunch-carried-new"
-            >
+            <p className="text-xs text-warning" data-testid="prelaunch-carried-new">
               {copy.exceptionCarriedNew(
                 uncoveredKeys.map((key) => copy.checkLabel[key]).join(', '),
               )}
@@ -313,15 +310,12 @@ export function PrelaunchChecklist({
             rows={3}
           />
           {note.trim().length > 0 && !noteCounts && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-warning">
               {copy.exceptionShort(PRELAUNCH_EXCEPTION_MIN_LENGTH)}
             </p>
           )}
           {noteCounts && (
-            <p
-              className="text-xs text-emerald-700 dark:text-emerald-400"
-              data-testid="prelaunch-exception-accepted"
-            >
+            <p className="text-xs text-success-ink" data-testid="prelaunch-exception-accepted">
               {copy.exceptionAccepted}
             </p>
           )}
@@ -332,7 +326,7 @@ export function PrelaunchChecklist({
         <footer
           className={cn(
             'border-t px-4 py-2 text-xs',
-            blocked ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400',
+            blocked ? 'text-destructive-ink' : 'text-success-ink',
           )}
           data-testid="prelaunch-banner"
         >

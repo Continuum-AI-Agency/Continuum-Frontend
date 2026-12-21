@@ -1,13 +1,13 @@
-import { ELEVENLABS_MAX_SPEAKERS, ELEVENLABS_MAX_TURNS } from '../elevenlabs/index';
 import { z } from 'zod';
-import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
+import { ELEVENLABS_MAX_SPEAKERS, ELEVENLABS_MAX_TURNS } from '../elevenlabs/index';
 import {
+  cutLayoutSchema,
   cutPacingSchema,
   cutRungSchema,
-  cutLayoutSchema,
   cutTransientKindSchema,
   DEFAULT_CUT_TRANSIENTS,
 } from '../headless-content/cutEdit';
+import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
 import {
@@ -30,7 +30,7 @@ import {
   OMNI_GENERATOR_NODE_BOUNDS,
   VIDEO_GENERATOR_NODE_BOUNDS,
 } from './node-sizing';
-import { OMNI_GEN_BACKEND_MODEL } from './omni-gen';
+import { OMNI_GEN_BACKEND_MODEL, OMNI_MAX_REFERENCE_IMAGES } from './omni-gen';
 
 // Canonical AI Studio canvas graph rules — node-type vocabulary, handle
 // compatibility, connection limits, and media↔handle compatibility. Ported from
@@ -345,14 +345,28 @@ const canonicalVideoResolution = (value: unknown): string =>
 /** The duration ladder is Veo's own: fal models take 3-15s, and Omni picks its own length. */
 const isVeoModel = (model: VideoGeneratorModel): boolean => model.startsWith('veo-');
 
-/** Veo 3.1, Veo 3.1 Fast and Omni reach 4K; every other model on the roster tops out at 1080p. */
+/**
+ * Veo 3.1 and Omni reach 4K; every other model on the roster tops out at 1080p. Veo 3.1 Fast
+ * is one of those: its Vertex GA model (veo-3.1-fast-generate-001) outputs 720p and 1080p only.
+ */
 export function getVideoGeneratorResolutions(
   model: VideoGeneratorModel,
 ): readonly ('720p' | '1080p' | '4k')[] {
-  return model === 'veo-3.1' || model === 'veo-3.1-fast' || model === 'gemini-omni-flash'
+  return model === 'veo-3.1' || model === 'gemini-omni-flash'
     ? ['720p', '1080p', '4k']
     : ['720p', '1080p'];
 }
+
+/**
+ * Omni's clip lengths on a server run. Omni 1.2 renders up to 15 s in one generation and
+ * reaches 30 s by extending its own take (3–10 s a turn, 30 s in all), so 30 s is one
+ * generation followed by extend turns (ai.google.dev/gemini-api/docs/omni).
+ */
+export const OMNI_VIDEO_DURATIONS = [4, 6, 8, 15, 30] as const;
+
+/** The clip lengths a model renders: Veo's 4/6/8 ladder, or Omni's longer one. */
+export const getVideoGeneratorDurations = (model: VideoGeneratorModel): readonly number[] =>
+  model === 'gemini-omni-flash' ? OMNI_VIDEO_DURATIONS : VIDEO_GENERATOR_DURATIONS;
 
 export const videoResolutionRequiresEightSeconds = (
   model: VideoGeneratorModel,
@@ -620,7 +634,7 @@ export function getVideoGeneratorImageLimit(
   hasReferenceVideo: boolean,
 ): number | undefined {
   if (model === 'veo-3.1' || model === 'veo-3.1-fast') return 3;
-  if (model === 'gemini-omni-flash') return 6;
+  if (model === 'gemini-omni-flash') return OMNI_MAX_REFERENCE_IMAGES;
   if (model === 'kling-omni') return hasReferenceVideo ? 4 : 7;
   if (model === 'pixverse-v6') return 1;
   if (model === 'seedance-2.0') return 9;
@@ -782,7 +796,10 @@ export const fastCutNodeDataSchema = z.object({
   /** Steady's rung, or stutter's base rung (cutPlan.ts). */
   rung: cutRungSchema.optional(),
   bars: z.number().int().min(2).max(16).default(4),
-  transients: z.array(cutTransientKindSchema).max(4).default([...DEFAULT_CUT_TRANSIENTS]),
+  transients: z
+    .array(cutTransientKindSchema)
+    .max(4)
+    .default([...DEFAULT_CUT_TRANSIENTS]),
   /** `collage`: the cuts pile up as tiles on one canvas instead of each filling the frame. */
   layout: cutLayoutSchema.default('cut'),
   durationSec: z.number().positive().optional(),
@@ -1327,12 +1344,15 @@ export function getTargetHandleConnectionLimit(
     if (variable)
       return variable.kind === 'image' || variable.kind === 'video' ? API_RENDER_MEDIA_LIST_MAX : 1;
   }
-  if (node.type === 'omniGen' && isImageReferenceHandle(targetHandle)) return 3;
+  if (node.type === 'omniGen' && isImageReferenceHandle(targetHandle))
+    return OMNI_MAX_REFERENCE_IMAGES;
   // One clip to edit or extend. Omni takes exactly one input video per turn.
   if (node.type === 'omniGen' && targetHandle === VIDEO_REFERENCE_VIDEO_HANDLE) return 1;
   // One face per speaker, one audio file per line; lines play in wiring order.
-  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_FACES_HANDLE) return ELEVENLABS_MAX_SPEAKERS;
-  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_LINES_HANDLE) return ELEVENLABS_MAX_TURNS;
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_FACES_HANDLE)
+    return ELEVENLABS_MAX_SPEAKERS;
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_LINES_HANDLE)
+    return ELEVENLABS_MAX_TURNS;
   // The op's own port declares its cap: one clip for a speed change, twenty for a stitch.
   if (node.type === 'action') {
     return actionInputPort(node.data?.actionId, targetHandle)?.max;

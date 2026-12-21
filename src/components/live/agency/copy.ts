@@ -103,7 +103,7 @@ const ES: AgencyCopy = {
   openClassic: 'Abrir Inicio',
   handoffTitle: 'Traspaso de la cuenta',
   handoffDescription:
-    'Arma un recorrido en 5 lienzos para quien cubre la cuenta: qué vende, qué funciona, qué está en prueba, qué vigila Watchman y qué no tocar.',
+    'Arma un recorrido en 5 lienzos para quien cubre la cuenta: qué vende, qué funciona, qué está en prueba, qué vigila Scout y qué no tocar.',
   handoffFrom: 'Quién entrega',
   handoffTo: 'Quién recibe',
   handoffNotes: 'Notas para quien recibe',
@@ -116,7 +116,7 @@ const ES: AgencyCopy = {
     state: 'Qué vende la marca y a quién',
     running: 'Qué está funcionando',
     risks: 'Qué está en prueba',
-    pending: 'Qué vigila Watchman',
+    pending: 'Qué vigila Scout',
     context: 'Qué no tocar',
   },
   rulesTitle: 'Regla hablada',
@@ -144,12 +144,12 @@ const ES: AgencyCopy = {
   rulesArmApprove: 'Activar ahora (aprobar en la Bandeja)',
   rulesArming: 'Enviando…',
   rulesArmed: (n) =>
-    n === 1 ? '1 regla de Watchman en la Bandeja' : `${n} reglas de Watchman en la Bandeja`,
-  rulesWillWatch: 'Watchman vigilará',
+    n === 1 ? '1 regla de Scout en la Bandeja' : `${n} reglas de Scout en la Bandeja`,
+  rulesWillWatch: 'Scout vigilará',
   rulesWritesNote:
     'Pausar o cambiar presupuesto llegan como propuesta a la Bandeja cada vez; nada se escribe solo.',
   rulesGateNote:
-    'Watchman vigila una condición por regla: se arma con la primera que puede leer y la regla completa se midió en la prueba.',
+    'Scout vigila una condición por regla: se arma con la primera que puede leer y la regla completa se midió en la prueba.',
   rulesRemoveCondition: 'Quitar condición',
   rulesRemoveAction: 'Quitar acción',
   metric: {
@@ -202,7 +202,7 @@ const EN: AgencyCopy = {
   openClassic: 'Open Home',
   handoffTitle: 'Account handoff',
   handoffDescription:
-    'Builds a 5-canvas tour for whoever covers the account: what it sells, what works, what is being tested, what Watchman watches and what not to touch.',
+    'Builds a 5-canvas tour for whoever covers the account: what it sells, what works, what is being tested, what Scout watches and what not to touch.',
   handoffFrom: 'Handing over',
   handoffTo: 'Receiving',
   handoffNotes: 'Notes for the receiver',
@@ -215,7 +215,7 @@ const EN: AgencyCopy = {
     state: 'What the brand sells and to whom',
     running: 'What is working',
     risks: 'What is being tested',
-    pending: 'What Watchman watches',
+    pending: 'What Scout watches',
     context: 'What not to touch',
   },
   rulesTitle: 'Spoken rule',
@@ -243,12 +243,12 @@ const EN: AgencyCopy = {
   rulesArmApprove: 'Arm now (approve in the Inbox)',
   rulesArming: 'Sending…',
   rulesArmed: (n) =>
-    n === 1 ? '1 Watchman rule in the Inbox' : `${n} Watchman rules in the Inbox`,
-  rulesWillWatch: 'Watchman will watch',
+    n === 1 ? '1 Scout rule in the Inbox' : `${n} Scout rules in the Inbox`,
+  rulesWillWatch: 'Scout will watch',
   rulesWritesNote:
     'Pausing or changing budget arrives as a proposal in the Inbox every time; nothing is written on its own.',
   rulesGateNote:
-    'Watchman watches one condition per rule: it is armed on the first one it can read, and the whole rule was measured in the test.',
+    'Scout watches one condition per rule: it is armed on the first one it can read, and the whole rule was measured in the test.',
   rulesRemoveCondition: 'Remove condition',
   rulesRemoveAction: 'Remove action',
   metric: {

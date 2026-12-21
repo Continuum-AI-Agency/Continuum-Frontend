@@ -147,7 +147,7 @@ export function RenewalAction({
       ) : null}
       {suggestion.backing === 'recommendation' ? (
         answer?.status === 'filed' ? (
-          <p className="text-emerald-700 dark:text-emerald-300" role="status">
+          <p className="text-success-ink" role="status">
             {answer.created ? copy.sentToInbox : copy.alreadyInInbox}
           </p>
         ) : answer ? (

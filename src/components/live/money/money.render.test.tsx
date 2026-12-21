@@ -1,10 +1,9 @@
 // Live money (V2, lane M) — the scenario's apply bar and the draggable Watchman threshold, drawn
-// the way a person sees them: charts laid out in a measured container (happy-dom has no layout,
-// see archetypes/__fixtures__/measuredChart.ts), sliders moved, the handle dragged and keyed.
+// the way a person sees them: charts drawn (the forms' own SVG), sliders moved, the handle dragged and keyed.
 // Payloads are the SYNTHETIC shape fixtures (generic names, no brand, no real figure); the Backend
 // routes are replaced by a recording stand-in for '@/lib/api/http'.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import {
   ArchetypeDataSchemas,
   type LiveInboxAction,
@@ -16,7 +15,6 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { moduleOf } from '../archetypes/__fixtures__';
-import { measureChartContainers } from '../archetypes/__fixtures__/measuredChart';
 import {
   SCENARIO,
   SYNTHETIC,
@@ -132,11 +130,6 @@ const carrier = (archetype: 'timeseries' | 'scenario') => {
 };
 const timeseriesModule = (): LiveModule => carrier('timeseries');
 
-let restoreMeasure: (() => void) | null = null;
-beforeAll(() => {
-  restoreMeasure = measureChartContainers();
-});
-afterAll(() => restoreMeasure?.());
 afterEach(() => {
   cleanup();
   calls.length = 0;

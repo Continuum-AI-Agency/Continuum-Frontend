@@ -4,10 +4,9 @@ import { z } from 'zod';
  * The visual judge's verdict, as it crosses into Continuum.
  *
  * Mirrors `forge-judge/src/schema.ts` rather than importing it: forge-judge is a separate repo
- * run by bun on the fleet, and nothing crosses between the two trees. Copied deliberately and
- * kept narrow. The nine finding kinds are the ones this build has words for; a finding's `kind`
- * is still any string, so a tenth from a newer judge reads as its note rather than failing the
- * whole job read.
+ * run by bun on the fleet, and nothing crosses between the two trees. `judgeFindingKindSchema`
+ * lists the nine kinds this build has words for; a finding READ off the wire takes any kind, so a
+ * tenth from a newer judge is shown generically instead of failing the job it rides on.
  *
  * The judge is the residue, not the gate. `asset_fit` predicts placement in closed form,
  * `product_footprint` locates the product in the rendered pixels, `frame_measure` compares ink
@@ -29,21 +28,19 @@ export const judgeFindingKindSchema = z.enum([
 ]);
 export type JudgeFindingKind = z.infer<typeof judgeFindingKindSchema>;
 
-export const judgeFindingSchema = z
-  .object({
-    kind: z.string(),
-    layerHint: z.string(),
-    /** Present once the fleet has mapped the hint onto a real measured layer. */
-    layerId: z.number().int().nullable().default(null),
-    severity: z.enum(['low', 'medium', 'high']),
-    /**
-     * `[ymin, xmin, ymax, xmax]` on a 0..1000 grid — Gemini's native ordering, kept rather than
-     * normalised so a frame drawn from it cannot silently transpose.
-     */
-    bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]).nullable().default(null),
-    note: z.string().nullable().default(null),
-  })
-  .strict();
+export const judgeFindingSchema = z.object({
+  kind: z.string(),
+  layerHint: z.string(),
+  /** Present once the fleet has mapped the hint onto a real measured layer. */
+  layerId: z.number().int().nullable().default(null),
+  severity: z.enum(['low', 'medium', 'high']),
+  /**
+   * `[ymin, xmin, ymax, xmax]` on a 0..1000 grid — Gemini's native ordering, kept rather than
+   * normalised so a frame drawn from it cannot silently transpose.
+   */
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]).nullable().default(null),
+  note: z.string().nullable().default(null),
+});
 export type JudgeFinding = z.infer<typeof judgeFindingSchema>;
 
 // NOT strict: the forge's verdict rides with `_usage` (token counts) and whatever the judge
@@ -74,30 +71,26 @@ const judgeAnswerShape = {
 };
 
 /** One judged still — a render of three formats is three frames, each with its own verdict. */
-export const apiRenderJudgeFrameSchema = z
-  .object({
-    /** The job output this frame is (`ApiRenderOutput.id`). */
-    outputId: z.string().min(1),
-    fileName: z.string().min(1),
-    /** Null when the file name resolved to no known format. */
-    ratio: z.string().nullable().default(null),
-    ...judgeAnswerShape,
-  })
-  .strict();
+export const apiRenderJudgeFrameSchema = z.object({
+  /** The job output this frame is (`ApiRenderOutput.id`). */
+  outputId: z.string().min(1),
+  fileName: z.string().min(1),
+  /** Null when the file name resolved to no known format. */
+  ratio: z.string().nullable().default(null),
+  ...judgeAnswerShape,
+});
 export type ApiRenderJudgeFrame = z.infer<typeof apiRenderJudgeFrameSchema>;
 
-export const apiRenderJudgeSchema = z
-  .object({
-    /**
-     * With `frames`, the WORST frame (fail > unknown > pass), and verdict/why/model/level/votes
-     * are that frame's — so a reader of the top level alone never sees a pass one format failed.
-     */
-    ...judgeAnswerShape,
-    /** Why this frame was escalated at all — the deterministic check's own words. */
-    escalatedBecause: z.string().nullable().default(null),
-    judgedAt: z.string().nullable().default(null),
-    /** Every still judged. Absent on a verdict from before every format was judged. */
-    frames: z.array(apiRenderJudgeFrameSchema).optional(),
-  })
-  .strict();
+export const apiRenderJudgeSchema = z.object({
+  /**
+   * With `frames`, the WORST frame (fail > unknown > pass), and verdict/why/model/level/votes
+   * are that frame's — so a reader of the top level alone never sees a pass one format failed.
+   */
+  ...judgeAnswerShape,
+  /** Why this frame was escalated at all — the deterministic check's own words. */
+  escalatedBecause: z.string().nullable().default(null),
+  judgedAt: z.string().nullable().default(null),
+  /** Every still judged. Absent on a verdict from before every format was judged. */
+  frames: z.array(apiRenderJudgeFrameSchema).optional(),
+});
 export type ApiRenderJudge = z.infer<typeof apiRenderJudgeSchema>;

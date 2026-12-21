@@ -20,19 +20,12 @@ import {
 } from '@continuum/contracts';
 import { ChevronDown, ChevronUp, Columns2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
-import { formatFigureValue } from '@/components/live/archetypes';
-import { formatAxisValue } from '@/components/live/archetypes/format';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
+import { formatFigureValue } from '@/components/live/archetypes/format';
 import { seriesColor } from '@/components/live/archetypes/primitives';
-import { useRecipe } from '@/components/live/recipe';
+import { useRecipe } from '@/components/live/recipe/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,9 +36,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
+import { ChartMotionKey } from '../forms/motion';
+import { FittedSlot } from '../forms/slot';
+import { TrendPlot } from '../forms/trend';
 import { useCompareModule } from './api';
 import { say, useShareCopy, useShareLocale } from './copy';
-import { ExplainedModule } from './ExplainLevel';
 
 // --- the menu ------------------------------------------------------------------------------------
 
@@ -318,54 +313,49 @@ function PairChart({
   scale: LiveSharedScale;
 }) {
   const locale = useShareLocale();
+  const byDate = link.ingredient === 'filter';
   const rows = useMemo(
-    () => pairChartRows(original, copyModule, link.ingredient === 'filter'),
-    [original, copyModule, link.ingredient],
+    () => pairChartRows(original, copyModule, byDate),
+    [original, copyModule, byDate],
   );
-  const config = {
-    a: { label: say(link.from, locale), color: seriesColor(0) },
-    b: { label: say(link.to, locale), color: seriesColor(1) },
-  } satisfies ChartConfig;
+  const granularity = byDate ? pairGranularity(original) : 'cycle';
   return (
-    <ChartContainer
-      className="aspect-auto h-48 w-full"
-      config={config}
-      data-testid="live-compare-chart"
-    >
-      <LineChart data={rows} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="2 4" vertical={false} />
-        <XAxis dataKey="t" axisLine={false} tickLine={false} minTickGap={24} />
-        <YAxis
-          axisLine={false}
-          tickLine={false}
-          width={56}
-          domain={[scale.min, scale.max]}
-          tickFormatter={(value: number) =>
-            formatAxisValue(value, scale.unit, scale.currency, locale)
-          }
+    <FittedSlot testId="live-compare-chart">
+      <ChartMotionKey value={`${original.id}:${copyModule.id}:compare`}>
+        <TrendPlot
+          domain={{ min: scale.min, max: scale.max }}
+          granularity={granularity}
+          instants={rows.map((row) => row.t)}
+          label={original.title}
+          lines={[
+            {
+              key: 'a',
+              label: say(link.from, locale),
+              values: rows.map((row) => row.a),
+              color: seriesColor(0),
+            },
+            {
+              key: 'b',
+              label: say(link.to, locale),
+              values: rows.map((row) => row.b),
+              color: seriesColor(1),
+            },
+          ]}
+          locale={locale}
+          size="L"
+          unit={scale.unit}
+          {...(scale.currency ? { currency: scale.currency } : {})}
         />
-        <ChartTooltip content={<ChartTooltipContent />} />
-        <Line
-          dataKey="a"
-          type="monotone"
-          stroke="var(--color-a)"
-          strokeWidth={2}
-          dot={false}
-          connectNulls={false}
-          isAnimationActive={false}
-        />
-        <Line
-          dataKey="b"
-          type="monotone"
-          stroke="var(--color-b)"
-          strokeWidth={2}
-          dot={false}
-          connectNulls={false}
-          isAnimationActive={false}
-        />
-      </LineChart>
-    </ChartContainer>
+      </ChartMotionKey>
+    </FittedSlot>
   );
+}
+
+/** The time step of a timeseries pair (its own granularity), for the dates on the axis. */
+function pairGranularity(module: LiveModule): 'hour' | 'day' | 'week' | 'month' | 'cycle' {
+  if (module.archetype !== 'timeseries' || module.envelope.status !== 'ready') return 'day';
+  const parsed = parseArchetypeData('timeseries', module.envelope.data);
+  return parsed.ok ? parsed.data.granularity : 'day';
 }
 
 export type ComparePairProps = {
@@ -440,7 +430,7 @@ export function ComparePair({ original, copy: copyModule, link, className }: Com
               <p className="text-xs font-medium" style={{ color: seriesColor(side.tone) }}>
                 {side.label}
               </p>
-              <ExplainedModule module={side.module} size="M" showHeader={false} />
+              <ArchetypeBody module={side.module} size="M" />
             </div>
           ))}
         </div>

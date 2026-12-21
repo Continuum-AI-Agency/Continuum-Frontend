@@ -49,8 +49,9 @@ describe('AddPostContextMenu', () => {
   it('renders every shared add-post action so the right-click menu cannot drift from the "+" menu', () => {
     renderMenu();
 
-    for (const action of [...MANUAL_ADD_POST_ACTIONS, AI_ONE_SHOT_ACTION]) {
-      expect(screen.getByText(action.label)).toBeTruthy();
+    expect([...MANUAL_ADD_POST_ACTIONS, AI_ONE_SHOT_ACTION]).toHaveLength(4);
+    for (const label of ['New post', 'New carousel', 'New reel', 'AI one-shot post']) {
+      expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.getByText('Mon, Feb 23')).toBeTruthy();
   });

@@ -40,21 +40,9 @@ import type { PipelineCardState, PlanItem, PlanItemStatus } from './types';
 // Every one of these fields ships on the wire as a machine token. A person reads
 // none of them that way, so each becomes the words a marketer would actually use.
 
-const OBJECTIVE_LABELS: Record<PlanItem['objective'], string> = {
-  follow: 'Drive follows',
-  save: 'Drive saves',
-  click: 'Drive clicks',
-  comment: 'Spark comments',
-  dm: 'Drive DMs',
-  share: 'Drive shares',
-};
-
-const FUNNEL_LABELS: Record<string, string> = {
-  top: 'Top of funnel',
-  middle: 'Mid-funnel',
-  bottom: 'Bottom of funnel',
-  retention: 'Retention',
-};
+// The words for objective and funnel stage come from `conceptObjective` / `conceptFunnel`;
+// a funnel stage outside this set is shown as the Backend sent it.
+const KNOWN_FUNNEL_STAGES: ReadonlySet<string> = new Set(['top', 'middle', 'bottom', 'retention']);
 
 const FORMAT_ICONS: Record<string, LucideIcon> = {
   reel: Clapperboard,
@@ -376,7 +364,7 @@ export function ConceptCard({
     concept.format ? conceptFormatLabel(concept.format, uiText) : undefined,
     uiText('conceptObjective', { objective: concept.objective }),
     brief?.funnelStage
-      ? Object.hasOwn(FUNNEL_LABELS, brief.funnelStage)
+      ? KNOWN_FUNNEL_STAGES.has(brief.funnelStage)
         ? uiText('conceptFunnel', { stage: brief.funnelStage })
         : brief.funnelStage
       : undefined,
@@ -524,7 +512,7 @@ export function ConceptCard({
         {state.advancing ? (
           <Progress
             value={Math.max(5, Math.min(100, pipeline?.pct ?? 10))}
-            className="mt-2 h-0.5 bg-muted/50 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-500"
+            className="mt-2 h-0.5 bg-muted/50 [&_[data-slot=progress-indicator]]:bg-brand-primary [&_[data-slot=progress-indicator]]:transition-transform [&_[data-slot=progress-indicator]]:duration-300"
           />
         ) : state.kind === 'blind' ? (
           <div

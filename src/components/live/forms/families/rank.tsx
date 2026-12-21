@@ -1,11 +1,42 @@
 // Ranking: what comes first and what comes last. Items ranked by one metric; the best one (lowest
 // for a cost, highest otherwise) takes the accent, the rest stay quiet.
 
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
-import { Chart, fmt, INK, Label, n1, pctDiff, textWidth, VIEW_W } from '../svg';
+import {
+  Chart,
+  type ChartBox,
+  clipNames,
+  fmt,
+  INK,
+  Label,
+  n1,
+  pctDiff,
+  textWidth,
+  useChartBox,
+} from '../svg';
+
+/** A fitted row list's geometry: rows share the measured height (within `base`..1.5×`base`), and
+ *  the name column is as wide as the longest name needs, up to 38% of the width. */
+function rowsFit(box: ChartBox, rows: number, base: number, reserve: number) {
+  const rowH =
+    box.h > 0 && rows > 0 ? Math.min(base * 1.5, Math.max(base, (box.h - reserve) / rows)) : base;
+  return { width: box.w, rowH };
+}
+
+function nameColumn(labels: readonly string[], base: number, width: number): number {
+  const longest = Math.max(0, ...labels.map((label) => textWidth(label)));
+  return Math.round(Math.min(width * 0.38, Math.max(base, longest + 10)));
+}
+
+import { Grow, Slide } from '../motion';
+import { listPrefers, prefer } from '../prefers';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const TOP = 5;
+
+/** The names a list draws, best first: what its size depends on. */
+const labelsOf = (shape: ItemsShape) => rankedItems(shape).map((item) => item.label);
 
 /** "Meta está en 0." / "Meta is at 0." — with "the rest" when more than two items. */
 function zeroTake(label: string, count: number, locale: 'es' | 'en'): string {
@@ -19,15 +50,24 @@ type Measured = VisualItem & { value: number };
 function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, TOP);
   const avg = meanOf(rankedItems(shape).map((item) => item.value));
-  const rowH = 28;
-  const labelW = 122;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 28, 16);
+  const barH = Math.round(rowH * 0.57);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    122,
+    width,
+  );
   const valueW = 74;
   const height = items.length * rowH;
   const max = Math.max(...items.map((item) => item.value), avg);
-  const scale = (value: number) => (max <= 0 ? 0 : (value / max) * (VIEW_W - labelW - valueW));
+  const scale = (value: number) => (max <= 0 ? 0 : (value / max) * (width - labelW - valueW));
   const avgX = labelW + scale(avg);
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
-    <Chart height={height + 16} label={shape.metric.label}>
+    <Chart height={height + 16} label={shape.metric.label} width={width}>
       <line
         stroke={INK.text}
         strokeDasharray="3 3"
@@ -40,27 +80,32 @@ function SortedBarsChart({ shape, locale }: FormChartProps<'items'>) {
         {`${say(locale, 'promedio', 'average')} ${fmt(shape.metric, avg, locale)}`}
       </Label>
       {items.map((item, index) => {
-        const y = index * rowH;
+        // Each row is drawn at its own origin and slid to its place: when the ranking changes
+        // because of the person, rows glide to their new order.
+        const mid = rowH / 2;
         return (
-          <g data-form-item={item.key} key={item.key}>
-            <Label max={20} tone="text" x={0} y={y + 18}>
-              {item.label}
-            </Label>
-            <rect
-              fill={index === 0 ? INK.accent : INK.dim}
-              height={16}
-              rx={4}
-              width={n1(Math.max(scale(item.value), 1))}
-              x={labelW}
-              y={y + 6}
-            />
-            <Label tone="value" x={labelW + scale(item.value) + 6} y={y + 18}>
-              {fmt(shape.metric, item.value, locale)}
-            </Label>
-          </g>
+          <Slide key={item.key} y={index * rowH}>
+            <g data-form-item={item.key}>
+              <Label short={names[index]} tone="text" x={0} y={mid + 4}>
+                {item.label}
+              </Label>
+              <Grow from="left" index={index}>
+                <rect
+                  fill={index === 0 ? INK.accent : INK.dim}
+                  height={barH}
+                  rx={4}
+                  width={n1(Math.max(scale(item.value), 1))}
+                  x={labelW}
+                  y={n1(mid - barH / 2)}
+                />
+              </Grow>
+              <Label halo tone="value" x={labelW + scale(item.value) + 6} y={mid + 4}>
+                {fmt(shape.metric, item.value, locale)}
+              </Label>
+            </g>
+          </Slide>
         );
       })}
-
     </Chart>
   );
 }
@@ -70,6 +115,7 @@ const sortedBars = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 100,
+  prefers: (shape) => listPrefers(labelsOf(shape), TOP),
   fits: (shape) => rankedItems(shape).length >= 2,
   Chart: SortedBarsChart,
   read: (shape, locale) => {
@@ -109,30 +155,42 @@ const LOLLIPOP_TOP = 6;
 
 function LollipopChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, LOLLIPOP_TOP);
-  const rowH = 26;
-  const labelW = 122;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 26, 0);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    122,
+    width,
+  );
   const valueW = 74;
   const height = items.length * rowH;
   const max = Math.max(...items.map((item) => item.value));
   const scale = (value: number) =>
-    max <= 0 ? 0 : (Math.max(value, 0) / max) * (VIEW_W - labelW - valueW);
+    max <= 0 ? 0 : (Math.max(value, 0) / max) * (width - labelW - valueW);
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={width}>
       {items.map((item, index) => {
-        const y = index * rowH + 13;
+        const y = rowH / 2;
         const end = labelW + scale(item.value);
         const color = index === 0 ? INK.accent : INK.dim;
         return (
-          <g data-form-item={item.key} key={item.key}>
-            <Label max={20} tone="text" x={0} y={y + 4}>
-              {item.label}
-            </Label>
-            <line stroke={color} strokeWidth={2} x1={labelW} x2={n1(end)} y1={y} y2={y} />
-            <circle cx={n1(end)} cy={y} fill={color} r={5.5} />
-            <Label tone="value" x={end + 10} y={y + 4}>
-              {fmt(shape.metric, item.value, locale)}
-            </Label>
-          </g>
+          <Slide key={item.key} y={index * rowH}>
+            <g data-form-item={item.key}>
+              <Label short={names[index]} tone="text" x={0} y={y + 4}>
+                {item.label}
+              </Label>
+              <Grow from="left" index={index}>
+                <line stroke={color} strokeWidth={2} x1={labelW} x2={n1(end)} y1={y} y2={y} />
+                <circle cx={n1(end)} cy={y} fill={color} r={5.5} />
+              </Grow>
+              <Label tone="value" x={end + 10} y={y + 4}>
+                {fmt(shape.metric, item.value, locale)}
+              </Label>
+            </g>
+          </Slide>
         );
       })}
     </Chart>
@@ -144,6 +202,7 @@ const lollipop = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 90,
+  prefers: (shape) => listPrefers(labelsOf(shape), LOLLIPOP_TOP),
   fits: (shape) => rankedItems(shape).length >= 2,
   Chart: LollipopChart,
   read: (shape, locale) => {
@@ -181,8 +240,13 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     .map((item) => ({ item, diff: item.value - mean }))
     .sort((a, b) => (shape.metric.lowIsGood ? a.diff - b.diff : b.diff - a.diff))
     .slice(0, 8);
-  const rowH = 24;
-  const labelW = 108;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 24, 0);
+  const barH = Math.round(rowH * 0.58);
+  const labelW = nameColumn(
+    items.map(({ item }) => item.label),
+    108,
+    width,
+  );
   const valueOf = (diff: number) =>
     `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(shape.metric, Math.abs(diff), locale)}`;
   // Each side keeps room for the widest value it writes, so a value beside a long bar below the
@@ -191,37 +255,41 @@ function DivergingChart({ shape, locale }: FormChartProps<'items'>) {
     72,
     Math.max(...items.map((entry) => textWidth(valueOf(entry.diff))), 24) + 6,
   );
-  const zero = labelW + (VIEW_W - labelW) / 2;
-  const half = Math.max((VIEW_W - labelW) / 2 - valueW, 16);
+  const zero = labelW + (width - labelW) / 2;
+  const half = Math.max((width - labelW) / 2 - valueW, 16);
   const maxAbs = Math.max(...items.map((entry) => Math.abs(entry.diff))) || 1;
   const height = items.length * rowH;
+  const names = clipNames(
+    items.map(({ item }) => item.label),
+    labelW - 8,
+  );
   return (
-    <Chart height={height} label={shape.metric.label}>
+    <Chart height={height} label={shape.metric.label} width={width}>
       <line stroke={INK.text} x1={n1(zero)} x2={n1(zero)} y1={0} y2={height} />
       {items.map(({ item, diff }, index) => {
-        const y = index * rowH;
-        const width = (Math.abs(diff) / maxAbs) * half;
+        const mid = index * rowH + rowH / 2;
+        const length = (Math.abs(diff) / maxAbs) * half;
         const good = isGoodVsMean(shape, item.value, mean);
         // Below the mean grows left of the axis, above grows right, whatever is "good".
         const left = diff < 0;
         return (
           <g data-form-item={item.key} data-form-good={good ? 'true' : 'false'} key={item.key}>
-            <Label max={17} tone="text" x={0} y={y + 16}>
+            <Label short={names[index]} tone="text" x={0} y={mid + 4}>
               {item.label}
             </Label>
             <rect
-              fill={good ? INK.good : INK.bad}
-              height={14}
+              fill={shape.metric.neutral ? INK.accent : good ? INK.good : INK.bad}
+              height={barH}
               rx={3}
-              width={n1(Math.max(width, 1))}
-              x={n1(left ? zero - width : zero)}
-              y={y + 5}
+              width={n1(Math.max(length, 1))}
+              x={n1(left ? zero - length : zero)}
+              y={n1(mid - barH / 2)}
             />
             <Label
               anchor={left ? 'end' : 'start'}
               tone="value"
-              x={left ? zero - width - 4 : zero + width + 4}
-              y={y + 16}
+              x={left ? zero - length - 4 : zero + length + 4}
+              y={mid + 4}
             >
               {valueOf(diff)}
             </Label>
@@ -237,6 +305,7 @@ const diverging = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 85,
+  prefers: (shape) => listPrefers(labelsOf(shape), 8),
   fits: (shape) => measuredItems(shape).length >= 3,
   Chart: DivergingChart,
   read: (shape, locale) => {
@@ -329,7 +398,7 @@ function SlopeChart({ shape, locale }: FormChartProps<'items'>) {
             <circle cx={xr} cy={yOf(row.right)} fill={color} r={3.5} />
             <Label
               anchor="end"
-              max={18}
+              fit={xl - 12}
               tone={on ? 'text' : 'muted'}
               x={xl - 8}
               y={yOf(row.left) + 4}
@@ -351,6 +420,7 @@ const slope = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 65,
+  prefers: (shape) => ({ ...listPrefers(labelsOf(shape), SLOPE_ROWS), grows: 'none' }),
   fits: (shape) => measuredItems(shape).length >= 3 && slopeExtraIndex(shape) != null,
   Chart: SlopeChart,
   read: (shape, locale) => {
@@ -393,22 +463,18 @@ function PodiumChart({ shape, locale }: FormChartProps<'items'>) {
             key={item.key}
             style={{ height: PODIUM_HEIGHT[column] }}
           >
-            {item.thumbnailUrl ? (
-              // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-              <img
-                alt=""
-                className="h-full min-h-0 w-full rounded-lg object-cover"
-                loading="lazy"
-                src={item.thumbnailUrl}
-              />
-            ) : (
-              <div
-                className="flex min-h-0 min-w-0 items-end overflow-hidden rounded-lg bg-muted p-1.5 text-left text-xs"
-                title={item.label}
-              >
-                <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
-              </div>
-            )}
+            <LiveThumbnail
+              className="h-full min-h-0 w-full rounded-lg object-cover"
+              fallback={
+                <div
+                  className="flex min-h-0 min-w-0 items-end overflow-hidden rounded-lg bg-muted p-1.5 text-left text-xs"
+                  title={item.label}
+                >
+                  <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+                </div>
+              }
+              src={item.thumbnailUrl}
+            />
             <span className="truncate font-mono font-semibold text-[13px] tabular-nums">
               {fmt(shape.metric, item.value, locale)}
             </span>
@@ -427,6 +493,7 @@ const podium = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 55,
+  prefers: () => prefer(3, 4, 'none'),
   fits: (shape) => rankedItems(shape).length >= 3,
   Chart: PodiumChart,
   read: (shape, locale) => {
@@ -447,27 +514,36 @@ const podium = defineForm({
 function BulletChart({ shape, locale }: FormChartProps<'items'>) {
   const items = rankedItems(shape).slice(0, 8);
   const mean = meanOf(measuredItems(shape).map((item) => item.value));
-  const rowH = 30;
-  const labelW = 96;
+  const { width, rowH } = rowsFit(useChartBox(), items.length, 30, 16);
+  const labelW = nameColumn(
+    items.map((item) => item.label),
+    96,
+    width,
+  );
   const valueW = 72;
-  const trackW = VIEW_W - labelW - valueW;
+  const trackW = width - labelW - valueW;
+  const pad = (rowH - 30) / 2;
   const max = Math.max(...items.map((item) => item.value), mean) * 1.1 || 1;
   const scale = (value: number) => (Math.max(value, 0) / max) * trackW;
   const meanX = labelW + scale(mean);
   const height = items.length * rowH;
+  const names = clipNames(
+    items.map((item) => item.label),
+    labelW - 8,
+  );
   return (
-    <Chart height={height + 16} label={shape.metric.label}>
+    <Chart height={height + 16} label={shape.metric.label} width={width}>
       {items.map((item, index) => {
-        const y = index * rowH;
+        const y = index * rowH + pad;
         const good = isGoodVsMean(shape, item.value, mean);
         return (
           <g data-form-item={item.key} key={item.key}>
-            <Label max={15} tone="text" x={0} y={y + 19}>
+            <Label short={names[index]} tone="text" x={0} y={y + 19}>
               {item.label}
             </Label>
             <rect fill={INK.track} height={18} rx={3} width={n1(trackW)} x={labelW} y={y + 6} />
             <rect
-              fill={good ? INK.good : INK.text}
+              fill={shape.metric.neutral ? INK.accent : good ? INK.good : INK.text}
               height={8}
               rx={2}
               width={n1(Math.max(scale(item.value), 1))}
@@ -500,6 +576,7 @@ const bullet = defineForm({
   kind: 'items' as const,
   family: 'rank',
   rank: 70,
+  prefers: (shape) => listPrefers(labelsOf(shape), 8),
   fits: (shape) => {
     const count = measuredItems(shape).length;
     return count >= 2 && count <= 8 && !shape.metric.additive;

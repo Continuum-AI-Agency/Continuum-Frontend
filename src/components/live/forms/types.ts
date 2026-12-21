@@ -5,6 +5,7 @@
 import type { ComponentType } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
 import type { ArchetypeSize } from '../archetypes/types';
+import type { FormPrefers } from './prefers';
 import type { ShapeKind, ShapeOf, VisualShape } from './shape';
 
 export type FormFamily =
@@ -15,7 +16,9 @@ export type FormFamily =
   | 'parts'
   | 'relations'
   | 'creative'
-  | 'status';
+  | 'status'
+  | 'flow'
+  | 'map';
 
 export type FormReading = {
   /** The figure that answers the question, formatted, with a short caption beside it. */
@@ -43,12 +46,16 @@ export type FormSpec<K extends ShapeKind = ShapeKind> = {
   read: (shape: ShapeOf<K>, locale: ArchetypeLocale) => FormReading;
   /** The form projects or simulates: the card says "Estimado". */
   estimate?: boolean;
+  /** The room this drawing of the shape needs, in grid columns and a row class (prefers.ts).
+   *  Absent: the layout gives the module the size it asked for, as before. */
+  prefers?: (shape: ShapeOf<K>) => FormPrefers;
 };
 
 /** A form of any shape kind, as the registry holds it. The chooser only ever hands a form a
  *  shape of its own `kind`, so the narrowing `defineForm` erases is never violated. */
-export type AnyFormSpec = Omit<FormSpec, 'fits' | 'Chart' | 'read'> & {
+export type AnyFormSpec = Omit<FormSpec, 'fits' | 'Chart' | 'read' | 'prefers'> & {
   fits: (shape: VisualShape) => boolean;
+  prefers?: (shape: VisualShape) => FormPrefers;
   Chart: ComponentType<{ shape: VisualShape; size: ArchetypeSize; locale: ArchetypeLocale }>;
   read: (shape: VisualShape, locale: ArchetypeLocale) => FormReading;
 };

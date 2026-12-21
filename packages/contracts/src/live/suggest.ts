@@ -5,12 +5,14 @@
 //
 //   GET  /api/live/suggest/summary?brandId=&locale=   → LiveSuggestSummaryResponse
 //   POST /api/live/suggest/visit      {brandId}       → LiveSuggestVisitResponse
-//   GET  /api/live/suggest/questions?brandId=         → LiveSuggestQuestionsResponse
+//   GET  /api/live/suggest/questions?brandId=         → LiveSuggestQuestionsResponse (+ the brief's
+//                                                       three prompts, `prompts`)
 //   GET  /api/live/suggest/modules?brandId=           → LiveSuggestModulesResponse
 //   GET  /api/live/suggest/health?brandId=            → LiveSuggestHealthResponse
 
 import { z } from 'zod';
-import { liveLocalizedSchema } from './catalog';
+import { type LiveLocalized, liveLocalizedSchema } from './catalog';
+import { getLiveCatalogEntry } from './catalog/index';
 import { liveParamsSchema } from './module';
 
 export const LIVE_SUGGEST_PATHS = {
@@ -132,9 +134,117 @@ export const liveSuggestedQuestionSchema = z.object({
 });
 export type LiveSuggestedQuestion = z.infer<typeof liveSuggestedQuestionSchema>;
 
+// ── the brief's three prompts ────────────────────────────────────────────────────────────────
+//
+// The "Resumen de Jaina" module (catalog `home-brief`) always ends in exactly three buttons. An
+// action opens a surface where the owner decides (the decisions queue, a reconnect form): it never
+// changes an ad by itself. A question is asked in a session. Actions waiting on the owner come
+// first, then the questions standing on a figure, then the catalog's own questions for the
+// modules on the brand's canvas, then the brief's standing questions — never an invented figure.
+
+/** Buttons under the brief: always this many. */
+export const LIVE_BRIEF_PROMPTS = 3;
+
+export const liveBriefQuestionPromptSchema = z.object({
+  kind: z.literal('question'),
+  id: z.string().min(1),
+  /** The question as asked, and the button's words. */
+  text: liveLocalizedSchema,
+  /** The figure the question stands on; null for a catalog question, which cites none. */
+  because: liveLocalizedSchema.nullable(),
+  /** The row behind the figure; null for a catalog question. */
+  source: liveSuggestSourceSchema.nullable(),
+  /** The module the session arms when the question is asked. */
+  module: z.object({ type: z.string().min(1), params: liveParamsSchema }).nullable(),
+});
+export type LiveBriefQuestionPrompt = z.infer<typeof liveBriefQuestionPromptSchema>;
+
+export const liveBriefActionPromptSchema = z.object({
+  kind: z.literal('action'),
+  id: z.string().min(1),
+  text: liveLocalizedSchema,
+  because: liveLocalizedSchema.nullable(),
+  source: liveSuggestSourceSchema,
+  /** The approval or fix surface it opens; the owner decides there. */
+  open: liveSuggestOpenSchema,
+});
+export type LiveBriefActionPrompt = z.infer<typeof liveBriefActionPromptSchema>;
+
+export const liveBriefPromptSchema = z.discriminatedUnion('kind', [
+  liveBriefQuestionPromptSchema,
+  liveBriefActionPromptSchema,
+]);
+export type LiveBriefPrompt = z.infer<typeof liveBriefPromptSchema>;
+
+/** The brief's own question first, then standing questions any brand can ask without a figure. */
+const BRIEF_STANDING_TYPES = ['home-brief', 'home-goal', 'home-pacing', 'home-opportunities'];
+
+/** A question a suggested question carries, as a brief prompt. */
+export function liveBriefPromptOfQuestion(
+  question: LiveSuggestedQuestion,
+): LiveBriefQuestionPrompt {
+  return {
+    kind: 'question',
+    id: `q:${question.id}`,
+    text: question.question,
+    because: question.because,
+    source: question.source,
+    module: question.module,
+  };
+}
+
+function catalogPrompt(type: string): LiveBriefQuestionPrompt | null {
+  const entry = getLiveCatalogEntry(type);
+  if (!entry) return null;
+  return {
+    kind: 'question',
+    id: `catalog:${type}`,
+    text: entry.question,
+    because: null,
+    source: null,
+    module: null,
+  };
+}
+
+/**
+ * Exactly three prompts: the actions first, then the data questions (one an action already opens
+ * is left out), then the catalog's questions for the canvas's modules, then the standing ones.
+ * Pure, so the Backend composes it and the Frontend composes the same fallback when it has less.
+ */
+export function composeLiveBriefPrompts(input: {
+  actions: readonly LiveBriefActionPrompt[];
+  questions: readonly LiveSuggestedQuestion[];
+  moduleTypes: readonly string[];
+}): LiveBriefPrompt[] {
+  const opened = new Set(input.actions.flatMap((a) => (a.open.type ? [a.open.type] : [])));
+  const candidates: Array<LiveBriefPrompt | null> = [
+    ...input.actions,
+    ...input.questions
+      .filter((q) => !q.module || !opened.has(q.module.type))
+      .map(liveBriefPromptOfQuestion),
+    ...input.moduleTypes.filter((type) => type !== 'home-brief').map(catalogPrompt),
+    ...BRIEF_STANDING_TYPES.map(catalogPrompt),
+  ];
+  const seen = new Set<string>();
+  const prompts: LiveBriefPrompt[] = [];
+  for (const prompt of candidates) {
+    if (!prompt || prompts.length === LIVE_BRIEF_PROMPTS) continue;
+    const key = sameWords(prompt.text);
+    if (seen.has(key) || seen.has(prompt.id)) continue;
+    seen.add(key);
+    seen.add(prompt.id);
+    prompts.push(prompt);
+  }
+  return prompts;
+}
+
+const sameWords = (text: LiveLocalized) => text.es.trim().toLowerCase();
+
 export const liveSuggestQuestionsResponseSchema = z.object({
   questions: z.array(liveSuggestedQuestionSchema).max(LIVE_SUGGESTED_QUESTIONS_MAX),
   unread: z.array(z.string()),
+  /** The brief's three buttons. Optional: a Backend before them answers without. */
+  prompts: z.array(liveBriefPromptSchema).length(LIVE_BRIEF_PROMPTS).optional(),
 });
 export type LiveSuggestQuestionsResponse = z.infer<typeof liveSuggestQuestionsResponseSchema>;
 

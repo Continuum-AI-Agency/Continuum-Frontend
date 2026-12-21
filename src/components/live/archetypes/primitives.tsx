@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../states/LiveStates';
 import { useArchetypeAction, useHasActionHandler } from './actions';
 import { useArchetypeCopy, useArchetypeLocale } from './copy';
 import { deltaTone, figureAttributes, formatDelta, formatFigureValue } from './format';
@@ -28,10 +29,10 @@ import type { ArchetypeSize } from './types';
 
 export const TONE_TEXT: Record<LiveTone, string> = {
   neutral: 'text-muted-foreground',
-  good: 'text-emerald-700 dark:text-emerald-300',
-  warning: 'text-amber-800 dark:text-amber-300',
-  bad: 'text-red-700 dark:text-red-300',
-  info: 'text-sky-700 dark:text-sky-300',
+  good: 'text-success-ink',
+  warning: 'text-[var(--live-warn-ink)]',
+  bad: 'text-destructive-ink',
+  info: 'text-[var(--live-info-ink)]',
 };
 
 export const TONE_FILL: Record<LiveTone, string> = {
@@ -39,7 +40,7 @@ export const TONE_FILL: Record<LiveTone, string> = {
   good: 'bg-success',
   warning: 'bg-warning',
   bad: 'bg-destructive',
-  info: 'bg-sky-500',
+  info: 'bg-[var(--live-info)]',
 };
 
 export const TONE_STROKE: Record<LiveTone, string> = {
@@ -141,9 +142,12 @@ export function NotMeasuredNote({ figure, className }: { figure: LiveFigure; cla
   const copy = useArchetypeCopy();
   if (figure.value != null) return null;
   return (
-    <p className={cn('text-muted-foreground text-xs leading-snug', className)} data-not-measured="">
-      {figure.note ?? copy.notMeasured}
-    </p>
+    <LiveEmpty
+      className={className}
+      data-not-measured=""
+      inline
+      message={figure.note ?? copy.notMeasured}
+    />
   );
 }
 

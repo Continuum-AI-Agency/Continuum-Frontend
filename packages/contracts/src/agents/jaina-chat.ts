@@ -9,6 +9,7 @@
 // this file exists; do not reintroduce a parallel copy.
 
 import { z } from 'zod';
+import { jainaLiveContextSchema } from '../live/agentCanvas';
 // Ad-account identity is a paid-domain concept and is defined once there. Redefining it
 // here would export two `normalizeAdAccountId` symbols from the root barrel.
 import { normalizeAdAccountId } from '../paid/multi-account';
@@ -86,6 +87,12 @@ export const jainaChatContextSchema = z
     // Scopes which ephemeral (one-off) documents this turn may resolve. SERVER-DERIVED
     // from the conversation; the retrieval predicate fails closed without it.
     documentScopeKey: z.string().min(1).max(200).optional(),
+    /**
+     * Present only for a question asked from the Live chat: the canvas on screen. The answer's
+     * modules land there and Jaina may change it. The Backend re-reads the canvas under the
+     * brand, so naming another brand's canvas buys nothing.
+     */
+    live: jainaLiveContextSchema.optional(),
   })
   .superRefine((value, ctx) => {
     // TikTok is a paid platform Jaina has no data for yet: the Backend states it to the model

@@ -11,6 +11,8 @@ import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import {
   SYNTHETIC_BRAND_ID,
   SYNTHETIC_FEED,
@@ -60,7 +62,11 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
     <QueryClientProvider client={client}>
       <NextIntlClientProvider
         locale={locale}
-        messages={{ common: locale === 'es' ? commonEs : commonEn }}
+        messages={
+          locale === 'es'
+            ? { common: commonEs, dashboard: dashboardEs }
+            : { common: commonEn, dashboard: dashboardEn }
+        }
         timeZone="UTC"
       >
         {children}
