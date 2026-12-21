@@ -361,6 +361,7 @@ export function CanvasVideoEditorProvider({
             <div
               className="h-full"
               inert={editing}
+              data-keep-inert=""
               style={editing ? { contentVisibility: 'hidden' } : undefined}
             >
               {children}

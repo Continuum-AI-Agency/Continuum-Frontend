@@ -23,12 +23,12 @@ import { xCreditsHref } from '@/lib/billing/productAccess';
 import { classifyOrganicError } from '@/lib/organic/error-handling';
 import {
   buildPublishBody,
-  describePublishError,
   groupPublishBlocker,
   inferPublishPlatform,
   parseSSE,
   unpublishedMembers,
 } from '@/lib/organic/publish-utils';
+import { explainPublishFailure, PUBLISH_FAILURE_COPY } from '@/lib/organic/publishFailure';
 import { useCalendarStore } from '@/lib/organic/store';
 
 // The SSE frames are the backend's own PublishEvent union, imported rather than
@@ -80,14 +80,43 @@ function memberLabel(member: PublishMember): string {
     : label;
 }
 
-/** "Published to Instagram (@acme_a), TikTok (@acme_tt); LinkedIn failed: …" */
+type Translator = ReturnType<typeof useTranslations<'organic'>>;
+
+/** The localized reason and safe next step; the platform's own words never reach the customer. */
+function failureSentence(
+  code: string,
+  error: string,
+  platform: string | null | undefined,
+  translate: Translator,
+): string {
+  const [reasonKey, nextKey] =
+    PUBLISH_FAILURE_COPY[explainPublishFailure(error, platform ?? undefined, code).kind];
+  return `${translate(reasonKey)}. ${translate(nextKey)}`;
+}
+
+/**
+ * A provider receipt counts only when it carries the provider's post id and names the account
+ * the person reviewed. `already_published` means another request holds the claim: the post is
+ * on its way or out, but this request has no receipt for it.
+ */
+type PublishOutcomeStatus = 'published' | 'partial' | 'unconfirmed' | 'failed';
+
+type PublishOutcome = {
+  status: PublishOutcomeStatus;
+  published: string[];
+  unconfirmed: string[];
+  failures: string[];
+};
+
+/** "Published to Instagram (@acme_a); TikTok (@acme_tt): sent, waiting…; LinkedIn failed: …" */
 function describeOutcome(
   complete: BulkPublishCompleteEvent,
   members: PublishMember[],
-  translate: ReturnType<typeof useTranslations<'organic'>>,
-): { published: string[]; failures: string[] } {
+  translate: Translator,
+): PublishOutcome {
   const byId = new Map(members.map((member) => [member.backendDraftId, member]));
   const published: string[] = [];
+  const unconfirmed: string[] = [];
   const failures: string[] = [];
   for (const result of complete.results) {
     const member = byId.get(result.id);
@@ -96,21 +125,39 @@ function describeOutcome(
       : result.platform
         ? PUBLISH_PLATFORM_LABELS[result.platform]
         : translate('publishOnePlatform');
-    if (result.status === 'published') published.push(name);
-    else
+    if (result.status === 'published') {
+      const reviewedAccount = member?.intent.account.id;
+      if (reviewedAccount && result.accountId !== reviewedAccount)
+        unconfirmed.push(translate('publishWrongAccountPlatform', { platform: name }));
+      else if (result.postId.trim()) published.push(name);
+      else unconfirmed.push(translate('publishUnconfirmedPlatform', { platform: name }));
+    } else if (result.code === 'already_published') {
+      unconfirmed.push(translate('publishUnconfirmedPlatform', { platform: name }));
+    } else {
       failures.push(
         translate('publishFailedPlatform', {
           platform: name,
-          error: describePublishError(
+          error: failureSentence(
             result.code,
             result.error,
-            result.platform ? PUBLISH_PLATFORM_LABELS[result.platform] : undefined,
+            result.platform ?? member?.platform,
             translate,
           ),
         }),
       );
+    }
   }
-  return { published, failures };
+  const status: PublishOutcomeStatus =
+    failures.length === 0
+      ? unconfirmed.length === 0 && published.length > 0
+        ? 'published'
+        : published.length + unconfirmed.length > 0
+          ? 'unconfirmed'
+          : 'failed'
+      : published.length + unconfirmed.length > 0
+        ? 'partial'
+        : 'failed';
+  return { status, published, unconfirmed, failures };
 }
 
 // ── Public types ────────────────────────────────────────────────────────────
@@ -126,6 +173,12 @@ export type UsePublishDraftResult = {
   pollingAttempt: number;
   tokenExpired: boolean;
   error: string | null;
+  /**
+   * The last publish ended without a receipt for every member: the stream closed early or the
+   * request failed in flight. The post may be live, so the surface keeps saying so until the
+   * next publish attempt instead of inviting a blind second click.
+   */
+  outcomeUnknown: boolean;
 };
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
@@ -143,6 +196,7 @@ export function usePublishDraft(): UsePublishDraftResult {
   const [pollingAttempt, setPollingAttempt] = React.useState(0);
   const [tokenExpired, setTokenExpired] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [outcomeUnknown, setOutcomeUnknown] = React.useState(false);
 
   // Retained so the user can re-fire the last publish deliberately (retryPublish). There is no
   // timer and no retry counter: publishing is never retried automatically.
@@ -229,8 +283,22 @@ export function usePublishDraft(): UsePublishDraftResult {
       setPollingAttempt(0);
       setTokenExpired(false);
       setError(null);
+      setOutcomeUnknown(false);
 
       const storeIdByRow = new Map(members.map((m) => [m.backendDraftId, m.draft.id]));
+      const reviewedAccountByRow = new Map(
+        members.map((m) => [m.backendDraftId, m.intent.account.id]),
+      );
+      const unknownOutcome = () => {
+        const description = uiText('the_connection_closed_before_every_platform_r_bbe0320');
+        setOutcomeUnknown(true);
+        setError(description);
+        show({
+          title: uiText('publishing_status_unknown_f6ccb78'),
+          description,
+          variant: 'warning',
+        });
+      };
 
       try {
         const token = await getBrowserAccessToken();
@@ -296,12 +364,18 @@ export function usePublishDraft(): UsePublishDraftResult {
             // platform_post_id is canonical; instagram_post_id is the legacy mirror the
             // backend dual-writes for Instagram ONLY. Stamping it for every platform put a
             // Facebook post id behind an instagram.com/p/ permalink.
+            // An empty id is no receipt: the row reads "sent, not confirmed" until the
+            // platform's id lands. A post on another account than the one reviewed is live,
+            // but its id is not stamped as this draft's delivery.
+            const reviewed = ev.id ? reviewedAccountByRow.get(ev.id) : undefined;
+            const postId =
+              ev.postId?.trim() && (!reviewed || ev.accountId === reviewed) ? ev.postId : null;
             if (storeId) {
               updateDraft(storeId, (d) => ({
                 ...d,
                 status: 'published' as const,
-                platform_post_id: ev.postId ?? null,
-                ...(ev.platform === 'instagram' ? { instagram_post_id: ev.postId ?? null } : {}),
+                platform_post_id: postId,
+                ...(ev.platform === 'instagram' ? { instagram_post_id: postId } : {}),
               }));
             }
           } else if (event === 'failed') {
@@ -315,8 +389,8 @@ export function usePublishDraft(): UsePublishDraftResult {
                 'Publishing',
               );
               if (
-                !classified.retryable &&
-                (ev.code === 'token_expired' || ev.error.toLowerCase().includes('token'))
+                ev.code === 'token_expired' ||
+                (!classified.retryable && ev.error.toLowerCase().includes('token'))
               ) {
                 setTokenExpired(true);
               }
@@ -330,32 +404,31 @@ export function usePublishDraft(): UsePublishDraftResult {
         if (!complete) {
           // The stream ended without its summary: some members may be live. Saying "failed"
           // here would invite a second click that posts them twice.
-          fail(
-            uiText('publishing_status_unknown_f6ccb78'),
-            uiText('the_connection_closed_before_every_platform_r_bbe0320'),
-          );
+          unknownOutcome();
           return;
         }
 
-        const { published, failures } = describeOutcome(complete, members, uiText);
+        const outcome = describeOutcome(complete, members, uiText);
         const sentence = [
-          published.length > 0
-            ? uiText('publishedToAccounts', { accounts: published.join(', ') })
+          outcome.published.length > 0
+            ? uiText('publishedToAccounts', { accounts: outcome.published.join(', ') })
             : null,
-          failures.length > 0 ? failures.join('; ') : null,
+          ...outcome.unconfirmed,
+          ...outcome.failures,
         ]
           .filter(Boolean)
           .join('; ');
-        if (failures.length > 0) setError(failures.join('; '));
+        if (outcome.failures.length > 0 || outcome.unconfirmed.length > 0)
+          setError([...outcome.unconfirmed, ...outcome.failures].join('; '));
         show({
-          title: uiText('publishResultTitle', { status: complete.groupStatus }),
+          title: uiText('publishResultTitle', { status: outcome.status }),
           description: /[.!?]$/.test(sentence) ? sentence : `${sentence}.`,
           variant:
-            complete.groupStatus === 'published'
+            outcome.status === 'published'
               ? 'success'
-              : complete.groupStatus === 'partial'
-                ? 'warning'
-                : 'error',
+              : outcome.status === 'failed'
+                ? 'error'
+                : 'warning',
           ...(creditsExhausted && brandId
             ? {
                 action: {
@@ -375,7 +448,7 @@ export function usePublishDraft(): UsePublishDraftResult {
         //
         // The user retries deliberately via `retryPublish()`. The backend's publish claim is the
         // backstop that makes even a duplicate request safe.
-        fail(uiText('publishing_failed_d5ef405'), uiText('publishErrorUnknown'));
+        unknownOutcome();
       } finally {
         setIsPublishing(false);
         setStage(null);
@@ -389,5 +462,14 @@ export function usePublishDraft(): UsePublishDraftResult {
     if (lastCardRef.current) publish(lastCardRef.current);
   }, [publish]);
 
-  return { publish, retryPublish, isPublishing, stage, pollingAttempt, tokenExpired, error };
+  return {
+    publish,
+    retryPublish,
+    isPublishing,
+    stage,
+    pollingAttempt,
+    tokenExpired,
+    error,
+    outcomeUnknown,
+  };
 }

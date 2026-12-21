@@ -62,6 +62,7 @@ import { platformVerdicts } from '@/lib/organic/platformSelection';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform, publishPlatformLabel } from '@/lib/organic/publish-utils';
+import { readPublishDelivery } from '@/lib/organic/publishFailure';
 import { withPickedFormat } from '@/lib/organic/publishPlan';
 import { localizePublishNotice } from '@/lib/organic/publishPresentation';
 import {
@@ -1168,7 +1169,8 @@ export function OrganicDraftPreview({
     [fieldEditor],
   );
 
-  const { publish, isPublishing, stage, pollingAttempt, tokenExpired } = usePublishDraft();
+  const { publish, isPublishing, stage, pollingAttempt, tokenExpired, outcomeUnknown } =
+    usePublishDraft();
 
   // The frame's caption on every other row, each saved against its own row's token. Explicit:
   // otherwise a caption only reaches a row that has none of its own (`groupRowsToFill`).
@@ -1324,10 +1326,11 @@ export function OrganicDraftPreview({
   const publishPlatform = inferPublishPlatform(draft);
   // Only platforms whose post id alone forms a public URL declare `permalink`; the rest get
   // no link rather than a broken one.
-  const publishedPostId = draft.platform_post_id ?? draft.instagram_post_id;
+  // `published` without the provider's post id is a claim, not a receipt (see readPublishDelivery).
+  const delivery = readPublishDelivery(draft);
   const permalink =
-    publishPlatform && publishedPostId
-      ? POST_PLATFORMS[publishPlatform].permalink?.(publishedPostId)
+    publishPlatform && delivery.state === 'verified'
+      ? POST_PLATFORMS[publishPlatform].permalink?.(delivery.postId)
       : undefined;
   const canPublish = publishPlatform != null && editable;
 
@@ -1663,9 +1666,11 @@ export function OrganicDraftPreview({
         });
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
-  const { accounts: publishAccounts, isLoading: accountsLoading, retryAccounts } = usePublishAccountsState(
-    brandProfileId ?? null,
-  );
+  const {
+    accounts: publishAccounts,
+    isLoading: accountsLoading,
+    retryAccounts,
+  } = usePublishAccountsState(brandProfileId ?? null);
   const frameAccounts = React.useMemo(() => {
     const listed = accountsForPlatform(publishAccounts, framePlatform);
     return listed.length > 0 ? listed : (planAccounts ?? []);
@@ -1829,31 +1834,55 @@ export function OrganicDraftPreview({
         onFix={handleFix}
       />
     );
-  const footerStatus = isPublished ? (
-    <p data-review-status="published" className="flex items-center gap-2 text-sm">
-      <span className="font-medium text-emerald-700 dark:text-emerald-400">
-        {uiText('published_2ef42ec')}
-      </span>
-      {permalink && publishPlatform && (
-        <a
-          href={permalink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary underline underline-offset-2"
-        >
-          {uiText.rich('sentence_703a7e065a66', {
-            v0: () => publishPlatformLabel(publishPlatform),
-          })}
-        </a>
-      )}
-    </p>
-  ) : isScheduled ? (
-    <p data-review-status="scheduled" className="text-sm font-medium">
-      {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
-    </p>
-  ) : null;
+  const footerStatus =
+    isPublished && delivery.state === 'unconfirmed' ? (
+      <div data-review-status="unconfirmed" role="status" className="space-y-0.5 text-sm">
+        <p className="font-medium text-amber-700 dark:text-amber-300">
+          {uiText('deliveryUnconfirmedLabel')}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {uiText('deliveryUnconfirmedNext', { platform: publishPlatformLabel(publishPlatform) })}
+        </p>
+      </div>
+    ) : isPublished ? (
+      <p data-review-status="published" className="flex items-center gap-2 text-sm">
+        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+          {publishPlatform
+            ? uiText('publishedToAccounts', { accounts: publishPlatformLabel(publishPlatform) })
+            : uiText('published_2ef42ec')}
+        </span>
+        {permalink && publishPlatform && (
+          <a
+            href={permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-2"
+          >
+            {uiText.rich('sentence_703a7e065a66', {
+              v0: () => publishPlatformLabel(publishPlatform),
+            })}
+          </a>
+        )}
+      </p>
+    ) : isScheduled ? (
+      <p data-review-status="scheduled" className="text-sm font-medium">
+        {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
+      </p>
+    ) : null;
   const footerAlert = (
     <>
+      {outcomeUnknown && !isPublished && (
+        <div
+          role="status"
+          data-review-alert="publish-outcome-unknown"
+          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
+        >
+          <p className="font-medium">{uiText('publishing_status_unknown_f6ccb78')}</p>
+          <p className="text-xs">
+            {uiText('the_connection_closed_before_every_platform_r_bbe0320')}
+          </p>
+        </div>
+      )}
       {tokenExpired && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
           {uiText('platformTokenExpired', { platform: publishPlatformLabel(publishPlatform) })}{' '}
@@ -2014,8 +2043,10 @@ export function OrganicDraftPreview({
               </div>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              {draftStatusPresentation(draft.status, uiText).label} ·{' '}
-              {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
+              {delivery.state === 'unconfirmed'
+                ? uiText('deliveryUnconfirmedLabel')
+                : draftStatusPresentation(draft.status, uiText).label}{' '}
+              · {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
             </p>
             <MediaEnrichmentSummary draft={draft} onReuseLibrary={() => setMediaSelectOpen(true)} />
             {draftHook && brandProfileId ? (

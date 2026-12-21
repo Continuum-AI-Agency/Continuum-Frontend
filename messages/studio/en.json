@@ -2987,5 +2987,20 @@
   "progressSlotReady": "Output ready",
   "progressSlotPlaced": "In Planner",
   "progressSlotScheduled": "Scheduled",
-  "progressSlotPublished": "Published"
+  "progressSlotPublished": "Published",
+  "proposalSlotUpdatesDraft": "Updates an existing draft",
+  "proposalSlotNewDraft": "New post",
+  "proposalSlotTimeLocked": "Keeps its Planner time",
+  "proposalSlotsSplit": "{updates, plural, one {# existing draft updated} other {# existing drafts updated}}, {created, plural, one {# new post} other {# new posts}}",
+  "proposalTargetsMissing": "{count, plural, one {# selected post is not in this proposal} other {# selected posts are not in this proposal}}: {posts}. Ask the assistant to include them, or approve knowing they stay as they are.",
+  "reviewHeading": "Check before spending",
+  "reviewIntro": "{count, plural, one {# thing to check} other {# things to check}}. You can still run; nothing changes unless you edit it.",
+  "reviewWhere": "{platforms} · {time}:",
+  "reviewRepeatedCaption": "the caption is almost the same as {other}. Change the angle or the ending.",
+  "reviewRepeatedHook": "it opens almost like {other}. Try a different first line.",
+  "reviewRepeatedScene": "the scene is almost the same as {other}. Change the place, the person or the framing.",
+  "reviewUnsourcedFigure": "“{text}” is not in this session’s evidence. Confirm the source or remove it.",
+  "reviewUnsourcedPromo": "the offer “{text}” is not in the brief or the evidence. Confirm it before posting or remove it.",
+  "reviewInternalText": "the public text includes “{text}”, which looks like an internal note. Delete it.",
+  "reviewConfirmRun": "{count, plural, one {# review note is still open.} other {# review notes are still open.}} Running does not change them."
 }

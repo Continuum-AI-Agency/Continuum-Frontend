@@ -45,6 +45,11 @@ export interface PublishPlanAsset {
   kind: 'image' | 'video';
   slideIndex: number | null;
   assetId: string | null;
+  /**
+   * The exact Library version this item is, when the writer pinned one (a placement, a canvas
+   * render). Null is a legacy, unpinned item: only then may a reader fall back to the head.
+   */
+  assetVersionId: string | null;
   bucket: string | null;
   storagePath: string | null;
   storageUrl: string | null;
@@ -223,6 +228,12 @@ export const publishPlanMediaSchema = z.object({
   kind: z.enum(['image', 'video']),
   source: publishPlanMediaSourceSchema,
   assetId: z.string().nullable(),
+  /**
+   * The exact Library version sent, carried from the draft's pinned `publishingAssets` item. The
+   * deployment ledger credits THIS version, never the head an upload made since. Null means the
+   * item was never pinned (legacy). Defaults to null so a plan serialized before the field parses.
+   */
+  assetVersionId: z.string().nullable().default(null),
   bucket: z.string().nullable(),
   /** A durable object path. Staging signs `bucket` + `storagePath`; it wins over `url`. */
   storagePath: z.string().nullable(),
@@ -479,6 +490,7 @@ function planAsset(raw: unknown): PublishPlanAsset | null {
     kind: a['kind'],
     slideIndex: num(a['slideIndex']),
     assetId: str(a['assetId']),
+    assetVersionId: str(a['assetVersionId']),
     bucket: str(a['bucket']),
     storagePath: str(a['storagePath']),
     storageUrl: str(a['storageUrl']),
@@ -641,6 +653,7 @@ function fromAsset(asset: PublishPlanAsset): PublishPlanMedia {
     kind: asset.kind,
     source: 'publishing_asset',
     assetId: asset.assetId,
+    assetVersionId: asset.assetVersionId,
     bucket: asset.bucket,
     storagePath: asset.storagePath,
     url: asset.storageUrl,
@@ -660,6 +673,7 @@ function bare(
     kind,
     source,
     assetId: null,
+    assetVersionId: null,
     bucket: null,
     storagePath: null,
     url: null,

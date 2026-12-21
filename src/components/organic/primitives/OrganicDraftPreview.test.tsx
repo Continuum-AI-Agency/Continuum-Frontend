@@ -88,6 +88,7 @@ const httpRequest = mock((opts: HttpOptions) => {
 mock.module('@/lib/api/http', () => ({ request: httpRequest, http: { request: httpRequest } }));
 
 const publishMock = mock();
+let publishOutcomeUnknown = false;
 mock.module('@/components/organic/hooks/usePublishDraft', () => ({
   usePublishDraft: mock(() => ({
     publish: publishMock,
@@ -95,6 +96,7 @@ mock.module('@/components/organic/hooks/usePublishDraft', () => ({
     stage: null,
     pollingAttempt: 0,
     tokenExpired: false,
+    outcomeUnknown: publishOutcomeUnknown,
   })),
 }));
 
@@ -920,14 +922,68 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
   it('shows a published post as published, with nothing to approve or publish', () => {
     const { container } = render(
       <OrganicDraftPreview
-        draft={baseDraft({ status: 'published', publishingAssets: [image()] })}
+        draft={baseDraft({
+          status: 'published',
+          platform_post_id: 'ig-post-1',
+          publishingAssets: [image()],
+        })}
         brandProfileId="brand-1"
         onApprove={mock()}
       />,
     );
-    expect(container.querySelector('[data-review-status="published"]')).toBeTruthy();
+    const status = container.querySelector('[data-review-status="published"]');
+    expect(status?.textContent).toContain('Published to Instagram');
+    expect(screen.getByRole('link', { name: 'View on Instagram' }).getAttribute('href')).toBe(
+      'https://www.instagram.com/p/ig-post-1/',
+    );
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Publish now' })).toBeNull();
+  });
+
+  // `published` with no provider post id is the publisher's claim before (or without) the
+  // platform's receipt. It is never shown as delivered, and Publish now stays away so the
+  // customer is not invited to post it twice.
+  it('shows a published row with no provider post id as sent, not confirmed', () => {
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          status: 'published',
+          platform_post_id: null,
+          publishingAssets: [image()],
+        })}
+        brandProfileId="brand-1"
+        onApprove={mock()}
+      />,
+    );
+    expect(container.querySelector('[data-review-status="published"]')).toBeNull();
+    const status = container.querySelector('[data-review-status="unconfirmed"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain('Sent, not confirmed');
+    expect(status?.textContent).toContain(
+      'Instagram has not confirmed the post yet. Do not publish it again',
+    );
+    expect(screen.queryByRole('link', { name: /View on/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish now' })).toBeNull();
+  });
+
+  // The toast fades; an outcome nobody could confirm stays in the review footer.
+  it('keeps an unknown publish outcome in view until the next attempt', () => {
+    publishOutcomeUnknown = true;
+    try {
+      const { container } = render(
+        <OrganicDraftPreview
+          draft={baseDraft({ publishingAssets: [image()] })}
+          brandProfileId="brand-1"
+          onApprove={mock()}
+        />,
+      );
+      const alert = container.querySelector('[data-review-alert="publish-outcome-unknown"]');
+      expect(alert?.getAttribute('role')).toBe('status');
+      expect(alert?.textContent).toContain('Publishing status unknown');
+      expect(alert?.textContent).toContain('Check the post before publishing again.');
+    } finally {
+      publishOutcomeUnknown = false;
+    }
   });
 
   // Gating #11: Publish now is the gated secondary, never an ungated menu item. It stays in view
@@ -1050,10 +1106,13 @@ describe('OrganicDraftPreview — the publish plan', () => {
     const preview = (row: OrganicCalendarDraft) => (
       <OrganicDraftPreview draft={row} brandProfileId="brand-1" onApprove={mock()} />
     );
-    const reads = () => httpCalls.filter((call) => call.path.includes('/be-pending-pick/publish-plan'));
+    const reads = () =>
+      httpCalls.filter((call) => call.path.includes('/be-pending-pick/publish-plan'));
     dryRunResponse = dryRun([account], 'foreign');
     const { container, rerender } = render(preview(draft));
-    await waitFor(() => expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy());
+    await waitFor(() =>
+      expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy(),
+    );
 
     const picked = { ...draft, targetAccountId: account.id };
     calendarStoreState.pendingDraftEdits = { [draft.id]: { fields: ['account'] } };

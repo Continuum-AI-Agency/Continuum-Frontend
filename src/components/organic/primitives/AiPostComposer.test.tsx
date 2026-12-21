@@ -96,7 +96,8 @@ function renderComposer(initialTrendIds?: string[]) {
       onOpenChange={() => {}}
       brandProfileId="brand-1"
       platform="instagram"
-      scheduledAt="2026-07-20T12:00:00.000Z"
+      scheduledAt="2026-07-20T14:00:00.000Z"
+      timeZone="America/Bogota"
       trends={trends}
       initialTrendIds={initialTrendIds}
     />,
@@ -161,6 +162,14 @@ describe('AiPostComposer platforms', () => {
     mock.restore();
   });
 
+  it('shows the date in the brand zone, not 12:00 UTC read as 7:00 in Bogotá', () => {
+    renderComposer();
+    // ICU builds differ on the space before AM (U+202F or U+0020).
+    const when = (screen.getByTestId('ai-composer-when').textContent ?? '').replace(/\s/g, ' ');
+    expect(when).toContain('Mon, Jul 20 · 9:00 AM');
+    expect(when).toContain('Colombia');
+  });
+
   it('names the account each selected platform posts to, by handle', () => {
     renderComposer();
     expect(
@@ -201,9 +210,11 @@ describe('AiPostComposer platforms', () => {
     fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'Launch day' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
 
-    const brief = screen.getByTestId('brief').textContent;
-    for (const value of ['Launch day', 'acct-ig', 'acct-tt', '2026-07-20T12:00:00.000Z'])
+    const brief = (screen.getByTestId('brief').textContent ?? '').replace(/[^\S\n]/g, ' ');
+    for (const value of ['Launch day', 'acct-ig', 'acct-tt', 'Mon, Jul 20 · 9:00 AM'])
       expect(brief).toContain(value);
+    // The brand's wall clock, never a UTC instant the person would have to convert.
+    expect(brief).not.toContain('2026-07-20T14:00:00.000Z');
     expect(create).not.toHaveBeenCalled();
     expect(fanOut).not.toHaveBeenCalled();
   });

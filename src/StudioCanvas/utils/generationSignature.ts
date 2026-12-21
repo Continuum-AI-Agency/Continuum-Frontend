@@ -1,4 +1,8 @@
 import {
+  BRAND_SCOPE_SIGNATURE_TYPES,
+  brandBookPieceKindSchema,
+  CANVAS_VISUAL_PIECES,
+  expandBrandBookPieces,
   STUDIO_NODE_TYPES,
   type StudioNodeType,
   studioNodeSignatureFields,
@@ -69,6 +73,23 @@ function referenceSignature(
   return parts.join('|');
 }
 
+const BRAND_SCOPED_TYPES: ReadonlySet<string> = new Set(BRAND_SCOPE_SIGNATURE_TYPES);
+// The scope a server run applies to a node that names none (canvasRun `CANVAS_VISUAL_PIECES`).
+const DEFAULT_BRAND_SCOPE = expandBrandBookPieces([...CANVAS_VISUAL_PIECES]).join(',');
+
+// The optional brand-scope segment of a video generator's signature: empty unless the node's
+// EFFECTIVE scope differs from the Canvas default, so every unscoped or default-scoped clip
+// keeps its exact legacy `sig2` bytes. The scope is read the way the server run reads it
+// (canvasRun `nodeGrounding`): a value that is not a list of known pieces is no preference,
+// and `full` expands to the concrete pieces, so equivalent selections sign alike.
+function brandScopeSegment(type: string, data: Record<string, unknown>): string {
+  if (!BRAND_SCOPED_TYPES.has(type)) return '';
+  const pieces = brandBookPieceKindSchema.array().safeParse(data.brandBookPieces);
+  if (!pieces.success) return '';
+  const effective = expandBrandBookPieces(pieces.data).join(',');
+  return effective === DEFAULT_BRAND_SCOPE ? '' : `|brand(${effective})`;
+}
+
 /** The signature to STAMP on a node that just generated. */
 export function computeGenerationSignature(
   node: StudioNode,
@@ -84,5 +105,6 @@ export function computeGenerationSignature(
     )
     .join('|');
   const refs = referenceSignature(node, edges, nodeById);
-  return `${SIGNATURE_VERSION}:${node.type ?? ''}|${own}|refs(${refs})`;
+  const brand = brandScopeSegment(node.type ?? '', data);
+  return `${SIGNATURE_VERSION}:${node.type ?? ''}|${own}|refs(${refs})${brand}`;
 }

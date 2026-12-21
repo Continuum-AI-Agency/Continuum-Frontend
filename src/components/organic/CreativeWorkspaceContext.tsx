@@ -3,7 +3,10 @@ import {
   CREATIVE_WORKSPACE_ROUTE,
   type CreativeDecision,
   type CreativeProposal,
+  type CreativeWorkspaceError,
   type CreativeWorkspaceRequest,
+  creativeWorkspaceError,
+  creativeWorkspaceErrorFrom,
   creativeWorkspaceResponseSchema,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -18,11 +21,44 @@ import {
   useState,
 } from 'react';
 import { useToast } from '@/components/ui/ToastProvider';
+import { ApiError, isFetchFailure } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
+import { isRequestTimeout } from '@/lib/api/timeout';
 import { useCalendarStore } from '@/lib/organic/store';
+import type { CreativeHandoffTarget } from './hooks/useAiStudioHandoff';
 
 type Surface = 'chat' | 'canvas' | 'planner';
 type Flush = () => Promise<boolean>;
+
+/** What the last proposal step could not do, and what the person can safely do next. */
+export type CreativeWorkspaceNotice = CreativeWorkspaceError & {
+  /** The latest saved proposal was read back after the failure. */
+  reloaded: boolean;
+  /** The revision the person asked to save. It was not saved; it is kept so it can be restored. */
+  unsavedInput?: CreativeProposal['input'];
+};
+
+class UnsavedCanvasError extends Error {
+  override name = 'UnsavedCanvasError';
+}
+
+/**
+ * The typed reason behind a failed workspace request. A step that may already have reached the
+ * server (an approval whose answer was lost) is never reported as safe to send again.
+ */
+export function workspaceFailureOf(error: unknown, mayHaveStarted = false): CreativeWorkspaceError {
+  if (error instanceof UnsavedCanvasError) return creativeWorkspaceError('unsaved_canvas');
+  if (error instanceof ApiError) {
+    const failure = creativeWorkspaceErrorFrom(error.status, error.payload);
+    return mayHaveStarted && error.status >= 500 && failure.retrySafe
+      ? creativeWorkspaceError('outcome_unknown')
+      : failure;
+  }
+  if (mayHaveStarted) return creativeWorkspaceError('outcome_unknown');
+  if (isRequestTimeout(error)) return creativeWorkspaceError('timeout');
+  if (isFetchFailure(error)) return creativeWorkspaceError('network');
+  return creativeWorkspaceError('unknown');
+}
 const send = (body: CreativeWorkspaceRequest) =>
   request<ReturnType<typeof creativeWorkspaceResponseSchema.parse>>({
     path: CREATIVE_WORKSPACE_ROUTE,
@@ -38,6 +74,8 @@ function useWorkspaceState(brandId: string) {
   const [roomId, setRoom] = useState<string>();
   const [proposal, setProposal] = useState<CreativeProposal | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<CreativeWorkspaceNotice | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
   const [surface, setSurface] = useState<Surface>();
   const focus = useCallback((which: Surface) => {
     setSurface(which);
@@ -67,20 +105,29 @@ function useWorkspaceState(brandId: string) {
   const seq = useRef(0);
   const lastSelection = useRef<string | undefined>(undefined);
   const selectionListener = useRef<((ids: string[]) => void) | null>(null);
+  // A sync failure outside a proposal step. A billing 402 already showed its own buy-credits toast.
   const failure = useCallback(
-    () => show({ title: t('creativeSyncFailed'), variant: 'error' }),
+    (error?: unknown) => {
+      const { error: reason, recovery } = workspaceFailureOf(error);
+      if (reason === 'insufficient_credits' || reason === 'plan_required') return;
+      show({
+        title: t(`creativeWorkspaceError.reason.${reason}`),
+        description: t(`creativeWorkspaceError.recovery.${recovery}`),
+        variant: 'error',
+      });
+    },
     [show, t],
   );
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     const state = current.current;
-    if (!state.sessionId) return;
+    if (!state.sessionId) return false;
     const ticket = ++seq.current;
     try {
       const result = await send({ operation: 'read', brandId, sessionId: state.sessionId });
-      if (seq.current !== ticket) return;
+      if (seq.current !== ticket) return false;
       if (result.roomId && state.roomId !== result.roomId) {
-        if (!(await flush())) throw new Error('Unsaved room');
-        if (seq.current !== ticket) return;
+        if (!(await flush())) throw new UnsavedCanvasError();
+        if (seq.current !== ticket) return false;
         state.roomId = result.roomId;
         state.selection = [];
         setSelectionCount(0);
@@ -99,12 +146,14 @@ function useWorkspaceState(brandId: string) {
             selection: state.selection,
           },
         });
-        if (seq.current !== ticket) return;
+        if (seq.current !== ticket) return false;
         state.bound = true;
         setProposal(result.proposal);
       } else setProposal(result.proposal);
-    } catch {
-      if (seq.current === ticket) failure();
+      return true;
+    } catch (error) {
+      if (seq.current === ticket) failure(error);
+      return false;
     }
   }, [brandId, failure, flush]);
   const bindSession = useCallback(
@@ -118,6 +167,7 @@ function useWorkspaceState(brandId: string) {
         restoring: true,
       };
       setProposal(null);
+      setNotice(null);
       setSelectionCount(0);
       setSession(id);
       setBusy(false);
@@ -137,6 +187,7 @@ function useWorkspaceState(brandId: string) {
       setSelectionCount(0);
       setRoom(id);
       setProposal(null);
+      setNotice(null);
       setTarget(null);
       setBusy(false);
       if (!state.sessionId || state.restoring) return;
@@ -150,7 +201,9 @@ function useWorkspaceState(brandId: string) {
           state.bound = true;
           setProposal(result.proposal);
         })
-        .catch(failure);
+        .catch((error: unknown) => {
+          if (ticket === seq.current) failure(error);
+        });
     },
     [brandId, failure],
   );
@@ -172,7 +225,7 @@ function useWorkspaceState(brandId: string) {
       }
       if (!state.roomId) return true;
       try {
-        if (!(await flush())) throw new Error('Unsaved room');
+        if (!(await flush())) throw new UnsavedCanvasError();
         if (state !== current.current) return false;
         const key = JSON.stringify(state.selection);
         if (!state.bound || key !== lastSelection.current) {
@@ -186,8 +239,8 @@ function useWorkspaceState(brandId: string) {
           state.bound = true;
         }
         return true;
-      } catch {
-        failure();
+      } catch (error) {
+        if (state === current.current) failure(error);
         return false;
       }
     },
@@ -197,13 +250,18 @@ function useWorkspaceState(brandId: string) {
     async (action: CreativeDecision['action'] | CreativeProposal['input']) => {
       if (!proposal || busy || !sessionId || !roomId) return;
       const { id, revision } = proposal;
-      const context = { sessionId, roomId, brandId, selection: current.current.selection };
+      const state = current.current;
+      const context = { sessionId, roomId, brandId, selection: state.selection };
       setBusy(true);
+      setNotice(null);
       const ticket = ++seq.current;
+      // Once an approval is sent its outcome is the server's; a lost answer is never resent.
+      let sent = false;
       try {
         if ((action === 'run' || typeof action === 'object') && !(await flush()))
-          throw new Error('Unsaved room');
+          throw new UnsavedCanvasError();
         if (ticket !== seq.current) return;
+        sent = true;
         const result = await send(
           typeof action === 'string'
             ? { operation: 'decide', context, decision: { id, revision, action } }
@@ -215,22 +273,39 @@ function useWorkspaceState(brandId: string) {
           useCalendarStore.getState().requestCalendarRefetch();
           focus('planner');
         }
-      } catch {
+      } catch (error) {
         if (ticket === seq.current) {
-          failure();
+          const reason = workspaceFailureOf(
+            error,
+            sent && typeof action === 'string' && action !== 'reject',
+          );
           setBusy(false);
-          await refresh();
+          // Read the saved state back so the card shows what actually happened; never resubmit.
+          const reloaded = await refresh();
+          if (state === current.current)
+            setNotice({
+              ...reason,
+              reloaded,
+              ...(typeof action === 'object' ? { unsavedInput: action } : {}),
+            });
         }
       } finally {
         if (ticket === seq.current) setBusy(false);
       }
     },
-    [proposal, busy, sessionId, roomId, brandId, failure, flush, refresh],
+    [proposal, busy, sessionId, roomId, brandId, flush, refresh],
   );
-  const requestCreative = useCallback((value: string) => {
-    setBrief(value);
-    focus('canvas');
-  }, []);
+  // The Planner rows a handoff selected. Kept beside the brief, never in it, so the proposal
+  // card can show any selected post the proposal does not cover.
+  const [handoffTargets, setHandoffTargets] = useState<readonly CreativeHandoffTarget[]>([]);
+  const requestCreative = useCallback(
+    (value: string, targets: readonly CreativeHandoffTarget[] = []) => {
+      setBrief(value);
+      setHandoffTargets(targets);
+      focus('canvas');
+    },
+    [],
+  );
   const onFocus = useCallback((ref: string) => {
     setTarget({ ref });
     focus('canvas');
@@ -279,6 +354,8 @@ function useWorkspaceState(brandId: string) {
       surface,
       proposal,
       busy,
+      notice,
+      dismissNotice,
       onDecision: update,
       onRevise: update,
       onFocus,
@@ -291,6 +368,7 @@ function useWorkspaceState(brandId: string) {
       requestCreative,
       brief,
       setBrief,
+      handoffTargets,
     }),
     [
       sessionId,
@@ -302,6 +380,8 @@ function useWorkspaceState(brandId: string) {
       surface,
       proposal,
       busy,
+      notice,
+      dismissNotice,
       update,
       onFocus,
       refresh,
@@ -311,6 +391,7 @@ function useWorkspaceState(brandId: string) {
       target,
       requestCreative,
       brief,
+      handoffTargets,
     ],
   );
 }

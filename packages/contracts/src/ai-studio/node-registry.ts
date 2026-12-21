@@ -92,6 +92,25 @@ export const VIDEO_GENERATOR_SIGNATURE_FIELDS = [
   'referenceMode',
 ] as const;
 
+/**
+ * The generators whose brand scope (`brandBookPieces`) is signed OUTSIDE their positional
+ * recipe, as an optional trailing `|brand(…)` segment of the same `sig2` string.
+ *
+ * Their recipes predate the brand scope, and adding `brandBookPieces` as a recipe member
+ * would re-key every saved clip (the #221 trap above). So the segment is appended only when
+ * the node's EFFECTIVE scope differs from the Canvas default (`CANVAS_VISUAL_PIECES`, which
+ * the server run applies to an unscoped node): an unscoped or default-scoped clip keeps its
+ * exact legacy bytes and stays reusable, while choosing, changing or removing a non-default
+ * scope changes the string. nanoGen is absent on purpose: `brandBookPieces` is already a
+ * member of its positional recipe.
+ */
+export const BRAND_SCOPE_SIGNATURE_TYPES = [
+  'videoGen',
+  'veoDirector',
+  'veoFast',
+  'omniGen',
+] as const satisfies readonly StudioNodeType[];
+
 /** An action result is reusable until its selected operation or validated knobs change. */
 export const ACTION_SIGNATURE_FIELDS = ['actionId', 'config'] as const;
 
@@ -115,7 +134,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'text',
     provider: 'continuum',
     purpose:
-      'a sticky note for humans reading the canvas — it wires to nothing and never runs. Add one to explain a branch; never to feed a generator (use `string` for that)',
+      'a sticky note for humans reading the canvas — it wires to nothing and never runs. Its text is `data.content` (bold and line breaks only; anything else is shown as plain text). Add one to explain a branch; never to feed a generator (use `string` for that)',
     runnable: false,
     producesMedia: false,
   },

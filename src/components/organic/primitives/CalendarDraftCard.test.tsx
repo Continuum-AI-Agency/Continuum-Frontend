@@ -572,6 +572,42 @@ describe('CalendarDraftCard', () => {
     expect(screen.queryByText('Instagram permission missing')).toBeNull();
   });
 
+  it('marks a published card with no provider post id as sent, not confirmed', () => {
+    const { container } = render(
+      <CalendarDraftCard
+        draft={{ ...draft, status: 'published', platform_post_id: null }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.getByTestId('draft-card-delivery-unconfirmed').textContent).toBe(
+      'Sent, not confirmed',
+    );
+    // The compact card's screen-reader status says the same, never "Published".
+    expect(
+      Array.from(container.querySelectorAll('.sr-only')).some(
+        (node) => node.textContent === 'Sent, not confirmed',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a delivered card free of the unconfirmed note', () => {
+    render(
+      <CalendarDraftCard
+        draft={{ ...draft, status: 'published', platform_post_id: 'ig-1' }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.queryByTestId('draft-card-delivery-unconfirmed')).toBeNull();
+  });
+
   it('invokes the onMouseEnter hover callback for the preview surface', () => {
     const onMouseEnter = mock();
     const { container } = render(

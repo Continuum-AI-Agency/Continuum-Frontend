@@ -23,9 +23,11 @@ mock.module('next/navigation', () => ({
 
 const {
   CREATIVE_BRIEF_MAX_CHARS,
-  CREATIVE_BRIEF_MAX_DRAFTS,
+  CREATIVE_BRIEF_MAX_DESTINATIONS,
   buildCreativeBrief,
   creativeBriefHref,
+  creativeDestinationCount,
+  creativeHandoffTargets,
   handOffCreativeBrief,
   isDraftReadyForCreative,
   useAiStudioApplyOnReturn,
@@ -55,6 +57,13 @@ const creativeHandoff = {
   briefMediaNone: 'Media: none yet.',
   briefOmitted:
     '{count, plural, one {# more selected post is not included.} other {# more selected posts are not included.}}',
+  briefNetwork: 'Network: {platform}',
+  briefExisting:
+    'Put the result on these existing Planner posts. Do not create new posts in their place.',
+  briefLine:
+    '{position}. {networks}, {format}{scheduled, select, yes {, {date} {time}} other {, not scheduled yet}}: {title}{media, select, yes { (has media)} other {}}',
+  tooManyTargets:
+    '{count} posts selected; one proposal covers up to {max}. Select fewer posts and ask again.',
 };
 
 const messages = {
@@ -89,7 +98,7 @@ const draft = (over: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft =
 });
 
 describe('buildCreativeBrief', () => {
-  it('names the brand, the account, the draft and what the post already says', () => {
+  it('names the brand, the network and what the post already says, never an id', () => {
     const brief = buildCreativeBrief(
       [draft({ creativeDirectionPrompt: 'Warm window light, staff wave' })],
       { brandName: 'Corner Bakery' },
@@ -100,10 +109,10 @@ describe('buildCreativeBrief', () => {
       [
         'Propose a Canvas for this planned post. Show me the steps and the cost before anything runs.',
         'Brand: Corner Bakery',
+        'Put the result on these existing Planner posts. Do not create new posts in their place.',
         [
           'Post: Reel, Mon, Dec 21 9:00 AM',
-          'Account: Instagram (ig-acct-7)',
-          'Draft ID: srv-1',
+          'Network: Instagram',
           'Title: Holiday hours',
           'Creative direction: Warm window light, staff wave',
           'Caption: Open until 10pm all week',
@@ -133,9 +142,11 @@ describe('buildCreativeBrief', () => {
       briefText,
     );
 
-    expect(brief).toContain('Account: Instagram (ig-9)');
+    expect(brief).toContain('Network: Instagram');
     expect(brief).toContain('Account: TikTok, none chosen yet');
+    expect(brief).not.toContain('ig-9');
     expect(brief).not.toContain('ig-acct-7');
+    expect(brief).not.toContain('srv-');
     expect(brief).not.toContain('Brand:');
   });
 
@@ -158,7 +169,7 @@ describe('buildCreativeBrief', () => {
     expect(brief).toContain('Media: 2 files attached. Build on them.');
   });
 
-  it('says an unscheduled post is not scheduled and leaves out an unsaved draft id', () => {
+  it('says an unscheduled post is not scheduled and asks for no existing post when none is saved', () => {
     const brief = buildCreativeBrief(
       [draft({ dateLabel: '', timeLabel: '', backendDraftId: undefined })],
       {},
@@ -166,7 +177,7 @@ describe('buildCreativeBrief', () => {
     );
 
     expect(brief).toContain('Post: Reel, not scheduled yet');
-    expect(brief).not.toContain('Draft ID');
+    expect(brief).not.toContain('Put the result on these existing Planner posts');
   });
 
   it('keeps one line per field and clamps long copy', () => {
@@ -179,18 +190,44 @@ describe('buildCreativeBrief', () => {
     expect(captionLine?.length).toBeLessThanOrEqual('Caption: '.length + 240);
   });
 
-  it('numbers the posts of a batch and says how many it left out', () => {
-    const drafts = Array.from({ length: CREATIVE_BRIEF_MAX_DRAFTS + 2 }, (_, index) =>
-      draft({ id: `fe-${index}`, backendDraftId: `srv-${index}`, title: `Post ${index}` }),
+  it('names all 21 posts of a batch on one line each, with no id and nothing left out', () => {
+    const drafts = Array.from({ length: 21 }, (_, index) =>
+      draft({
+        id: `fe-${index}`,
+        backendDraftId: `srv-${index}`,
+        title: `Post ${index + 1}`,
+        platforms: [['instagram', 'facebook', 'linkedin'][index % 3] as 'instagram'],
+        dateLabel: `Day ${Math.floor(index / 3) + 1}`,
+      }),
     );
     const brief = buildCreativeBrief(drafts, {}, briefText);
+    const lines = brief.split('\n');
 
-    expect(brief.startsWith('Propose one Canvas for these 6 planned posts.')).toBe(true);
-    expect(brief).toContain('Post 1: Reel');
-    expect(brief).toContain('Post 6: Reel');
-    expect(brief).not.toContain('Post 7: Reel');
-    expect(brief).not.toContain('srv-6');
-    expect(brief.endsWith('2 more selected posts are not included.')).toBe(true);
+    expect(brief.startsWith('Propose one Canvas for these 21 planned posts.')).toBe(true);
+    expect(lines.filter((line) => /^\d+\. /.test(line))).toHaveLength(21);
+    expect(brief).toContain('1. Instagram, Reel, Day 1 9:00 AM: Post 1');
+    expect(brief).toContain('21. LinkedIn, Reel, Day 7 9:00 AM: Post 21');
+    expect(brief).not.toContain('srv-');
+    expect(brief).not.toContain('ig-acct-7');
+    expect(brief).not.toContain('not included');
+    expect(brief.length).toBeLessThan(CREATIVE_BRIEF_MAX_CHARS);
+  });
+});
+
+describe('creativeHandoffTargets', () => {
+  it('keeps every saved row of a selection, one per network of a grouped piece', () => {
+    const grouped = draft({
+      platforms: ['instagram', 'facebook'],
+      groupMembers: [
+        { backendDraftId: 'srv-ig', platform: 'instagram', status: 'draft', accountId: 'ig' },
+        { backendDraftId: 'srv-fb', platform: 'facebook', status: 'draft', accountId: 'fb' },
+      ],
+    });
+    const unsaved = draft({ id: 'fe-new', backendDraftId: undefined });
+    const targets = creativeHandoffTargets([grouped, draft({ backendDraftId: 'srv-3' }), unsaved]);
+    expect(targets.map((t) => t.draftId)).toEqual(['srv-ig', 'srv-fb', 'srv-3']);
+    expect(targets[1]?.label).toBe('Facebook · Mon, Dec 21 9:00 AM · Holiday hours');
+    expect(creativeDestinationCount([grouped, unsaved])).toBe(3);
   });
 });
 
@@ -236,11 +273,11 @@ describe('handOffCreativeBrief', () => {
 });
 
 describe('isDraftReadyForCreative', () => {
-  it('holds back a draft still streaming or an empty placeholder slot', () => {
+  it('holds back only a draft still streaming; an empty slot is what media is made for', () => {
     expect(isDraftReadyForCreative({ status: 'draft' })).toBe(true);
     expect(isDraftReadyForCreative({ status: 'failed' })).toBe(true);
+    expect(isDraftReadyForCreative({ status: 'placeholder' })).toBe(true);
     expect(isDraftReadyForCreative({ status: 'streaming' })).toBe(false);
-    expect(isDraftReadyForCreative({ status: 'placeholder' })).toBe(false);
   });
 });
 
@@ -298,7 +335,25 @@ describe('useCreativeHandoff', () => {
     ]);
   });
 
-  it('briefs only the finished drafts of a selection', () => {
+  it('saves the selected rows beside the brief, never in it', () => {
+    const { result } = renderHook(
+      () => ({ handoff: useCreativeHandoff({}), workspace: useCreativeWorkspace() }),
+      { wrapper: InWorkspace },
+    );
+    act(() =>
+      result.current.handoff.requestCreativeFor([
+        draft(),
+        draft({ id: 'fe-2', backendDraftId: 'srv-2' }),
+      ]),
+    );
+    expect(result.current.workspace?.handoffTargets.map((t) => t.draftId)).toEqual([
+      'srv-1',
+      'srv-2',
+    ]);
+    expect(result.current.workspace?.brief).not.toContain('srv-');
+  });
+
+  it('waits for a post still being written instead of dropping it from the selection', async () => {
     const { result } = renderHook(() => useCreativeHandoff({}), { wrapper: Intl });
 
     act(() =>
@@ -308,9 +363,24 @@ describe('useCreativeHandoff', () => {
       ]),
     );
 
-    const brief = new URL(pushed[0] ?? '', 'https://app.invalid').searchParams.get('brief');
-    expect(brief).toContain('Title: Ready one');
-    expect(brief).not.toContain('Still writing');
+    expect(pushed).toEqual([]);
+    expect(await screen.findByText(creativeHandoff.waitForDraft)).toBeTruthy();
+  });
+
+  it('refuses a selection past one proposal with the fix, handing nothing off', async () => {
+    const { result } = renderHook(() => useCreativeHandoff({}), { wrapper: Intl });
+    const many = Array.from({ length: CREATIVE_BRIEF_MAX_DESTINATIONS + 1 }, (_, index) =>
+      draft({ id: `fe-${index}`, backendDraftId: `srv-${index}` }),
+    );
+
+    act(() => result.current.requestCreativeFor(many));
+
+    expect(pushed).toEqual([]);
+    expect(
+      await screen.findByText(
+        `${CREATIVE_BRIEF_MAX_DESTINATIONS + 1} posts selected; one proposal covers up to ${CREATIVE_BRIEF_MAX_DESTINATIONS}. Select fewer posts and ask again.`,
+      ),
+    ).toBeTruthy();
   });
 
   it('asks the person to wait, and hands nothing off, when no draft is ready', async () => {

@@ -135,9 +135,10 @@ describe('TimelineEditorBlock render destination', () => {
       items: [],
       committed: false,
       awaitingInput: true,
-      renderOutputAssetId: ASSET_ID,
+      renderOutputAssetId: 'earlier-committed-render',
+      unappliedRenderAssetId: ASSET_ID,
       error: 'Timeline changed while this render was running. The clip is in your Library.',
-    });
+    } as TimelineEditorNodeData);
 
     expect(getByTestId('studio-timeline-render-error').textContent).toContain('in your Library');
     expect(getByTestId('studio-timeline-render-destination').getAttribute('href')).toBe(

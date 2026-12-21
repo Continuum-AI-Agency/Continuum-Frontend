@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import en from '../../../messages/organic/en.json';
+import es from '../../../messages/organic/es.json';
+import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   checkPublishability,
   draftFormatCandidates,
@@ -15,6 +18,9 @@ import { newDraftFieldPatch, publishPlanDraftFromCalendarDraft } from '@/lib/org
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
+  DEFAULT_TITLE_WORDS,
+  defaultDraftTitleKind,
+  isBlankManualDraft,
   isDayIdInWeekRange,
   isPersistedDraftRowLike,
   mapPersistedRowToCalendarEntry,
@@ -1133,5 +1139,58 @@ describe('isPersistedDraftRowLike', () => {
     for (const value of [null, undefined, 'row-1', 42, [], {}, { id: '' }, { id: 42 }]) {
       expect(isPersistedDraftRowLike(value)).toBe(false);
     }
+  });
+});
+
+describe('quick-create default titles', () => {
+  it('matches the organic message catalogs in every UI language', () => {
+    const catalogs = [en, es, ptBR].map((m) => ({
+      platformPost: m.newPlatformPost,
+      post: m.newPost,
+      idea: m.contentIdea,
+    }));
+    expect(DEFAULT_TITLE_WORDS.map((words) => ({ ...words }))).toEqual(catalogs);
+  });
+
+  it('recognises defaults from any language and platform, and keeps typed titles', () => {
+    expect(defaultDraftTitleKind('New Instagram post')).toBe('post');
+    expect(defaultDraftTitleKind('Nueva publicación para LinkedIn')).toBe('post');
+    expect(defaultDraftTitleKind('Nova publicação para TikTok')).toBe('post');
+    expect(defaultDraftTitleKind('Nueva publicación')).toBe('post');
+    expect(defaultDraftTitleKind('Saved draft')).toBe('post');
+    expect(defaultDraftTitleKind('  ')).toBe('post');
+    expect(defaultDraftTitleKind('Idea de contenido')).toBe('idea');
+    expect(defaultDraftTitleKind('Content idea')).toBe('idea');
+    expect(defaultDraftTitleKind('New Myspace post')).toBeNull();
+    expect(defaultDraftTitleKind('Nueva publicación para el lanzamiento')).toBeNull();
+    expect(defaultDraftTitleKind('Lanzamiento de diciembre')).toBeNull();
+  });
+});
+
+describe('isBlankManualDraft', () => {
+  const blank = makeDraft({
+    origin: 'manual',
+    status: 'draft',
+    title: 'Nueva publicación para Instagram',
+    summary: '',
+    captionPreview: '',
+    mediaCount: 0,
+    backendDraftId: undefined,
+  });
+
+  it('is a new manual post with a default title and nothing written', () => {
+    expect(isBlankManualDraft(blank)).toBe(true);
+    expect(isBlankManualDraft({ ...blank, status: 'scheduled' })).toBe(true);
+  });
+
+  it('is never real work, a saved row, an explicit idea or a generated draft', () => {
+    expect(isBlankManualDraft({ ...blank, captionPreview: 'Hola' })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, title: 'Lanzamiento' })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, creativeIdea: 'Behind the scenes' })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, mediaCount: 1 })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, hashtags: { high: ['#bogota'] } })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, backendDraftId: 'row-1' })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, status: 'placeholder' })).toBe(false);
+    expect(isBlankManualDraft({ ...blank, origin: 'agent' })).toBe(false);
   });
 });

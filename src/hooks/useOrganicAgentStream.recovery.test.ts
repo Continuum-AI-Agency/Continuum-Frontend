@@ -122,6 +122,7 @@ const input = (content = 'Plan my week'): AgentChatInput => ({
   brandId: 'brand_recovery',
   sessionId: SESSION_ID,
   messages: [{ id: 'client_u2', role: 'user', content }],
+  accountScope: { platformAccountIds: {}, postingAccountIds: {} },
 });
 
 const deltasOf = (actions: PanelAction[]) =>

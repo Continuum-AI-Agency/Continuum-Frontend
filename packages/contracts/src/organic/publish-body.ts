@@ -369,6 +369,7 @@ function planDraftOf(draft: PublishableDraft): PublishPlanDraft {
       kind: asset.kind,
       slideIndex: asset.slideIndex ?? null,
       assetId: null,
+      assetVersionId: null,
       bucket: null,
       storagePath: null,
       storageUrl: asset.storageUrl || null,

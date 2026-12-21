@@ -345,8 +345,13 @@ export function TimelineEditorBlock({
   // applied back to the node (timeline changed mid-render). Nothing on the node used
   // to name that destination, so the tester watched it render and had no idea where
   // it went (#253).
-  const libraryHref = data.renderOutputAssetId
-    ? `/library?assetId=${encodeURIComponent(data.renderOutputAssetId)}`
+  // A render the timeline outran is still the newest clip, so the link names it; it never
+  // becomes the node's output (renderCompletionPatch).
+  const libraryAssetId =
+    (data as { unappliedRenderAssetId?: string }).unappliedRenderAssetId ??
+    data.renderOutputAssetId;
+  const libraryHref = libraryAssetId
+    ? `/library?assetId=${encodeURIComponent(libraryAssetId)}`
     : null;
 
   const handleDownload = useCallback(() => {

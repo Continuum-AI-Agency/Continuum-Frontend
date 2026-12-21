@@ -37,7 +37,7 @@ describe('presentBrandBookPiece', () => {
       'Direction: Human-scale product scenes · Mood: warm, tactile · Avoid: stock photography',
     personality: 'Archetype: Explorer · Traits: curious, direct',
     audience: 'Independent operators · Anchors: small teams',
-    logo: 'Uses the brand logo as a reference · Treatment: logo',
+    logo: 'Keeps image models from drawing a logo; place the exact mark as a Library layer · Treatment: logo',
   };
 
   for (const [piece, description] of Object.entries(expected)) {
@@ -50,7 +50,7 @@ describe('presentBrandBookPiece', () => {
 
   it('summarizes the populated full book instead of using generic copy', () => {
     expect(presentBrandBookPiece(tokens, 'full')?.description).toBe(
-      'Colors: Ocean (primary) #102a43 · Coral (accent) #ff6b6b · Typography: Canela (display; Headlines) · Inter (body) · Voice: Tone: Direct and warm · Style: Short sentences · Use: build, prove · Avoid: synergy · Vision / Imagery: Direction: Human-scale product scenes · Mood: warm, tactile · Avoid: stock photography · Personality: Archetype: Explorer · Traits: curious, direct · Audience: Independent operators · Anchors: small teams · Logo: Uses the brand logo as a reference · Treatment: logo',
+      'Colors: Ocean (primary) #102a43 · Coral (accent) #ff6b6b · Typography: Canela (display; Headlines) · Inter (body) · Voice: Tone: Direct and warm · Style: Short sentences · Use: build, prove · Avoid: synergy · Vision / Imagery: Direction: Human-scale product scenes · Mood: warm, tactile · Avoid: stock photography · Personality: Archetype: Explorer · Traits: curious, direct · Audience: Independent operators · Anchors: small teams · Logo: Keeps image models from drawing a logo; place the exact mark as a Library layer · Treatment: logo',
     );
   });
 

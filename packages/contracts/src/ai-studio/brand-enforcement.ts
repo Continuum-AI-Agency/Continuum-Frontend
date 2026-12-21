@@ -10,7 +10,8 @@ import type { BrandMdTokens } from '../onboarding/brand-md';
 // creative content agent so both surfaces force brand identity identically.
 
 // The discrete taggable pieces. "imagery" is the visual-direction ("vision")
-// piece; "full" expands to every piece (and seeds the logo as a reference image).
+// piece; "full" expands to every piece. The logo is a real file only for HTML (`literal`);
+// a model that draws pixels is told to keep any mark out (see `pixelLogoGuard`).
 export const brandBookPieceKindSchema = z.enum([
   'full',
   'colors',
@@ -143,7 +144,10 @@ function renderLiteralTypography(tokens: BrandMdTokens): string | null {
       return qualifier ? `"${font.family}" (${qualifier})` : `"${font.family}"`;
     })
     .join('; ');
-  return `Typography: set these families in the CSS font stacks: ${families}.`;
+  // A family the page cannot load falls back to the next font in the stack, silently. Naming
+  // only the approved family first, with a generic of the same category after it, keeps that
+  // fallback honest: never a different named face presented as the brand's.
+  return `Typography: set these families first in the CSS font stacks: ${families}. Follow each with only a generic family (serif, sans-serif or monospace); never substitute another named font.`;
 }
 
 function renderVoice(tokens: BrandMdTokens): string | null {
@@ -188,11 +192,27 @@ function renderAudience(tokens: BrandMdTokens): string | null {
   return parts.length > 0 ? `Audience: ${parts.join('. ')}.` : null;
 }
 
-function renderLogo(tokens: BrandMdTokens): string | null {
+/**
+ * The logo piece on a surface that draws pixels. A model handed the logo redraws an
+ * approximation; told "include the logo" with no image (video, Omni) it invents one. So it is
+ * told never to draw a mark and, when the brand has one, to leave room for the exact Library
+ * file to be layered on after review.
+ */
+export function pixelLogoGuard(brandHasLogo: boolean): string {
+  return brandHasLogo
+    ? 'Logo: do not draw, trace or invent a logo or wordmark. Leave a clean area where the exact brand mark can be layered afterwards.'
+    : 'Logo: do not draw or invent a logo or wordmark.';
+}
+
+// Only an HTML layout places the real file, which the caller signs in as a reference.
+function renderLiteralLogo(tokens: BrandMdTokens): string | null {
   return tokens.logo?.storage_path
     ? 'Logo: include the brand logo (provided as a reference image).'
     : null;
 }
+
+const renderPixelLogo = (tokens: BrandMdTokens): string =>
+  pixelLogoGuard(!!tokens.logo?.storage_path);
 
 const PIECE_RENDERERS: Record<
   Exclude<BrandBookPieceKind, 'full'>,
@@ -204,13 +224,14 @@ const PIECE_RENDERERS: Record<
   imagery: renderImagery,
   personality: renderPersonality,
   audience: renderAudience,
-  logo: renderLogo,
+  logo: renderPixelLogo,
 };
 
 const LITERAL_PIECE_RENDERERS: typeof PIECE_RENDERERS = {
   ...PIECE_RENDERERS,
   colors: renderLiteralColors,
   typography: renderLiteralTypography,
+  logo: renderLiteralLogo,
 };
 
 /**
@@ -251,8 +272,8 @@ export interface ForcedBrandBlock {
   // The authoritative "<brand_book>…</brand_book>" prompt block for the tagged
   // pieces, or "" when no tagged piece carries any data.
   block: string;
-  // True when the logo piece was tagged AND a logo path exists — the caller
-  // signs it into the generation as a reference image.
+  // True when the logo piece was tagged, a logo path exists AND the surface is HTML
+  // (`literal`) — the caller signs the file in as a reference. Never for a pixel surface.
   wantsLogo: boolean;
   // The tagged pieces that actually rendered a non-empty line (in fixed order).
   // Callers that treat certain pieces as REQUIRED (e.g. the organic media path
@@ -278,8 +299,8 @@ export function renderForcedBrandBlock(
       : PIECE_RENDERERS;
   const concrete = expandBrandBookPieces(pieces);
   const renderedPieces: Exclude<BrandBookPieceKind, 'full'>[] = [];
+  // The logo line goes last whatever the mode, after the rules it qualifies.
   const lines = concrete
-    .filter((piece) => piece !== 'logo')
     .map((piece) => {
       const line = renderers[piece](tokens);
       if (line !== null) renderedPieces.push(piece);
@@ -287,12 +308,7 @@ export function renderForcedBrandBlock(
     })
     .filter((line): line is string => line !== null);
 
-  const wantsLogo = concrete.includes('logo') && !!tokens.logo?.storage_path;
-  const logoLine = wantsLogo ? renderLogo(tokens) : null;
-  if (logoLine) {
-    lines.push(logoLine);
-    renderedPieces.push('logo');
-  }
+  const wantsLogo = literal && concrete.includes('logo') && !!tokens.logo?.storage_path;
 
   if (lines.length === 0) return { block: '', wantsLogo, renderedPieces };
 

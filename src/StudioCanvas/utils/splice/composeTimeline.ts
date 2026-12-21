@@ -31,6 +31,7 @@ import { createOverlayReader } from './overlayFrames';
 import { atDecodableTime, isRetimed, retimedClock } from './sourceClock';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 import { resolveTimelineAudioEnvelope } from './timelineAudioEnvelope';
+import { type TimelineVideoEncoding, timelineVideoEncoding } from './timelineVideoSource';
 
 // Timeline renderer for the Video Editor (timelineEditor) node. Sibling to
 // spliceClips concatenates video clips; this higher-level renderer composes an
@@ -483,6 +484,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
   let targetHeight = 0;
   let cancelOutput: (() => Promise<void>) | undefined;
   let outputFinalized = false;
+  let videoEncoding: TimelineVideoEncoding | undefined;
 
   try {
     for (let i = 0; i < items.length; i += 1) {
@@ -577,10 +579,17 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       target: new mb.BufferTarget(),
     });
     cancelOutput = () => output.cancel();
-    const videoSource = new mb.CanvasSource(offscreen, {
-      codec: options.videoCodec ?? 'avc',
-      bitrate: options.videoBitrate ?? DEFAULT_VIDEO_BITRATE,
-    });
+    // Limited-range BT.709 4:2:0, converted on the GPU: the browser's own RGB conversion is full range.
+    videoEncoding = timelineVideoEncoding(
+      mb,
+      {
+        codec: options.videoCodec ?? 'avc',
+        bitrate: options.videoBitrate ?? DEFAULT_VIDEO_BITRATE,
+      },
+      targetWidth,
+      targetHeight,
+    );
+    const videoSource = new mb.CanvasSource(offscreen, videoEncoding.config);
     output.addVideoTrack(videoSource, {
       ...(options.frameRate !== undefined ? { frameRate: options.frameRate } : {}),
     });
@@ -924,6 +933,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
+    videoEncoding?.dispose();
     for (const item of prepared) {
       if (item.kind === 'video') {
         disposeInput(item.input);

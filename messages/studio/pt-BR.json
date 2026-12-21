@@ -2987,5 +2987,20 @@
   "progressSlotReady": "Resultado pronto",
   "progressSlotPlaced": "No Planner",
   "progressSlotScheduled": "Agendado",
-  "progressSlotPublished": "Publicado"
+  "progressSlotPublished": "Publicado",
+  "proposalSlotUpdatesDraft": "Atualiza um rascunho existente",
+  "proposalSlotNewDraft": "Nova publicação",
+  "proposalSlotTimeLocked": "Mantém o horário do Planner",
+  "proposalSlotsSplit": "{updates, plural, one {# rascunho existente atualizado} other {# rascunhos existentes atualizados}}, {created, plural, one {# nova publicação} other {# novas publicações}}",
+  "proposalTargetsMissing": "{count, plural, one {# publicação selecionada não está nesta proposta} other {# publicações selecionadas não estão nesta proposta}}: {posts}. Peça ao assistente para incluí-las, ou aprove sabendo que ficam como estão.",
+  "reviewHeading": "Revise antes de gastar",
+  "reviewIntro": "{count, plural, one {# ponto para revisar} other {# pontos para revisar}}. Você pode executar mesmo assim; nada muda se você não editar.",
+  "reviewWhere": "{platforms} · {time}:",
+  "reviewRepeatedCaption": "o texto é quase igual ao de {other}. Mude o ângulo ou o fechamento.",
+  "reviewRepeatedHook": "começa quase igual a {other}. Tente outra primeira frase.",
+  "reviewRepeatedScene": "a cena é quase igual à de {other}. Mude o lugar, a pessoa ou o enquadramento.",
+  "reviewUnsourcedFigure": "“{text}” não está nas evidências desta sessão. Confirme a fonte ou remova.",
+  "reviewUnsourcedPromo": "a oferta “{text}” não vem do briefing nem das evidências. Confirme antes de publicar ou remova.",
+  "reviewInternalText": "o texto público inclui “{text}”, que parece uma nota interna. Apague.",
+  "reviewConfirmRun": "{count, plural, one {# ponto continua para revisar.} other {# pontos continuam para revisar.}} Executar não os altera."
 }

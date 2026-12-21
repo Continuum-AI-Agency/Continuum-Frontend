@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 // The composer collects a brief. Only the reviewed Canvas proposal can start a run.
 
@@ -12,6 +12,7 @@ import {
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
   type PublishPlatform,
+  resolvePlannerTimeZone,
 } from '@continuum/contracts';
 import { ImageOff, Images, Loader2, Play, Sparkles } from 'lucide-react';
 import * as React from 'react';
@@ -30,12 +31,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sanitizeCreativeAssetUrl } from '@/lib/creative-assets/assetUrl';
 import { useStudioLibraryBrowser } from '@/lib/creative-assets/useStudioLibraryBrowser';
+import { formatPlanInstant } from '@/lib/organic/planSlots';
 import { platformVerdicts } from '@/lib/organic/platformSelection';
 import { postFormatOptions } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { organicPublishFormatLabel } from '@/lib/organic/publishPresentation';
 import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publishTargets';
 import type { Trend } from '@/lib/organic/trends';
+import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
 import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
@@ -154,6 +157,7 @@ export function AiPostComposer({
   brandProfileId,
   platform,
   scheduledAt,
+  timeZone,
   trends,
   platformAccountIds,
   initialTrendIds,
@@ -164,12 +168,19 @@ export function AiPostComposer({
   /** The platform the composer opens on; more can be ticked. */
   platform: PublishPlatform;
   scheduledAt: string;
+  /** The brand's IANA zone: the date is shown and briefed as the brand reads it. */
+  timeZone?: string;
   trends: Trend[];
   platformAccountIds?: Record<string, string>;
   initialTrendIds?: string[];
 }) {
   const workspace = useCreativeWorkspace();
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
+  const when = uiText('weekChoice.composerWhen', {
+    when: formatPlanInstant(scheduledAt, uiLocale, timeZone),
+    zone: timezoneLabel(resolvePlannerTimeZone(timeZone), uiLocale),
+  });
   const [angle, setAngle] = React.useState('');
   const [guidance, setGuidance] = React.useState('');
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
@@ -244,7 +255,7 @@ export function AiPostComposer({
       uiText('creativeHandoff.briefIntro', { count: destinations.length }),
       angle.trim(),
       guidance.trim(),
-      scheduledAt,
+      when,
       isCarousel ? 'carousel' : format,
       ...destinations.map((d) => [d.platform, d.account, d.id].filter(Boolean).join(' · ')),
       ...selectedIds,
@@ -274,6 +285,9 @@ export function AiPostComposer({
           <DialogDescription>
             {uiText('give_the_agent_a_direction_or_pick_a_winning__cf535b1')}
           </DialogDescription>
+          <p className="text-xs text-muted-foreground" data-testid="ai-composer-when">
+            {when}
+          </p>
         </DialogHeader>
 
         <div className="space-y-4">

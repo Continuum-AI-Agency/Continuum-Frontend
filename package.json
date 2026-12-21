@@ -133,6 +133,7 @@
     "burnin:type:bench": "bun run e2e/burn-in-type-fallback.bench.ts",
     "prompts:e2e:bench": "set -a; . ./.env.local; set +a; playwright test e2e/prompt-library.spec.ts --workers=1",
     "agent:runs:bench": "set -a; . ./.env.local; set +a; bun run e2e/agent-runs.bench.ts",
+    "organic:v2:workspace:e2e:bench": "playwright test -c playwright.organic-v2.config.ts",
     "ai-studio:image:bench": "set -a; . ./.env.local; set +a; bun run e2e/ai-studio-image.bench.ts",
     "ai-studio:sniper:e2e:bench": "set -a; . ./.env.local; set +a; bun run e2e/ai-studio-image.bench.ts",
     "jaina:runs:bench": "set -a; . ./.env.local; set +a; bun run e2e/jaina-runs.bench.ts",

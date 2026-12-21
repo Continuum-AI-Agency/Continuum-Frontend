@@ -37,16 +37,27 @@ import type { OrganicCalendarDraft } from '../primitives/types';
 
 /** The workspace provider reads at most this much of a `?brief=` deep link. */
 export const CREATIVE_BRIEF_MAX_CHARS = 4000;
-/** One proposal covers a handful of posts; past this the brief names how many it left out. */
-export const CREATIVE_BRIEF_MAX_DRAFTS = 6;
+/**
+ * One proposal places at most this many outputs (the creative script's placement budget). A
+ * selection past it is refused with the fix, never cut: every selected post or none.
+ */
+export const CREATIVE_BRIEF_MAX_DESTINATIONS = 28;
 const BRIEF_FIELD_MAX_CHARS = 240;
+/** A batch names each post on one line; its title is kept shorter so 28 lines stay readable. */
+const BRIEF_LINE_TITLE_MAX_CHARS = 80;
 const UNASSIGNED_ACCOUNT_ID = 'unassigned';
 
 export type CreativeSurface = 'chat' | 'canvas' | 'planner';
 
+/**
+ * A selected Planner row the proposal must cover, kept by the workspace (never written into the
+ * brief): its id is compared with the proposal's draft targets, its label names it to a person.
+ */
+export type CreativeHandoffTarget = { draftId: string; label: string };
+
 /** The two workspace operations a handoff needs; the provider's value satisfies it. */
 export type CreativeWorkspaceHandle = {
-  requestCreative: (brief: string) => void;
+  requestCreative: (brief: string, targets?: readonly CreativeHandoffTarget[]) => void;
   focus: (surface: CreativeSurface) => void;
 };
 
@@ -65,9 +76,43 @@ function clampText(value: string, max: number): string {
   return collapsed.length > max ? `${collapsed.slice(0, max - 1).trimEnd()}…` : collapsed;
 }
 
-/** A draft that is still being written or is an empty slot has nothing to brief yet. */
+/**
+ * A draft still being written has nothing stable to brief. An empty slot does: its network, day
+ * and time are exactly what the media is made for.
+ */
 export function isDraftReadyForCreative(draft: Pick<OrganicCalendarDraft, 'status'>): boolean {
-  return draft.status !== 'streaming' && draft.status !== 'placeholder';
+  return draft.status !== 'streaming';
+}
+
+function draftPlatforms(draft: OrganicCalendarDraft): string[] {
+  return draft.platforms.length > 0 ? draft.platforms : ['instagram'];
+}
+
+/** How many Planner rows (one per network) a selection asks the proposal to fill. */
+export function creativeDestinationCount(drafts: readonly OrganicCalendarDraft[]): number {
+  return drafts.reduce((total, draft) => total + draftPlatforms(draft).length, 0);
+}
+
+/** Every saved Planner row behind a selection, one per network of a grouped piece. */
+export function creativeHandoffTargets(
+  drafts: readonly OrganicCalendarDraft[],
+): CreativeHandoffTarget[] {
+  return drafts.flatMap((draft) => {
+    const when = [draft.dateLabel.trim(), draft.timeLabel.trim()].filter(Boolean).join(' ');
+    const label = (platform: string) =>
+      [organicPlatformLabel(platform), when, clampText(draft.title, BRIEF_LINE_TITLE_MAX_CHARS)]
+        .filter(Boolean)
+        .join(' · ');
+    const members = draft.groupMembers?.length
+      ? draft.groupMembers.map((member) => ({
+          id: member.backendDraftId,
+          platform: member.platform,
+        }))
+      : draftPlatforms(draft).map((platform) => ({ id: draft.backendDraftId, platform }));
+    return members.flatMap(({ id, platform }) =>
+      id ? [{ draftId: id, label: label(platform) }] : [],
+    );
+  });
 }
 
 function attachedMediaCount(draft: OrganicCalendarDraft): number {
@@ -108,16 +153,14 @@ function draftBriefLines(
       time: draft.timeLabel.trim(),
     }),
   ];
-  const platforms = draft.platforms.length > 0 ? draft.platforms : ['instagram'];
-  for (const platform of platforms) {
-    const accountId = accountIdFor(draft, platform);
+  // Networks by name only: account and draft ids are bound by the server, never by prose.
+  for (const platform of draftPlatforms(draft)) {
     lines.push(
-      accountId
-        ? text('briefAccount', { platform: organicPlatformLabel(platform), accountId })
+      accountIdFor(draft, platform)
+        ? text('briefNetwork', { platform: organicPlatformLabel(platform) })
         : text('briefAccountMissing', { platform: organicPlatformLabel(platform) }),
     );
   }
-  if (draft.backendDraftId) lines.push(text('briefDraftId', { draftId: draft.backendDraftId }));
   if (draft.title.trim()) {
     lines.push(text('briefTitle', { value: clampText(draft.title, BRIEF_FIELD_MAX_CHARS) }));
   }
@@ -137,25 +180,41 @@ function draftBriefLines(
   return lines;
 }
 
+/** One post of a batch on one line: position, networks, format, local time and title. */
+function draftBriefLine(draft: OrganicCalendarDraft, position: number, text: CreativeBriefText) {
+  return text('briefLine', {
+    position,
+    networks: draftPlatforms(draft).map(organicPlatformLabel).join(', '),
+    format: draft.format || 'Post',
+    scheduled: draft.dateLabel.trim() ? 'yes' : 'no',
+    date: draft.dateLabel.trim(),
+    time: draft.timeLabel.trim(),
+    title: clampText(draft.title || draft.captionPreview || '', BRIEF_LINE_TITLE_MAX_CHARS),
+    media: attachedMediaCount(draft) > 0 ? 'yes' : 'no',
+  });
+}
+
 /**
- * The brief one or more Planner drafts hand to the Organic chat. It names the brand, each
- * post's platform and account, the draft id the proposal places its result back onto, and
- * what the draft already says, so the agent proposes for THIS post rather than a generic one.
+ * The brief one or more Planner drafts hand to the Organic chat: every selected post, named the
+ * way a person reads the calendar (network, day, time, title), so the agent proposes for THESE
+ * posts and puts the result on them. A single post carries its full context; a batch one line per
+ * post. Ids never appear in it: the agent takes them from its calendar read and the server binds
+ * and checks each one. The caller refuses a selection past CREATIVE_BRIEF_MAX_DESTINATIONS.
  */
 export function buildCreativeBrief(
   drafts: readonly OrganicCalendarDraft[],
   context: CreativeBriefContext,
   text: CreativeBriefText,
 ): string {
-  const included = drafts.slice(0, CREATIVE_BRIEF_MAX_DRAFTS);
-  const omitted = drafts.length - included.length;
-  const sections = [text('briefIntro', { count: included.length })];
+  const sections = [text('briefIntro', { count: drafts.length })];
   const brandName = context.brandName?.trim();
   if (brandName) sections.push(text('briefBrand', { name: brandName }));
-  included.forEach((draft, index) => {
-    sections.push(draftBriefLines(draft, included.length > 1 ? index + 1 : null, text).join('\n'));
-  });
-  if (omitted > 0) sections.push(text('briefOmitted', { count: omitted }));
+  if (drafts.some((draft) => draft.backendDraftId)) sections.push(text('briefExisting'));
+  if (drafts.length === 1 && drafts[0]) {
+    sections.push(draftBriefLines(drafts[0], null, text).join('\n'));
+  } else {
+    sections.push(drafts.map((draft, index) => draftBriefLine(draft, index + 1, text)).join('\n'));
+  }
   return sections.join('\n\n');
 }
 
@@ -173,9 +232,10 @@ export function handOffCreativeBrief(
   brief: string,
   workspace: CreativeWorkspaceHandle | null,
   navigate: (href: string) => void,
+  targets: readonly CreativeHandoffTarget[] = [],
 ): void {
   if (workspace) {
-    workspace.requestCreative(brief);
+    workspace.requestCreative(brief, targets);
     workspace.focus('chat');
     return;
   }
@@ -195,15 +255,31 @@ export function useCreativeHandoff({ brandName }: UseCreativeHandoffOptions) {
   const requestCreativeFor = React.useCallback(
     (drafts: readonly OrganicCalendarDraft[]) => {
       if (drafts.length === 0) return;
-      const ready = drafts.filter(isDraftReadyForCreative);
-      if (ready.length === 0) {
+      // Every selected post or none: a post still being written is waited for, not dropped.
+      if (!drafts.every(isDraftReadyForCreative)) {
         show({ title: uiText('creativeHandoff.waitForDraft'), variant: 'warning' });
         return;
       }
-      const brief = buildCreativeBrief(ready, { brandName }, (key, values) =>
+      const destinations = creativeDestinationCount(drafts);
+      if (destinations > CREATIVE_BRIEF_MAX_DESTINATIONS) {
+        show({
+          title: uiText('creativeHandoff.tooManyTargets', {
+            count: destinations,
+            max: CREATIVE_BRIEF_MAX_DESTINATIONS,
+          }),
+          variant: 'warning',
+        });
+        return;
+      }
+      const brief = buildCreativeBrief(drafts, { brandName }, (key, values) =>
         uiText(`creativeHandoff.${key}`, values),
       );
-      handOffCreativeBrief(brief, workspace, (href) => router.push(href));
+      handOffCreativeBrief(
+        brief,
+        workspace,
+        (href) => router.push(href),
+        creativeHandoffTargets(drafts),
+      );
     },
     [brandName, router, show, uiText, workspace],
   );

@@ -2987,5 +2987,20 @@
   "progressSlotReady": "Resultado listo",
   "progressSlotPlaced": "En el planificador",
   "progressSlotScheduled": "Programada",
-  "progressSlotPublished": "Publicada"
+  "progressSlotPublished": "Publicada",
+  "proposalSlotUpdatesDraft": "Actualiza un borrador existente",
+  "proposalSlotNewDraft": "Publicación nueva",
+  "proposalSlotTimeLocked": "Mantiene su hora del Planner",
+  "proposalSlotsSplit": "{updates, plural, one {# borrador existente se actualiza} other {# borradores existentes se actualizan}}, {created, plural, one {# publicación nueva} other {# publicaciones nuevas}}",
+  "proposalTargetsMissing": "{count, plural, one {# publicación seleccionada no está en esta propuesta} other {# publicaciones seleccionadas no están en esta propuesta}}: {posts}. Pide al asistente que las incluya, o aprueba sabiendo que quedan como están.",
+  "reviewHeading": "Revisa antes de gastar",
+  "reviewIntro": "{count, plural, one {# punto por revisar} other {# puntos por revisar}}. Puedes ejecutar igual; nada cambia si no lo editas.",
+  "reviewWhere": "{platforms} · {time}:",
+  "reviewRepeatedCaption": "el texto es casi igual al de {other}. Cambia el ángulo o el cierre.",
+  "reviewRepeatedHook": "empieza casi igual que {other}. Prueba otra primera frase.",
+  "reviewRepeatedScene": "la escena es casi igual a la de {other}. Cambia el lugar, la persona o el encuadre.",
+  "reviewUnsourcedFigure": "«{text}» no está en la evidencia de esta sesión. Confirma la fuente o quítalo.",
+  "reviewUnsourcedPromo": "la oferta «{text}» no viene del brief ni de la evidencia. Confírmala antes de publicar o quítala.",
+  "reviewInternalText": "el texto público incluye «{text}», que parece una nota interna. Bórralo.",
+  "reviewConfirmRun": "{count, plural, one {# punto sigue por revisar.} other {# puntos siguen por revisar.}} Ejecutar no los cambia."
 }

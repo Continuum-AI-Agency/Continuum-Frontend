@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'bun:test';
+import { VIDEO_GENERATOR_SIGNATURE_FIELDS } from '../ai-studio/node-registry';
+import {
+  CREATIVE_BRAND_SCOPES,
+  canonicalCreativeNodeData,
+  creativeBrandScope,
+  creativeDataKeys,
+  creativeInputSchema,
+  creativeNodeDataIssues,
+  creativePlacementSchema,
+  creativeReviewSchema,
+  fitCreativeVideoSettings,
+  noteContentFromText,
+  readNoteContent,
+  safeNoteContent,
+  updatesExistingDraft,
+} from './creative-workspace';
+
+const DRAFT = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+const slot = {
+  ref: 'frame',
+  caption: 'Apertura de la semana',
+  accountId: 'ig',
+  platform: 'instagram',
+  scheduledAt: '2027-01-04T12:00:00Z',
+};
+const input = (placements: unknown[]) => ({
+  title: 'Semana',
+  nodes: [{ ref: 'frame', type: 'nanoGen' }],
+  connections: [],
+  placements,
+});
+
+describe('creative placements on existing Planner drafts', () => {
+  it('keeps a new post and an existing-draft update apart', () => {
+    const fresh = creativePlacementSchema.parse(slot);
+    const update = creativePlacementSchema.parse({ ...slot, draftId: DRAFT, draftRevision: 'r1' });
+    expect(updatesExistingDraft(fresh)).toBe(false);
+    expect(updatesExistingDraft(update)).toBe(true);
+    expect(update).toMatchObject({ draftId: DRAFT, draftRevision: 'r1' });
+  });
+
+  it('refuses a revision without its draft, a non-uuid draft and unknown keys', () => {
+    expect(creativePlacementSchema.safeParse({ ...slot, draftRevision: 'r1' }).success).toBe(false);
+    expect(creativePlacementSchema.safeParse({ ...slot, draftId: 'draft-1' }).success).toBe(false);
+    expect(creativePlacementSchema.safeParse({ ...slot, targetId: DRAFT }).success).toBe(false);
+  });
+
+  it('accepts 21 distinct drafts sharing outputs and refuses one draft updated twice', () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({
+      ...slot,
+      draftId: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, '0')}`,
+      draftRevision: `r${i}`,
+      scheduledAt: new Date(Date.parse(slot.scheduledAt) + i * 3_600_000).toISOString(),
+    }));
+    expect(creativeInputSchema.safeParse(input(many)).success).toBe(true);
+    const twice = [many[0], { ...many[1], draftId: many[0]?.draftId }];
+    const parsed = creativeInputSchema.safeParse(input(twice));
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.message)).toContain(
+      'Each existing draft can be updated once',
+    );
+  });
+
+  it('still reads a stored proposal whose slots predate draft targets', () => {
+    expect(
+      creativeInputSchema.safeParse(input([slot, { ...slot, caption: 'Second' }])).success,
+    ).toBe(true);
+  });
+});
+
+describe('creative review notes', () => {
+  it('reads per-piece notes and the figures already stood behind', () => {
+    const review = {
+      notes: [
+        { kind: 'repeatedHook', ref: 'martes', slots: [3, 4], other: 'lunes', otherSlot: 0 },
+        { kind: 'unsourcedPromo', ref: 'viernes', slots: [12], text: '30% de descuento' },
+        { kind: 'repeatedScene', ref: 'escenaB', slots: [] },
+      ],
+      sourced: ['42%'],
+    };
+    expect(creativeReviewSchema.parse(review)).toEqual(review);
+  });
+
+  it('refuses unknown kinds, unknown keys and unbounded lists', () => {
+    const note = { kind: 'internalText', ref: 'lunes', slots: [0], text: 'CTA:' };
+    expect(
+      creativeReviewSchema.safeParse({ notes: [{ ...note, kind: 'verified' }], sourced: [] })
+        .success,
+    ).toBe(false);
+    expect(
+      creativeReviewSchema.safeParse({ notes: [{ ...note, fixed: true }], sourced: [] }).success,
+    ).toBe(false);
+    expect(
+      creativeReviewSchema.safeParse({ notes: Array(49).fill(note), sourced: [] }).success,
+    ).toBe(false);
+    expect(
+      creativeReviewSchema.safeParse({ notes: [], sourced: Array(65).fill('1%') }).success,
+    ).toBe(false);
+  });
+});
+
+const nodes = (list: unknown[]) => ({
+  title: 'Sala',
+  nodes: list,
+  connections: [],
+  placements: [],
+});
+const messages = (value: unknown) =>
+  creativeInputSchema.safeParse(value).error?.issues.map((issue) => issue.message) ?? [];
+
+describe('creative node recipes', () => {
+  it('holds the 50-node proposal budget', () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ ref: 'n' + i, type: 'string', data: { value: 'v' } }));
+    expect(creativeInputSchema.safeParse(nodes(many(50))).success).toBe(true);
+    expect(creativeInputSchema.safeParse(nodes(many(51))).success).toBe(false);
+  });
+
+  it('lets clips take the brand scope without touching their saved signature', () => {
+    for (const type of ['videoGen', 'omniGen', 'nanoGen'] as const)
+      expect(creativeDataKeys(type).has('brandBookPieces')).toBe(true);
+    // A new member of the positional signature would mark every saved clip stale (bug #221).
+    expect(VIDEO_GENERATOR_SIGNATURE_FIELDS).not.toContain('brandBookPieces');
+    expect(creativeDataKeys('string').has('brandBookPieces')).toBe(false);
+    expect(creativeDataKeys('note')).toContain('content');
+  });
+
+  it('names the light, strict and off brand scopes and validates the pieces', () => {
+    expect(creativeBrandScope(['imagery', 'colors'])).toBe('light');
+    expect(creativeBrandScope(['full'])).toBe('strict');
+    expect(creativeBrandScope([])).toBe('off');
+    expect(creativeBrandScope(['logo'])).toBe('custom');
+    for (const scope of Object.values(CREATIVE_BRAND_SCOPES))
+      expect(creativeNodeDataIssues('videoGen', { brandBookPieces: [...scope] })).toEqual([]);
+    for (const brandBookPieces of [['loud'], 'full', ['logo', 'logo'], Array(9).fill('colors')])
+      expect(creativeNodeDataIssues('omniGen', { brandBookPieces })).toHaveLength(1);
+    expect(
+      messages(nodes([{ ref: 'a', type: 'videoGen', data: { brandBookPieces: ['loud'] } }])),
+    ).toHaveLength(1);
+  });
+
+  it('fits a clip length to the model and refuses an unknown model or resolution', () => {
+    expect(fitCreativeVideoSettings('videoGen', { durationSeconds: 5 })).toMatchObject({
+      data: { durationSeconds: 6 },
+      issues: [],
+    });
+    expect(fitCreativeVideoSettings('omniGen', { durationSeconds: 40 }).data.durationSeconds).toBe(
+      30,
+    );
+    // A saved V1 node without a model keeps its own (Veo) ladder.
+    expect(
+      fitCreativeVideoSettings('videoGen', { durationSeconds: 15 }, { prompt: 'p' }).data
+        .durationSeconds,
+    ).toBe(8);
+    expect(fitCreativeVideoSettings('videoGen', { model: 'nope' }).issues).toHaveLength(1);
+    expect(fitCreativeVideoSettings('omniGen', { model: 'veo-3.1' }).issues).toHaveLength(1);
+    expect(fitCreativeVideoSettings('videoGen', { resolution: '8k' }).issues).toHaveLength(1);
+    expect(fitCreativeVideoSettings('omniGen', { resolution: '360p' }).issues).toEqual([]);
+    expect(messages(nodes([{ ref: 'a', type: 'videoGen', data: { durationSeconds: 5 } }]))).toEqual(
+      ['durationSeconds 5 is not offered by gemini-omni-flash.'],
+    );
+  });
+
+  it('keeps notes as content: one spelling, text only, and frame choices typed', () => {
+    expect(
+      messages(nodes([{ ref: 'a', type: 'note', data: { text: 'a', content: 'b' } }])),
+    ).toEqual(['Write a note as content or text, not both.']);
+    expect(messages(nodes([{ ref: 'a', type: 'note', data: { content: 3 } }]))).toHaveLength(1);
+    expect(
+      messages(nodes([{ ref: 'a', type: 'frameExtract', data: { selector: 'timestamp' } }])),
+    ).toHaveLength(1);
+    expect(canonicalCreativeNodeData('note', { text: '<b>', label: 'Nota' })).toEqual({
+      label: 'Nota',
+      content: '&lt;b&gt;',
+    });
+    expect(canonicalCreativeNodeData('string', { value: '<b>' })).toEqual({ value: '<b>' });
+  });
+});
+
+describe('note content', () => {
+  it('escapes plain text and keeps only inert formatting from HTML, idempotently', () => {
+    expect(noteContentFromText(`<i>"x" & 'y'</i>`)).toBe(
+      '&lt;i&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/i&gt;',
+    );
+    const cases: Array<[string, string]> = [
+      ['<b>Hook</b> a < b & c', '<b>Hook</b> a &lt; b &amp; c'],
+      ['<img src=x onerror=alert(1)>hi', 'hi'],
+      ['<B >x</B><br/>', '<b>x</b><br>'],
+      ['<div onclick="x()">y</div>', '<div>y</div>'],
+      ['<a href="javascript:x">l</a><svg onload=x>', 'l'],
+      ['<scr<script>ipt>alert(1)</script>', '&lt;script&gt;alert(1)'],
+      ['<img src=x onerror=alert(1)', '&lt;img src=x onerror=alert(1)'],
+      ['a &amp; b &lt; &#x27;', 'a &amp; b &lt; &#x27;'],
+    ];
+    for (const [input, output] of cases) {
+      expect(safeNoteContent(input)).toBe(output);
+      expect(safeNoteContent(output)).toBe(output);
+    }
+  });
+
+  it('reads canonical content first and an older text note escaped', () => {
+    expect(readNoteContent({ content: '<b>a</b>', text: 'old' })).toBe('<b>a</b>');
+    expect(readNoteContent({ content: '', text: 'old <x>' })).toBe('old &lt;x&gt;');
+    expect(readNoteContent({ content: 5 })).toBe('');
+    expect(readNoteContent(undefined)).toBe('');
+  });
+});

@@ -258,6 +258,62 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]);
   });
 
+  it('never saves a blank quick post whose untouched mark an incidental update cleared', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(() => {
+      const days = useCalendarStore((state) => state.days);
+      const { setDays, updateDraft } = useCalendarStore.getState();
+      return useCalendarDraftPersistence({
+        brandProfileId: BRAND,
+        calendarDays: days,
+        setCalendarDays: setDays,
+        updateDraftById: updateDraft,
+      });
+    });
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const { addDraft, setSelectedDraftId, updateDraft } = useCalendarStore.getState();
+    const slots = () => useCalendarStore.getState().days.flatMap((day) => day.slots);
+    const open = (id: string) =>
+      act(() => {
+        addDraft(DAY, {
+          ...slots()[0],
+          id,
+          clientKey: id,
+          backendDraftId: undefined,
+          groupMembers: undefined,
+          title: 'Nueva publicación para Instagram',
+          summary: '',
+          captionPreview: '',
+          mediaCount: 0,
+          untouchedQuickDraft: true,
+        });
+        setSelectedDraftId(id);
+      });
+
+    open('ghost');
+    // An editor flushing an empty field on blur is an update: it drops the untouched mark.
+    act(() => updateDraft('ghost', (draft) => ({ ...draft, captionPreview: '' })));
+    expect(slots().find((draft) => draft.id === 'ghost')?.untouchedQuickDraft).toBeUndefined();
+    await act(settle);
+    expect(upsertCalls).toHaveLength(0);
+    act(() => setSelectedDraftId(null));
+    expect(slots().some((draft) => draft.id === 'ghost')).toBe(false);
+
+    // Keeping it on purpose makes it an explicit idea for that day, which is saved.
+    open('idea');
+    act(() =>
+      updateDraft('idea', (draft) => ({
+        ...draft,
+        untouchedQuickDraft: undefined,
+        status: 'placeholder',
+        title: 'Idea de contenido',
+      })),
+    );
+    await act(settle);
+    expect(upsertCalls).toHaveLength(1);
+    expect(upsertCalls[0]).toMatchObject({ client_key: 'idea', status: 'placeholder' });
+  });
+
   it('a never-persisted manual draft is upserted once and only once', async () => {
     requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
     const { result } = renderHook(useHarness);

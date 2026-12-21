@@ -531,7 +531,13 @@ export interface TimelineEditorNodeData extends BaseNodeData {
   generatedVideoStoragePath?: string;
   generatedVideoBucket?: string;
   renderOutputAssetId?: string;
+  /** The exact Library version the committed render registered; never the asset's head. */
   renderOutputAssetVersionId?: string;
+  /**
+   * A render that finished after the timeline changed (or the node left): safe in the Library,
+   * named here, never promoted to `renderOutputAsset*`.
+   */
+  unappliedRenderAssetId?: string;
   /** Durable handoff from the Canvas agent to the browser-only renderer. */
   agentRenderRequest?: CanvasTimelineRenderRequest;
   unsupportedReason?: string;

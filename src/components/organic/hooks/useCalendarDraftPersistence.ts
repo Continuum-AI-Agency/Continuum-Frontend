@@ -16,6 +16,7 @@ import type {
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
+  isBlankManualDraft,
   isPersistedDraftRowLike,
   mapPersistedRowToCalendarEntry,
   mergeUnsavedLocalDrafts,
@@ -99,6 +100,9 @@ function selectPersistableEntries(calendarDays: OrganicCalendarDay[]): CalendarE
         day.slots
           .filter((draft) => draft.status !== 'streaming')
           .filter((draft) => draft.origin === 'manual' && !draft.untouchedQuickDraft)
+          // A new post nobody wrote anything into is not saved, even when an incidental update
+          // (a cleared field, a platform tick) dropped its untouched mark.
+          .filter((draft) => !isBlankManualDraft(draft))
           // ...and only until it has a row. A row that exists is written only through the
           // backend: the field route for content, platform and time, the status routes for
           // approve and unschedule. This effect used to UPDATE it from the browser after
@@ -164,7 +168,7 @@ export function useCalendarDraftPersistence({
     // The editor flushes queued typing on unmount. Leave that card alone until the edit lands.
     const { days, pendingDraftEdits } = useCalendarStore.getState();
     const abandoned = (draft: OrganicCalendarDraft) =>
-      draft.untouchedQuickDraft &&
+      (draft.untouchedQuickDraft || isBlankManualDraft(draft)) &&
       !draft.backendDraftId &&
       draft.id !== selectedId &&
       !pendingDraftEdits[draft.id];

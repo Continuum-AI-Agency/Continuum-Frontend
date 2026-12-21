@@ -222,3 +222,96 @@ describe('sig2 recipes are the registry recipes', () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// The brand-scope segment of a video signature
+// ---------------------------------------------------------------------------
+//
+// A video generator's brand scope is not in its positional recipe (a new member would re-key
+// every saved clip), so it is signed as an optional trailing `|brand(…)` segment — present
+// only when the EFFECTIVE scope differs from the Canvas default the server run applies.
+describe('video brand scope', () => {
+  const video = (type: StudioNode['type'], data: Record<string, unknown>): StudioNode =>
+    ({ id: 'v', position: { x: 0, y: 0 }, type, data }) as StudioNode;
+  const sig = (node: StudioNode, edges: Edge[] = [], ...others: StudioNode[]) =>
+    computeGenerationSignature(node, edges, lookup(node, ...others));
+  const clip = { prompt: 'a dog runs', model: 'veo-3.1-generate-preview', aspectRatio: '9:16', durationSeconds: 8 };
+  const ALL = 'colors,typography,voice,imagery,personality,audience,logo';
+
+  it('keeps the exact legacy sig2 bytes for an unscoped video and Omni clip', () => {
+    expect(sig(video('videoGen', clip))).toBe(
+      'sig2:videoGen|prompt=a dog runs|negativePrompt=|model=veo-3.1-generate-preview|enhancePrompt=|skillIds=|aspectRatio=9:16|resolution=|durationSeconds=8|referenceMode=|refs()',
+    );
+    expect(sig(video('omniGen', { prompt: 'a dog runs' }))).toBe('sig2:omniGen||refs()');
+    const text: StudioNode = { id: 's', position: { x: 0, y: 0 }, type: 'string', data: { value: 'hello' } };
+    const wire: Edge[] = [{ id: 'e', source: 's', sourceHandle: 'text', target: 'v', targetHandle: 'prompt' }];
+    expect(sig(video('veoFast', {}), wire, text)).toBe(
+      'sig2:veoFast|prompt=|negativePrompt=|model=|enhancePrompt=|skillIds=|aspectRatio=|resolution=|durationSeconds=|referenceMode=|refs(text>prompt:text=hello)',
+    );
+  });
+
+  it('keeps legacy bytes for the default (light) scope, however it is spelled', () => {
+    const legacy = sig(video('videoGen', clip));
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['colors', 'imagery'] }))).toBe(legacy);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['imagery', 'colors'] }))).toBe(legacy);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: undefined }))).toBe(legacy);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: null }))).toBe(legacy);
+  });
+
+  it('reads an invalid scope as no preference, as the server run does', () => {
+    const legacy = sig(video('videoGen', clip));
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['colors', 'sparkles'] }))).toBe(legacy);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: 'full' }))).toBe(legacy);
+  });
+
+  it('appends one deterministic segment for strict, off and a custom scope', () => {
+    const legacy = sig(video('videoGen', clip));
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['full'] }))).toBe(`${legacy}|brand(${ALL})`);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: [] }))).toBe(`${legacy}|brand()`);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['logo', 'colors'] }))).toBe(
+      `${legacy}|brand(colors,logo)`,
+    );
+    expect(sig(video('omniGen', { brandBookPieces: ['full'] }))).toBe(`sig2:omniGen||refs()|brand(${ALL})`);
+  });
+
+  it('signs equivalent selections alike: full and every concrete piece are one strict scope', () => {
+    const strict = sig(video('videoGen', { ...clip, brandBookPieces: ['full'] }));
+    const spelled = ALL.split(',').reverse();
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: spelled }))).toBe(strict);
+    expect(sig(video('videoGen', { ...clip, brandBookPieces: ['full', 'colors'] }))).toBe(strict);
+  });
+
+  it('invalidates a clip whose scope was changed or removed after it generated', () => {
+    for (const type of ['videoGen', 'veoDirector', 'veoFast', 'omniGen'] as const) {
+      const legacy = sig(video(type, clip));
+      const strict = sig(video(type, { ...clip, brandBookPieces: ['full'] }));
+      const off = sig(video(type, { ...clip, brandBookPieces: [] }));
+      const custom = sig(video(type, { ...clip, brandBookPieces: ['colors', 'logo'] }));
+      expect(new Set([legacy, strict, off, custom]).size, type).toBe(4);
+      // Removing a stamped scope returns to the legacy bytes, which no longer match the stamp.
+      expect(sig(video(type, clip))).not.toBe(strict);
+      expect(sig(video(type, { ...clip, brandBookPieces: ['colors', 'imagery'] }))).not.toBe(off);
+    }
+  });
+
+  it('still lets every other setting override the signature beside a scope', () => {
+    const scoped = { ...clip, brandBookPieces: ['full'] };
+    const base = sig(video('videoGen', scoped));
+    expect(sig(video('videoGen', { ...scoped, prompt: 'a cat runs' }))).not.toBe(base);
+    expect(sig(video('videoGen', { ...scoped, durationSeconds: 4 }))).not.toBe(base);
+    expect(base.endsWith(`|brand(${ALL})`)).toBe(true);
+  });
+
+  it('leaves the nanoGen signature byte-for-byte as before (brand scope stays positional)', () => {
+    const image = nano('n', { brandBookPieces: ['full'] });
+    expect(sig(image)).toBe(
+      'sig2:nanoGen|positivePrompt=a prompt|negativePrompt=|model=nano-banana|aspectRatio=|imageSize=|stylePreset=|skillIds=|seed=|steps=|guidance=|scheduler=|promptEnhancement=|brandBookPieces=full|refs()',
+    );
+    expect(sig(nano('n', {}))).not.toContain('|brand(');
+  });
+
+  it('adds no segment to types without a brand scope, even when the field is present', () => {
+    const lip: StudioNode = { id: 'l', position: { x: 0, y: 0 }, type: 'lipSync', data: { brandBookPieces: ['full'] } };
+    expect(sig(lip)).not.toContain('|brand(');
+  });
+});

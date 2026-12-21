@@ -56,6 +56,7 @@ import {
   publishPlatformLabel,
   unpublishedMembers,
 } from '@/lib/organic/publish-utils';
+import { readPublishDelivery } from '@/lib/organic/publishFailure';
 import { isValidTimeLabel, normalizeTimeLabel } from '@/lib/organic/scheduling';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
@@ -178,6 +179,8 @@ export function CalendarDraftCard({
   // not say the post never went out. The reason does, until a publish succeeds and clears it.
   const lastPublishError =
     draft.status === 'draft' || draft.status === 'scheduled' ? draft.publishError : undefined;
+  // A published row with no provider post id is still waiting on the platform's receipt.
+  const deliveryUnconfirmed = readPublishDelivery(draft).state === 'unconfirmed';
   const isAssignedToDay = draft.dateLabel.trim().length > 0;
   const hasValidTimeLabel = isValidTimeLabel(draft.timeLabel);
   const canMarkScheduled = isAssignedToDay && hasValidTimeLabel;
@@ -455,13 +458,21 @@ export function CalendarDraftCard({
                         <span className="hidden min-w-0 items-center gap-1 text-muted-foreground/70 @max-[14rem]/draft-card:inline-flex">
                           <span
                             aria-hidden
-                            title={statusPresentation.hint}
+                            title={
+                              deliveryUnconfirmed
+                                ? uiText('deliveryUnconfirmedLabel')
+                                : statusPresentation.hint
+                            }
                             className={cn(
                               'size-1.5 shrink-0 rounded-full @max-[5.5rem]/draft-card:hidden',
                               statusPresentation.strip,
                             )}
                           />
-                          <span className="sr-only">{statusPresentation.label}</span>
+                          <span className="sr-only">
+                            {deliveryUnconfirmed
+                              ? uiText('deliveryUnconfirmedLabel')
+                              : statusPresentation.label}
+                          </span>
                           <FormatGlyph
                             aria-hidden
                             className="size-2.5 shrink-0 @max-[7rem]/draft-card:hidden"
@@ -786,6 +797,15 @@ export function CalendarDraftCard({
                           >
                             {uiText('pick_a_time_ec11634')}
                           </span>
+                        </p>
+                      ) : null}
+
+                      {deliveryUnconfirmed ? (
+                        <p
+                          data-testid="draft-card-delivery-unconfirmed"
+                          className="mt-1.5 text-2xs font-medium text-amber-700 dark:text-amber-300"
+                        >
+                          {uiText('deliveryUnconfirmedLabel')}
                         </p>
                       ) : null}
 

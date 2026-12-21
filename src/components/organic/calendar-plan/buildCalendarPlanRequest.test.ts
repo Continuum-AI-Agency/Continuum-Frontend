@@ -1,93 +1,130 @@
 import { describe, expect, it } from 'bun:test';
-import type { OrganicCalendarDay, OrganicCalendarDraft } from '../primitives/types';
+import { buildPlanSlots, type PlanDestination } from '@/lib/organic/planSlots';
 import { buildCalendarPlanRequest } from './buildCalendarPlanRequest';
+import { composePlanBrief } from './useCalendarPlan';
 
 const BRAND_ID = '11111111-1111-4111-8111-111111111111';
-const WEEK_START = new Date(2026, 8, 7);
+const BOGOTA = 'America/Bogota';
+const NOW = Date.parse('2026-12-23T15:00:00Z'); // Wednesday 10:00 in Bogotá
 
-function day(id: string, slots: OrganicCalendarDraft[] = []): OrganicCalendarDay {
-  return { id, label: id, dateLabel: id, suggestedTimes: [], slots };
-}
-
-function draft(partial: Partial<OrganicCalendarDraft>): OrganicCalendarDraft {
-  return {
-    id: 'local-1',
-    title: '',
-    summary: '',
-    timeLabel: '',
-    dateLabel: '',
-    status: 'draft',
-    platforms: ['instagram'],
-    format: 'Post',
-    objective: '',
-    captionPreview: '',
-    tags: [],
-    mediaCount: 0,
-    ...partial,
-  };
-}
-
-const week = ['07', '08', '09', '10', '11', '12', '13'].map((d) => day(`2026-09-${d}`));
+const IG: PlanDestination = { accountId: 'ig-1', platform: 'instagram', label: '@acme' };
+const FB: PlanDestination = { accountId: 'fb-1', platform: 'facebook', label: 'Acme' };
+const LI: PlanDestination = { accountId: 'li-1', platform: 'linkedin', label: 'Acme Co' };
 
 describe('buildCalendarPlanRequest', () => {
-  it('proposes one slot per visible day per active platform when nothing is sketched', () => {
+  it('sends a 21-slot, three-account week whole, each on its own connected account', () => {
+    const { slots } = buildPlanSlots({
+      nowMs: NOW,
+      timeZone: BOGOTA,
+      weekStartId: '2026-12-28',
+      destinations: [IG, FB, LI],
+    });
     const request = buildCalendarPlanRequest({
       brandId: BRAND_ID,
-      weekStart: WEEK_START,
-      weekDays: week,
-      activePlatforms: ['instagram', 'linkedin'],
-      accountIds: { instagram: 'ig-1' },
+      weekStartId: '2026-12-28',
+      slots,
       selectedTrendIds: [],
     });
-    expect(request.weekStart).toBe('2026-09-07');
-    expect(request.placements).toHaveLength(14);
+    expect(request.weekStart).toBe('2026-12-28');
+    expect(request.placements).toHaveLength(21);
     expect(request.placements.filter((p) => p.platform === 'linkedin')).toHaveLength(7);
+    expect(request.placements.every((p) => p.accountId)).toBe(true);
     expect(request.placements[0]).toMatchObject({
-      dayId: '2026-09-07',
+      dayId: '2026-12-28',
+      scheduledAt: '2026-12-28T14:00:00.000Z',
       accountId: 'ig-1',
       trendId: null,
     });
-    expect(new Set(request.placements.map((p) => p.placementId)).size).toBe(14);
+    expect(new Set(request.placements.map((p) => p.placementId)).size).toBe(21);
   });
 
-  it('falls back to an Instagram row when no active platform can generate', () => {
-    const request = buildCalendarPlanRequest({
-      brandId: BRAND_ID,
-      weekStart: WEEK_START,
-      weekDays: week.slice(0, 2),
-      activePlatforms: [],
-      accountIds: {},
-      selectedTrendIds: [],
+  it('has no platform fallback: no slots is a refusal, not an Instagram row', () => {
+    const { slots } = buildPlanSlots({
+      nowMs: NOW,
+      timeZone: BOGOTA,
+      weekStartId: '2026-12-28',
+      destinations: [],
     });
-    expect(request.placements.map((p) => p.platform)).toEqual(['instagram', 'instagram']);
+    expect(() =>
+      buildCalendarPlanRequest({
+        brandId: BRAND_ID,
+        weekStartId: '2026-12-28',
+        slots,
+        selectedTrendIds: [],
+      }),
+    ).toThrow();
   });
 
-  it('uses only the sketched placeholders, keeping their day, time and format', () => {
-    const days = [
-      day('2026-09-07', [draft({ status: 'draft' })]),
-      day('2026-09-09', [
-        draft({ id: 'ph-1', status: 'placeholder', timeLabel: '2:30 PM', format: 'Reel' }),
-        draft({ id: 'ph-2', status: 'placeholder', platforms: ['linkedin'] }),
-      ]),
-    ];
+  it('keeps a placeholder identity, format and time, and deals trends round-robin', () => {
+    const { slots } = buildPlanSlots({
+      nowMs: NOW,
+      timeZone: BOGOTA,
+      weekStartId: '2026-12-28',
+      destinations: [IG, LI],
+      placeholders: [
+        {
+          draftId: 'ph-1',
+          dayId: '2026-12-29',
+          timeLabel: '2:30 PM',
+          platform: 'instagram',
+          format: 'Reel',
+        },
+        {
+          draftId: 'ph-2',
+          dayId: '2026-12-30',
+          timeLabel: '9:00 AM',
+          platform: 'linkedin',
+          format: 'Post',
+        },
+      ],
+    });
     const request = buildCalendarPlanRequest({
       brandId: BRAND_ID,
-      weekStart: WEEK_START,
-      weekDays: days,
-      activePlatforms: ['instagram'],
-      accountIds: { instagram: 'ig-1', linkedin: 'li-1' },
+      weekStartId: '2026-12-28',
+      slots,
       selectedTrendIds: ['trend-a', 'trend-b', 'trend-c'],
     });
-    expect(request.placements).toHaveLength(2);
     const [reel, linkedin] = request.placements;
     expect(reel).toMatchObject({
-      dayId: '2026-09-09',
+      placementId: 'ph-1',
+      dayId: '2026-12-29',
       format: 'reel',
       accountId: 'ig-1',
       trendId: 'trend-a',
+      scheduledAt: '2026-12-29T19:30:00.000Z',
     });
-    expect(new Date(reel.scheduledAt).getHours()).toBe(14);
-    expect(linkedin).toMatchObject({ platform: 'linkedin', accountId: 'li-1', trendId: 'trend-b' });
-    expect(linkedin.format).toBe('post');
+    expect(linkedin).toMatchObject({ placementId: 'ph-2', format: 'post', trendId: 'trend-b' });
+  });
+});
+
+describe('composePlanBrief', () => {
+  it('lists each slot in brand-zone wall time with the account by name, never an id', () => {
+    const { slots } = buildPlanSlots({
+      nowMs: NOW,
+      timeZone: BOGOTA,
+      weekStartId: '2026-12-28',
+      destinations: [IG],
+    });
+    const request = buildCalendarPlanRequest({
+      brandId: BRAND_ID,
+      weekStartId: '2026-12-28',
+      slots: slots.slice(0, 2),
+      selectedTrendIds: [],
+    });
+    const brief = composePlanBrief(request, {
+      intro: 'Propose these posts.',
+      weekLine: 'Week of Dec 28 – Jan 3, times in Bogotá.',
+      locale: 'en-US',
+      timeZone: BOGOTA,
+      accountLabels: { 'ig-1': '@acme' },
+    }).replace(/[^\S\n]/g, ' ');
+    expect(brief.split('\n')).toEqual([
+      'Propose these posts.',
+      'Week of Dec 28 – Jan 3, times in Bogotá.',
+      'Mon, Dec 28 · 9:00 AM · Instagram @acme',
+      'Tue, Dec 29 · 9:00 AM · Instagram @acme',
+    ]);
+    expect(brief).not.toContain('ig-1');
+    expect(brief).not.toContain('T14:00');
   });
 });

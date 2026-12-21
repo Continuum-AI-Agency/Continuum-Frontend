@@ -705,6 +705,9 @@ export function LiveChat({
           timezone: browserTimezone(),
           locale: browserLocale(),
           live,
+          // Live has no account controls: it analyses the brand and never chooses a destination,
+          // so nothing asked from here can be placed or published.
+          accountScope: { platformAccountIds: {}, postingAccountIds: {} },
         })
         .then((result) => {
           if (result.error) updateTurn(turn.id, { status: 'failed', error: result.error });
