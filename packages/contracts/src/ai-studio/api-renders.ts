@@ -9,6 +9,7 @@ import { apiRenderFitReportSchema, pixelBoxSchema, slotPlacementSchema } from '.
 import { apiRenderJudgeSchema } from './api-render-judge';
 import { microOutputTimingSchema } from './delivery-timing';
 import { forgeImportMappingSchema } from './forge-render-imports';
+import { renderTraceSegmentSchema, renderTraceSummarySchema } from './render-trace';
 
 export const API_RENDER_TEMPLATES_ROUTE = '/api/ai-studio/renders/templates';
 export const API_RENDER_PREFLIGHT_ROUTE = '/api/ai-studio/renders/preflight';
@@ -18,6 +19,26 @@ export const API_RENDER_FONT_OVERRIDE_PROFILE = 'render-font-override-v1';
 export const API_RENDER_ADVISORIES_PROFILE = 'render-advisories-v1';
 /** Each job output's `outputId`. Implies the advisories fields; strict clients without it get neither key. */
 export const API_RENDER_OUTPUT_IDENTITY_PROFILE = 'render-output-identity-v1';
+/** Partial batches: per-record status and blocks, and readiness that counts blocked rows. */
+export const API_RENDER_ADVISORIES_V2_PROFILE = 'render-advisories-v2';
+/** The response profiles, lowest first: each one includes everything below it. */
+export const API_RENDER_PROFILES = [
+  'legacy',
+  'font-override-v1',
+  'advisories-v1',
+  'advisories-v2',
+] as const;
+export type ApiRenderProfile = (typeof API_RENDER_PROFILES)[number];
+/** Which profile an Accept header asks for — the highest it names; none, or garbage, is legacy. */
+export function renderProfileOf(accept: string | undefined): ApiRenderProfile {
+  if (accept?.includes(API_RENDER_ADVISORIES_V2_PROFILE)) return 'advisories-v2';
+  if (accept?.includes(API_RENDER_ADVISORIES_PROFILE)) return 'advisories-v1';
+  if (accept?.includes(API_RENDER_FONT_OVERRIDE_PROFILE)) return 'font-override-v1';
+  return 'legacy';
+}
+/** Whether a client on `profile` reads what `floor` added: v2 reads v1's fields, v1 font-override's. */
+export const renderProfileIncludes = (profile: ApiRenderProfile, floor: ApiRenderProfile) =>
+  API_RENDER_PROFILES.indexOf(profile) >= API_RENDER_PROFILES.indexOf(floor);
 export const API_RENDER_MASTER_DOWNLOADS_ROUTE = '/api/ai-studio/renders/master-downloads';
 export const apiRenderMasterDownloadRequestSchema = z
   .object({
@@ -32,48 +53,39 @@ export const apiRenderMasterDownloadRequestSchema = z
     path: ['remaster'],
   });
 export type ApiRenderMasterDownloadRequest = z.infer<typeof apiRenderMasterDownloadRequestSchema>;
-export const apiRenderMasterDownloadResponseSchema = z
-  .object({ path: z.string().startsWith('/') })
-  .strict();
+export const apiRenderMasterDownloadResponseSchema = z.object({ path: z.string().startsWith('/') });
 export type ApiRenderMasterDownloadResponse = z.infer<typeof apiRenderMasterDownloadResponseSchema>;
-export const apiRenderMasterDownloadStatusSchema = z
-  .object({
-    status: z.enum(['processing', 'ready', 'failed']),
-  })
-  .strict();
+export const apiRenderMasterDownloadStatusSchema = z.object({
+  status: z.enum(['processing', 'ready', 'failed']),
+});
 export const apiRenderFieldOrderSchema = z.enum(['progressive', 'tt', 'bb', 'tb', 'bt', 'unknown']);
 /** Measured file facts; null means the probe could not establish that fact. */
-export const apiRenderFileSpecsSchema = z
-  .object({
-    outputId: z.string().min(1),
-    status: z.enum(['measured', 'unavailable']),
-    video: z
-      .object({
+export const apiRenderFileSpecsSchema = z.object({
+  outputId: z.string().min(1),
+  status: z.enum(['measured', 'unavailable']),
+  video: z
+    .object({
+      codec: z.string().nullable(),
+      profile: z.string().nullable(),
+      frameRate: z.number().positive().nullable(),
+      frameRateRational: z.string().nullable(),
+      bitDepth: z.number().int().positive().nullable(),
+      fieldOrder: apiRenderFieldOrderSchema.nullable().optional(),
+    })
+    .nullable(),
+  audioStreams: z
+    .array(
+      z.object({
+        index: z.number().int().nonnegative(),
         codec: z.string().nullable(),
-        profile: z.string().nullable(),
-        frameRate: z.number().positive().nullable(),
-        frameRateRational: z.string().nullable(),
+        channels: z.number().int().positive().nullable(),
+        sampleRate: z.number().int().positive().nullable(),
         bitDepth: z.number().int().positive().nullable(),
-        fieldOrder: apiRenderFieldOrderSchema.nullable().optional(),
-      })
-      .strict()
-      .nullable(),
-    audioStreams: z
-      .array(
-        z
-          .object({
-            index: z.number().int().nonnegative(),
-            codec: z.string().nullable(),
-            channels: z.number().int().positive().nullable(),
-            sampleRate: z.number().int().positive().nullable(),
-            bitDepth: z.number().int().positive().nullable(),
-          })
-          .strict(),
-      )
-      .nullable(),
-    probedAt: z.string().datetime().nullable(),
-  })
-  .strict();
+      }),
+    )
+    .nullable(),
+  probedAt: z.string().datetime().nullable(),
+});
 export type ApiRenderFileSpecs = z.infer<typeof apiRenderFileSpecsSchema>;
 
 export const apiRenderFileSpecsRoute = (jobId: string, outputId: string) =>
@@ -216,93 +228,97 @@ export const pinnedRenderAssetSchema = z
   .strict();
 export type PinnedRenderAsset = z.infer<typeof pinnedRenderAssetSchema>;
 
-export const apiRenderVariableSchema = z
-  .object({
-    key: apiRenderVariableKeySchema,
-    label: z.string().min(1),
-    kind: apiRenderVariableKindSchema,
-    required: z.boolean(),
-    multiple: z.boolean().default(false),
-    accept: z.array(z.string().min(1)).default([]),
-    options: z.array(z.string()).default([]),
-    description: z.string().nullable().default(null),
-    // The server fills this one: do not send it, and do not render an input for it.
-    // Distinct from `required`, which says a value must reach the renderer — a
-    // reserved variable is both required AND caller-forbidden, so a client that keys
-    // off `required` alone will either refuse to render or offer the wrong control.
-    // Defaulted so a server too old to emit it stays contract-valid.
-    reserved: z.boolean().default(false),
+/**
+ * The read side of a pin, and of every other value a caller reads and later SENDS BACK (a row's
+ * overrides, its encode block, its delivery): unknown keys are kept rather than dropped, so a
+ * value from a newer server survives a save untouched instead of losing what this build cannot
+ * name. The request schemas stay strict, so the save itself still refuses what it cannot honour.
+ */
+export const pinnedRenderAssetResponseSchema = pinnedRenderAssetSchema.passthrough();
 
-    // --- Template Forge facts -------------------------------------------------
-    //
-    // Every field below is OPTIONAL and DEFAULTED, and none of them enter `contractHash`. The
-    // hash is built from a separate list in the backend's adapter, so a server that starts
-    // emitting these does not 409 a single saved input set or in-flight confirmation. That is
-    // deliberate: they describe a variable, they do not change what it accepts.
-    //
-    // They are absent entirely on the legacy-reflection arm, which knows a field's type and
-    // nothing about what it means.
+export const apiRenderVariableSchema = z.object({
+  key: apiRenderVariableKeySchema,
+  label: z.string().min(1),
+  kind: apiRenderVariableKindSchema,
+  required: z.boolean(),
+  multiple: z.boolean().default(false),
+  accept: z.array(z.string().min(1)).default([]),
+  options: z.array(z.string()).default([]),
+  description: z.string().nullable().default(null),
+  // The server fills this one: do not send it, and do not render an input for it.
+  // Distinct from `required`, which says a value must reach the renderer — a
+  // reserved variable is both required AND caller-forbidden, so a client that keys
+  // off `required` alone will either refuse to render or offer the wrong control.
+  // Defaulted so a server too old to emit it stays contract-valid.
+  reserved: z.boolean().default(false),
 
-    /** What this slot MEANS. Null when nobody has assigned a role. */
-    role: apiRenderSlotRoleSchema.nullable().default(null),
-    /** Who said so. `declared` is the operator's contract, `human` outranks `agent`. */
-    roleSource: z.enum(['declared', 'agent', 'human']).nullable().default(null),
-    /**
-     * The designer's own composed length in the tightest comp — NOT a limit After Effects
-     * enforces. It is the only honest budget available without a render, and the number a
-     * field can show a live count against.
-     */
-    charBudget: z.number().int().nonnegative().nullable().default(null),
-    /** Which delivery comps carry this slot. One slot in seven ratios is one slot. */
-    comps: z.array(z.string()).default([]),
-    /** Exact parsed AEP slot behind this field, or null when the parse did not expose one. */
-    sourceSlotKey: z.string().nullable().default(null),
-    /** Layer identity is stronger than the legacy name fallback. */
-    sourceMatch: z.enum(['layer_id', 'name']).nullable().default(null),
-    /** The designer's own value, when the parse read one. Useful as a placeholder. */
-    sample: z.string().nullable().default(null),
-    /** Where this slot lands, so a picked asset can be placed before a render is spent. */
-    placement: slotPlacementSchema.nullable().default(null),
-    /**
-     * A video slot's clip, in the clip's own seconds: the template plays `fromSec..toSec` of
-     * whatever is picked (across every ratio), and shows it for `playsSec` at most. A render
-     * keeps the layer's timing and swaps only the clip, so a clip shorter than `toSec` runs out
-     * and the layer is empty for the rest. Null when unparsed, not a video, or time-remapped.
-     */
-    clip: z
-      .object({ fromSec: z.number(), toSec: z.number(), playsSec: z.number() })
-      .strict()
-      .nullable()
-      .default(null),
-    /**
-     * Whether a form asks for this field. False: the template carries it but it is switched off
-     * (a design import publishes every layer and switches on only text and smart objects), and a
-     * render that does not supply it uses `fallback` — what the file itself says.
-     */
-    exposed: z.boolean().default(true),
-    /** The value a switched-off field renders with: the authored copy, the layer's own picture
-     * URL, the file's own visibility. Null when the field is on, or nothing was authored. */
-    fallback: z.union([z.string(), z.number(), z.boolean()]).nullable().default(null),
-    /**
-     * The brand's own default (Template → Variables → Default): what a render uses when a row
-     * leaves the field empty. Null when none was saved.
-     */
-    defaultValue: z
-      .union([z.string(), z.number(), z.boolean(), pinnedRenderAssetSchema])
-      .nullable()
-      .default(null),
-    /**
-     * A linked field: its value is another field's — whole (`line` null: a fill and its outline
-     * copy), or one line of it (a two-line headline set on two layers). Never asked for
-     * (`exposed` is false); the server fills it from `key` on every render and preview.
-     */
-    derivedFrom: z
-      .object({ key: apiRenderVariableKeySchema, line: z.number().int().min(2).nullable() })
-      .strict()
-      .nullable()
-      .default(null),
-  })
-  .strict();
+  // --- Template Forge facts -------------------------------------------------
+  //
+  // Every field below is OPTIONAL and DEFAULTED, and none of them enter `contractHash`. The
+  // hash is built from a separate list in the backend's adapter, so a server that starts
+  // emitting these does not 409 a single saved input set or in-flight confirmation. That is
+  // deliberate: they describe a variable, they do not change what it accepts.
+  //
+  // They are absent entirely on the legacy-reflection arm, which knows a field's type and
+  // nothing about what it means.
+
+  /** What this slot MEANS. Null when nobody has assigned a role. */
+  role: apiRenderSlotRoleSchema.nullable().default(null),
+  /** Who said so. `declared` is the operator's contract, `human` outranks `agent`. */
+  roleSource: z.enum(['declared', 'agent', 'human']).nullable().default(null),
+  /**
+   * The designer's own composed length in the tightest comp — NOT a limit After Effects
+   * enforces. It is the only honest budget available without a render, and the number a
+   * field can show a live count against.
+   */
+  charBudget: z.number().int().nonnegative().nullable().default(null),
+  /** Which delivery comps carry this slot. One slot in seven ratios is one slot. */
+  comps: z.array(z.string()).default([]),
+  /** Exact parsed AEP slot behind this field, or null when the parse did not expose one. */
+  sourceSlotKey: z.string().nullable().default(null),
+  /** Layer identity is stronger than the legacy name fallback. */
+  sourceMatch: z.enum(['layer_id', 'name']).nullable().default(null),
+  /** The designer's own value, when the parse read one. Useful as a placeholder. */
+  sample: z.string().nullable().default(null),
+  /** Where this slot lands, so a picked asset can be placed before a render is spent. */
+  placement: slotPlacementSchema.nullable().default(null),
+  /**
+   * A video slot's clip, in the clip's own seconds: the template plays `fromSec..toSec` of
+   * whatever is picked (across every ratio), and shows it for `playsSec` at most. A render
+   * keeps the layer's timing and swaps only the clip, so a clip shorter than `toSec` runs out
+   * and the layer is empty for the rest. Null when unparsed, not a video, or time-remapped.
+   */
+  clip: z
+    .object({ fromSec: z.number(), toSec: z.number(), playsSec: z.number() })
+    .nullable()
+    .default(null),
+  /**
+   * Whether a form asks for this field. False: the template carries it but it is switched off
+   * (a design import publishes every layer and switches on only text and smart objects), and a
+   * render that does not supply it uses `fallback` — what the file itself says.
+   */
+  exposed: z.boolean().default(true),
+  /** The value a switched-off field renders with: the authored copy, the layer's own picture
+   * URL, the file's own visibility. Null when the field is on, or nothing was authored. */
+  fallback: z.union([z.string(), z.number(), z.boolean()]).nullable().default(null),
+  /**
+   * The brand's own default (Template → Variables → Default): what a render uses when a row
+   * leaves the field empty. Null when none was saved.
+   */
+  defaultValue: z
+    .union([z.string(), z.number(), z.boolean(), pinnedRenderAssetResponseSchema])
+    .nullable()
+    .default(null),
+  /**
+   * A linked field: its value is another field's — whole (`line` null: a fill and its outline
+   * copy), or one line of it (a two-line headline set on two layers). Never asked for
+   * (`exposed` is false); the server fills it from `key` on every render and preview.
+   */
+  derivedFrom: z
+    .object({ key: apiRenderVariableKeySchema, line: z.number().int().min(2).nullable() })
+    .nullable()
+    .default(null),
+});
 export type ApiRenderVariable = z.infer<typeof apiRenderVariableSchema>;
 
 /**
@@ -372,7 +388,8 @@ export function expandLinkedValues<V>(
       });
       continue;
     }
-    if (lines.length > wanted) lines.splice(wanted - 1, Infinity, lines.slice(wanted - 1).join(' '));
+    if (lines.length > wanted)
+      lines.splice(wanted - 1, Infinity, lines.slice(wanted - 1).join(' '));
     while (lines.length < wanted) lines.push('');
     expanded[sourceKey] = lines[0];
     for (const field of ordered) expanded[field.key] = lines[field.line - 1];
@@ -438,94 +455,96 @@ export function clipRequirement(
   };
 }
 
-export const apiRenderTemplateSummarySchema = z
-  .object({
-    key: z.string().min(1),
-    name: z.string().min(1),
-    /**
-     * Which of the brand's bindings this template lives in — HALF OF ITS IDENTITY.
-     *
-     * Template keys are per sub-app, not global: `Continuum_app` 133 is StarCraft's promo and
-     * `Parsed_app` 133 is another client's product template. A merged list that keyed on `key`
-     * alone would collapse them into one row, and whichever won would render the other brand's
-     * comp. So every read that follows a template — contract, preflight, job — carries the pair,
-     * and no request ever needs a person to name a workspace.
-     */
-    bindingId: z.string().uuid(),
-    /** The binding's sub-app. A label for operators; never a thing a person picks. */
-    environment: z.string().min(1),
-    contractVersion: z.string().min(1),
-    contractHash: z.string().min(1),
-    contractSource: z.enum(['template_forge', 'legacy_reflection']),
-    outputKinds: z.array(z.enum(['image', 'video'])).min(1),
-    variableCount: z.number().int().nonnegative(),
-    previewUrl: z.string().url().nullable(),
-    updatedAt: z.string().nullable(),
+export const apiRenderTemplateSummarySchema = z.object({
+  key: z.string().min(1),
+  name: z.string().min(1),
+  /**
+   * Which of the brand's bindings this template lives in — HALF OF ITS IDENTITY.
+   *
+   * Template keys are per sub-app, not global: `Continuum_app` 133 is StarCraft's promo and
+   * `Parsed_app` 133 is another client's product template. A merged list that keyed on `key`
+   * alone would collapse them into one row, and whichever won would render the other brand's
+   * comp. So every read that follows a template — contract, preflight, job — carries the pair,
+   * and no request ever needs a person to name a workspace.
+   */
+  bindingId: z.string().uuid(),
+  /** The binding's sub-app. A label for operators; never a thing a person picks. */
+  environment: z.string().min(1),
+  contractVersion: z.string().min(1),
+  contractHash: z.string().min(1),
+  contractSource: z.enum(['template_forge', 'legacy_reflection']),
+  outputKinds: z.array(z.enum(['image', 'video'])).min(1),
+  variableCount: z.number().int().nonnegative(),
+  previewUrl: z.string().url().nullable(),
+  updatedAt: z.string().nullable(),
 
-    // --- Template Forge facts, all optional and none of them hashed -------------
-    /** Ratio labels the source ships, e.g. ['1:1','4:5','9:16']. Empty on the legacy arm. */
-    ratios: z.array(z.string()).default([]),
-    /** The Library asset this template was promoted from, when the join resolves. */
-    sourceAssetId: z.string().uuid().nullable().default(null),
-    /**
-     * How many faces this template needs that the brand does NOT hold. Null means nobody has
-     * checked — which is a different thing from zero, and a card that showed them the same
-     * would report an unread template as ready.
-     */
-    fontsMissing: z.number().int().nonnegative().nullable().default(null),
-    /**
-     * How many of this template's parsed slots actually met a public variable.
-     *
-     * The join is by slug, so a designer renaming a layer does not break loudly — the variable
-     * arrives with `role: null` and `charBudget: null` and renders a naked field that looks
-     * exactly like a template with nothing to say about it. Counting the join is what turns that
-     * silence into a number a bench can fail on, and `unmatched` names the slots that were
-     * parsed and then dropped on the floor.
-     *
-     * Null means the enrichment never ran (legacy reflection, or no parse), which is not the
-     * same as a template whose every slot matched.
-     */
-    slotJoin: z
-      .object({
-        slots: z.number().int().nonnegative(),
-        matched: z.number().int().nonnegative(),
-        /** Parsed slots that met no variable. */
-        unmatched: z.array(z.string()).default([]),
-        /**
-         * Public variables that met no slot — the OTHER direction, and the one that was missing.
-         *
-         * Counting only slots reads a perfect 7/7 while variables arrive naked, which is exactly
-         * the silence this field was added to break: `color_porcentaje`, `key_color` and the
-         * duplicate spellings `ref_descripcion` / `ref_sizes` render as fields with no role, no
-         * budget and no sample, and nothing noticed because the join was measured one way.
-         */
-        unmatchedVariables: z.array(z.string()).default([]),
-      })
-      .strict()
-      .nullable()
-      .default(null),
-    /**
-     * What a person calls this template: the Library asset's title, else a prettified build name
-     * (`templateDisplayName`). Null from a server too old to resolve one — fall back to `name`.
-     */
-    displayName: z.string().nullable().default(null),
-    /**
-     * How long this template's delivery comps run, and at what rate. A `durationSec` of one frame
-     * is a template that delivers STILLS — every template 133 render is a jpeg, and nothing in the
-     * Renders tab says so, because a one-frame comp and a fifteen-second one draw the same boxes.
-     *
-     * Null when nothing has been parsed, which is not the same as a still.
-     */
-    motion: z
-      .object({
-        durationSec: z.number().nonnegative(),
-        frameRate: z.number().positive().max(240),
-      })
-      .strict()
-      .nullable()
-      .default(null),
-  })
-  .strict();
+  // --- Template Forge facts, all optional and none of them hashed -------------
+  /** Ratio labels the source ships, e.g. ['1:1','4:5','9:16']. Empty on the legacy arm. */
+  ratios: z.array(z.string()).default([]),
+  /** The Library asset this template was promoted from, when the join resolves. */
+  sourceAssetId: z.string().uuid().nullable().default(null),
+  /**
+   * How many faces this template needs that the brand does NOT hold. Null means nobody has
+   * checked — which is a different thing from zero, and a card that showed them the same
+   * would report an unread template as ready.
+   */
+  fontsMissing: z.number().int().nonnegative().nullable().default(null),
+  /**
+   * How many of this template's parsed slots actually met a public variable.
+   *
+   * The join is by slug, so a designer renaming a layer does not break loudly — the variable
+   * arrives with `role: null` and `charBudget: null` and renders a naked field that looks
+   * exactly like a template with nothing to say about it. Counting the join is what turns that
+   * silence into a number a bench can fail on, and `unmatched` names the slots that were
+   * parsed and then dropped on the floor.
+   *
+   * Null means the enrichment never ran (legacy reflection, or no parse), which is not the
+   * same as a template whose every slot matched.
+   */
+  slotJoin: z
+    .object({
+      slots: z.number().int().nonnegative(),
+      matched: z.number().int().nonnegative(),
+      /** Parsed slots that met no variable. */
+      unmatched: z.array(z.string()).default([]),
+      /**
+       * Public variables that met no slot — the OTHER direction, and the one that was missing.
+       *
+       * Counting only slots reads a perfect 7/7 while variables arrive naked, which is exactly
+       * the silence this field was added to break: `color_porcentaje`, `key_color` and the
+       * duplicate spellings `ref_descripcion` / `ref_sizes` render as fields with no role, no
+       * budget and no sample, and nothing noticed because the join was measured one way.
+       */
+      unmatchedVariables: z.array(z.string()).default([]),
+    })
+    .nullable()
+    .default(null),
+  /**
+   * What a person calls this template: the Library asset's title, else a prettified build name
+   * (`templateDisplayName`). Null from a server too old to resolve one — fall back to `name`.
+   */
+  displayName: z.string().nullable().default(null),
+  /**
+   * How long this template's delivery comps run, and at what rate. A `durationSec` of one frame
+   * is a template that delivers STILLS — every template 133 render is a jpeg, and nothing in the
+   * Renders tab says so, because a one-frame comp and a fifteen-second one draw the same boxes.
+   *
+   * Null when nothing has been parsed, which is not the same as a still.
+   */
+  motion: z
+    .object({
+      durationSec: z.number().nonnegative(),
+      frameRate: z.number().positive().max(240),
+    })
+    .nullable()
+    .default(null),
+  /**
+   * Listed under its own identity while the fleet could not describe it (a timeout, a 5xx): its
+   * contract fields are placeholders, and a preflight is refused until a later read fills them.
+   * Absent on every template the fleet described.
+   */
+  unavailable: z.literal(true).optional(),
+});
 export type ApiRenderTemplateSummary = z.infer<typeof apiRenderTemplateSummarySchema>;
 
 /**
@@ -561,35 +580,31 @@ export function motionLabel(motion: ApiRenderTemplateSummary['motion']): string 
 }
 
 /** A face the template needs, against what the brand actually holds. */
-export const apiRenderTemplateFontSchema = z
-  .object({
-    family: z.string().min(1),
-    layers: z.number().int().nonnegative(),
-    held: z.boolean(),
-    /** Whose licence the held face is under — the brand's own upload, or a house/vendor face. */
-    scope: fontLicenceScopeSchema.optional(),
-    /**
-     * Present only when a person accepted a face we hold in place of one we do not.
-     *
-     * This schema is `.strict()` and it validates the render contract, so it has to admit the
-     * same two fields `templateFontStatusSchema` can now produce: the moment anything hands
-     * `templateFontStatuses` its substitution map, a strict schema without them refuses the
-     * whole contract and the template stops rendering rather than reporting a swap.
-     */
-    via: z.enum(['direct', 'substitute', 'package']).optional(),
-    issue: z
-      .enum(['ambiguous_package', 'package_inventory_pending', 'exact_face_required'])
-      .optional(),
-    substitutedBy: z
-      .object({
-        fontId: z.string().uuid(),
-        family: z.string().min(1),
-        weight: z.number().optional(),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
+export const apiRenderTemplateFontSchema = z.object({
+  family: z.string().min(1),
+  layers: z.number().int().nonnegative(),
+  held: z.boolean(),
+  /** Whose licence the held face is under — the brand's own upload, or a house/vendor face. */
+  scope: fontLicenceScopeSchema.optional(),
+  /**
+   * Present only when a person accepted a face we hold in place of one we do not.
+   *
+   * It validates the render contract, so it has to admit the same two fields
+   * `templateFontStatusSchema` can now produce: without them a read drops the swap and the
+   * template reports a face it does not render in.
+   */
+  via: z.enum(['direct', 'substitute', 'package']).optional(),
+  issue: z
+    .enum(['ambiguous_package', 'package_inventory_pending', 'exact_face_required'])
+    .optional(),
+  substitutedBy: z
+    .object({
+      fontId: z.string().uuid(),
+      family: z.string().min(1),
+      weight: z.number().optional(),
+    })
+    .optional(),
+});
 export type ApiRenderTemplateFont = z.infer<typeof apiRenderTemplateFontSchema>;
 
 // --- Output settings (frame rate, audio, video quality) ---------------------------------------
@@ -684,6 +699,22 @@ export type EncodeBlock = z.infer<typeof encodeBlockSchema>;
  */
 export const apiRenderEncodeOverrideSchema = encodeBlockSchema;
 export type ApiRenderEncodeOverride = EncodeBlock;
+
+/** Read side of the settings and the block: unknown keys kept at every level (see the pin's). */
+const { audio, video, files } = encodeSettingsSchema.shape;
+export const encodeSettingsResponseSchema = encodeSettingsSchema
+  .extend({
+    audio: audio.unwrap().passthrough().optional(),
+    video: video.unwrap().passthrough().optional(),
+    files: files.unwrap().passthrough().optional(),
+  })
+  .passthrough();
+export const encodeBlockResponseSchema = z
+  .object({
+    default: encodeSettingsResponseSchema.optional(),
+    outputs: z.record(z.string().min(1), encodeSettingsResponseSchema).optional(),
+  })
+  .passthrough();
 
 /** Every settable leaf, as a dotted path. The one list the merge, the UI and a clear agree on. */
 export const ENCODE_SETTING_KEYS = [
@@ -934,146 +965,133 @@ export function mxfProfileRateRefusal(
 }
 
 /** A delivery comp and every measured slot box in it — enough to DRAW the layout. */
-export const apiRenderTemplateLayoutSchema = z
-  .object({
-    comp: z
-      .object({
-        name: z.string(),
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-      })
-      .strict(),
-    boxes: z.array(
-      z
-        .object({
-          key: z.string(),
-          label: z.string(),
-          box: pixelBoxSchema,
-          role: apiRenderSlotRoleSchema.nullable().default(null),
-          kind: apiRenderVariableKindSchema.nullable().default(null),
-        })
-        .strict(),
-    ),
-  })
-  .strict();
+export const apiRenderTemplateLayoutSchema = z.object({
+  comp: z.object({
+    name: z.string(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  }),
+  boxes: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      box: pixelBoxSchema,
+      role: apiRenderSlotRoleSchema.nullable().default(null),
+      kind: apiRenderVariableKindSchema.nullable().default(null),
+    }),
+  ),
+});
 export type ApiRenderTemplateLayout = z.infer<typeof apiRenderTemplateLayoutSchema>;
 
-export const apiRenderTemplateContractSchema = z
-  .object({
-    template: apiRenderTemplateSummarySchema,
-    variables: z.array(apiRenderVariableSchema),
+export const apiRenderTemplateContractSchema = z.object({
+  template: apiRenderTemplateSummarySchema,
+  variables: z.array(apiRenderVariableSchema),
 
-    /**
-     * Which faces this template needs and whether the brand holds them.
-     *
-     * Empty means nobody could check — the template has no parsed source — and that is not the
-     * same as "no fonts needed". A template missing a face still renders: it finishes and hands
-     * back a frame with the text in a fallback, which looks exactly like success.
-     */
-    fonts: z.array(apiRenderTemplateFontSchema).default([]),
-    /**
-     * The delivery comp and every measured row in it, so a caller can DRAW the layout and place
-     * a picked asset in it before spending a render. Null when the template has no parsed source.
-     */
-    layout: apiRenderTemplateLayoutSchema.nullable().default(null),
-    /**
-     * Present only for a web component (`web:<assetId>`): what the preview iframe loads and how
-     * each render column maps back to the node property it overrides.
-     */
-    web: z
-      .object({
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-        durationSec: z.number().positive(),
-        fps: z.number().int().positive(),
-        previewUrl: z.url(),
-        variables: z.array(
-          z.object({ key: z.string(), nodeId: z.string(), property: z.string() }).strict(),
-        ),
-      })
-      .strict()
-      .optional(),
-    /** Live publish audit from the worker pointer and the displayed contract. Null means unchecked. */
-    publishCheck: z
-      .object({
-        state: z.enum(['pass', 'warn', 'fail']),
-        issues: z.array(z.string()),
-        workerAttachmentId: z.number().int().positive().nullable(),
-        media: z.array(
-          z
-            .object({
-              key: z.string(),
-              label: z.string(),
-              comp: z.string().nullable(),
-              box: pixelBoxSchema.nullable(),
-              source: z
-                .tuple([z.number().int().positive(), z.number().int().positive()])
-                .nullable(),
-              rigged: z.boolean(),
-            })
-            .strict(),
-        ),
-      })
-      .strict()
-      .nullable()
-      .optional(),
-    /**
-     * Where the LIVE template and its stored contract disagree, straight from the forge. A
-     * template whose fields moved under its contract is one whose renders quietly stop matching
-     * what a caller filled in, so it is reported rather than reconciled here.
-     *
-     * THREE states, because two of them were being collapsed into one:
-     *   `null` — nobody checked. Nothing asks the forge today; this is the honest answer.
-     *   `[]`   — checked, and the live template matches its stored contract.
-     *   `[…]`  — checked, and these fields moved.
-     *
-     * It defaulted to `[]` and was hardcoded to `[]` at its only producer, so an unchecked
-     * template was indistinguishable from a verified-clean one. That is the same shape as the
-     * incident this whole surface exists to prevent: 54 files shipped with wrong QR codes while
-     * every guard was green, because a guard that never ran looks exactly like one that passed.
-     */
-    divergence: z.array(z.string()).nullable().default(null),
-    outputs: z
-      .array(
-        z
-          .object({
-            id: z.string().min(1),
-            label: z.string().min(1),
-            ratio: z.string().nullable(),
-            /** The encoder container, e.g. `MP4 Video (RGB)`. Absent on an older forge. */
-            mediaType: z.string().nullable().optional(),
-            /** The comp's own rate — what "Match comp" resolves to. */
-            frameRate: z.number().positive().nullable().optional(),
-            /** Effective settings for this output (defaults ⊕ stored). Null for stills. */
-            encode: encodeSettingsSchema.nullable().optional(),
-            /**
-             * This output's own comp and boxes. The same slot is a different rectangle in 1:1 than
-             * in 9:16, so a per-format preview needs the layout of the format it draws.
-             */
-            layout: apiRenderTemplateLayoutSchema.nullable().optional(),
-            /**
-             * The comp this output renders, sized — what a file comes back named for and the frame
-             * a preview draws. Null when neither the forge nor the parse can name it.
-             */
-            comp: apiRenderTemplateLayoutSchema.shape.comp.nullable().optional(),
-          })
-          .strict(),
-      )
-      .default([]),
-    /**
-     * The template's stored output settings, keyed by public output id, and what it inherits
-     * per container: the fleet defaults with the brand's own binding defaults on top. Absent when
-     * the forge is too old to publish them.
-     */
-    encode: z
-      .object({
-        stored: apiRenderEncodeOverrideSchema.nullable(),
-        defaults: z.object({ mp4: encodeSettingsSchema, mov: encodeSettingsSchema }).strict(),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
+  /**
+   * Which faces this template needs and whether the brand holds them.
+   *
+   * Empty means nobody could check — the template has no parsed source — and that is not the
+   * same as "no fonts needed". A template missing a face still renders: it finishes and hands
+   * back a frame with the text in a fallback, which looks exactly like success.
+   */
+  fonts: z.array(apiRenderTemplateFontSchema).default([]),
+  /**
+   * The delivery comp and every measured row in it, so a caller can DRAW the layout and place
+   * a picked asset in it before spending a render. Null when the template has no parsed source.
+   */
+  layout: apiRenderTemplateLayoutSchema.nullable().default(null),
+  /**
+   * Present only for a web component (`web:<assetId>`): what the preview iframe loads and how
+   * each render column maps back to the node property it overrides.
+   */
+  web: z
+    .object({
+      width: z.number().int().positive(),
+      height: z.number().int().positive(),
+      durationSec: z.number().positive(),
+      fps: z.number().int().positive(),
+      previewUrl: z.url(),
+      variables: z.array(z.object({ key: z.string(), nodeId: z.string(), property: z.string() })),
+    })
+    .optional(),
+  /** Live publish audit from the worker pointer and the displayed contract. Null means unchecked. */
+  publishCheck: z
+    .object({
+      state: z.enum(['pass', 'warn', 'fail']),
+      issues: z.array(z.string()),
+      workerAttachmentId: z.number().int().positive().nullable(),
+      media: z.array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          comp: z.string().nullable(),
+          box: pixelBoxSchema.nullable(),
+          source: z.tuple([z.number().int().positive(), z.number().int().positive()]).nullable(),
+          rigged: z.boolean(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
+  /**
+   * Where the LIVE template and its stored contract disagree, straight from the forge. A
+   * template whose fields moved under its contract is one whose renders quietly stop matching
+   * what a caller filled in, so it is reported rather than reconciled here.
+   *
+   * THREE states, because two of them were being collapsed into one:
+   *   `null` — nobody checked. Nothing asks the forge today; this is the honest answer.
+   *   `[]`   — checked, and the live template matches its stored contract.
+   *   `[…]`  — checked, and these fields moved.
+   *
+   * It defaulted to `[]` and was hardcoded to `[]` at its only producer, so an unchecked
+   * template was indistinguishable from a verified-clean one. That is the same shape as the
+   * incident this whole surface exists to prevent: 54 files shipped with wrong QR codes while
+   * every guard was green, because a guard that never ran looks exactly like one that passed.
+   */
+  divergence: z.array(z.string()).nullable().default(null),
+  outputs: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        ratio: z.string().nullable(),
+        /** The encoder container, e.g. `MP4 Video (RGB)`. Absent on an older forge. */
+        mediaType: z.string().nullable().optional(),
+        /** The comp's own rate — what "Match comp" resolves to. */
+        frameRate: z.number().positive().nullable().optional(),
+        /** Effective settings for this output (defaults ⊕ stored). Null for stills. */
+        encode: encodeSettingsResponseSchema.nullable().optional(),
+        /**
+         * This output's own comp and boxes. The same slot is a different rectangle in 1:1 than
+         * in 9:16, so a per-format preview needs the layout of the format it draws.
+         */
+        layout: apiRenderTemplateLayoutSchema.nullable().optional(),
+        /**
+         * The comp this output renders, sized — what a file comes back named for and the frame
+         * a preview draws. Null when neither the forge nor the parse can name it.
+         */
+        comp: apiRenderTemplateLayoutSchema.shape.comp.nullable().optional(),
+      }),
+    )
+    .default([]),
+  /**
+   * The template's stored output settings, keyed by public output id, and what it inherits
+   * per container: the fleet defaults with the brand's own binding defaults on top. Absent when
+   * the forge is too old to publish them.
+   */
+  encode: z
+    .object({
+      stored: encodeBlockResponseSchema.nullable(),
+      defaults: z.object({ mp4: encodeSettingsResponseSchema, mov: encodeSettingsResponseSchema }),
+      /**
+       * The stored block's version (opaque). Send it back as `expectedVersion` on
+       * `PUT /templates/:templateKey/encode` to be refused 409 `encode_changed` instead of
+       * overwriting someone's save. Absent on a forge too old to keep one.
+       */
+      version: z.string().optional(),
+    })
+    .optional(),
+});
 export type ApiRenderTemplateContract = z.infer<typeof apiRenderTemplateContractSchema>;
 
 /**
@@ -1086,14 +1104,12 @@ export type ApiRenderTemplateContract = z.infer<typeof apiRenderTemplateContract
  * not reject the request, it renders it against the shared workspace's
  * templates instead, which looks like success.
  */
-export const apiRenderWorkspaceStatusSchema = z
-  .object({
-    workspace: z.string(),
-    renderEligible: z.boolean(),
-    state: z.enum(['eligible', 'not_allowlisted', 'env_plane_undeployed', 'unknown']),
-    detail: z.string(),
-  })
-  .strict();
+export const apiRenderWorkspaceStatusSchema = z.object({
+  workspace: z.string(),
+  renderEligible: z.boolean(),
+  state: z.enum(['eligible', 'not_allowlisted', 'env_plane_undeployed', 'unknown']),
+  detail: z.string(),
+});
 export type ApiRenderWorkspaceStatus = z.infer<typeof apiRenderWorkspaceStatusSchema>;
 
 /**
@@ -1105,33 +1121,29 @@ export type ApiRenderWorkspaceStatus = z.infer<typeof apiRenderWorkspaceStatusSc
  * carried, per environment, because "which workspace am I in" and "will the fleet honour it"
  * are the same question asked twice.
  */
-export const apiRenderEnvironmentSchema = z
-  .object({
-    bindingId: z.string().uuid(),
-    workspace: z.string().min(1),
-    environmentKey: z.string(),
-    clientKey: z.string(),
-    isDefault: z.boolean(),
-    status: apiRenderWorkspaceStatusSchema,
-  })
-  .strict();
+export const apiRenderEnvironmentSchema = z.object({
+  bindingId: z.string().uuid(),
+  workspace: z.string().min(1),
+  environmentKey: z.string(),
+  clientKey: z.string(),
+  isDefault: z.boolean(),
+  status: apiRenderWorkspaceStatusSchema,
+});
 export type ApiRenderEnvironment = z.infer<typeof apiRenderEnvironmentSchema>;
 
-export const apiRenderEnvironmentListResponseSchema = z
-  .object({ items: z.array(apiRenderEnvironmentSchema) })
-  .strict();
+export const apiRenderEnvironmentListResponseSchema = z.object({
+  items: z.array(apiRenderEnvironmentSchema),
+});
 export type ApiRenderEnvironmentListResponse = z.infer<
   typeof apiRenderEnvironmentListResponseSchema
 >;
 
-export const apiRenderTemplateListResponseSchema = z
-  .object({
-    items: z.array(apiRenderTemplateSummarySchema),
-    nextCursor: z.string().nullable(),
-    // Optional so an older server stays contract-valid against a newer client.
-    workspace: apiRenderWorkspaceStatusSchema.optional(),
-  })
-  .strict();
+export const apiRenderTemplateListResponseSchema = z.object({
+  items: z.array(apiRenderTemplateSummarySchema),
+  nextCursor: z.string().nullable(),
+  // Optional so an older server stays contract-valid against a newer client.
+  workspace: apiRenderWorkspaceStatusSchema.optional(),
+});
 export type ApiRenderTemplateListResponse = z.infer<typeof apiRenderTemplateListResponseSchema>;
 
 /**
@@ -1195,6 +1207,11 @@ export const apiRenderDeliveryTargetSchema = z.union([
   apiRenderDeliveryReplaceTargetSchema,
 ]);
 export type ApiRenderDeliveryTarget = z.infer<typeof apiRenderDeliveryTargetSchema>;
+/** Read side: unknown keys kept (see the pin's). */
+export const apiRenderDeliveryTargetResponseSchema = z.union([
+  apiRenderDeliveryCreateTargetSchema.passthrough(),
+  apiRenderDeliveryReplaceTargetSchema.passthrough(),
+]);
 
 const REPLACE_NEEDS_ONE_OUTPUT =
   'A replace delivery swaps one creative, so it needs exactly one outputId';
@@ -1212,6 +1229,17 @@ export const apiRenderVariableMapSchema = z.record(
   apiRenderInputValueSchema,
 );
 export type ApiRenderVariableMap = z.infer<typeof apiRenderVariableMapSchema>;
+/** Read side: a pin keeps the keys this build does not know (see the pin's). */
+export const apiRenderVariableMapResponseSchema = z.record(
+  apiRenderVariableKeySchema,
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    pinnedRenderAssetResponseSchema,
+    z.array(pinnedRenderAssetResponseSchema).min(1).max(API_RENDER_MEDIA_LIST_MAX),
+  ]),
+);
 
 /**
  * Variables come from exactly one place: supplied inline, or read from a saved input
@@ -1258,6 +1286,71 @@ const finalField = z.boolean().optional();
  * goes to the fleet with that refusal recorded on it (`engineFallback`), so asking never costs a
  * delivery. Signed into the confirmation like `final`.
  */
+/**
+ * Finishing on delivery: what the cloud does to a template render's own output once it exists,
+ * in this order — a LUT grade, loudness normalisation, then a caption sidecar. At least one
+ * section. Signed into the confirmation token like `slack`, frozen on each job, and recorded per
+ * step on the job's `finish` (`apiRenderFinishRecordSchema`). The bounds are Continuum Render's
+ * own media-ops bounds (`loudness`, `lut`), so a block this accepts is one Render runs.
+ */
+export const RENDER_FINISH_SIDECARS = ['srt', 'vtt', 'ttml'] as const;
+export const renderFinishLoudnessSchema = z
+  .object({
+    /** Integrated loudness, LUFS. */
+    targetLufs: z.number().min(-30).max(-8).default(-14),
+    /** True-peak ceiling, dBTP. */
+    truePeakDb: z.number().min(-3).max(0).default(-1),
+  })
+  .strict();
+export const renderFinishLutSchema = z
+  .object({
+    /** A `.cube` in this brand's Library; its head version is graded with. */
+    lutAssetId: z.string().uuid().optional(),
+    /** An https `.cube`. Exactly one of the two. */
+    lutUrl: z
+      .string()
+      .url()
+      .refine((url) => url.startsWith('https://'), 'lutUrl must be an https URL')
+      .optional(),
+    /** Mixed with the ungraded picture below 1. */
+    strength: z.number().min(0).max(1).default(1),
+  })
+  .strict()
+  .refine((lut) => (lut.lutAssetId === undefined) !== (lut.lutUrl === undefined), {
+    message: 'Give exactly one of lutAssetId and lutUrl',
+    path: ['lutAssetId'],
+  });
+export const renderFinishCaptionsSchema = z
+  .object({
+    /** A caption file written beside each finished video, from what its audio says. */
+    sidecar: z.enum(RENDER_FINISH_SIDECARS).optional(),
+    /**
+     * Captions drawn into the picture. Not available for template renders yet: the job records
+     * the step as skipped with its reason, and the rest of the finish still runs.
+     */
+    burnIn: z.boolean().optional(),
+  })
+  .strict()
+  .refine((captions) => captions.sidecar !== undefined || captions.burnIn === true, {
+    message: 'captions needs a sidecar format, burnIn: true, or both',
+  });
+export const renderFinishSchema = z
+  .object({
+    loudness: renderFinishLoudnessSchema.optional(),
+    lut: renderFinishLutSchema.optional(),
+    captions: renderFinishCaptionsSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (finish) =>
+      finish.loudness !== undefined || finish.lut !== undefined || finish.captions !== undefined,
+    { message: 'finish names loudness, lut or captions (or is left out)' },
+  );
+export type RenderFinish = z.infer<typeof renderFinishSchema>;
+
+export const RENDER_FINISH_STEPS = ['lut', 'loudness', 'captions'] as const;
+export type RenderFinishStepName = (typeof RENDER_FINISH_STEPS)[number];
+
 export const RENDERERS = ['after_effects', 'experimental'] as const;
 export type Renderer = (typeof RENDERERS)[number];
 const rendererField = z.enum(RENDERERS).optional();
@@ -1299,7 +1392,8 @@ export const apiRenderPreflightRequestSchema = z
     /** Per-render output settings, keyed by public output id. Pinned into the signed trigger. */
     encode: apiRenderEncodeOverrideSchema.optional(),
     /**
-     * Render even though a typeface is neither held nor substituted.
+     * Accept that the worker may render in faces other than the template's — missing,
+     * unverifiable or not installed. Recorded on the job.
      *
      * The font gate exists because on 2026-09-15 an 18-variation batch rendered ~12 GiB of
      * masters in faces a worker picked for itself, and nothing said so. It stays on by default
@@ -1328,6 +1422,8 @@ export const apiRenderPreflightRequestSchema = z
     final: finalField,
     renderer: rendererField,
     microFallbackPolicy: microFallbackPolicySchema.optional(),
+    /** Cloud finishing on delivery, after the render's own output exists. Signed into the token. */
+    finish: renderFinishSchema.optional(),
   })
   .strict()
   .refine((value) => !value.microFallbackPolicy || value.renderer === 'experimental', {
@@ -1341,23 +1437,22 @@ export const apiRenderPreflightRequestSchema = z
   });
 export type ApiRenderPreflightRequest = z.infer<typeof apiRenderPreflightRequestSchema>;
 
-export const apiRenderInputSetSchema = z
-  .object({
-    id: z.string().uuid(),
-    brandId: z.string().uuid(),
-    templateKey: z.string().min(1),
-    contractHash: z.string().min(1),
-    name: z.string().min(1),
-    variables: apiRenderVariableMapSchema,
-    createdAt: z.string(),
-    updatedAt: z.string(),
-  })
-  .strict();
+export const apiRenderInputSetSchema = z.object({
+  id: z.string().uuid(),
+  brandId: z.string().uuid(),
+  templateKey: z.string().min(1),
+  contractHash: z.string().min(1),
+  name: z.string().min(1),
+  variables: apiRenderVariableMapResponseSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 export type ApiRenderInputSet = z.infer<typeof apiRenderInputSetSchema>;
 
-export const apiRenderInputSetListResponseSchema = z
-  .object({ items: z.array(apiRenderInputSetSchema), nextCursor: z.string().nullable() })
-  .strict();
+export const apiRenderInputSetListResponseSchema = z.object({
+  items: z.array(apiRenderInputSetSchema),
+  nextCursor: z.string().nullable(),
+});
 export type ApiRenderInputSetListResponse = z.infer<typeof apiRenderInputSetListResponseSchema>;
 
 export const apiRenderCreateInputSetRequestSchema = z
@@ -1425,7 +1520,8 @@ export const apiRenderBatchPreflightRequestSchema = z
      */
     slack: z.object({ destinationId: z.string().uuid() }).strict().optional(),
     /**
-     * Render every record even though a typeface is neither held nor substituted.
+     * Accept, for every record, that the worker may render in faces other than the template's —
+     * missing, unverifiable or not installed. Recorded on each job.
      *
      * Batch-level and not per record for the same reason `templateRef` is: every record renders
      * from one design, so "accept the missing faces" is one decision about that design, and a
@@ -1448,6 +1544,11 @@ export const apiRenderBatchPreflightRequestSchema = z
     final: finalField,
     renderer: rendererField,
     microFallbackPolicy: microFallbackPolicySchema.optional(),
+    /**
+     * Cloud finishing for every record (LUT, then loudness, then a caption sidecar), after each
+     * render's own output exists. Batch-level, like `slack`, so the confirmation token covers it.
+     */
+    finish: renderFinishSchema.optional(),
   })
   .strict()
   .refine((value) => !value.microFallbackPolicy || value.renderer === 'experimental', {
@@ -1488,204 +1589,247 @@ export const apiRenderJobFormatSchema = z.object({
 });
 export type ApiRenderJobFormat = z.infer<typeof apiRenderJobFormatSchema>;
 
-export const apiRenderOutputSchema = z
-  .object({
-    /** This FILE, a hash of its URL. One output can deliver several files (MP4 + MXF). */
-    id: z.string().min(1),
-    /**
-     * The contract output this file is — the id a caller sent in `outputIds` and keys `encode` by.
-     * Stamped once, when the render reports the file. Null: the name matched no format or several, so
-     * the file is unclassified and never re-guessed. Absent: a job written before stamping, which a
-     * reader matches by name (`formatOfOutput`). Sent only to a client that asks for
-     * `API_RENDER_OUTPUT_IDENTITY_PROFILE`.
-     */
-    outputId: z.string().min(1).nullable().optional(),
-    kind: z.enum(['image', 'video']),
-    fileName: z.string().min(1),
-    mimeType: z.string().min(1),
-    url: z.string().url(),
-    width: z.number().int().positive().nullable(),
-    height: z.number().int().positive().nullable(),
-    // The library asset this output was saved as. Null while the ingest is still in
-    // flight, or if it failed — a render is not held back by its library copy.
-    // Together the pair is a `pinnedRenderAsset`, so an output can be fed straight
-    // back in as the input to the next render.
-    assetId: z.string().uuid().nullable().default(null),
-    versionId: z.string().uuid().nullable().default(null),
-    // A video output's poster still (the Library's `poster` rendition), signed per read and
-    // never stored. Lists draw this instead of the video: a <video> per row fetched every render
-    // to paint a 36 px tile. Absent until the poster exists, and on image outputs.
-    posterUrl: z.string().url().optional(),
-    // The low-res rungs a screen loads before the full file, signed per read like the poster.
-    // `thumbnailUrl` is the 480p of the same kind (a video's `proxy_480`, an image's `thumbnail`)
-    // for cards and grids; `previewUrl` is a video's 720p `preview_video`, what a player starts
-    // on before it upgrades to `libraryUrl`. Each is absent until its rendition is ready.
-    thumbnailUrl: z.string().url().optional(),
-    previewUrl: z.string().url().optional(),
-    // The Library copy of this exact version, signed per read and never stored: storage behind a
-    // CDN, so it plays and downloads far faster than `url` (the fleet's bucket, one far region).
-    // Download-disposed — a <video> ignores that, an <a> saves it. Absent until the copy exists;
-    // `url` stays the fleet's address because other screens match outputs by it.
-    libraryUrl: z.string().url().optional(),
-    // An Experimental Renderer output's delivery timing: the planned timeline, this file's
-    // measurements from a full decode, and the job's check. Absent on After Effects outputs.
-    timing: microOutputTimingSchema.optional(),
-  })
-  .strict();
+export const apiRenderOutputSchema = z.object({
+  /** This FILE, a hash of its URL. One output can deliver several files (MP4 + MXF). */
+  id: z.string().min(1),
+  /**
+   * The contract output this file is — the id a caller sent in `outputIds` and keys `encode` by.
+   * Stamped once, when the render reports the file. Null: the name matched no format or several, so
+   * the file is unclassified and never re-guessed. Absent: a job written before stamping, which a
+   * reader matches by name (`formatOfOutput`). Sent only to a client that asks for
+   * `API_RENDER_OUTPUT_IDENTITY_PROFILE`.
+   */
+  outputId: z.string().min(1).nullable().optional(),
+  kind: z.enum(['image', 'video']),
+  fileName: z.string().min(1),
+  mimeType: z.string().min(1),
+  url: z.string().url(),
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+  // The library asset this output was saved as. Null while the ingest is still in
+  // flight, or if it failed — a render is not held back by its library copy.
+  // Together the pair is a `pinnedRenderAsset`, so an output can be fed straight
+  // back in as the input to the next render.
+  assetId: z.string().uuid().nullable().default(null),
+  versionId: z.string().uuid().nullable().default(null),
+  // A video output's poster still (the Library's `poster` rendition), signed per read and
+  // never stored. Lists draw this instead of the video: a <video> per row fetched every render
+  // to paint a 36 px tile. Absent until the poster exists, and on image outputs.
+  posterUrl: z.string().url().optional(),
+  // The low-res rungs a screen loads before the full file, signed per read like the poster.
+  // `thumbnailUrl` is the 480p of the same kind (a video's `proxy_480`, an image's `thumbnail`)
+  // for cards and grids; `previewUrl` is a video's 720p `preview_video`, what a player starts
+  // on before it upgrades to `libraryUrl`. Each is absent until its rendition is ready.
+  thumbnailUrl: z.string().url().optional(),
+  previewUrl: z.string().url().optional(),
+  // The Library copy of this exact version, signed per read and never stored: storage behind a
+  // CDN, so it plays and downloads far faster than `url` (the fleet's bucket, one far region).
+  // Download-disposed — a <video> ignores that, an <a> saves it. Absent until the copy exists;
+  // `url` stays the fleet's address because other screens match outputs by it.
+  libraryUrl: z.string().url().optional(),
+  // An Experimental Renderer output's delivery timing: the planned timeline, this file's
+  // measurements from a full decode, and the job's check. Absent on After Effects outputs.
+  timing: microOutputTimingSchema.optional(),
+});
 export type ApiRenderOutput = z.infer<typeof apiRenderOutputSchema>;
 
-export const apiRenderDeliveryReceiptSchema = z
-  .object({
-    status: z.enum(['pending', 'published', 'error', 'dropped']),
-    adId: z.string().nullable(),
-    creativeId: z.string().nullable(),
-    reason: z.string().nullable(),
-    publishedAt: z.string().nullable(),
-  })
-  .strict();
+export const apiRenderDeliveryReceiptSchema = z.object({
+  status: z.enum(['pending', 'published', 'error', 'dropped']),
+  adId: z.string().nullable(),
+  creativeId: z.string().nullable(),
+  reason: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+});
 
-export const apiRenderSlackDeliverySchema = z
-  .object({
-    destinationId: z.string().uuid(),
-    channelName: z.string(),
-    status: z.enum(['pending', 'posted', 'error', 'skipped']),
-    permalink: z.string().url().nullish(),
-    reason: z.string().nullish(),
-    postedAt: z.string().nullish(),
-  })
-  .strict();
+export const apiRenderSlackDeliverySchema = z.object({
+  destinationId: z.string().uuid(),
+  channelName: z.string(),
+  status: z.enum(['pending', 'posted', 'error', 'skipped']),
+  permalink: z.string().url().nullish(),
+  reason: z.string().nullish(),
+  postedAt: z.string().nullish(),
+});
 export type ApiRenderSlackDelivery = z.infer<typeof apiRenderSlackDeliverySchema>;
 
-export const apiRenderJobApprovalSchema = z
-  .object({ status: z.string().min(1), decidedAt: z.string().nullish() })
-  .strict();
+export const apiRenderJobApprovalSchema = z.object({
+  status: z.string().min(1),
+  decidedAt: z.string().nullish(),
+});
 export type ApiRenderJobApproval = z.infer<typeof apiRenderJobApprovalSchema>;
 
-export const apiRenderWarningSchema = z
-  .object({
-    code: z.string().min(1),
-    message: z.string().min(1),
-    variableKey: z.string().min(1).optional(),
-  })
-  .strict();
+export const apiRenderWarningSchema = z.object({
+  code: z.string().min(1),
+  message: z.string().min(1),
+  variableKey: z.string().min(1).optional(),
+});
 export type ApiRenderWarning = z.infer<typeof apiRenderWarningSchema>;
 
-export const apiRenderJobSchema = z
+/**
+ * What finishing did to one job: what was asked, and each step's outcome per finished file, in
+ * the order they ran (lut, loudness, captions). Read side, so unknown keys are kept.
+ *
+ * `pending` holds the job: until finishing settles the job reads `rendering` (progress 99), never
+ * `finished`. `applied` — nothing failed (a step with nothing to do is `skipped`); `partial` —
+ * some steps applied and some failed; `failed` — none applied. On `partial` and `failed` the
+ * render's own file is intact: `outputs[].url` is always the render's original, and the
+ * Library copy (`assetId`, `libraryUrl`) is the finished file when any step applied.
+ */
+export const apiRenderFinishStepSchema = z
   .object({
-    id: z.string().uuid(),
-    brandId: z.string().uuid(),
-    templateKey: z.string().min(1),
-    // The key is a number per workspace: its binding says which template ran. The backend names
-    // it on every fleet job, so a strict job schema without it refuses the whole ledger.
-    bindingId: z.string().uuid().optional(),
-    templateRevision: templateRevisionPinSchema.nullable().optional(),
-    templateName: z.string().min(1),
-    contractHash: z.string().min(1),
-    taskUid: z.string().nullable(),
-    status: z.enum(['submitting', 'queued', 'rendering', 'finished', 'failed']),
-    /** Null until the fleet has measured render progress. */
-    progressPct: z.number().int().min(0).max(100).nullable().default(null),
-    // True = a Proof (submitted `test: true`), false = a Final. Recorded per job since Finals
-    // exist. Defaulted because a job from before the column is one that was only ever a proof.
-    // It is what was REQUESTED: the fleet's watermark switch is off upstream, so today a proof
-    // and a final are the same pixels.
-    test: z.boolean().default(true),
-    /**
-     * Which engine rendered (or is rendering) the job: `fleet` (After Effects), `paint` (the PSD
-     * still painter) or `micro` (the Experimental Renderer on Cloud Run).
-     */
-    engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
-    /**
-     * Why the Experimental Renderer handed this job to After Effects — the refusal it named
-     * (`text:raster:arithmetic-underived`, `binding:color`, ...). Null when it was never asked,
-     * or when it rendered the job itself.
-     */
-    engineFallback: z.string().nullable().default(null),
-    outputs: z.array(apiRenderOutputSchema),
-    delivery: z.array(apiRenderDeliveryReceiptSchema),
-    error: z.string().nullable(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
-    /** When the fleet reported the render finished. `updatedAt` moves on every later write. */
-    finishedAt: z.string().nullable().optional(),
-    label: z.string().nullable().default(null),
-    /** The Render click this job came from. Every job of one createBatch shares it. */
-    batchId: z.string().uuid().nullable().default(null),
-    /** Who asked for it, as their brand membership email. Null when they are no longer a member. */
-    createdByEmail: z.string().nullable().default(null),
-    renderRequestId: z.string().uuid().nullable().default(null),
-    renderSetId: z.string().uuid().nullable().default(null),
-    renderSetRowId: z.string().uuid().nullable().default(null),
-    rootRowId: z.string().uuid().nullable().default(null),
-    parentRowId: z.string().uuid().nullable().default(null),
-    renderSetName: z.string().nullable().default(null),
-    labelPath: z.array(z.string()).default([]),
-    renderSetRevision: z.number().int().nonnegative().nullable().default(null),
-    templateSource: z
-      .object({
-        assetId: z.string().uuid(),
-        versionId: z.string().uuid(),
-        sha256: z.string().regex(/^[a-f0-9]{64}$/i),
-        /** The source revision's number (`media.asset_versions.version_number`): "Rev 2". */
-        versionNumber: z.number().int().positive().nullable().default(null),
-      })
-      .strict()
-      .nullable()
-      .default(null),
-    /**
-     * Which VARIANT of the template this render is of — the Template Forge store commit, and the
-     * named head it carried (`<templateKey>/9:16/base`). `templateSource.sha256` says which BYTES
-     * rendered; this says which sibling version of the design those bytes are.
-     *
-     * Null is UNCHECKED, never clean: a template an operator granted has no store commit by
-     * construction, and a forge that could not be reached must not be reported as a clean pin.
-     */
-    templateVariant: z
-      .object({
-        commitSha: z.string().min(1),
-        ref: z.string().min(1).nullable().default(null),
-      })
-      .strict()
-      .nullable()
-      .default(null),
-    /**
-     * The public variables this job was submitted with, reserved autofills included — what the
-     * finished frame actually shows. Lets a preview tell which values changed since this render.
-     * Null for a job whose input was not recorded.
-     */
-    renderInput: apiRenderVariableMapSchema.nullable().default(null),
-    /** Explicit per-render consent to let the worker substitute missing fonts. */
-    acceptMissingFonts: z.boolean().optional(),
-    /** Explicit per-render consent to render a split headline whose line count did not match. */
-    acceptLinkedLineMismatch: z.boolean().optional(),
-    /** Explicit per-render consent to render a colour outside the brand palette. */
-    acceptOffPaletteColor: z.boolean().optional(),
-    /** Server-evaluated advisories frozen at review and recorded during submission. */
-    warnings: z.array(apiRenderWarningSchema).optional(),
-
-    /** Which environment this job was prepared against — the binding frozen into its token. */
-    environment: z.string().nullable().default(null),
-    /**
-     * The deterministic placement check, computed at preflight and frozen here.
-     *
-     * Frozen rather than recomputed because it is what decides whether the finished frame goes
-     * to the judge, and that decision must not depend on a template or an asset changing while
-     * the render was in the queue.
-     */
-    fit: apiRenderFitReportSchema.nullable().default(null),
-    /**
-     * The judge's verdict on the finished frame, when the fit check escalated it. Null means
-     * either the frame has not finished or nothing needed judging — `fit.escalate` says which.
-     */
-    judge: apiRenderJudgeSchema.nullable().default(null),
-    /** Where this job was asked to deliver, with the names resolved at preflight. Null = Library only. */
-    deliveryTarget: apiRenderDeliveryTargetSchema.nullable().default(null),
-    /** The Slack post for this job. Null when no destination was chosen. */
-    slackDelivery: apiRenderSlackDeliverySchema.nullable().default(null),
-    /** The Meta approval this job's delivery is parked on (`render_approvals`). Null when none. */
-    approval: apiRenderJobApprovalSchema.nullable().default(null),
+    step: z.enum(RENDER_FINISH_STEPS),
+    state: z.enum(['applied', 'skipped', 'failed']),
+    reason: z.string().optional(),
+    /** The output file (`outputs[].id`) this step finished. */
+    outputId: z.string().optional(),
+    /** What the step measured: loudness `{integratedLufs, truePeakDb, lra, outputLufs}`. */
+    measured: z.record(z.string(), z.unknown()).optional(),
+    /** The file the step wrote: the graded or normalised video, or the caption sidecar. */
+    fileUrl: z.string().url().optional(),
   })
-  .strict();
+  .passthrough();
+export type ApiRenderFinishStep = z.infer<typeof apiRenderFinishStepSchema>;
+
+export const apiRenderFinishRecordSchema = z
+  .object({
+    requested: z.record(z.string(), z.unknown()),
+    state: z.enum(['pending', 'applied', 'partial', 'failed']),
+    steps: z.array(apiRenderFinishStepSchema),
+    /** Per finished file: the render's original and what finishing delivered in its place. */
+    outputs: z
+      .array(
+        z
+          .object({
+            outputId: z.string(),
+            originalUrl: z.string(),
+            finishedUrl: z.string().nullable(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    settledAt: z.string().nullable().optional(),
+  })
+  .passthrough();
+export type ApiRenderFinishRecord = z.infer<typeof apiRenderFinishRecordSchema>;
+
+export const apiRenderJobSchema = z.object({
+  id: z.string().uuid(),
+  brandId: z.string().uuid(),
+  templateKey: z.string().min(1),
+  /** The binding the job rendered in: a key is a number per workspace. Absent on a web job. */
+  bindingId: z.string().uuid().optional(),
+  templateRevision: templateRevisionPinSchema.nullable().optional(),
+  templateName: z.string().min(1),
+  contractHash: z.string().min(1),
+  taskUid: z.string().nullable(),
+  status: z.enum(['submitting', 'queued', 'rendering', 'finished', 'failed']),
+  /** Null until the fleet has measured render progress. */
+  progressPct: z.number().int().min(0).max(100).nullable().default(null),
+  // True = a Proof (submitted `test: true`), false = a Final. Recorded per job since Finals
+  // exist. Defaulted because a job from before the column is one that was only ever a proof.
+  // It is what was REQUESTED: the fleet's watermark switch is off upstream, so today a proof
+  // and a final are the same pixels.
+  test: z.boolean().default(true),
+  /**
+   * Which engine rendered (or is rendering) the job: `fleet` (After Effects), `paint` (the PSD
+   * still painter) or `micro` (the Experimental Renderer on Cloud Run).
+   */
+  engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
+  /**
+   * Why the Experimental Renderer handed this job to After Effects — the refusal it named
+   * (`text:raster:arithmetic-underived`, `binding:color`, ...). Null when it was never asked,
+   * or when it rendered the job itself.
+   */
+  engineFallback: z.string().nullable().default(null),
+  outputs: z.array(apiRenderOutputSchema),
+  delivery: z.array(apiRenderDeliveryReceiptSchema),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  /** When the fleet reported the render finished. `updatedAt` moves on every later write. */
+  finishedAt: z.string().nullable().optional(),
+  /** When the job left the Backend for its engine (Pub/Sub publish, fleet trigger). */
+  dispatchedAt: z.string().nullable().optional(),
+  /** When an engine started work on it (lease claimed, farm picked it up, paint began). */
+  startedAt: z.string().nullable().optional(),
+  /** Where the wall time went (render-trace v1). Null for jobs from before tracing. */
+  trace: renderTraceSummarySchema.nullable().optional(),
+  label: z.string().nullable().default(null),
+  /** The Render click this job came from. Every job of one createBatch shares it. */
+  batchId: z.string().uuid().nullable().default(null),
+  /** Who asked for it, as their brand membership email. Null when they are no longer a member. */
+  createdByEmail: z.string().nullable().default(null),
+  renderRequestId: z.string().uuid().nullable().default(null),
+  renderSetId: z.string().uuid().nullable().default(null),
+  renderSetRowId: z.string().uuid().nullable().default(null),
+  rootRowId: z.string().uuid().nullable().default(null),
+  parentRowId: z.string().uuid().nullable().default(null),
+  renderSetName: z.string().nullable().default(null),
+  labelPath: z.array(z.string()).default([]),
+  renderSetRevision: z.number().int().nonnegative().nullable().default(null),
+  templateSource: z
+    .object({
+      assetId: z.string().uuid(),
+      versionId: z.string().uuid(),
+      sha256: z.string().regex(/^[a-f0-9]{64}$/i),
+      /** The source revision's number (`media.asset_versions.version_number`): "Rev 2". */
+      versionNumber: z.number().int().positive().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+  /**
+   * Which VARIANT of the template this render is of — the Template Forge store commit, and the
+   * named head it carried (`<templateKey>/9:16/base`). `templateSource.sha256` says which BYTES
+   * rendered; this says which sibling version of the design those bytes are.
+   *
+   * Null is UNCHECKED, never clean: a template an operator granted has no store commit by
+   * construction, and a forge that could not be reached must not be reported as a clean pin.
+   */
+  templateVariant: z
+    .object({
+      commitSha: z.string().min(1),
+      ref: z.string().min(1).nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+  /**
+   * The public variables this job was submitted with, reserved autofills included — what the
+   * finished frame actually shows. Lets a preview tell which values changed since this render.
+   * Null for a job whose input was not recorded.
+   */
+  renderInput: apiRenderVariableMapResponseSchema.nullable().default(null),
+  /** Explicit per-render consent to let the worker substitute missing fonts. */
+  acceptMissingFonts: z.boolean().optional(),
+  /** Explicit per-render consent to render a split headline whose line count did not match. */
+  acceptLinkedLineMismatch: z.boolean().optional(),
+  /** Explicit per-render consent to render a colour outside the brand palette. */
+  acceptOffPaletteColor: z.boolean().optional(),
+  /** Server-evaluated advisories frozen at review and recorded during submission. */
+  warnings: z.array(apiRenderWarningSchema).optional(),
+
+  /** Which environment this job was prepared against — the binding frozen into its token. */
+  environment: z.string().nullable().default(null),
+  /**
+   * The deterministic placement check, computed at preflight and frozen here.
+   *
+   * Frozen rather than recomputed because it is what decides whether the finished frame goes
+   * to the judge, and that decision must not depend on a template or an asset changing while
+   * the render was in the queue.
+   */
+  fit: apiRenderFitReportSchema.nullable().default(null),
+  /**
+   * The judge's verdict on the finished frame, when the fit check escalated it. Null means
+   * either the frame has not finished or nothing needed judging — `fit.escalate` says which.
+   */
+  judge: apiRenderJudgeSchema.nullable().default(null),
+  /** Where this job was asked to deliver, with the names resolved at preflight. Null = Library only. */
+  deliveryTarget: apiRenderDeliveryTargetResponseSchema.nullable().default(null),
+  /** The Slack post for this job. Null when no destination was chosen. */
+  slackDelivery: apiRenderSlackDeliverySchema.nullable().default(null),
+  /** The Meta approval this job's delivery is parked on (`render_approvals`). Null when none. */
+  approval: apiRenderJobApprovalSchema.nullable().default(null),
+  /** Cloud finishing asked for at preflight and what it did. Absent when none was asked. */
+  finish: apiRenderFinishRecordSchema.optional(),
+});
 export type ApiRenderJob = z.infer<typeof apiRenderJobSchema>;
 
 export const apiRenderJobListQuerySchema = z
@@ -1696,6 +1840,8 @@ export const apiRenderJobListQuerySchema = z
     renderSetId: z.string().uuid().optional(),
     renderSetRowId: z.string().uuid().optional(),
     templateKey: z.string().min(1).optional(),
+    /** With `templateKey`, that workspace's template only: a key is a number per workspace. */
+    bindingId: z.string().uuid().optional(),
     status: apiRenderJobSchema.shape.status.optional(),
     batchId: z.string().uuid().optional(),
     /** Jobs pinned to this template variant (`templateRevision.variantId`), any revision of it. */
@@ -1704,12 +1850,10 @@ export const apiRenderJobListQuerySchema = z
   .strict();
 export type ApiRenderJobListQuery = z.infer<typeof apiRenderJobListQuerySchema>;
 
-export const apiRenderJobListResponseSchema = z
-  .object({
-    items: z.array(apiRenderJobSchema),
-    nextCursor: z.string().nullable(),
-  })
-  .strict();
+export const apiRenderJobListResponseSchema = z.object({
+  items: z.array(apiRenderJobSchema),
+  nextCursor: z.string().nullable(),
+});
 export type ApiRenderJobListResponse = z.infer<typeof apiRenderJobListResponseSchema>;
 
 export const apiRenderCallbackSchema = z
@@ -1720,163 +1864,154 @@ export const apiRenderCallbackSchema = z
     request_id: z.string().nullable().optional(),
     assets: z.array(z.record(z.string(), z.unknown())).default([]),
     timestamp: z.number().int(),
+    /** The farm's own stages for this job (render-trace v1), mapped from nexrender's job.timings. */
+    trace: renderTraceSegmentSchema.optional(),
   })
   .passthrough();
 export type ApiRenderCallback = z.infer<typeof apiRenderCallbackSchema>;
 
-export const resolvedRenderTargetSchema = z
-  .object({
-    adAccountId: z.string().min(1),
-    campaignId: z.string().min(1),
-    campaignName: z.string().min(1),
-    adsetId: z.string().min(1),
-    adsetName: z.string().min(1),
-    adStatus: z.literal('PAUSED'),
-  })
-  .strict();
+export const resolvedRenderTargetSchema = z.object({
+  adAccountId: z.string().min(1),
+  campaignId: z.string().min(1),
+  campaignName: z.string().min(1),
+  adsetId: z.string().min(1),
+  adsetName: z.string().min(1),
+  adStatus: z.literal('PAUSED'),
+});
 
 /**
  * The approval package a confirm will open, echoed at preflight. `warning` is not a refusal: a
  * destination with no active approver yet can still receive the package, and someone there
  * requests access from its header — but nobody can approve until they are activated.
  */
-export const apiRenderApprovalSummarySchema = z
-  .object({
-    packageId: z.string().uuid(),
-    destinations: z.array(
-      z
-        .object({
-          id: z.string().uuid(),
-          platform: z.enum(['slack', 'whatsapp']),
-          name: z.string(),
-          activeApprovers: z.number().int().nonnegative(),
-        })
-        .strict(),
-    ),
-    warning: z.string().nullable(),
-  })
-  .strict();
+export const apiRenderApprovalSummarySchema = z.object({
+  packageId: z.string().uuid(),
+  destinations: z.array(
+    z.object({
+      id: z.string().uuid(),
+      platform: z.enum(['slack', 'whatsapp']),
+      name: z.string(),
+      activeApprovers: z.number().int().nonnegative(),
+    }),
+  ),
+  warning: z.string().nullable(),
+});
 export type ApiRenderApprovalSummary = z.infer<typeof apiRenderApprovalSummarySchema>;
 
-export const apiRenderPreflightResponseSchema = z
-  .object({
-    confirmationToken: z.string().min(1),
-    confirmationHash: z.string().regex(/^[a-f0-9]{64}$/),
-    expiresAt: z.string(),
-    template: apiRenderTemplateSummarySchema,
-    target: resolvedRenderTargetSchema.nullable(),
-    inputKeys: z.array(z.string()),
-    renderInput: apiRenderVariableMapSchema.optional(),
-    effects: z.literal('none'),
-    // Mirrors the `test` flag frozen into the signed trigger — see apiRenderJobSchema.
-    test: z.boolean().default(true),
-    // The exact brand-logo pin frozen into the signed confirmation, when this
-    // template declares `watermark_logo`. Echoed so the UI and a bench can SEE what
-    // was locked rather than infer it from `inputKeys` — a key name proves a slot was
-    // filled, not which asset filled it. Null when the template has no such slot.
-    watermarkLogo: pinnedRenderAssetSchema.nullable().default(null),
-    /**
-     * The server's own placement check over the pinned assets. Echoed so the canvas shows the
-     * verdict that was actually frozen rather than the one the browser computed while typing —
-     * they agree in the ordinary case, and when they do not the server's is the one that ran.
-     */
-    fit: apiRenderFitReportSchema.nullable().default(null),
-    guardrails: z
-      .array(
-        z
-          .object({
-            code: z.enum([
-              'BRAND_COLOR_OUTSIDE_PALETTE',
-              'BRAND_PALETTE_UNKNOWN',
-              'TEMPLATE_FONT_MISSING',
-              'FONT_INVENTORY_UNKNOWN',
-            ]),
-            severity: z.enum(['block', 'warn', 'unknown']),
-            message: z.string().min(1),
-            variableKey: z.string().min(1).optional(),
-          })
-          .strict(),
-      )
-      .default([]),
-    /** Null when nothing in this render goes to Meta, so nothing parks for approval. */
-    approval: apiRenderApprovalSummarySchema.nullable().default(null),
-    /**
-     * Who draws this row, as signed into the confirmation: `paint` is a flat design the Backend
-     * draws in the same call, `micro` the Experimental Renderer, `fleet` After Effects. Echoed so
-     * a caller that must not spend a fleet render (an organic draft wearing a template) can refuse
-     * before confirming. Defaulted: a server too old to say is the fleet.
-     */
-    engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
-  })
-  .strict();
+export const apiRenderGuardrailFindingSchema = z.object({
+  // Open on read: a code this build does not know still shows, by its message. Today's
+  // codes are BRAND_COLOR_OUTSIDE_PALETTE, BRAND_PALETTE_UNKNOWN, TEMPLATE_FONT_MISSING
+  // and FONT_INVENTORY_UNKNOWN. A severity it does not know reads as "Not checked".
+  code: z.string().min(1),
+  severity: z.enum(['block', 'warn', 'unknown']).catch('unknown'),
+  message: z.string().min(1),
+  variableKey: z.string().min(1).optional(),
+});
+export type ApiRenderGuardrailFinding = z.infer<typeof apiRenderGuardrailFindingSchema>;
+
+export const apiRenderPreflightResponseSchema = z.object({
+  confirmationToken: z.string().min(1),
+  confirmationHash: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresAt: z.string(),
+  template: apiRenderTemplateSummarySchema,
+  target: resolvedRenderTargetSchema.nullable(),
+  inputKeys: z.array(z.string()),
+  renderInput: apiRenderVariableMapResponseSchema.optional(),
+  effects: z.literal('none'),
+  // Mirrors the `test` flag frozen into the signed trigger — see apiRenderJobSchema.
+  test: z.boolean().default(true),
+  // The exact brand-logo pin frozen into the signed confirmation, when this
+  // template declares `watermark_logo`. Echoed so the UI and a bench can SEE what
+  // was locked rather than infer it from `inputKeys` — a key name proves a slot was
+  // filled, not which asset filled it. Null when the template has no such slot.
+  watermarkLogo: pinnedRenderAssetResponseSchema.nullable().default(null),
+  /**
+   * The server's own placement check over the pinned assets. Echoed so the canvas shows the
+   * verdict that was actually frozen rather than the one the browser computed while typing —
+   * they agree in the ordinary case, and when they do not the server's is the one that ran.
+   */
+  fit: apiRenderFitReportSchema.nullable().default(null),
+  guardrails: z.array(apiRenderGuardrailFindingSchema).default([]),
+  /** Null when nothing in this render goes to Meta, so nothing parks for approval. */
+  approval: apiRenderApprovalSummarySchema.nullable().default(null),
+  /**
+   * Who draws this row, as signed into the confirmation: `paint` is a flat design the Backend
+   * draws in the same call, `micro` the Experimental Renderer, `fleet` After Effects. Echoed so
+   * a caller that must not spend a fleet render (an organic draft wearing a template) can refuse
+   * before confirming. Defaulted: a server too old to say is the fleet.
+   */
+  engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
+});
 export type ApiRenderPreflightResponse = z.infer<typeof apiRenderPreflightResponseSchema>;
 
-export const apiRenderReadinessFindingSchema = z
-  .object({
-    code: z.string().min(1),
-    severity: z.enum(['block', 'warn', 'unknown']),
-    message: z.string().min(1),
-    variableKey: z.string().min(1).optional(),
-    rowIndexes: z.array(z.number().int().nonnegative()).min(1),
-  })
-  .strict();
+export const apiRenderReadinessFindingSchema = z.object({
+  code: z.string().min(1),
+  severity: z.enum(['block', 'warn', 'unknown']).catch('unknown'),
+  message: z.string().min(1),
+  variableKey: z.string().min(1).optional(),
+  rowIndexes: z.array(z.number().int().nonnegative()).min(1),
+});
 
-export const apiRenderBatchReadinessSchema = z
-  .object({
-    state: z.enum(['INCOMPLETE', 'BLOCKED', 'READY']),
-    totalRows: z.number().int().nonnegative(),
-    readyRows: z.number().int().nonnegative(),
-    blockedRows: z.number().int().nonnegative(),
-    unknownRows: z.number().int().nonnegative(),
-    findings: z.array(apiRenderReadinessFindingSchema),
-  })
-  .strict();
+export const apiRenderBatchReadinessSchema = z.object({
+  state: z.enum(['INCOMPLETE', 'BLOCKED', 'READY']),
+  totalRows: z.number().int().nonnegative(),
+  readyRows: z.number().int().nonnegative(),
+  blockedRows: z.number().int().nonnegative(),
+  unknownRows: z.number().int().nonnegative(),
+  findings: z.array(apiRenderReadinessFindingSchema),
+});
 export type ApiRenderBatchReadiness = z.infer<typeof apiRenderBatchReadinessSchema>;
 
-export const apiRenderBatchPreflightResponseSchema = z
-  .object({
-    batchId: z.string().uuid(),
-    confirmationToken: z.string().min(1),
-    confirmationHash: z.string().regex(/^[a-f0-9]{64}$/),
-    expiresAt: z.string(),
-    template: apiRenderTemplateSummarySchema,
-    target: resolvedRenderTargetSchema.nullable(),
-    records: z.array(
-      z
-        .object({
-          label: z.string(),
-          inputKeys: z.array(z.string()),
-          engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
-        })
-        .strict(),
-    ),
-    readiness: apiRenderBatchReadinessSchema.default({
-      state: 'READY',
-      totalRows: 0,
-      readyRows: 0,
-      blockedRows: 0,
-      unknownRows: 0,
-      findings: [],
+export const apiRenderBatchPreflightResponseSchema = z.object({
+  batchId: z.string().uuid(),
+  /** Every record's render — under render-advisories-v2, the ready records' only. */
+  confirmationToken: z.string().min(1),
+  confirmationHash: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresAt: z.string(),
+  template: apiRenderTemplateSummarySchema,
+  target: resolvedRenderTargetSchema.nullable(),
+  records: z.array(
+    z.object({
+      label: z.string(),
+      inputKeys: z.array(z.string()),
+      engine: z.enum(['fleet', 'paint', 'micro', 'web']).default('fleet'),
+      // render-advisories-v2 only — absent from every other profile. The batch renders its ready
+      // records: the confirmation token covers those alone, so a blocked or unchecked record
+      // carries no token of its own. `blocks` is what refuses a blocked record. A status this
+      // build does not know reads as not checked.
+      rowIndex: z.number().int().nonnegative().optional(),
+      status: z.enum(['ready', 'blocked', 'not_checked']).catch('not_checked').optional(),
+      blocks: z.array(apiRenderGuardrailFindingSchema).optional(),
     }),
-    effects: z.literal('none'),
-    /** One package for the whole batch. Null when no record goes to Meta. */
-    approval: apiRenderApprovalSummarySchema.nullable().default(null),
-  })
-  .strict();
+  ),
+  readiness: apiRenderBatchReadinessSchema.default({
+    state: 'READY',
+    totalRows: 0,
+    readyRows: 0,
+    blockedRows: 0,
+    unknownRows: 0,
+    findings: [],
+  }),
+  effects: z.literal('none'),
+  /** One package for the whole batch. Null when no record goes to Meta. */
+  approval: apiRenderApprovalSummarySchema.nullable().default(null),
+});
 export type ApiRenderBatchPreflightResponse = z.infer<typeof apiRenderBatchPreflightResponseSchema>;
 
-export const apiRenderBatchSchema = z
-  .object({ batchId: z.string().uuid(), jobs: z.array(apiRenderJobSchema) })
-  .strict();
+export const apiRenderBatchSchema = z.object({
+  batchId: z.string().uuid(),
+  jobs: z.array(apiRenderJobSchema),
+});
 export type ApiRenderBatch = z.infer<typeof apiRenderBatchSchema>;
 
 export const apiRenderBatchShareRequestSchema = z.object({ brandId: z.string().uuid() }).strict();
 export type ApiRenderBatchShareRequest = z.infer<typeof apiRenderBatchShareRequestSchema>;
 
 /** `path` is on the Backend's origin; a caller prefixes its API base URL. */
-export const apiRenderBatchShareResponseSchema = z
-  .object({ path: z.string().startsWith(`${API_RENDER_SHARED_ROUTE}/`), expiresAt: z.string() })
-  .strict();
+export const apiRenderBatchShareResponseSchema = z.object({
+  path: z.string().startsWith(`${API_RENDER_SHARED_ROUTE}/`),
+  expiresAt: z.string(),
+});
 export type ApiRenderBatchShareResponse = z.infer<typeof apiRenderBatchShareResponseSchema>;
 
 // --- AI fill ---------------------------------------------------------------------------------
@@ -1899,11 +2034,9 @@ export const apiRenderDraftSourcesStatusRequestSchema = z
 export type ApiRenderDraftSourcesStatusRequest = z.infer<
   typeof apiRenderDraftSourcesStatusRequestSchema
 >;
-export const apiRenderDraftSourcesStatusResponseSchema = z
-  .object({
-    status: z.enum(['processing', 'ready', 'error']),
-  })
-  .strict();
+export const apiRenderDraftSourcesStatusResponseSchema = z.object({
+  status: z.enum(['processing', 'ready', 'error']),
+});
 export type ApiRenderDraftSourcesStatusResponse = z.infer<
   typeof apiRenderDraftSourcesStatusResponseSchema
 >;
@@ -1961,63 +2094,51 @@ const assistScalar = z.union([z.string().max(2000), z.number(), z.boolean()]);
  * applies a whole answer as ONE undo step; nothing here renders.
  */
 export const apiRenderAssistOpSchema = z.discriminatedUnion('op', [
-  z
-    .object({
-      op: z.literal('set'),
-      rowIds: assistRowIds,
-      key: apiRenderVariableKeySchema,
-      value: assistScalar,
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('add_rows'),
-      rows: z
-        .array(
-          z
-            .object({
-              /** Names this new row for a later row's parentRef. */
-              ref: z.string().min(1).max(40),
-              /** An existing row id or an earlier new row's ref; null for a new root. */
-              parentRef: z.string().min(1).max(40).nullable(),
-              label: z.string().min(1).max(200),
-              overrides: apiRenderVariableMapSchema,
-              outputIds: z.array(z.string().min(1)).max(20).default([]),
-            })
-            .strict(),
-        )
-        .min(1)
-        .max(API_RENDER_ASSIST_ROWS_MAX),
-    })
-    .strict(),
-  z.object({ op: z.literal('delete_rows'), rowIds: assistRowIds }).strict(),
-  z
-    .object({
-      op: z.literal('set_outputs'),
-      rowIds: assistRowIds,
-      outputIds: z.array(z.string().min(1)).min(1).max(20),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('rename'),
-      rowId: z.string().uuid(),
-      label: z.string().min(1).max(200),
-    })
-    .strict(),
-  z.object({ op: z.literal('select'), rowIds: assistRowIds }).strict(),
-  z
-    .object({
-      op: z.literal('map'),
-      mapping: forgeImportMappingSchema.pick({
-        columns: true,
-        label: true,
-        outputs: true,
-        decimals: true,
-        kits: true,
-      }),
-    })
-    .strict(),
+  z.object({
+    op: z.literal('set'),
+    rowIds: assistRowIds,
+    key: apiRenderVariableKeySchema,
+    value: assistScalar,
+  }),
+  z.object({
+    op: z.literal('add_rows'),
+    rows: z
+      .array(
+        z.object({
+          /** Names this new row for a later row's parentRef. */
+          ref: z.string().min(1).max(40),
+          /** An existing row id or an earlier new row's ref; null for a new root. */
+          parentRef: z.string().min(1).max(40).nullable(),
+          label: z.string().min(1).max(200),
+          overrides: apiRenderVariableMapResponseSchema,
+          outputIds: z.array(z.string().min(1)).max(20).default([]),
+        }),
+      )
+      .min(1)
+      .max(API_RENDER_ASSIST_ROWS_MAX),
+  }),
+  z.object({ op: z.literal('delete_rows'), rowIds: assistRowIds }),
+  z.object({
+    op: z.literal('set_outputs'),
+    rowIds: assistRowIds,
+    outputIds: z.array(z.string().min(1)).min(1).max(20),
+  }),
+  z.object({
+    op: z.literal('rename'),
+    rowId: z.string().uuid(),
+    label: z.string().min(1).max(200),
+  }),
+  z.object({ op: z.literal('select'), rowIds: assistRowIds }),
+  z.object({
+    op: z.literal('map'),
+    mapping: forgeImportMappingSchema.pick({
+      columns: true,
+      label: true,
+      outputs: true,
+      decimals: true,
+      kits: true,
+    }),
+  }),
 ]);
 export type ApiRenderAssistOp = z.infer<typeof apiRenderAssistOpSchema>;
 
@@ -2097,94 +2218,98 @@ export const API_RENDER_ROW_GATE_RULES = ['names_offer', 'fits_role', 'brand_lan
 export const apiRenderRowGateRuleSchema = z.enum(API_RENDER_ROW_GATE_RULES);
 export type ApiRenderRowGateRule = z.infer<typeof apiRenderRowGateRuleSchema>;
 
-export const apiRenderRowGateCheckSchema = z
-  .object({
-    rule: apiRenderRowGateRuleSchema,
-    /** The variable key (fits_role); null for a row-wide rule. */
-    subject: z.string().nullable(),
-    /**
-     * P(the rule holds). Null when code decided it (a number where the sample is a price, the
-     * language of the copy's own words).
-     */
-    probability: z.number().min(0).max(1).nullable(),
-    verdict: z.enum(['pass', 'fail', 'unsure']),
-  })
-  .strict();
+export const apiRenderRowGateCheckSchema = z.object({
+  rule: apiRenderRowGateRuleSchema,
+  /** The variable key (fits_role); null for a row-wide rule. */
+  subject: z.string().nullable(),
+  /**
+   * P(the rule holds). Null when code decided it (a number where the sample is a price, the
+   * language of the copy's own words).
+   */
+  probability: z.number().min(0).max(1).nullable(),
+  verdict: z.enum(['pass', 'fail', 'unsure']),
+});
 export type ApiRenderRowGateCheck = z.infer<typeof apiRenderRowGateCheckSchema>;
 
-export const apiRenderRowGateSchema = z
-  .object({
-    /**
-     * passed: every check passed. flagged: a rule failed, still, after one rewrite. unsure: nothing
-     * failed but something could not be decided. unavailable: the checker did not answer — the row
-     * is NOT checked, and must never be read as passed.
-     */
-    status: z.enum(['passed', 'flagged', 'unsure', 'unavailable']),
-    /** The row failed a rule and was rewritten once with that rule named. */
-    regenerated: z.boolean(),
-    checks: z.array(apiRenderRowGateCheckSchema),
-    /** Why the checker could not judge this row; null otherwise. */
-    reason: z.string().nullable(),
-  })
-  .strict();
+export const apiRenderRowGateSchema = z.object({
+  /**
+   * passed: every check passed. flagged: a rule failed, still, after one rewrite. unsure: nothing
+   * failed but something could not be decided. unavailable: the checker did not answer — the row
+   * is NOT checked, and must never be read as passed.
+   */
+  status: z.enum(['passed', 'flagged', 'unsure', 'unavailable']),
+  /** The row failed a rule and was rewritten once with that rule named. */
+  regenerated: z.boolean(),
+  checks: z.array(apiRenderRowGateCheckSchema),
+  /** Why the checker could not judge this row; null otherwise. */
+  reason: z.string().nullable(),
+});
 export type ApiRenderRowGate = z.infer<typeof apiRenderRowGateSchema>;
 
+const documentEvidenceSchema = z
+  .object({
+    kind: z.literal('document'),
+    documentId: z.string().uuid(),
+    name: z.string().min(1),
+    excerpt: z.string().min(1).max(500),
+    sheet: z.string().min(1).optional(),
+  })
+  .strict();
+const mediaEvidenceSchema = z
+  .object({ kind: z.literal('media'), assetId: z.string().uuid() })
+  .strict();
 export const forgeRowEvidenceSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('document'),
-      documentId: z.string().uuid(),
-      name: z.string().min(1),
-      excerpt: z.string().min(1).max(500),
-      sheet: z.string().min(1).optional(),
-    })
-    .strict(),
-  z.object({ kind: z.literal('media'), assetId: z.string().uuid() }).strict(),
+  documentEvidenceSchema,
+  mediaEvidenceSchema,
 ]);
 export type ForgeRowEvidence = z.infer<typeof forgeRowEvidenceSchema>;
 export const forgeRowEvidenceMapSchema = z.record(
   apiRenderVariableKeySchema,
   forgeRowEvidenceSchema,
 );
+/** Read side: rides a render-set row that is saved back, so unknown keys are kept (see the pin's). */
+export const forgeRowEvidenceMapResponseSchema = z.record(
+  apiRenderVariableKeySchema,
+  z.discriminatedUnion('kind', [
+    documentEvidenceSchema.passthrough(),
+    mediaEvidenceSchema.passthrough(),
+  ]),
+);
 
-export const apiRenderSuggestRowsResponseSchema = z
-  .object({
-    /**
-     * Rows as a render set stores them: ids minted by the server, variations pointing at their row
-     * (or at the request's `parent`), `overrides` only what each one sets. No formats: a new root
-     * renders every format, a variation inherits its parent's.
-     */
-    rows: z.array(
-      z
-        .object({
-          id: z.string().uuid(),
-          parentId: z.string().uuid().nullable(),
-          label: z.string().min(1).max(200),
-          overrides: apiRenderVariableMapSchema,
-          evidence: forgeRowEvidenceMapSchema.optional(),
-          /** Absent only from a server older than the gate. */
-          gate: apiRenderRowGateSchema.optional(),
-        })
-        .strict(),
-    ),
-    /** The Library assets the rows picked, so a grid can show them without looking each one up. */
-    assets: z.array(mediaAssetSchema).default([]),
-    /** What the model proposed that was dropped, and why — surfaced, never silent. */
-    dropped: z.array(z.string()).default([]),
-    /** What nothing could fill: a picture slot with no Library match, a required value left blank. */
-    unfilled: z.array(z.string()).default([]),
-    /** A source was too large to read in full, or has no matching template slot. */
-    sourceWarnings: z.array(z.string()).default([]),
-    /** Answering a `grid`: the changes to apply, in order. Absent on a draft. */
-    ops: z.array(apiRenderAssistOpSchema).optional(),
-    /** One or two sentences on what changed, said to the person. */
-    reply: z.string().max(2000).optional(),
-    /** Every rule the answer inferred rather than read ("red box on the higher odd"). */
-    assumptions: z.array(z.string().max(500)).max(20).optional(),
-    /** What was asked and could not be done, by name ("Card A is not in this CSV"). */
-    cannot: z.array(z.string().max(500)).max(20).optional(),
-  })
-  .strict();
+export const apiRenderSuggestRowsResponseSchema = z.object({
+  /**
+   * Rows as a render set stores them: ids minted by the server, variations pointing at their row
+   * (or at the request's `parent`), `overrides` only what each one sets. No formats: a new root
+   * renders every format, a variation inherits its parent's.
+   */
+  rows: z.array(
+    z.object({
+      id: z.string().uuid(),
+      parentId: z.string().uuid().nullable(),
+      label: z.string().min(1).max(200),
+      overrides: apiRenderVariableMapResponseSchema,
+      evidence: forgeRowEvidenceMapResponseSchema.optional(),
+      /** Absent only from a server older than the gate. */
+      gate: apiRenderRowGateSchema.optional(),
+    }),
+  ),
+  /** The Library assets the rows picked, so a grid can show them without looking each one up. */
+  assets: z.array(mediaAssetSchema).default([]),
+  /** What the model proposed that was dropped, and why — surfaced, never silent. */
+  dropped: z.array(z.string()).default([]),
+  /** What nothing could fill: a picture slot with no Library match, a required value left blank. */
+  unfilled: z.array(z.string()).default([]),
+  /** A source was too large to read in full, or has no matching template slot. */
+  sourceWarnings: z.array(z.string()).default([]),
+  /** Answering a `grid`: the changes to apply, in order. Absent on a draft. */
+  ops: z.array(apiRenderAssistOpSchema).optional(),
+  /** One or two sentences on what changed, said to the person. */
+  reply: z.string().max(2000).optional(),
+  /** Every rule the answer inferred rather than read ("red box on the higher odd"). */
+  assumptions: z.array(z.string().max(500)).max(20).optional(),
+  /** What was asked and could not be done, by name ("Card A is not in this CSV"). */
+  cannot: z.array(z.string().max(500)).max(20).optional(),
+});
 export type ApiRenderSuggestRowsResponse = z.infer<typeof apiRenderSuggestRowsResponseSchema>;
 
 // --- Delivery destinations ---------------------------------------------------------------------
@@ -2194,68 +2319,56 @@ export type ApiRenderSuggestRowsResponse = z.infer<typeof apiRenderSuggestRowsRe
 // brand, each with its own token, never a global bot token — that would show one tenant another
 // tenant's channels.
 
-export const apiRenderDeliveryDestinationSchema = z
-  .object({
-    id: z.string().uuid(),
-    role: z.enum(['client', 'ops', 'alerts', 'dm']),
-    channelId: z.string().min(1),
-    channelName: z.string(),
-    // Optional only because the schema is strict and the Frontend deploys first; the
-    // Backend always sends it — a brand can bind several workspaces.
-    workspaceName: z.string().nullable().optional(),
-    // Who can decide in this room today, so a Settings hub asks once instead of three times.
-    // Optional for the same reason as `workspaceName`: the schema is strict and the
-    // Frontend ships before the Backend that fills them.
-    activeApprovers: z.number().int().nonnegative().optional(),
-    requestedApprovers: z.number().int().nonnegative().optional(),
-  })
-  .strict();
+export const apiRenderDeliveryDestinationSchema = z.object({
+  id: z.string().uuid(),
+  role: z.enum(['client', 'ops', 'alerts', 'dm']),
+  channelId: z.string().min(1),
+  channelName: z.string(),
+  // Optional only because the Frontend deploys first; the Backend always sends it — a brand
+  // can bind several workspaces.
+  workspaceName: z.string().nullable().optional(),
+  // Who can decide in this room today, so a Settings hub asks once instead of three times.
+  // Optional for the same reason as `workspaceName`: the Frontend ships before the Backend
+  // that fills them.
+  activeApprovers: z.number().int().nonnegative().optional(),
+  requestedApprovers: z.number().int().nonnegative().optional(),
+});
 export type ApiRenderDeliveryDestination = z.infer<typeof apiRenderDeliveryDestinationSchema>;
 
-export const apiRenderDeliveryDestinationsResponseSchema = z
-  .object({
-    slack: z
-      .object({
-        state: z.enum(['ready', 'not_installed', 'not_connected']),
-        workspaceName: z.string().nullable(),
-        destinations: z.array(apiRenderDeliveryDestinationSchema),
-      })
-      .strict(),
-    meta: z
-      .object({
-        connected: z.boolean(),
-        /** The brand's assigned account — what the ad picker opens on. */
-        adAccountId: z.string().nullable(),
-        adAccountName: z.string().nullable(),
-        /** Every Meta account linked to the brand, the assigned one included; any can be picked. */
-        adAccounts: z
-          .array(z.object({ id: z.string().min(1), name: z.string().nullable() }).strict())
-          .default([]),
-      })
-      .strict(),
-  })
-  .strict();
+export const apiRenderDeliveryDestinationsResponseSchema = z.object({
+  slack: z.object({
+    state: z.enum(['ready', 'not_installed', 'not_connected']),
+    workspaceName: z.string().nullable(),
+    destinations: z.array(apiRenderDeliveryDestinationSchema),
+  }),
+  meta: z.object({
+    connected: z.boolean(),
+    /** The brand's assigned account — what the ad picker opens on. */
+    adAccountId: z.string().nullable(),
+    adAccountName: z.string().nullable(),
+    /** Every Meta account linked to the brand, the assigned one included; any can be picked. */
+    adAccounts: z
+      .array(z.object({ id: z.string().min(1), name: z.string().nullable() }))
+      .default([]),
+  }),
+});
 export type ApiRenderDeliveryDestinationsResponse = z.infer<
   typeof apiRenderDeliveryDestinationsResponseSchema
 >;
 
-export const apiRenderSlackChannelSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string(),
-    isPrivate: z.boolean(),
-    isMember: z.boolean(),
-    workspaceName: z.string().nullable().optional(),
-  })
-  .strict();
+export const apiRenderSlackChannelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  isPrivate: z.boolean(),
+  isMember: z.boolean(),
+  workspaceName: z.string().nullable().optional(),
+});
 export type ApiRenderSlackChannel = z.infer<typeof apiRenderSlackChannelSchema>;
 
-export const apiRenderSlackChannelListResponseSchema = z
-  .object({
-    workspaceName: z.string().nullable(),
-    channels: z.array(apiRenderSlackChannelSchema),
-  })
-  .strict();
+export const apiRenderSlackChannelListResponseSchema = z.object({
+  workspaceName: z.string().nullable(),
+  channels: z.array(apiRenderSlackChannelSchema),
+});
 export type ApiRenderSlackChannelListResponse = z.infer<
   typeof apiRenderSlackChannelListResponseSchema
 >;
