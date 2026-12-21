@@ -28778,9 +28778,9 @@ export type Database = {
         Row: {
           brand_id: string
           created_at: string
-          decisions: Json
+          decisions: NonNullable<Json>
           id: string
-          proposal: Json
+          proposal: NonNullable<Json>
           revision: number
           room_id: string
           session_id: string
@@ -28788,12 +28788,13 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           brand_id: string
           created_at?: string
-          decisions?: Json
+          decisions?: NonNullable<Json>
           id: string
-          proposal: Json
+          proposal: NonNullable<Json>
           revision: number
           room_id: string
           session_id: string
@@ -28804,9 +28805,9 @@ export type Database = {
         Update: {
           brand_id?: string
           created_at?: string
-          decisions?: Json
+          decisions?: NonNullable<Json>
           id?: string
-          proposal?: Json
+          proposal?: NonNullable<Json>
           revision?: number
           room_id?: string
           session_id?: string
@@ -28833,6 +28834,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           brand_id: string
           room_id: string
@@ -28959,6 +28961,7 @@ export type Database = {
           previous_scheduled_date: string | null
           source: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -29400,6 +29403,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           deleted_by: string | null
+          draft_action: Json | null
           group_id: string | null
           id: string
           instagram_post_id: string | null
@@ -29429,6 +29433,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null
@@ -29457,6 +29462,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null

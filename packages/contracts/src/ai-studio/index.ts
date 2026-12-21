@@ -1,6 +1,7 @@
 export * from './action-registry';
 export * from './agent-vocabulary';
 export * from './api-render-fit';
+export * from './render-trace';
 export * from './api-render-judge';
 export * from './api-render-readiness';
 export * from './api-render-variables';
