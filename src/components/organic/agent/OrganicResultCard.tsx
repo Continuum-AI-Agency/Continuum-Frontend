@@ -19,6 +19,7 @@ import { useChatMediaTiles } from '@/lib/media/chatMediaRefs';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
 import { cn } from '@/lib/utils';
 import type { OpenPlannerDraft } from '../openPlannerDraft';
+import { DailyMetricPlot, formatMetric } from './DailyMetricPlot';
 import type { ToolCallEvent, UiCard } from './types';
 
 type Post = NonNullable<OrganicChatPresentation['posts']>[number];
@@ -80,7 +81,37 @@ const titles = {
   metrics: 'chatPerformance',
 } as const;
 
-function MetricList({ items, compact = false }: { items: Metrics; compact?: boolean }) {
+type Peaks = Map<string, { value: number; unit: Metrics[number]['unit']; count: number }>;
+
+// Only compare the same unit on the same platform, within one tool result.
+function postPeaks(posts: Post[], inherited: Post['platform']) {
+  const platform = inherited ?? posts[0]?.platform;
+  const peaks: Peaks = new Map();
+  if (!platform || posts.length < 2 || posts.some((p) => (p.platform ?? inherited) !== platform))
+    return peaks;
+  for (const post of posts) {
+    for (const metric of post.metrics ?? []) {
+      const prev = peaks.get(metric.key);
+      if (prev && prev.unit !== metric.unit) continue;
+      peaks.set(metric.key, {
+        value: Math.max(prev?.value ?? 0, metric.value),
+        unit: metric.unit,
+        count: (prev?.count ?? 0) + 1,
+      });
+    }
+  }
+  return peaks;
+}
+
+function MetricList({
+  items,
+  compact = false,
+  peaks,
+}: {
+  items: Metrics;
+  compact?: boolean;
+  peaks?: Peaks;
+}) {
   const t = useTranslations('organic');
   const format = useFormatter();
   return (
@@ -92,22 +123,40 @@ function MetricList({ items, compact = false }: { items: Metrics; compact?: bool
     >
       {items.map(({ key, value, unit }) => {
         const label = t('chatResultMetric', { metric: key });
-        const number =
-          unit === 'percent' || unit === 'ratio'
-            ? format.number(unit === 'percent' ? value / 100 : value, {
-                style: 'percent',
-                maximumFractionDigits: 2,
-              })
-            : unit === 'seconds'
-              ? format.number(value, { style: 'unit', unit: 'second', maximumFractionDigits: 1 })
-              : format.number(value);
-
+        const number = formatMetric(format, { value, unit });
+        const peak = peaks?.get(key);
+        const showBar =
+          peak && peak.count > 1 && peak.unit === unit && peak.value > 0 && value >= 0;
         return (
           <div
             key={key}
             className={cn('flex max-w-full flex-col-reverse gap-1', !compact && 'grow basis-auto')}
           >
-            <dt className="text-[13px] leading-tight text-muted-foreground">{label}</dt>
+            <dt className="text-[13px] leading-tight text-muted-foreground">
+              {label}
+              {showBar && (
+                <span
+                  className="mt-1.5 block h-1 w-14 max-w-full rounded-full bg-muted"
+                  title={t('chatRelativeMetric', {
+                    metric: label,
+                    value: formatMetric(format, peak),
+                  })}
+                >
+                  <meter
+                    className="sr-only"
+                    min={0}
+                    max={peak.value}
+                    value={value}
+                    aria-label={label}
+                  />
+                  <span
+                    aria-hidden
+                    className="block h-full rounded-full bg-primary/60"
+                    style={{ width: (100 * value) / peak.value + '%' }}
+                  />
+                </span>
+              )}
+            </dt>
             <dd
               className={cn(
                 'font-semibold tracking-tight [overflow-wrap:break-word]',
@@ -258,6 +307,10 @@ export const OrganicResultCard = memo(function OrganicResultCard({
   const [day, setDay] = useState<string | null>(null);
   const selected = days.find((d) => d.day === day && d.posts.length);
   const posts = selected?.posts ?? data.posts ?? [];
+  const peaks = useMemo(
+    () => (planner ? undefined : postPeaks(posts, data.platform)),
+    [planner, posts, data.platform],
+  );
   const shortDate = (at: string) =>
     format.dateTime(new Date(at), {
       month: 'short',
@@ -295,7 +348,11 @@ export const OrganicResultCard = memo(function OrganicResultCard({
       )}
       {data.metrics && (
         <div className="mt-3 border-y border-foreground/10 py-4">
-          <MetricList items={data.metrics} />
+          {data.metrics.some((item) => item.points?.length) ? (
+            <DailyMetricPlot items={data.metrics} />
+          ) : (
+            <MetricList items={data.metrics} />
+          )}
         </div>
       )}
       {days.length > 0 && (
@@ -491,7 +548,7 @@ export const OrganicResultCard = memo(function OrganicResultCard({
                       )}
                     </div>
                     {caption}
-                    {post.metrics && <MetricList items={post.metrics} compact />}
+                    {post.metrics && <MetricList items={post.metrics} compact peaks={peaks} />}
                   </div>
                 )}
               </li>

@@ -1,7 +1,7 @@
 // Canvas-side helpers for brand-book and creative-skill enforcement on
 // generation nodes. The stored values are `brandBookPieces` and `skillIds` on
 // node data; these helpers give brandBookPieces default-ON semantics (undefined
-// ⇒ the canvas's light book: colors, type, logo) and the toggle logic the grounding
+// ⇒ the canvas's light book: colors and imagery) and the toggle logic the grounding
 // popover uses for both. The Backend renders the tagged pieces into an authoritative
 // forced block (App/ai-studio/services/brand-enforcement.ts).
 
@@ -9,7 +9,7 @@ import {
   type BrandBookPieceKind,
   type BrandDirectionPiece,
   type BrandMdTokens,
-  CANVAS_DEFAULT_BRAND_BOOK_PIECES,
+  CANVAS_VISUAL_PIECES,
   type DesignSection,
   expandBrandBookPieces,
 } from '@continuum/contracts';
@@ -20,10 +20,8 @@ export { BRAND_BOOK_PIECE_LABELS } from '@/lib/brands/generationConfigPresentati
 // The whole book: what the master toggle and "Enforce brand book on selection" write.
 export const FULL_BRAND_BOOK_PIECES: BrandBookPieceKind[] = ['full'];
 
-// Default-ON, but light: a node a person built enforces the visual identity only.
-// An explicit empty array means the user turned enforcement off; agent-built nodes
-// arrive stamped `['full']` by the Backend composer.
-const CANVAS_DEFAULT_PIECES: BrandBookPieceKind[] = [...CANVAS_DEFAULT_BRAND_BOOK_PIECES];
+// Manual and proposed visual nodes start with the same two cues.
+const CANVAS_DEFAULT_PIECES: BrandBookPieceKind[] = [...CANVAS_VISUAL_PIECES];
 
 // The concrete pieces in canonical order (no "full"). Sourced from the contract so
 // FE and BE agree on the set.
@@ -35,7 +33,8 @@ export function brandBookMode(pieces: BrandBookPieceKind[] | undefined): BrandBo
   if (!isBrandEnforced(pieces)) return 'off';
   if (isEntireBookEnforced(pieces)) return 'full';
   // Both sides come back in canonical order, so the joined lists compare as sets.
-  return enforcedConcretePieces(pieces).join() === expandBrandBookPieces(CANVAS_DEFAULT_PIECES).join()
+  return enforcedConcretePieces(pieces).join() ===
+    expandBrandBookPieces(CANVAS_DEFAULT_PIECES).join()
     ? 'light'
     : 'custom';
 }

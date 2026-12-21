@@ -1,4 +1,5 @@
 {
+  "zoomReset": "Zoom {value}%. Restablecer al 100%",
   "toolIllustration": "Ejemplo",
   "proposalExpectedLabel": "Costo estimado",
   "proposalLimitLabel": "Máximo con reintentos",

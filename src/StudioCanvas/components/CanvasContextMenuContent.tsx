@@ -27,6 +27,7 @@ import { VideoEditMenuItem } from '../nodes/timeline/VideoEditMenuItem';
 import { type InteractionMode, useStudioStore } from '../stores/useStudioStore';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
 import { openPublishPanel } from './publish/publishPanelStore';
+import { GeneratorPreview } from './ToolPreview';
 
 // The canvas menu's CONTENT only. The ContextMenu root stays in the canvas shell:
 // Base UI's trigger has no disabled prop of its own — it reads the root's
@@ -72,14 +73,18 @@ export function CanvasContextMenuContent({
         <ContextMenuShortcut>Tab</ContextMenuShortcut>
       </ContextMenuItem>
 
-      <ContextMenuItem onSelect={() => addGenerator('nanoGen')}>
-        <ImagePlus aria-hidden />
-        {translateUi('image_generator_bd309b57')}
-      </ContextMenuItem>
-      <ContextMenuItem onSelect={() => addGenerator('videoGen')}>
-        <Video aria-hidden />
-        {translateUi('video_generator_a67b2a8e')}
-      </ContextMenuItem>
+      <GeneratorPreview type="nanoGen">
+        <ContextMenuItem onSelect={() => addGenerator('nanoGen')}>
+          <ImagePlus aria-hidden />
+          {translateUi('image_generator_bd309b57')}
+        </ContextMenuItem>
+      </GeneratorPreview>
+      <GeneratorPreview type="videoGen">
+        <ContextMenuItem onSelect={() => addGenerator('videoGen')}>
+          <Video aria-hidden />
+          {translateUi('video_generator_a67b2a8e')}
+        </ContextMenuItem>
+      </GeneratorPreview>
       <VideoEditMenuItem nodeId={contextNodeId ?? undefined} />
       <ContextMenuItem onSelect={() => openAddPalette('tools')}>
         <Wrench aria-hidden />

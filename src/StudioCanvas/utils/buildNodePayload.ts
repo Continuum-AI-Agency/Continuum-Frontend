@@ -1,4 +1,5 @@
 import {
+  canvasVisualSections,
   coerceVideoGeneratorDuration,
   DESIGN_REF_IMAGE_OUTPUT_HANDLE,
   type DesignRefNodeData,
@@ -300,8 +301,9 @@ export function resolveInheritedGrounding(
       // generator's node type and by whatever `designRef` is wired into it. Reading the
       // raw field here would tele-fill against grounding the generation never uses.
       designSystemSections: resolveAmbientDesignSections(
-        targetGenNode.type,
-        genData.designSystemSections,
+        undefined,
+        genData.designSystemSections ??
+          canvasVisualSections(targetGenNode.type, genData.brandBookPieces),
         suppressedDesignSections(targetGenNode.id, allNodes, allEdges),
       ),
     };

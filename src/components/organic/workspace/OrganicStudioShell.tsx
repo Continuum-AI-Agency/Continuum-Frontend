@@ -394,6 +394,25 @@ function CanvasPane({
   );
 }
 
+// Store only deliberate splits. A temporary focus or a constrained window must
+// never overwrite the user's widths with a collapsed or clamped layout.
+export function paneSplit(panes: StudioPane[], raw: string | null): Layout | null {
+  if (!raw || panes.length < 2) return null;
+  try {
+    const sizes: unknown = JSON.parse(raw);
+    if (
+      !Array.isArray(sizes) ||
+      sizes.length !== panes.length ||
+      sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n) || n <= 0) ||
+      Math.abs(sizes.reduce((sum, n) => sum + n, 0) - 100) > 0.1
+    )
+      return null;
+    return Object.fromEntries(panes.map((pane, i) => [pane, sizes[i]]));
+  } catch {
+    return null;
+  }
+}
+
 function WideStudio({
   brandId,
   controller,
@@ -405,12 +424,28 @@ function WideStudio({
   const { layout } = controller;
   const groupRef = useRef<GroupImperativeHandle | null>(null);
   const beforeExpand = useRef<Layout | null>(null);
-  const panes = layout.panes.filter((pane) => pane !== 'chat' || chatSlot !== undefined);
-
-  const paneKey = panes.join(',');
   const stage = layout.stage;
   const hidden = stage === 'planner' ? 'canvas' : stage === 'canvas' ? 'planner' : null;
-  const sizes = defaultPaneSizes(panes.filter((pane) => pane !== hidden));
+  // Keep the disabled surface after the active divider. A separator beside
+  // a disabled panel cannot resize its neighbour, even at zero width.
+  const panes = layout.panes
+    .filter((pane) => pane !== 'chat' || chatSlot !== undefined)
+    .sort((a, b) => Number(a === hidden) - Number(b === hidden));
+  const paneKey = panes.join(',');
+  const visible = panes.filter((pane) => pane !== hidden);
+  const sizes = defaultPaneSizes(visible);
+  // Canvas and Planner share the stage. Preserve the chat edge across both.
+  const splitKey = 'organic-split:' + visible.map((p) => (p === 'chat' ? p : 'work')).join(',');
+  const saveSplit = (next: Layout) => {
+    if (layout.expanded || visible.length < 2) return;
+    const raw = JSON.stringify(visible.map((p) => next[p]));
+    if (!paneSplit(visible, raw)) return;
+    try {
+      localStorage.setItem(splitKey, raw);
+    } catch {
+      /* Private browsing. */
+    }
+  };
   const expanded = layout.expanded;
 
   // Expanding collapses the other panes to zero instead of unmounting them, and restoring
@@ -429,6 +464,19 @@ function WideStudio({
       if (!ready(registered)) return;
       const before = beforeExpand.current;
       const next = expandedPaneLayout(open, expanded, beforeExpand, current);
+      if (!expanded && !before) {
+        const shown = open.filter((p) => p !== hidden);
+        let saved: Layout | null = null;
+        try {
+          saved = paneSplit(shown, localStorage.getItem(splitKey));
+        } catch {
+          /* No storage. */
+        }
+        if (saved) {
+          group.setLayout({ ...Object.fromEntries(open.map((p) => [p, 0])), ...saved });
+          return;
+        }
+      }
       if (!expanded && stage) {
         const width = before?.chat ?? current.chat ?? 0;
         const chat = width > 0 && width < 100 ? width : defaultPaneSizes(['chat', stage]).chat;
@@ -441,15 +489,20 @@ function WideStudio({
       } else if (next) group.setLayout(next);
       else if (open.some((pane) => registered[pane] === 0)) group.setLayout(defaultPaneSizes(open));
     };
-    if (ready(current)) return apply();
+    // Stage swaps keep the same IDs but reorder the disabled panel. Wait for
+    // the group to register its new neighbours before restoring the divider.
+    if (ready(current) && !stage) return apply();
     const frame = requestAnimationFrame(apply);
     return () => cancelAnimationFrame(frame);
-  }, [expanded, paneKey, stage]);
+  }, [expanded, paneKey, stage, hidden, splitKey]);
 
   return (
     <ResizablePanelGroup
       orientation="horizontal"
       groupRef={groupRef}
+      onLayoutChanged={(next, meta) => {
+        if (meta.isUserInteraction) saveSplit(next);
+      }}
       disabled={layout.expanded !== null}
       className="h-full min-h-0"
     >
@@ -459,7 +512,12 @@ function WideStudio({
             <ResizableHandle
               withHandle
               aria-label={uiText('resizePanes')}
-              className={cn((layout.expanded || (stage && pane === 'planner')) && 'hidden')}
+              onDoubleClick={() => {
+                const reset = Object.fromEntries(panes.map((p) => [p, sizes[p] ?? 0]));
+                groupRef.current?.setLayout(reset);
+                saveSplit(reset);
+              }}
+              className={cn((layout.expanded || pane === hidden) && 'hidden')}
             />
           ) : null}
           <ResizablePanel
@@ -467,7 +525,7 @@ function WideStudio({
             defaultSize={`${sizes[pane] ?? 0}%`}
             disabled={!expanded && pane === hidden}
             minSize={PANE_MIN_PX[pane]}
-            collapsible
+            collapsible={!!expanded || pane === hidden}
             collapsedSize={0}
             className="min-w-0"
           >

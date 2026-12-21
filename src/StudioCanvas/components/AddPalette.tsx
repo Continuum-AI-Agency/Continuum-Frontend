@@ -67,7 +67,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { elementCategoryLabel } from '@/components/ai-studio/elements/elementPresentation';
 import { StudioMediaLibraryPanel } from '@/components/creative-assets/StudioMediaLibraryPanel';
 import type { IconComponent } from '@/components/shared/icons';
@@ -96,6 +96,7 @@ import {
   type StudioCanvasNodeType,
 } from './addNodeCatalog';
 import { InstagramMediaBrowser } from './InstagramMediaBrowser';
+import { PalettePreview } from './ToolPreview';
 import { UnsplashBrowser } from './UnsplashBrowser';
 
 // Node glyphs reuse the icon each block already renders for itself (Film on
@@ -339,38 +340,45 @@ export function AddPalette({
     onClose();
   };
 
-  const renderNodeRow = ({ section: rowSection, row }: Entry) => (
-    <CommandItem
-      key={addNodeRowKey(row)}
-      // A row's value is what cmdk matches AND keys by, so it carries the op id: two ops
-      // contracts gave the same label and blurb would otherwise collapse into one row.
-      value={`${taskLabels[STUDIO_NODE_TASK[row.type]]} ${addNodeSearchValue(rowSection, row)} ${metadata(rowSection.label)} ${metadata(row.label)} ${row.desc ? metadata(row.desc) : ''}`}
-      // studio-node-palette-bench reads these off the real bundle's rows.
-      data-action-id={row.actionId}
-      data-action-family={row.family}
-      data-coming-soon={row.comingSoon ? '' : undefined}
-      data-node-type={row.type}
-      disabled={Boolean(row.comingSoon)}
-      onSelect={() => pick(() => onAddNode(row))}
-    >
-      <RowIcon icon={rowIcon(row)} />
-      <RowText
-        title={metadata(row.label)}
-        detail={row.comingSoon ? metadata(row.comingSoon) : row.desc ? metadata(row.desc) : null}
-      />
-      {row.tag === 'Continuum' && !row.family && !row.comingSoon ? null : (
-        <CommandShortcut className="shrink-0 tracking-normal">
-          {row.comingSoon
-            ? metadata('Coming soon')
-            : row.family
-              ? row.tag === 'Continuum'
-                ? metadata(ACTION_FAMILY_LABELS[row.family])
-                : `${metadata(ACTION_FAMILY_LABELS[row.family])} · ${metadata(row.tag)}`
-              : metadata(row.tag)}
-        </CommandShortcut>
-      )}
-    </CommandItem>
-  );
+  const previewAnchor = useRef<HTMLDivElement>(null);
+  const previewRows = new Map<string, AddNodeRow>();
+  const renderNodeRow = ({ section: rowSection, row }: Entry) => {
+    const searchValue =
+      `${taskLabels[STUDIO_NODE_TASK[row.type]]} ${addNodeSearchValue(rowSection, row)} ${metadata(rowSection.label)} ${metadata(row.label)} ${row.desc ? metadata(row.desc) : ''}`.trim();
+    previewRows.set(searchValue, row);
+    return (
+      <CommandItem
+        key={addNodeRowKey(row)}
+        // A row's value is what cmdk matches AND keys by, so it carries the op id: two ops
+        // contracts gave the same label and blurb would otherwise collapse into one row.
+        value={searchValue}
+        // studio-node-palette-bench reads these off the real bundle's rows.
+        data-action-id={row.actionId}
+        data-action-family={row.family}
+        data-coming-soon={row.comingSoon ? '' : undefined}
+        data-node-type={row.type}
+        disabled={Boolean(row.comingSoon)}
+        onSelect={() => pick(() => onAddNode(row))}
+      >
+        <RowIcon icon={rowIcon(row)} />
+        <RowText
+          title={metadata(row.label)}
+          detail={row.comingSoon ? metadata(row.comingSoon) : row.desc ? metadata(row.desc) : null}
+        />
+        {row.tag === 'Continuum' && !row.family && !row.comingSoon ? null : (
+          <CommandShortcut className="shrink-0 tracking-normal">
+            {row.comingSoon
+              ? metadata('Coming soon')
+              : row.family
+                ? row.tag === 'Continuum'
+                  ? metadata(ACTION_FAMILY_LABELS[row.family])
+                  : `${metadata(ACTION_FAMILY_LABELS[row.family])} · ${metadata(row.tag)}`
+                : metadata(row.tag)}
+          </CommandShortcut>
+        )}
+      </CommandItem>
+    );
+  };
 
   const renderTemplateRow = (item: AddPaletteTemplate) => {
     const id = templateId(item);
@@ -484,7 +492,7 @@ export function AddPalette({
             )}
           </div>
         ) : (
-          <Command className="min-h-0 flex-1 rounded-none">
+          <Command ref={previewAnchor} className="min-h-0 flex-1 rounded-none">
             <CommandInput
               autoFocus
               placeholder={
@@ -596,6 +604,7 @@ export function AddPalette({
                 </CommandGroup>
               ) : null}
             </CommandList>
+            <PalettePreview rows={previewRows} anchor={previewAnchor} />
           </Command>
         )}
 

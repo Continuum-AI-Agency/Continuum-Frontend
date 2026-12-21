@@ -35,19 +35,22 @@ export type BrandBookPieceKind = z.infer<typeof brandBookPieceKindSchema>;
  */
 export const DEFAULT_BRAND_BOOK_PIECES: readonly BrandBookPieceKind[] = ['full'];
 
-/**
- * What a canvas node a PERSON built enforces when nobody touched its brand control:
- * the visual identity (palette, type, logo) without the full book's voice, narrative
- * and operational rules. Owner call 10-07 — agents (the composer, Organic headless)
- * still default to the whole book; a hand-built node opts into it with the control
- * or by typing `/brand`. The Backend default above stays `full` for callers that omit
- * the field, so an omitting surface can never go brand-blind.
- */
+// HTML layouts can place real type and logo files. Pixel generators use
+// the lighter palette and photographic direction below.
 export const CANVAS_DEFAULT_BRAND_BOOK_PIECES: readonly BrandBookPieceKind[] = [
   'colors',
   'typography',
   'logo',
 ];
+
+export const CANVAS_VISUAL_PIECES: readonly BrandBookPieceKind[] = ['colors', 'imagery'];
+
+export function isCanvasLight(pieces: readonly BrandBookPieceKind[] | undefined): boolean {
+  return (
+    pieces?.length === CANVAS_VISUAL_PIECES.length &&
+    CANVAS_VISUAL_PIECES.every((piece) => pieces.includes(piece))
+  );
+}
 
 // Attached to a canvas node / a generation request. A non-empty `pieces` array
 // means the node is brand-enforced.
@@ -215,7 +218,30 @@ const LITERAL_PIECE_RENDERERS: typeof PIECE_RENDERERS = {
  * family names for surfaces whose model draws pixels — the palette travels as a swatch image.
  * `literal` states them, for a surface that authors HTML/CSS and can set them exactly.
  */
-export type BrandTokenRendering = 'described' | 'literal';
+// A light Canvas treatment carries the visual cues, without forcing a palette
+// over skin, backgrounds or products that already have their own colour.
+const LIGHT_PIECE_RENDERERS: typeof PIECE_RENDERERS = {
+  ...PIECE_RENDERERS,
+  colors: (tokens) =>
+    tokens.colors.length
+      ? 'Use the palette swatch for subtle accents where appropriate. Preserve natural skin tones and product colours.'
+      : null,
+  imagery: (tokens) => {
+    const imagery = tokens.imagery;
+    if (!imagery) return null;
+    const cues = [...imagery.creative_direction.slice(0, 2), ...imagery.mood.slice(0, 2)]
+      .filter(Boolean)
+      .join(', ')
+      .slice(0, 240);
+    return (
+      [cues, imagery.avoid.length ? 'Avoid ' + imagery.avoid.join(', ') : '']
+        .filter(Boolean)
+        .join('. ') || null
+    );
+  },
+};
+
+export type BrandTokenRendering = 'described' | 'literal' | 'light';
 
 export interface ForcedBrandBlockOptions {
   tokens?: BrandTokenRendering;
@@ -244,7 +270,12 @@ export function renderForcedBrandBlock(
   options: ForcedBrandBlockOptions = {},
 ): ForcedBrandBlock {
   const literal = options.tokens === 'literal';
-  const renderers = literal ? LITERAL_PIECE_RENDERERS : PIECE_RENDERERS;
+  const light = options.tokens === 'light';
+  const renderers = light
+    ? LIGHT_PIECE_RENDERERS
+    : literal
+      ? LITERAL_PIECE_RENDERERS
+      : PIECE_RENDERERS;
   const concrete = expandBrandBookPieces(pieces);
   const renderedPieces: Exclude<BrandBookPieceKind, 'full'>[] = [];
   const lines = concrete
@@ -267,9 +298,11 @@ export function renderForcedBrandBlock(
 
   // The block is DIRECTION, never copy. Without saying so, models set the rules
   // themselves into the artwork — which is how hex codes became headlines.
-  const preamble = literal
-    ? 'authoritative brand rules — the composition MUST comply; these are instructions, NEVER text to render. The hex codes and font families are CSS values: set them in styles, never as visible copy.'
-    : 'authoritative brand rules — the generation MUST comply; these are instructions, NEVER text to render. Never draw hex codes, colour names, font names, or any of this wording into the image.';
+  const preamble = light
+    ? 'Visual cues only. Follow the scene and supplied references first. Keep this guidance out of visible text.'
+    : literal
+      ? 'authoritative brand rules — the composition MUST comply; these are instructions, NEVER text to render. The hex codes and font families are CSS values: set them in styles, never as visible copy.'
+      : 'authoritative brand rules — the generation MUST comply; these are instructions, NEVER text to render. Never draw hex codes, colour names, font names, or any of this wording into the image.';
   const block = `<brand_book>(${preamble})\n${lines.join('\n')}\n</brand_book>`;
   return { block, wantsLogo, renderedPieces };
 }

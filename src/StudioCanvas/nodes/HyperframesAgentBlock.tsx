@@ -1,5 +1,6 @@
 import {
   type BrandBookPieceKind,
+  CANVAS_DEFAULT_BRAND_BOOK_PIECES,
   HYPERFRAMES_AGENT_MODEL,
   HYPERFRAMES_AUDIO_INPUT_HANDLE,
   HYPERFRAMES_IMAGE_INPUT_HANDLE,
@@ -457,7 +458,12 @@ export function HyperframesAgentBlock({
 
   const handleToggleBrandPiece = useCallback(
     (kind: BrandBookPieceKind) => {
-      updateNodeData(id, { brandBookPieces: toggleBrandPiece(data.brandBookPieces, kind) });
+      updateNodeData(id, {
+        brandBookPieces: toggleBrandPiece(
+          data.brandBookPieces ?? [...CANVAS_DEFAULT_BRAND_BOOK_PIECES],
+          kind,
+        ),
+      });
       triggerSave();
     },
     [data.brandBookPieces, id, triggerSave, updateNodeData],
@@ -493,7 +499,7 @@ export function HyperframesAgentBlock({
               nodeType="hyperframesAgent"
               brandId={runtime?.brandProfileId}
               skillIds={data.skillIds}
-              brandBookPieces={data.brandBookPieces}
+              brandBookPieces={data.brandBookPieces ?? [...CANVAS_DEFAULT_BRAND_BOOK_PIECES]}
               editable
               onToggleSkill={handleToggleSkill}
               onTogglePiece={handleToggleBrandPiece}

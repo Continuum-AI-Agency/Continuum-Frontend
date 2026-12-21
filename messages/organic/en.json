@@ -1,4 +1,5 @@
 {
+  "chatRelativeMetric": "Highest {metric} among these posts: {value}",
   "chatDayCount": "{count, plural, one {# post} other {# posts}}",
   "chatAllPosts": "All posts",
   "chatResultMetric": "{metric, select, reach {Reach} impressions {Impressions} views {Views} video_views {Video views} interactions {Interactions} likes {Likes} comments {Comments} saves {Saves} shares {Shares} engagements {Engagements} engagement_rate {Engagement rate} followers {Followers} follows {Follows} unfollows {Unfollows} profile_views {Profile views} link_clicks {Link clicks} watch_time {Watch time} avg_watch_time {Avg. watch} posts {Posts} hook_rate {Hook rate} top_hook_rate {Best hook rate} retention_rate {Retention} save_rate {Save rate} share_rate {Share rate} new_followers {New followers} accounts_engaged {Engaged accounts} reels_views {Reel views} replies {Replies} videos {Videos} subscribers {Subscribers} other {Metric}}",

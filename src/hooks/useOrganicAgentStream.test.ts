@@ -733,7 +733,7 @@ describe('useOrganicAgentStream resume loop', () => {
       globalThis.fetch = (async (requested: RequestInfo | URL) => {
         const url = String(requested);
         if (url === '/api/organic/agent/chat') {
-          return okResponse(neverEndingStream([chatStarted(), delta(1, 'thinking')]));
+          return okResponse(neverEndingStream([chatStarted(), delta(1, 'think'), delta(2, 'ing')]));
         }
         if (url.startsWith('/api/organic/agent/runs/run_hook_1/events')) {
           return okResponse(neverEndingStream([]));
@@ -746,6 +746,14 @@ describe('useOrganicAgentStream resume loop', () => {
         await view.result.current.start(input());
       });
 
+      const stalled = actions.findIndex((action) => action.type === 'STREAM_STALLED');
+      expect(stalled).toBeGreaterThan(0);
+      expect(
+        actions
+          .slice(0, stalled)
+          .map((action) => (action.type === 'STREAM_DELTA' ? action.delta : ''))
+          .join(''),
+      ).toBe('thinking');
       // Local half: the reader's own streaming flag.
       expect(view.result.current.isStreaming).toBe(false);
       // Store half: the run must carry a TERMINAL status, or isSessionStreaming keeps the

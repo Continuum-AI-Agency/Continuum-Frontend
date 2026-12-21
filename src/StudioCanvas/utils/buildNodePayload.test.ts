@@ -217,7 +217,7 @@ describe('buildNodePayload', () => {
         },
       ];
       const payload = await buildEnrichPayload(node, new Map(), [node, genNode], edges, 'brand-1');
-      expect(payload?.brandBookPieces).toEqual(['colors', 'typography', 'logo']);
+      expect(payload?.brandBookPieces).toEqual(['colors', 'imagery']);
       expect(payload?.skillIds).toBeUndefined();
     });
 
@@ -229,7 +229,7 @@ describe('buildNodePayload', () => {
         data: { value: 'a hero shot' },
       };
       const payload = await buildEnrichPayload(node, new Map(), [node], [], 'brand-1');
-      expect(payload?.brandBookPieces).toEqual(['colors', 'typography', 'logo']);
+      expect(payload?.brandBookPieces).toEqual(['colors', 'imagery']);
       expect(payload?.skillIds).toBeUndefined();
     });
   });

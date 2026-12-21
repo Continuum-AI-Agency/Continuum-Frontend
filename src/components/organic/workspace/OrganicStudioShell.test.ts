@@ -5,7 +5,7 @@ mock.module('@/components/organic/CreativeWorkspaceContext', () => ({
   useCreativeWorkspace: () => null,
 }));
 
-const { defaultPaneSizes, expandedPaneLayout, narrowMainPane } = await import(
+const { paneSplit, defaultPaneSizes, expandedPaneLayout, narrowMainPane } = await import(
   './OrganicStudioShell'
 );
 const { holdsCanvasElsewhere, organicCanvasWindowHref } = await import('./OrganicCanvasSurface');
@@ -84,4 +84,17 @@ describe('holdsCanvasElsewhere', () => {
     expect(holdsCanvasElsewhere('claiming', 'popup')).toBe(false);
     expect(holdsCanvasElsewhere('yielded', null)).toBe(false);
   });
+});
+
+it('keeps the chat split when switching stage and rejects collapsed or corrupt sizes', () => {
+  expect(paneSplit(['chat', 'canvas'], '[32,68]')).toEqual({ chat: 32, canvas: 68 });
+  expect(paneSplit(['chat', 'planner'], '[32,68]')).toEqual({ chat: 32, planner: 68 });
+  expect(paneSplit(['chat', 'canvas', 'planner'], '[25,40,35]')).toEqual({
+    chat: 25,
+    canvas: 40,
+    planner: 35,
+  });
+  for (const raw of [null, 'bad', '[0,100]', '[-5,105]', '[30,40]', '[40,30,30]', '["30",70]']) {
+    expect(paneSplit(['chat', 'canvas'], raw)).toBeNull();
+  }
 });

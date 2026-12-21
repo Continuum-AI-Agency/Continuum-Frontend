@@ -2,6 +2,7 @@
 
 import {
   type AgentRunDto,
+  CANVAS_DEFAULT_BRAND_BOOK_PIECES,
   defaultElementUseIntent,
   type ElementRecord,
   HYPERFRAMES_AUDIO_INPUT_HANDLE,
@@ -18,7 +19,6 @@ import { elementSourceAssetId, listElements } from '@/lib/ai-studio/elements';
 import { startHyperframesTurn } from '@/lib/api/hyperframesAgent.client';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData, StudioNode } from '../types';
-import { effectiveBrandBookPieces } from './brandEnforcement';
 import { readNodeAssetRef } from './nodeAssetRef';
 
 export type HyperframesInputIssue = {
@@ -248,7 +248,7 @@ export async function startHyperframesAgentNode(params: {
     // `?? []` here meant "brand enforcement off" — the node stores the selection as
     // optional so an untouched canvas never writes into a saved graph, and every
     // other generator resolves that absence through effectiveBrandBookPieces.
-    brandBookPieces: effectiveBrandBookPieces(data.brandBookPieces),
+    brandBookPieces: data.brandBookPieces ?? [...CANVAS_DEFAULT_BRAND_BOOK_PIECES],
     energy: data.energy,
     aspectRatio: data.aspectRatio,
     durationSeconds: data.durationSeconds,

@@ -156,6 +156,186 @@ afterEach(() => {
   globalThis.setTimeout = realSetTimeout;
 });
 
+describe('text between paints', () => {
+  it('delivers the first token immediately and batches the rest without walking history', async () => {
+    const tokens = Array.from({ length: 64 }, (_, index) => delta(index + 1, String(index % 10)));
+    globalThis.fetch = (async () =>
+      okResponse(streamOf([chatStarted(), ...tokens, done(65)]))) as typeof fetch;
+    let historyReads = 0;
+    let state: PanelState = {
+      ...initialPanelState(),
+      streamingMessageId: 'live',
+      messages: [
+        ...Array.from({ length: 255 }, (_, index) => ({
+          get id() {
+            historyReads++;
+            return String(index);
+          },
+          role: 'user' as const,
+          content: 'Earlier',
+        })),
+        { id: 'live', role: 'assistant', content: '' },
+      ],
+    };
+    const batches: number[] = [];
+    const unsubscribe = useAgentRunStore.subscribe(({ runs }) => {
+      const record = runs[RUN_ID];
+      if (record?.events.at(-1)?.type === 'response.output_text.delta')
+        batches.push(record.lastSeq);
+    });
+    const actions: PanelAction[] = [];
+    const view = renderStreamHook((action) => {
+      if (action.type !== 'STREAM_DELTA') return;
+      actions.push(action);
+      state = panelReducer(state, action);
+    });
+    try {
+      await act(async () => {
+        await view.result.current.start(input());
+      });
+      const text = '0123456789'.repeat(7).slice(0, 64);
+      expect(deltasOf(actions)).toEqual([text[0], text.slice(1)]);
+      expect(batches).toEqual([1, 64]);
+      expect(historyReads).toBe(0);
+      expect(state.messages.at(-1)?.content).toBe(text);
+      const record = useAgentRunStore.getState().runs[RUN_ID];
+      expect(record?.events.slice(1, -1).map(({ seq, data }) => [seq, data.delta])).toEqual(
+        tokens.map(({ seq, data }) => [seq, data.delta]),
+      );
+      expect(record?.run.status).toBe('completed');
+    } finally {
+      unsubscribe();
+      view.unmount();
+    }
+  });
+
+  it('flushes on a paint while the reader is open, and on detach before session change', async () => {
+    const originalPaint = globalThis.requestAnimationFrame;
+    const originalCancel = globalThis.cancelAnimationFrame;
+    let schedule!: () => void;
+    let paint!: FrameRequestCallback;
+    const pendingPaint = () =>
+      new Promise<void>((resolve) => {
+        schedule = resolve;
+      });
+    globalThis.requestAnimationFrame = (callback) => {
+      paint = callback;
+      schedule();
+      return 1;
+    };
+    globalThis.cancelAnimationFrame = mock(() => {});
+    let writer!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        writer = controller;
+      },
+    });
+    const send = (frames: Frame[]) =>
+      writer.enqueue(encoder.encode(frames.map((frame) => JSON.stringify(frame) + '\n').join('')));
+    globalThis.fetch = (async () => okResponse(body)) as typeof fetch;
+    const actions: PanelAction[] = [];
+    const view = renderStreamHook((action) => actions.push(action));
+    try {
+      await act(async () => {
+        const firstPaint = pendingPaint();
+        const turn = view.result.current.start(input());
+        send([chatStarted(), delta(1, 'A'), delta(2, 'B'), delta(3, 'C')]);
+        await firstPaint;
+        expect(deltasOf(actions)).toEqual(['A']);
+        paint(0);
+        expect(deltasOf(actions)).toEqual(['A', 'BC']);
+        const secondPaint = pendingPaint();
+        send([delta(4, 'D'), delta(5, 'E')]);
+        await secondPaint;
+        view.result.current.detach();
+        expect(deltasOf(actions)).toEqual(['A', 'BC', 'DE']);
+        actions.length = 0;
+        paint(1); // A queued callback from the old session must be harmless.
+        await turn;
+      });
+      expect(actions).toEqual([]);
+      expect(useAgentRunStore.getState().runs[RUN_ID]?.lastSeq).toBe(5);
+    } finally {
+      globalThis.requestAnimationFrame = originalPaint;
+      globalThis.cancelAnimationFrame = originalCancel;
+      view.unmount();
+    }
+  });
+
+  it('ignores a detached fetch resolving after the next session took ownership', async () => {
+    let release!: (response: Response) => void;
+    const oldResponse = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    let requests = 0;
+    globalThis.fetch = (async () =>
+      ++requests === 1
+        ? oldResponse
+        : okResponse(
+            streamOf([
+              { ...chatStarted(), data: { runId: 'new', sessionId: 'other' } },
+              delta(1, 'New'),
+              done(2),
+            ]),
+          )) as typeof fetch;
+    const actions: PanelAction[] = [];
+    const view = renderStreamHook((action) => actions.push(action));
+    await act(async () => {
+      const old = view.result.current.start(input());
+      await view.result.current.start({ ...input(), sessionId: 'other' });
+      release(okResponse(streamOf([chatStarted(), delta(1, 'Old'), done(2)])));
+      await old;
+    });
+    expect(deltasOf(actions)).toEqual(['New']);
+    expect(view.result.current.liveRunId).toBe('new');
+    expect(useAgentRunStore.getState().runs[RUN_ID]).toBeUndefined();
+    view.unmount();
+  });
+
+  it('appends to a resumed answer even when a different turn is last', () => {
+    const current = { id: 'later', role: 'user' as const, content: 'A later question' };
+    const state: PanelState = {
+      ...initialPanelState(),
+      streamingMessageId: 'resumed',
+      messages: [{ id: 'resumed', role: 'assistant', content: 'Hel' }, current],
+    };
+    const next = panelReducer(state, { type: 'STREAM_DELTA', delta: 'lo' });
+    expect(next.messages[0]?.content).toBe('Hello');
+    expect(state.messages[0]?.content).toBe('Hel');
+    expect(next.messages[1]).toBe(current);
+  });
+
+  it('flushes before a retry notice, a dropped reader and completion, and ignores repeated seq', async () => {
+    const frames = [
+      chatStarted(),
+      delta(1, 'A'),
+      delta(2, 'B'),
+      delta(3, 'C'),
+      { type: 'response.retrying', seq: 4, data: { attempt: 1, reason: 'busy' } },
+      delta(5, 'D'),
+      delta(6, 'E'),
+    ];
+    globalThis.fetch = (async (url: RequestInfo | URL) =>
+      String(url).endsWith('/chat')
+        ? okResponse(streamOf(frames, { failAfter: true }))
+        : okResponse(
+            streamOf([delta(6, 'E'), delta(7, 'F'), delta(8, 'G'), done(9)]),
+          )) as typeof fetch;
+    const actions: PanelAction[] = [];
+    const view = renderStreamHook((action) => actions.push(action));
+    await act(async () => {
+      await view.result.current.start(input());
+    });
+    view.unmount();
+    expect(
+      actions
+        .map((action) => (action.type === 'STREAM_DELTA' ? action.delta : action.type))
+        .slice(0, 6),
+    ).toEqual(['A', 'BC', 'STREAM_RETRYING', 'DE', 'FG', 'STREAM_COMPLETE']);
+    expect(useAgentRunStore.getState().runs[RUN_ID]?.lastSeq).toBe(9);
+  });
+});
+
 describe('a turn whose connection drops', () => {
   it('keeps polling a run that is still working instead of calling the connection lost', async () => {
     const log = [
@@ -178,7 +358,10 @@ describe('a turn whose connection drops', () => {
     view.unmount();
 
     expect(actions.some((a) => a.type === 'STREAM_ERROR')).toBe(false);
-    expect(deltasOf(actions)).toEqual(['Mon: ', 'reel. ', 'Tue: carousel.']);
+    expect(deltasOf(actions)).toEqual(['Mon: ', 'reel. Tue: carousel.']);
+    expect(useAgentRunStore.getState().runs[RUN_ID]?.events.map(({ seq }) => seq)).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
     expect(backend.replayUrls.length).toBeGreaterThan(5);
   });
 

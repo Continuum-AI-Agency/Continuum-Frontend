@@ -275,7 +275,7 @@ export function MediaPreviewCard({
       ) : null}
       <div className="flex min-w-0 flex-col gap-1 px-1 pb-1 [overflow-wrap:anywhere]">
         {credit ? <p className="line-clamp-2 font-medium text-sm">{credit}</p> : null}
-        {title && title !== kindLabel && title !== credit ? (
+        {title && title !== credit ? (
           <p className={cn('line-clamp-2 text-sm leading-snug', !credit && 'font-medium')}>
             {title}
           </p>

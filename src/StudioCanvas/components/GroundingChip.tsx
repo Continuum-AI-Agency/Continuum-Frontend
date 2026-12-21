@@ -10,7 +10,11 @@
 // brand-guarded + skill-aware.
 
 import type { BrandBookPieceKind, BrandDirectionPiece, DesignSection } from '@continuum/contracts';
-import { SECTION_AUTO_APPLY, suppressedDesignSections } from '@continuum/contracts';
+import {
+  canvasVisualSections,
+  SECTION_AUTO_APPLY,
+  suppressedDesignSections,
+} from '@continuum/contracts';
 import { ChevronDown, Gem } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import React from 'react';
@@ -109,15 +113,16 @@ export function GroundingChip({
     return suppressedDesignSections(nodeId, local.nodes, local.edges).sort().join(',');
   });
   const contextual: DesignGroundingContext | undefined = React.useMemo(() => {
-    const autoApplied = nodeType
-      ? SECTION_AUTO_APPLY[nodeType as keyof typeof SECTION_AUTO_APPLY]
-      : undefined;
+    const autoApplied =
+      nodeType === 'hyperframesAgent' || nodeType === 'string'
+        ? SECTION_AUTO_APPLY[nodeType]
+        : canvasVisualSections(nodeType, brandBookPieces);
     if (!autoApplied) return undefined;
     return {
       autoApplied,
       wired: wiredKey ? (wiredKey.split(',') as DesignSection[]) : [],
     };
-  }, [nodeType, wiredKey]);
+  }, [nodeType, wiredKey, brandBookPieces]);
   const effectiveSections = effectiveDesignSections(designSystemSections, contextual);
   const { brandTokens } = useBrandBook(brandId);
   const { all } = useBrandSkills(brandId);

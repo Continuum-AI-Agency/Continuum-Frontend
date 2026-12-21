@@ -34,7 +34,6 @@ import { useSearchParams } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
 import { useShallow } from 'zustand/react/shallow';
 import { Canvas } from '@/components/ai-elements/canvas';
-import { Controls } from '@/components/ai-elements/controls';
 import { Panel } from '@/components/ai-elements/panel';
 import { CanvasMediaLoader } from '@/components/ai-studio/CanvasMediaLoader';
 import { AIStudioChat } from '@/components/ai-studio/chat/AIStudioChat';
@@ -117,11 +116,13 @@ import { PublishPipelinePanel } from './publish/PublishPipelinePanel';
 import { SaveWorkflowDialog } from './SaveWorkflowDialog';
 import { StudioCanvasHeader } from './StudioCanvasHeader';
 import { StudioConnectionLine } from './StudioConnectionLine';
+import { StudioViewportControls } from './StudioViewportControls';
 
 const ReviewDialog = dynamic(() => import('../review/ReviewDialog').then((m) => m.ReviewDialog));
 const CustomActionDialog = dynamic(() =>
   import('./CustomActionDialog').then((m) => m.CustomActionDialog),
 );
+const ZOOM_KEYS = ['Control', 'Meta'];
 const CANVAS_GRID = { gap: 32, size: 1.5 };
 const DEFAULT_EDGE_OPTIONS = { type: 'dataType', animated: false, className: 'studio-edge' };
 
@@ -834,7 +835,9 @@ function Flow({
         <ContextMenuTrigger className="block h-full w-full">
           <Canvas
             fitView={!bookmark}
-            minZoom={0.1}
+            minZoom={0.05}
+            maxZoom={4}
+            zoomActivationKeyCode={ZOOM_KEYS}
             backgroundProps={CANVAS_GRID}
             fitViewOptions={STUDIO_FIT_VIEW_OPTIONS}
             onInit={(flow) => {
@@ -917,9 +920,13 @@ function Flow({
               onEnforceBrandBook={enforceBrandBookOnSelection}
             />
 
-            <Controls fitViewOptions={STUDIO_FIT_VIEW_OPTIONS} />
+            <StudioViewportControls
+              onSteer={() => {
+                userSteeredCameraRef.current = true;
+              }}
+            />
             {/* Same corner as Controls; the left margin clears the control bar so they sit side by side. */}
-            <MiniMap position="bottom-left" className="!ml-14 !border !bg-background/95" />
+            <MiniMap position="bottom-left" className="!ml-20 !border !bg-background/95" />
 
             <AgentPresenceLayer brandProfileId={brandProfileId} roomId={activeRoomId} />
 
