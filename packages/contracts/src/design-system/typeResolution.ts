@@ -52,6 +52,7 @@ import { type DesignToken, isLiteralHex } from './tokens';
 export const BRAND_TYPE_SOURCES = [
   'design-system',
   'brand-md',
+  'uploads',
   'brand-kit',
   'scrape',
   'ads',
@@ -71,6 +72,7 @@ export type BrandInkSource = Exclude<BrandTypeSource, 'fallback'>;
 export const BRAND_TYPE_SOURCE_LABEL: Record<BrandTypeSource, string> = {
   'design-system': 'the design system',
   'brand-md': 'the brand book',
+  uploads: "the brand's uploaded fonts",
   'brand-kit': 'the brand kit',
   scrape: 'the website',
   ads: "the brand's own ads",
@@ -126,6 +128,13 @@ export type FaceClass = (typeof FACE_CLASSES)[number];
 export interface BrandTypeInputs {
   readonly designSystem?: DesignSystemSnapshot | null;
   readonly brandMd?: Pick<BrandMdTokens, 'colors' | 'typography'> | null;
+  /**
+   * The faces the brand uploaded to its font store. A rung of their own, ahead of the brand kit:
+   * an upload is a deliberate choice, a kit face is a guess off the website. The heaviest family
+   * sets display, the one whose lightest cut is nearest regular sets body. Their bytes are held,
+   * so the bytes rule never walks past them.
+   */
+  readonly uploads?: readonly Pick<DesignSystemFontEmbed, 'family' | 'weight'>[] | null;
   readonly brandKit?: {
     readonly typography?: BrandTypography | null;
     readonly colors?: readonly string[] | null;
@@ -248,6 +257,10 @@ function rungsOf(inputs: BrandTypeInputs): TypeRung[] {
     });
   }
 
+  if (inputs.uploads?.length) {
+    rungs.push({ source: 'uploads', colors: [], typography: uploadedFaceTokens(inputs.uploads) });
+  }
+
   if (inputs.brandKit) {
     rungs.push({
       source: 'brand-kit',
@@ -277,6 +290,46 @@ function rungsOf(inputs: BrandTypeInputs): TypeRung[] {
 
 const sameFamily = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/**
+ * Uploaded faces as display/body tokens: display = the family with the heaviest cut, body = another
+ * family whose lightest cut is nearest regular (400), else the display family. A cut with no
+ * weight counts as 400, as the font store files it. Ties go to upload order.
+ */
+function uploadedFaceTokens(
+  uploads: readonly Pick<DesignSystemFontEmbed, 'family' | 'weight'>[],
+): BrandFontToken[] {
+  const families = new Map<string, { family: string; min: number; max: number }>();
+  for (const upload of uploads) {
+    const family = cleanFamily(upload.family);
+    if (!family) continue;
+    const weight = upload.weight ?? 400;
+    const seen = families.get(family.toLowerCase());
+    families.set(family.toLowerCase(), {
+      family: seen?.family ?? family,
+      min: Math.min(seen?.min ?? weight, weight),
+      max: Math.max(seen?.max ?? weight, weight),
+    });
+  }
+  const all = [...families.values()];
+  const display = all.reduce<(typeof all)[number] | undefined>(
+    (best, face) => (!best || face.max > best.max ? face : best),
+    undefined,
+  );
+  if (!display) return [];
+  const body =
+    all
+      .filter((face) => face !== display)
+      .reduce<(typeof all)[number] | undefined>(
+        (best, face) =>
+          !best || Math.abs(face.min - 400) < Math.abs(best.min - 400) ? face : best,
+        undefined,
+      ) ?? display;
+  return [
+    { family: display.family, role: 'display' },
+    { family: body.family, role: 'body' },
+  ];
+}
+
 /** The embeds for one family, in the order given. */
 export const embedsFor = (
   embeds: readonly DesignSystemFontEmbed[] | null | undefined,
@@ -286,6 +339,7 @@ export const embedsFor = (
 /** True when a renderer can draw `family` in itself: an embed carries it, or the product ships it. */
 export const hasFaceBytes = (inputs: BrandTypeInputs, family: string): boolean =>
   embedsFor(inputs.fontEmbeds, family).length > 0 ||
+  (inputs.uploads ?? []).some((upload) => sameFamily(upload.family, family)) ||
   SHIPPED_TYPE_FACES.some((shipped) => sameFamily(shipped, family));
 
 const facesFrom = (

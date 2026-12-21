@@ -146,6 +146,8 @@ export type BackendChatImageRequestPayload = {
   aspect_ratio: string;
   resolution?: string;
   duration_seconds?: '4' | '6' | '8';
+  // Veo's sound switch; sent only as false; absent leaves sound on.
+  generate_audio?: false;
   image_size?: ImageSize;
   reference_images?: {
     data?: string;

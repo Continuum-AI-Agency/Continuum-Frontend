@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { ApiError } from '@/lib/api/errors';
+import { useLiveErrorText } from '../errorCopy';
 import { useWatchScopes } from '../watchman/api';
 import { useWatchmanCopy } from '../watchman/copy';
 import { useCreateScoutWatch } from './api';
@@ -57,6 +57,7 @@ export function WatchForm({
   onCancel: () => void;
 }) {
   const copy = useScoutCopy();
+  const liveErrorText = useLiveErrorText();
   const watchman = useWatchmanCopy();
   const draft = useMemo(() => draftFromModule(module), [module]);
   const scopes = useWatchScopes(brandId, true);
@@ -88,11 +89,7 @@ export function WatchForm({
     channels.length > 0 &&
     !(chosen?.level === 'portfolio' && ruleWindow === 'd1');
   const error = create.error;
-  const errorText = error
-    ? error instanceof ApiError
-      ? ((error.payload as { message?: string } | undefined)?.message ?? copy.failed)
-      : copy.failed
-    : null;
+  const errorText = error ? liveErrorText(error, copy.failed) : null;
 
   const submit = async () => {
     if (!valid || !chosen) return;

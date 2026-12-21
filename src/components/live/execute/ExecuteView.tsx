@@ -21,6 +21,7 @@ import {
   Rocket,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { useInboxCount } from '../inbox/api';
 import { LIVE_OPEN_INBOX_EVENT } from '../organic/api';
 import { LiveShimmer } from '../states/LiveStates';
@@ -83,7 +84,8 @@ export type ExecuteViewProps = {
 };
 
 function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const node = document.getElementById(id);
+  if (node) scrollIntoScroller(node, { block: 'start' });
 }
 
 function NotDeployed() {

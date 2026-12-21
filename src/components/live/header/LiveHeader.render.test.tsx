@@ -106,7 +106,7 @@ describe('LiveHeader — what it reads, and when', () => {
 });
 
 describe('LiveHeader — on Ejecutar', () => {
-  it('holds the agency/client switch instead of the panel privacy, and says which is on', async () => {
+  it('holds the agency/client switch instead of the context ring, and says which is on', async () => {
     const chosen: string[] = [];
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -124,11 +124,16 @@ describe('LiveHeader — on Ejecutar', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId('execute-audience-agency').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('live-header-updated').textContent).toContain('4 min');
+    // One bar: the switch takes the context ring's place, and "updated" heads the "…" menu.
+    expect(screen.queryByTestId('context-meter-button')).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByTestId('execute-audience-client'));
     });
     expect(chosen).toEqual(['client']);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    expect((await screen.findByTestId('live-header-menu-panel')).textContent).toContain('4 min');
   });
 });
 

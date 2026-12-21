@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  readBrandMdBody,
   assembleBrandMd,
   type BrandMdTokens,
   brandMdSaveRequestSchema,
@@ -290,5 +291,20 @@ describe('assembleBrandMd', () => {
     const parsed = parseBrandMd(doc);
     expect(parsed.tokens?.brand_name).toBe('Mocky');
     expect(parsed.body).toContain('## Positioning');
+  });
+});
+
+describe('readBrandMdBody voice labels', () => {
+  it('reads Spanish and Portuguese do / do-not / avoid labels like the English ones', () => {
+    const es = readBrandMdBody(
+      ['## Voice', 'Hacer: hablar claro; citar fuentes', 'No hacer: cifras sin confirmar; promesas de cura', 'Temas a evitar: política'].join('\n'),
+    );
+    expect(es?.dos).toEqual(['hablar claro', 'citar fuentes']);
+    expect(es?.donts).toEqual(['cifras sin confirmar', 'promesas de cura']);
+    expect(es?.avoid_themes).toEqual(['política']);
+    const pt = readBrandMdBody(['## Voice', 'Não faça: números sem fonte'].join('\n'));
+    expect(pt?.donts).toEqual(['números sem fonte']);
+    const en = readBrandMdBody(['## Voice', "Don't: hype"].join('\n'));
+    expect(en?.donts).toEqual(['hype']);
   });
 });

@@ -23,6 +23,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
+import { inboxQueryKeys } from '../inbox/keys';
 import { executeQueryKeys } from './keys';
 
 export { executeQueryKeys };
@@ -40,6 +41,8 @@ export type ExecuteErrorCode =
   | 'not_yet'
   | 'invalid_transition'
   | 'cannot_approve'
+  | 'waiting_for_team'
+  | 'needs_own_session'
   | 'failed';
 
 const KNOWN: readonly ExecuteErrorCode[] = [
@@ -49,6 +52,8 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'not_yet',
   'invalid_transition',
   'cannot_approve',
+  'waiting_for_team',
+  'needs_own_session',
 ];
 
 export function executeErrorOf(error: unknown): ExecuteErrorCode {
@@ -218,7 +223,12 @@ export function useExecuteAction(brandId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (action: ExecuteAction) => runExecuteAction(brandId, action),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+        // Approving here moves the one "waits for your approval" total the inbox counts too.
+        queryClient.invalidateQueries({ queryKey: inboxQueryKeys.count(brandId) }),
+      ]),
   });
 }
 
@@ -226,6 +236,11 @@ export function useCreateExecution(brandId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (proposal: ExecutionProposal) => executeApi.create(brandId, proposal, true),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: executeQueryKeys.all(brandId) }),
+        // Approving here moves the one "waits for your approval" total the inbox counts too.
+        queryClient.invalidateQueries({ queryKey: inboxQueryKeys.count(brandId) }),
+      ]),
   });
 }

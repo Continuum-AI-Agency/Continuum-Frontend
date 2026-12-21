@@ -175,6 +175,47 @@ describe('resolveBrandType with bytes resolved (the server lanes)', () => {
     ).toMatchObject({ display: 'Inter', body: 'Montserrat', source: 'brand-kit' });
   });
 
+  it("sets uploaded faces ahead of the kit: heaviest family for display, regular for body", () => {
+    expect(
+      resolveBrandType({
+        brandKit: { typography: { primary: 'Proxima Nova' } },
+        uploads: [
+          { family: 'Brand Text', weight: 300 },
+          { family: 'Brand Text', weight: 700 },
+          { family: 'Brand Display', weight: 900 },
+          { family: 'Brand Script', weight: 200 },
+          { family: 'Brand Text', weight: 400 },
+        ],
+        fontEmbeds: [],
+      }),
+    ).toEqual({ display: 'Brand Display', body: 'Brand Text', source: 'uploads', skipped: [] });
+    // One family serves both; without bytes resolved the rung stands the same.
+    expect(
+      resolveBrandType({
+        brandKit: { typography: { primary: 'Proxima Nova', secondary: 'Lora' } },
+        uploads: [{ family: 'Gotham' }, { family: 'Gotham', weight: 800 }],
+      }),
+    ).toEqual({ display: 'Gotham', body: 'Gotham', source: 'uploads' });
+  });
+
+  it('an explicit design-system or brand-book face still beats an upload', () => {
+    const uploads = [{ family: 'Gotham', weight: 700 }];
+    expect(
+      resolveBrandType({
+        designSystem: designSystem([token('--font-display', 'Inter', 'font')]),
+        uploads,
+        fontEmbeds: [],
+      }),
+    ).toMatchObject({ display: 'Inter', source: 'design-system' });
+    expect(
+      resolveBrandType({
+        brandMd: { colors: [], typography: [{ family: 'Montserrat', role: 'display' }] },
+        uploads,
+        fontEmbeds: [],
+      }),
+    ).toMatchObject({ display: 'Montserrat', body: 'Montserrat', source: 'brand-md' });
+  });
+
   it('without resolved bytes the first named face still wins (Studio unchanged)', () => {
     expect(resolveBrandType({ brandKit: { typography: { primary: 'Proxima Nova' } } })).toEqual({
       display: 'Proxima Nova',

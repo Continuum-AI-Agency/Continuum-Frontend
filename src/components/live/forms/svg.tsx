@@ -177,6 +177,20 @@ function charEm(char: string): number {
 const wide = (chars: readonly string[], size: number): number =>
   chars.reduce((sum, char) => sum + charEm(char), 0) * size;
 
+/** How wide a label draws, in viewBox units: the estimate clipToWidth cuts by. */
+export function labelWidth(text: string, size = 11): number {
+  return wide([...text], size);
+}
+
+/**
+ * The opacity of a part's fill when text is printed on it (a treemap tile, a stacked bar's
+ * segment, a funnel's last stage). The text is then the card's own ink (INK.text), which reads at
+ * 4.5:1 or better on every series colour tinted this far, light and dark (dark ink on a light tint,
+ * light ink on a dark one). A full-strength series colour has no ink that passes on all five in
+ * both themes: white fell to 2:1 on yellow in light, the dark ink to 3.8:1 on orange in dark.
+ */
+export const TINT_UNDER_TEXT = 0.55;
+
 /** The longest start of a label that fits a width, with an ellipsis when it was cut. */
 export function clipToWidth(text: string, width: number, size = 11): string {
   const chars = [...text];

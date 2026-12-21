@@ -452,6 +452,7 @@ export function toBackendPayload(payload: GenerationPayload): BackendChatImageRe
       ? { mask_image: { data: payload.maskImage.data, mime_type: payload.maskImage.mimeType } }
       : {}),
     duration_seconds: effectiveDurationSeconds(payload),
+    generate_audio: payload.generateAudio,
     negative_prompt: payload.negativePrompt,
     first_frame: payload.firstFrame
       ? {

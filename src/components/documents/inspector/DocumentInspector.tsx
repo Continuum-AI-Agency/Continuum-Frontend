@@ -259,7 +259,7 @@ export function DocumentInspector({
             strokeLinecap="round"
             initial={reduceMotion ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.35, ease: 'easeInOut' }}
+            transition={{ duration: 0.3, ease: 'easeInOut' }}
           />
         </svg>
       ) : null}
@@ -383,7 +383,7 @@ function RegionBox({
           strokeWidth={selected ? 2.5 : 1.25}
           initial={reduceMotion ? false : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 0.5, delay, ease: 'easeOut' }}
+          transition={{ duration: 0.3, delay, ease: 'easeOut' }}
         />
       </svg>
       <span

@@ -38,7 +38,7 @@ export function FullAnswerSheet({
           {question ? <p className="text-muted-foreground text-sm">{question}</p> : null}
         </SheetHeader>
         <div className="px-4 text-foreground text-sm leading-relaxed">
-          <SafeMarkdown content={text} mode="static" variant="answer" />
+          <SafeMarkdown content={text} mode="static" variant="chat" />
         </div>
         {modules.length > 0 ? (
           <section className="mx-4 flex flex-col gap-1.5 border-t pt-3">

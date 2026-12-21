@@ -32,3 +32,28 @@ test('a TypeError while building the request is not one', async () => {
     fetchSpy.mockRestore();
   }
 });
+
+test('Planner account and render queue reads use the app origin, with no app cookies or write replay', async () => {
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+  try {
+    const paths = [
+      '/api/media/client-render-jobs?clientId=client',
+      '/api/organic/publish-accounts?brandId=brand',
+      '/api/organic/calendar/drafts/123/publish-plan?platform=tiktok',
+    ];
+    for (const path of paths) {
+      await request({ path });
+      expect(fetchSpy).toHaveBeenLastCalledWith(path, expect.objectContaining({
+        method: 'GET', credentials: 'omit', cache: 'no-store',
+      }));
+    }
+    await request({ path: '/api/organic/publish-accounts/default', method: 'PUT' });
+    await request({ path: '/api/media/client-render-jobs', method: 'POST', body: {} });
+    for (const [url] of fetchSpy.mock.calls.slice(paths.length)) {
+      expect(String(url)).toMatch(/^https?:\/\//);
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(paths.length + 2);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});

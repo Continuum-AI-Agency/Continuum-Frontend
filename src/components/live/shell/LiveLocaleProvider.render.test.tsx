@@ -39,13 +39,17 @@ const EN = await catalogs('en');
 const ES = await catalogs('es');
 
 let LiveLocaleProvider: typeof import('./LiveLocaleProvider').LiveLocaleProvider;
+let LiveCanvasLanguage: typeof import('./LiveLocaleProvider').LiveCanvasLanguage;
+let useLiveCanvasLocale: typeof import('./LiveLocaleProvider').useLiveCanvasLocale;
 let LiveHeader: typeof import('../header/LiveHeader').LiveHeader;
 let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
 let LiveContextProvider: typeof import('./LiveContext').LiveContextProvider;
 let useChatCopy: typeof import('../composer/copy').useChatCopy;
 let liveLocaleHeaders: typeof import('@/lib/live/requestLocale').liveLocaleHeaders;
 beforeAll(async () => {
-  ({ LiveLocaleProvider } = await import('./LiveLocaleProvider'));
+  ({ LiveLocaleProvider, LiveCanvasLanguage, useLiveCanvasLocale } = await import(
+    './LiveLocaleProvider'
+  ));
   ({ LiveHeader } = await import('../header/LiveHeader'));
   ({ LiveTabs } = await import('../header/LiveTabs'));
   ({ LiveContextProvider } = await import('./LiveContext'));
@@ -130,5 +134,63 @@ describe('LiveLocaleProvider', () => {
     expect(text('live-tab-now')).toBe('Now');
     expect(text('live-probe')).toBe('Start fresh · 12,345.5');
     expect(liveLocaleHeaders('/api/live/now')).toEqual({ 'Accept-Language': 'en' });
+  });
+});
+
+/** What the canvas's own language says to a component outside the canvas (the chrome). */
+function CanvasLocaleProbe() {
+  return <p data-testid="canvas-locale">{useLiveCanvasLocale('en')}</p>;
+}
+
+/** The chrome in the reader's language, the canvas in the brand's (owner, 2026-12-16). */
+function TwoLanguages({ reader, brand }: { reader: 'es' | 'en'; brand: 'es' | 'en' }) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <LiveLocaleProvider
+        locale={reader}
+        messages={reader === 'es' ? ES : EN}
+        canvas={{ locale: brand, messages: brand === 'es' ? ES : EN }}
+      >
+        <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
+          <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} onOpenExecute={() => {}} />
+          <CanvasLocaleProbe />
+          <div data-testid="canvas">
+            <LiveCanvasLanguage>
+              <LiveProbe />
+            </LiveCanvasLanguage>
+          </div>
+        </LiveContextProvider>
+      </LiveLocaleProvider>
+    </QueryClientProvider>
+  );
+}
+
+describe('the canvas in the brand’s language, the chrome in the reader’s (2026-12-16)', () => {
+  it('an English reader on a Spanish brand: English chrome, a Spanish canvas', () => {
+    render(<TwoLanguages reader="en" brand="es" />);
+    expect(text('live-tab-now')).toBe('Now');
+    expect(within(screen.getByTestId('canvas')).getByTestId('live-probe').textContent).toBe(
+      'Empezar de cero · 12.345,5',
+    );
+    expect(text('canvas-locale')).toBe('es');
+    // The reader's language is what Live's routes answer themselves in; no module is written in it.
+    expect(liveLocaleHeaders('/api/live/now')).toEqual({ 'Accept-Language': 'en' });
+  });
+
+  it('a Spanish reader on an English brand: Spanish chrome, an English canvas', () => {
+    render(<TwoLanguages reader="es" brand="en" />);
+    expect(text('live-tab-now')).toBe('Ahora');
+    expect(within(screen.getByTestId('canvas')).getByTestId('live-probe').textContent).toBe(
+      'Start fresh · 12,345.5',
+    );
+  });
+
+  it('the language toggle changes the chrome only: the canvas stays in the brand’s', () => {
+    const view = render(<TwoLanguages reader="en" brand="es" />);
+    const canvas = () => within(screen.getByTestId('canvas')).getByTestId('live-probe').textContent;
+    const before = canvas();
+    view.rerender(<TwoLanguages reader="es" brand="es" />);
+    expect(text('live-tab-now')).toBe('Ahora');
+    expect(canvas()).toBe(before);
   });
 });

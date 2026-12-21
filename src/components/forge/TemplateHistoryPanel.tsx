@@ -1,177 +1,55 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
-import { FORGE_STALE_MS, forgeQueryKeys } from './queryKeys';
+import { useRef, useState } from 'react';
+import { BlameView } from './history/blame';
+import { BranchList, type HistoryView, reachable } from './history/branches';
+import { CommentList } from './history/comments';
+import { CoreHistory } from './history/core';
+import { useForgeEvents } from './history/events';
+import { HistoryFold } from './history/fold';
+import { ForkPanel } from './history/fork';
+import { UpstreamInbox } from './history/inbox';
+import { HistoryOps } from './history/ops';
+import { ProposalList } from './history/proposals';
+import { ProtectionPanel } from './history/protection';
+import { ReleaseList } from './history/release';
+import { type ForgeGraphVersion, forgeHistoryGraph } from './history/shared';
 
-/** One version in forge-store's graph (`GET …/graph`), newest first. */
-export type ForgeGraphVersion = {
-  id: string;
-  parent: string | null;
-  merge: string | null;
-  by: unknown;
-  at: string;
-  refs: string[];
-};
-export type ForgeProposal = {
-  id: string;
-  title: string;
-  from: string | { templateId: string; ref: string };
-  into: string;
-  state: string;
-  approved: boolean;
-};
-/** One part both sides changed, as `merges/preview` names it. */
-export type ForgeConflict = { target: string; base?: unknown; ours?: unknown; theirs?: unknown };
-export type ForgeResolution = { target: string; choice: 'ours' | 'theirs' };
-type PendingMerge = { proposal: ForgeProposal; previewToken: string; conflicts: ForgeConflict[] };
-type ForgeUpstream = {
-  state: 'current' | 'available' | 'declined' | 'pinned';
-  latest: string | null;
-};
-type ForgeDiff = {
-  files: Array<{ path: string; change?: string }> | null;
-  ops?: Array<{ op?: string; target?: string; before?: unknown; after?: unknown }>;
-  semantic?: {
-    ops?: Array<{ op?: string; target?: string; before?: unknown; after?: unknown }>;
-  } | null;
-};
-
-// Version ids sort by time, so their heads repeat within a minute; the tail tells them apart.
-const short = (id: string) => id.slice(-8);
-const who = (by: unknown) =>
-  typeof by === 'string'
-    ? by
-    : ((by as { user?: string; id?: string } | null)?.user ??
-      (by as { id?: string } | null)?.id ??
-      '');
-const shown = (value: unknown) =>
-  value === undefined || value === null
-    ? '∅'
-    : typeof value === 'string'
-      ? value
-      : JSON.stringify(value);
-
-// The Backend's 404s for this API: the brand is not on forge-store, or the asset has no forge
-// template. Asking again cannot change either answer.
-const SETTLED_NO = new Set([
-  'template_forge_versioning_off',
-  'template_revision_source_missing',
-  'template_forge_route_not_found',
-]);
+export { ConflictPicker } from './history/merge-revert';
+export {
+  type ForgeConflict,
+  type ForgeGraphVersion,
+  type ForgeProposal,
+  type ForgeResolution,
+  forgeHistoryGraph,
+} from './history/shared';
 
 /**
- * The graph the panel opens with. Its answer is also the brand's switch: the tab shows only once it
- * succeeds (TemplateDetail), so a brand whose versioning is not on forge-store sees no change.
+ * A template's history as forge-store keeps it, one region per operation family (history/): the
+ * upstream inbox, fork and upstream (fetch, pull, policy), the branches (whose pick the versions
+ * follow), the versions and their compare (with its stills), releases, the operations that move or
+ * find work (cherry-pick, put aside, the ref log with undo, search), who changed what (and what broke
+ * a check), comments, proposals, and protection.
+ *
+ * The tab reads the graph alone on open; each region is a fold that reads only once opened
+ * (history/fold.tsx). The upstream banner is the one region that shows unasked, and only a fork has
+ * one: its graph carries the copies of its parent's refs (`upstream.*`), so a template without them
+ * is never asked for an upstream it does not have. While the tab is open, every region refreshes from
+ * forge-store's events (history/events.ts).
  */
-export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
-  queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, 'graph'),
-  queryFn: () =>
-    readForgeHistory<{ versions: ForgeGraphVersion[] }>(brandId, assetId, 'graph', {
-      limit: '200',
-    }),
-  staleTime: FORGE_STALE_MS.active,
-  retry: (failures: number, error: Error) => failures < 1 && !SETTLED_NO.has(error.message),
-});
-
-/** A template's history as forge-store keeps it: versions with their refs, compare, proposals, upstream. */
 export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; assetId: string }) {
   const translateUi = useUiTranslations('forge');
-  const queryClient = useQueryClient();
-  const [picked, setPicked] = useState<string[]>([]);
-  const key = (action: string, ...rest: string[]) =>
-    forgeQueryKeys.forgeHistory(brandId, assetId, action, ...rest);
-  const refresh = () =>
-    queryClient.invalidateQueries({
-      queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, '').slice(0, 4),
-    });
-
   const graph = useQuery(forgeHistoryGraph(brandId, assetId));
-  const proposals = useQuery({
-    queryKey: key('proposals'),
-    queryFn: () =>
-      readForgeHistory<{ proposals: ForgeProposal[] }>(brandId, assetId, 'proposals', {
-        state: 'open',
-      }),
-    staleTime: FORGE_STALE_MS.active,
-    enabled: graph.isSuccess,
-  });
-  // Only a fork has an upstream; the forge answers NOT_A_FORK otherwise, which hides the banner.
-  const upstream = useQuery({
-    queryKey: key('upstream'),
-    queryFn: () => readForgeHistory<ForgeUpstream>(brandId, assetId, 'upstream'),
-    staleTime: FORGE_STALE_MS.active,
-    enabled: graph.isSuccess,
-    retry: false,
-  });
-  const [from, to] =
-    picked.length === 2 ? [...picked].sort((a, b) => order(a) - order(b)) : [null, null];
-  function order(id: string) {
-    return -(graph.data?.versions.findIndex((v) => v.id === id) ?? 0);
-  }
-  const diff = useQuery({
-    queryKey: key('diff', from ?? '', to ?? ''),
-    queryFn: () =>
-      readForgeHistory<ForgeDiff>(brandId, assetId, 'diff', { from: from ?? '', to: to ?? '' }),
-    enabled: Boolean(from && to),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-  const take = useMutation({
-    mutationFn: () => writeForgeHistory(brandId, assetId, 'POST', 'pull', {}),
-    onSettled: refresh,
-  });
-  const decline = useMutation({
-    mutationFn: () =>
-      writeForgeHistory(brandId, assetId, 'PUT', 'upstream', {
-        decline: upstream.data?.latest ?? null,
-      }),
-    onSettled: refresh,
-  });
-  // A conflicting proposal waits here, with its preview, until each part has a side.
-  const [pending, setPending] = useState<PendingMerge | null>(null);
-  const merge = useMutation({
-    mutationFn: async ({
-      p,
-      resolutions,
-    }: {
-      p: ForgeProposal;
-      resolutions?: ForgeResolution[];
-    }) => {
-      if (resolutions && pending)
-        return writeForgeHistory(brandId, assetId, 'POST', `proposals/${p.id}/merge`, {
-          previewToken: pending.previewToken,
-          resolutions,
-        });
-      const from = typeof p.from === 'string' ? p.from : p.from.ref;
-      const preview = await writeForgeHistory<{ previewToken: string; conflicts: ForgeConflict[] }>(
-        brandId,
-        assetId,
-        'POST',
-        'merges/preview',
-        { into: p.into, from },
-      );
-      if (preview.conflicts.length) {
-        setPending({
-          proposal: p,
-          previewToken: preview.previewToken,
-          conflicts: preview.conflicts,
-        });
-        return null;
-      }
-      return writeForgeHistory(brandId, assetId, 'POST', `proposals/${p.id}/merge`, {
-        previewToken: preview.previewToken,
-      });
-    },
-    onSuccess: (merged) => {
-      if (merged) setPending(null);
-    },
-    onSettled: refresh,
-  });
+  useForgeEvents({ brandId, assetId }, graph.isSuccess);
+  const [view, setView] = useState<HistoryView | null>(null);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
+  const proposals = useRef<HTMLDivElement>(null);
+  const versions = graph.data?.versions;
+  const viewed = view && versions ? reachable(versions, view.head) : null;
+  const ready = graph.isSuccess;
+  const fork = ready && isFork(versions ?? []);
 
   if (graph.error) {
     return (
@@ -180,182 +58,71 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
       </p>
     );
   }
-  const changes = diff.data?.semantic?.ops ?? diff.data?.ops ?? [];
   return (
     <div className="flex flex-col gap-4">
-      {upstream.data?.state === 'available' ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm"
+      <UpstreamInbox brandId={brandId} assetId={assetId} ready={fork} />
+      <HistoryFold label={translateUi('fork_and_upstream_dc4d856a')}>
+        <ForkPanel brandId={brandId} assetId={assetId} ready={fork} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryFold label={translateUi('branches_2eee037c')}>
+        <BranchList
+          brandId={brandId}
+          assetId={assetId}
+          ready={ready}
+          versions={versions ?? []}
+          view={view}
+          onView={setView}
+        />
+      </HistoryFold>
+      <HistoryFold label={translateUi('versions_f89ea270')}>
+        <CoreHistory
+          brandId={brandId}
+          assetId={assetId}
+          versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
+        />
+      </HistoryFold>
+      <HistoryFold label={translateUi('releases_1a6f7cae')}>
+        <ReleaseList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryOps brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      <HistoryFold label={translateUi('who_changed_what_92f4a9cd')}>
+        <BlameView brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
+      <HistoryFold label={translateUi('comments_355f79f2')}>
+        <CommentList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+      </HistoryFold>
+      {/* A change to a protected version goes through a proposal: Propose instead lands here. */}
+      <div ref={proposals} tabIndex={-1}>
+        <HistoryFold
+          label={translateUi('proposals_834cfc1e')}
+          open={proposalsOpen}
+          onOpenChange={setProposalsOpen}
         >
-          <span className="flex-1">
-            {translateUi('the_template_you_forked_from_has_a_4aea593f')}
-          </span>
-          <Button size="sm" onClick={() => take.mutate()} disabled={take.isPending}>
-            {translateUi('take_the_update_aeb54cb1')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => decline.mutate()}
-            disabled={decline.isPending}
-          >
-            {translateUi('not_now_a0e63d7c')}
-          </Button>
-        </div>
-      ) : null}
-
-      <section aria-label={translateUi('versions_f89ea270')} className="flex flex-col gap-1">
-        <h3 className="font-medium text-sm">{translateUi('versions_f89ea270')}</h3>
-        <ul className="flex flex-col divide-y rounded-md border">
-          {(graph.data?.versions ?? []).map((v) => (
-            <li key={v.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <input
-                type="checkbox"
-                aria-label={v.id}
-                checked={picked.includes(v.id)}
-                onChange={(event) =>
-                  setPicked((now) =>
-                    event.target.checked
-                      ? [...now, v.id].slice(-2)
-                      : now.filter((id) => id !== v.id),
-                  )
-                }
-              />
-              <code className="text-xs">{short(v.id)}</code>
-              {v.merge ? <Badge variant="outline">{translateUi('merge_283128ac')}</Badge> : null}
-              {v.refs.map((ref) => (
-                <Badge key={ref} variant="secondary">
-                  {ref}
-                </Badge>
-              ))}
-              <span className="ml-auto text-muted-foreground text-xs">
-                {who(v.by)} · {new Date(v.at).toLocaleString()}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-label={translateUi('compare_e888155d')} className="flex flex-col gap-1">
-        <h3 className="font-medium text-sm">{translateUi('compare_e888155d')}</h3>
-        {!from || !to ? (
-          <p className="text-muted-foreground text-sm">
-            {translateUi('pick_two_versions_to_compare_90351448')}
-          </p>
-        ) : diff.data && !changes.length && !diff.data.files?.length ? (
-          <p className="text-muted-foreground text-sm">
-            {translateUi('no_changes_between_these_versions_0238efad')}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-xs">
-            {changes.map((op, index) => (
-              <li key={`${op.target}-${index}`}>
-                <code>{op.target ?? op.op}</code>: {shown(op.before)} → {shown(op.after)}
-              </li>
-            ))}
-            {diff.data?.files?.length ? (
-              <li className="text-muted-foreground">
-                {translateUi('files_changed_b42c8ffb')}:{' '}
-                {diff.data.files.map((f) => f.path).join(', ')}
-              </li>
-            ) : null}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label={translateUi('proposals_834cfc1e')} className="flex flex-col gap-1">
-        <h3 className="font-medium text-sm">{translateUi('proposals_834cfc1e')}</h3>
-        {proposals.data?.proposals.length ? (
-          <ul className="flex flex-col divide-y rounded-md border">
-            {proposals.data.proposals.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <span className="flex-1">{p.title}</span>
-                <code className="text-xs">
-                  {typeof p.from === 'string' ? p.from : p.from.ref} → {p.into}
-                </code>
-                <Button size="sm" onClick={() => merge.mutate({ p })} disabled={merge.isPending}>
-                  {translateUi('merge_8851aaa7')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            {translateUi('no_open_proposals_539a08fd')}
-          </p>
-        )}
-        {pending ? (
-          <ConflictPicker
-            conflicts={pending.conflicts}
-            busy={merge.isPending}
-            onMerge={(resolutions) => merge.mutate({ p: pending.proposal, resolutions })}
-            onCancel={() => setPending(null)}
+          <ProposalList
+            brandId={brandId}
+            assetId={assetId}
+            ready={ready}
+            versions={versions ?? []}
           />
-        ) : null}
-        {merge.error ? (
-          <p role="alert" className="text-destructive text-sm">
-            {merge.error.message}
-          </p>
-        ) : null}
-      </section>
+        </HistoryFold>
+      </div>
+      <HistoryFold label={translateUi('protection_0e97ad02')}>
+        <ProtectionPanel
+          brandId={brandId}
+          assetId={assetId}
+          ready={ready}
+          onPropose={() => {
+            setProposalsOpen(true);
+            proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            proposals.current?.focus();
+          }}
+        />
+      </HistoryFold>
     </div>
   );
 }
 
-/** A side for each conflicting part: the target's current value, or the proposal's. */
-export function ConflictPicker({
-  conflicts,
-  busy,
-  onMerge,
-  onCancel,
-}: {
-  conflicts: ForgeConflict[];
-  busy: boolean;
-  onMerge: (resolutions: ForgeResolution[]) => void;
-  onCancel: () => void;
-}) {
-  const translateUi = useUiTranslations('forge');
-  const [choices, setChoices] = useState<Record<string, ForgeResolution['choice']>>({});
-  const resolutions = conflicts.flatMap((c) => {
-    const choice = choices[c.target];
-    return choice ? [{ target: c.target, choice }] : [];
-  });
-  const side = (c: ForgeConflict, choice: ForgeResolution['choice'], label: string) => (
-    <label className="flex items-center gap-2">
-      <input
-        type="radio"
-        name={c.target}
-        checked={choices[c.target] === choice}
-        onChange={() => setChoices((now) => ({ ...now, [c.target]: choice }))}
-      />
-      {label} <code className="text-xs">{shown(choice === 'ours' ? c.ours : c.theirs)}</code>
-    </label>
-  );
-  return (
-    <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-      <p>{translateUi('this_proposal_conflicts_pick_a_side_830e825e')}</p>
-      <ul className="flex flex-col gap-2">
-        {conflicts.map((c) => (
-          <li key={c.target} className="flex flex-col gap-1">
-            <code className="text-xs">{c.target}</code>
-            {side(c, 'ours', translateUi('keep_current_1c215e3e'))}
-            {side(c, 'theirs', translateUi('use_the_proposal_s_d4ba14fc'))}
-          </li>
-        ))}
-      </ul>
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          disabled={busy || resolutions.length < conflicts.length}
-          onClick={() => onMerge(resolutions)}
-        >
-          {translateUi('merge_with_these_choices_3db76e03')}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          {translateUi('cancel_19766ed6')}
-        </Button>
-      </div>
-    </div>
-  );
-}
+/** A fork's graph holds its parent's refs as `upstream.<ref>`; no other template has them. */
+const isFork = (versions: ForgeGraphVersion[]) =>
+  versions.some((v) => v.refs.some((ref) => ref.startsWith(UPSTREAM_PREFIX)));
+const UPSTREAM_PREFIX = 'upstream.';

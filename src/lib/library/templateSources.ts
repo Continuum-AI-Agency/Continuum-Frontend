@@ -1,21 +1,22 @@
 'use client';
 
-import { parseResponse } from '@/lib/api/parseResponse';
 import type {
+  ForgeLineageView,
+  MediaAssetVersion,
   RenderWorkspace,
-  TemplateFontPushResponse,
+  TemplateAuthoringArtifact,
+  TemplateAuthoringArtifactCommit,
+  TemplateAuthoringArtifactReview,
+  TemplateAuthoringCompileRequest,
   TemplateAuthoringDocument,
   TemplateAuthoringDraft,
   TemplateAuthoringDraftPut,
-  TemplateAuthoringWorkspacePreviewResponse,
-  TemplateAuthoringArtifact,
-  TemplateAuthoringCompileRequest,
-  TemplateAuthoringArtifactReview,
-  TemplateAuthoringArtifactCommit,
-  TemplateAuthoringPreparationRequest,
-  TemplateAuthoringPreparation,
-  TemplateAuthoringNativeRenderRequest,
   TemplateAuthoringNativeRender,
+  TemplateAuthoringNativeRenderRequest,
+  TemplateAuthoringPreparation,
+  TemplateAuthoringPreparationRequest,
+  TemplateAuthoringWorkspacePreviewResponse,
+  TemplateFontPushResponse,
   TemplateForgeBundle,
   TemplateForgeNeed,
   TemplateMappingReview,
@@ -23,9 +24,7 @@ import type {
   TemplateSource,
   TemplateSourceSummary,
   WorkspaceTemplateDiscoveryResponse,
-  ForgeLineageView,
 } from '@continuum/contracts';
-import type { MediaAssetVersion } from '@continuum/contracts';
 import {
   type CreateTemplateVariantRequest,
   createTemplateVariantRequestSchema,
@@ -46,12 +45,23 @@ import {
   type TemplateFontAliasRequest,
   type TemplateFontCandidatesResponse,
   type TemplateFontHealResult,
-  type TemplateRevisionPreviewRequest,
   type TemplateLayerPreviewRequest,
+  type TemplateRevisionPreviewRequest,
   type TemplateSourceEvent,
   type TemplateTextMoveRequest,
   type TemplateTextMoveResponse,
   type TemplateVariant,
+  templateAuthoringArtifactCommitSchema,
+  templateAuthoringArtifactReviewSchema,
+  templateAuthoringArtifactSchema,
+  templateAuthoringCompileRequestSchema,
+  templateAuthoringDocumentSchema,
+  templateAuthoringDraftSchema,
+  templateAuthoringNativeRenderRequestSchema,
+  templateAuthoringNativeRenderSchema,
+  templateAuthoringPreparationRequestSchema,
+  templateAuthoringPreparationSchema,
+  templateAuthoringWorkspacePreviewResponseSchema,
   templateColourFieldsSchema,
   templateFontAliasRequestSchema,
   templateFontCandidatesResponseSchema,
@@ -60,39 +70,32 @@ import {
   templateFontPushResponseSchema,
   templateFontReadinessSchema,
   templateForgeBundleSchema,
-  templateAuthoringDocumentSchema,
-  templateAuthoringDraftSchema,
-  templateAuthoringWorkspacePreviewResponseSchema,
-  templateAuthoringArtifactSchema,
-  templateAuthoringCompileRequestSchema,
-  templateAuthoringArtifactReviewSchema,
-  templateAuthoringArtifactCommitSchema,
-  templateAuthoringPreparationRequestSchema,
-  templateAuthoringPreparationSchema,
-  templateAuthoringNativeRenderRequestSchema,
-  templateAuthoringNativeRenderSchema,
-  templateLayerPreviewResponseSchema,
   templateLayerInventorySchema,
+  templateLayerPreviewResponseSchema,
   templateLayerSceneSchema,
   templateLayerVariantResponseSchema,
   templateMappingReviewSchema,
   templateRebindPreviewSchema,
   templateRevisionSchema,
   templateRevisionVariantsResponseSchema,
+  templateSourceEventsResponseSchema,
+  templateSourceListResponseSchema,
+  templateSourceSchema,
+  templateTextMoveResponseSchema,
   templateVariantDefaultsResponseSchema,
   templateVariantSchema,
   templateVariantsResponseSchema,
-  templateSourceEventsResponseSchema,
-  templateSourceSchema,
-  templateSourceListResponseSchema,
-  templateTextMoveResponseSchema,
   workspaceTemplateDiscoveryResponseSchema,
 } from '@continuum/contracts';
 import { TemplateAuthoringDraftError } from '@/components/forge/layerDraft';
-import { verifyTemplateAuthoringPackageResponse } from '@/components/forge/templateAuthoringPackage';
+import {
+  type PinnedArtworkAssetRef,
+  resolvePinnedArtworkVersion,
+} from '@/components/forge/templateArtworkPreview';
 import { verifyTemplateAuthoringFontResponse } from '@/components/forge/templateAuthoringFont';
-import { resolvePinnedArtworkVersion, type PinnedArtworkAssetRef } from '@/components/forge/templateArtworkPreview';
+import { verifyTemplateAuthoringPackageResponse } from '@/components/forge/templateAuthoringPackage';
 import { getApiUrl } from '@/lib/api/config';
+import { parseResponse } from '@/lib/api/parseResponse';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { listAssetVersions } from './versions';
 
@@ -126,14 +129,20 @@ export async function repairTemplateText(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/repair-text`,
     { method: 'POST', body: JSON.stringify(request) },
   );
-  return parseResponse(templateTextMoveResponseSchema, await unwrap(response, 'Text layout repair'));
+  return parseResponse(
+    templateTextMoveResponseSchema,
+    await unwrap(response, 'Text layout repair'),
+  );
 }
 
 export async function editableTemplateFonts(brandId: string): Promise<FontInventoryRow[]> {
   const response = await authorizedFetch(
     `/api/ai-studio/fonts?brandId=${encodeURIComponent(brandId)}`,
   );
-  const inventory = parseResponse(fontInventoryResponseSchema, await unwrap(response, 'Available fonts'));
+  const inventory = parseResponse(
+    fontInventoryResponseSchema,
+    await unwrap(response, 'Available fonts'),
+  );
   return inventory.fonts.filter(
     (font) =>
       (font.brandId === brandId || font.brandId === null) &&
@@ -164,7 +173,11 @@ async function authorizedFetch(path: string, init?: RequestInit): Promise<Respon
 async function unwrap<T>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const detail = (await response.json().catch(() => ({}))) as { detail?: string; error?: string };
-    throw new Error(detail.detail ?? detail.error ?? `${what} failed (${response.status})`);
+    // The refusal's code rides along, so a caller can say what it means and offer the way past it.
+    throw Object.assign(
+      new Error(detail.detail ?? detail.error ?? `${what} failed (${response.status})`),
+      { code: detail.error ?? null, status: response.status },
+    );
   }
   return (await response.json()) as T;
 }
@@ -184,21 +197,175 @@ export async function readForgeHistory<T>(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/vcs/${action}?${params.toString()}`,
   );
-  return unwrap<{ data?: T } & T>(response, 'Template history').then((body) => (body.data ?? body) as T);
+  return unwrap<{ data?: T } & T>(response, 'Template history').then(
+    (body) => (body.data ?? body) as T,
+  );
 }
 
+/** A write names its brand in its body; a delete (a stash drop) names it in its query, as a read does. */
 export async function writeForgeHistory<T>(
   brandId: string,
   assetId: string,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'DELETE',
   action: string,
   body: Record<string, unknown> = {},
 ): Promise<T> {
-  const response = await authorizedFetch(
-    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/vcs/${action}`,
-    { method, body: JSON.stringify({ brandId, ...body }) },
+  const path = `/api/ai-studio/templates/${encodeURIComponent(assetId)}/vcs/${action}`;
+  const response =
+    method === 'DELETE'
+      ? await authorizedFetch(`${path}?${new URLSearchParams({ brandId }).toString()}`, { method })
+      : await authorizedFetch(path, { method, body: JSON.stringify({ brandId, ...body }) });
+  return unwrap<{ data?: T } & T>(response, 'Template history').then(
+    (answer) => (answer.data ?? answer) as T,
   );
-  return unwrap<{ data?: T } & T>(response, 'Template history').then((answer) => (answer.data ?? answer) as T);
+}
+
+/** One move of a ref (`GET …/vcs/reflog`), newest first; `id` is what an undo of it names. */
+export type ForgeReflogEntry = {
+  id: string;
+  ref: string;
+  from: string | null;
+  to: string | null;
+  by: unknown;
+  at: string;
+  why: Record<string, unknown> | null;
+};
+/** Work put aside (`GET …/vcs/stashes`): the change's opset, the ref and version it came from. */
+export type ForgeStash = {
+  id: string;
+  ref: string;
+  base: string;
+  message: string | null;
+  by: unknown;
+  at: string;
+};
+/** A version `GET …/vcs/search` found, and the fields that matched. */
+export type ForgeSearchHit = {
+  versionId: string;
+  parent: string | null;
+  at: string;
+  by: unknown;
+  message: string | null;
+  refs: string[];
+  matches: Array<{ field: string; value: string }>;
+};
+
+/** The moves of the template's refs: who moved which, from where to where, when and why. */
+export const readForgeReflog = (brandId: string, assetId: string) =>
+  readForgeHistory<{ reflog: ForgeReflogEntry[] }>(brandId, assetId, 'reflog');
+
+/** Versions whose message, author or changed comp, layer or property names hold every word of `q`. */
+export const searchForgeHistory = (brandId: string, assetId: string, q: string) =>
+  readForgeHistory<{ results: ForgeSearchHit[]; pathsTruncated?: boolean }>(brandId, assetId, 'search', { q });
+
+export const readForgeStashes = (brandId: string, assetId: string) =>
+  readForgeHistory<{ stashes: ForgeStash[] }>(brandId, assetId, 'stashes');
+
+/** Drop work put aside; forge-store keeps its objects, only the entry goes. */
+export const dropForgeStash = (brandId: string, assetId: string, stashId: string) =>
+  writeForgeHistory(brandId, assetId, 'DELETE', `stashes/${encodeURIComponent(stashId)}`);
+
+/**
+ * Where a release lands: one render workspace (binding) and the template key it renders by. A
+ * target the registry knows only by its key has no binding.
+ */
+export type TemplateReleaseTarget = {
+  bindingId: string | null;
+  templateKey: string;
+  family?: string;
+  workspace?: string;
+};
+export type TemplateReleaseRow = {
+  id: string;
+  revisionId: string;
+  bindingId: string | null;
+  templateKey: string;
+  createdAt: string | null;
+  createdBy: string;
+};
+/** `GET …/releases?includeTargets=true`: the releases newest first, each target's head, the targets. */
+export type TemplateReleases = {
+  items: TemplateReleaseRow[];
+  heads: Array<{ bindingId: string | null; templateKey: string; releaseId: string | null }>;
+  targets?: TemplateReleaseTarget[];
+};
+/**
+ * A release or a rollback at one target, as the Backend's release routes take it
+ * (`templateReleaseRequestSchema` / `templateReleaseRollbackRequestSchema` in
+ * packages/contracts/src/media/template-versioning.ts, which this app's vendored contracts do not
+ * carry yet). `expectedReleaseId` is the target's head as read, so a release made meanwhile is
+ * refused instead of overwritten; the key makes a retried press land once.
+ */
+type TemplateReleaseMove = {
+  brandId: string;
+  bindingId?: string;
+  templateKey: string;
+  expectedReleaseId: string | null;
+  idempotencyKey: string;
+};
+export type TemplateReleaseRequest = TemplateReleaseMove & { revisionId: string };
+export type TemplateRollbackRequest = TemplateReleaseMove & { releaseId: string };
+
+/** A template's releases from the Backend's release registry, with the targets it can release to. */
+export async function fetchTemplateReleases(
+  brandId: string,
+  assetId: string,
+): Promise<TemplateReleases> {
+  const query = new URLSearchParams({ brandId, includeTargets: 'true' });
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/releases?${query}`,
+  );
+  return unwrap<TemplateReleases>(response, 'Template releases');
+}
+
+/**
+ * Releases a version, or with `releaseId` rolls a target back to an earlier release, through the
+ * Backend's release routes: they hold the plan check (403 `template_forge_tier_required`).
+ */
+export async function moveTemplateRelease(
+  assetId: string,
+  request: TemplateReleaseRequest | TemplateRollbackRequest,
+) {
+  const route = 'releaseId' in request ? 'releases/rollback' : 'releases';
+  const response = await authorizedFetch(
+    `/api/ai-studio/templates/${encodeURIComponent(assetId)}/${route}`,
+    { method: 'POST', body: JSON.stringify(request) },
+  );
+  return unwrap<{ release: TemplateReleaseRow; pointerEventId: string }>(
+    response,
+    'Template release',
+  );
+}
+
+/** One forge-store event: a ref of a template moved (`kind` says why: publish, merge, fetch, …). */
+export type ForgeEvent = {
+  template?: string;
+  ref?: string;
+  kind?: string;
+  seq?: string;
+};
+export type ForgeEventsPage = { events: ForgeEvent[]; next: string };
+
+/**
+ * forge-store's events on the brand's templates (Backend `/forge/events`). Without `since` it answers
+ * at once with the newest cursor; with it, it holds up to `wait` seconds until an event arrives.
+ */
+export async function readForgeEvents(
+  brandId: string,
+  { since, wait, signal }: { since: string | null; wait: number; signal?: AbortSignal },
+): Promise<ForgeEventsPage> {
+  const params = new URLSearchParams({ brandId });
+  if (since) params.set('since', since);
+  if (wait) params.set('wait', String(wait));
+  const response = await authorizedFetch(`/api/ai-studio/forge/events?${params.toString()}`, {
+    signal,
+  });
+  const page = await unwrap<Partial<ForgeEventsPage>>(response, 'Template events');
+  // A page without a cursor would have the loop ask again at once, forever: treat it as a failure.
+  if (typeof page.next !== 'string' || !Array.isArray(page.events)) {
+    throw new Error('template_events_malformed');
+  }
+  return { events: page.events, next: page.next };
 }
 
 /** The brand's templates a page at a time, newest first, until the list runs out. */
@@ -213,7 +380,8 @@ export async function* streamTemplateSources(
       limit: String(pageSize),
       ...(cursor ? { cursor } : {}),
     });
-    const page = parseResponse(templateSourceListResponseSchema,
+    const page = parseResponse(
+      templateSourceListResponseSchema,
       await unwrap(await authorizedFetch(`/api/ai-studio/templates?${params}`), 'Template list'),
     );
     yield page.items;
@@ -284,7 +452,10 @@ export async function previewTemplateRebind(input: {
     `/api/ai-studio/templates/${encodeURIComponent(input.assetId)}/rebind/preview`,
     { method: 'POST', body: JSON.stringify(input) },
   );
-  return parseResponse(templateRebindPreviewSchema, await unwrap(response, 'Source revision preview'));
+  return parseResponse(
+    templateRebindPreviewSchema,
+    await unwrap(response, 'Source revision preview'),
+  );
 }
 
 export async function confirmTemplateRebind(input: {
@@ -299,7 +470,10 @@ export async function confirmTemplateRebind(input: {
     `/api/ai-studio/templates/${encodeURIComponent(input.assetId)}/rebind/confirm`,
     { method: 'POST', body: JSON.stringify(input) },
   );
-  return parseResponse(templateRebindPreviewSchema, await unwrap(response, 'Source revision update'));
+  return parseResponse(
+    templateRebindPreviewSchema,
+    await unwrap(response, 'Source revision update'),
+  );
 }
 
 export async function fetchTemplateFonts(
@@ -319,7 +493,8 @@ export async function fetchTemplateFontCandidates(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/candidates?brandId=${encodeURIComponent(brandId)}`,
   );
-  return parseResponse(templateFontCandidatesResponseSchema,
+  return parseResponse(
+    templateFontCandidatesResponseSchema,
     await unwrap(response, 'Template font candidates'),
   );
 }
@@ -335,7 +510,10 @@ export async function setTemplateFontAlias(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/alias?brandId=${encodeURIComponent(brandId)}`,
     { method: 'POST', body: JSON.stringify(body) },
   );
-  return parseResponse(templateFontReadinessSchema, await unwrap(response, 'Template font substitution'));
+  return parseResponse(
+    templateFontReadinessSchema,
+    await unwrap(response, 'Template font substitution'),
+  );
 }
 
 export async function pushTemplateFonts(
@@ -349,7 +527,10 @@ export async function pushTemplateFonts(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/fonts/push?brandId=${encodeURIComponent(brandId)}`,
     { method: 'POST', body: JSON.stringify(body) },
   );
-  return parseResponse(templateFontPushResponseSchema, await unwrap(response, 'Template font install'));
+  return parseResponse(
+    templateFontPushResponseSchema,
+    await unwrap(response, 'Template font install'),
+  );
 }
 
 /** The workspaces this brand may build in. More than one is a supported, live shape. */
@@ -374,7 +555,8 @@ export async function discoverWorkspaceTemplates(
   const params = new URLSearchParams({ brandId });
   if (workspaceId) params.set('workspaceId', workspaceId);
   const response = await authorizedFetch(`/api/ai-studio/templates/discover?${params}`);
-  return parseResponse(workspaceTemplateDiscoveryResponseSchema,
+  return parseResponse(
+    workspaceTemplateDiscoveryResponseSchema,
     await unwrap<unknown>(response, 'Workspace templates'),
   );
 }
@@ -508,8 +690,10 @@ export async function fetchTemplateEvents(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/events?brandId=${encodeURIComponent(brandId)}`,
   );
-  return parseResponse(templateSourceEventsResponseSchema, await unwrap(response, 'Template activity'))
-    .events;
+  return parseResponse(
+    templateSourceEventsResponseSchema,
+    await unwrap(response, 'Template activity'),
+  ).events;
 }
 
 export type BrandFontSummary = {
@@ -658,7 +842,10 @@ export async function saveDesignArrangements(
     `/api/ai-studio/templates/${assetId}/design-arrangements`,
     { method: 'PUT', body: JSON.stringify({ brandId, ...save }) },
   );
-  return parseResponse(designArrangementsResponseSchema, await unwrap(response, 'Saving arrangements'));
+  return parseResponse(
+    designArrangementsResponseSchema,
+    await unwrap(response, 'Saving arrangements'),
+  );
 }
 
 /** The mirrored run row. The LIVE channel is Realtime; this is the mount backfill beside it. */
@@ -703,7 +890,10 @@ export async function fetchTemplateMappingReview(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${assetId}/mapping-review?brandId=${encodeURIComponent(brandId)}`,
   );
-  return parseResponse(templateMappingReviewSchema, await unwrap<unknown>(response, 'Template mapping'));
+  return parseResponse(
+    templateMappingReviewSchema,
+    await unwrap<unknown>(response, 'Template mapping'),
+  );
 }
 
 export type ForgeLadderAction = 'decisions' | 'draft' | 'smoke' | 'promote' | 'resume';
@@ -733,7 +923,8 @@ export async function fetchTemplateVariants(
 ): Promise<TemplateVariant[]> {
   const params = new URLSearchParams({ brandId, ...(assetId ? { assetId } : {}) });
   const response = await authorizedFetch(`/api/ai-studio/template-variants?${params}`);
-  return parseResponse(templateVariantsResponseSchema, await unwrap(response, 'Template variants')).items;
+  return parseResponse(templateVariantsResponseSchema, await unwrap(response, 'Template variants'))
+    .items;
 }
 
 export async function fetchTemplateAuthoringUserId(): Promise<string> {
@@ -769,7 +960,8 @@ export async function fetchTemplateAuthoringWorkspacePreview(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-workspace-preview?${query}`,
   );
-  return parseResponse(templateAuthoringWorkspacePreviewResponseSchema,
+  return parseResponse(
+    templateAuthoringWorkspacePreviewResponseSchema,
     await unwrap(response, 'Private workspace preview'),
   );
 }
@@ -779,22 +971,33 @@ export async function fetchTemplateAuthoringFontPreview(
   scope: { brandId: string; baseVersionId: string },
   font:
     | { fontId: string; postScriptName: string; sha256: string }
-    | { kind: 'workspace_package'; packageChecksum: string; postScriptName: string; sha256: string },
+    | {
+        kind: 'workspace_package';
+        packageChecksum: string;
+        postScriptName: string;
+        sha256: string;
+      },
   workspaceSeed?: { seedArtifactId: string; seedPackageChecksum: string; expectedRevision: number },
 ): Promise<{ bytes: ArrayBuffer; contentType: string; sha256: string }> {
   const packageFont = 'kind' in font;
-  if (packageFont && (!workspaceSeed || font.packageChecksum.toLowerCase() !== workspaceSeed.seedPackageChecksum.toLowerCase()))
+  if (
+    packageFont &&
+    (!workspaceSeed ||
+      font.packageChecksum.toLowerCase() !== workspaceSeed.seedPackageChecksum.toLowerCase())
+  )
     throw new Error('The package font does not match the attached private workspace seed.');
   const query = new URLSearchParams({
     ...scope,
     postScriptName: font.postScriptName,
     sha256: font.sha256,
     ...('fontId' in font ? { fontId: font.fontId } : { kind: font.kind }),
-    ...(workspaceSeed ? {
-      seedArtifactId: workspaceSeed.seedArtifactId,
-      seedPackageChecksum: workspaceSeed.seedPackageChecksum,
-      expectedRevision: String(workspaceSeed.expectedRevision),
-    } : {}),
+    ...(workspaceSeed
+      ? {
+          seedArtifactId: workspaceSeed.seedArtifactId,
+          seedPackageChecksum: workspaceSeed.seedPackageChecksum,
+          expectedRevision: String(workspaceSeed.expectedRevision),
+        }
+      : {}),
   });
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-font-preview?${query}`,
@@ -910,7 +1113,9 @@ export async function fetchTemplateAuthoringPreparation(
   const response = await authorizedFetch(
     `/api/ai-studio/templates/${encodeURIComponent(assetId)}/authoring-artifacts/${encodeURIComponent(artifactId)}/preparation?${query}`,
   );
-  const result = (await unwrap(response, 'Private package preparation')) as { preparation: unknown };
+  const result = (await unwrap(response, 'Private package preparation')) as {
+    preparation: unknown;
+  };
   return parseResponse(templateAuthoringPreparationSchema, result.preparation);
 }
 
@@ -964,8 +1169,11 @@ export async function fetchTemplateAuthoringNativeRenderFrame(
   const blob = await response.blob();
   const bytes = await blob.arrayBuffer();
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  const actual = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  if (actual !== sha256.toLowerCase()) throw new Error('Native sample checksum verification failed.');
+  const actual = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  if (actual !== sha256.toLowerCase())
+    throw new Error('Native sample checksum verification failed.');
   return { blob, sha256: actual, stale };
 }
 
@@ -1031,11 +1239,15 @@ export async function fetchTemplateRevisionVariants(
   assetId?: string,
   includeArchived = false,
 ) {
-  const query = new URLSearchParams({ brandId, ...(includeArchived ? { includeArchived: 'true' } : {}) });
+  const query = new URLSearchParams({
+    brandId,
+    ...(includeArchived ? { includeArchived: 'true' } : {}),
+  });
   const path = assetId
     ? `/api/ai-studio/templates/${encodeURIComponent(assetId)}/revision-variants?${query}`
     : `/api/ai-studio/templates/revision-variants?${query}`;
-  return parseResponse(templateRevisionVariantsResponseSchema,
+  return parseResponse(
+    templateRevisionVariantsResponseSchema,
     await unwrap(await authorizedFetch(path), 'Template revision variants'),
   ).items;
 }
@@ -1044,7 +1256,8 @@ export async function previewTemplateRevision(
   assetId: string,
   request: TemplateRevisionPreviewRequest,
 ) {
-  return parseResponse(templateLayerPreviewResponseSchema,
+  return parseResponse(
+    templateLayerPreviewResponseSchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/revisions/preview`,
@@ -1056,19 +1269,24 @@ export async function previewTemplateRevision(
 }
 
 export async function previewTemplateLayers(assetId: string, request: TemplateLayerPreviewRequest) {
-  return parseResponse(templateLayerPreviewResponseSchema,
+  return parseResponse(
+    templateLayerPreviewResponseSchema,
     await unwrap(
-      await authorizedFetch(`/api/ai-studio/templates/${encodeURIComponent(assetId)}/layer-preview`, {
-        method: 'POST',
-        body: JSON.stringify(request),
-      }),
+      await authorizedFetch(
+        `/api/ai-studio/templates/${encodeURIComponent(assetId)}/layer-preview`,
+        {
+          method: 'POST',
+          body: JSON.stringify(request),
+        },
+      ),
       'Layer preview',
     ),
   );
 }
 
 export async function saveTemplateRevision(assetId: string, request: SaveTemplateRevisionRequest) {
-  return parseResponse(templateRevisionSchema,
+  return parseResponse(
+    templateRevisionSchema,
     await unwrap(
       await authorizedFetch(`/api/ai-studio/templates/${encodeURIComponent(assetId)}/revisions`, {
         method: 'POST',
@@ -1089,7 +1307,8 @@ export async function fetchTemplateLayerInventory(
   versionId: string,
 ) {
   const query = new URLSearchParams({ brandId, versionId });
-  return parseResponse(templateLayerInventorySchema,
+  return parseResponse(
+    templateLayerInventorySchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/layers?${query}`,
@@ -1111,7 +1330,8 @@ export async function fetchTemplateLayerScene(
     versionId,
     ...(compId ? { compId: String(compId) } : {}),
   });
-  return parseResponse(templateLayerSceneSchema,
+  return parseResponse(
+    templateLayerSceneSchema,
     await unwrap(
       await authorizedFetch(
         `/api/ai-studio/templates/${encodeURIComponent(assetId)}/layer-scene?${query}`,
@@ -1172,7 +1392,8 @@ export async function fetchTemplateVariantDefaults(brandId: string) {
   );
   // A Backend that predates defaults has no such route: every family opens on its Original.
   if (response.status === 404) return [];
-  return parseResponse(templateVariantDefaultsResponseSchema,
+  return parseResponse(
+    templateVariantDefaultsResponseSchema,
     await unwrap(response, 'Template variant defaults'),
   ).items;
 }

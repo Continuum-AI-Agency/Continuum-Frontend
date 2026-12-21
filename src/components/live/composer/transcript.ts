@@ -71,6 +71,8 @@ export type TurnAnswer = {
   text: string;
   /** Tools the agent read for this turn, in order, once each. */
   tools: string[];
+  /** Of those, the ones still running (their result has not come back). */
+  pending?: string[];
   streaming: boolean;
   error?: string;
   /** What Jaina changed on the canvas itself (`manage_canvas`). */
@@ -89,7 +91,7 @@ type MessageLike = { role: string };
 type JainaMessageLike = MessageLike & { parts: ReadonlyArray<unknown>; metadata?: unknown };
 type OrganicMessageLike = MessageLike & {
   content: string;
-  toolCalls?: ReadonlyArray<{ toolName: string }>;
+  toolCalls?: ReadonlyArray<{ toolName: string; result?: unknown }>;
   error?: string;
   id: string;
 };
@@ -138,6 +140,15 @@ function jainaPartTool(part: unknown): string {
   if (!isRecord(part) || typeof part.type !== 'string') return '';
   if (part.type === 'dynamic-tool') return typeof part.toolName === 'string' ? part.toolName : '';
   return part.type.startsWith('tool-') ? part.type.slice('tool-'.length) : '';
+}
+
+const SETTLED = new Set(['output-available', 'output-error', 'output-denied']);
+
+/** The tool a part is still waiting on, or ''. */
+function jainaPartPending(part: unknown): string {
+  const tool = jainaPartTool(part);
+  if (!tool || !isRecord(part)) return '';
+  return typeof part.state === 'string' && SETTLED.has(part.state) ? '' : tool;
 }
 
 function canvasReceiptOf(part: unknown): LiveCanvasReceipt | null {
@@ -206,6 +217,7 @@ export function jainaAnswer(
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),
+    ...(live.busy && live.isLastTurn ? { pending: unique(parts.map(jainaPartPending)) } : {}),
     streaming: live.busy && live.isLastTurn,
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
     ...(canvas ? { canvas } : {}),
@@ -231,6 +243,19 @@ export function organicAnswer(
     tools: unique(
       slice.flatMap((message) => (message.toolCalls ?? []).map((call) => call.toolName)),
     ),
+    ...(slice.some((message) => message.id === streamingMessageId)
+      ? {
+          pending: unique(
+            slice
+              .filter((message) => message.id === streamingMessageId)
+              .flatMap((message) =>
+                (message.toolCalls ?? [])
+                  .filter((call) => call.result === undefined)
+                  .map((call) => call.toolName),
+              ),
+          ),
+        }
+      : {}),
     streaming: slice.some((message) => message.id === streamingMessageId),
     ...(error ? { error } : {}),
   };

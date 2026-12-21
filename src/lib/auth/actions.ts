@@ -216,6 +216,10 @@ export async function signInWithPasswordAction(
     }
 
     if (data?.user) await restoreAccountLocale(data.user.user_metadata);
+    // A password or e-mail-code sign-in is never an impersonation: a marker left by an
+    // impersonated session that ended without Sign out would otherwise label this user's own
+    // session as someone else's (src/lib/auth/impersonation.ts).
+    (await cookies()).delete(IMPERSONATION_COOKIE);
     revalidatePath('/', 'layout');
 
     return {
@@ -303,6 +307,10 @@ export async function verifyEmailCodeAction(
     }
 
     if (data?.user) await restoreAccountLocale(data.user.user_metadata);
+    // A password or e-mail-code sign-in is never an impersonation: a marker left by an
+    // impersonated session that ended without Sign out would otherwise label this user's own
+    // session as someone else's (src/lib/auth/impersonation.ts).
+    (await cookies()).delete(IMPERSONATION_COOKIE);
     revalidatePath('/', 'layout');
 
     return {

@@ -162,7 +162,10 @@ describe('NowPanel', () => {
     expect(menus.length).toBe(bodies.length);
     fireEvent.click(menus[0] as HTMLElement);
     const content = await screen.findByTestId('live-module-menu-content');
-    expect(content.querySelector('[data-testid="live-module-share-controls"]')).toBeTruthy();
+    // The menu's share controls load on intent (lazyPart), after the menu itself.
+    await waitFor(() =>
+      expect(content.querySelector('[data-testid="live-module-share-controls"]')).toBeTruthy(),
+    );
     expect(content.querySelector('[data-testid="live-compare-trigger"]')).toBeTruthy();
     expect(content.querySelector('[data-testid="live-explain-toggle"]')).toBeNull();
     expect(content.querySelector('[data-testid="live-module-visibility"]')).toBeNull();

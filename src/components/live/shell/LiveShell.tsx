@@ -7,14 +7,14 @@
 // place.
 //
 // V3.1 — the demo's window. On desktop the page is one screen under the app top bar and never
-// scrolls. The top bars (owner-approved mockup, 2026-12-14): bar 1 is the app header, whose slot
-// holds the panel tabs (LiveTabs: Ahora, the starter panels, the saved canvases — they replaced the
-// canvas column); bar 2 is LiveHeader, the open panel's tools. Under them the chat drawer (440px,
+// scrolls. One top bar (owner decision 2026-12-17, it was two): the app header, whose slot holds the
+// panel tabs (LiveTabs: Ahora, the starter panels, the saved canvases — they replaced the canvas
+// column) and then the open panel's tools (LiveHeader). Under it the chat drawer (440px,
 // resizable 320–640, toggled by "Chat") and the dotted canvas, whose modules are fitted to its
 // height. Below md everything stacks and the page scrolls. Sessions is not a tab: the tabs' "+"
 // menu opens it in place of the canvas (`?tab=sessions` still lands there), with a way back to
 // Ahora on top of it. Ejecutar is a tab (`?tab=execute`): its body (../execute/ExecuteView) is a
-// chunk of its own drawn in place of the canvas, and bar 2 then holds its agency/client switch.
+// chunk of its own drawn in place of the canvas, and the tools then hold its agency/client switch.
 // The recommended-actions sheet (InboxSheet) is the page's, opened from Ejecutar, the canvas's
 // module, a "since your last visit" line or the organic calendar.
 //
@@ -91,6 +91,7 @@ import { LiveVitals } from '../vitals/LiveVitals';
 import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
+import { LiveCanvasLanguage, useLiveCanvasLocale } from './LiveLocaleProvider';
 import { useLiveActions } from './useLiveActions';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
@@ -275,6 +276,8 @@ export function LiveShell({
 }: LiveShellProps) {
   const t = useTranslations('dashboard');
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
+  // What lands on the canvas is in the brand's language, whatever the page is in (2026-12-16).
+  const canvasLocale = useLiveCanvasLocale(locale);
   const toast = useToastContext();
   const [tab, setTab] = useState<LiveTab>(initialTab);
   // Below md the page is one column and the chat is a bottom sheet (../mobile).
@@ -391,11 +394,11 @@ export function LiveShell({
       module: { type: string; params: LiveParams } | null;
     }) => {
       if (question.module) {
-        place(question.module.type, question.module.params, question.because?.[locale]);
+        place(question.module.type, question.module.params, question.because?.[canvasLocale]);
       }
       ask(question.question[locale]);
     },
-    [ask, locale, place],
+    [ask, canvasLocale, locale, place],
   );
   /** A summary line or a brief action: an inbox Action opens the inbox, a module is placed. */
   const openSuggested = useCallback(
@@ -465,7 +468,8 @@ export function LiveShell({
             <LiveVitals brandId={brandId} />
             <section className={LIVE_STAGE_FRAME} data-testid="live-page">
               <div className="flex min-h-full flex-col gap-0 md:h-full" data-testid="live-shell">
-                {/* Bar 1's panel tabs live in the app header (LiveTabs portals them there). */}
+                {/* One top bar: the panel tabs and the open panel's tools sit in the app header (owner
+                    decision 2026-12-17; LiveTabsInHeader portals both there). */}
                 <LiveTabsInHeader
                   onOpenCanvas={openCanvas}
                   onShowSessions={showSessions}
@@ -474,27 +478,29 @@ export function LiveShell({
                   onOpenExecute={showExecute}
                   inExecute={tab === 'execute'}
                   executeAudience={executeAudience}
-                />
-                <LiveHeader
-                  onReviewStudio={
-                    openCanvasRow?.locked
-                      ? undefined
-                      : (roomId, nodeIds) =>
-                          place('canvas-run', {
-                            roomId,
-                            ...(nodeIds.length ? { nodeIds: JSON.stringify(nodeIds) } : {}),
-                          })
+                  tools={
+                    <LiveHeader
+                      onReviewStudio={
+                        openCanvasRow?.locked
+                          ? undefined
+                          : (roomId, nodeIds) =>
+                              place('canvas-run', {
+                                roomId,
+                                ...(nodeIds.length ? { nodeIds: JSON.stringify(nodeIds) } : {}),
+                              })
+                      }
+                      brandId={brandId}
+                      userId={userId}
+                      initialNow={initialNow ?? null}
+                      onOpenCanvas={openCanvas}
+                      chatOpen={chatOpen}
+                      onChatOpenChange={setChatOpen}
+                      tab={tab}
+                      executeAudience={executeAudience}
+                      onExecuteAudienceChange={setExecuteAudience}
+                      executeUpdatedAt={executeUpdatedAt}
+                    />
                   }
-                  brandId={brandId}
-                  userId={userId}
-                  initialNow={initialNow ?? null}
-                  onOpenCanvas={openCanvas}
-                  chatOpen={chatOpen}
-                  onChatOpenChange={setChatOpen}
-                  tab={tab}
-                  executeAudience={executeAudience}
-                  onExecuteAudienceChange={setExecuteAudience}
-                  executeUpdatedAt={executeUpdatedAt}
                 />
                 <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
                   <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
@@ -532,7 +538,9 @@ export function LiveShell({
                     {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                        <NowPanel initialNow={canvasId ? null : initialNow} />
+                        <LiveCanvasLanguage>
+                          <NowPanel initialNow={canvasId ? null : initialNow} />
+                        </LiveCanvasLanguage>
                       </div>
                     ) : tab === 'execute' ? (
                       <div

@@ -29,7 +29,7 @@ export function AutonomySummary({ counts }: { counts: Record<AutonomyLevel, numb
             initial={reduce ? false : { scaleX: 0 }}
             key={level}
             style={{ flexGrow: counts[level], flexBasis: 0 }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: index * 0.06 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: index * 0.06 }}
           />
         ))}
       </div>

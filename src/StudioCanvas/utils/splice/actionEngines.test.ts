@@ -54,19 +54,12 @@ const WAVE_3_VIDEO_ENGINES: ActionId[] = [
  */
 const PENDING_RUN_ACTION_WIRING: ActionId[] = [];
 
-/**
- * Worker ops implemented WITHOUT an entry in `ACTION_ENGINES`. `video.overlay` and
- * `video.watermark` build their plan on the main thread and post `start_timeline`;
- * `video.subtitles` orchestrates an authenticated transcribe round trip and then posts
- * `start_single_source`; `video.removeBackground` is the fourth — its matting runs on a
- * Cloud Run GPU, so its runner is an authenticated call and an SSE read rather than a
- * frame loop (`ORCHESTRATED_OPS` in runAction.ts). All four have a runner and an enabled
- * Run button but no engine here. Named rather than loosened, so a FIFTH op arriving this
- * way has to say so.
- */
+// These actions have their own runners. Keep the exact list shared by both routing checks.
 const IMPLEMENTED_OUTSIDE_THE_ENGINE_TABLE: ActionId[] = [
+  // These three prepare overlays on the main thread and post start_timeline.
   'video.overlay',
   'video.watermark',
+  'video.editorialCaptions',
   'video.subtitles',
   'video.removeBackground',
 ];
@@ -88,25 +81,13 @@ describe('ACTION_ENGINES', () => {
     expect(Object.keys(ACTION_ENGINES).sort()).toEqual([...WAVE_3_VIDEO_ENGINES].sort());
   });
 
-  it('leaves exactly the three worker ops that belong to another shell', () => {
+  it('leaves only enabled worker ops with their own runners outside the engine table', () => {
     // Named, not counted: an engine that quietly went missing would still pass a count.
     const missing = ACTION_IDS.filter(
       (id) => ACTION_DEFS[id].execution === 'worker' && !(id in ACTION_ENGINES),
     );
-    expect(missing.sort()).toEqual(
-      [
-        // The subtitles shell.
-        'video.subtitles',
-        // The burn-in shell.
-        'video.overlay',
-        'video.watermark',
-        // The matte lane. Its runner is complete and orchestrated (Cloud Run + SSE, see
-        // `ORCHESTRATED_OPS`), so it will never have a mediabunny engine here; it is
-        // held out of `isImplementedAction` for want of an L4 quota, not for want of
-        // code. Landed red with `feat(matte)` — named here rather than counted away.
-        'video.removeBackground',
-      ].sort(),
-    );
+    expect(missing.sort()).toEqual([...IMPLEMENTED_OUTSIDE_THE_ENGINE_TABLE].sort());
+    for (const id of missing) expect(isImplementedAction(id), id).toBe(true);
   });
 });
 

@@ -240,7 +240,15 @@ export function ConnectProviderPopover({
         } else if (result.warning === 'linkedin_no_admin_pages') {
           show({
             title: tUi('m_2ab1a45715'),
-            description: tUi('m_a64de6406e'),
+            description: tUi('m_feb81fbe07'),
+            variant: 'info',
+          });
+        } else if (result.warning === 'linkedin_no_posting_role') {
+          // An Analyst or Curator of the Page: connected, but LinkedIn lets only Super admins
+          // and Content admins post as the Page.
+          show({
+            title: tUi('m_2ab1a45715'),
+            description: tUi('m_a395a2eae4'),
             variant: 'info',
           });
         } else if (result.warning === 'meta_missing_publish_permission') {

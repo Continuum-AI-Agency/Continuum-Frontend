@@ -64,7 +64,7 @@ The codebase is a well-structured Next.js 16 / React 19 application with a clear
 
 **Severity:** MEDIUM
 
-- **Issue:** Multiple server-side API routes use `supabase.auth.getSession()` to verify auth, including `src/app/api/paid-media/campaign-indexes/route.ts`, `src/app/api/paid-media/timeline/route.ts`, and `src/app/api/paid-media/product-catalogs/route.ts`. Supabase's own security guidance warns that `getSession()` reads from an unverified cookie and should not be trusted on the server; `getUser()` performs a network round-trip to validate the JWT.
+- **Issue:** Multiple server-side API routes use `supabase.auth.getSession()` to verify auth, including `src/app/api/paid-media/campaign-indexes/route.ts` and `src/app/api/paid-media/product-catalogs/route.ts`. Supabase's own security guidance warns that `getSession()` reads from an unverified cookie and should not be trusted on the server; `getUser()` performs a network round-trip to validate the JWT.
 - **Impact:** A tampered session cookie could bypass auth checks in these routes.
 - **Fix approach:** Replace `supabase.auth.getSession()` with `supabase.auth.getUser()` in all server-side route handlers.
 
@@ -86,13 +86,12 @@ The codebase is a well-structured Next.js 16 / React 19 application with a clear
 
 - **Issue:** Several files far exceed maintainable size and mix responsibilities:
   - `src/lib/jaina/stream.ts` — 3,092 lines
-  - `src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx` — 3,033 lines, 12 `useEffect` calls
   - `src/components/paid-media/dashboard/CampaignAdSetWorkspace.tsx` — 2,876 lines
   - `src/lib/jaina/schemas.ts` — 2,722 lines
   - `src/components/organic/hooks/useDraftGeneration.ts` — 1,263 lines
   - `src/StudioCanvas/components/StudioCanvas.tsx` — 1,519 lines
 - **Impact:** Extremely difficult to maintain, reason about, and test. High cognitive load for modifications. Increased risk of unintended side effects in changes.
-- **Fix approach:** Extract sub-components and hooks from `CampaignTimelineWorkspace.tsx` first (highest complexity). Split `stream.ts` into stream, reducer, and event-handlers files. Decompose `schemas.ts` by domain.
+- **Fix approach:** Extract sub-components and hooks from `CampaignAdSetWorkspace.tsx` first (`CampaignTimelineWorkspace.tsx` was deleted with the DCO timeline, 2026-12-17). Split `stream.ts` into stream, reducer, and event-handlers files. Decompose `schemas.ts` by domain.
 
 ---
 

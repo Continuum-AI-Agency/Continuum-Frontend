@@ -178,7 +178,7 @@ export function buildAdminUserListSearchParams(
 // Admin console tabs -------------------------------------------------------
 
 // The admin console tabs, in render order. `users` is the default (no param).
-export const ADMIN_TABS = ['users', 'brands', 'workflows', 'audit', 'reports'] as const;
+export const ADMIN_TABS = ['users', 'brands', 'programs', 'workflows', 'audit', 'reports'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 // Coerce a raw `?tab=` value into a known tab, defaulting to `users`. Lets
@@ -211,6 +211,7 @@ export function buildAdminTabParams(currentParams: string, tab: AdminTab): strin
 export const ADMIN_AUDIT_ACTIONS = [
   'admin.user.set_admin',
   'admin.user.impersonation_link',
+  'admin.brand.view_as',
   'admin.member.remove',
   'admin.brand.update_tier',
   'admin.brand.set_product',

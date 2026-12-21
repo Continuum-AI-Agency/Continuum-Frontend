@@ -328,8 +328,9 @@ function beforeAfter(
 function BeforeAfterChart({ shape, locale }: FormChartProps<'figure'>) {
   const pair = beforeAfter(shape);
   if (!pair) return null;
+  // Text inks: the verdict fills (INK.good/bad) and the series blue fall under 4.5:1 as words.
   const ink =
-    pair.delta.good === true ? INK.good : pair.delta.good === false ? INK.bad : INK.accent;
+    pair.delta.good === true ? INK.goodText : pair.delta.good === false ? INK.badText : INK.text;
   return (
     <Chart height={70} label={shape.figure.label}>
       <g data-form-item={shape.figure.label}>
@@ -350,7 +351,7 @@ function BeforeAfterChart({ shape, locale }: FormChartProps<'figure'>) {
         >
           {fmt(shape.figure, pair.before, locale)}
         </text>
-        <text fill={INK.accent} fontSize={22} textAnchor="middle" x={160} y={48}>
+        <text fill={INK.muted} fontSize={22} textAnchor="middle" x={160} y={48}>
           →
         </text>
         <text

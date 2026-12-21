@@ -62,6 +62,19 @@ function envelopeFor(state: GalleryState, data: unknown): LiveModule['envelope']
   }
 }
 
+/**
+ * Forms drawn with a stress fixture (fixtures.ts) instead of the first one they fit: the shapes
+ * that broke them on real reads (marks piling up on one day, names with no spaces, a remainder
+ * part, expired thumbnails), so their baselines hold the hard case. Each stress fixture has the
+ * size of the one it replaces: a slot of another size would move every item after it.
+ */
+const STRESS_FIXTURE: Readonly<Record<string, string>> = {
+  'events-line': 'timeseries-events',
+  gallery: 'media_grid-expired',
+  treemap: 'table-ads',
+  'stacked-100': 'table-ads',
+};
+
 /** The primary fixture of each archetype (its key is the archetype itself). */
 function primaryFixtures(fixtures: readonly GalleryFixture[]): GalleryFixture[] {
   return LIVE_ARCHETYPES_LIST.map((archetype) => {
@@ -94,11 +107,16 @@ export function galleryItems(locale: GalleryLocale): {
     galleryModule(fixture, envelopeFor('ready', fixture.data), 'ready'),
   );
   const uncoveredForms: string[] = [];
+  const fitsForm = (candidate: LiveModule, formId: string) => {
+    const shape = shapeOfModule(candidate);
+    return shape ? candidatesFor(shape).some((fit) => fit.id === formId) : false;
+  };
   for (const form of LIVE_FORMS) {
-    const module = ready.find((candidate) => {
-      const shape = shapeOfModule(candidate);
-      return shape ? candidatesFor(shape).some((fit) => fit.id === form.id) : false;
-    });
+    const stress = STRESS_FIXTURE[form.id];
+    const module =
+      ready.find(
+        (candidate) => candidate.type === `gallery-${stress}` && fitsForm(candidate, form.id),
+      ) ?? ready.find((candidate) => fitsForm(candidate, form.id));
     if (!module) {
       uncoveredForms.push(form.id);
       continue;

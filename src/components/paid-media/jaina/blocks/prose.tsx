@@ -26,7 +26,12 @@
 //   `InlineProse` — a short structured string (an insight's summary, an action's clause).
 //                   No Streamdown: bold, marks and the item's own `highlight`, nothing else.
 
-import { type ProseMarkTone, type ProseSegment, parseProseMarks } from '@continuum/contracts';
+import {
+  type ProseMarkTone,
+  type ProseSegment,
+  parseProseMarks,
+  stripChatActions,
+} from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import type { Severity } from '@/lib/jaina/schemas';
@@ -56,12 +61,19 @@ const MARK_TEXT: Record<ProseMarkTone, string> = {
 /** The language a run of prose is written in, so a window mark's words can follow it. */
 const proseLanguage = (text: string): AnswerLanguage => (readsAsSpanish(text) ? 'es' : 'en');
 
-type ProseMarkProps = { tone: ProseMarkTone; value: string; language: AnswerLanguage };
+type ProseMarkProps = {
+  tone: ProseMarkTone;
+  value: string;
+  language: AnswerLanguage;
+  /** What the figure moved, when the mark carries it (`[risk: $168 MXN | +18%]`). */
+  change?: string;
+};
 
-export function ProseMark({ tone, value, language }: ProseMarkProps) {
+export function ProseMark({ tone, value, language, change }: ProseMarkProps) {
   return (
     <span className={MARK_TEXT[tone]} data-prose-mark={tone}>
       {tone === 'window' ? windowLabel(value, language) : value}
+      {change ? ` (${change})` : null}
     </span>
   );
 }
@@ -121,6 +133,7 @@ export function InlineProse({ text, highlight, severity }: InlineProseProps) {
           key={`m${index}`}
           tone={segment.tone}
           value={segment.value}
+          change={segment.change}
           language={language}
         />,
       );
@@ -224,7 +237,8 @@ export function JainaProse({
 }: JainaProseProps) {
   if (!content.trim()) return null;
   const language = proseLanguage(content);
-  const paragraphs = content
+  // A Live chat answer's action lines read as plain bullets here; the rows are the chat's.
+  const paragraphs = stripChatActions(content)
     .split(/\n{2,}/)
     .map((paragraph) => segmentParagraph(paragraph, citations));
   const plain = !paragraphs.some((runs) => runs.some((run) => run.kind !== 'text'));
@@ -273,6 +287,7 @@ export function JainaProse({
                   key={`m${runIndex}`}
                   tone={run.tone}
                   value={run.value}
+                  change={run.change}
                   language={language}
                 />
               );

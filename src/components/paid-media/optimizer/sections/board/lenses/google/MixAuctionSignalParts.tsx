@@ -272,7 +272,7 @@ export function TipMark({
             className={cn('absolute inset-0 block rounded-[inherit]', fillClassName)}
             initial={initial}
             style={{ background: color, transformOrigin: grow === 'y' ? '50% 100%' : '0% 50%' }}
-            transition={{ duration: 0.55, ease: EASE_OUT, delay }}
+            transition={{ duration: 0.3, ease: EASE_OUT, delay }}
           />
         ) : null}
         {children}

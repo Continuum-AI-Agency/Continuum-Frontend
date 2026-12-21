@@ -4,9 +4,10 @@
 // bar 2 (with "Nuevo creativo" on Fatiga creativa) and the real canvas, over a React Query cache
 // seeded with invented panels (__fixtures__/panels.ts). Queries never fetch; nothing is written.
 //
-//   ?panel=picker|promo|weekly|fatigue|cost   ?lang=es|en   ?theme=dark   ?menu=1 (fatigue's menu)
+//   ?panel=picker|promo|weekly|fatigue|cost|paid|creative|organic   ?lang=es|en
+//   ?side=chat (the chat's first-question guide) | question (one context question) beside the canvas   ?theme=dark   ?menu=1 (fatigue's menu)
 
-import type { LiveCanvas, LiveUseCaseKey } from '@continuum/contracts';
+import type { ContextQuestion, LiveUseCaseKey } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider } from 'next-intl';
@@ -16,12 +17,19 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { liveQueryKeys } from '@/lib/live/cache';
 import { SaveCanvasDialog } from '../canvases/CanvasNameDialog';
+import { ChatGuide } from '../composer/ChatGuide';
+import { chatCopy } from '../composer/copy';
+import { QuestionCard } from '../context/QuestionCard';
 import { LiveHeader } from '../header/LiveHeader';
 import { LiveTabsInHeader } from '../header/LiveTabs';
 import { NowPanel } from '../now/NowPanel';
 import { LiveContextProvider } from '../shell/LiveContext';
 import '../tokens.generated.css';
 import {
+  STARTER_PANEL_KEYS,
+  type StarterPanelKey,
+  starterPanel,
+  starterPanelId,
   USECASE_HARNESS_BRAND_ID,
   usecasePanel,
   usecasePanelId,
@@ -33,12 +41,6 @@ import { useCaseQueryKeys } from './api';
 const BRAND = USECASE_HARNESS_BRAND_ID;
 const USER = '00000000-0000-4000-8000-0000000000d1';
 const KEYS: readonly LiveUseCaseKey[] = ['promo', 'weekly', 'fatigue', 'cost'];
-/** The starters the tabs list first (the Backend's names, LIVE_STARTER_CANVASES). */
-const STARTER_NAMES = {
-  es: ['Pagos', 'Orgánico', 'Creativos'],
-  en: ['Paid', 'Organic', 'Creatives'],
-} as const;
-
 function seeded(locale: 'es' | 'en') {
   const client = new QueryClient({
     defaultOptions: {
@@ -47,16 +49,11 @@ function seeded(locale: 'es' | 'en') {
     },
   });
   const panels = KEYS.map((key) => usecasePanel(key, locale));
-  const starters: LiveCanvas[] = STARTER_NAMES[locale].map((name, index) => ({
-    ...(panels[0]?.canvas as LiveCanvas),
-    id: `00000000-0000-4000-8000-00000000b00${index + 1}`,
-    name,
-    moduleIds: [],
-  }));
+  const starters = STARTER_PANEL_KEYS.map((key) => starterPanel(key, locale));
   client.setQueryData(liveQueryKeys.canvases(BRAND), {
-    canvases: [...starters, ...panels.map((panel) => panel.canvas)],
+    canvases: [...starters, ...panels].map((panel) => panel.canvas),
   });
-  for (const panel of panels)
+  for (const panel of [...starters, ...panels])
     client.setQueryData(liveQueryKeys.canvas(BRAND, panel.canvas.id), panel);
   client.setQueryData(liveQueryKeys.now(BRAND), {
     ...usecasePanel('weekly', locale),
@@ -69,12 +66,41 @@ function seeded(locale: 'es' | 'en') {
   return client;
 }
 
+/** An invented context question, as the Backend asks it (App/live/context/probes.ts). */
+function harnessQuestion(locale: 'es' | 'en'): ContextQuestion {
+  const es = locale === 'es';
+  return {
+    key: 'margin',
+    question: {
+      es: '¿Cuánto ganas por cada venta, después de costos?',
+      en: 'How much do you make on each sale, after costs?',
+    },
+    options: [
+      { es: 'Menos de $500', en: 'Under $500' },
+      { es: '$500 a $1.500', en: '$500 to $1,500' },
+      { es: 'Más de $1.500', en: 'Over $1,500' },
+    ],
+    why: es
+      ? 'Sin el margen no se puede saber cuánto conviene pagar por un cliente.'
+      : 'Without the margin there is no telling how much a customer is worth paying for.',
+    foundWhileReading: es
+      ? 'Tus anuncios optimizan a formularios; no encontré precios ni margen.'
+      : 'Your ads optimize for forms; I found no prices or margin.',
+    factTemplate: es ? 'El margen por venta es {answer}.' : 'The margin per sale is {answer}.',
+  };
+}
+
 function Harness({ locale }: { locale: 'es' | 'en' }) {
   const params = useSearchParams();
   const panel = params.get('panel') ?? 'picker';
   const key = KEYS.find((k) => k === panel) ?? null;
+  const side =
+    params.get('side') === 'chat' ? 'chat' : params.get('side') === 'question' ? 'question' : null;
+  const starter = STARTER_PANEL_KEYS.find((k): k is StarterPanelKey => k === panel) ?? null;
   const [client] = useState(() => seeded(locale));
-  const [canvasId, setCanvasId] = useState<string | null>(key ? usecasePanelId(key) : null);
+  const [canvasId, setCanvasId] = useState<string | null>(
+    starter ? starterPanelId(starter) : key ? usecasePanelId(key) : null,
+  );
   useEffect(() => {
     if (params.get('menu') !== '1') return;
     const timer = setTimeout(
@@ -110,8 +136,22 @@ function Harness({ locale }: { locale: 'es' | 'en' }) {
                 chatOpen={false}
                 onChatOpenChange={() => undefined}
               />
-              <div className="min-h-0 flex-1">
-                <NowPanel />
+              <div className="flex min-h-0 flex-1">
+                <div className="min-h-0 min-w-0 flex-1">
+                  <NowPanel />
+                </div>
+                {side ? (
+                  <aside
+                    className="w-[360px] shrink-0 overflow-y-auto border-l border-[var(--live-chrome-line)] bg-[var(--live-surface)] p-3.5"
+                    data-testid="usecases-harness-side"
+                  >
+                    {side === 'chat' ? (
+                      <ChatGuide copy={chatCopy(locale).guide} onAsk={() => undefined} />
+                    ) : (
+                      <QuestionCard brandId={BRAND} question={harnessQuestion(locale)} />
+                    )}
+                  </aside>
+                ) : null}
               </div>
             </div>
             {panel === 'picker' ? (

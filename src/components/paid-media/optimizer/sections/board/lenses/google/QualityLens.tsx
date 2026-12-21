@@ -300,7 +300,7 @@ function Histogram({
                         backgroundColor: low ? BAR_COLOR.low : BAR_COLOR.rest,
                       }}
                       transition={{
-                        duration: 0.5,
+                        duration: 0.3,
                         delay: reduce ? 0 : index * 0.04,
                         ease: [0.22, 1, 0.36, 1],
                       }}
@@ -363,7 +363,7 @@ function ComponentRow({ split }: { split: ComponentSplit }) {
             key={rating}
             style={{ backgroundColor: RATING_COLOR[rating], flexGrow: split.spend[rating] }}
             title={`${word(RATING_LABEL[rating])} · ${pct(split.spend[rating] / split.rated)}`}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
       </span>

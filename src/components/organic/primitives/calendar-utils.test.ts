@@ -5,11 +5,18 @@ import {
   buildScaffoldForRange,
   buildUnscheduledDay,
   buildWeekDays,
+  localizeCalendarDay,
   makeCalendarDay,
+  placeholderTitler,
+  postsNotOnCalendar,
   sliceWeekDays,
   UNSCHEDULED_DAY_ID,
 } from './calendar-utils';
-import type { OrganicCalendarDay, OrganicCalendarDraft } from './types';
+import type {
+  OrganicCalendarDay,
+  OrganicCalendarDraft,
+  OrganicCalendarPostedContent,
+} from './types';
 
 const draft = (id: string): OrganicCalendarDraft =>
   ({ id, title: id, platforms: ['instagram'], slots: [] }) as unknown as OrganicCalendarDraft;
@@ -109,5 +116,103 @@ describe('buildUnscheduledDay', () => {
     expect(day.id).toBe(UNSCHEDULED_DAY_ID);
     expect(day.label).toBe('Unscheduled');
     expect(day.slots).toEqual([]);
+  });
+});
+
+describe('placeholderTitler', () => {
+  const spanish = placeholderTitler({
+    newPost: 'Nueva publicación',
+    newPlatformPost: (platform) => `Nueva publicación para ${platform}`,
+  });
+  const titled = (title: string, platforms: string[]) =>
+    ({ title, platforms }) as unknown as OrganicCalendarDraft;
+
+  it('names an untouched quick-create title after the platform the post is on now', () => {
+    // Stored in English as "New Instagram post", then moved to LinkedIn (Chris Coneo, Dec 10).
+    expect(spanish(titled('New Instagram post', ['linkedin']))).toBe(
+      'Nueva publicación para LinkedIn',
+    );
+    expect(spanish(titled('Nueva publicación para Instagram', ['youtube']))).toBe(
+      'Nueva publicación para YouTube',
+    );
+    expect(spanish(titled('New Instagram post', ['instagram', 'facebook']))).toBe(
+      'Nueva publicación',
+    );
+    // Untitled rows come back from persistence as the English "Saved draft" (Chris Coneo, Dec 11).
+    expect(spanish(titled('Saved draft', ['tiktok']))).toBe('Nueva publicación para TikTok');
+  });
+
+  it('leaves a title the user or the agent wrote alone', () => {
+    expect(spanish(titled('Lanzamiento de diciembre', ['linkedin']))).toBe(
+      'Lanzamiento de diciembre',
+    );
+  });
+
+  it('is what the grid shows for each draft of a day', () => {
+    const day = dayWith('2026-12-10', [
+      { ...draft('a'), title: 'New Instagram post', platforms: ['linkedin'] },
+    ]);
+    const shown = localizeCalendarDay(day, 'es', 'Sin programar', spanish);
+    expect(shown.slots[0].title).toBe('Nueva publicación para LinkedIn');
+    expect(day.slots[0].title).toBe('New Instagram post');
+  });
+});
+
+describe('postsNotOnCalendar', () => {
+  const DAY = '2026-12-14';
+  const post = (
+    id: string,
+    platform: string,
+    extra: Partial<OrganicCalendarPostedContent> = {},
+  ): OrganicCalendarPostedContent =>
+    ({
+      id,
+      source: 'published_posts',
+      platform,
+      externalPostId: `ext-${id}`,
+      timestamp: `${DAY}T15:00:00Z`,
+      dayId: DAY,
+      timeLabel: '10:00 AM',
+      title: id,
+      ...extra,
+    }) as OrganicCalendarPostedContent;
+  const published = (
+    id: string,
+    platforms: string[],
+    extra: Partial<OrganicCalendarDraft> = {},
+  ): OrganicCalendarDraft =>
+    ({ ...draft(id), platforms, status: 'published', ...extra }) as OrganicCalendarDraft;
+
+  it('counts a published draft and its platform post once', () => {
+    const days = [
+      dayWith(DAY, [
+        published('ig', ['instagram'], { instagram_post_id: 'ext-ig-post' }),
+        published('fb', ['facebook']),
+        {
+          ...draft('planned'),
+          platforms: ['linkedin'],
+          status: 'scheduled',
+        } as OrganicCalendarDraft,
+      ]),
+    ];
+    const posts = [
+      post('ig-post', 'instagram'),
+      post('fb-post', 'facebook'),
+      post('li-post', 'linkedin'),
+      post('native-fb', 'facebook', { source: 'external' }),
+    ];
+    expect(postsNotOnCalendar(posts, days).map((p) => p.id)).toEqual(['li-post', 'native-fb']);
+  });
+
+  it('lets each network of a published multi-platform post claim its own post', () => {
+    const card = published('group', ['instagram', 'facebook', 'linkedin'], {
+      groupMembers: [
+        { backendDraftId: 'r1', platform: 'instagram', status: 'published', accountId: null },
+        { backendDraftId: 'r2', platform: 'facebook', status: 'published', accountId: null },
+        { backendDraftId: 'r3', platform: 'linkedin', status: 'scheduled', accountId: null },
+      ],
+    });
+    const posts = [post('a', 'instagram'), post('b', 'facebook'), post('c', 'facebook')];
+    expect(postsNotOnCalendar(posts, [dayWith(DAY, [card])]).map((p) => p.id)).toEqual(['c']);
   });
 });

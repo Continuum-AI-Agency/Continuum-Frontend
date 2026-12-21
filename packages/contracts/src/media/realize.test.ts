@@ -77,6 +77,16 @@ describe('mediaRealizeFrameSchema', () => {
     ).toBe(true);
   });
 
+  it('tells the caller a realize_ready render went without brand grounding', () => {
+    const frame = { type: 'realize_ready', draftId: 'd1', kind: 'image' } as const;
+    expect(
+      mediaRealizeFrameSchema.safeParse({ ...frame, warnings: ['brand_grounding_skipped'] }).success,
+    ).toBe(true);
+    expect(mediaRealizeFrameSchema.safeParse({ ...frame, warnings: ['made_up'] }).success).toBe(
+      false,
+    );
+  });
+
   it('rejects a base64 data: URL as a publishing asset storageUrl', () => {
     expect(
       mediaRealizeFrameSchema.safeParse({

@@ -39,6 +39,7 @@ describe('jainaAnswer', () => {
     expect(jainaAnswer(jainaMessages, 1, { busy: true, isLastTurn: true })).toEqual({
       text: '',
       tools: [],
+      pending: [],
       streaming: true,
     });
     expect(jainaAnswer(jainaMessages, 2, { busy: false, isLastTurn: true })).toBeNull();
@@ -61,9 +62,24 @@ describe('organicAnswer', () => {
     expect(organicAnswer(messages, 1, 'a2')).toEqual({
       text: '',
       tools: [],
+      pending: [],
       streaming: true,
       error: 'boom',
     });
+  });
+
+  it('a tool with no result yet is pending while its message streams', () => {
+    const running = [
+      { id: 'u1', role: 'user', content: 'q1' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ toolName: 'getTopPosts', result: {} }, { toolName: 'getAccountMetrics' }],
+      },
+    ];
+    expect(organicAnswer(running, 0, 'a1')?.pending).toEqual(['getAccountMetrics']);
+    expect(organicAnswer(running, 0, null)?.pending).toBeUndefined();
     expect(organicTurnCount(messages)).toBe(2);
   });
 });

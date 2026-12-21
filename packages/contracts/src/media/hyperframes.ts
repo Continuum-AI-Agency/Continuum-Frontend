@@ -157,3 +157,32 @@ export const hyperframesFilmSchema = z
   .object({ assetId: z.string().uuid(), versionId: z.string().uuid(), url: z.string().url() })
   .strict();
 export type HyperframesFilm = z.infer<typeof hyperframesFilmSchema>;
+
+/**
+ * A film renders for minutes and the edge cuts a request at 100 s, so a caller asks for a job
+ * (`POST …/hyperframes/films?async=1` → 202) and polls `GET …/hyperframes/films/:jobId`.
+ */
+export const hyperframesFilmJobStartedSchema = z.object({ jobId: z.string().uuid() }).strict();
+export type HyperframesFilmJobStarted = z.infer<typeof hyperframesFilmJobStartedSchema>;
+
+/**
+ * A polled film job: still rendering (`attempt` > 1 after a Backend restart re-ran it), or filed
+ * in the Library. A failed job answers its refusal as the HTTP error the render raised.
+ */
+export const hyperframesFilmJobSchema = z.discriminatedUnion('state', [
+  z
+    .object({
+      jobId: z.string().uuid(),
+      state: z.literal('running'),
+      attempt: z.number().int().min(1),
+    })
+    .strict(),
+  z
+    .object({ jobId: z.string().uuid(), state: z.literal('done'), film: hyperframesFilmSchema })
+    .strict(),
+]);
+export type HyperframesFilmJob = z.infer<typeof hyperframesFilmJobSchema>;
+
+/** How often a caller polls a film job, and how long it waits before handing the film to the Library. */
+export const HYPERFRAMES_FILM_POLL_MS = 3_000;
+export const HYPERFRAMES_FILM_DEADLINE_MS = 20 * 60_000;

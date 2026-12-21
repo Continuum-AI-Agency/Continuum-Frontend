@@ -20,6 +20,7 @@ import {
   type GalleryLocale,
   galleryFixtures,
 } from '../../__gallery__/fixtures';
+import { starterRead } from './starterData';
 
 export const USECASE_HARNESS_BRAND_ID = GALLERY_BRAND_ID;
 
@@ -58,6 +59,49 @@ export const USECASE_PANEL_TYPES: Record<LiveUseCaseKey, readonly string[]> = {
   ],
 };
 
+/** The proposed default panels (owner review, 2026-12-17): same modules, same order, every brand. */
+export type StarterPanelKey = 'paid' | 'creative' | 'organic';
+export const STARTER_PANEL_KEYS: readonly StarterPanelKey[] = ['paid', 'creative', 'organic'];
+export const STARTER_PANEL_TYPES: Record<StarterPanelKey, readonly string[]> = {
+  // Performance Plus's dashboard: the accounts, the cost over time, the campaigns, the ads, pacing.
+  paid: [
+    'paid-channels-glance',
+    'paid-metric-trend',
+    'paid-top-campaigns',
+    'paid-top-ads',
+    'paid-budget-pacing',
+  ],
+  // Performance Plus's creative insights and Organic Plus's "what's working": every creative named
+  // is shown as its picture.
+  creative: [
+    'creative-scale-pause',
+    'creative-life',
+    'creative-angle-winners',
+    'creative-hook-posts',
+    'organic-reels-retention',
+  ],
+  // Organic Plus's metrics tab: the account's KPIs, its trend, the period, the posts, formats, audience.
+  organic: [
+    'organic-kpi-strip',
+    'organic-daily-trend',
+    'organic-period-compare',
+    'organic-top-posts',
+    'organic-format-mix',
+    'organic-audience-age',
+  ],
+};
+const STARTER_NAMES_OF: Record<StarterPanelKey, Record<GalleryLocale, string>> = {
+  paid: { es: 'Canales pagos', en: 'Paid channels' },
+  creative: { es: 'Creativos', en: 'Creatives' },
+  organic: { es: 'Orgánico', en: 'Organic' },
+};
+const STARTER_IDS: Record<StarterPanelKey, string> = {
+  paid: '00000000-0000-4000-8000-00000000b001',
+  organic: '00000000-0000-4000-8000-00000000b002',
+  creative: '00000000-0000-4000-8000-00000000b003',
+};
+export const starterPanelId = (key: StarterPanelKey) => STARTER_IDS[key];
+
 const PANEL_IDS: Record<LiveUseCaseKey, string> = {
   promo: '00000000-0000-4000-8000-00000000c001',
   weekly: '00000000-0000-4000-8000-00000000c002',
@@ -87,20 +131,47 @@ function fatigueAlert(locale: GalleryLocale) {
 }
 
 export function usecasePanel(key: LiveUseCaseKey, locale: GalleryLocale): LiveNowResponse {
+  return panelOf(
+    PANEL_IDS[key],
+    LIVE_USECASE_TITLES[key][locale],
+    USECASE_PANEL_TYPES[key],
+    locale,
+    (type) =>
+      key === 'fatigue' && type === 'paid-fatigue-watch' ? fatigueAlert(locale) : undefined,
+  );
+}
+
+export function starterPanel(key: StarterPanelKey, locale: GalleryLocale): LiveNowResponse {
+  return panelOf(
+    STARTER_IDS[key],
+    STARTER_NAMES_OF[key][locale],
+    STARTER_PANEL_TYPES[key],
+    locale,
+    (type) => starterRead(type, locale),
+  );
+}
+
+function panelOf(
+  canvasId: string,
+  name: string,
+  types: readonly string[],
+  locale: GalleryLocale,
+  override: (type: string) => unknown,
+): LiveNowResponse {
   const fixtures = galleryFixtures(locale);
-  const canvasId = PANEL_IDS[key];
-  const modules: LiveModule[] = USECASE_PANEL_TYPES[key].flatMap((type, index) => {
+  const moduleId = (index: number) =>
+    `${canvasId.slice(0, -4)}${String(index + 1).padStart(2, '0')}${canvasId.slice(-2)}`;
+  const modules: LiveModule[] = types.flatMap((type, index) => {
     const entry = getLiveCatalogEntry(type);
     if (!entry) return [];
     const fixture =
       fixtures.find((f) => f.key === entry.archetype) ??
       fixtures.find((f) => f.archetype === entry.archetype);
     if (!fixture) return [];
-    const data =
-      key === 'fatigue' && type === 'paid-fatigue-watch' ? fatigueAlert(locale) : fixture.data;
+    const data = override(type) ?? fixture.data;
     return [
       {
-        id: moduleId(key, index),
+        id: moduleId(index),
         brandId: GALLERY_BRAND_ID,
         canvasId,
         type,
@@ -127,7 +198,7 @@ export function usecasePanel(key: LiveUseCaseKey, locale: GalleryLocale): LiveNo
   const canvas: LiveCanvas = {
     id: canvasId,
     brandId: GALLERY_BRAND_ID,
-    name: LIVE_USECASE_TITLES[key][locale],
+    name,
     kind: 'saved',
     locked: true,
     moduleIds: modules.map((module) => module.id),

@@ -13,7 +13,7 @@ import { drawActiveCaption } from './drawCaptions';
 import { drawFrameComposition } from './frameComposition';
 import { drawEffectFrame } from './frameDraw';
 import { drawCanvasBackground } from './letterbox';
-import { atDecodableTime, sourceSecAt } from './sourceClock';
+import { atDecodableTime, framesAtSourceTimes, sourceSecAt } from './sourceClock';
 
 // Renders the overlap window of an OVERLAP transition (crossDissolve, slide, wipe,
 // zoom, spin, blur, whip, zoomBlur, glitch): the outgoing clip's tail and the incoming clip's head composited on
@@ -261,32 +261,32 @@ export type CrossDissolveClip =
     }
   | { kind: 'image'; bitmap: ImageBitmap; durationSec: number; effects?: ClipEffectSpec };
 
-type FrameProvider = {
-  frameAt: (
-    sourceSec: number,
-  ) => Promise<{ image: CanvasImageSource; width: number; height: number } | null>;
-};
-
-async function makeFrameProvider(
+async function* overlapFrames(
   mb: MediabunnyModule,
   clip: CrossDissolveClip,
-): Promise<FrameProvider> {
+  count: number,
+  sourceTime: (index: number, video: Extract<CrossDissolveClip, { kind: 'video' }>) => number,
+): AsyncGenerator<Frame | null, void> {
   if (clip.kind === 'image') {
     const frame = { image: clip.bitmap, width: clip.bitmap.width, height: clip.bitmap.height };
-    return { frameAt: async () => frame };
+    for (let i = 0; i < count; i++) yield frame;
+    return;
   }
   const track = await clip.input.getPrimaryVideoTrack();
-  if (!track) return { frameAt: async () => null };
+  if (!track) return;
   const width = await track.getCodedWidth();
   const height = await track.getCodedHeight();
-  const sink = new mb.CanvasSink(track);
   const firstFrameSec = await track.getFirstTimestamp();
-  return {
-    frameAt: async (sourceSec) => {
-      const wrapped = await sink.getCanvas(atDecodableTime(sourceSec, firstFrameSec));
-      return wrapped ? { image: wrapped.canvas, width, height } : null;
-    },
-  };
+  const times = Array.from({ length: count }, (_, i) =>
+    atDecodableTime(sourceTime(i, clip), firstFrameSec),
+  );
+  // Reverse playback buffers several frames, so only reuse a canvas for forward clocks.
+  const forward = times.every((time, i) => i === 0 || time >= times[i - 1]);
+  const sink = new mb.CanvasSink(track, forward ? { poolSize: 1 } : {});
+  const frames = count === 1 ? [await sink.getCanvas(times[0])] : framesAtSourceTimes(sink, times);
+  for await (const wrapped of frames) {
+    yield wrapped ? { image: wrapped.canvas, width, height } : null;
+  }
 }
 
 const clipOutputDuration = (clip: CrossDissolveClip): number =>
@@ -334,93 +334,96 @@ export async function appendOverlapTransition(params: {
   const snapshotLocal =
     params.frameTimeSec === undefined ? undefined : params.frameTimeSec - outputStart;
   if (snapshotLocal !== undefined && (snapshotLocal < 0 || snapshotLocal >= overlap)) return;
-  const outProvider = await makeFrameProvider(mb, outgoing);
-  const inProvider = await makeFrameProvider(mb, incoming);
 
   const outDuration = clipOutputDuration(outgoing);
   const inDuration = clipOutputDuration(incoming);
 
   const frameDuration = 1 / OVERLAP_FPS;
-  const frameCount = Math.max(1, Math.round(overlap * OVERLAP_FPS));
+  const frameCount =
+    snapshotLocal === undefined ? Math.max(1, Math.round(overlap * OVERLAP_FPS)) : 1;
+  const localTime = (i: number) => snapshotLocal ?? i * frameDuration;
+  const outFrames = overlapFrames(mb, outgoing, frameCount, (i, video) =>
+    video.clock
+      ? sourceSecAt(video.clock, outDuration - overlap + localTime(i), video.range)
+      : video.range.endSec - (overlap - localTime(i)) * video.speed,
+  );
+  const inFrames = overlapFrames(mb, incoming, frameCount, (i, video) =>
+    video.clock
+      ? sourceSecAt(video.clock, localTime(i), video.range)
+      : video.range.startSec + localTime(i) * video.speed,
+  );
 
-  for (let frame = 0; frame < frameCount; frame += 1) {
-    throwIfAborted(signal);
-    const u = snapshotLocal ?? frame * frameDuration;
-    const t = overlap > 0 ? Math.min(1, u / overlap) : 1;
+  try {
+    for (let frame = 0; frame < frameCount; frame += 1) {
+      throwIfAborted(signal);
+      const u = localTime(frame);
+      const t = overlap > 0 ? Math.min(1, u / overlap) : 1;
 
-    // Source time within each clip: the outgoing clip's tail, the incoming's head.
-    const outSourceSec =
-      outgoing.kind !== 'video'
-        ? 0
-        : outgoing.clock
-          ? sourceSecAt(outgoing.clock, outDuration - overlap + u, outgoing.range)
-          : outgoing.range.endSec - (overlap - u) * outgoing.speed;
-    const inSourceSec =
-      incoming.kind !== 'video'
-        ? 0
-        : incoming.clock
-          ? sourceSecAt(incoming.clock, u, incoming.range)
-          : incoming.range.startSec + u * incoming.speed;
-    const outFrame = await outProvider.frameAt(outSourceSec);
-    const inFrame = await inProvider.frameAt(inSourceSec);
+      const outFrame = (await outFrames.next()).value;
+      const inFrame = (await inFrames.next()).value;
 
-    // Normalized clip time keeps Ken Burns/animated effects continuous.
-    const outT = outDuration > 0 ? (outDuration - overlap + u) / outDuration : 0;
-    const inT = inDuration > 0 ? u / inDuration : 0;
+      // Normalized clip time keeps Ken Burns/animated effects continuous.
+      const outT = outDuration > 0 ? (outDuration - overlap + u) / outDuration : 0;
+      const inT = inDuration > 0 ? u / inDuration : 0;
 
-    const xform = overlapTransitionAt(type, t, targetWidth, targetHeight);
-    const outputTimestamp = outputStart + u;
-    const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp) : [];
-    await drawFrameComposition({
-      drawBase: async () => {
-        drawCanvasBackground(ctx, targetWidth, targetHeight, params.backgroundColor);
-        if (outFrame) {
-          await drawOverlapLayer(
-            ctx,
-            outFrame,
-            outgoing.effects,
-            outT,
-            xform.outgoing,
-            targetWidth,
-            targetHeight,
-            outDuration - overlap + u,
-            params.backgroundColor,
-          );
-        }
-        if (inFrame) {
-          await drawOverlapLayer(
-            ctx,
-            inFrame,
-            incoming.effects,
-            inT,
-            xform.incoming,
-            targetWidth,
-            targetHeight,
-            u,
-            params.backgroundColor,
-          );
-        }
-      },
-      ...(compositeOverlays ? { drawOverlays: () => compositeOverlays(ctx, outputTimestamp) } : {}),
-      ...(activeCues.length
-        ? {
-            drawCaption: () => {
-              for (const cue of activeCues) {
-                drawActiveCaption(
-                  ctx,
-                  cue,
-                  outputTimestamp,
-                  targetWidth,
-                  targetHeight,
-                  captionStyle,
-                );
-              }
-            },
+      const xform = overlapTransitionAt(type, t, targetWidth, targetHeight);
+      const outputTimestamp = outputStart + u;
+      const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp) : [];
+      await drawFrameComposition({
+        drawBase: async () => {
+          drawCanvasBackground(ctx, targetWidth, targetHeight, params.backgroundColor);
+          if (outFrame) {
+            await drawOverlapLayer(
+              ctx,
+              outFrame,
+              outgoing.effects,
+              outT,
+              xform.outgoing,
+              targetWidth,
+              targetHeight,
+              outDuration - overlap + u,
+              params.backgroundColor,
+            );
           }
-        : {}),
-    });
-    if (snapshotLocal !== undefined) return;
-    await videoSource.add(outputStart + u, frameDuration);
-    params.onFrameProgress?.(u);
+          if (inFrame) {
+            await drawOverlapLayer(
+              ctx,
+              inFrame,
+              incoming.effects,
+              inT,
+              xform.incoming,
+              targetWidth,
+              targetHeight,
+              u,
+              params.backgroundColor,
+            );
+          }
+        },
+        ...(compositeOverlays
+          ? { drawOverlays: () => compositeOverlays(ctx, outputTimestamp) }
+          : {}),
+        ...(activeCues.length
+          ? {
+              drawCaption: () => {
+                for (const cue of activeCues) {
+                  drawActiveCaption(
+                    ctx,
+                    cue,
+                    outputTimestamp,
+                    targetWidth,
+                    targetHeight,
+                    captionStyle,
+                  );
+                }
+              },
+            }
+          : {}),
+      });
+      if (snapshotLocal !== undefined) return;
+      await videoSource.add(outputStart + u, frameDuration);
+      params.onFrameProgress?.(u);
+    }
+  } finally {
+    await Promise.all([outFrames.return(), inFrames.return()]);
   }
 }

@@ -24,7 +24,8 @@
 
 import { afterEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
+import { render } from '@/i18n/__tests__/render';
 import { createElement } from 'react';
 import { applyOrganicFrame } from '@/components/organic/agent/applyOrganicFrame';
 import { PipelineCard } from '@/components/organic/agent/PipelineCard';

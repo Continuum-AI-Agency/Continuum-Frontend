@@ -70,6 +70,8 @@ export type PlannerDraftMediaPatch = z.infer<typeof plannerDraftMediaPatchSchema
 export const PLANNER_EDITABLE_FIELDS = [
   'caption',
   'hashtags',
+  'title',
+  'description',
   'format',
   'titleTopic',
   'creativeDirection',
@@ -105,10 +107,17 @@ export function plannerCaptionTooLong(
   };
 }
 
+/** YouTube rejects a `snippet.title` over 100 characters. */
+export const YOUTUBE_TITLE_MAX_LENGTH = 100;
+
 export const plannerDraftFieldPatchSchema = z
   .object({
     caption: z.string().max(CAPTION_MAX_ANY_PLATFORM).optional(),
     hashtags: plannerHashtagTiersSchema.optional(),
+    /** YouTube only: the video title (`copy.title`). Sent as its own field, never inside the caption. */
+    title: z.string().max(YOUTUBE_TITLE_MAX_LENGTH).optional(),
+    /** YouTube only: the video description (`copy.description`). */
+    description: z.string().max(CAPTION_MAX_ANY_PLATFORM).optional(),
     format: z.string().min(1).optional(),
     titleTopic: z.string().optional(),
     creativeDirection: z.string().optional(),
@@ -150,6 +159,34 @@ export const plannerDraftFieldPatchSchema = z
   });
 export type PlannerDraftFieldPatch = z.infer<typeof plannerDraftFieldPatchSchema>;
 
+/** The copy fields: an edit naming only these may land on an approved or scheduled post in place. */
+export const PLANNER_COPY_FIELDS = ['caption', 'hashtags', 'title', 'description'] as const;
+
+/** Does this patch change only the post's copy (no schedule, format, media, account or options)? */
+export function plannerFieldPatchIsCopyOnly(patch: PlannerDraftFieldPatch): boolean {
+  const copyFields: readonly string[] = PLANNER_COPY_FIELDS;
+  return PLANNER_EDITABLE_FIELDS.every(
+    (field) => patch[field] === undefined || copyFields.includes(field),
+  );
+}
+
+/**
+ * What a field edit's response adds about its copy (`PATCH /api/organic/calendar/drafts/:id/fields`
+ * and MCP `planner_manage edit_copy`): the caption guard's warnings for a caption saved as typed,
+ * and, on an approved or scheduled post edited in place, whether it can still publish.
+ */
+export const plannerCopyEditOutcomeSchema = z.object({
+  caption_warnings: z.array(z.string()).optional(),
+  publishability: z
+    .object({
+      publishable: z.boolean(),
+      blockers: z.array(z.object({ reason: z.string(), message: z.string() }).passthrough()),
+    })
+    .passthrough()
+    .optional(),
+});
+export type PlannerCopyEditOutcome = z.infer<typeof plannerCopyEditOutcomeSchema>;
+
 /** A `timeOfDay` without a `dayId` cannot be composed into an instant. */
 export function plannerFieldPatchTouchesSchedule(patch: PlannerDraftFieldPatch): boolean {
   return patch.dayId !== undefined || patch.timeOfDay !== undefined;
@@ -174,6 +211,8 @@ export function plannerFieldPatchToContentJson(
   const copy: Record<string, unknown> = {};
   if (patch.caption !== undefined) copy.caption = patch.caption;
   if (patch.hashtags !== undefined) copy.hashtags = patch.hashtags;
+  if (patch.title !== undefined) copy.title = patch.title;
+  if (patch.description !== undefined) copy.description = patch.description;
   if (Object.keys(copy).length > 0) contentJson.copy = copy;
 
   const content: Record<string, unknown> = {};

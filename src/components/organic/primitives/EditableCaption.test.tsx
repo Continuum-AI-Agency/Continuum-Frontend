@@ -12,7 +12,7 @@ mock.module('@/components/ui/textarea', () => ({
 
 afterAll(() => mock.restore());
 
-import { CaptionCharCount, EditableCaption } from './EditableCaption';
+import { CaptionCharCount, CaptionGuardNotice, EditableCaption } from './EditableCaption';
 
 describe('EditableCaption', () => {
   beforeEach(() => cleanup());
@@ -118,5 +118,32 @@ describe('CaptionCharCount', () => {
     cleanup();
     render(<CaptionCharCount caption={caption} platform="instagram" />);
     expect(screen.getByText('2,600 / 2,200').className).toContain('text-destructive');
+  });
+});
+
+describe('CaptionGuardNotice', () => {
+  beforeEach(() => cleanup());
+
+  it('names the field headings that would post as written', () => {
+    render(<CaptionGuardNotice caption={'TÍTULO: Riega menos\nDESCRIPCIÓN: Una guía.'} />);
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toContain('"TÍTULO:", "DESCRIPCIÓN:"');
+  });
+
+  it('names a production brief separately', () => {
+    render(<CaptionGuardNotice caption={'Lámina 1: portada\nLámina 2: datos'} />);
+    expect(screen.getByRole('status').textContent).toContain('production brief');
+  });
+
+  it('says nothing for prose that merely mentions a title', () => {
+    render(<CaptionGuardNotice caption="El título de la obra: un clásico que vuelve." />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows under the caption readout, outside its edit button', () => {
+    render(<EditableCaption value={'CAPTION: hola'} onChange={mock()} platform="tiktok" />);
+    const button = screen.getByLabelText('Edit caption');
+    expect(button.textContent).not.toContain('posted as written');
+    expect(screen.getByRole('status').textContent).toContain('"CAPTION:"');
   });
 });

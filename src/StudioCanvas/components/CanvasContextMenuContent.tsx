@@ -154,7 +154,7 @@ export function CanvasContextMenuContent({
           className="justify-center"
           aria-label={translateUi('fit_view_91a2a9f3')}
           title={translateUi('fit_view_91a2a9f3')}
-          onClick={() => fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 350 })}
+          onClick={() => fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 300 })}
         >
           <Maximize2 aria-hidden />
           <ContextMenuShortcut>Shift+F</ContextMenuShortcut>

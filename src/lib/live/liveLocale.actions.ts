@@ -1,7 +1,8 @@
 'use server';
 
-// The Live header's language toggle: Live's own choice (a cookie, so it holds on this browser at
-// once) and the account's language, so the whole page — the app around Live too — follows.
+// The profile menu's Language, inside Live: Live's own choice (a cookie, so it holds on this
+// browser at once) and the account's language, so the chrome — Live's and the app's around it —
+// follows. It changes no canvas: a board reads in the brand's language (owner, 2026-12-16).
 
 import type { LiveLocale } from '@continuum/contracts';
 import { cookies } from 'next/headers';

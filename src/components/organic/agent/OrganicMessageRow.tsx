@@ -1,6 +1,10 @@
 'use client';
 
-import type { MediaSearchResultsFrame } from '@continuum/contracts';
+import {
+  type MediaSearchResultsFrame,
+  stripChatActions,
+  stripProseMarks,
+} from '@continuum/contracts';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
@@ -24,6 +28,7 @@ import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ConceptPlan } from './ConceptPlan';
 import { CreativeContextCard } from './CreativeContextCard';
+import { DraftMediaProgressCard } from './DraftMediaCards';
 import { milestonesForMessage } from './deriveOrganicAnchors';
 import { HeadlessBatchCard } from './HeadlessBatchCard';
 import { MediaLibrarySearchResults } from './MediaLibrarySearchResults';
@@ -45,6 +50,9 @@ import type {
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
 import type { BulkRunRef } from './useOrganicAgentReducer';
+
+/** A reply written for the Live chat (marks, action lines) read as plain prose on this page. */
+const plainChatGrammar = (content: string): string => stripChatActions(stripProseMarks(content));
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
 // scroll inside their own box. Anything else and the bubble either clips the answer or the
@@ -102,6 +110,7 @@ const MEDIA_STRIP_LABEL_KEYS = {
   getYouTubeOrganicAnalytics: 'stripYoutubeVideos',
   getOrganicAwarenessReport: 'tool_getTopPosts',
   correlateTrendsToPosts: 'stripMatchedPosts',
+  generate_draft_media: 'chatMedia.stripLabel',
 } as const;
 
 export function organicMediaStripLabel(
@@ -135,6 +144,8 @@ function cardKey(card: UiCard, index: number): string {
       return `agent_delegated:${card.data.callId}`;
     case 'headless_batch':
       return `headless_batch:${card.data.batchId}`;
+    case 'draft_media':
+      return `draft_media:${card.data.toolCallId}`;
     default:
       return String(index);
   }
@@ -246,7 +257,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           {msg.role === 'assistant' ? (
             msg.content ? (
               <SafeMarkdown
-                content={presentAgentMessage(msg.content, uiText)}
+                content={presentAgentMessage(plainChatGrammar(msg.content), uiText)}
                 className={ASSISTANT_MARKDOWN_CLASS}
                 mode={isStreamingRow ? 'streaming' : 'static'}
                 isAnimating={isStreamingRow}
@@ -419,6 +430,15 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                         brandId={brandId}
                         status={card.data}
                         live={isStreamingRow}
+                        onOpenDraft={openPlannerDraft}
+                      />
+                    );
+                  }
+                  if (card.type === 'draft_media') {
+                    return (
+                      <DraftMediaProgressCard
+                        key={cardKey(card, i)}
+                        progress={card.data}
                         onOpenDraft={openPlannerDraft}
                       />
                     );

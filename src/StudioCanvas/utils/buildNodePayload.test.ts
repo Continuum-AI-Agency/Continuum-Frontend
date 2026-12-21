@@ -287,3 +287,33 @@ describe('toBackendPayload duration vs references', () => {
     expect(toBackendPayload(payload).duration_seconds).toBe('4');
   });
 });
+
+// Veo's sound switch (main e1cd9856a) met Canvas V2's server runs in the 2026-12-21 merge: the
+// browser builders are gone, so canvas runs carry the switch through the Backend's canvasRun.
+// toBackendPayload survived for the remaining callers (the generate route, design refs, node
+// assist), and the switch must still reach the wire there: off is an explicit false, on is
+// absent so the provider default (sound) applies.
+describe('toBackendPayload Veo sound switch', () => {
+  const veoPayload = (extra: Record<string, unknown>) =>
+    ({
+      brandId: 'brand-1',
+      model: 'veo-3.1-fast',
+      medium: 'video',
+      prompt: 'a dog running',
+      aspectRatio: '16:9',
+      resolution: '720p',
+      durationSeconds: 8,
+      ...extra,
+      // biome-ignore lint/suspicious/noExplicitAny: test fixture stands in for GenerationPayload
+    }) as any;
+
+  it('sends generate_audio=false when sound is off', () => {
+    expect(toBackendPayload(veoPayload({ generateAudio: false })).generate_audio).toBe(false);
+  });
+
+  it('leaves generate_audio absent when sound was never switched off', () => {
+    const wire = toBackendPayload(veoPayload({}));
+    expect(wire.generate_audio).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(wire))).not.toHaveProperty('generate_audio');
+  });
+});

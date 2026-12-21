@@ -85,18 +85,33 @@ const REPORT_STATE: Record<ReportJob['status'], { label: string; tone: OrganicSt
 const capitalize = (value: string): string =>
   value.length === 0 ? value : value[0].toUpperCase() + value.slice(1);
 
+const dayFormatters = new Map<UiLocale, Intl.DateTimeFormat>();
+
 /** dayId is a YYYY-MM-DD slot; parsed as local midnight so the label does not shift a day west. */
 function formatDay(dayId: string | null | undefined, locale: UiLocale): string | null {
   if (!dayId) return null;
   const parsed = new Date(`${dayId}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return dayId;
-  return parsed.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+  let dayFormatter = dayFormatters.get(locale);
+  if (!dayFormatter) {
+    dayFormatter = new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    dayFormatters.set(locale, dayFormatter);
+  }
+  return dayFormatter.format(parsed);
 }
 
 function timestamp(iso: string | null | undefined): number {
   const parsed = iso ? Date.parse(iso) : Number.NaN;
   return Number.isNaN(parsed) ? 0 : parsed;
 }
+
+const isActive = (status?: string) => status === 'running' || status === 'queued';
+const isReportActive = (status: ReportJob['status']) =>
+  status === 'pending' || status === 'running';
 
 function fromGeneration(
   summary: OrganicGenerationSummary,
@@ -108,7 +123,7 @@ function fromGeneration(
     stage: summary.stage,
     mediaStage: summary.mediaStage,
   });
-  const active = summary.status === 'running' || summary.status === 'queued';
+  const active = isActive(summary.status);
   // While running, lead with WHO is working so the row reads the same as the in-chat card.
   const stateLine = [
     active && summary.agentName
@@ -159,7 +174,7 @@ function fromReportJob(job: ReportJob, t: Translator): InFlightJob {
     meta: null,
     stateLine: translateLabel(job.status === 'running' && step ? step : state.label, t),
     tone: state.tone,
-    active: job.status === 'pending' || job.status === 'running',
+    active: isReportActive(job.status),
     diagnostic: null,
     error: job.status === 'failed' ? t('reportFailed') : null,
     href: '/scale?tab=jaina',
@@ -182,7 +197,7 @@ export type UseInFlightJobsResult = {
   download: (job: InFlightJob) => void;
 };
 
-export function useInFlightJobs(brandId: string | null): UseInFlightJobsResult {
+export function useInFlightJobs(brandId: string | null, open: boolean): UseInFlightJobsResult {
   const getUiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('common');
@@ -191,14 +206,23 @@ export function useInFlightJobs(brandId: string | null): UseInFlightJobsResult {
   const queryClient = useQueryClient();
   const { show } = useToast();
 
+  // The header keeps the shared Organic query fresh across dashboard routes.
   useGenerationJobsRealtime(brandId);
   const { summaries, windowStats } = useGenerationSummaries(brandId);
-  const { jobs: reportJobs } = useReportJobsRealtime(brandId ?? '');
+  const reportJobs = useReportJobsRealtime(brandId ?? '');
   const starter = useOnboardingStarter(brandId);
+  const runningCount = useMemo(
+    () =>
+      summaries.reduce((n, job) => n + Number(isActive(job.status)), 0) +
+      reportJobs.reduce((n, job) => n + Number(isReportActive(job.status)), 0) +
+      Number(isActive(starter.run?.status)),
+    [summaries, reportJobs, starter.run?.status],
+  );
+
   const starterJobs = useMemo<InFlightJob[]>(() => {
     const run = starter.run;
-    if (!run) return [];
-    const active = run.status === 'running' || run.status === 'queued';
+    if (!open || !run) return [];
+    const active = isActive(run.status);
     return [
       {
         key: `onboarding:${run.id}`,
@@ -219,19 +243,16 @@ export function useInFlightJobs(brandId: string | null): UseInFlightJobsResult {
         sortAt: timestamp(run.updatedAt),
       },
     ];
-  }, [starter.run, tUi, uiLocale]);
+  }, [open, starter.run, tUi, uiLocale]);
 
-  const jobs = useMemo(
-    () =>
-      [
-        ...summaries.map((summary) => fromGeneration(summary, tUi, uiLocale)),
-        ...reportJobs.map((job) => fromReportJob(job, tUi)),
-        ...starterJobs,
-      ].sort((a, b) => rank(a) - rank(b) || b.sortAt - a.sortAt),
-    [summaries, reportJobs, starterJobs, tUi, uiLocale],
-  );
-
-  const runningCount = useMemo(() => jobs.filter((job) => job.active).length, [jobs]);
+  const jobs = useMemo(() => {
+    if (!open) return [];
+    return [
+      ...summaries.map((summary) => fromGeneration(summary, tUi, uiLocale)),
+      ...reportJobs.map((job) => fromReportJob(job, tUi)),
+      ...starterJobs,
+    ].sort((a, b) => rank(a) - rank(b) || b.sortAt - a.sortAt);
+  }, [open, summaries, reportJobs, starterJobs, tUi, uiLocale]);
 
   /** Patch one generation row in the React Query cache; returns the undo. */
   const patchGeneration = useCallback(

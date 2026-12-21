@@ -74,6 +74,7 @@ import {
   VIDEO_GENERATOR_REFERENCE_MODE_LABELS,
   type VideoGeneratorModel,
   type VideoGeneratorReferenceMode,
+  videoModelHasSoundSwitch,
   videoModelOptionGroups,
 } from '../utils/videoModel';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
@@ -206,7 +207,11 @@ export function VideoGenBlock({
       const nextMode = legalModes.includes(referenceMode) ? referenceMode : legalModes[0];
 
       applyHandleShapeChange(
-        { model: nextModel, referenceMode: nextMode },
+        {
+          model: nextModel,
+          referenceMode: nextMode,
+          ...(videoModelHasSoundSwitch(nextModel) ? {} : { generateAudio: undefined }),
+        },
         `Switched to ${VIDEO_GENERATOR_MODEL_LABELS[nextModel]}`,
       );
     },
@@ -855,6 +860,18 @@ export function VideoGenBlock({
               ))}
             </div>
           </ContextMenuGroup>
+          {videoModelHasSoundSwitch(model) ? (
+            <ContextMenuCheckboxItem
+              checked={data.generateAudio !== false}
+              onClick={() =>
+                applyConfigPatch({
+                  generateAudio: data.generateAudio === false ? undefined : false,
+                })
+              }
+            >
+              {translateUi('video_sound')}
+            </ContextMenuCheckboxItem>
+          ) : null}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={handleRun}>
             <Play className="mr-2 h-4 w-4" /> {translateUi('run_node_79567976')}{' '}

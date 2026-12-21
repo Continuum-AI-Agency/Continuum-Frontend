@@ -300,12 +300,6 @@
     "reason": "Copyable protocol/schema/example literal: identifier, signing expression, wire field, query flag, JSON shape, or example machine ID must remain byte-compatible."
   },
   {
-    "file": "src/components/paid-media/dashboard/CampaignTimelineWorkspace.tsx",
-    "kind": "dynamic text",
-    "text": "DCO",
-    "reason": "Technical identifier or standardized abbreviation; preserve exact notation."
-  },
-  {
     "file": "src/components/paid-media/dashboard/PaidMediaDashboard.tsx",
     "kind": "text",
     "text": "OpenAI Ads",
@@ -462,18 +456,6 @@
     "reason": "Executable URL-parameter example; the user types this exact syntax."
   },
   {
-    "file": "src/app/[locale]/(post-auth)/automations/page.tsx",
-    "kind": "text",
-    "text": "Scout",
-    "reason": "Product name, identical in every UI language."
-  },
-  {
-    "file": "src/app/[locale]/(post-auth)/automations/watchman/page.tsx",
-    "kind": "text",
-    "text": "Scout",
-    "reason": "Product name, identical in every UI language."
-  },
-  {
     "file": "src/components/library/MediaCard.tsx",
     "kind": "text",
     "text": "HEVC",
@@ -574,5 +556,11 @@
     "kind": "text",
     "text": "Esc",
     "reason": "Keyboard shortcut syntax; the action label is translated separately."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "chat ·",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
   }
 ]

@@ -7,7 +7,7 @@ import { LOGIN_GLOW_GRADIENT } from '@/lib/ui/backgrounds';
 // This was `new Date()`, which claimed the policy had been updated today, every
 // day — wrong for a legal document, and unprerenderable. Bump it when the policy
 // text below actually changes.
-const LAST_UPDATED = '2026-09-30T12:00:00Z';
+const LAST_UPDATED = '2026-12-15T12:00:00Z';
 
 export default function PrivacyPage() {
   const uiText = useTranslations('public');
@@ -160,17 +160,39 @@ export default function PrivacyPage() {
             </p>
 
             <h2 className="text-2xl font-bold text-foreground mt-8 mb-4">
+              {uiText('privacyGoogleHeading')}
+            </h2>
+            <p className="text-secondary leading-relaxed mb-4">{uiText('privacyGoogleAccess')}</p>
+            <p className="text-secondary leading-relaxed mb-4">
+              {uiText.rich('privacyGoogleLimitedUse', {
+                policy: (chunks) => (
+                  <a
+                    href="https://developers.google.com/terms/api-services-user-data-policy"
+                    className="underline transition-opacity hover:opacity-80"
+                    style={{ color: 'var(--accent)' }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
+            <p className="text-secondary leading-relaxed mb-4">{uiText('privacyGoogleNoTraining')}</p>
+            <p className="text-secondary leading-relaxed mb-6">{uiText('privacyGoogleRetention')}</p>
+
+            <h2 className="text-2xl font-bold text-foreground mt-8 mb-4">
               {uiText('10_contact_us_6ceee7b')}
             </h2>
             <p className="text-secondary leading-relaxed">
               {uiText.rich('privacyContact', {
                 email: () => (
                   <a
-                    href="mailto:privacy@continuum.ai"
+                    href="mailto:ops@trycontinuum.ai"
                     className="underline transition-opacity hover:opacity-80"
                     style={{ color: 'var(--accent)' }}
                   >
-                    privacy@continuum.ai
+                    ops@trycontinuum.ai
                   </a>
                 ),
               })}

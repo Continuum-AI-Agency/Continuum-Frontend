@@ -24,6 +24,7 @@ import { Switch } from '@/components/ui/switch';
 import { uploadDraftCreative } from '@/lib/creative-assets/uploadDraftCreative';
 import { POST_PLATFORMS } from '@/lib/organic/postPlatforms';
 import { cn } from '@/lib/utils';
+import { InstagramMusicPicker } from './InstagramMusicPicker';
 import { formatOffset, publishesGeneratedVideo, withPlatformOptions } from './publishOptionsMap';
 
 export type PublishOptionsChange = (
@@ -39,6 +40,7 @@ type Props = {
   format: PublishFormat;
   brandId?: string;
   disabled?: boolean;
+  optionsSaving?: boolean;
   onChange: PublishOptionsChange;
 };
 
@@ -78,10 +80,12 @@ export function PublishOptionsPanel({
   platform,
   format,
   brandId,
-  disabled,
+  disabled: readOnly,
+  optionsSaving,
   onChange,
 }: Props) {
   const uiText = useTranslations('organic');
+  const disabled = readOnly || optionsSaving;
   const can = PLATFORM_CAPABILITIES[platform].publishOptions;
   const label = POST_PLATFORMS[platform].label;
   const saved = publishOptions?.[platform] ?? {};
@@ -141,6 +145,19 @@ export function PublishOptionsPanel({
         )}
       </Section>
 
+      {platform === 'instagram' && (isVideo || saved.audio) && (
+        <Section title={uiText('music_6eb00b4')}>
+          <InstagramMusicPicker
+            key={JSON.stringify([brandId, draft.id, draft.backendDraftId, draft.targetAccountId])}
+            accountId={draft.targetAccountId}
+            brandId={brandId}
+            value={saved.audio}
+            disabled={disabled || draft.status !== 'draft' || !draft.backendDraftId}
+            canSelect={isVideo}
+            onChange={(audio) => save({ ...saved, audio }, 'discrete')}
+          />
+        </Section>
+      )}
       <Section title={uiText('cover_fa8d845')}>
         {!isVideo ? (
           <Unsupported>{uiText('a_cover_applies_to_video_posts_only_9906730')}</Unsupported>

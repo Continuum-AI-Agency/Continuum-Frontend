@@ -163,6 +163,31 @@ describe('context meter + drawer on recorded beta-brand context', () => {
     }
   });
 
+  it('closes a question as "No es importante" without answering it, and asks the next', async () => {
+    render(
+      <Providers locale="es">
+        <Context.ContextMeterButton brandId={BRAND} />
+      </Providers>,
+    );
+    const drawer = await openDrawer();
+    const [first, next] = QUESTIONS.questions;
+    if (!first) throw new Error('the recorded context has no question');
+    const card = await within(drawer).findByTestId('context-question');
+    fireEvent.click(within(card).getByTestId('context-not-important'));
+    await waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({
+      brandId: BRAND,
+      questionKey: first.key,
+      answer: 'No es importante',
+      locale: 'es',
+      skip: true,
+    });
+    await within(drawer).findByText('No se vuelve a preguntar');
+    if (next) {
+      expect(await within(drawer).findByRole('heading', { name: next.question.es })).toBeTruthy();
+    }
+  });
+
   it('lists what was learned today and deletes a fact after confirming', async () => {
     render(
       <Providers locale="es">

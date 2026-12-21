@@ -1,7 +1,7 @@
-// The language every Live request asks the Backend to answer in: the page's Live language
-// (lib/live/liveLocale.ts). The Backend reads `?locale` or `Accept-Language` and writes module
-// titles, reasons, seeded canvases and its reads in it. Left alone, a browser sends its own
-// Accept-Language, which may not be the language the page is in.
+// The language every Live request names: the reader's Live language (lib/live/liveLocale.ts), for
+// what a route answers itself (the chat, an error). The Backend never writes or serves a module in
+// it: every board is in the brand's language (owner, 2026-12-16). Left alone, a browser sends its
+// own Accept-Language, which may not be the language the page is in.
 //
 // One Live page is on screen at a time, for one brand, so the language is held here while it is
 // mounted (LiveLocaleProvider registers it) and the HTTP client adds it to every /api/live call —

@@ -187,6 +187,7 @@ export function PostMetaChips({
             <button
               type="button"
               className={chipClass}
+              data-format-picker
               aria-label={uiText('change_format_833d35a')}
             >
               {formatLabel ?? format}

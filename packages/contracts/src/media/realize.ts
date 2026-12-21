@@ -21,6 +21,10 @@ export const mediaRealizeRequestSchema = z
   .strict();
 export type MediaRealizeRequest = z.infer<typeof mediaRealizeRequestSchema>;
 
+/** What a finished render went without: `brand_grounding_skipped` = the brand book was unreadable. */
+export const mediaRealizeWarningSchema = z.enum(['brand_grounding_skipped']);
+export type MediaRealizeWarning = z.infer<typeof mediaRealizeWarningSchema>;
+
 export const mediaRealizeStageEnum = z.enum(['loading', 'generating', 'persisting']);
 export type MediaRealizeStage = z.infer<typeof mediaRealizeStageEnum>;
 
@@ -56,6 +60,8 @@ export const mediaRealizeFrameSchema = z.discriminatedUnion('type', [
       // Optional so an emit that fails to read them back still validates.
       publishingAssets: z.array(organicPublishingAssetSchema).optional(),
       assetUrl: z.string().optional(),
+      // Present when the render succeeded short of full grounding, so the caller can say so.
+      warnings: z.array(mediaRealizeWarningSchema).optional(),
     })
     .strict(),
   z

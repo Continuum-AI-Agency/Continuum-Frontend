@@ -37,3 +37,28 @@ for (const locale of GALLERY_LOCALES) {
     for (const error of errors.slice(0, 10)) console.log(`  ${error}`);
   });
 }
+
+// The chat answers live on their own page (?kind=chat): on the default one they would move the
+// canvas, which draws the sections near the viewport.
+for (const locale of GALLERY_LOCALES) {
+  test(`live chat answers (${locale}) match their baselines`, async ({ page }, testInfo) => {
+    const ids = await openGallery(page, locale, themeOf(testInfo), '&kind=chat');
+    expect(ids.length, 'the gallery drew no chat answers').toBeGreaterThan(0);
+    // The markdown renderer is a chunk of its own: wait until every lead and every action row
+    // holds its words, or a capture lands on the rows with their text still loading.
+    await page.waitForFunction(
+      () =>
+        [
+          ...document.querySelectorAll(
+            '[data-chat-lead], [data-chat-body], [data-chat-action-text]',
+          ),
+        ].every((node) => (node.textContent ?? '').trim().length > 0),
+      undefined,
+      { timeout: 60_000 },
+    );
+    for (const id of ids) {
+      const shot = await itemLocator(page, id).screenshot(CAPTURE);
+      expect.soft(shot, `${testInfo.project.name}/${id}.png`).toMatchSnapshot(`${id}.png`, COMPARE);
+    }
+  });
+}

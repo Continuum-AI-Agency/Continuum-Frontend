@@ -35,6 +35,7 @@ export function usePublishAccounts(brandIdOverride?: string | null): PublishAcco
 export function usePublishAccountsState(brandIdOverride?: string | null): {
   accounts: PublishAccount[];
   isLoading: boolean;
+  retryAccounts?: () => void;
 } {
   const storeBrandId = useCalendarStore((state) => state.accountContext.brandId);
   const brandId = brandIdOverride ?? storeBrandId;
@@ -53,6 +54,7 @@ export function usePublishAccountsState(brandIdOverride?: string | null): {
   return {
     accounts: query.data?.accounts ?? NO_ACCOUNTS,
     isLoading: query.isPending && Boolean(brandId),
+    retryAccounts: query.isError ? () => void query.refetch() : undefined,
   };
 }
 

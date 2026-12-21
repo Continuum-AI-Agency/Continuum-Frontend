@@ -32,6 +32,8 @@ const draft = (overrides: Partial<PublishPlanDraft> = {}): PublishPlanDraft => (
   id: 'draft-1',
   formats: [],
   caption: 'Fresh out of the oven',
+  youtubeTitle: null,
+  youtubeDescription: null,
   hashtags: null,
   publishingAssets: [],
   mediaSuggestion: null,
@@ -808,6 +810,67 @@ describe('resolvePublishPlan — options', () => {
     expect(codes(p)).toContain('platform_defaults');
   });
 
+  it("sends a YouTube draft's own title and description, not the caption's first line", () => {
+    const p = plan(
+      draft({
+        formats: ['reel'],
+        caption: 'Launch day\nEverything we shipped',
+        youtubeTitle: 'Everything we shipped on <launch> day',
+        youtubeDescription: 'The full list, in order.',
+        publishingAssets: [video],
+      }),
+      'youtube',
+    );
+    expect(p.options.youtube?.title).toBe('Everything we shipped on launch day');
+    expect(p.caption.text).toBe('The full list, in order.');
+  });
+
+  it('keeps the caption first line as the title when a YouTube draft has only a description', () => {
+    const p = plan(
+      draft({
+        formats: ['reel'],
+        caption: 'Launch day\nEverything we shipped',
+        youtubeDescription: 'The full list.',
+        publishingAssets: [video],
+      }),
+      'youtube',
+    );
+    expect(p.options.youtube?.title).toBe('Launch day');
+    expect(p.caption.text).toBe('The full list.');
+  });
+
+  it('never sends a YouTube description on another platform', () => {
+    const p = plan(
+      draft({
+        formats: ['reel'],
+        caption: 'Launch day',
+        youtubeTitle: 'Title',
+        youtubeDescription: 'Description',
+        publishingAssets: [video],
+      }),
+      'instagram',
+    );
+    expect(p.caption.text).toBe('Launch day');
+    expect(p.options.youtube).toBeNull();
+  });
+
+  it('reads copy.title and copy.description off a stored row', () => {
+    const row = publishPlanDraftFromRow({
+      id: 'draft-yt',
+      content_json: { copy: { caption: 'c', title: ' T ', description: 'D' } },
+      slot_data: null,
+    });
+    expect(row.youtubeTitle).toBe('T');
+    expect(row.youtubeDescription).toBe('D');
+    const bare = publishPlanDraftFromRow({
+      id: 'draft-bare',
+      content_json: { copy: { caption: 'c' } },
+      slot_data: null,
+    });
+    expect(bare.youtubeTitle).toBeNull();
+    expect(bare.youtubeDescription).toBeNull();
+  });
+
   it('labels a TikTok post promotional when its caption sells, unless the user chose', () => {
     const selling = draft({
       formats: ['reel'],
@@ -941,6 +1004,8 @@ describe('publishPlanDraftFromRow', () => {
       id: 'draft-row-1',
       formats: ['Text', 'carousel', 'post'],
       caption: 'Three ways to start your morning',
+      youtubeTitle: null,
+      youtubeDescription: null,
       hashtags: { high: ['#coffee'], medium: ['morning'], low: [] },
       publishingAssets: [
         {

@@ -18,7 +18,10 @@ export const TOPBAR_ICONS = '[&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:stroke
 export const TOPBAR_BAR1 =
   'flex h-[43px] shrink-0 max-sm:h-[49px] pointer-coarse:h-[49px] items-end gap-[12px] border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] pr-[10px] pl-[12px] text-[12.5px] leading-[1.5] text-[var(--live-chrome-ink)]';
 
-/** Bar 2 (the open panel's tools): 40px plus its 1px line; 52px on a phone or a touch screen. */
+/**
+ * The old bar 2 (the open panel's tools), kept for a host without the app header: Live's tools now
+ * sit in bar 1 beside the tabs.
+ */
 export const TOPBAR_BAR2 =
   'flex h-[41px] shrink-0 max-sm:h-[53px] pointer-coarse:h-[53px] items-center gap-[6px] border-b border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] px-[12px] text-[12.5px] leading-[1.5] text-[var(--live-chrome-ink)]';
 
@@ -74,13 +77,17 @@ export const TOPBAR_COUNT_DOT =
 export const TOPBAR_NEWS_DOT =
   'pointer-events-none absolute top-[3px] right-[3px] max-sm:top-[9px] max-sm:right-[9px] size-[8px] rounded-full bg-[var(--live-chrome-accent)]';
 
-/** A panel tab (`.tab`): 32px, rounded on top; the open one is 34px and joins bar 2. */
+/**
+ * A panel tab (`.tab`): 30px, rounded; the open one is a soft violet pill. Live's tools share the
+ * app header with the tabs (one bar, owner decision 2026-12-17), so the open tab no longer joins a
+ * second bar under it.
+ */
 export function topbarTab(active: boolean, className?: string): string {
   return cn(
-    'relative flex h-[32px] shrink-0 cursor-pointer items-center gap-[6px] whitespace-nowrap rounded-t-[8px] px-[12px] text-[12.5px] leading-[1.5] text-[var(--live-chrome-ink-muted)] transition-colors',
+    'relative flex h-[30px] shrink-0 cursor-pointer items-center gap-[6px] whitespace-nowrap rounded-[8px] px-[11px] text-[12.5px] leading-[1.5] text-[var(--live-chrome-ink-muted)] transition-colors',
     'max-sm:h-[44px] max-sm:min-w-[44px] pointer-coarse:h-[44px] pointer-coarse:min-w-[44px]',
     active
-      ? '-mb-px h-[34px] max-sm:h-[45px] pointer-coarse:h-[45px] border border-[var(--live-chrome-line)] border-b-[var(--live-chrome-app)] bg-[var(--live-chrome-app)] font-semibold text-[var(--live-chrome-ink)]'
+      ? 'bg-[var(--live-chrome-accent-soft)] font-semibold text-[var(--live-chrome-accent-ink)]'
       : 'hover:bg-[color-mix(in_srgb,var(--live-chrome-ink)_4%,transparent)] hover:text-[var(--live-chrome-ink)]',
     TOPBAR_FOCUS,
     TOPBAR_ICONS,

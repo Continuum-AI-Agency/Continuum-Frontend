@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/context-menu';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { type PublishAccount, usePublishAccountsState } from '@/lib/organic/publishTargets';
+import { DraftMediaApprovalCard } from './DraftMediaCards';
 import { HeadlessBatchApprovalCard } from './HeadlessBatchApprovalCard';
 import type { ToolApproval } from './types';
 
@@ -217,6 +218,17 @@ function Decision(props: ToolApprovalCardProps) {
         quote={approval.batchPreview ?? null}
         costPlan={approval.costPlan ?? null}
         {...actions}
+      />
+    );
+  // generate_draft_media is retired: media comes only from a visible Canvas proposal. A saved
+  // session can still carry its card, which shows what was asked and can only be declined.
+  if (approval.toolName === 'generate_draft_media')
+    return (
+      <DraftMediaApprovalCard
+        quote={approval.draftMediaQuote ?? null}
+        costPlan={approval.costPlan ?? null}
+        onDenyAction={actions.onDenyAction}
+        disabled={actions.disabled}
       />
     );
   const content = parseContentInput(approval.input);

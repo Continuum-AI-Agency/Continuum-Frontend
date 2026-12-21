@@ -89,7 +89,7 @@ const ES: Copy = {
   probableWinnerHint: (winnerDays) =>
     `Lleva ${winnerDays}+ días activo: un anunciante sigue pagando por lo que funciona.`,
   isNew: 'Nuevo',
-  openAdLibrary: 'Ver en Ad Library',
+  openAdLibrary: 'Ver en la Biblioteca de anuncios',
   askJaina: 'Preguntar a Jaina',
   askJainaHint: 'Arrastrá el anuncio al chat, o usá este botón, para preguntar sobre él',
   open: 'Abrir',

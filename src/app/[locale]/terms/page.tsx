@@ -174,11 +174,11 @@ export default function TermsPage() {
               {uiText.rich('termsContact', {
                 email: () => (
                   <a
-                    href="mailto:legal@continuum.ai"
+                    href="mailto:ops@trycontinuum.ai"
                     className="underline transition-opacity hover:opacity-80"
                     style={{ color: 'var(--accent)' }}
                   >
-                    legal@continuum.ai
+                    ops@trycontinuum.ai
                   </a>
                 ),
               })}

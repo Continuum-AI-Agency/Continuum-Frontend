@@ -67,9 +67,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const refusedAsNotDeployed = (err: unknown) =>
   err instanceof ApiError && err.status === 502 && err.payload?.error === 'calllive_not_deployed';
 const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
-/** Starting, streaming and closing a call need an operator or above (the Backend says read_only). */
+/** Starting, streaming and closing a call need an operator or above (the Backend says read_only;
+ *  to a brand's client, who sees no calls, client_forbidden): either reads as the role's answer. */
 const refusedAsReadOnly = (err: unknown) =>
-  err instanceof ApiError && err.status === 403 && err.payload?.error === 'read_only';
+  err instanceof ApiError &&
+  err.status === 403 &&
+  (err.payload?.error === 'read_only' || err.payload?.error === 'client_forbidden');
 
 function micProblemOf(error: string): MicProblem | null {
   if (error === 'not-allowed' || error === 'service-not-allowed') return 'denied';

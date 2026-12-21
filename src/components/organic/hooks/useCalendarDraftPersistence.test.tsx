@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import type {
@@ -13,8 +13,42 @@ import { renderHook } from '@/i18n/__tests__/render';
 // The write then outlived the planner (same browser context) and surfaced on
 // /scale/approvals as a write nobody asked for.
 
-const requestMock = mock(async () => ({ drafts: [] as unknown[] }));
-mock.module('@/lib/api/http', () => ({ request: requestMock }));
+const requestMock = mock(async (_args?: unknown) => ({ drafts: [] as unknown[] }));
+// Bun keeps a module mock for the rest of the process, so a file run after this one imports
+// this module, not the real one. Mirror the module's whole surface (`request` AND the `http`
+// object) so such a file gets a working shape instead of `http` undefined.
+mock.module('@/lib/api/http', () => ({ request: requestMock, http: { request: requestMock } }));
+
+// The drafts list loads same-origin through fetch (GET /api/organic/calendar/drafts). Every
+// list load is routed through requestMock with the same `{ path }` it always had, so the tests
+// below drive the list as before; `nextDraftsResponses` answers a load with a raw Response
+// (a 502 from the proxy, a 401) or a thrown network error.
+const draftsPaths: string[] = [];
+const nextDraftsResponses: Array<() => Promise<Response>> = [];
+const answerDraftsThroughRequestMock = requestMock as unknown as (args: {
+  path: string;
+}) => Promise<unknown>;
+const realFetch = globalThis.fetch;
+const draftsFetch = async (input: RequestInfo | URL): Promise<Response> => {
+  const path = String(input);
+  if (!path.startsWith('/api/organic/calendar/drafts')) {
+    throw new Error(`unexpected fetch in a planner hook test: ${path}`);
+  }
+  draftsPaths.push(path);
+  const override = nextDraftsResponses.shift();
+  if (override) return override();
+  return Response.json(await answerDraftsThroughRequestMock({ path }));
+};
+beforeAll(() => {
+  globalThis.fetch = draftsFetch as typeof fetch;
+});
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
+const refreshSession = mock(async () => ({
+  data: { session: { access_token: 'fresh' } as unknown },
+  error: null as unknown,
+}));
 
 const updateCalls: unknown[] = [];
 const upsertCalls: unknown[] = [];
@@ -36,11 +70,16 @@ const updateChain = {
       }),
     };
   },
-  delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
+  delete: () => {
+    throw new Error('the planner never hard-deletes a draft row');
+  },
 };
 mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
-    auth: { getSession: async () => ({ data: { session: { user: { id: 'user-1' } } } }) },
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'user-1' } } } }),
+      refreshSession,
+    },
     schema: () => ({ from: () => updateChain }),
   }),
 }));
@@ -67,8 +106,9 @@ function manualRow(id: string, title: string) {
 }
 
 const onScheduleFloored = mock((_title: string, _scheduledIso: string) => {});
+const onDraftsTrashed = mock((_backendIds: string[]) => {});
 
-function useHarness() {
+function useHarness(brandId: string = BRAND) {
   const [calendarDays, setCalendarDays] = React.useState<OrganicCalendarDay[]>([]);
   const updateDraftById = React.useCallback(
     (draftId: string, updater: (draft: OrganicCalendarDraft) => OrganicCalendarDraft) => {
@@ -87,11 +127,12 @@ function useHarness() {
     );
   }, []);
   const persistence = useCalendarDraftPersistence({
-    brandProfileId: BRAND,
+    brandProfileId: brandId,
     calendarDays,
     setCalendarDays,
     updateDraftById,
     onScheduleFloored,
+    onDraftsTrashed,
   });
   return { ...persistence, calendarDays, updateDraftById, appendDraft };
 }
@@ -104,7 +145,12 @@ beforeEach(() => {
   upsertFails = false;
   useCalendarStore.getState().setSaveFailedDraftIds([]);
   requestMock.mockReset();
+  draftsPaths.length = 0;
+  nextDraftsResponses.length = 0;
+  refreshSession.mockClear();
   onScheduleFloored.mockClear();
+  onDraftsTrashed.mockClear();
+  useCalendarStore.setState({ pendingServerDeletes: [] });
 });
 
 afterEach(() => {
@@ -128,30 +174,88 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(upsertCalls).toEqual([]);
   });
 
-  it('an older refetch answering after a newer one never overwrites the grid', async () => {
+  it('a refetch asked for while one is in flight waits for it, then loads once more', async () => {
     requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
     const { result } = renderHook(useHarness);
     await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const loadsBefore = draftsPaths.length;
 
-    let answerOld: (value: unknown) => void = () => {};
-    let answerNew: (value: unknown) => void = () => {};
+    let answerFirst: (value: unknown) => void = () => {};
     requestMock
-      .mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)) as never)
-      .mockImplementationOnce(() => new Promise((resolve) => (answerNew = resolve)) as never);
-    let older: Promise<void> = Promise.resolve();
-    let newer: Promise<void> = Promise.resolve();
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)) as never)
+      .mockImplementationOnce(
+        async () => ({ drafts: [manualRow('be-1', 'Hello'), manualRow('be-2', 'World')] }) as never,
+      );
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
     act(() => {
-      older = result.current.refetch();
-      newer = result.current.refetch();
+      first = result.current.refetch();
+      second = result.current.refetch();
     });
+    // The second ask has not started a request of its own.
+    await waitFor(() => expect(draftsPaths.length).toBe(loadsBefore + 1));
     await act(async () => {
-      answerNew({ drafts: [manualRow('be-1', 'Hello'), manualRow('be-2', 'World')] });
-      await newer;
-      answerOld({ drafts: [manualRow('be-1', 'Hello')] });
-      await older;
+      answerFirst({ drafts: [manualRow('be-1', 'Hello')] });
+      await first;
+      await second;
     });
 
+    expect(draftsPaths.length).toBe(loadsBefore + 2);
+    // The queued load started after the first answered, so the newest answer is the grid.
     expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(2);
+  });
+
+  it('keeps a new manual post local until edited and drops only untouched dismissed cards', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(() => {
+      const days = useCalendarStore((state) => state.days);
+      const { setDays, updateDraft } = useCalendarStore.getState();
+      return useCalendarDraftPersistence({
+        brandProfileId: BRAND,
+        calendarDays: days,
+        setCalendarDays: setDays,
+        updateDraftById: updateDraft,
+      });
+    });
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const { addDraft, setSelectedDraftId, updateDraft } = useCalendarStore.getState();
+    const slots = () => useCalendarStore.getState().days.flatMap((day) => day.slots);
+    const open = (id: string) =>
+      act(() => {
+        addDraft(DAY, {
+          ...slots()[0],
+          id,
+          clientKey: id,
+          backendDraftId: undefined,
+          groupMembers: undefined,
+          title: 'New Instagram post',
+          captionPreview: '',
+          untouchedQuickDraft: true,
+        });
+        setSelectedDraftId(id);
+      });
+
+    open('abandoned');
+    await act(settle);
+    expect(upsertCalls).toHaveLength(0);
+    open('edited');
+    expect(slots().map((draft) => draft.title)).toEqual(['Hello', 'New Instagram post']);
+    act(() => {
+      useCalendarStore.getState().markDraftEditPending('edited', ['caption']);
+      setSelectedDraftId(null);
+    });
+    expect(slots().some((slot) => slot.id === 'edited')).toBe(true);
+    act(() => {
+      useCalendarStore.getState().clearDraftEditPending('edited', ['caption']);
+      updateDraft('edited', (draft) => ({ ...draft, captionPreview: 'Keep this' }));
+    });
+    await act(settle);
+    expect(upsertCalls).toHaveLength(1);
+    expect(upsertCalls[0]).toMatchObject({
+      client_key: 'edited',
+      slot_data: { caption: 'Keep this' },
+    });
+    expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]);
   });
 
   it('a never-persisted manual draft is upserted once and only once', async () => {
@@ -361,6 +465,253 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(fieldPatches[0].method).toBe('PATCH');
     expect(fieldPatches[0].body).toMatchObject({
       caption: 'La resiliencia operativa no se aprende en un aula',
+    });
+  });
+});
+
+describe('useCalendarDraftPersistence deletes', () => {
+  type RequestArgs = { path: string; method?: string; body?: unknown };
+  const trashCalls: RequestArgs[] = [];
+
+  function routeRequests(trashAnswer: { trashed: string[]; refused: unknown[] }) {
+    trashCalls.length = 0;
+    requestMock.mockImplementation((async (args: RequestArgs) => {
+      if (args.path === '/api/organic/agent/drafts/trash') {
+        trashCalls.push(args);
+        return { ...trashAnswer, retentionDays: 30 };
+      }
+      return { drafts: [manualRow('be-1', 'Hello')] };
+    }) as unknown as typeof requestMock);
+  }
+
+  it('a confirmed delete moves the rows to Trash through the Backend and offers Undo', async () => {
+    routeRequests({ trashed: ['be-1'], refused: [] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+
+    act(() => {
+      useCalendarStore.setState({ pendingServerDeletes: ['be-1'] });
+    });
+
+    await waitFor(() => expect(trashCalls).toHaveLength(1));
+    expect(trashCalls[0]).toMatchObject({
+      method: 'POST',
+      body: { brandId: BRAND, draftIds: ['be-1'] },
+    });
+    await waitFor(() => expect(onDraftsTrashed).toHaveBeenCalledWith(['be-1']));
+    await waitFor(() => expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]));
+  });
+
+  it('a row the server refused (published since) comes back through a refetch', async () => {
+    routeRequests({ trashed: [], refused: [{ id: 'be-1', reason: 'published' }] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const fetchesBefore = requestMock.mock.calls.length;
+
+    act(() => {
+      useCalendarStore.setState({ pendingServerDeletes: ['be-1'] });
+    });
+
+    await waitFor(() => expect(trashCalls).toHaveLength(1));
+    await waitFor(() =>
+      expect(requestMock.mock.calls.length).toBeGreaterThanOrEqual(fetchesBefore + 2),
+    );
+    expect(onDraftsTrashed).not.toHaveBeenCalled();
+    await waitFor(() => expect(useCalendarStore.getState().pendingServerDeletes).toEqual([]));
+  });
+});
+
+describe('useCalendarDraftPersistence drafts load', () => {
+  const warnings: unknown[][] = [];
+  const realWarn = console.warn;
+  beforeEach(() => {
+    warnings.length = 0;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+  });
+  afterEach(() => {
+    console.warn = realWarn;
+  });
+
+  const proxyBadGateway = () =>
+    Response.json(
+      { error: 'The drafts service could not be reached.', reason: 'upstream-unreachable' },
+      { status: 502 },
+    );
+
+  it('loads the list from the app origin, not the API host', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(draftsPaths[0]).toBe(`/api/organic/calendar/drafts?brandId=${BRAND}`);
+    expect(result.current.draftsLoadError).toBeNull();
+  });
+
+  it('a failed first load sets the typed error and still finishes hydrating', async () => {
+    nextDraftsResponses.push(async () => proxyBadGateway());
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(result.current.draftsLoadError).toEqual({
+      kind: 'http',
+      status: 502,
+      reason: 'upstream-unreachable',
+    });
+  });
+
+  it('a network failure says so, and the log line carries no token, brand or user', async () => {
+    nextDraftsResponses.push(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(result.current.draftsLoadError).toEqual({ kind: 'network', status: null, reason: null });
+
+    const line = warnings.find((args) => args[0] === '[planner] drafts load failed');
+    expect(line?.[1]).toMatchObject({ status: null, networkFailure: true, kind: 'network' });
+    expect(line?.[1]).toHaveProperty('build');
+    const logged = JSON.stringify(warnings);
+    expect(logged).not.toContain(BRAND);
+    expect(logged).not.toContain('user-1');
+  });
+
+  it('a failed reload keeps the drafts already on screen, and Retry clears the error', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    await waitFor(() =>
+      expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(1),
+    );
+
+    nextDraftsResponses.push(async () => proxyBadGateway());
+    await act(async () => {
+      await result.current.refetch().catch(() => undefined);
+    });
+    expect(result.current.draftsLoadError?.status).toBe(502);
+    expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(1);
+
+    requestMock.mockResolvedValue({
+      drafts: [manualRow('be-1', 'Hello'), manualRow('be-2', 'World')],
+    });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.draftsLoadError).toBeNull();
+    expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(2);
+  });
+
+  it('a 401 refreshes the session once and loads again', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    nextDraftsResponses.push(async () => Response.json({ error: 'Unauthorized' }, { status: 401 }));
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(draftsPaths).toHaveLength(2);
+    expect(result.current.draftsLoadError).toBeNull();
+    expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(1);
+  });
+
+  it('a second 401 after the refresh is the error, not an endless loop', async () => {
+    const unauthorized = async () => Response.json({ error: 'Unauthorized' }, { status: 401 });
+    nextDraftsResponses.push(unauthorized, unauthorized);
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(draftsPaths).toHaveLength(2);
+    expect(result.current.draftsLoadError).toMatchObject({ kind: 'http', status: 401 });
+  });
+
+  it('a burst of ten reload asks costs at most two full-list loads', async () => {
+    requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    const loadsBefore = draftsPaths.length;
+
+    let answer: (value: unknown) => void = () => {};
+    requestMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)) as never);
+    const asks: Promise<void>[] = [];
+    act(() => {
+      for (let i = 0; i < 10; i += 1) asks.push(result.current.refetch());
+    });
+    await act(async () => {
+      answer({ drafts: [manualRow('be-1', 'Hello')] });
+      await Promise.all(asks);
+    });
+
+    expect(draftsPaths.length - loadsBefore).toBe(2);
+  });
+
+  it('a brand switch with a load in flight and one queued paints only the new brand, with no banner', async () => {
+    const BRAND_B = 'brand-2';
+    // Brand A's next loads hang until released, then fail; brand B answers at once.
+    let failBrandA: (error: Error) => void = () => {};
+    let brandALoads = 0;
+    requestMock.mockImplementation((async ({ path }: { path: string }) => {
+      if (path.includes(BRAND_B)) return { drafts: [manualRow('b-1', 'Brand B post')] };
+      brandALoads += 1;
+      // Load 2 is the one in flight at the switch; any later one is the queued load, which
+      // (if it ever ran) would answer with brand A's rows.
+      if (brandALoads !== 2) return { drafts: [manualRow('a-1', 'Brand A post')] };
+      return new Promise((_resolve, reject) => {
+        failBrandA = reject;
+      });
+    }) as never);
+
+    const { result, rerender } = renderHook(({ brandId }) => useHarness(brandId), {
+      initialProps: { brandId: BRAND },
+    });
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    await waitFor(() =>
+      expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(1),
+    );
+
+    // One brand-A load in flight, one queued behind it.
+    const asks: Promise<void>[] = [];
+    act(() => {
+      asks.push(result.current.refetch(), result.current.refetch());
+    });
+    rerender({ brandId: BRAND_B });
+    await waitFor(() =>
+      expect(result.current.calendarDays.flatMap((d) => d.slots).map((d) => d.title)).toEqual([
+        'Brand B post',
+      ]),
+    );
+
+    // The stale brand-A load now fails; the queued one must never start.
+    await act(async () => {
+      failBrandA(new TypeError('Failed to fetch'));
+      await Promise.allSettled(asks);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(brandALoads).toBe(2);
+    expect(result.current.calendarDays.flatMap((d) => d.slots).map((d) => d.title)).toEqual([
+      'Brand B post',
+    ]);
+    expect(result.current.draftsLoadError).toBeNull();
+  });
+
+  it('malformed rows are dropped and counted; the good rows still render', async () => {
+    requestMock.mockResolvedValue({
+      drafts: [null, 'garbage', { status: 'draft' }, { id: 42 }, manualRow('be-1', 'Hello')],
+    });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    await waitFor(() =>
+      expect(result.current.calendarDays.flatMap((d) => d.slots)).toHaveLength(1),
+    );
+    expect(result.current.draftsLoadError).toBeNull();
+    const dropped = warnings.find((args) => args[0] === '[planner] dropped malformed draft rows');
+    expect(dropped?.[1]).toEqual({ dropped: 4, loaded: 5 });
+  });
+
+  it('a 200 that is not a drafts list is an error, never an empty calendar', async () => {
+    nextDraftsResponses.push(async () => Response.json({ rows: [] }));
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    expect(result.current.draftsLoadError).toEqual({
+      kind: 'invalid',
+      status: 200,
+      reason: 'missing-drafts',
     });
   });
 });

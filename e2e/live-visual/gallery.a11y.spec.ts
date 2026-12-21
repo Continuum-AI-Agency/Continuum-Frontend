@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { svgTextContrastIssues } from '../../src/components/live/__gallery__/svgTextContrast';
 import { GALLERY_LOCALES, openGallery, themeOf } from './gallery';
 
 // axe (WCAG 2.1 A/AA: contrast, accessible names, roles…) over every Live gallery item, light and
@@ -9,6 +10,8 @@ import { GALLERY_LOCALES, openGallery, themeOf } from './gallery';
 // rule. The run is a ratchet against ./a11y-baseline.json: a violation (item × rule) that is not
 // in the baseline fails it; one that disappears is reported so the baseline can shrink.
 // `--update-snapshots` rewrites the baseline from this run.
+// axe does not judge SVG <text> contrast, so chart labels (a treemap tile's name on its fill) are
+// measured by svgTextContrastIssues and reported as the rule `svg-text-contrast`, same ratchet.
 
 type Found = { item: string; rule: string; impact: string; nodes: number };
 
@@ -56,6 +59,25 @@ for (const locale of GALLERY_LOCALES) {
           });
       }
     }
+
+    // Chart text, which axe skips: each label against the paint under it (WCAG AA).
+    const svgIssues = await page.evaluate(svgTextContrastIssues);
+    for (const issue of svgIssues) {
+      const key = `${issue.item}|svg-text-contrast`;
+      const held = found.get(key);
+      if (held) held.nodes += 1;
+      else
+        found.set(key, {
+          item: issue.item,
+          rule: 'svg-text-contrast',
+          impact: 'serious',
+          nodes: 1,
+        });
+    }
+    for (const issue of svgIssues.slice(0, 20))
+      console.log(
+        `  svg-text-contrast ${issue.item} "${issue.text}" ${issue.ratio} < ${issue.need} (${issue.fill} on ${issue.under})`,
+      );
 
     const rows = [...found.values()].sort(
       (a, b) => a.item.localeCompare(b.item) || a.rule.localeCompare(b.rule),

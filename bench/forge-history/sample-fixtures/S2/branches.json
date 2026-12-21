@@ -1,0 +1,84 @@
+{
+  "contract": "git-library-fixture/1",
+  "sample": true,
+  "scenario": "S2",
+  "role": "branches",
+  "templateId": "f49a4189-3e42-41a0-9b68-8ba3cdbea47b",
+  "assetId": "f49a4189-3e42-41a0-9b68-8ba3cdbea47b",
+  "split": "train",
+  "answers": {
+    "GET graph?limit=200": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "versions": [
+            {
+              "id": "01a261de-e994-73f6-9a0d-da2cf8b71afa",
+              "parent": "01a261de-e4a3-70e1-8107-554a40ef43b0",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:03.000Z",
+              "refs": [
+                "published"
+              ]
+            },
+            {
+              "id": "01a261de-e801-773b-b86d-564bf34b65e6",
+              "parent": "01a261de-e4a3-70e1-8107-554a40ef43b0",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:02.000Z",
+              "refs": [
+                "draft.ad7406ab-9fe4-49ce-b0fd-4cc85c36c02e"
+              ]
+            },
+            {
+              "id": "01a261de-e669-7361-a140-fa8a9015c99c",
+              "parent": "01a261de-e4a3-70e1-8107-554a40ef43b0",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:01.000Z",
+              "refs": [
+                "draft.91a50364-028d-4504-a967-20fbe22697eb"
+              ]
+            },
+            {
+              "id": "01a261de-e4a3-70e1-8107-554a40ef43b0",
+              "parent": null,
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:00.000Z",
+              "refs": []
+            }
+          ]
+        }
+      }
+    },
+    "GET proposals?state=open": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "proposals": []
+        }
+      }
+    },
+    "GET upstream": {
+      "status": 422,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": false,
+        "errors": [
+          {
+            "code": "NOT_A_FORK",
+            "message": "f49a4189-3e42-41a0-9b68-8ba3cdbea47b was not forked from a template",
+            "retryable": false
+          }
+        ]
+      }
+    }
+  }
+}

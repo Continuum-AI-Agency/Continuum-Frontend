@@ -82,13 +82,17 @@ describe('handleAuthCallbackRequest impersonation', () => {
     expect(marker?.path).toBe('/');
   });
 
-  it('does not set impersonation cookie for normal callbacks', async () => {
+  it('expires any earlier impersonation marker on a normal sign-in', async () => {
     const response = await handleAuthCallbackRequest(
       createRequest('https://app.trycontinuum.ai/auth/callback?code=test-code&next=/dashboard'),
     );
 
     expect(response.status).toBe(200);
-    expect(response.cookies.get('is_impersonating')).toBeUndefined();
+    expect(response.cookies.get('is_impersonating')).toMatchObject({
+      value: '',
+      path: '/',
+      expires: new Date(0),
+    });
   });
 
   it('falls back to dashboard when next points outside the app', async () => {
@@ -116,5 +120,54 @@ describe('handleAuthCallbackRequest impersonation', () => {
     expect(html).toContain('"context":"login"');
     expect(html).toContain('"provider":"google"');
     expect(html).toContain('https://app.beta.trycontinuum.ai/dashboard');
+  });
+});
+
+describe('handleAuthCallbackRequest PKCE verifier missing', () => {
+  const verifierMissing = {
+    name: 'AuthPKCECodeVerifierMissingError',
+    code: 'pkce_code_verifier_not_found',
+    message: 'PKCE code verifier not found in storage.',
+  };
+
+  beforeEach(() => {
+    mockExchangeCodeForSession.mockClear();
+    mockExchangeCodeForSession.mockResolvedValue({ error: verifierMissing } as never);
+  });
+
+  // The link was opened in another browser or a mail app's viewer: the verifier cookie is in the
+  // browser that asked for it. This browser can only ask for a new link, so it goes to login here.
+  it('sends a link opened in another browser to login here, keeping where it was going', async () => {
+    const response = await handleAuthCallbackRequest(
+      createRequest('https://app.trycontinuum.ai/callback?code=test-code&next=/library'),
+    );
+
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toContain(
+      'https://app.trycontinuum.ai/login?error=link_other_browser&redirectTo=%2Flibrary',
+    );
+    expect(html).not.toContain('auth_callback_failed');
+  });
+
+  it('tells a popup opener why, in words the person can act on', async () => {
+    const response = await handleAuthCallbackRequest(
+      createRequest('https://app.trycontinuum.ai/callback?code=test-code&popup=true'),
+    );
+
+    const html = await response.text();
+    expect(html).toContain('Your sign-in link opened in a different browser');
+  });
+
+  it('keeps the generic failure for any other exchange error', async () => {
+    mockExchangeCodeForSession.mockResolvedValue({
+      error: { code: 'flow_state_expired', message: 'expired' },
+    } as never);
+
+    const response = await handleAuthCallbackRequest(
+      createRequest('https://app.trycontinuum.ai/callback?code=test-code'),
+    );
+
+    expect(await response.text()).toContain('/login?error=auth_callback_failed');
   });
 });

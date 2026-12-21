@@ -12,6 +12,7 @@ import type {
 } from '@/components/organic/primitives/types';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import * as storeRegistry from '@/lib/storage/storeRegistry';
+import { createCalendarSessionStorage, NO_STORAGE } from './calendar-session-storage';
 
 export type CalendarDateRange = { from: string; to: string };
 
@@ -76,6 +77,8 @@ function updateSlotDraft(
   });
   if (slot.id === draftId) {
     const card = updater(slot);
+    if (slot.untouchedQuickDraft && card !== slot)
+      return { ...card, untouchedQuickDraft: undefined };
     if (!card.groupMembers) return card;
     return {
       ...card,
@@ -447,7 +450,10 @@ function sanitizePersistedCalendarState(
 
   // Strip large binary blobs (assetBase64) to keep sessionStorage lean.
   const days: OrganicCalendarDay[] = Array.isArray(state?.days)
-    ? state.days.map((day) => ({ ...day, slots: day.slots.map(stripDraftBlobs) }))
+    ? state.days.map((day) => ({
+        ...day,
+        slots: day.slots.filter((draft) => !draft.untouchedQuickDraft).map(stripDraftBlobs),
+      }))
     : [];
 
   const backlogDrafts: OrganicCalendarDraft[] = Array.isArray(state?.backlogDrafts)
@@ -553,21 +559,22 @@ export const useCalendarStore = create<CalendarState>()(
             return day;
           });
 
-          if (!movedDraft) return { days: nextDays };
+          const moved = movedDraft;
+          if (!moved) return { days: nextDays };
 
           // The drop target may be a synthesized day not yet in the loaded set
           // (the week grid renders 7 days regardless of what's loaded). Materialize
           // it so the dragged draft isn't lost.
           if (!nextDays.some((day) => day.id === targetDayId)) {
             return {
-              days: [...nextDays, { ...makeCalendarDay(targetDayId), slots: [movedDraft] }],
+              days: [...nextDays, { ...makeCalendarDay(targetDayId), slots: [moved] }],
             };
           }
 
           return {
             days: nextDays.map((day) => {
               if (day.id === targetDayId) {
-                return { ...day, slots: [...day.slots, movedDraft!] };
+                return { ...day, slots: [...day.slots, moved] };
               }
               return day;
             }),
@@ -926,6 +933,7 @@ export const useCalendarStore = create<CalendarState>()(
           const clonedId = `draft-${crypto.randomUUID()}`;
           const cloned: OrganicCalendarDraft = {
             ...sourceDraft,
+            untouchedQuickDraft: undefined,
             id: clonedId,
             // A duplicate is a NEW logical post the user now owns: fresh canonical
             // identity (override the spread source's) + manual origin so the autosave
@@ -1017,9 +1025,13 @@ export const useCalendarStore = create<CalendarState>()(
       name: 'organic-calendar-storage',
       version: CALENDAR_STORE_VERSION,
       // sessionStorage: tab-scoped, survives hard navigation within a session,
-      // does not bleed across tabs. Falls back to localStorage in SSR contexts.
+      // does not bleed across tabs. Without a window (SSR, tests) nothing persists, but the
+      // store keeps its persist API. Writes never throw: a brand too big for the quota
+      // persists only its unsaved drafts.
       storage: createJSONStorage(() =>
-        typeof window !== 'undefined' ? window.sessionStorage : localStorage,
+        createCalendarSessionStorage(
+          typeof window !== 'undefined' ? window.sessionStorage : NO_STORAGE,
+        ),
       ),
       partialize: (state) => sanitizePersistedCalendarState(state),
       // v4 -> v5 introduces the month-default redesign + dateRange filter. Reset

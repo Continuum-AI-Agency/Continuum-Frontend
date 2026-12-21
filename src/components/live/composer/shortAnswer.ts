@@ -5,7 +5,7 @@
 const MAX_SENTENCES = 2;
 const MAX_CHARS = 320;
 
-const SENTENCE_END = /(?<=[.!?…][*_)"”»]*)\s+(?=[\p{Lu}\p{N}¿¡"“«*_$(])/u;
+export const SENTENCE_END = /(?<=[.!?…][*_)"”»]*)\s+(?=[\p{Lu}\p{N}¿¡"“«*_$(])/u;
 
 const HEADING = /^#{1,6}\s+/;
 /** "**Hallazgo**" or "Hallazgo:" alone on its line names what follows; it says nothing by itself. */

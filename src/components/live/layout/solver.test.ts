@@ -274,6 +274,24 @@ describe('packSection', () => {
     ]);
   });
 
+  test('a media grid split into groups draws as tall as its groups; an ungrouped one keeps its row', () => {
+    const tiles = (groups?: unknown) =>
+      ({
+        status: 'ready',
+        data: { orderedBy: 'x', items: [], ...(groups ? { groups } : {}) },
+        source: { surface: 'http' },
+      }) as const;
+    const grouped = moduleOf({
+      size: 'XL',
+      archetype: 'media_grid',
+      envelope: tiles([{ key: 'a', label: 'A', tone: 'good' }]),
+      turn: 4,
+    });
+    const plain = moduleOf({ size: 'XL', archetype: 'media_grid', envelope: tiles(), turn: 4 });
+    const section = packSection([grouped, plain], () => null);
+    expect(section.rows).toEqual(['fit', 'tall']);
+  });
+
   test('a flow archetype still waiting for its read keeps a fixed row (its placeholder fills it)', () => {
     const strip = moduleOf({ size: 'XL', archetype: 'kpi_strip', turn: 4 });
     const section = packSection([strip], () => null);

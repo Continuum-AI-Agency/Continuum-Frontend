@@ -1,14 +1,14 @@
 'use client';
 
-// Bar 2 of Live (owner-approved mockup, 2026-12-14): what is done with the panel that is open. Bar 1
-// above it is the app header: the brand switcher, the panel tabs (LiveTabs) and the one bell.
+// Live's tools (owner decision 2026-12-17: one top bar, not two). They sit in the app header after
+// the panel tabs (LiveTabsInHeader draws both in the header's slot), then the app's one bell:
 //
-//   left   who sees the panel (BoardPrivacyChip) and when it last changed ("Actualizado hace…");
-//          on Ejecutar, "Vista agencia | Vista cliente" and when its views were last read
-//   right  Contexto (a small ring, no border), then Chat (the drawer beside the canvas),
-//          Compartir (the read-only link, the PDF, the email report, the brand's clients) and "…".
-//          "Acciones" left the bar with Ejecutar (2026-12-15): the recommended actions waiting
-//          for a decision are reached from Ejecutar's Acciones and from the canvas's module.
+//   Contexto (a ring that fills to 100 with the score inside, no word: its name is in the hover
+//   and the aria label), Chat (the drawer beside the canvas), Compartir (the read-only link, the
+//   PDF, the email report, the brand's clients) and "…". On Ejecutar the ring gives its place to
+//   "Vista agencia | Vista cliente". A saved "Fatiga creativa" panel adds its "Nuevo creativo".
+//   Who sees a saved panel is in "…" › "Más de este panel" (and on its tab's right-click); Now is
+//   always the team's, so it says nothing. "Actualizado hace…" heads the "…" menu.
 //
 // "…" holds the rest in three sections: Este panel (present, add a module, share with a client,
 // lock, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
@@ -59,7 +59,7 @@ import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archi
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
-import { BoardPrivacyChip } from '../canvases/BoardPrivacy';
+import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
@@ -74,6 +74,7 @@ import { useShareCopy } from '../share/copy';
 import { livePrintHref } from '../share/printHref';
 import { useLiveContext } from '../shell/LiveContext';
 import { useConnectionHealth } from '../suggest/api';
+import { FatigueAction } from '../usecases/FatigueAction';
 import type { LiveHeaderSheet } from './LiveHeaderSheets';
 import { TOPBAR_PHONE_QUERY } from './LiveTabs';
 import { relativeTimeShort } from './relativeTimeShort';
@@ -92,13 +93,7 @@ import {
   TopbarSubmenuTrigger,
 } from './TopbarMenu';
 import '../tokens.generated.css';
-import {
-  TOPBAR_BAR2,
-  TOPBAR_FOCUS,
-  TOPBAR_VSEP,
-  topbarChip,
-  topbarIconButton,
-} from './topbarStyles';
+import { TOPBAR_FOCUS, TOPBAR_VSEP, topbarChip, topbarIconButton } from './topbarStyles';
 
 const SheetsPart = lazyPart('LiveHeaderSheets', () =>
   import('./LiveHeaderSheets').then((loaded) => loaded.LiveHeaderSheets),
@@ -140,43 +135,81 @@ type LiveHeaderProps = {
   executeUpdatedAt?: number | null;
 };
 
-/** Contexto: the brand's context score as a 14px ring and a percentage, no border. */
-function ContextRing({ score }: { score: number | null }) {
-  const filled = score === null ? 0 : Math.max(0, Math.min(100, score));
+const RING_RADIUS = 10;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const RING_STROKE = 2.4;
+
+/**
+ * Contexto: the brand's context score as a ring that fills from 0 to 100, the number inside
+ * (owner-approved, 2026-12-17). A full ring is all the context a brand can give Jaina.
+ */
+export function ContextRing({ score }: { score: number | null }) {
+  const filled = score === null ? 0 : Math.max(0, Math.min(100, Math.round(score)));
+  // The round cap draws half a stroke past each end of the arc; the dash leaves room for it.
+  const arc = filled === 0 ? 0 : Math.max(0.01, (filled / 100) * RING_LENGTH - RING_STROKE);
   return (
-    <span
+    <svg
+      viewBox="0 0 24 24"
       aria-hidden="true"
-      className="relative inline-block size-[14px] shrink-0 rounded-full after:absolute after:inset-[3px] after:rounded-full after:bg-[var(--live-chrome-app)] after:content-['']"
-      style={{
-        background: `conic-gradient(var(--live-chrome-accent) 0 ${filled}%, var(--live-chrome-line) ${filled}% 100%)`,
-      }}
+      className="size-[26px] shrink-0 overflow-visible"
       data-testid="context-ring"
-    />
+      data-filled={filled}
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r={RING_RADIUS}
+        fill="none"
+        stroke="var(--live-chrome-line)"
+        strokeWidth={RING_STROKE}
+      />
+      {arc > 0 ? (
+        <circle
+          cx="12"
+          cy="12"
+          r={RING_RADIUS}
+          fill="none"
+          stroke="var(--live-chrome-accent)"
+          strokeWidth={RING_STROKE}
+          strokeLinecap="round"
+          strokeDasharray={`${arc} ${RING_LENGTH}`}
+          transform="rotate(-90 12 12)"
+        />
+      ) : null}
+      <text
+        x="12"
+        y="12.6"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill="var(--live-chrome-ink)"
+        style={{ fontSize: filled >= 100 ? 6.6 : 8.6, fontWeight: 700 }}
+        className="tabular-nums"
+      >
+        {score === null ? '–' : filled}
+      </text>
+    </svg>
   );
 }
 
 function ContextChip({ score, onOpen }: { score: number | null; onOpen?: () => void }) {
   const t = useTranslations('dashboard');
+  const label =
+    score === null ? t('live_topbar_context_hint') : t('live_topbar_context_aria', { score });
   return (
     <button
       type="button"
       onClick={onOpen}
       disabled={!onOpen}
       className={cn(
-        'inline-flex min-h-[28px] shrink-0 cursor-pointer items-center gap-[6px] rounded-[7px] text-[12.5px] whitespace-nowrap text-[var(--live-chrome-ink-muted)] transition-colors hover:text-[var(--live-chrome-ink)] disabled:cursor-default max-sm:min-h-[44px] max-sm:min-w-[44px] max-sm:justify-center pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]',
+        'inline-flex h-[30px] min-w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--live-chrome-accent-soft)] disabled:cursor-default disabled:hover:bg-transparent max-sm:size-[44px] pointer-coarse:h-[44px] pointer-coarse:min-w-[44px]',
         TOPBAR_FOCUS,
       )}
-      aria-label={
-        score === null ? t('live_topbar_context') : t('live_topbar_context_aria', { score })
-      }
-      title={t('live_topbar_context_hint')}
+      aria-label={label}
+      title={label}
       data-testid="context-meter-button"
       data-score={score ?? undefined}
     >
       <ContextRing score={score} />
-      <span className="max-sm:hidden">
-        {t('live_topbar_context')} {score === null ? '—' : `${score}%`}
-      </span>
     </button>
   );
 }
@@ -353,6 +386,7 @@ export function LiveHeader({
       : canvas?.updatedAt,
   );
   const saved = canvas?.kind === 'saved' ? canvas : null;
+  const isClient = useIsClientReader(brandId);
 
   const share = (which: Exclude<CanvasShareDialog, null>) => () => setShareDialog(which);
   const toggleLock = () => {
@@ -409,289 +443,258 @@ export function LiveHeader({
   ) : null;
 
   return (
-    <header
-      className={cn(TOPBAR_BAR2, 'max-sm:gap-[4px] max-sm:px-[8px]')}
-      data-testid="live-header"
+    <div
+      className="flex shrink-0 items-center gap-[6px] max-sm:gap-[2px]"
+      role="toolbar"
+      aria-label={t('live_header_tools')}
+      data-testid="live-header-tools"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
       {onReviewStudio && executeAudience !== 'client' ? (
         <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
       ) : null}
-      {inSessions ? (
-        <span className="text-[var(--live-chrome-ink-muted)]" data-testid="live-header-title">
-          {t('live_topbar_sessions')}
-        </span>
-      ) : inExecute ? (
-        <>
-          {onExecuteAudienceChange ? (
-            <AudienceSwitch audience={executeAudience} onChange={onExecuteAudienceChange} />
-          ) : null}
-          {updated ? (
-            <span
-              className="ml-[6px] min-w-0 truncate whitespace-nowrap text-[var(--live-chrome-ink-muted)] max-sm:hidden"
-              data-testid="live-header-updated"
-            >
-              {t('live_topbar_updated', { ago: updated })}
-            </span>
-          ) : null}
-        </>
+      {inExecute ? (
+        onExecuteAudienceChange ? (
+          <AudienceSwitch audience={executeAudience} onChange={onExecuteAudienceChange} />
+        ) : null
       ) : (
         <>
-          {/* A saved panel still loading says nothing yet, rather than Now's "Equipo". */}
-          {canvasId && !canvas ? null : <BoardPrivacyChip brandId={brandId} canvas={canvas} />}
-          {updated ? (
-            <span
-              className="min-w-0 truncate whitespace-nowrap text-[var(--live-chrome-ink-muted)] max-sm:hidden"
-              data-testid="live-header-updated"
-            >
-              {t('live_topbar_updated', { ago: updated })}
-            </span>
-          ) : null}
+          {saved && !isClient ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
+          {idle ? (
+            <LiveContextChip brandId={brandId} onOpen={() => setSheet('context')} />
+          ) : (
+            <ContextChip score={null} />
+          )}
         </>
       )}
-      <span className="flex-1" />
-      <div
-        className="flex shrink-0 items-center gap-[6px] max-sm:gap-[4px]"
-        role="toolbar"
-        aria-label={t('live_header_tools')}
-        data-testid="live-header-tools"
-      >
-        {idle ? (
-          <LiveContextChip brandId={brandId} onOpen={() => setSheet('context')} />
-        ) : (
-          <ContextChip score={null} />
-        )}
-        <span className={cn(TOPBAR_VSEP, 'mx-[6px] max-sm:hidden')} />
-        {onChatOpenChange ? (
-          <button
-            type="button"
-            className={topbarChip('vio', 'max-sm:hidden')}
-            aria-pressed={chatOpen}
-            onClick={() => onChatOpenChange(!chatOpen)}
-            data-testid="live-chat-toggle"
-          >
-            <MessageSquare aria-hidden="true" />
-            {t('live_chat_toggle')}
-          </button>
-        ) : null}
-        {canvas ? (
-          <TopbarMenu>
-            <TopbarMenuTrigger
-              className={topbarChip('outline', 'max-sm:hidden')}
-              onPointerEnter={reach}
-              onFocus={reach}
-              data-testid="live-share-menu"
-            >
-              <Share2 aria-hidden="true" />
-              {t('live_topbar_share')}
-            </TopbarMenuTrigger>
-            <TopbarMenuContent className="w-[260px]" data-testid="live-share-menu-panel">
-              {shareItems}
-            </TopbarMenuContent>
-          </TopbarMenu>
-        ) : null}
-        <TopbarMenu onOpenChange={(open) => (open ? reach() : undefined)}>
+      <span className={cn(TOPBAR_VSEP, 'mx-[4px] max-sm:hidden')} />
+      {onChatOpenChange ? (
+        <button
+          type="button"
+          className={topbarChip('vio', 'max-sm:hidden')}
+          aria-pressed={chatOpen}
+          onClick={() => onChatOpenChange(!chatOpen)}
+          data-testid="live-chat-toggle"
+        >
+          <MessageSquare aria-hidden="true" />
+          {t('live_chat_toggle')}
+        </button>
+      ) : null}
+      {canvas ? (
+        <TopbarMenu>
           <TopbarMenuTrigger
-            className={topbarIconButton(true)}
-            aria-label={t('live_header_menu')}
-            title={t('live_header_menu')}
+            className={topbarChip('outline', 'max-sm:hidden')}
             onPointerEnter={reach}
             onFocus={reach}
-            data-testid="live-header-menu"
+            data-testid="live-share-menu"
           >
-            <MoreHorizontal aria-hidden="true" />
+            <Share2 aria-hidden="true" />
+            {t('live_topbar_share')}
           </TopbarMenuTrigger>
-          <TopbarMenuContent
-            className="w-[314px] max-w-[calc(100vw-16px)]"
-            data-testid="live-header-menu-panel"
-          >
-            {phone ? (
-              <>
-                <TopbarMenuGroup
-                  {...(updated ? { label: t('live_topbar_updated', { ago: updated }) } : {})}
-                >
-                  {onChatOpenChange ? (
-                    <TopbarMenuItem
-                      icon={<MessageSquare />}
-                      onClick={() => onChatOpenChange(!chatOpen)}
-                      data-testid="live-menu-chat"
-                    >
-                      {t('live_chat_toggle')}
-                    </TopbarMenuItem>
-                  ) : null}
-                  {shareItems ? (
-                    <TopbarSubmenu>
-                      <TopbarSubmenuTrigger icon={<Share2 />} data-testid="live-menu-share">
-                        {t('live_topbar_share')}
-                      </TopbarSubmenuTrigger>
-                      <TopbarSubmenuContent className="w-[240px]">
-                        {shareItems}
-                      </TopbarSubmenuContent>
-                    </TopbarSubmenu>
-                  ) : null}
-                </TopbarMenuGroup>
-                <TopbarMenuSeparator />
-              </>
-            ) : null}
-            <TopbarMenuGroup label={t('live_topbar_section_panel')}>
-              {canvas ? (
-                <TopbarMenuItem
-                  icon={<Presentation />}
-                  onClick={share('present')}
-                  data-testid="live-present"
-                >
-                  {t('live_topbar_present')}
-                </TopbarMenuItem>
-              ) : null}
-              <TopbarMenuItem
-                icon={<LayoutGrid />}
-                trail={t('live_topbar_library_short')}
-                onClick={() => router.push('/dashboard/modules')}
-                data-testid="live-menu-add-module"
-              >
-                {t('live_topbar_add_module')}
-              </TopbarMenuItem>
-              {canvas ? (
-                <TopbarMenuItem
-                  icon={<UserRoundCheck />}
-                  onClick={share('clientLinks')}
-                  data-testid="live-client-links"
-                >
-                  {t('live_topbar_client')}
-                </TopbarMenuItem>
-              ) : null}
-              {saved ? (
-                <TopbarMenuItem
-                  icon={saved.locked ? <LockOpen /> : <Lock />}
-                  onClick={toggleLock}
-                  data-testid="live-menu-freeze"
-                >
-                  {saved.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
-                </TopbarMenuItem>
-              ) : null}
-              {onOpenCanvas ? (
-                <TopbarMenuItem
-                  icon={<Copy />}
-                  onClick={() => setSaving(true)}
-                  data-testid="live-menu-save"
-                >
-                  {t('live_topbar_save_copy')}
-                </TopbarMenuItem>
-              ) : null}
-              {saved ? (
-                <TopbarMenuItem
-                  icon={<Archive />}
-                  onClick={archiveSaved}
-                  data-testid="live-menu-archive"
-                >
-                  {nav.archiveBoard}
-                </TopbarMenuItem>
-              ) : null}
-              <TopbarSubmenu>
-                <TopbarSubmenuTrigger
-                  icon={<Paintbrush />}
-                  trail={t(`live_backdrop_${backdrop}`)}
-                  data-testid="live-menu-backdrop"
-                >
-                  {t('live_backdrop_title')}
-                </TopbarSubmenuTrigger>
-                <TopbarSubmenuContent className="w-[200px]" data-testid="live-backdrop-picker">
-                  <TopbarMenuRadioGroup
-                    value={backdrop}
-                    onValueChange={(value) => chooseLiveBackdrop(value as typeof backdrop)}
-                  >
-                    {LIVE_BACKDROPS.map((option) => (
-                      <TopbarMenuRadioItem
-                        key={option}
-                        value={option}
-                        closeOnClick={false}
-                        data-testid={`live-backdrop-option-${option}`}
-                      >
-                        {t(`live_backdrop_${option}`)}
-                      </TopbarMenuRadioItem>
-                    ))}
-                  </TopbarMenuRadioGroup>
-                </TopbarSubmenuContent>
-              </TopbarSubmenu>
-              {saved ? (
-                <SavedPanelSubmenu
-                  brandId={brandId}
-                  canvas={saved}
-                  onRename={() => setRenaming(true)}
-                  onTemplate={() => setTemplating(true)}
-                  onShareLink={share('share')}
-                />
-              ) : null}
-            </TopbarMenuGroup>
-            <TopbarMenuSeparator />
-            <TopbarMenuGroup label={t('live_topbar_section_tools')}>
-              <TopbarMenuItem
-                icon={<Telescope />}
-                news={badges.findings > 0}
-                trail={
-                  badges.findings > 0
-                    ? t('live_topbar_scout_findings', { count: badges.findings })
-                    : undefined
-                }
-                onClick={() => setSheet(badges.findings > 0 ? 'scout-findings' : 'scout')}
-                data-testid="watchman-button"
-              >
-                {t('live_topbar_scout')}
-              </TopbarMenuItem>
-              <TopbarMenuItem
-                icon={<Eye />}
-                trail={
-                  badges.freshAds > 0
-                    ? t('live_topbar_competition_new', { count: badges.freshAds })
-                    : undefined
-                }
-                onClick={() => setSheet('competition')}
-                data-testid="competition-button"
-              >
-                {t('live_topbar_competition')}
-              </TopbarMenuItem>
-              <TopbarMenuItem
-                icon={<TrendingUp />}
-                onClick={() => setSheet('trends')}
-                data-testid="trends-button"
-              >
-                {t('live_topbar_trends')}
-              </TopbarMenuItem>
-              <TopbarMenuItem
-                icon={<Ear />}
-                onClick={() => setSheet('listening')}
-                data-testid="listening-button"
-              >
-                {t('live_topbar_listening')}
-              </TopbarMenuItem>
-              <TopbarMenuItem
-                icon={<Calendar />}
-                onClick={() => setSheet('dates')}
-                data-testid="brand-dates-button"
-              >
-                {t('live_topbar_dates')}
-              </TopbarMenuItem>
-              <TopbarMenuItem
-                icon={<Plug />}
-                trail={
-                  badges.connections
-                    ? t('live_topbar_connections_count', badges.connections)
-                    : undefined
-                }
-                warn={
-                  badges.connections !== null &&
-                  badges.connections.connected < badges.connections.total
-                }
-                onClick={() => setSheet('connections')}
-                data-testid="connection-lights"
-              >
-                {t('live_topbar_connections')}
-              </TopbarMenuItem>
-            </TopbarMenuGroup>
-            <CreditsSection />
+          <TopbarMenuContent className="w-[260px]" data-testid="live-share-menu-panel">
+            {shareItems}
           </TopbarMenuContent>
         </TopbarMenu>
-      </div>
+      ) : null}
+      <TopbarMenu onOpenChange={(open) => (open ? reach() : undefined)}>
+        <TopbarMenuTrigger
+          className={topbarIconButton(true)}
+          aria-label={t('live_header_menu')}
+          title={t('live_header_menu')}
+          onPointerEnter={reach}
+          onFocus={reach}
+          data-testid="live-header-menu"
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </TopbarMenuTrigger>
+        <TopbarMenuContent
+          className="w-[314px] max-w-[calc(100vw-16px)]"
+          data-testid="live-header-menu-panel"
+        >
+          {phone || updated ? (
+            <>
+              <TopbarMenuGroup
+                {...(updated ? { label: t('live_topbar_updated', { ago: updated }) } : {})}
+              >
+                {onChatOpenChange ? (
+                  <TopbarMenuItem
+                    icon={<MessageSquare />}
+                    onClick={() => onChatOpenChange(!chatOpen)}
+                    data-testid="live-menu-chat"
+                  >
+                    {t('live_chat_toggle')}
+                  </TopbarMenuItem>
+                ) : null}
+                {shareItems ? (
+                  <TopbarSubmenu>
+                    <TopbarSubmenuTrigger icon={<Share2 />} data-testid="live-menu-share">
+                      {t('live_topbar_share')}
+                    </TopbarSubmenuTrigger>
+                    <TopbarSubmenuContent className="w-[240px]">{shareItems}</TopbarSubmenuContent>
+                  </TopbarSubmenu>
+                ) : null}
+              </TopbarMenuGroup>
+              <TopbarMenuSeparator />
+            </>
+          ) : null}
+          <TopbarMenuGroup label={t('live_topbar_section_panel')}>
+            {canvas ? (
+              <TopbarMenuItem
+                icon={<Presentation />}
+                onClick={share('present')}
+                data-testid="live-present"
+              >
+                {t('live_topbar_present')}
+              </TopbarMenuItem>
+            ) : null}
+            <TopbarMenuItem
+              icon={<LayoutGrid />}
+              trail={t('live_topbar_library_short')}
+              onClick={() => router.push('/dashboard/modules')}
+              data-testid="live-menu-add-module"
+            >
+              {t('live_topbar_add_module')}
+            </TopbarMenuItem>
+            {canvas ? (
+              <TopbarMenuItem
+                icon={<UserRoundCheck />}
+                onClick={share('clientLinks')}
+                data-testid="live-client-links"
+              >
+                {t('live_topbar_client')}
+              </TopbarMenuItem>
+            ) : null}
+            {saved ? (
+              <TopbarMenuItem
+                icon={saved.locked ? <LockOpen /> : <Lock />}
+                onClick={toggleLock}
+                data-testid="live-menu-freeze"
+              >
+                {saved.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
+              </TopbarMenuItem>
+            ) : null}
+            {onOpenCanvas ? (
+              <TopbarMenuItem
+                icon={<Copy />}
+                onClick={() => setSaving(true)}
+                data-testid="live-menu-save"
+              >
+                {t('live_topbar_save_copy')}
+              </TopbarMenuItem>
+            ) : null}
+            {saved ? (
+              <TopbarMenuItem
+                icon={<Archive />}
+                onClick={archiveSaved}
+                data-testid="live-menu-archive"
+              >
+                {nav.archiveBoard}
+              </TopbarMenuItem>
+            ) : null}
+            <TopbarSubmenu>
+              <TopbarSubmenuTrigger
+                icon={<Paintbrush />}
+                trail={t(`live_backdrop_${backdrop}`)}
+                data-testid="live-menu-backdrop"
+              >
+                {t('live_backdrop_title')}
+              </TopbarSubmenuTrigger>
+              <TopbarSubmenuContent className="w-[200px]" data-testid="live-backdrop-picker">
+                <TopbarMenuRadioGroup
+                  value={backdrop}
+                  onValueChange={(value) => chooseLiveBackdrop(value as typeof backdrop)}
+                >
+                  {LIVE_BACKDROPS.map((option) => (
+                    <TopbarMenuRadioItem
+                      key={option}
+                      value={option}
+                      closeOnClick={false}
+                      data-testid={`live-backdrop-option-${option}`}
+                    >
+                      {t(`live_backdrop_${option}`)}
+                    </TopbarMenuRadioItem>
+                  ))}
+                </TopbarMenuRadioGroup>
+              </TopbarSubmenuContent>
+            </TopbarSubmenu>
+            {saved ? (
+              <SavedPanelSubmenu
+                brandId={brandId}
+                canvas={saved}
+                onRename={() => setRenaming(true)}
+                onTemplate={() => setTemplating(true)}
+                onShareLink={share('share')}
+              />
+            ) : null}
+          </TopbarMenuGroup>
+          <TopbarMenuSeparator />
+          <TopbarMenuGroup label={t('live_topbar_section_tools')}>
+            <TopbarMenuItem
+              icon={<Telescope />}
+              news={badges.findings > 0}
+              trail={
+                badges.findings > 0
+                  ? t('live_topbar_scout_findings', { count: badges.findings })
+                  : undefined
+              }
+              onClick={() => setSheet(badges.findings > 0 ? 'scout-findings' : 'scout')}
+              data-testid="watchman-button"
+            >
+              {t('live_topbar_scout')}
+            </TopbarMenuItem>
+            <TopbarMenuItem
+              icon={<Eye />}
+              trail={
+                badges.freshAds > 0
+                  ? t('live_topbar_competition_new', { count: badges.freshAds })
+                  : undefined
+              }
+              onClick={() => setSheet('competition')}
+              data-testid="competition-button"
+            >
+              {t('live_topbar_competition')}
+            </TopbarMenuItem>
+            <TopbarMenuItem
+              icon={<TrendingUp />}
+              onClick={() => setSheet('trends')}
+              data-testid="trends-button"
+            >
+              {t('live_topbar_trends')}
+            </TopbarMenuItem>
+            <TopbarMenuItem
+              icon={<Ear />}
+              onClick={() => setSheet('listening')}
+              data-testid="listening-button"
+            >
+              {t('live_topbar_listening')}
+            </TopbarMenuItem>
+            <TopbarMenuItem
+              icon={<Calendar />}
+              onClick={() => setSheet('dates')}
+              data-testid="brand-dates-button"
+            >
+              {t('live_topbar_dates')}
+            </TopbarMenuItem>
+            <TopbarMenuItem
+              icon={<Plug />}
+              trail={
+                badges.connections
+                  ? t('live_topbar_connections_count', badges.connections)
+                  : undefined
+              }
+              warn={
+                badges.connections !== null &&
+                badges.connections.connected < badges.connections.total
+              }
+              onClick={() => setSheet('connections')}
+              data-testid="connection-lights"
+            >
+              {t('live_topbar_connections')}
+            </TopbarMenuItem>
+          </TopbarMenuGroup>
+          <CreditsSection />
+        </TopbarMenuContent>
+      </TopbarMenu>
 
       {sheet !== null || SheetsPart.loaded() ? (
         <Suspense fallback={null}>
@@ -751,6 +754,6 @@ export function LiveHeader({
           />
         </Suspense>
       ) : null}
-    </header>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { imageSizeSchema } from '../ai-studio/image-size';
 import { shaderStackV1Schema } from '../ai-studio/shader-stack';
 import { artDirectionSchema } from '../creative/art-direction';
 import { organicUgcSpecSchema } from '../media/reel-video';
+import { organicAssetTemplateStampSchema } from '../organic/carousel-template';
 import { publishOptionsByPlatformSchema } from '../organic/publish-body';
 import { organicGeneratablePlatformSchema } from '../organic/publishing';
 
@@ -405,6 +406,8 @@ export const organicPublishingAssetSchema = z
     mimeType: z.string().optional(),
     width: z.number().optional(),
     height: z.number().optional(),
+    /** The Forge template (and pinned revision) that painted this asset; absent when generated. */
+    template: organicAssetTemplateStampSchema.optional(),
   })
   .strict();
 
@@ -521,6 +524,12 @@ export const organicMediaSuggestionSchema = z
     // (re-signed) after a reload. Review-only; NOT the final publishingAssets.
     storyboard: z.array(organicStoryboardPreviewSchema).optional(),
     renderedWith: organicRenderedWithSchema.optional(),
+    /**
+     * Why the brand's default carousel template was NOT used on this realize (template missing,
+     * revoked, or the render failed) and the slides were generated instead. Shown on the card
+     * and read by the agent; cleared by the next realize.
+     */
+    templateNote: z.string().min(1).optional(),
   })
   .strict();
 
@@ -665,6 +674,9 @@ export const organicCalendarPlacementSchema = z
           })
           .strict()
           .optional(),
+        // YouTube only: the video's own title and description, never headings in the caption.
+        title: z.string().nullable().optional(),
+        description: z.string().nullable().optional(),
         // Audited numeric-claim provenance (claimGuard); data_needed entries mark
         // numbers with no grounded evidence so publish surfaces can flag them.
         claims: z.array(numericClaimSchema).optional(),

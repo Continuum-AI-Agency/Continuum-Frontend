@@ -227,18 +227,18 @@ describe('LiveFilterBar', () => {
     expect(screen.queryByTestId('live-filter-apply')).toBeNull();
   });
 
-  it('says the Backend refusal in its own words', async () => {
+  it('says a Backend refusal in the reader’s words, never the Backend’s message (surfaces-14)', async () => {
     routes[LIVE_FILTER_HTTP_PATHS.apply] = () => {
       throw new ApiError('denied', 403, undefined, {
-        error: 'live_role_required',
-        message: 'Only operators can change this canvas.',
+        error: 'read_only',
+        message: 'An English sentence for the logs.',
       });
     };
     render(<Page />);
     await readSentence('Meta');
     fireEvent.click(await screen.findByTestId('live-filter-apply'));
     expect((await screen.findByTestId('live-filter-error')).textContent).toBe(
-      'Only operators can change this canvas.',
+      'Your role can only view this canvas.',
     );
   });
 });

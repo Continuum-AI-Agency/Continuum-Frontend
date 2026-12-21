@@ -20,6 +20,7 @@
 // "Empezar de cero" starts a new session id and asks the shell to clear the canvas too.
 
 import {
+  type ChatAction,
   describeLiveSelection,
   type LiveCanvasReceipt,
   type LiveChatReference,
@@ -29,6 +30,8 @@ import {
   type LiveRouteResponse,
   type LiveSelection,
   liveModuleLayerOf,
+  splitChatAnswer,
+  stripChatActions,
 } from '@continuum/contracts';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, Sprout, X } from 'lucide-react';
 import {
@@ -49,8 +52,8 @@ import { askScopeLines } from '@/components/live/ask/prompt';
 import { initialPanelState, panelReducer } from '@/components/organic/agent/useOrganicAgentReducer';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { Textarea } from '@/components/ui/textarea';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useJainaChat } from '@/hooks/useJainaChat';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
 import { Link } from '@/i18n/navigation';
@@ -61,6 +64,9 @@ import { useNavCopy } from '../canvases/navCopy';
 import { lazyPart } from '../now/lazyPart';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { routeApi } from './api';
+import { ChatAnswer } from './ChatAnswer';
+import { ChatGuide } from './ChatGuide';
+import type { AskFromChat } from './ChatLines';
 import {
   DropOverlay,
   ReferenceChips,
@@ -76,6 +82,7 @@ import { flashModuleWhenThere, JainaBuilding, JainaReceipt, onPhone } from './Ja
 import { PointedFigure } from './PointedFigure';
 import { fetchChatHistory, organicMessagesOf, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
+import { TurnSteps } from './TurnSteps';
 import {
   type ChatLine,
   type ChatTurn,
@@ -273,35 +280,48 @@ function AskChips({
   );
 }
 
-function Answer({ answer, agent }: { answer: TurnAnswer | null; agent: LiveRoutedAgent }) {
-  const copy = useChatCopy();
+/** An answer's prose and its lifted lines apart, as `ChatAnswer` takes them. */
+function answerProse(markdown: string) {
+  const { body, ...lines } = splitChatAnswer(markdown);
+  return { text: body, ...lines };
+}
+
+function Answer({
+  answer,
+  agent,
+  brandId,
+  turnKey,
+  onAsk,
+}: {
+  answer: TurnAnswer | null;
+  agent: LiveRoutedAgent;
+  brandId: string;
+  turnKey: string;
+  onAsk?: AskFromChat;
+}) {
   if (!answer || (!answer.text && answer.tools.length === 0 && !answer.error)) {
     return (
-      <p className="animate-pulse text-xs text-muted-foreground" data-testid="live-chat-thinking">
-        {copy.thinking}
-      </p>
+      <div data-testid="live-chat-thinking">
+        <TurnSteps tools={[]} working writing={false} />
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-2" data-testid="live-chat-answer" data-agent={agent}>
-      {answer.tools.length > 0 ? (
-        <ul className="flex flex-wrap items-center gap-1" aria-label={copy.reads}>
-          <li className="text-[11px] text-muted-foreground">{copy.reads}</li>
-          {answer.tools.map((tool) => (
-            <li
-              key={tool}
-              className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-              data-testid="live-chat-tool"
-            >
-              {tool}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <TurnSteps
+        pending={answer.pending}
+        tools={answer.tools}
+        working={answer.streaming}
+        writing={Boolean(answer.text)}
+      />
       {answer.text ? (
-        <div className="text-sm leading-relaxed text-foreground">
-          <SafeMarkdown content={answer.text} mode={answer.streaming ? 'streaming' : 'static'} />
-        </div>
+        <ChatAnswer
+          {...answerProse(answer.text)}
+          brandId={brandId}
+          mode={answer.streaming ? 'streaming' : 'static'}
+          onAsk={onAsk}
+          turnKey={turnKey}
+        />
       ) : null}
       {answer.error ? (
         <p className="text-xs text-destructive" role="alert">
@@ -336,8 +356,8 @@ function stillTrue(
  */
 function JainaTurn({
   answer,
+  brandId,
   turn,
-  href,
   modules,
   fresh,
   onShowModule,
@@ -345,11 +365,13 @@ function JainaTurn({
   onOpenCanvas,
   onUndo,
   savedIn,
+  onAsk,
 }: {
   savedIn?: { label: string; name: string; onOpen?: () => void };
+  onAsk?: AskFromChat;
   answer: TurnAnswer | null;
+  brandId: string;
   turn: ChatTurn;
-  href: string;
   modules: readonly LiveModule[];
   fresh: ReadonlySet<string>;
   onShowModule: (moduleId: string) => void;
@@ -361,36 +383,68 @@ function JainaTurn({
   const [unfolded, setUnfolded] = useState(false);
   const [beside, setBeside] = useState(false);
   const copy = useChatCopy();
-  if (!answer || answer.streaming) return <JainaBuilding />;
+  if (!answer || answer.streaming) {
+    return answer && answer.tools.length > 0 ? (
+      <TurnSteps pending={answer.pending} tools={answer.tools} working writing={false} />
+    ) : (
+      <JainaBuilding />
+    );
+  }
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
   // drawn beside it (PointedFigure) and the rest unfolds on demand.
-  const short = modules.length > 0 || turn.selection ? shortAnswer(answer.text) : answer.text;
-  const folds = short.trim() !== answer.text.trim();
-  const text = folds && unfolded ? answer.text : short;
+  // The lifted lines (actions, options, notices, posts) are drawn under the text, folded or not.
+  const { body, ...lines } = splitChatAnswer(answer.text);
+  const short = modules.length > 0 || turn.selection ? shortAnswer(body) : body;
+  const folds = short.trim() !== body.trim();
+  const text = folds && unfolded ? body : short;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
     (answer.canvas?.changed.length ?? 0) > 0 &&
     changes?.changed.length === 0 &&
     modules.length === 0;
+  const receipt =
+    modules.length > 0 ||
+    (changes?.changed.length ?? 0) > 0 ||
+    (changes?.refused.length ?? 0) > 0 ||
+    turn.undone;
   return (
     <div className="flex flex-col gap-2" data-agent="jaina" data-testid="live-chat-answer">
-      {text ? (
-        <div className="text-foreground text-sm leading-relaxed" data-testid="live-chat-jaina-text">
-          <SafeMarkdown content={text} mode="static" variant="answer" />
+      <TurnSteps tools={answer.tools} working={false} writing />
+      {receipt ? (
+        <JainaReceipt
+          changes={changes}
+          fresh={fresh}
+          modules={modules}
+          onGoToNow={
+            turn.redirected && modules.length > 0 && onOpenCanvas
+              ? () => onOpenCanvas(null)
+              : undefined
+          }
+          onShowModule={onShowModule}
+          onUndo={onUndo}
+          savedIn={savedIn}
+          undone={(turn.undone ?? false) || takenBack}
+        />
+      ) : null}
+      {text || lines.actions.length > 0 ? (
+        <div data-testid="live-chat-jaina-text">
+          <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={text} turnKey={turn.id} />
         </div>
       ) : null}
-      {folds ? (
+      {folds || modules.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <button
-            aria-expanded={unfolded}
-            className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-            data-testid="live-chat-unfold"
-            onClick={() => setUnfolded((value) => !value)}
-            type="button"
-          >
-            {unfolded ? copy.shortAnswer : copy.fullAnswer}
-          </button>
+          {folds ? (
+            <button
+              aria-expanded={unfolded}
+              className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              data-testid="live-chat-unfold"
+              onClick={() => setUnfolded((value) => !value)}
+              type="button"
+            >
+              {unfolded ? copy.shortAnswer : copy.fullAnswer}
+            </button>
+          ) : null}
           <button
             className="font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
             data-testid="live-chat-open-beside"
@@ -407,23 +461,7 @@ function JainaTurn({
         onShowModule={onShowModule}
         open={beside}
         question={turn.text}
-        text={answer.text}
-      />
-      <JainaReceipt
-        changes={changes}
-        fresh={fresh}
-        href={href}
-        onOpenFull={() => setBeside(true)}
-        modules={modules}
-        onGoToNow={
-          turn.redirected && modules.length > 0 && onOpenCanvas
-            ? () => onOpenCanvas(null)
-            : undefined
-        }
-        onShowModule={onShowModule}
-        onUndo={onUndo}
-        savedIn={savedIn}
-        undone={(turn.undone ?? false) || takenBack}
+        text={stripChatActions(answer.text)}
       />
       {answer.executionPlans?.map((plan) => (
         <Suspense key={plan.partId} fallback={null}>
@@ -462,6 +500,7 @@ export function LiveChat({
   const nav = useNavCopy();
   const locale = useChatLocale();
   const [sessionId, setSessionId] = useState<string>(() => requestedSessionId ?? newId());
+  const hydrated = useHydrated();
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState('');
   // Read at call time, so a question opens the drawer without re-creating every callback.
@@ -778,6 +817,9 @@ export function LiveChat({
     },
   });
 
+  // A follow-up sent from an answer itself: an option tapped, an idea asked into the planner.
+  const askFromChat = useCallback((text: string) => void ask(text), [ask]);
+
   useEffect(() => {
     if (!prompt) return;
     void ask(prompt.text);
@@ -923,7 +965,8 @@ export function LiveChat({
       className={cn('relative flex h-full min-h-0 flex-col bg-background', className)}
       {...chatReferences.dropProps}
       data-testid="live-chat"
-      data-session-id={sessionId}
+      // Minted per render tree, so the server's id is not the browser's: written once hydrated.
+      data-session-id={hydrated ? sessionId : undefined}
       data-open={open ? 'true' : 'false'}
     >
       <section
@@ -963,10 +1006,11 @@ export function LiveChat({
         <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
           {lines.length === 0 ? (
             <li className="flex flex-col gap-4">
-              <div className="mx-auto max-w-xs pt-2 text-center">
-                <p className="text-sm font-medium text-foreground">{copy.empty}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{copy.emptyHint}</p>
-              </div>
+              <ChatGuide
+                copy={copy.guide}
+                disabled={busy}
+                onAsk={(question) => void ask(question)}
+              />
               {emptyState}
             </li>
           ) : null}
@@ -1042,8 +1086,8 @@ export function LiveChat({
                     ) : line.agent === 'jaina' ? (
                       <JainaTurn
                         answer={answerOf(line)}
+                        brandId={brandId}
                         turn={line}
-                        href={agentHref('jaina', sessionId, adAccountId)}
                         modules={receiptModules(line)}
                         fresh={freshIds(line)}
                         onShowModule={(moduleId) => showModule(line, moduleId)}
@@ -1057,9 +1101,16 @@ export function LiveChat({
                         onOpenCanvas={onOpenCanvas}
                         onUndo={undoOf(line, answerOf(line))}
                         savedIn={savedInOf(line, receiptModules(line))}
+                        onAsk={askFromChat}
                       />
                     ) : (
-                      <Answer answer={answerOf(line)} agent={line.agent} />
+                      <Answer
+                        agent={line.agent}
+                        answer={answerOf(line)}
+                        brandId={brandId}
+                        onAsk={askFromChat}
+                        turnKey={line.id}
+                      />
                     )}
                   </div>
                 ) : null}

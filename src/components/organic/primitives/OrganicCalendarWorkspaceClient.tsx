@@ -33,6 +33,7 @@ import { useBrandInsightsRefresh } from '@/lib/brand-insights/useBrandInsightsRe
 import { brandStorageKeyAiStudioLastDraft } from '@/lib/organic/ai-studio-bridge';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
+import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
@@ -82,6 +83,8 @@ import {
   formatWeekRange,
   localizeCalendarDay,
   makeCalendarDay,
+  placeholderTitler,
+  postsNotOnCalendar,
   sliceWeekDays,
   startOfWeek,
   UNSCHEDULED_DAY_ID,
@@ -91,6 +94,7 @@ import {
   DraftDeletionConfirmationProvider,
   useDraftDeletionConfirmation,
 } from './DraftDeletionConfirmation';
+import { DraftsTrashControls } from './DraftsTrashControls';
 import { MissingDraftPanel } from './MissingDraftPanel';
 import { PlannerAttentionDock } from './PlannerAttentionDock';
 import { ListViewSkeleton, MonthGridSkeleton, PlannerViewSkeleton } from './PlannerViewSkeletons';
@@ -570,30 +574,73 @@ function OrganicCalendarWorkspaceInner({
     Object.keys(selectedAccountIds).length > 0 ? selectedAccountIds : platformAccountIds;
 
   const { show } = useToast();
-  const { refetch: refetchCalendarDrafts, isHydrated: isCalendarHydrated } =
-    useCalendarDraftPersistence({
-      brandProfileId,
-      calendarDays,
-      setCalendarDays,
-      updateDraftById,
-      platformAccountIds: draftAccountIds,
-      timeZone: brandTimeZone,
-      onScheduleFloored: (title, scheduledIso) =>
-        show({
-          title: uiText('that_time_has_passed_36d6575'),
-          description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
-            title: title.trim() || uiText('this_post_6b8b299'),
-            movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-            }),
+  // Every delete lands in Trash: say so and offer the way back. Undo restores the rows exactly
+  // and refetches, which puts their cards back where they were.
+  const refetchAfterRestoreRef = React.useRef<() => Promise<void>>(async () => undefined);
+  const announceTrashed = React.useCallback(
+    (backendIds: string[]) => {
+      if (!brandProfileId || backendIds.length === 0) return;
+      show({
+        title: uiText('draftsTrash.movedToTrash', { count: backendIds.length }),
+        description: uiText('draftsTrash.movedToTrashDescription', { days: 30 }),
+        variant: 'info',
+        durationMs: 10_000,
+        action: {
+          label: uiText('draftsTrash.undo'),
+          onClick: () => {
+            void restoreDrafts(brandProfileId, backendIds)
+              .then(() => refetchAfterRestoreRef.current())
+              .catch(() => show({ title: uiText('draftsTrash.restoreError'), variant: 'error' }));
+          },
+        },
+      });
+    },
+    [brandProfileId, show, uiText],
+  );
+  const {
+    refetch: refetchCalendarDrafts,
+    isHydrated: isCalendarHydrated,
+    draftsLoadError,
+  } = useCalendarDraftPersistence({
+    onDraftsTrashed: announceTrashed,
+    brandProfileId,
+    calendarDays,
+    setCalendarDays,
+    updateDraftById,
+    platformAccountIds: draftAccountIds,
+    timeZone: brandTimeZone,
+    onScheduleFloored: (title, scheduledIso) =>
+      show({
+        title: uiText('that_time_has_passed_36d6575'),
+        description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
+          title: title.trim() || uiText('this_post_6b8b299'),
+          movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
           }),
-          variant: 'warning',
         }),
-    });
+        variant: 'warning',
+      }),
+  });
+
+  refetchAfterRestoreRef.current = refetchCalendarDrafts;
+
+  // A failed drafts load is a banner with Retry, never a silently empty calendar. The drafts
+  // already on screen stay; the hook clears the error on the next good load.
+  const [isRetryingDrafts, setIsRetryingDrafts] = React.useState(false);
+  const retryDraftsLoad = React.useCallback(async () => {
+    setIsRetryingDrafts(true);
+    try {
+      await refetchCalendarDrafts();
+    } catch {
+      // The hook recorded and logged the failure; the banner stays up with Retry.
+    } finally {
+      setIsRetryingDrafts(false);
+    }
+  }, [refetchCalendarDrafts]);
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
   // brand so out-of-band agent drafts (chat tools, Stage-2 blueprint worker) hit
@@ -615,7 +662,8 @@ function OrganicCalendarWorkspaceInner({
     // Same-tick bumps from the direct callers (bulk run, pipeline card) still collapse.
     const timer = setTimeout(() => {
       void refetchCalendarDrafts().catch(() => {
-        // Best-effort reconcile; the local store remains usable.
+        // The hook recorded and logged the failure, which raises the banner; the drafts on
+        // screen stay usable.
       });
     }, 150);
     return () => clearTimeout(timer);
@@ -738,8 +786,12 @@ function OrganicCalendarWorkspaceInner({
   // the banner and the toolbar's counts honest while a lens is on.
   const showPlanned = useCalendarStore((state) => state.showPlanned);
   const gridDays = React.useMemo(() => {
+    const titleOf = placeholderTitler({
+      newPost: uiText('newPost'),
+      newPlatformPost: (platform) => uiText('newPlatformPost', { platform }),
+    });
     const localizedDays = calendarDays.map((day) =>
-      localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02')),
+      localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
     if (isViewCleared) return localizedDays.map((day) => ({ ...day, slots: [] }));
     if (showPlanned) return localizedDays;
@@ -748,6 +800,11 @@ function OrganicCalendarWorkspaceInner({
       slots: day.slots.filter((slot) => !slot.contentPlanId),
     }));
   }, [calendarDays, isViewCleared, showPlanned, uiLocale, uiText]);
+  // A published draft and its platform post are one post on the grid, counted once.
+  const gridPostedContent = React.useMemo(
+    () => postsNotOnCalendar(postedContent, gridDays),
+    [postedContent, gridDays],
+  );
 
   // Week VIEW MODEL: exactly the 7 days of the current week, sliced from the full
   // loaded set (synthesizing any missing day) so the grid stays 7 columns wide.
@@ -1109,8 +1166,8 @@ function OrganicCalendarWorkspaceInner({
         clientKey: draftId,
         title:
           status === 'placeholder'
-            ? 'Content idea'
-            : `New ${PUBLISH_PLATFORM_LABELS[selectedPlatform]} post`,
+            ? uiText('contentIdea')
+            : uiText('newPlatformPost', { platform: PUBLISH_PLATFORM_LABELS[selectedPlatform] }),
         summary: '',
         timeLabel: targetDay.suggestedTimes[0] ?? '9:00 AM',
         dateLabel: `${targetDay.label}, ${targetDay.dateLabel}`,
@@ -1119,6 +1176,7 @@ function OrganicCalendarWorkspaceInner({
         format: context?.format ?? 'Post',
         objective: isManual ? 'Manual' : 'Draft',
         origin: isManual ? 'manual' : undefined,
+        untouchedQuickDraft: isManual && status === 'draft' ? true : undefined,
         creativeIdea: '',
         captionPreview: '',
         tags: [],
@@ -1134,7 +1192,7 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(draftId, false);
       return draftId;
     },
-    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId],
+    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId, uiText],
   );
 
   // "Create with AI" composer (direction + tagged creatives + trends → durable job).
@@ -1529,6 +1587,29 @@ function OrganicCalendarWorkspaceInner({
         </div>
       )}
 
+      {previewDraft?.untouchedQuickDraft && (
+        <div
+          className={cn(
+            'mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground',
+            isWidePlanner && 'pl-7',
+          )}
+        >
+          {uiText('not_saved_yet_35c5fe4')}
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              updateDraftById(previewDraft.id, (draft) => ({
+                ...draft,
+                untouchedQuickDraft: undefined,
+              }))
+            }
+          >
+            {uiText('save_post_idea_80dcded')}
+          </Button>
+        </div>
+      )}
       {previewSaveFailed ? (
         <div
           role="alert"
@@ -1680,7 +1761,41 @@ function OrganicCalendarWorkspaceInner({
                     postedContentCount={postedContent.length}
                     isFetchingPostedContent={isFetchingPostedContent}
                     onFetchPostedContent={fetchExternalPosts}
+                    trashControls={
+                      brandProfileId ? (
+                        <DraftsTrashControls
+                          brandId={brandProfileId}
+                          disabled={isGenerating || !isCalendarHydrated}
+                          onCleared={(result) => {
+                            void refetchCalendarDrafts();
+                            announceTrashed(result.trashed);
+                          }}
+                          onRestored={() => void refetchCalendarDrafts()}
+                        />
+                      ) : null
+                    }
                   />
+                  {draftsLoadError ? (
+                    <div
+                      role="alert"
+                      data-testid="planner-drafts-load-error"
+                      data-status={draftsLoadError.status ?? 'network'}
+                      className="mt-2 flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive"
+                    >
+                      <span>{uiText('draftsLoad.failed')}</span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        disabled={isRetryingDrafts}
+                        onClick={() => void retryDraftsLoad()}
+                      >
+                        {isRetryingDrafts
+                          ? uiText('draftsLoad.retrying')
+                          : uiText('draftsLoad.retry')}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* One local Suspense boundary and one keyed crossfade with NO exit.
@@ -1716,7 +1831,7 @@ function OrganicCalendarWorkspaceInner({
                           <TimeGridCanvas
                             days={visibleWeekDays}
                             platforms={plannerPlatforms}
-                            postedContent={postedContent}
+                            postedContent={gridPostedContent}
                             selectedDraftId={selectedId}
                             selectedDraftIds={selectedIds}
                             selectedPostId={selectedPostId}
@@ -1752,7 +1867,7 @@ function OrganicCalendarWorkspaceInner({
                             plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? undefined
                           }
                           platforms={plannerPlatforms}
-                          postedContent={postedContent}
+                          postedContent={gridPostedContent}
                           selectedDraftId={selectedId}
                           selectedDraftIds={selectedIds}
                           selectedPostId={selectedPostId}

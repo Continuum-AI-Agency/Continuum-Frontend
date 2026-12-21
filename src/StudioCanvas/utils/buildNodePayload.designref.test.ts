@@ -83,8 +83,21 @@ describe('resolveInheritedGrounding', () => {
       data: { value: 'hi' },
     }) as unknown as StudioNode;
 
-  it('inherits the generator narrowed, not the generator raw', () => {
+  it('inherits Light visual cues without requiring a logo', () => {
     const nodes = [stringNode('s1'), gen('nano1', 'nanoGen')];
+    const edges = [wire('e1', 's1', 'nano1', 'text', 'prompt')];
+
+    expect(resolveInheritedGrounding('s1', nodes, edges).designSystemSections).toEqual([
+      'palette',
+      'imagery',
+    ]);
+  });
+
+  it('retains the logo when explicitly selected', () => {
+    const nodes = [
+      stringNode('s1'),
+      gen('nano1', 'nanoGen', { designSystemSections: ['palette', 'imagery', 'logo'] }),
+    ];
     const edges = [wire('e1', 's1', 'nano1', 'text', 'prompt')];
 
     expect(resolveInheritedGrounding('s1', nodes, edges).designSystemSections).toEqual([
@@ -105,7 +118,6 @@ describe('resolveInheritedGrounding', () => {
 
     expect(resolveInheritedGrounding('s1', nodes, edges).designSystemSections).toEqual([
       'imagery',
-      'logo',
     ]);
   });
 

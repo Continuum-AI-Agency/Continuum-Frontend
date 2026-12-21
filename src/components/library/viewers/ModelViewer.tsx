@@ -18,7 +18,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -61,7 +61,7 @@ type Stage = {
 
 type Frozen = { src: string; orbit: Orbit; restoredPinId: string | null };
 
-const FLIGHT_MS = 600;
+const FLIGHT_MS = 300;
 const POSTER_MAX_PX = 1024;
 const ATTRIBUTE_INTERVAL_MS = 100;
 const SETTLED_DEG = 0.05;

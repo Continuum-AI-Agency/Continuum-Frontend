@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { buildPlatformCaption, type HashtagTiers } from '../media/instagram-caption';
 import { trialGraduationStrategySchema } from '../trial-reels/index';
+import { instagramMusicSchema } from './music';
 import { type PublishPlanDraft, type PublishPlanMedia, resolvePublishPlan } from './publish-plan';
 import {
   CAPTION_MAX_ANY_PLATFORM,
@@ -53,6 +54,7 @@ export const publishOptionsSchema = z
     promotional: z.boolean().optional(),
     /** Instagram reels: false keeps the reel off the main profile grid and feed. Defaults to true. */
     shareToFeed: z.boolean().optional(),
+    audio: instagramMusicSchema.optional(),
     /**
      * Publish as an Instagram TRIAL reel: shown to non-followers only, then graduated to
      * followers by the owner in the app (MANUAL) or by Instagram on performance (SS_PERFORMANCE).
@@ -94,9 +96,9 @@ export function unsupportedPublishOptions(
   platform: PublishPlatform,
   format: PublishFormat,
   options: PublishOptions | null | undefined,
-): Array<'firstComment' | 'thumbnail' | 'trial' | 'shareToFeed'> {
+): Array<'firstComment' | 'thumbnail' | 'trial' | 'shareToFeed' | 'audio'> {
   const can = PLATFORM_CAPABILITIES[platform].publishOptions;
-  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial' | 'shareToFeed'> = [];
+  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial' | 'shareToFeed' | 'audio'> = [];
   // Graph has no comment edge on a story.
   if (options?.firstComment && !(can.firstComment && format !== 'STORY')) {
     unsupported.push('firstComment');
@@ -105,6 +107,7 @@ export function unsupportedPublishOptions(
   if (options?.shareToFeed !== undefined && !(format === 'REEL' && can.shareToFeed)) {
     unsupported.push('shareToFeed');
   }
+  if (options?.audio && (platform !== 'instagram' || format !== 'REEL')) unsupported.push('audio');
   const thumbnail = options?.thumbnail;
   if (thumbnail) {
     const supported =
@@ -358,6 +361,8 @@ function planDraftOf(draft: PublishableDraft): PublishPlanDraft {
     id: draft.id,
     formats: [draft.format],
     caption: draft.captionPreview ?? null,
+    youtubeTitle: null,
+    youtubeDescription: null,
     hashtags: draft.hashtags ?? null,
     publishingAssets: (draft.publishingAssets ?? []).map((asset) => ({
       role: asset.role,

@@ -201,6 +201,9 @@ export function ChatDrawer({
         data-width={width}
         id={phone ? sheetId : undefined}
         inert={!open}
+        // The closed drawer's inert is its own (lib/system/strandedLock KEEP_INERT_ATTRIBUTE):
+        // the app's stranded-lock guard must not lift it.
+        data-keep-inert=""
         onKeyDown={phone ? onSheetKeyDown : undefined}
         ref={sheet}
         role={phone ? 'dialog' : undefined}

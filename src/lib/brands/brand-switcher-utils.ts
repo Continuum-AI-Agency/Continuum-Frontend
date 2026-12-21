@@ -38,6 +38,10 @@ export function getActiveBrandLabel(
   return brandSummaries.find((brand) => brand.id === activeBrandId)?.name || 'Brands';
 }
 
+export function getBrandMenuItemLabel(brand: BrandSummaryLike): string {
+  return brand.name?.trim() || 'Untitled brand';
+}
+
 /**
  * A brand's name is derived from the scraped site title at onboarding, so re-running
  * onboarding mints a second, genuinely distinct row with the identical name — the
@@ -45,22 +49,17 @@ export function getActiveBrandLabel(
  * apart. Same idiom as the admin console's `formatBrandDisambiguationLabel`: append a
  * short id tail, and only for the names that actually collide, so the common case
  * stays clean.
- *
- * `siblings` is the full list the label is shown alongside; omit it when the label
- * stands alone and no collision is possible.
  */
-export function getBrandMenuItemLabel(
-  brand: BrandSummaryLike,
-  siblings?: readonly BrandSummaryLike[],
-): string {
-  const name = brandDisplayName(brand);
-  if (!siblings) return name;
-  const collides = siblings.some(
-    (other) => other.id !== brand.id && brandDisplayName(other) === name,
+export function getBrandMenuLabels(brands: readonly BrandSummaryLike[]): string[] {
+  const owners = new Map<string, string | null>();
+  const names = brands.map((brand) => {
+    const name = getBrandMenuItemLabel(brand);
+    const owner = owners.get(name);
+    if (owner === undefined) owners.set(name, brand.id);
+    else if (owner !== brand.id) owners.set(name, null);
+    return name;
+  });
+  return names.map((name, index) =>
+    owners.get(name) === null ? `${name} — …${brands[index].id.slice(-6)}` : name,
   );
-  return collides ? `${name} — …${brand.id.slice(-6)}` : name;
-}
-
-function brandDisplayName(brand: BrandSummaryLike): string {
-  return brand.name?.trim() || 'Untitled brand';
 }

@@ -1,0 +1,67 @@
+{
+  "contract": "git-library-fixture/1",
+  "sample": true,
+  "scenario": "S4",
+  "role": "proposals-source",
+  "templateId": "4863e520-70c8-431c-a72e-c65eb9527b8e",
+  "assetId": "4863e520-70c8-431c-a72e-c65eb9527b8e",
+  "split": "train",
+  "answers": {
+    "GET graph?limit=200": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "versions": [
+            {
+              "id": "01a261df-180e-74bf-be46-619d79f176ad",
+              "parent": "01a261df-1310-769d-95cc-c784b93d2f9d",
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:01.000Z",
+              "refs": [
+                "published"
+              ]
+            },
+            {
+              "id": "01a261df-1310-769d-95cc-c784b93d2f9d",
+              "parent": null,
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:00.000Z",
+              "refs": []
+            }
+          ]
+        }
+      }
+    },
+    "GET proposals?state=open": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "proposals": []
+        }
+      }
+    },
+    "GET upstream": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "templateId": "4863e520-70c8-431c-a72e-c65eb9527b8e",
+          "parent": "bc370007-43a2-4881-9dbc-99708488102d",
+          "latest": "01a261df-1310-769d-95cc-c784b93d2f9d",
+          "tracked": "published",
+          "published": "01a261df-180e-74bf-be46-619d79f176ad",
+          "policy": "ask",
+          "declined": null,
+          "state": "current"
+        }
+      }
+    }
+  }
+}

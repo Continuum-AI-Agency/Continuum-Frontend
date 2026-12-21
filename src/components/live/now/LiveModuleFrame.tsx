@@ -119,6 +119,18 @@ const REVEAL =
   'opacity-0 transition-opacity duration-[var(--live-motion-enter)] ease-[var(--live-ease-enter)] group-hover/live-module:opacity-100 group-focus-within/live-module:opacity-100 group-has-[[data-popup-open]]/live-module:opacity-100 [@media(hover:none)]:opacity-100';
 
 /**
+ * Where the window chips sit: beside the title once the card is wide enough, under it below that.
+ * Where a pointer hovers, the actions float over the header and take no room: 24rem. On a touch
+ * screen they sit in the title's row at finger size (five chips ~248 px, then the origin chip,
+ * "Cambiar esto" and "…": ~362 px), so they join the title only from 36rem and a phone's card
+ * (361 px) keeps them under it instead of overflowing and squeezing the title to nothing.
+ */
+const WINDOW_CHIPS_BESIDE_TITLE =
+  'hidden [@media(hover:hover)]:@[24rem]:inline-flex [@media(hover:none)]:@[36rem]:inline-flex';
+const WINDOW_CHIPS_UNDER_TITLE =
+  '[@media(hover:hover)]:@[24rem]:hidden [@media(hover:none)]:@[36rem]:hidden';
+
+/**
  * The body's drawing fills the height the cell leaves it: the drawing's wrapper, the archetype body
  * under it and that body's own wrapper all take the column's height. A form (VisualCard) is a
  * column whose chart slot takes what its figure, its line and "Ver datos" leave, so the link is
@@ -653,7 +665,7 @@ function ModuleFrame({
           >
             {!headline ? (
               <WindowChips
-                className={cn('hidden @[24rem]:inline-flex', REVEAL)}
+                className={cn(WINDOW_CHIPS_BESIDE_TITLE, REVEAL)}
                 disabled={canvasLocked || module.locked}
                 module={module}
               />
@@ -696,7 +708,7 @@ function ModuleFrame({
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {!headline && switchesWindow(module) ? (
-          <div className={cn('flex px-3.5 pt-1.5 @[24rem]:hidden', REVEAL)}>
+          <div className={cn('flex px-3.5 pt-1.5', WINDOW_CHIPS_UNDER_TITLE, REVEAL)}>
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}

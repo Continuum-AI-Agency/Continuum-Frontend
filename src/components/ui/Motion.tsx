@@ -10,7 +10,7 @@ export const fadeInUp: Variants = {
   visible: (custom: number = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, ease: 'easeOut', delay: custom },
+    transition: { duration: 0.25, ease: EASE_OUT_EXPO, delay: custom },
   }),
 };
 

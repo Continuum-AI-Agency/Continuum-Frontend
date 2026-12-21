@@ -79,3 +79,6 @@ export * from './trial-reels/index';
 export * from './virality/index';
 export * from './watchman/index';
 export * from './whats-new/index';
+export * from './brand-guidelines/index';
+export * from './admin/index';
+export * from './integrations/index';

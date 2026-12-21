@@ -102,73 +102,36 @@ function Page({ canvasId }: { canvasId: string | null }) {
   );
 }
 
+const canvasRead = () =>
+  waitFor(() =>
+    expect(sent.some((r) => r.path.startsWith(`/api/live/canvases/${BOARD_ID}`))).toBe(true),
+  );
+
+// One top bar (owner decision 2026-12-17): who sees a panel is no longer a chip in the bar. Now is
+// always the team's and says nothing; a saved panel's choice lives in "…" › Más de este panel.
 describe('LiveHeader — who sees the open panel', () => {
-  it('lets its maker switch it to the team through canvas-ops', async () => {
+  it('draws no privacy chip on Now or on a saved panel', async () => {
+    const { unmount } = render(<Page canvasId={null} />);
+    expect(screen.queryByTestId('live-header-privacy')).toBeNull();
+    unmount();
     render(<Page canvasId={BOARD_ID} />);
-    const control = await screen.findByTestId('live-header-privacy');
-    await waitFor(() => expect(control.getAttribute('data-editable')).toBe('true'));
-    expect(control.getAttribute('data-visibility')).toBe('private');
-    expect(control.textContent).toBe(dashboard.live_topbar_privacy_private);
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('live-header-privacy'));
-    });
-    const accountChoice = await screen.findByTestId('live-header-privacy-account');
-    expect(screen.getByTestId('live-header-privacy-private').getAttribute('aria-checked')).toBe(
-      'true',
-    );
-    expect(accountChoice.textContent).toContain(dashboard.live_topbar_privacy_account);
-    await act(async () => {
-      fireEvent.click(accountChoice);
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId('live-header-privacy').getAttribute('data-visibility')).toBe(
-        'account',
-      ),
-    );
-    expect(sent.find((r) => r.path === '/api/live/canvas-ops')).toEqual({
-      path: '/api/live/canvas-ops',
-      method: 'POST',
-      body: {
-        brandId: BRAND_ID,
-        op: { op: 'set_board_visibility', canvasId: BOARD_ID, boardVisibility: 'account' },
-      },
-    });
+    await canvasRead();
+    expect(screen.queryByTestId('live-header-privacy')).toBeNull();
   });
 
-  it('shows anyone else the state as plain text, with nothing to press', async () => {
-    mine = false;
-    render(<Page canvasId={BOARD_ID} />);
-    const control = await screen.findByTestId('live-header-privacy');
-    await waitFor(() => expect(control.getAttribute('data-visibility')).toBe('private'));
-    expect(control.getAttribute('data-editable')).toBe('false');
-    expect(control.tagName).toBe('SPAN');
-    expect(control.textContent).toBe(dashboard.live_topbar_privacy_private);
-  });
-
-  it("says Now is the team's, with nothing to press", async () => {
-    render(<Page canvasId={null} />);
-    const control = await screen.findByTestId('live-header-privacy');
-    expect(control.getAttribute('data-editable')).toBe('false');
-    expect(control.getAttribute('data-visibility')).toBe('account');
-    expect(control.textContent).toBe(dashboard.live_topbar_privacy_account);
-  });
-
-  it('shows a client-role reader nothing', async () => {
+  it('shows a client-role reader no panel actions', async () => {
     role = 'client';
     render(<Page canvasId={BOARD_ID} />);
-    await waitFor(() =>
-      expect(sent.some((r) => r.path.startsWith(`/api/live/canvases/${BOARD_ID}`))).toBe(true),
-    );
+    await canvasRead();
     expect(screen.queryByTestId('live-header-privacy')).toBeNull();
+    expect(screen.queryByTestId('live-fatigue-action')).toBeNull();
   });
 });
 
 describe('LiveHeader — "…" → Más de este panel', () => {
   it('holds the saved panel actions its tab menu has: rename, template, link and who sees it', async () => {
     render(<Page canvasId={BOARD_ID} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('live-header-privacy').getAttribute('data-editable')).toBe('true'),
-    );
+    await canvasRead();
     await act(async () => {
       fireEvent.click(screen.getByTestId('live-header-menu'));
     });
@@ -184,7 +147,6 @@ describe('LiveHeader — "…" → Más de este panel', () => {
 
   it('is not offered on Now', async () => {
     render(<Page canvasId={null} />);
-    await screen.findByTestId('live-header-privacy');
     await act(async () => {
       fireEvent.click(screen.getByTestId('live-header-menu'));
     });

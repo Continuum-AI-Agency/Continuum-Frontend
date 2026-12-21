@@ -11,7 +11,11 @@ import { useTranslations } from 'next-intl';
  * never by its id: a UUID tells nobody where a public post is going.
  */
 
-import { PUBLISH_PLATFORM_LABELS, publishAccountLabel } from '@continuum/contracts';
+import {
+  type InstagramMusic,
+  PUBLISH_PLATFORM_LABELS,
+  publishAccountLabel,
+} from '@continuum/contracts';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { PlatformIcon } from './PlatformSelector';
@@ -34,6 +38,7 @@ export type PublishIntentSummaryData = {
   warnings?: { reason: string; message: string }[];
   format: string;
   account: PublishIntentAccount;
+  audio?: InstagramMusic;
   caption: { length: number; preview: string | null };
   media: { count: number; required: number };
 };
@@ -63,6 +68,15 @@ export function PublishIntentSummary({ intent }: { intent: PublishIntentSummaryD
     : intent.format;
   return (
     <div data-publish-target={platform ?? ''} className="space-y-1.5">
+      {intent.audio && (
+        <p>
+          {uiText('music_6eb00b4')} · {intent.audio.title} {intent.audio.artist} ·{' '}
+          {uiText('musicMixSummary', {
+            song: intent.audio.songVolume,
+            video: intent.audio.videoVolume,
+          })}
+        </p>
+      )}
       <div className="flex min-w-0 items-center gap-2">
         {platform ? (
           <span className="flex shrink-0 items-center gap-1.5 font-medium">

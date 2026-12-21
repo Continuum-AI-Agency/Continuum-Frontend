@@ -29,6 +29,7 @@ import {
   OptimizerNotificationsSection,
   ProjectsSettingsSection,
   PromptsSettingsSection,
+  PublishProvenanceSection,
   RoleCapabilityLegend,
   RunStrategicAnalysisButton,
   SignOutEverywhereSection,
@@ -163,6 +164,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SettingsSection title={tUi('m_9b69a35ab5')} description={tUi('m_39c50163d9')}>
           <BrandInvitesSection invites={invites} canEdit={canEdit} />
         </SettingsSection>
+        {/* Renders nothing until PUBLISH_PROVENANCE_RELEASED (lazySections). */}
+        <PublishProvenanceSection brandId={activeBrandId} />
         {canDelete ? (
           <SettingsSection title={tUi('m_963a652eae')} description={tUi('m_bc3d6d79a9')}>
             <BrandDangerZone

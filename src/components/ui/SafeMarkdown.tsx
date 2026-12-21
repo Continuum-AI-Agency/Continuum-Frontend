@@ -1,20 +1,23 @@
 import { cjk } from '@streamdown/cjk';
 import { code } from '@streamdown/code';
 import { math } from '@streamdown/math';
-import { mermaid } from '@streamdown/mermaid';
+import type { DiagramPlugin } from '@streamdown/mermaid';
 import type React from 'react';
 import { harden } from 'rehype-harden';
 import { Streamdown } from 'streamdown';
 import 'katex/dist/katex.min.css';
 import { cn } from '@/lib/utils';
 import { ANSWER_BODY, ANSWER_COMPONENTS, keepAnswerLines } from './safeMarkdownAnswer';
+import { CHAT_COMPONENTS, encodeChatMarkdown } from './safeMarkdownChat';
 
 /**
  * `default` is Streamdown's own typography, which every product surface uses.
  * `answer` is an analyst's answer read as prose: 14px body, small section labels instead of
  * 30px headings, plain inline names instead of grey code boxes, bold at medium weight.
+ * `chat` is an answer in the Live chat: the `answer` typography plus the chat grammar drawn —
+ * judged figures with their change, the window and platform names as chips (`safeMarkdownChat`).
  */
-export type SafeMarkdownVariant = 'default' | 'answer';
+export type SafeMarkdownVariant = 'default' | 'answer' | 'chat';
 
 type SafeMarkdownProps = {
   content: string;
@@ -29,6 +32,25 @@ const getDefaultOrigin = () => {
     return window.location.origin;
   }
   return 'https://example.com';
+};
+
+// Streamdown asks for a synchronous handle, but only a diagram needs the renderer.
+const mermaid: DiagramPlugin = {
+  name: 'mermaid',
+  type: 'diagram',
+  language: 'mermaid',
+  getMermaid(initialConfig) {
+    let config = initialConfig;
+    return {
+      initialize(next) {
+        config = next;
+      },
+      async render(id, source) {
+        const { mermaid } = await import('@streamdown/mermaid');
+        return mermaid.getMermaid(config).render(id, source);
+      },
+    };
+  },
 };
 
 // Module constants, not literals in the render. Streamdown memoizes per markdown block, and both
@@ -65,7 +87,8 @@ export function SafeMarkdown({
   variant = 'default',
 }: SafeMarkdownProps) {
   if (!content || !content.trim()) return null;
-  const answer = variant === 'answer';
+  const answer = variant === 'answer' || variant === 'chat';
+  const chat = variant === 'chat';
 
   return (
     <Streamdown
@@ -75,9 +98,15 @@ export function SafeMarkdown({
       linkSafety={LINK_SAFETY}
       plugins={PLUGINS}
       rehypePlugins={REHYPE_PLUGINS}
-      components={answer ? ANSWER_COMPONENTS : undefined}
+      components={chat ? CHAT_COMPONENTS : answer ? ANSWER_COMPONENTS : undefined}
+      // A table in a chat answer is a few rows to read, not a dataset: no copy/download/fullscreen bar.
+      {...(chat ? { controls: { table: false } } : {})}
     >
-      {answer ? keepAnswerLines(content) : content}
+      {chat
+        ? keepAnswerLines(encodeChatMarkdown(content))
+        : answer
+          ? keepAnswerLines(content)
+          : content}
     </Streamdown>
   );
 }

@@ -20,10 +20,10 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { useToastContext } from '@/components/ui/ToastProvider';
-import { ApiError } from '@/lib/api/errors';
 import { useBrandRole } from '@/lib/library/useBrandRole';
 import { useSetLiveBoardVisibility } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { useLiveErrorText } from '../errorCopy';
 import {
   TopbarMenu,
   TopbarMenuContent,
@@ -75,6 +75,7 @@ export function PrivateBoardGlyph({ className }: { className?: string }) {
  */
 function useSwitchBoardPrivacy(brandId: string, canvas: LiveCanvas) {
   const t = useTranslations('dashboard');
+  const errorText = useLiveErrorText();
   const toast = useToastContext();
   const setVisibility = useSetLiveBoardVisibility(brandId);
   const current = liveBoardVisibilityOf(canvas);
@@ -85,10 +86,9 @@ function useSwitchBoardPrivacy(brandId: string, canvas: LiveCanvas) {
       {
         onError: (error) =>
           toast?.show({
-            title:
-              error instanceof ApiError && error.payload?.message
-                ? error.payload.message
-                : t('live_board_privacy_failed'),
+            title: errorText(error, t('live_board_privacy_failed'), {
+              read_only: t('live_board_privacy_read_only'),
+            }),
             variant: 'error',
           }),
       },

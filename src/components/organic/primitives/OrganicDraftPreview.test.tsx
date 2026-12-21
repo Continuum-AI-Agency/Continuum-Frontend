@@ -237,7 +237,12 @@ mock.module('./PostMetaChips', () => ({
         {platforms.map((platform) => (
           <span key={platform}>{platform}</span>
         ))}
-        <button type="button" aria-label="Change format" onClick={formatChipClick}>
+        <button
+          type="button"
+          data-format-picker
+          aria-label="Change format"
+          onClick={formatChipClick}
+        >
           {formatLabel ?? format}
         </button>
         <span data-testid="meta-format">{formatLabel ?? format}</span>
@@ -1034,6 +1039,37 @@ describe('OrganicDraftPreview — the publish plan', () => {
     );
     await waitFor(() => expect(screen.getByText('No account connected')).toBeTruthy());
     expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy();
+  });
+
+  it('checks the new account only after the optimistic selection has been saved', async () => {
+    const draft = baseDraft({
+      backendDraftId: 'be-pending-pick',
+      targetAccountId: 'foreign',
+      publishingAssets: [image()],
+    });
+    const preview = (row: OrganicCalendarDraft) => (
+      <OrganicDraftPreview draft={row} brandProfileId="brand-1" onApprove={mock()} />
+    );
+    const reads = () => httpCalls.filter((call) => call.path.includes('/be-pending-pick/publish-plan'));
+    dryRunResponse = dryRun([account], 'foreign');
+    const { container, rerender } = render(preview(draft));
+    await waitFor(() => expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy());
+
+    const picked = { ...draft, targetAccountId: account.id };
+    calendarStoreState.pendingDraftEdits = { [draft.id]: { fields: ['account'] } };
+    try {
+      rerender(preview(picked));
+      expect(reads()).toHaveLength(1);
+    } finally {
+      calendarStoreState.pendingDraftEdits = {};
+    }
+    dryRunResponse = dryRun([account], account.id);
+    rerender(preview({ ...picked, updatedAt: 'T1' }));
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    await waitFor(() =>
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+    );
+    expect(container.querySelector('[data-readiness-fix="account"]')).toBeNull();
   });
 
   it('asks again on return from connecting an account, and the blocker clears', async () => {
@@ -1906,6 +1942,30 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
       publishingAssets: [image()],
     });
   };
+
+  it('keeps a discrete option on Instagram when switching frames during a pending save', async () => {
+    let finish: (value: unknown) => void = () => {};
+    heldSave = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const draft = { ...groupCard(), format: 'Reel', publishingAssets: [clip()] };
+    render(<OrganicDraftPreview draft={draft} brandProfileId="brand-1" />);
+    act(() => menuProps.onPlatformOptions?.());
+    fireEvent.change(screen.getByLabelText('First comment'), { target: { value: 'For IG' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Show on main grid' }));
+    expect(fieldCalls()).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'TikTok' })[0] as HTMLElement);
+    expect(screen.getByLabelText('Edit TikTok caption')).toBeTruthy();
+    await act(async () => {
+      heldSave = null;
+      finish({ updated_at: 'T-ig-saved' });
+    });
+    await waitFor(() => expect(fieldCalls()).toHaveLength(2));
+    expect(fieldCalls()[1]?.path).toBe('/api/organic/calendar/drafts/be-ig/fields');
+    expect(fieldCalls()[1]?.body).toMatchObject({
+      publishOptions: { instagram: { firstComment: 'For IG', shareToFeed: false } },
+    });
+  });
 
   it('(b) a caption typed on the TikTok frame PATCHes the TikTok row and never the Instagram one', async () => {
     render(<OrganicDraftPreview draft={groupCard()} brandProfileId="brand-1" />);

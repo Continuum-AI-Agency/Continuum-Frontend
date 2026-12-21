@@ -27,6 +27,7 @@ import {
   scheduleFieldPatch,
   useDraftFieldEditor,
 } from '@/components/organic/hooks/useDraftFieldEditor';
+import { useDraftMediaMissing } from '@/components/organic/hooks/useDraftMediaMissing';
 import { useProgressAnimation } from '@/components/organic/hooks/useProgressAnimation';
 import { usePublishDraft } from '@/components/organic/hooks/usePublishDraft';
 import { useUnscheduleDraft } from '@/components/organic/hooks/useUnscheduleDraft';
@@ -61,6 +62,7 @@ import { cn } from '@/lib/utils';
 import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { formatWallClockLabel, UNSCHEDULED_DAY_ID } from './calendar-utils';
 import { CardTargets, StatusBadge, useCardCaption } from './DraftCardBadges';
+import { draftMediaIdentity } from './DraftCardMedia';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { isReelMissingVideo, MediaStagePill, resolveDraftMediaStage } from './DraftLifecycle';
@@ -271,6 +273,8 @@ export function CalendarDraftCard({
   const needsMedia =
     (draft.status === 'draft' || draft.status === 'placeholder') &&
     (mediaStage === 'text_only' || mediaStage === 'storyboard_ready');
+  // The draft's image failed to load on some surface in this tab (its storage object is gone).
+  const mediaMissing = useDraftMediaMissing(draft.id, draftMediaIdentity(draft));
   const showHoverPreview = draft.status !== 'streaming' && draft.status !== 'placeholder';
   // An empty draft offers nothing to enrich or publish yet: its one action is writing the copy.
   const copyGap = draftCopyGap(draft);
@@ -465,7 +469,15 @@ export function CalendarDraftCard({
                           <span className="sr-only" translate="no">
                             {draft.format}
                           </span>
-                          {needsMedia ? (
+                          {mediaMissing ? (
+                            <span
+                              className="inline-flex shrink-0 text-destructive"
+                              title={uiText('draftMedia.missing')}
+                            >
+                              <ImageOff aria-hidden className="size-2.5" />
+                              <span className="sr-only">{uiText('draftMedia.missing')}</span>
+                            </span>
+                          ) : needsMedia ? (
                             <span
                               className="inline-flex shrink-0 text-warning"
                               title={uiText('needs_media_157d226')}
@@ -788,6 +800,22 @@ export function CalendarDraftCard({
                             compact
                           />
                         </div>
+                      ) : null}
+
+                      {mediaMissing ? (
+                        <p
+                          data-testid="draft-card-media-missing"
+                          className="mt-1.5 flex flex-wrap items-center gap-1.5 @max-[14rem]/draft-card:hidden"
+                        >
+                          <span className="inline-flex min-w-0 items-center gap-1 text-2xs font-medium text-destructive">
+                            <ImageOff aria-hidden className="size-2.5 shrink-0" />
+                            <span className="truncate">{uiText('draftMedia.missing')}</span>
+                          </span>
+                          <CardStageAction
+                            label={uiText('draftMedia.reattach')}
+                            onActivate={() => beginEditingDraft(draft.id)}
+                          />
+                        </p>
                       ) : null}
 
                       {/* Media state — honest about text-only / blueprint drafts.

@@ -13,6 +13,14 @@ export type {
   VideoModelOption,
   VideoModelOptionGroup,
 } from '@continuum/contracts';
+
+/**
+ * Veo is the only roster model with a sound switch (Vertex `generateAudio`). Omni renders its
+ * own sound with no setting, and the Fal models take none. A node switched away from Veo drops
+ * its choice, or a server run refuses "no sound" on Omni.
+ */
+export const videoModelHasSoundSwitch = (model: string): boolean => model.startsWith('veo-');
+
 export {
   DEFAULT_VIDEO_GENERATOR_MODEL,
   getVideoGeneratorImageLimit,

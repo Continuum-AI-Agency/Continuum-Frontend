@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { render as renderInDom } from '@/i18n/__tests__/render';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
@@ -18,9 +18,14 @@ mock.module('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
 
+import {
+  reportDraftMediaMissing,
+  resetDraftMediaMissing,
+} from '@/components/organic/hooks/useDraftMediaMissing';
 import { AiStudioHandoffProvider } from './AiStudioHandoffContext';
 import { CalendarDraftCard } from './CalendarDraftCard';
 import { makeCalendarDay } from './calendar-utils';
+import { draftMediaIdentity } from './DraftCardMedia';
 import type { OrganicCalendarDay, OrganicCalendarDraft } from './types';
 
 type RequestOptions = { path: string; method?: string; body?: Record<string, unknown> };
@@ -1077,5 +1082,52 @@ describe('CalendarDraftCard past date', () => {
     storeDays.length = 0;
     renderOn('2020-01-06', { status: 'published' });
     expect(screen.queryByText('This date has passed; pick a new time')).toBeNull();
+  });
+});
+
+describe('CalendarDraftCard media missing', () => {
+  const withImage: OrganicCalendarDraft = {
+    ...draft,
+    publishingAssets: [
+      {
+        role: 'primary',
+        kind: 'image',
+        storagePath: 'b1/gone.png',
+        storageUrl: 'https://storage.test/b1/gone.png?token=abc',
+      },
+    ],
+  };
+  const renderCard = (card: OrganicCalendarDraft) =>
+    render(
+      <CalendarDraftCard
+        draft={card}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+  beforeEach(() => {
+    store.beginEditingDraft.mockClear();
+    resetDraftMediaMissing();
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('says nothing while no surface has failed to load the image', () => {
+    renderCard(withImage);
+    expect(screen.queryByTestId('draft-card-media-missing')).toBeNull();
+  });
+
+  it('shows the badge once the image failed to load, and Reattach opens the editor', () => {
+    renderCard(withImage);
+    act(() => {
+      reportDraftMediaMissing(withImage.id, draftMediaIdentity(withImage));
+    });
+    expect(screen.getByTestId('draft-card-media-missing')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reattach' }));
+    expect(store.beginEditingDraft).toHaveBeenCalledWith('draft-1');
   });
 });

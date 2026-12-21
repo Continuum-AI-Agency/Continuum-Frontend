@@ -174,7 +174,9 @@ const STRATEGY: LiveCatalogEntry[] = [
     type: 'winrate-verdicts',
     product: 'creative',
     archetype: 'breakdown',
-    title: ['Qué escalar y qué apagar', 'Scale, iterate or kill'],
+    // It counts creative categories, never names an ad: "Qué escalar y qué apagar" is
+    // creative-scale-pause, which shows the ads themselves.
+    title: ['Categorías por veredicto', 'Categories by verdict'],
     question: [
       '¿Cuántas categorías escalar, iterar o apagar?',
       'How many categories to scale, iterate or kill?',

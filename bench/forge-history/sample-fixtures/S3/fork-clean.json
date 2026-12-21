@@ -1,0 +1,92 @@
+{
+  "contract": "git-library-fixture/1",
+  "sample": true,
+  "scenario": "S3",
+  "role": "fork-clean",
+  "templateId": "57d7dde4-199e-43bb-92e0-8583619e2a55",
+  "assetId": "57d7dde4-199e-43bb-92e0-8583619e2a55",
+  "split": "train",
+  "answers": {
+    "GET graph?limit=200": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "versions": [
+            {
+              "id": "01a261de-ea37-74ea-b25a-236a92ddbc57",
+              "parent": null,
+              "merge": null,
+              "by": "climb-git-library-author",
+              "at": "2026-12-10T21:30:00.000Z",
+              "refs": [
+                "published"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "GET proposals?state=open": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "proposals": []
+        }
+      }
+    },
+    "GET upstream": {
+      "status": 200,
+      "body": {
+        "schema": "forge-api/v1",
+        "ok": true,
+        "data": {
+          "templateId": "57d7dde4-199e-43bb-92e0-8583619e2a55",
+          "parent": "1acb24a2-3d5a-4335-82d6-18156cdd45ed",
+          "latest": "01a261de-edde-74f0-a54f-b4d1b25d8d60",
+          "tracked": "published",
+          "published": "01a261de-ea37-74ea-b25a-236a92ddbc57",
+          "policy": "ask",
+          "declined": null,
+          "state": "available"
+        }
+      }
+    },
+    "POST pull": [
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "state": "fast-forward",
+            "head": "01a261de-edde-74f0-a54f-b4d1b25d8d60",
+            "proposal": "9de4cb40-a756-42bc-afb1-c0096f61192b"
+          }
+        }
+      }
+    ],
+    "PUT upstream": [
+      {
+        "status": 200,
+        "body": {
+          "schema": "forge-api/v1",
+          "ok": true,
+          "data": {
+            "templateId": "57d7dde4-199e-43bb-92e0-8583619e2a55",
+            "parent": "1acb24a2-3d5a-4335-82d6-18156cdd45ed",
+            "latest": "01a261de-edde-74f0-a54f-b4d1b25d8d60",
+            "tracked": "published",
+            "published": "01a261de-ea37-74ea-b25a-236a92ddbc57",
+            "policy": "ask",
+            "declined": "01a261de-edde-74f0-a54f-b4d1b25d8d60",
+            "state": "declined"
+          }
+        }
+      }
+    ]
+  }
+}

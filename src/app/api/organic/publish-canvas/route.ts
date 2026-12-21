@@ -168,6 +168,8 @@ export async function POST(request: Request) {
         .select('id, content_json, scheduled_date, slot_data')
         .eq('id', payload.draftId)
         .eq('brand_id', payload.brandId)
+        // A draft in Trash is not editable until it is restored.
+        .is('deleted_at', null)
         .single();
       if (draftError || !draftRow) {
         throw new Error(`Draft not found for publish: ${draftError?.message ?? 'no row'}`);
@@ -197,7 +199,8 @@ export async function POST(request: Request) {
           updated_at: nowIso,
         })
         .eq('id', payload.draftId)
-        .eq('brand_id', payload.brandId);
+        .eq('brand_id', payload.brandId)
+        .is('deleted_at', null);
       if (updateError) {
         throw new Error(`Failed to attach video to draft: ${updateError.message}`);
       }

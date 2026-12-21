@@ -63,6 +63,19 @@ export function adoptRowLogo(state: OnboardingState, rowLogoPath: string | null)
 }
 
 /**
+ * Once the brand row exists, its name is the truth too. A rename from Settings writes the row (any
+ * owner or admin may, not only the creator), so a load takes the row's name into the caller's
+ * state. Before this, the creator's load wrote the name in their own state back over the row:
+ * a brand created as "<handle>'s Brand" reverted every rename the next time its creator opened the
+ * app (Easy Fit, 2026-12-17).
+ */
+export function adoptRowName(state: OnboardingState, rowName: string | null): OnboardingState {
+  const name = rowName?.trim();
+  if (!name || state.brand.name === rowName) return state;
+  return { ...state, brand: { ...state.brand, name: rowName as string } };
+}
+
+/**
  * Completion belongs to the brand, not to the member who finished it. A load takes a completed
  * row into a state that has not completed: a teammate's, or the creator's after the brand was
  * completed server-side when its plan was granted. Otherwise that member reopens the wizard.

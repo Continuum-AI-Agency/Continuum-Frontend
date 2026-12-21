@@ -227,15 +227,10 @@ describe('LiveChat', () => {
         .getByTestId('live-chat-agent-chip')
         .getAttribute('data-agent'),
     ).toBe('jaina');
-    // An answer that put no module on the canvas is printed whole, over its receipt.
+    // An answer that put no module on the canvas is printed whole, with no receipt over it.
     const paidAnswer = within(paid as HTMLElement).getByTestId('live-chat-answer');
     expect(paidAnswer.textContent).toContain('Jaina responde #1');
-    expect(within(paid as HTMLElement).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
-    expect(within(paid as HTMLElement).queryByTestId('live-chat-tool')).toBeNull();
-    // The full answer opens inside Live (a panel beside the canvas), never in another tab.
-    const openFull = within(paid as HTMLElement).getByTestId('live-chat-open-jaina');
-    expect(openFull.tagName).toBe('BUTTON');
-    expect(openFull.getAttribute('href')).toBeNull();
+    expect(within(paid as HTMLElement).queryByTestId('live-chat-jaina-receipt')).toBeNull();
     expect(
       within(organic as HTMLElement)
         .getByTestId('live-chat-agent-chip')
@@ -244,8 +239,12 @@ describe('LiveChat', () => {
     expect(within(organic as HTMLElement).getByTestId('live-chat-answer').textContent).toContain(
       'El agente orgánico responde #1',
     );
-    expect(within(organic as HTMLElement).getByTestId('live-chat-tool').textContent).toBe(
-      'getTopPosts',
+    // What the agent read folds into one line once it answered, and opens again on a click.
+    const steps = within(organic as HTMLElement).getByTestId('live-chat-steps-toggle');
+    expect(steps.textContent).toBe('Leyó 1 fuente');
+    fireEvent.click(steps);
+    expect(within(organic as HTMLElement).getByTestId('live-chat-step').textContent).toBe(
+      'Leyó publicaciones',
     );
 
     const links = screen
@@ -263,7 +262,7 @@ describe('LiveChat', () => {
     await waitFor(() => expect(jainaSent).toHaveLength(2));
     expect(routeSent[1]?.lastAgent).toBe('jaina');
     const second = turns()[1] as HTMLElement;
-    expect(within(second).getByTestId('live-chat-jaina-receipt')).toBeTruthy();
+    expect(within(second).getByTestId('live-chat-answer').getAttribute('data-agent')).toBe('jaina');
     expect(second.textContent).toContain('Jaina responde #2');
   });
 
@@ -464,30 +463,48 @@ describe('LiveChat', () => {
         </NextIntlClientProvider>
       </QueryClientProvider>,
     );
+    // One line over the conclusion: what it built, and a way to the module.
     const receipt = screen.getByTestId('live-chat-jaina-receipt');
     expect(receipt.textContent).toContain('Jaina armó 1 módulo en el lienzo');
     expect(screen.getByTestId('live-chat-jaina-text').textContent).toBe('Jaina responde #1');
-    const chips = within(receipt).getAllByTestId('live-chat-module-chip');
-    expect(chips.map((chip) => chip.getAttribute('data-module-id'))).toEqual([placed.id]);
-    expect(chips[0]?.textContent).toBe('Module Anuevo');
-    expect(chips[0]?.getAttribute('data-fresh')).toBe('true');
+    const answer = screen.getByTestId('live-chat-answer');
+    expect(
+      answer.compareDocumentPosition(screen.getByTestId('live-chat-jaina-text')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      receipt.compareDocumentPosition(screen.getByTestId('live-chat-jaina-text')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const open = within(receipt).getByTestId('live-chat-receipt-open');
+    expect(open.getAttribute('data-module-id')).toBe(placed.id);
+    const chips = [open];
 
-    // A chip brings its module into view and rings it.
+    // The line brings its first module into view and rings it, scrolling only the canvas (the box
+    // that scrolls around it), never the page's clipped frame (scrollIntoView moved both).
+    const scroller = document.createElement('main');
+    scroller.style.overflowY = 'auto';
+    Object.defineProperty(scroller, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(scroller, 'scrollHeight', { value: 2000, configurable: true });
+    let scrolled = 0;
+    scroller.scrollTo = (() => {
+      scrolled += 1;
+    }) as typeof scroller.scrollTo;
     const target = document.createElement('div');
     target.setAttribute('data-testid', 'live-module');
     target.setAttribute('data-module-id', placed.id);
-    let scrolled = 0;
     target.scrollIntoView = () => {
-      scrolled += 1;
+      throw new Error('scrollIntoView also scrolls the clipped frame');
     };
-    document.body.append(target);
+    scroller.append(target);
+    document.body.append(scroller);
     await act(async () => {
       fireEvent.click(chips[0] as HTMLElement);
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
     expect(scrolled).toBe(1);
     expect(target.hasAttribute('data-live-flash')).toBe(true);
-    target.remove();
+    scroller.remove();
   });
 
   it('takes the whole turn back with one Undo, and only the latest turn', async () => {
@@ -580,16 +597,13 @@ describe('LiveChat', () => {
     }
   });
 
-  it('says Jaina answered without changing the canvas when its turn touched nothing, and still links', async () => {
+  it('prints a Jaina answer that touched nothing whole, with no receipt and no Undo', async () => {
     renderChat();
     await askText(PAID?.text ?? '');
     await waitFor(() => expect(jainaSent).toHaveLength(1));
-    const receipt = screen.getByTestId('live-chat-jaina-receipt');
-    expect(receipt.textContent).toContain('Jaina respondió sin cambiar el lienzo');
-    expect(within(receipt).queryAllByTestId('live-chat-module-chip')).toHaveLength(0);
-    expect(within(receipt).queryByTestId('live-chat-turn-undo')).toBeNull();
-    fireEvent.click(within(receipt).getByTestId('live-chat-open-jaina'));
-    await waitFor(() => expect(screen.getByTestId('live-chat-full-answer')).toBeTruthy());
+    expect(screen.queryByTestId('live-chat-jaina-receipt')).toBeNull();
+    expect(screen.queryByTestId('live-chat-turn-undo')).toBeNull();
+    expect(screen.getByTestId('live-chat-jaina-text').textContent).toBe('Jaina responde #1');
   });
 });
 
@@ -659,6 +673,50 @@ describe('LiveChat: an ad attached as a typed reference', () => {
     expect(routeSent[0]?.text).toBe(
       '¿Por qué funciona este anuncio y cómo hacemos nuestra versión de su ángulo?',
     );
+  });
+
+  it('hydrates the server HTML without a mismatch, then names the session it will send in', async () => {
+    // The session id is minted per render tree (randomUUID): the server's and the browser's differ,
+    // so the id is written only once hydration settles (the bench saw the mismatch on the page).
+    const { renderToString } = await import('react-dom/server');
+    const { hydrateRoot } = await import('react-dom/client');
+    const tree = (
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+          <Composer.LiveChat
+            brandId={BRAND}
+            brandName="Brand A"
+            userId="user-1"
+            adAccountId="act_100000000000001"
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(tree);
+    document.body.append(host);
+    expect(host.querySelector('[data-testid="live-chat"]')?.hasAttribute('data-session-id')).toBe(
+      false,
+    );
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+    };
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    try {
+      await act(async () => {
+        root = hydrateRoot(host, tree);
+      });
+    } finally {
+      console.error = original;
+    }
+    expect(errors.filter((line) => /hydrat|did(n't| not) match/i.test(line))).toEqual([]);
+    expect(
+      host.querySelector('[data-testid="live-chat"]')?.getAttribute('data-session-id'),
+    ).toMatch(/^[0-9a-f-]{36}$/);
+    act(() => root?.unmount());
+    host.remove();
   });
 
   it('ignores an ad of another brand, and lets the person remove one', async () => {

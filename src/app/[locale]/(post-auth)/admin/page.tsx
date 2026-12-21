@@ -10,6 +10,7 @@ import type {
 } from '@/components/admin/adminUserTypes';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
+import { Link } from '@/i18n/navigation';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -165,6 +166,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         <p className="text-sm text-muted-foreground">
           {uiText('manage_users_brand_access_global_workflow_lib_bf8cb7f')}
         </p>
+        <Link
+          href="/admin/view-as"
+          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {uiText('viewAs.title')}
+        </Link>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden overscroll-contain">
         <Card className="glass-panel border-subtle shadow-brand-glow h-full py-0">

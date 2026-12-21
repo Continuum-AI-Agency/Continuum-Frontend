@@ -225,6 +225,25 @@ describe('CallLivePanel', () => {
     }
   });
 
+  it("a brand's client is told the same, not that the call failed (the Backend says client_forbidden)", async () => {
+    const { api } = fakeApi();
+    const refusing: CallLiveApi = {
+      ...api,
+      start: async () => {
+        throw new ApiError('client_forbidden', 403, 'client_forbidden', {
+          error: 'client_forbidden',
+        });
+      },
+    };
+    render(
+      <Providers locale="es">
+        <CallLivePanel brandId={BRAND_A} api={refusing} speech={null} />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la llamada' }));
+    expect(await screen.findByText(/un operador o un admin la empieza/)).toBeTruthy();
+  });
+
   it('with speech recognition: the mic toggle sends each final result, and the end shows the review', async () => {
     const { api, chunks } = fakeApi();
     const opened: string[] = [];

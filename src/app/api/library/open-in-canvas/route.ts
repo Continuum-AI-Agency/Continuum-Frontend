@@ -47,11 +47,11 @@ function canvasGraphStore(
   const row = (roomId: string, graph: PersistedGraph) => ({
     brand_profile_id: brandId,
     room_id: roomId,
-    nodes: graph.nodes as Json,
-    edges: graph.edges as Json,
+    nodes: graph.nodes as NonNullable<Json>,
+    edges: graph.edges as NonNullable<Json>,
     // The seed is append-only, so nothing is ever deleted by this write.
-    deleted_node_ids: [] as Json,
-    deleted_edge_ids: [] as Json,
+    deleted_node_ids: [] as NonNullable<Json>,
+    deleted_edge_ids: [] as NonNullable<Json>,
     editor_session_id: randomUUID(),
     editor_user_id: userId,
   });

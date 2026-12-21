@@ -66,6 +66,39 @@ function Menu({ onToggleTheme = () => {}, onBilling = () => {} }) {
 }
 
 describe('ProfileMenuView', () => {
+  it('on a phone opens above its avatar, inside the drawer; elsewhere beside the sidebar', async () => {
+    // The phone's sidebar is a 293 px drawer with the avatar at its foot: opened to its right the
+    // 234 px menu had no room, landed off screen (x -234, below the fold) and Agencia could not
+    // be pressed (live:browser:bench, v2-mobile-390-dark).
+    const realMatchMedia = window.matchMedia;
+    const sideAt = async (width: number) => {
+      window.matchMedia = ((query: string) => {
+        const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+        return {
+          matches: max ? width <= Number(max[1]) : false,
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        } as MediaQueryList;
+      }) as typeof window.matchMedia;
+      render(<Menu />);
+      const menu = await screen.findByTestId('profile-menu');
+      const side = menu.getAttribute('data-side');
+      cleanup();
+      return side;
+    };
+    try {
+      expect(await sideAt(390)).toBe('top');
+      expect(await sideAt(1440)).toBe('right');
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
+  });
+
   it('holds the mockup rows, in order', async () => {
     render(<Menu />);
     const menu = await screen.findByTestId('profile-menu');

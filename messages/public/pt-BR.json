@@ -41,7 +41,7 @@
   "shared_via_continuum_a8b0db5": "Compartilhado pelo Continuum",
   "previous_a57b08a": "Anterior",
   "this_link_is_invalid_or_has_expired_5998ac3": "Este link é inválido ou expirou.",
-  "10_contact_us_6ceee7b": "10. Fale conosco",
+  "10_contact_us_6ceee7b": "11. Fale conosco",
   "12_contact_us_0e66d2d": "12. Fale conosco",
   "this_window_will_close_automatically_05b09c1": "Esta janela será fechada automaticamente.",
   "checking_ec963ff": "Verificando…",
@@ -148,7 +148,7 @@
   "the_security_of_your_data_is_important_to_us__b8e0dc6": "A segurança dos seus dados é importante para nós, mas lembre-se de que nenhum método de transmissão pela Internet ou de armazenamento eletrônico é 100% seguro. Embora nos esforcemos para usar meios comercialmente aceitáveis para proteger seus Dados Pessoais, não podemos garantir sua segurança absoluta.",
   "we_may_employ_third_party_companies_and_indiv_7f6e2bb": "Podemos contratar empresas e pessoas terceirizadas para facilitar nosso Serviço (“Prestadores de Serviços”), fornecer o Serviço em nosso nome, realizar serviços relacionados ao Serviço ou nos ajudar a analisar como ele é utilizado. Esses terceiros têm acesso aos seus Dados Pessoais apenas para executar essas tarefas em nosso nome e são obrigados a não divulgá-los nem utilizá-los para qualquer outra finalidade.",
   "depending_on_your_location_you_may_have_the_f_1f860d6": "Dependendo de sua localização, você pode ter os seguintes direitos em relação aos seus dados pessoais: o direito de acessar, atualizar ou excluir as informações que temos sobre você; o direito de retificação; o direito de oposição; o direito à restrição; o direito à portabilidade dos dados; e o direito de retirar o consentimento. Você pode exercer esses direitos entrando em contato conosco.",
-  "our_service_is_not_intended_for_children_unde_f8dac25": "Nosso Serviço não se destina a crianças menores de 13 anos. Usuários de 13 a 17 anos podem utilizar o Serviço apenas com a permissão de um dos pais ou responsável legal, que deve concordar com nossos Termos. Não coletamos conscientemente dados pessoais de crianças menores de 13 anos. Se você acredita que uma criança menor de 13 anos forneceu dados pessoais, entre em contato pelo endereço privacy@continuum.ai.",
+  "our_service_is_not_intended_for_children_unde_f8dac25": "Nosso Serviço não se destina a crianças menores de 13 anos. Usuários de 13 a 17 anos podem utilizar o Serviço apenas com a permissão de um dos pais ou responsável legal, que deve concordar com nossos Termos. Não coletamos conscientemente dados pessoais de crianças menores de 13 anos. Se você acredita que uma criança menor de 13 anos forneceu dados pessoais, entre em contato pelo endereço ops@trycontinuum.ai.",
   "we_may_update_our_privacy_policy_from_time_to_0bde408": "Podemos atualizar nossa Política de Privacidade periodicamente. Notificaremos você sobre alterações publicando a nova Política de Privacidade nesta página. Recomendamos que você consulte esta Política de Privacidade periodicamente para verificar possíveis alterações.",
   "please_read_these_terms_of_service_terms_term_933d08b": "Leia atentamente estes Termos de Serviço (“Termos” ou “Termos de Serviço”) antes de utilizar o site e o serviço Continuum AI (o “Serviço”), operados pelo Continuum AI (“nós”, “nos” ou “nosso”). Seu acesso e uso do Serviço estão condicionados à aceitação e ao cumprimento destes Termos. Estes Termos se aplicam a todos os visitantes, usuários e demais pessoas que acessam ou utilizam o Serviço.",
   "our_service_is_not_intended_for_children_unde_a0f2235": "Nosso Serviço não se destina a crianças menores de 13 anos. Usuários de 13 a 17 anos podem utilizar o Serviço apenas com a permissão de um dos pais ou responsável legal, que deve concordar com estes Termos.",
@@ -264,5 +264,10 @@
   "liveHandoffSignedInUnknown": "A conta do Continuum conectada aqui não pode abrir a marca a que este quadro pertence.",
   "liveHandoffSwitchHint": "O Claude pode estar conectado com outra conta do Continuum. Saia, entre com essa conta e abra o link pelo Claude novamente.",
   "liveHandoffSwitchAccount": "Trocar de conta",
-  "liveHandoffStay": "Ficar no meu painel"
+  "liveHandoffStay": "Ficar no meu painel",
+  "privacyGoogleHeading": "10. Dados de usuário do Google",
+  "privacyGoogleAccess": "Se você conectar o Google Drive, o Continuum pede acesso apenas aos arquivos que você escolhe no seletor de arquivos do Google (a permissão “drive.file”), além do seu nome e e-mail para mostrar qual conta do Google está conectada. Copiamos os arquivos escolhidos para a base de conhecimento da sua marca para que os recursos do Continuum, incluindo os de IA, possam lê-los para você. Não podemos ver nem abrir nenhum outro arquivo do seu Drive.",
+  "privacyGoogleLimitedUse": "O uso e a transferência, pelo Continuum, de informações recebidas das APIs do Google para qualquer outro aplicativo seguirão a <policy>Política de dados do usuário dos serviços de API do Google</policy>, incluindo os requisitos de uso limitado.",
+  "privacyGoogleNoTraining": "Não usamos dados de usuário do Google para desenvolver, melhorar ou treinar modelos gerais de IA ou aprendizado de máquina, não os vendemos e não os usamos para publicidade. As pessoas do Continuum não os leem, a menos que você peça suporte ou que seja necessário por segurança ou para cumprir a lei.",
+  "privacyGoogleRetention": "Os arquivos importados ficam na sua base de conhecimento até você arquivá-los. Um arquivo arquivado deixa de ser usado imediatamente e é excluído 30 dias depois. Você pode desconectar o Google a qualquer momento em Configurações; quando nenhuma conexão do Continuum usa mais essa conta do Google, também revogamos nosso acesso no Google. Você pode remover o acesso do Continuum a qualquer momento nas conexões de terceiros da sua Conta do Google e pode nos pedir para excluir os dados importados escrevendo para o endereço abaixo."
 }

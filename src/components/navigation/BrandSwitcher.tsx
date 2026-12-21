@@ -23,7 +23,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
-import { getBrandMenuItemLabel } from '@/lib/brands/brand-switcher-utils';
+import { getBrandMenuLabels } from '@/lib/brands/brand-switcher-utils';
 import { cn } from '@/lib/utils';
 import { TOPBAR_FOCUS, TOPBAR_ICONS } from '../live/header/topbarStyles';
 
@@ -40,6 +40,15 @@ export function brandMonogram(name: string): string {
  * compact switcher (owner-approved mockup, 2026-12-14): a 22px logo, the name cut with an
  * ellipsis, and a chevron.
  */
+/**
+ * The bar's brand name: the part before a tagline ("Easy Fit – La manera de…" → "Easy Fit"). The
+ * full name stays in the trigger's title and in the brand menu.
+ */
+export function shortBrandName(name: string): string {
+  const short = name.split(/\s[–—|-]\s/)[0]?.trim();
+  return short ? short : name;
+}
+
 export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | 'bar' } = {}) {
   const uiText = useTranslations('navigation');
   const { isMobile } = useSidebar();
@@ -48,13 +57,16 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
   const [isCreating, startCreate] = React.useTransition();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
-  const brands = brandSummaries.map((brand) => ({
-    name: getBrandMenuItemLabel(brand, brandSummaries),
-    logo: brand.logoUrl ? brand.logoUrl : Layers,
-    id: brand.id,
-    completed: brand.completed,
-    isPending: brand.isPending,
-  }));
+  const brands = React.useMemo(() => {
+    const labels = getBrandMenuLabels(brandSummaries);
+    return brandSummaries.map((brand, index) => ({
+      name: labels[index],
+      logo: brand.logoUrl || Layers,
+      id: brand.id,
+      completed: brand.completed,
+      isPending: brand.isPending,
+    }));
+  }, [brandSummaries]);
 
   // No arbitrary fallback: if the server-confirmed activeBrandId is not in
   // the summaries (stale cache, deleted brand, refresh race), render nothing
@@ -96,7 +108,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
               brandMonogram(activeTeam.name)
             )}
           </span>
-          <span className="min-w-0 truncate max-sm:hidden">{activeTeam.name}</span>
+          <span className="min-w-0 truncate max-sm:hidden">{shortBrandName(activeTeam.name)}</span>
           {isSwitching ? (
             <Loader2 className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
           ) : (
@@ -152,7 +164,8 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
           <CommandList>
             <CommandEmpty>{uiText('no_brands_found_d6f5a79')}</CommandEmpty>
             <CommandGroup heading={uiText('brands_ec26be2')}>
-              {brands.map((brand) => (
+              {menuOpen &&
+                brands.map((brand) => (
                 <CommandItem
                   key={brand.id}
                   // An invite is not membership: the RLS check on

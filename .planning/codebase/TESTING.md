@@ -161,7 +161,6 @@ describe("schemaName", () => {
 - `src/CampaignCanvas/stores/useCampaignStore.test.ts` — `addConnectedNode` positioning logic
 
 **API route handlers:** Called directly as `POST(new Request(...))` with mocked Supabase client.
-- `src/app/api/paid-media/timeline/route.test.ts`
 - `src/app/api/organic/generate-calendar/route.test.ts`
 - `src/app/api/organic/ai-studio/apply/route.test.ts`
 
@@ -291,7 +290,7 @@ const resolvedData = new Map<string, NodeOutput>();
 - Most `src/components/paid-media/` UI components (some exist but coverage is sparse)
 - `src/lib/api/http.ts` — the core fetch wrapper has no test file
 - Server actions in `src/app/(post-auth)/*/actions.ts` — not tested
-- `src/hooks/` — most custom hooks lack tests (`useJainaSocket`, `useTimelineBlocks`, etc.)
+- `src/hooks/` — most custom hooks lack tests (`useJainaSocket`, etc.)
 
 ---
 

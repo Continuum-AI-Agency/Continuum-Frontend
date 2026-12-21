@@ -661,12 +661,13 @@ function ReadOnlyCarouselMediaArea({
 }
 
 const LIFECYCLE_STEPS = [
-  { key: 'draft', label: 'Draft' },
-  { key: 'scheduled', label: 'Scheduled' },
-  { key: 'posted', label: 'Posted' },
+  { key: 'draft', label: 'draft_ebf12ef' },
+  { key: 'scheduled', label: 'scheduled_4724f34' },
+  { key: 'posted', label: 'posted_afd80c5' },
 ] as const;
 
 function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
+  const uiText = useTranslations('organic');
   const activeIndex = status === 'published' ? 2 : status === 'scheduled' ? 1 : 0;
 
   return (
@@ -692,7 +693,7 @@ function LifecyclePill({ status }: { status: OrganicCalendarDraft['status'] }) {
                         : 'border border-border/50 bg-muted/40 text-muted-foreground/60',
               )}
             >
-              {step.label}
+              {uiText(step.label)}
             </span>
           </React.Fragment>
         );
@@ -1118,6 +1119,9 @@ export function OrganicDraftPreview({
   // composed from the newest one — and the `draft` prop was observed (organic:ship bench,
   // a deep-linked draft) still lacking a first comment saved seconds earlier, which made
   // the next cover pick overwrite it. Composing from what this panel wrote cannot lag.
+  // A discrete change writes the entire map. Lock its siblings through the typing flush
+  // and the write, but keep the comment focused while its own keystrokes autosave.
+  const [savingOptionsFor, setSavingOptionsFor] = React.useState<string | null>(null);
   const [writtenOptions, setWrittenOptions] = React.useState<{
     draftId: string;
     map: PublishOptionsByPlatform;
@@ -1137,14 +1141,23 @@ export function OrganicDraftPreview({
         fieldEditor.queueFieldEdit(patch, ['publishOptions'], { publishOptions: next });
         return;
       }
+      setSavingOptionsFor(draft.id);
       void fieldEditor
         .flush()
-        .then(() => fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }))
+        .then(
+          (ok) =>
+            ok && fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }, draft),
+        )
         .then((saved) => {
-          if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
-        });
+          if (!saved) {
+            setWrittenOptions((current) =>
+              current?.map === next ? { draftId: draft.id, map: previous ?? {} } : current,
+            );
+          }
+        })
+        .finally(() => setSavingOptionsFor((id) => (id === draft.id ? null : id)));
     },
-    [draft.id, fieldEditor, publishOptions],
+    [draft, fieldEditor, publishOptions],
   );
 
   // Coalesced, not per-keystroke: a caption is typed, not picked.
@@ -1537,7 +1550,7 @@ export function OrganicDraftPreview({
             caption:
               lightboxSlides.length > 1
                 ? uiText('slideOfTotal', { number: index + 1, total: lightboxSlides.length })
-                : 'Creative',
+                : uiText('creative_2c7e633'),
           }))
         : [];
 
@@ -1640,15 +1653,17 @@ export function OrganicDraftPreview({
   const whenLabel = formatScheduleWithZone(dayId, draft.timeLabel, brandTimeZone, uiLocale);
   const formatLabel =
     plan?.verb === 'text'
-      ? uiText('text_post_273de1d')
-      : frameFormatLabel(
-          toPublishFormat(plan?.format ?? draft.format),
-          framePlatform,
-          previewFrame.kind,
-        );
+      ? uiText('textPost')
+      : uiText('frameFormat', {
+          format: frameFormatLabel(
+            toPublishFormat(plan?.format ?? draft.format),
+            framePlatform,
+            previewFrame.kind,
+          ),
+        });
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
-  const { accounts: publishAccounts, isLoading: accountsLoading } = usePublishAccountsState(
+  const { accounts: publishAccounts, isLoading: accountsLoading, retryAccounts } = usePublishAccountsState(
     brandProfileId ?? null,
   );
   const frameAccounts = React.useMemo(() => {
@@ -1660,7 +1675,11 @@ export function OrganicDraftPreview({
   const frameAccountName =
     frameAccount?.handle?.replace(/^@/, '') ||
     frameAccount?.displayName ||
-    uiText('no_account_chosen_e1fc6c4');
+    (accountsLoading
+      ? uiText('loading_account_e180208')
+      : retryAccounts && !frameAccounts.length
+        ? uiText('accountsLoadError')
+        : uiText('publishNoAccount'));
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -1686,7 +1705,7 @@ export function OrganicDraftPreview({
           if (brandProfileId && !isHyperframeFormat) setMediaSelectOpen(true);
           return;
         case 'format':
-          panel?.querySelector<HTMLButtonElement>('[aria-label="Change format"]')?.click();
+          panel?.querySelector<HTMLButtonElement>('[data-format-picker]')?.click();
           return;
         case 'account': {
           // Choosing is the identity row's picker; only a platform with nothing connected
@@ -1729,18 +1748,16 @@ export function OrganicDraftPreview({
           ? {
               label: ladder.actionLabel,
               onSelect: ladder.run,
-              disabledReason: ladder.isBusy
-                ? uiText('working_on_it_6a7c277')
-                : ladder.disabledReason,
+              disabledReason: ladder.isBusy ? uiText('workingOnIt') : ladder.disabledReason,
             }
           : undefined
       }
       renderAction={
         onStitch && reelComposition?.composition && reelComposition.generated !== true
           ? {
-              label: isStitching ? 'Rendering video…' : 'Render video',
+              label: isStitching ? uiText('renderingVideo') : uiText('renderVideo'),
               onSelect: () => onStitch(draft.id),
-              disabledReason: isStitching ? 'Already rendering.' : null,
+              disabledReason: isStitching ? uiText('alreadyRendering') : null,
             }
           : undefined
       }
@@ -1770,12 +1787,12 @@ export function OrganicDraftPreview({
       : null;
   const approveVerb = isMultiPlatform
     ? uiText('approveForPlatforms', { count: selectedPlatforms.length })
-    : 'Approve & schedule';
+    : uiText('approveAndSchedule');
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
           label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
-          busyLabel: 'Approving…',
+          busyLabel: uiText('approving'),
           busy: isApproving,
           disabledReason: actionBlockedReason,
           onClick: () => void handleApprove(),
@@ -1881,14 +1898,16 @@ export function OrganicDraftPreview({
           // The draft gets its row from the autosave within a moment; until then there is
           // no row for a new platform to copy.
           disabledReason={
-            !storedDraft.backendDraftId || membership.isSaving
-              ? uiText('saving_23e3929')
-              : accountsLoading
-                ? uiText('loading_accounts_2494bdb')
-                : // A platform added to a scheduled post would be a draft row nobody schedules.
-                  storedDraft.status === 'scheduled'
-                  ? uiText('move_it_back_to_draft_to_change_its_platforms_02bff76')
-                  : null
+            storedDraft.untouchedQuickDraft
+              ? uiText('not_saved_yet_35c5fe4')
+              : !storedDraft.backendDraftId || membership.isSaving
+                ? uiText('saving_23e3929')
+                : accountsLoading
+                  ? uiText('loadingAccounts')
+                  : // A platform added to a scheduled post would be a draft row nobody schedules.
+                    storedDraft.status === 'scheduled'
+                    ? uiText('platformsLockedWhileScheduled')
+                    : null
           }
         />
       }
@@ -2024,13 +2043,24 @@ export function OrganicDraftPreview({
         </ContextualPanel>
       )}
 
+      {!optionsOpen && framePlatform === 'instagram' && publishOptions?.instagram?.audio && (
+        <div className="px-3 text-xs">
+          <p className="break-words font-medium">
+            {uiText('music_6eb00b4')} · {publishOptions.instagram.audio.title} ·{' '}
+            {publishOptions.instagram.audio.artist || uiText('unknown_artist_398b9d3')}
+          </p>
+          <p className="text-muted-foreground">
+            {uiText('this_preview_uses_original_audio_selected_mus_4c4d71a')}
+          </p>
+        </div>
+      )}
       {optionsOpen && isPostPlatform(framePlatform) && (
         <ContextualPanel
           title={uiText('platform_options_71c8f32')}
           onClose={() => setOptionsOpen(false)}
         >
           <div className="flex flex-col gap-3">
-            {platformSwitch(uiText('options_for_add4b32'))}
+            {platformSwitch(uiText('optionsFor'))}
             <PublishOptionsPanel
               draft={draftForPreview}
               publishOptions={publishOptions}
@@ -2038,6 +2068,9 @@ export function OrganicDraftPreview({
               format={publishFormat}
               brandId={brandProfileId}
               disabled={!editable}
+              optionsSaving={
+                savingOptionsFor === draft.id || fieldEditor.savingFields.has('account')
+              }
               onChange={handlePublishOptionsChange}
             />
           </div>
@@ -2140,7 +2173,7 @@ export function OrganicDraftPreview({
       )}
 
       {selectedPlatforms.length > 1 && (
-        <div className="shrink-0">{platformSwitch(uiText('see_it_on_35a4a9b'))}</div>
+        <div className="shrink-0">{platformSwitch(uiText('seeItOn'))}</div>
       )}
     </>
   );
@@ -2166,7 +2199,8 @@ export function OrganicDraftPreview({
             fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
           }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? uiText('not_scheduled_b3e2478')].join(' · ')}
+          retryAccounts={retryAccounts}
+          summary={[formatLabel, whenLabel ?? uiText('notScheduled')].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

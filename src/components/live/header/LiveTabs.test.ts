@@ -23,6 +23,7 @@ const board = (id: string, name: string, extra: Partial<LiveCanvas> = {}): LiveC
 describe('starterKindOf', () => {
   it('names the Backend-made starters in either language, accents or not', () => {
     expect(starterKindOf({ name: 'Pagos', createdBy: null })).toBe('paid');
+    expect(starterKindOf({ name: 'Canales pagos', createdBy: null })).toBe('paid');
     expect(starterKindOf({ name: 'Paid', createdBy: null })).toBe('paid');
     expect(starterKindOf({ name: 'Orgánico', createdBy: null })).toBe('organic');
     expect(starterKindOf({ name: 'organico', createdBy: null })).toBe('organic');

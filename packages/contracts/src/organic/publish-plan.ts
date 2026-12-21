@@ -19,6 +19,8 @@ import {
   assemblePlatformCaption,
   type HashtagTiers,
 } from '../media/instagram-caption';
+import { youtubeCopyOf } from './caption-guard';
+import { instagramMusicSchema } from './music';
 import {
   matchPublishFormat,
   normalizeFormatSpelling,
@@ -99,6 +101,10 @@ export interface PublishPlanDraft {
   /** Format spellings, freshest first. The first one that names a format wins. */
   formats: ReadonlyArray<string | null | undefined>;
   caption: string | null;
+  /** YouTube's own title (`copy.title`). The caption's first line stands in only when absent. */
+  youtubeTitle: string | null;
+  /** YouTube's own description (`copy.description`). The caption stands in only when absent. */
+  youtubeDescription: string | null;
   hashtags: HashtagTiers | null;
   publishingAssets: ReadonlyArray<PublishPlanAsset>;
   mediaSuggestion: PublishPlanMediaSuggestion | null;
@@ -302,6 +308,7 @@ export const publishPlanSchema = z.object({
     firstComment: z.string().nullable(),
     trial: z.object({ graduationStrategy: z.enum(['MANUAL', 'SS_PERFORMANCE']) }).nullable(),
     shareToFeed: z.boolean().nullable(),
+    audio: instagramMusicSchema.optional(),
     /** Null when the platform has no field for the label on this format. */
     aiGenerated: z.boolean().nullable(),
     altText: z.string().nullable(),
@@ -328,7 +335,9 @@ export const publishPlanSchema = z.object({
   /** Every way what goes out differs from what the user typed or attached. */
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
-  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed'])),
+  unsupportedOptions: z.array(
+    z.enum(['firstComment', 'thumbnail', 'trial', 'shareToFeed', 'audio']),
+  ),
   /** The draft's format spelling when it names no format we know. It blocks: never a silent feed post. */
   unresolvedFormat: z.string().nullable().optional(),
   /**
@@ -545,10 +554,13 @@ export function publishPlanDraftFromRow(row: {
   const placement = asRecord(row.content_json);
   const copy = asRecord(placement['copy']);
   const hashtags = copy['hashtags'];
+  const youtubeCopy = youtubeCopyOf(copy);
   return {
     id: row.id,
     formats: draftFormatCandidates(row),
     caption: typeof copy['caption'] === 'string' ? copy['caption'] : null,
+    youtubeTitle: youtubeCopy.title,
+    youtubeDescription: youtubeCopy.description,
     hashtags: hashtags && typeof hashtags === 'object' ? (hashtags as HashtagTiers) : null,
     publishingAssets: (Array.isArray(placement['publishingAssets'])
       ? placement['publishingAssets']
@@ -1162,7 +1174,14 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── caption ──
-  const assembled = assemblePlatformCaption(platform, draft.caption, draft.hashtags);
+  // A YouTube draft's description is what goes out as its text; the caption stands in for it
+  // only when the draft has none (every draft written before `copy.description` existed).
+  const youtubeDescription = platform === 'youtube' ? draft.youtubeDescription : null;
+  const assembled = assemblePlatformCaption(
+    platform,
+    youtubeDescription ?? draft.caption,
+    draft.hashtags,
+  );
   let text: string | null = assembled.text || null;
   if (verb === 'story') {
     if (text) {
@@ -1184,9 +1203,20 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── options and cover ──
+  const saved = savedPublishOptions(draft.savedPublishOptions, platform);
   const options: PublishOptions | undefined =
-    input.publishOptions ?? savedPublishOptions(draft.savedPublishOptions, platform);
+    input.publishOptions && saved?.audio
+      ? { ...input.publishOptions, audio: saved.audio }
+      : (input.publishOptions ?? saved);
   const unsupportedOptions = unsupportedPublishOptions(platform, format, options);
+  const malformedAudio =
+    'audio' in asRecord(asRecord(draft.savedPublishOptions)[platform]) && !saved?.audio;
+  if (
+    (malformedAudio ||
+      (options?.audio && options.audio.accountId !== input.account.boundAccountId)) &&
+    !unsupportedOptions.includes('audio')
+  )
+    unsupportedOptions.push('audio');
   const isReel = verb === 'reel';
   const chosen = isReel ? options?.thumbnail : undefined;
   let cover: PublishPlanCover | null = null;
@@ -1255,7 +1285,11 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const youtube =
     platform === 'youtube'
       ? {
-          title: youtubeTitleFromCaption(text ?? ''),
+          // The draft's own title, cleaned and cut like a derived one; the caption's first line
+          // only when it has none.
+          title: draft.youtubeTitle
+            ? youtubeTitleFromCaption(draft.youtubeTitle)
+            : youtubeTitleFromCaption((youtubeDescription ? draft.caption : text) ?? ''),
           privacyStatus: 'public' as const,
           selfDeclaredMadeForKids: false as const,
         }
@@ -1306,6 +1340,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     mediaPending,
     cover,
     options: {
+      ...(options?.audio ? { audio: options.audio } : {}),
       firstComment: unsupportedOptions.includes('firstComment')
         ? null
         : (options?.firstComment ?? null),

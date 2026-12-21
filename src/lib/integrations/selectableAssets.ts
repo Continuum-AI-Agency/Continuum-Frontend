@@ -2,7 +2,11 @@ import type { PlatformKey } from '@/components/onboarding/platforms';
 import { resolveAssetLabel } from '@/lib/integrations/assetLabel';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { isHigherPrivilegeRole } from '@/lib/integrations/metaRole';
-import type { SelectableAsset, SelectableAssetsResponse } from '@/lib/schemas/integrations';
+import type {
+  AlternateAccess,
+  SelectableAsset,
+  SelectableAssetsResponse,
+} from '@/lib/schemas/integrations';
 
 // #155: the same Meta ad account reached through two logins arrives as two rows
 // with the same `ad_account_id` but different `asset_pk`/`integration_account_id`.
@@ -15,6 +19,25 @@ function pickHigherPrivilegeAsset(
   return isHigherPrivilegeRole(incoming.role ?? 'unknown', existing.role ?? 'unknown')
     ? incoming
     : existing;
+}
+
+// Folds the logins a dropped duplicate already carried into the kept row's
+// `also_accessible_via`, so they stay known after the row disappears. (A row names no
+// integration id of its own, so only what it carried can move.)
+function withAlternateAccess(kept: SelectableAsset, dropped: SelectableAsset): SelectableAsset {
+  const keptId = kept.integration_account_id ?? kept.asset_pk;
+  const incoming: AlternateAccess[] = dropped.also_accessible_via ?? [];
+  const merged = [...(kept.also_accessible_via ?? [])];
+  const seen = new Set(
+    merged.map((access) => access.integration_account_id ?? access.integration_id),
+  );
+  for (const access of incoming) {
+    const id = access.integration_account_id ?? access.integration_id;
+    if (id === keptId || seen.has(id)) continue;
+    seen.add(id);
+    merged.push(access);
+  }
+  return merged.length > 0 ? { ...kept, also_accessible_via: merged } : kept;
 }
 
 export type MetaSelectableAdAccountBundle = {
@@ -104,10 +127,15 @@ export function mergeSelectableAssetsWithBrandSummary(
   response: SelectableAssetsResponse,
   summary: BrandIntegrationSummary,
 ): SelectableAssetsResponse {
+  // A collapsed duplicate's other logins count as known: their rows are the same account, and
+  // re-adding a brand-linked one from the summary would list the account twice again.
   const knownIds = new Set(
-    getSelectableAssetsFlatList(response).map(
-      (asset) => asset.integration_account_id || asset.asset_pk,
-    ),
+    getSelectableAssetsFlatList(response).flatMap((asset) => [
+      asset.integration_account_id || asset.asset_pk,
+      ...(asset.also_accessible_via ?? []).flatMap((access) =>
+        access.integration_account_id ? [access.integration_account_id] : [],
+      ),
+    ]),
   );
 
   const missingByProvider = new Map<string, SelectableAsset[]>();
@@ -441,8 +469,19 @@ export function getMetaSelectableAdAccountBundles(
 
   // Dedup children/standalones by their real external id so a page/IG shared
   // across two logins isn't listed twice. Ad accounts are keyed by ad_account_id
-  // (below) rather than external id, so this only guards the sub-assets.
-  const seenChildExternalIds = new Set<string>();
+  // (below) rather than external id, so this only guards the sub-assets. The row
+  // kept carries the dropped row's login on `also_accessible_via`.
+  const keptByExternalKey = new Map<string, { list: SelectableAsset[]; index: number }>();
+  const keepOnce = (list: SelectableAsset[], asset: SelectableAsset) => {
+    const key = `${asset.type}:${asset.external_id}`;
+    const kept = keptByExternalKey.get(key);
+    if (!kept) {
+      keptByExternalKey.set(key, { list, index: list.length });
+      list.push(asset);
+      return;
+    }
+    kept.list[kept.index] = withAlternateAccess(kept.list[kept.index], asset);
+  };
 
   assets.forEach((asset) => {
     if (asset.ad_account_id) {
@@ -459,18 +498,10 @@ export function getMetaSelectableAdAccountBundles(
           ? pickHigherPrivilegeAsset(bundle.ad_account, asset)
           : asset;
       } else {
-        const childKey = `${asset.type}:${asset.external_id}`;
-        if (!seenChildExternalIds.has(childKey)) {
-          seenChildExternalIds.add(childKey);
-          bundle.assets.push(asset);
-        }
+        keepOnce(bundle.assets, asset);
       }
     } else {
-      const standaloneKey = `${asset.type}:${asset.external_id}`;
-      if (!seenChildExternalIds.has(standaloneKey)) {
-        seenChildExternalIds.add(standaloneKey);
-        others.push(asset);
-      }
+      keepOnce(others, asset);
     }
   });
 

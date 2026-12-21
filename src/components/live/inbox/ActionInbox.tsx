@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
+import { useLiveErrorText } from '../errorCopy';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { ActionCard, prelaunchTargetOfAction } from './ActionCard';
 import {
@@ -78,6 +79,7 @@ type Busy = { id: string; kind: 'approve' | 'reject' } | null;
 
 function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
   const copy = useInboxCopy();
+  const errorText = useLiveErrorText();
   const list = useInboxList(brandId, 'pending', open);
   const approve = useApproveAction(brandId);
   const reject = useRejectAction(brandId);
@@ -125,7 +127,7 @@ function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
     } catch (error) {
       setProblems((held) => ({
         ...held,
-        [id]: error instanceof Error ? error.message : copy.failed,
+        [id]: errorText(error, copy.failed),
       }));
     } finally {
       setBusy(null);
@@ -315,6 +317,7 @@ function ReceiptsTab({
   onReverted: () => void;
 }) {
   const copy = useInboxCopy();
+  const errorText = useLiveErrorText();
   const list = useInboxList(brandId, 'history', open);
   const revert = useRevertAction(brandId);
   const [reverting, setReverting] = useState<string | null>(null);
@@ -355,7 +358,7 @@ function ReceiptsTab({
                 await revert.mutateAsync(action.id);
                 onReverted();
               } catch (error) {
-                setProblem(error instanceof Error ? error.message : copy.failed);
+                setProblem(errorText(error, copy.failed));
               } finally {
                 setReverting(null);
               }

@@ -7,7 +7,7 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { type ElementType, Suspense, useEffect, useState } from 'react';
+import { type ElementType, Suspense, useCallback, useEffect, useState } from 'react';
 import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { Pill } from '@/components/kibo-ui/pill';
@@ -52,6 +52,7 @@ import { cn } from '@/lib/utils';
 import { TOPBAR_COUNT_DOT, TOPBAR_NEWS_DOT } from '../live/header/topbarStyles';
 import { BrandSwitcher } from './BrandSwitcher';
 import { useCommandPalette } from './CommandPaletteProvider';
+import { navigateAfterForgeExit as guardedNavigate } from './guardedNavigation';
 import { ProfileMenu } from './ProfileMenu';
 import { runRouteLoader } from './routeLoaders';
 import { type AppNavigationItem, isRouteActive } from './routes';
@@ -116,7 +117,7 @@ function ActiveMarker({
         aria-hidden="true"
         layoutId={layoutId}
         className={markerClass}
-        transition={{ type: 'spring', bounce: 0, duration: 0.32 }}
+        transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
       />
     );
   }
@@ -165,6 +166,12 @@ function AppSidebarInner({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  // A redirect the sidebar starts on its own (the low-credit nudge, the top-up) asks before it
+  // leaves an open Forge editor, as the command palette does.
+  const navigateAfterForgeExit = useCallback(
+    (href: string) => guardedNavigate(href, router.push),
+    [router],
+  );
   const { isMobile, state, collapseHover } = useSidebar();
   const { logout, isPending } = useAuth();
   const { user, activeBrandId, permissions } = useActiveBrandContext();
@@ -182,7 +189,7 @@ function AppSidebarInner({
     owner,
     pathname,
     section: searchParams.get('section'),
-    navigate: router.push,
+    navigate: navigateAfterForgeExit,
   });
   const { setOpen: openPalette } = useCommandPalette();
   const reduce = useReducedMotion();

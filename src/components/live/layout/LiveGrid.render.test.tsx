@@ -172,14 +172,15 @@ describe('LiveGrid — the open canvas', () => {
     for (const cell of cells) {
       expect(cell.className).toContain('[container-type:size]');
       // The key-figure band is compact (14rem); other rows are short (18rem) or tall (22rem).
-      expect(cell.className).toMatch(/h-\[(14|18|22)rem\]/);
+      // Stacked on a touch screen, a card with window chips is taller by the chips' own row.
+      expect(cell.className).toMatch(/(^|\s)h-\[calc\((14|18|22)rem\+var\(--chips-row,0rem\)\)\]/);
       expect(cell.getAttribute('data-module-id')).toBeTruthy();
       expect(Number(cell.getAttribute('data-span'))).toBeGreaterThan(0);
     }
     const tall = cells.find((cell) => cell.getAttribute('data-module-id') === first.id);
-    expect(tall?.className).toContain('h-[22rem]');
+    expect(tall?.className).toContain('h-[calc(22rem+var(--chips-row,0rem))]');
     const figure = cells.find((cell) => cell.getAttribute('data-module-id') === goal.id);
-    expect(figure?.className).toContain('h-[14rem]');
+    expect(figure?.className).toContain('h-[calc(14rem+var(--chips-row,0rem))]');
   });
 
   it('a module that draws in flow is as tall as it draws, up to its row; its own row fits it', () => {
@@ -203,8 +204,8 @@ describe('LiveGrid — the open canvas', () => {
     for (const cell of cells) {
       expect(cell.getAttribute('data-flow')).toBe('true');
       expect(cell.className).toContain('[container-type:inline-size]');
-      expect(cell.className).toContain('max-h-[18rem]');
-      expect(cell.className).not.toMatch(/(^|\s)h-\[(14|18|22)rem\]/);
+      expect(cell.className).toContain('max-h-[calc(18rem+var(--chips-row,0rem))]');
+      expect(cell.className).not.toMatch(/(^|\s)h-\[calc\(/);
     }
     const tracks = [
       ...document.querySelectorAll<HTMLElement>('[data-testid=live-canvas-section] > div'),

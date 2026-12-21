@@ -78,8 +78,15 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
               <LiveThumbnail
                 className="absolute inset-0 size-full object-cover"
                 fallback={
-                  <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
-                    {item.label}
+                  // The name sits above the figure's chip, never under it: two lines at most,
+                  // broken inside a name with no spaces, ended with an ellipsis.
+                  <span
+                    className="absolute inset-x-1.5 top-1.5 bottom-7 flex items-center justify-center"
+                    data-form-tile-name=""
+                  >
+                    <span className="line-clamp-2 text-center text-muted-foreground text-xs leading-snug [overflow-wrap:anywhere]">
+                      {item.label}
+                    </span>
                   </span>
                 }
                 src={item.thumbnailUrl}
