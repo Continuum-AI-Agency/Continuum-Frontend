@@ -431,9 +431,11 @@ for (const locale of ['en', 'es'] as const) {
       await act(async () => {
         fireEvent.click(await screen.findByTestId('live-menu-sessions'));
       });
-      expect(screen.getByTestId('live-header-title').textContent).toBe(
-        dash(locale, 'live_topbar_sessions'),
-      );
+      // Sessions opens in place of the canvas under its own heading (the header no longer titles it).
+      expect(
+        within(screen.getByTestId('live-sessions-view')).getByRole('heading', { level: 2 })
+          .textContent,
+      ).toBe(dash(locale, 'live_tab_sessions'));
       await waitFor(() =>
         expect(screen.getAllByTestId('live-session-row').length).toBe(sessions.length),
       );
