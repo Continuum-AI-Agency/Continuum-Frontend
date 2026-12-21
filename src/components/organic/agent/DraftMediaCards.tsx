@@ -27,6 +27,8 @@ const SKIP_KEYS = {
   not_found: 'skipNotFound',
   published: 'skipPublished',
   video: 'skipVideo',
+  too_many_scenes: 'skipTooManyScenes',
+  exact_brand: 'skipExactBrand',
   already_has_media: 'skipAlreadyHasMedia',
   user_supplied: 'skipUserSupplied',
   in_progress: 'skipInProgress',
@@ -38,6 +40,8 @@ const STATE_KEYS = {
   previewing: 'statePreviewing',
   generating: 'stateGenerating',
   ready: 'stateReady',
+  submitted: 'stateSubmitted',
+  preview_ready: 'statePreviewReady',
   failed: 'stateFailed',
 } as const satisfies Record<DraftMediaProgressItem['state'], string>;
 

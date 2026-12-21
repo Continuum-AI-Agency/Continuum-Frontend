@@ -1762,7 +1762,11 @@
     "stateReady": "Ready",
     "stateFailed": "Not made",
     "openDraft": "Open draft",
-    "stripLabel": "New images"
+    "stripLabel": "New images",
+    "skipExactBrand": "requires the original logo and fonts in a template",
+    "skipTooManyScenes": "shorten the storyboard to 8 scenes",
+    "stateSubmitted": "Video queued",
+    "statePreviewReady": "Storyboard ready"
   },
   "captionGuard": {
     "framing": "Lines starting with {labels} would be posted as written. Remove those headings so only the post text goes out.",

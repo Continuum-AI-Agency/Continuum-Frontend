@@ -1762,7 +1762,11 @@
     "stateReady": "Pronto",
     "stateFailed": "Não foi criada",
     "openDraft": "Abrir rascunho",
-    "stripLabel": "Imagens novas"
+    "stripLabel": "Imagens novas",
+    "skipExactBrand": "requer um modelo com o logotipo e as fontes originais",
+    "skipTooManyScenes": "reduza o storyboard para 8 cenas",
+    "stateSubmitted": "Vídeo na fila",
+    "statePreviewReady": "Storyboard pronto"
   },
   "captionGuard": {
     "framing": "As linhas que começam com {labels} seriam publicadas como estão. Remova esses títulos para que só o texto do post seja publicado.",

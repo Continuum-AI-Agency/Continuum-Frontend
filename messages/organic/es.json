@@ -1762,7 +1762,11 @@
     "stateReady": "Listo",
     "stateFailed": "No se creó",
     "openDraft": "Abrir borrador",
-    "stripLabel": "Imágenes nuevas"
+    "stripLabel": "Imágenes nuevas",
+    "skipExactBrand": "requiere una plantilla con el logo y las fuentes originales",
+    "skipTooManyScenes": "reduce el guion gráfico a 8 escenas",
+    "stateSubmitted": "Video en cola",
+    "statePreviewReady": "Guion gráfico listo"
   },
   "captionGuard": {
     "framing": "Las líneas que empiezan con {labels} se publicarían tal cual. Quita esos encabezados para que solo salga el texto del post.",
