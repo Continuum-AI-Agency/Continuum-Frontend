@@ -714,8 +714,18 @@ test.describe('organic planner status + agent chat speakers', () => {
         name: new RegExp(`Show all \\d+ posts for ${dayId}`),
       });
       await expect(overflow).toBeVisible({ timeout: 90_000 });
+      const dayDialog = page.locator(`[data-planner-day="${dayId}"]`);
+      await overflow.hover();
+      await expect(dayDialog).toBeVisible();
       await overflow.click();
-      const dayDialog = page.getByRole('dialog');
+      await page.mouse.move(0, 0);
+      await expect(dayDialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dayDialog).toBeHidden();
+      await expect(overflow).toBeFocused();
+      await overflow.press('Enter');
+      await expect(dayDialog).toBeVisible();
+      expect(await dayDialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (let index = 0; index < extras.length; index++) {
         await expect(
           dayDialog.getByRole('button', { name: new RegExp(`Calendar journey ${index}`) }),

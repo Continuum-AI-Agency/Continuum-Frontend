@@ -17,6 +17,7 @@ describe('PublishFailureNotice', () => {
     );
     expect(screen.getByText('Instagram permission missing')).toBeTruthy();
     expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
+    expect(screen.getByText(/Reconnecting only restores access/)).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Reconnect with Facebook' });
     expect(link.getAttribute('href')).toBe('/settings?section=integrations');
   });

@@ -37,6 +37,7 @@ import {
   isBlankManualDraft,
 } from '@/lib/organic/calendar-draft-persistence';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
+import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
@@ -73,6 +74,7 @@ import {
 import { canDeletePublishedPost, useDeletePublishedPost } from '../hooks/useDeletePublishedPost';
 import { useDraftGeneration } from '../hooks/useDraftGeneration';
 import { useRescheduleDraft } from '../hooks/useRescheduleDraft';
+import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
 import { AiPostComposer } from './AiPostComposer';
 import { AiStudioHandoffProvider } from './AiStudioHandoffContext';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -362,6 +364,58 @@ function OrganicCalendarWorkspaceInner({
     setAccountContext,
   ]);
 
+  const { weekStart, setWeekStart, monthAnchorDate, setMonthAnchorDate } = usePlannerDateAnchors({
+    focusedDayId,
+    initialWeekStart: initialWeekStart ?? undefined,
+    persistedWeekStartId,
+    now: new Date(
+      `${plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? formatDayId(new Date())}T12:00:00`,
+    ),
+  });
+  const postedContentAccounts = React.useMemo<CalendarPostAccountsByPlatform>(
+    () => ({
+      instagram: postedContentAccountsByPlatform?.instagram ?? [],
+      facebook: postedContentAccountsByPlatform?.facebook ?? [],
+      tiktok: postedContentAccountsByPlatform?.tiktok ?? [],
+      youtube: postedContentAccountsByPlatform?.youtube ?? [],
+      linkedin: postedContentAccountsByPlatform?.linkedin ?? [],
+    }),
+    [postedContentAccountsByPlatform],
+  );
+
+  const {
+    posts: loadedPosts,
+    isLoading: isLoadingPostedContent,
+    isFetchingExternal: isFetchingPostedContent,
+    error: postedContentError,
+    retry: retryPostedContent,
+    fetchExternalPosts,
+  } = useCalendarPostedContent({
+    brandProfileId,
+    viewMode,
+    listDays: calendarDays,
+    dateRange,
+    weekStart,
+    monthAnchorDate,
+    accountsByPlatform: postedContentAccounts,
+  });
+
+  const {
+    days: destinationDays,
+    postedContent,
+    reconciledCards,
+  } = React.useMemo(
+    () =>
+      calendarDestinations(
+        calendarDays,
+        loadedPosts,
+        uiText('plannerNewPost'),
+        uiText('plannerContentIdea'),
+        postedContentAccounts,
+        uiText('creativeUntitledPost'),
+      ),
+    [calendarDays, loadedPosts, postedContentAccounts, uiText],
+  );
   // Dismissing the preview has to take `?draftId=` with it. While the param survived, the
   // deep-link watcher below re-selected the draft on the very next render — which is why
   // the panel could not be closed by the X, the chevron, or Escape.
@@ -381,7 +435,7 @@ function OrganicCalendarWorkspaceInner({
     collapsePreview,
     expandPreview,
     isAutoSelectSuppressed,
-  } = useCalendarSelection(calendarDays, { onDismiss: forgetDeepLinkedDraft });
+  } = useCalendarSelection(destinationDays, { onDismiss: forgetDeepLinkedDraft });
   const router = useRouter();
   const [selectedPost, setSelectedPost] = React.useState<{
     post: OrganicCalendarPostedContent;
@@ -425,8 +479,13 @@ function OrganicCalendarWorkspaceInner({
     [clearAll, rememberOpener],
   );
   // Stable, because every memoised chip and cell receives them.
+  const [frameRequest, setFrameRequest] = React.useState<{
+    id: string;
+    platform?: OrganicPlatformKey;
+  } | null>(null);
   const handleSelectDraft = React.useCallback(
-    (id: string) => {
+    (id: string, platform?: OrganicPlatformKey) => {
+      setFrameRequest({ id, platform });
       rememberOpener();
       handleSelect(id, false);
     },
@@ -537,14 +596,6 @@ function OrganicCalendarWorkspaceInner({
     return Array.from(deduped.values());
   }, [trendTypes, trends]);
 
-  const { weekStart, setWeekStart, monthAnchorDate, setMonthAnchorDate } = usePlannerDateAnchors({
-    focusedDayId,
-    initialWeekStart: initialWeekStart ?? undefined,
-    persistedWeekStartId,
-    now: new Date(
-      `${plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? formatDayId(new Date())}T12:00:00`,
-    ),
-  });
   const [trendsDrawerOpen, setTrendsDrawerOpen] = React.useState(false);
 
   // The URL seeds the view mode once, on mount. Guarded by a ref rather than an empty
@@ -627,21 +678,6 @@ function OrganicCalendarWorkspaceInner({
     updateDraftById,
     platformAccountIds: draftAccountIds,
     timeZone: brandTimeZone,
-    onScheduleFloored: (title, scheduledIso) =>
-      show({
-        title: uiText('that_time_has_passed_36d6575'),
-        description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
-          title: title.trim() || uiText('this_post_6b8b299'),
-          movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          }),
-        }),
-        variant: 'warning',
-      }),
   });
 
   refetchAfterRestoreRef.current = refetchCalendarDrafts;
@@ -659,6 +695,8 @@ function OrganicCalendarWorkspaceInner({
       setIsRetryingDrafts(false);
     }
   }, [refetchCalendarDrafts]);
+
+  refetchAfterRestoreRef.current = refetchCalendarDrafts;
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
   // brand so out-of-band agent drafts (chat tools, Stage-2 blueprint worker) hit
@@ -686,32 +724,6 @@ function OrganicCalendarWorkspaceInner({
     }, 150);
     return () => clearTimeout(timer);
   }, [calendarRefetchNonce, refetchCalendarDrafts]);
-
-  const postedContentAccounts = React.useMemo<CalendarPostAccountsByPlatform>(
-    () => ({
-      instagram: postedContentAccountsByPlatform?.instagram ?? [],
-      facebook: postedContentAccountsByPlatform?.facebook ?? [],
-      tiktok: postedContentAccountsByPlatform?.tiktok ?? [],
-      youtube: postedContentAccountsByPlatform?.youtube ?? [],
-      linkedin: postedContentAccountsByPlatform?.linkedin ?? [],
-    }),
-    [postedContentAccountsByPlatform],
-  );
-
-  const {
-    posts: postedContent,
-    isLoading: isLoadingPostedContent,
-    isFetchingExternal: isFetchingPostedContent,
-    error: postedContentError,
-    retry: retryPostedContent,
-    fetchExternalPosts,
-  } = useCalendarPostedContent({
-    brandProfileId,
-    viewMode,
-    weekStart,
-    monthAnchorDate,
-    accountsByPlatform: postedContentAccounts,
-  });
 
   React.useEffect(() => {
     setPersistedWeekStartId(weekStartId);
@@ -816,7 +828,7 @@ function OrganicCalendarWorkspaceInner({
       if (kind === 'post') return localTitle({ ...draft, title: uiText('newPost') });
       return draft.title;
     };
-    const localizedDays = calendarDays.map((day) =>
+    const localizedDays = destinationDays.map((day) =>
       localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
     if (isViewCleared) return localizedDays.map((day) => ({ ...day, slots: [] }));
@@ -825,7 +837,7 @@ function OrganicCalendarWorkspaceInner({
       ...day,
       slots: day.slots.filter((slot) => !slot.contentPlanId),
     }));
-  }, [calendarDays, isViewCleared, showPlanned, uiLocale, uiText]);
+  }, [destinationDays, isViewCleared, showPlanned, uiLocale, uiText]);
   // A published draft and its platform post are one post on the grid, counted once.
   const gridPostedContent = React.useMemo(
     () => postsNotOnCalendar(postedContent, gridDays),
@@ -899,8 +911,10 @@ function OrganicCalendarWorkspaceInner({
 
   const selectedDraft = React.useMemo(() => {
     if (!selectedId) return null;
-    return drafts.find((draft) => draft.id === selectedId) ?? null;
-  }, [drafts, selectedId]);
+    return (
+      reconciledCards.get(selectedId) ?? drafts.find((draft) => draft.id === selectedId) ?? null
+    );
+  }, [drafts, selectedId, reconciledCards]);
 
   // The panel's mount is driven by selection INTENT, not by the resolved draft
   // object. `drafts` is rebuilt from scratch on every autosave/refetch/realtime
@@ -1103,8 +1117,8 @@ function OrganicCalendarWorkspaceInner({
   // Rows represent either a creation channel or a platform with content worth viewing.
   // Unsupported empty platforms stay out of the matrix so the week remains scan-friendly.
   const plannerPlatforms = React.useMemo(
-    () => buildPlannerPlatforms(activePlatforms, calendarDays, postedContent),
-    [activePlatforms, calendarDays, postedContent],
+    () => buildPlannerPlatforms(activePlatforms, destinationDays, postedContent),
+    [activePlatforms, destinationDays, postedContent],
   );
 
   const schedulableChannels = React.useMemo(
@@ -1356,6 +1370,7 @@ function OrganicCalendarWorkspaceInner({
     [requestCreativeFor],
   );
 
+  const { unschedule } = useUnscheduleDraft();
   const { approveAndSchedule } = useApproveScheduleDraft();
 
   const handleBulkApprove = React.useCallback(() => {
@@ -1531,13 +1546,13 @@ function OrganicCalendarWorkspaceInner({
         {
           todayId: brandTodayId,
           attentionDays: gridDays,
-          allDays: calendarDays,
+          allDays: destinationDays,
           postedContent,
           platforms: plannerPlatforms,
         },
         uiText,
       ),
-    [brandTodayId, calendarDays, gridDays, plannerPlatforms, postedContent, uiText],
+    [brandTodayId, destinationDays, gridDays, plannerPlatforms, postedContent, uiText],
   );
 
   // Hiding is reversible and the toast is where that promise is kept.
@@ -1678,6 +1693,7 @@ function OrganicCalendarWorkspaceInner({
         ) : previewDraft ? (
           <OrganicDraftPreview
             draft={previewDraft}
+            frameRequest={frameRequest?.id === previewDraft.id ? frameRequest : null}
             brandName={brandName}
             brandProfileId={brandProfileId}
             brandTimeZone={brandTimeZone}
@@ -1923,12 +1939,17 @@ function OrganicCalendarWorkspaceInner({
                           onNextMonth={handleNextMonth}
                           onToday={handleMonthToday}
                           onRegenerate={handleRegenerate}
+                          onCancelSchedule={unschedule}
                           onDeleteDraft={handleDeleteDraftRequest}
                           brandName={brandName}
                         />
                       ) : (
                         <OrganicListView
                           days={listDays}
+                          postedContent={postedContent}
+                          selectedPostId={selectedPostId}
+                          onSelectPost={handleSelectPost}
+                          brandName={brandName}
                           platforms={plannerPlatforms}
                           selectedDraftId={selectedId}
                           selectedDraftIds={selectedIds}

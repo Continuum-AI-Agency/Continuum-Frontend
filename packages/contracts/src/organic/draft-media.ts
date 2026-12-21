@@ -18,7 +18,7 @@ export const DRAFT_MEDIA_MAX_DRAFTS = 10;
 export const DRAFT_MEDIA_LABEL_MAX_CHARS = 120;
 export const DRAFT_MEDIA_ERROR_MAX_CHARS = 300;
 
-export const draftMediaFormatSchema = z.enum(['image', 'carousel']);
+export const draftMediaFormatSchema = z.enum(['image', 'carousel', 'video', 'video_preview']);
 export type DraftMediaFormat = z.infer<typeof draftMediaFormatSchema>;
 
 const usd = z.number().nonnegative();
@@ -34,7 +34,8 @@ export const draftMediaQuoteItemSchema = z
     label,
     scheduledAt: z.string().nullable(),
     /** Final images it makes (a carousel: one per slide). */
-    images: z.number().int().positive(),
+    images: z.number().int().nonnegative(),
+    scenes: z.number().int().positive().optional(),
     /** It has no preview yet, so the preview is drawn first and is priced in. */
     needsPreview: z.boolean(),
     expectedUsd: usd,
@@ -44,7 +45,14 @@ export const draftMediaQuoteItemSchema = z
     /** billedCapUsd in credits (1 credit = 1 billed cent). */
     billedCapCredits: z.number().int().nonnegative(),
   })
-  .strict();
+  .strict()
+  .refine((item) => {
+    if (item.format === 'video')
+      return !item.needsPreview && item.images === 0 && item.scenes !== undefined;
+    if (item.format === 'video_preview')
+      return item.needsPreview && item.images === 0 && item.scenes === undefined;
+    return item.images > 0 && item.scenes === undefined;
+  });
 export type DraftMediaQuoteItem = z.infer<typeof draftMediaQuoteItemSchema>;
 
 /**
@@ -55,6 +63,8 @@ export const draftMediaSkipReasonSchema = z.enum([
   'not_found',
   'published',
   'video',
+  'too_many_scenes',
+  'exact_brand',
   'already_has_media',
   'user_supplied',
   'in_progress',
@@ -85,6 +95,8 @@ export const draftMediaItemStateSchema = z.enum([
   'queued',
   'previewing',
   'generating',
+  'submitted',
+  'preview_ready',
   'ready',
   'failed',
 ]);

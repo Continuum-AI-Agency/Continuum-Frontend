@@ -535,7 +535,8 @@ describe('CalendarDraftCard', () => {
     expect(screen.getByText('Instagram permission missing')).toBeTruthy();
     expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
     expect(screen.queryByText('Retry')).toBeNull();
-    expect(screen.getByText('Clear')).toBeTruthy();
+    fireEvent.click(screen.getByText('Cancel schedule'));
+    expect(unschedule).toHaveBeenCalledWith(failedDraft);
   });
 
   // Publish-now hands a failed claim back to its pre-claim status, so the card is not `failed`

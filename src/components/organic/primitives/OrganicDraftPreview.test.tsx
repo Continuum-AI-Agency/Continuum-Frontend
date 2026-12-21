@@ -918,6 +918,28 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
     expect(menuProps.onMoveBackToDraft).toBeDefined();
   });
 
+  it('shows the previous time as informational and requires a new one after cancellation', () => {
+    const onApprove = mock();
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ needsScheduleTime: true, publishingAssets: [image()] })}
+        brandProfileId="brand-1"
+        onApprove={onApprove}
+      />,
+    );
+    expect(screen.getByText(/Choose a new time and approve the post again/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Approve & schedule/ }));
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+  it('offers cancellation for a failed publish so it cannot resume on reconnect', () => {
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ status: 'failed', publishError: 'expired' })}
+        brandProfileId="brand-1"
+      />,
+    );
+    expect(menuProps.onMoveBackToDraft).toBeDefined();
+  });
   // Gating #12: a published post offers neither approve nor publish.
   it('shows a published post as published, with nothing to approve or publish', () => {
     const { container } = render(
@@ -1060,6 +1082,33 @@ describe('OrganicDraftPreview — the publish plan', () => {
     accounts,
     boundAccountId,
     wire: null,
+  });
+
+  it('shows TikTok caption and account-day warnings even with publish options closed', async () => {
+    dryRunResponse = {
+      ...dryRun([account], 'acct-1'),
+      warnings: [
+        { reason: 'tiktok_repeated_video', fix: 'media', message: 'video' },
+        { reason: 'tiktok_same_account_day', fix: 'options', message: 'duplicate' },
+      ],
+    };
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          backendDraftId: 'be-tt-advice',
+          targetAccountId: 'acct-1',
+          platforms: ['tiktok'],
+          format: 'Reel',
+          captionPreview: 'WhatsApp +57 311 222 3333',
+        })}
+      />,
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-tiktok-warning]')).toHaveLength(3),
+    );
+    expect(container.textContent).toContain('already posted');
+    expect(container.textContent).toContain('another post');
+    expect(container.textContent).toContain('phone numbers');
   });
 
   // Gating #10: the account is known before the click, not discovered by a failed publish.
@@ -1470,6 +1519,17 @@ describe('OrganicDraftPreview — multi-platform frame selector', () => {
     cleanup();
     resetEditingDraftId();
     (calendarStoreState.updateDraft as ReturnType<typeof mock>).mockClear();
+  });
+
+  it('opens the requested destination and follows another click on the same group', () => {
+    const draft = multiPlatformDraft();
+    const { rerender } = render(
+      <OrganicDraftPreview draft={draft} frameRequest={{ platform: 'linkedin' }} />,
+    );
+    expect(screen.getByLabelText('Edit LinkedIn post copy')).toBeTruthy();
+    rerender(<OrganicDraftPreview draft={draft} frameRequest={{ platform: 'instagram' }} />);
+    expect(screen.getByLabelText('Edit Instagram caption')).toBeTruthy();
+    expect(calendarStoreState.updateDraft as ReturnType<typeof mock>).not.toHaveBeenCalled();
   });
 
   it('renders no frame switcher for a single-platform draft', () => {

@@ -3,6 +3,7 @@
 import {
   type AdaptCaptionResponse,
   adaptCaptionResponseSchema,
+  captionLooksPromotional,
   type MediaAsset,
   PUBLISH_PLATFORM_LABELS,
   type PublishFormat,
@@ -120,6 +121,7 @@ import {
 import type { OrganicCalendarDraft } from './types';
 
 interface OrganicDraftPreviewProps {
+  frameRequest?: { platform?: OrganicPlatformKey } | null;
   draft: OrganicCalendarDraft;
   brandName?: string;
   brandProfileId?: string;
@@ -848,6 +850,7 @@ function HashtagTiers({
 
 export function OrganicDraftPreview({
   draft: storedDraft,
+  frameRequest,
   brandName,
   brandProfileId,
   onApprove,
@@ -870,8 +873,11 @@ export function OrganicDraftPreview({
   );
   // Which platform's frame we are LOOKING at — a view concern, never a property of the post.
   const [previewFramePlatform, setPreviewFramePlatform] = React.useState<OrganicPlatformKey | null>(
-    null,
+    frameRequest?.platform ?? null,
   );
+  React.useEffect(() => {
+    setPreviewFramePlatform(frameRequest?.platform ?? null);
+  }, [frameRequest]);
   const framePlatform =
     previewFramePlatform && selectedPlatforms.includes(previewFramePlatform)
       ? previewFramePlatform
@@ -911,6 +917,8 @@ export function OrganicDraftPreview({
     plan,
     verdict,
     accounts: planAccounts,
+    anotherTikTokPost,
+    repeatedTikTokVideo,
   } = usePublishPlan(draftForPreview, isPostPlatform(framePlatform) ? framePlatform : null);
   // A rendered hyperframe is an ordinary video once its MP4 exists; until then only its
   // composition can be shown.
@@ -1059,7 +1067,7 @@ export function OrganicDraftPreview({
 
   // Un-scheduling has to reach the server or it has not happened: the poller goes on
   // publishing a post whose card says "Draft". Shared with the calendar card's menu.
-  const { unschedule } = useUnscheduleDraft();
+  const { unschedule, isUnscheduling } = useUnscheduleDraft();
 
   // Ticking a platform creates its row at once and unticking deletes it: the selection IS the
   // group's rows on the server, never a browser-only list a refetch could drop (K1).
@@ -1278,6 +1286,17 @@ export function OrganicDraftPreview({
   const isMultiPlatform = selectedPlatforms.length > 1;
   const isPublished = draft.status === 'published';
   const isScheduled = draft.status === 'scheduled';
+  const groupRows = groupMemberDrafts(storedDraft);
+  const canCancel = groupRows.some(
+    (member) =>
+      member.status === 'scheduled' ||
+      member.status === 'failed' ||
+      (member.status === 'draft' && member.publishError),
+  );
+  const needsTime = groupRows.some(
+    (member) => member.status !== 'published' && member.needsScheduleTime,
+  );
+  const cancelLabel = uiText(isGroup(storedDraft) ? 'cancelGroupAction' : 'cancelScheduleAction');
   const isStreaming = draft.status === 'streaming';
   const editable = !isPublished && !isStreaming;
 
@@ -1309,7 +1328,7 @@ export function OrganicDraftPreview({
   const [isApproving, setIsApproving] = React.useState(false);
   const approvingRef = React.useRef(false);
   const handleApprove = React.useCallback(async () => {
-    if (!onApprove || approvingRef.current) return;
+    if (!onApprove || approvingRef.current || needsTime || isUnscheduling) return;
     approvingRef.current = true;
     setIsApproving(true);
     try {
@@ -1320,7 +1339,7 @@ export function OrganicDraftPreview({
       approvingRef.current = false;
       setIsApproving(false);
     }
-  }, [flushPendingEdits, onApprove, storedDraft.id]);
+  }, [flushPendingEdits, isUnscheduling, needsTime, onApprove, storedDraft.id]);
 
   // Gate on "is there a publisher for this draft's platform", not on Instagram specifically.
   const publishPlatform = inferPublishPlatform(draft);
@@ -1628,7 +1647,7 @@ export function OrganicDraftPreview({
   // view switch — it never changes which platforms the post goes out on.
   const platformSwitch = (legend: string) =>
     selectedPlatforms.length > 1 ? (
-      <fieldset className="flex items-center gap-1.5 border-0 p-0">
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
         <legend className="float-left mr-1.5 text-2xs uppercase tracking-wide text-muted-foreground">
           {legend}
         </legend>
@@ -1731,7 +1750,7 @@ export function OrganicDraftPreview({
           return;
       }
     },
-    [brandProfileId, isHyperframeFormat],
+    [brandProfileId, isHyperframeFormat, uiText],
   );
 
   const reelComposition = draft.mediaSuggestion?.reel;
@@ -1771,8 +1790,9 @@ export function OrganicDraftPreview({
       onEditCreativeDirection={() => setCreativeOpen(true)}
       onEditHashtags={() => setHashtagsOpen(true)}
       onDuplicate={(targetDayId) => duplicateDraft(storedDraft.id, targetDayId)}
+      moveBackLabel={cancelLabel}
       onMoveBackToDraft={
-        isScheduled
+        canCancel && !isUnscheduling
           ? () => {
               void unschedule(storedDraft);
             }
@@ -1796,10 +1816,14 @@ export function OrganicDraftPreview({
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
-          label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
+          label: whenLabel && !needsTime ? `${approveVerb} · ${whenLabel}` : approveVerb,
           busyLabel: uiText('approving'),
           busy: isApproving,
-          disabledReason: actionBlockedReason,
+          disabledReason: needsTime
+            ? uiText('scheduleTimeRequired')
+            : isUnscheduling
+              ? uiText('scheduleChangePending')
+              : actionBlockedReason,
           onClick: () => void handleApprove(),
         }
       : null;
@@ -1823,7 +1847,7 @@ export function OrganicDraftPreview({
       }
     : null;
   const footerNote =
-    !editable || isScheduled ? null : isUploading ? (
+    !editable || isScheduled || needsTime ? null : isUploading ? (
       <p data-footer-reason className="text-xs text-muted-foreground">
         {uiText('uploading_your_media_f8efe09')}
       </p>
@@ -1865,9 +1889,20 @@ export function OrganicDraftPreview({
         )}
       </p>
     ) : isScheduled ? (
-      <p data-review-status="scheduled" className="text-sm font-medium">
+      <div
+        data-review-status="scheduled"
+        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
+      >
         {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
-      </p>
+        <button
+          type="button"
+          disabled={isUnscheduling}
+          onClick={() => void unschedule(storedDraft)}
+          className="rounded px-2 py-1 text-xs font-medium underline underline-offset-2 hover:bg-muted disabled:opacity-60"
+        >
+          {cancelLabel}
+        </button>
+      </div>
     ) : null;
   const footerAlert = (
     <>
@@ -1952,13 +1987,23 @@ export function OrganicDraftPreview({
   // Mounted whenever there is a plan, empty or not: a live region that arrives with its first
   // notice is not announced. Out of the layout while empty.
   const planCover = plan?.cover;
+  const tikTokWarnings =
+    plan?.platform === 'tiktok' && !isPublished
+      ? [
+          ...(captionLooksPromotional(plan.caption.text ?? '')
+            ? ['promotionalCaptionWarning' as const]
+            : []),
+          ...(repeatedTikTokVideo ? ['tikTokRepeatedVideo' as const] : []),
+          ...(anotherTikTokPost ? ['tikTokSameAccountDay' as const] : []),
+        ]
+      : [];
   const planNotices = plan ? (
     <div
       data-plan-notices=""
       aria-live="polite"
       className={cn(
         'flex shrink-0 flex-col gap-1',
-        plan.notices.length === 0 && !planCover && 'sr-only',
+        plan.notices.length === 0 && !planCover && !tikTokWarnings.length && 'sr-only',
       )}
     >
       {planCover && (
@@ -1974,6 +2019,15 @@ export function OrganicDraftPreview({
           })}
         </p>
       )}
+      {tikTokWarnings.map((key) => (
+        <p
+          key={key}
+          data-tiktok-warning={key}
+          className="rounded-lg bg-warning/10 px-3 py-1.5 text-xs text-foreground"
+        >
+          {uiText(key)}
+        </p>
+      ))}
       {plan.notices.map((notice) => (
         <p
           key={`${notice.code}:${notice.message}`}
@@ -2231,7 +2285,12 @@ export function OrganicDraftPreview({
           }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
           retryAccounts={retryAccounts}
-          summary={[formatLabel, whenLabel ?? uiText('notScheduled')].join(' · ')}
+          summary={[
+            formatLabel,
+            draft.needsScheduleTime && whenLabel
+              ? uiText('schedulePreviousTime', { time: whenLabel })
+              : (whenLabel ?? uiText('notScheduled')),
+          ].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

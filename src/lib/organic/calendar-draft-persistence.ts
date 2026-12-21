@@ -322,6 +322,7 @@ export type PersistedOrganicDraftRow = {
   scheduled_date: string | null;
   slot_data: unknown;
   platform_account_id: string | null;
+  platform_post_id?: string | null;
   instagram_post_id?: string | null;
   updated_at?: string | null;
   // Backend-generated drafts (createPost + bulk) carry the rich content here
@@ -892,6 +893,7 @@ export function mapPersistedRowToCalendarEntry(
       day.suggestedTimes[0] ??
       toPlannerTimeLabel(PLANNER_DEFAULT_TIME_OF_DAY),
     dateLabel: isUnscheduled ? '' : `${day.label}, ${day.dateLabel}`,
+    needsScheduleTime: !scheduledIso && status !== 'published',
     status,
     mediaStage: resolveMediaStage(row.media_stage, placement),
     // "Does a caption exist", not "does content_json exist". The old predicate was
@@ -930,6 +932,7 @@ export function mapPersistedRowToCalendarEntry(
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
     publishError: readString(placement.publishError) ?? undefined,
+    platform_post_id: readString(row.platform_post_id) ?? null,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,
     creativeDirectionPrompt:

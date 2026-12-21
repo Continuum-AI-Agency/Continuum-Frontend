@@ -55,8 +55,6 @@ type UseCalendarDraftPersistenceOptions = {
   platformAccountIds?: Partial<Record<OrganicPlatformKey, string>>;
   /** The brand's zone: a chip's time of day names a moment there, as the field route reads it. */
   timeZone?: string;
-  /** A scheduled post's moment had passed, so the write floored it forward: tell the user. */
-  onScheduleFloored?: (title: string, scheduledIso: string) => void;
   /** Deleted drafts landed in Trash (backend row ids): offer Undo. */
   onDraftsTrashed?: (backendIds: string[]) => void;
 };
@@ -160,7 +158,6 @@ export function useCalendarDraftPersistence({
   updateDraftById,
   platformAccountIds = {},
   timeZone,
-  onScheduleFloored,
   onDraftsTrashed,
 }: UseCalendarDraftPersistenceOptions) {
   const selectedId = useCalendarStore((state) => state.selectedDraftId);
@@ -187,9 +184,6 @@ export function useCalendarDraftPersistence({
   // apply-on-return effect, selection restore) can wait for the initial fetch-all
   // to finish before acting, instead of racing it.
   const [isHydrated, setIsHydrated] = React.useState(false);
-  // A ref, so a new callback identity never re-arms the autosave effect.
-  const onScheduleFlooredRef = React.useRef(onScheduleFloored);
-  onScheduleFlooredRef.current = onScheduleFloored;
   const knownBackendIdsRef = React.useRef<Set<string>>(new Set());
   const saveRetryNonce = useCalendarStore((state) => state.saveRetryNonce);
   const setSaveFailedDraftIds = useCalendarStore((state) => state.setSaveFailedDraftIds);
@@ -242,6 +236,7 @@ export function useCalendarDraftPersistence({
   const loadAndApply = React.useCallback(
     async (brandId: string) => {
       const seq = ++refetchSeqRef.current;
+      const refresh = useCalendarStore.getState().calendarRefetchNonce;
 
       // Fetch ALL of the brand's drafts (no date window). The calendar is no longer
       // week-scoped: every draft is loaded once, and each view filters/derives its
@@ -261,6 +256,8 @@ export function useCalendarDraftPersistence({
       }
       if (seq !== refetchSeqRef.current || brandId !== currentBrandRef.current) return;
       setDraftsLoadError(null);
+      // A cancellation can settle before the debounced replacement read starts.
+      if (refresh !== useCalendarStore.getState().calendarRefetchNonce) return;
 
       // One malformed row costs that row, never the list: each row is resolved and mapped
       // on its own, and the ones that cannot be are counted and logged.
@@ -442,14 +439,17 @@ export function useCalendarDraftPersistence({
               brandId: brandProfileId,
               weekStartId: weekStartIdForDay(entry.dayId),
               dayId: entry.dayId,
-              draft: entry.draft,
+              // Only an explicit approval may put a row on the publishing schedule.
+              draft:
+                entry.draft.status === 'scheduled'
+                  ? { ...entry.draft, status: 'draft' }
+                  : entry.draft,
               platformAccountIds,
               timeZone,
             });
 
-            // UPSERT on the canonical (brand_id, client_key): if a refetch already
-            // echoed this logical draft (or a write-back was missed), this updates
-            // the existing row instead of minting a duplicate.
+            // A retry or a stale tab must never overwrite a cancellation on an existing row.
+            // A conflict is resolved by the read below, with no field or timestamp replay.
             const { data: created, error } = await organicSchema
               .from('organic_calendar_drafts')
               .upsert(
@@ -463,25 +463,21 @@ export function useCalendarDraftPersistence({
                   slot_data: payload.slot_data,
                   user_id: user.id,
                 },
-                { onConflict: 'brand_id,client_key' },
+                { onConflict: 'brand_id,client_key', ignoreDuplicates: true },
               )
               .select('id, updated_at')
-              .single();
+              .maybeSingle();
+            if (!error && !created) continue;
             if (error || !created?.id) {
               // Never silent: the card says "Failed to save" and offers Recreate.
               failedIds.push(entry.draft.id);
               continue;
             }
-            // The floor is kept (a past scheduled_date would publish on the poller's next
-            // tick), but it is never silent: the user picked a moment that has passed.
-            if (payload.scheduledDateFloored && payload.scheduled_date) {
-              onScheduleFlooredRef.current?.(entry.draft.title, payload.scheduled_date);
-            }
-
             knownBackendIdsRef.current.add(created.id);
             updateDraftById(entry.draft.id, (draft) => ({
               ...draft,
               backendDraftId: created.id,
+              status: draft.status === 'scheduled' ? 'draft' : draft.status,
               updatedAt: created.updated_at ?? draft.updatedAt,
             }));
             // The insert carries the post's content only inside the snapshot, which the

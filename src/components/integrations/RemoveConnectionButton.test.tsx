@@ -92,6 +92,7 @@ describe('RemoveConnectionButton', () => {
     expect(unlinked.textContent).toContain('Dec 20, 2026');
     expect(within(unlinked).getByText('Stays unlinked')).toBeTruthy();
     expect(drafts.textContent).toContain('1 re-links on its own to another login on the brand.');
+    expect(drafts.textContent).toContain('Relinking does not restart');
     expect(drafts.textContent).toContain('1 will have no account until you pick one.');
     expect(screen.getByText(/Another of your logins reaches the same accounts/)).toBeTruthy();
   });

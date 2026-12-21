@@ -1,267 +1,199 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
+import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { renderHook } from '@/i18n/__tests__/render';
+import { useCalendarStore } from '@/lib/organic/store';
 
-import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
-
-const showMock = vi.fn();
-const updateDraftMock = vi.fn();
-
+const show = vi.fn();
 vi.mock('@/lib/auth/getBrowserAccessToken', () => ({
   getBrowserAccessToken: async () => 'test-token',
 }));
-
-vi.mock('@/components/ui/ToastProvider', () => ({
-  useToast: () => ({ show: showMock }),
-}));
-
-vi.mock('@/lib/organic/store', () =>
-  createCalendarStoreStub({
-    updateDraft: updateDraftMock,
-  }),
-);
+vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ show }) }));
 
 import { useUnscheduleDraft } from './useUnscheduleDraft';
 
 const API_BASE = 'https://api.trycontinuum.ai';
-
-const scheduledDraft = {
-  id: 'placement-1',
-  backendDraftId: 'draft-1',
+const ig = '00000000-0000-4000-8000-000000000001';
+const tt = '00000000-0000-4000-8000-000000000002';
+const yt = '00000000-0000-4000-8000-000000000003';
+const platform = (id: string) => (id === ig ? 'instagram' : id === tt ? 'tiktok' : 'youtube');
+const row = (draftId: string, outcome: string) => ({
+  draftId,
+  platform: platform(draftId),
+  accountId: null,
+  outcome,
+});
+const group = {
+  id: 'card',
+  backendDraftId: ig,
   status: 'scheduled',
-  platforms: ['instagram'],
-} as never;
-
-// The card is the Instagram row; TikTok is scheduled beside it; YouTube already went out.
-const scheduledGroup = {
-  id: 'placement-1',
-  backendDraftId: 'draft-1',
-  status: 'scheduled',
-  platforms: ['instagram', 'tiktok', 'youtube'],
+  timeLabel: '2:00 PM',
+  platforms: ['instagram', 'tiktok'],
   groupId: 'group-1',
   groupMembers: [
-    { backendDraftId: 'draft-1', platform: 'instagram', status: 'scheduled', accountId: null },
+    { backendDraftId: ig, platform: 'instagram', status: 'scheduled', accountId: null },
     {
-      backendDraftId: 'draft-2',
+      backendDraftId: tt,
       platform: 'tiktok',
-      status: 'scheduled',
+      status: 'failed',
       accountId: null,
       draft: {
-        id: 'placement-1::tiktok',
-        backendDraftId: 'draft-2',
-        status: 'scheduled',
+        id: 'card::tiktok',
+        backendDraftId: tt,
+        status: 'failed',
         platforms: ['tiktok'],
-      },
-    },
-    {
-      backendDraftId: 'draft-3',
-      platform: 'youtube',
-      status: 'published',
-      accountId: null,
-      draft: {
-        id: 'placement-1::youtube',
-        backendDraftId: 'draft-3',
-        status: 'published',
-        platforms: ['youtube'],
+        publishError: 'token expired',
       },
     },
   ],
-} as never;
-
-function jsonResponse(status: number, body: unknown) {
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    json: async () => body,
-  };
+} as OrganicCalendarDraft;
+function current() {
+  return useCalendarStore.getState().days[0].slots[0];
 }
+const response = (...results: ReturnType<typeof row>[]) => Response.json({ results });
+const submit = async (draft: OrganicCalendarDraft = group) => {
+  const { result } = renderHook(() => useUnscheduleDraft());
+  let ok = false;
+  await act(async () => {
+    ok = await result.current.unschedule(draft);
+  });
+  return ok;
+};
 
-describe('useUnscheduleDraft', () => {
+describe('group cancellation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_API_URL = API_BASE;
+    useCalendarStore.setState({
+      days: [
+        {
+          id: '2026-12-14',
+          label: 'Mon',
+          dateLabel: 'Dec 14',
+          suggestedTimes: [],
+          slots: [structuredClone(group)],
+        },
+      ],
+      calendarRefetchNonce: 0,
+    });
   });
-
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
   });
-
-  // REGRESSION: the planner card used to flip status locally only. The card read "Draft" while
-  // the server row stayed 'scheduled', so the poller published a post the user had pulled.
-  it('PATCHes status=draft on the server so the poller stops seeing the draft', async () => {
-    const fetchMock = vi
+  it('asks once for the persisted group, clears failed retries and mirrors both nested statuses', async () => {
+    const send = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(200, { id: 'draft-1', status: 'draft' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = false;
-    await act(async () => {
-      outcome = await result.current.unschedule(scheduledDraft);
-    });
-
-    expect(outcome).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${API_BASE}/api/organic/calendar/drafts/draft-1`);
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body)).toEqual({ status: 'draft' });
-    expect(init.headers.Authorization).toBe('Bearer test-token');
-    expect(updateDraftMock).toHaveBeenCalled();
-  });
-
-  it('does not flip local state when the server refuses, and says the post is still scheduled', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(422, { message: 'Draft can no longer be edited.' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = true;
-    await act(async () => {
-      outcome = await result.current.unschedule(scheduledDraft);
-    });
-
-    expect(outcome).toBe(false);
-    expect(updateDraftMock).not.toHaveBeenCalled();
-    expect(showMock).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Could not move back to draft', variant: 'error' }),
-    );
-  });
-
-  // A 404 is a deleted row: it will not publish, so "still scheduled" would be false, and the
-  // Backend's English "Draft not found" is not the reader's language.
-  it('says a deleted post will not publish instead of calling it unavailable and still scheduled', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse(404, { error: 'draft_not_found', message: 'Draft not found' }),
+      .mockResolvedValue(
+        response(row(ig, 'cancelled'), row(tt, 'cancelled'), row(yt, 'already_unscheduled')),
       );
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    await act(async () => {
-      await result.current.unschedule(scheduledDraft);
+    vi.stubGlobal('fetch', send);
+    expect(await submit()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe(`${API_BASE}/api/organic/calendar/drafts/${ig}/unschedule`);
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: '{}',
+      headers: { Authorization: 'Bearer test-token' },
     });
-
-    const shown = showMock.mock.calls.at(-1)?.[0] as { title: string; description: string };
-    expect(shown.title).toBe('This post was deleted');
-    expect(shown.description).toContain(
-      'Instagram: the post no longer exists, so it will not publish.',
-    );
-    expect(shown.description).not.toContain('still scheduled');
-    expect(shown.description).not.toContain('Draft not found');
-    expect(shown.description).not.toContain('no longer available');
+    expect(current()).toMatchObject({
+      status: 'draft',
+      needsScheduleTime: true,
+      timeLabel: '2:00 PM',
+    });
+    expect(current().groupMembers?.map((member) => member.status)).toEqual(['draft', 'draft']);
+    const nested = current().groupMembers?.[1].draft;
+    expect(nested).toMatchObject({ status: 'draft', needsScheduleTime: true });
+    expect(nested?.publishError).toBeUndefined();
+    expect(useCalendarStore.getState().calendarRefetchNonce).toBeGreaterThan(0);
+    expect(show.mock.calls[0][0]).toMatchObject({ variant: 'success' });
+    expect(show.mock.calls[0][0].description).toContain('YouTube');
   });
-
-  // The route's real refusal body (organic/runtime/routes.ts readAccessibleDraft).
-  it('words a 403 from the UI copy, not the Backend’s English "Forbidden"', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(403, { error: 'Forbidden' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    await act(async () => {
-      await result.current.unschedule(scheduledDraft);
-    });
-
-    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
-    expect(shown.description).not.toContain('Forbidden');
-    expect(shown.description).toContain('still scheduled');
-  });
-
-  it('does not flip local state on a network error — the post may still be scheduled', async () => {
-    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = true;
-    await act(async () => {
-      outcome = await result.current.unschedule(scheduledDraft);
-    });
-
-    expect(outcome).toBe(false);
-    expect(updateDraftMock).not.toHaveBeenCalled();
-  });
-
-  // A group is one row per platform. Unscheduling only the source row left the others
-  // 'scheduled', and the poller published them under a "will no longer publish" toast.
-  it('unschedules every scheduled member of a group, never a published one, with one toast', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { status: 'draft' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = false;
-    await act(async () => {
-      outcome = await result.current.unschedule(scheduledGroup);
-    });
-
-    expect(outcome).toBe(true);
-    expect(
-      fetchMock.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)]),
-    ).toEqual([
-      [`${API_BASE}/api/organic/calendar/drafts/draft-1`, 'PATCH', { status: 'draft' }],
-      [`${API_BASE}/api/organic/calendar/drafts/draft-2`, 'PATCH', { status: 'draft' }],
-    ]);
-    expect(updateDraftMock.mock.calls.map(([id]) => id)).toEqual([
-      'placement-1',
-      'placement-1::tiktok',
-    ]);
-    expect(showMock).toHaveBeenCalledTimes(1);
-    expect(showMock.mock.calls[0][0]).toMatchObject({
-      title: 'Moved back to draft',
-      variant: 'success',
-    });
-  });
-
-  it('re-schedules the members it already moved and names the platform that failed', async () => {
-    const fetchMock = vi
+  it('keeps each confirmed cancellation and offers an idempotent retry for failed destinations', async () => {
+    const send = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(200, { status: 'draft' }))
-      .mockResolvedValueOnce(jsonResponse(422, { message: 'Draft can no longer be edited.' }))
-      .mockResolvedValueOnce(jsonResponse(200, { status: 'approved' }))
-      .mockResolvedValueOnce(jsonResponse(200, { status: 'scheduled' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = true;
+      .mockResolvedValueOnce(response(row(ig, 'cancelled'), row(tt, 'failed')))
+      .mockResolvedValueOnce(response(row(ig, 'already_unscheduled'), row(tt, 'cancelled')));
+    vi.stubGlobal('fetch', send);
+    expect(await submit()).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(current().status).toBe('draft');
+    expect(current().groupMembers?.[1].draft?.status).toBe('failed');
+    const toast = show.mock.calls[0][0];
+    expect(toast.variant).toBe('warning');
+    expect(toast.description).toContain('Instagram');
+    expect(toast.description).toContain('TikTok');
     await act(async () => {
-      outcome = await result.current.unschedule(scheduledGroup);
+      await toast.action.onClick();
     });
-
-    expect(outcome).toBe(false);
+    expect(send).toHaveBeenCalledTimes(2);
     expect(
-      fetchMock.mock.calls.map(([url, init]) => [url, init.method, init.body ?? null]),
-    ).toEqual([
-      [`${API_BASE}/api/organic/calendar/drafts/draft-1`, 'PATCH', '{"status":"draft"}'],
-      [`${API_BASE}/api/organic/calendar/drafts/draft-2`, 'PATCH', '{"status":"draft"}'],
-      [`${API_BASE}/api/organic/calendar/drafts/draft-1/approve`, 'POST', null],
-      [`${API_BASE}/api/organic/calendar/drafts/draft-1`, 'PATCH', '{"status":"scheduled"}'],
-    ]);
-    expect(updateDraftMock).not.toHaveBeenCalled();
-    expect(showMock).toHaveBeenCalledTimes(1);
-    expect(showMock.mock.calls[0][0]).toMatchObject({
-      title: 'Could not move back to draft',
-      description: expect.stringContaining('TikTok: Draft can no longer be edited.'),
-      variant: 'error',
-    });
+      send.mock.calls.every(([url, init]) => url.endsWith('/unschedule') && init.method === 'POST'),
+    ).toBe(true);
+    expect(current().groupMembers?.[1].draft?.status).toBe('draft');
   });
-
-  it('skips the request for a draft with no server row and flips locally', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useUnscheduleDraft());
-    let outcome = false;
-    await act(async () => {
-      outcome = await result.current.unschedule({
-        id: 'placement-2',
-        backendDraftId: undefined,
-        status: 'draft',
-      } as never);
+  it('never promises cancellation for posted or in-flight rows', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(response(row(ig, 'published'), row(tt, 'publishing'))),
+    );
+    expect(await submit()).toBe(false);
+    expect(current().status).toBe('published');
+    expect(current().groupMembers?.[1].draft?.status).not.toBe('draft');
+    expect(show.mock.calls[0][0].description).toMatch(/already published/i);
+    expect(show.mock.calls[0][0].description).toMatch(/publishing/i);
+    expect(show.mock.calls[0][0].variant).not.toBe('success');
+    expect(show.mock.calls[0][0].action).toBeUndefined();
+  });
+  it('uses a persisted sibling when the local card has lost its own server identity', async () => {
+    const send = vi.fn().mockResolvedValue(response(row(ig, 'cancelled'), row(tt, 'cancelled')));
+    vi.stubGlobal('fetch', send);
+    expect(await submit({ ...group, backendDraftId: undefined })).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('does not claim success for a response that omits a known member', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(row(ig, 'cancelled'))));
+    expect(await submit()).toBe(false);
+    expect(current().status).toBe('draft');
+    expect(current().groupMembers?.[1].draft?.status).toBe('failed');
+    expect(show.mock.calls[0][0].description).toContain('TikTok');
+  });
+  for (const [name, answer] of [
+    [
+      'timeout',
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+    [
+      'deleted or inaccessible',
+      async () => Response.json({ error: 'draft_not_found' }, { status: 404 }),
+    ],
+    ['malformed', async () => Response.json({ results: [{}] })],
+    ['duplicate', async () => response(row(ig, 'cancelled'), row(ig, 'failed'))],
+    ['empty', async () => response()],
+  ] as const) {
+    it(`keeps the schedule uncertain and asks for a refresh after ${name}`, async () => {
+      vi.stubGlobal('fetch', vi.fn(answer));
+      expect(await submit()).toBe(false);
+      expect(current().status).toBe('scheduled');
+      const toast = show.mock.calls[0][0];
+      expect(toast.variant).not.toBe('success');
+      expect(toast.description).not.toMatch(
+        /will publish|will not publish|still scheduled|Draft not found/i,
+      );
+      expect(toast.description).toMatch(/confirm|refresh/i);
+      expect(useCalendarStore.getState().calendarRefetchNonce).toBeGreaterThan(0);
     });
-
-    expect(outcome).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(updateDraftMock).toHaveBeenCalled();
+  }
+  it('never presents a local-only schedule as a confirmed cancellation', async () => {
+    const send = vi.fn();
+    vi.stubGlobal('fetch', send);
+    expect(await submit({ ...group, backendDraftId: undefined, groupMembers: undefined })).toBe(
+      false,
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(show.mock.calls[0][0].variant).not.toBe('success');
   });
 });

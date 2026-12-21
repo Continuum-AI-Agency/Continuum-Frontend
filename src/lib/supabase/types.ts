@@ -28946,6 +28946,45 @@ export type Database = {
         }
         Relationships: []
       }
+      draft_action_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          brand_id: string
+          draft_id: string
+          id: number
+          occurred_at: string
+          platform: string | null
+          platform_account_id: string | null
+          previous_scheduled_date: string | null
+          source: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          brand_id: string
+          draft_id: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          brand_id?: string
+          draft_id?: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
       headless_batches: {
         Row: {
           brand_id: string
@@ -30420,6 +30459,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_draft_schedule: {
+        Args: {
+          p_brand_id: string
+          p_draft_id: string
+          p_group: boolean
+          p_source: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       cancel_post_generation_job: {
         Args: { p_job_id: string }
         Returns: {

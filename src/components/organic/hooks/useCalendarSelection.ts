@@ -156,7 +156,7 @@ export function useCalendarSelection(
   );
 
   const orderedDraftIds = React.useMemo(
-    () => days.flatMap((day) => day.slots.map((slot) => slot.id)),
+    () => [...new Set(days.flatMap((day) => day.slots.map((slot) => slot.id)))],
     [days],
   );
 

@@ -52,6 +52,7 @@ const refreshSession = mock(async () => ({
 
 const updateCalls: unknown[] = [];
 const upsertCalls: unknown[] = [];
+const upsertOptions: unknown[] = [];
 // Flip to make the next inserts fail the way a dropped connection or an RLS refusal does.
 let upsertFails = false;
 const updateChain = {
@@ -59,11 +60,12 @@ const updateChain = {
     updateCalls.push(payload);
     return { eq: () => ({ eq: async () => ({ error: null }) }) };
   },
-  upsert: (payload: unknown) => {
+  upsert: (payload: unknown, options: unknown) => {
+    upsertOptions.push(options);
     upsertCalls.push(payload);
     return {
       select: () => ({
-        single: async () =>
+        maybeSingle: async () =>
           upsertFails
             ? { data: null, error: { message: 'network' } }
             : { data: { id: 'be-new' }, error: null },
@@ -105,7 +107,6 @@ function manualRow(id: string, title: string) {
   };
 }
 
-const onScheduleFloored = mock((_title: string, _scheduledIso: string) => {});
 const onDraftsTrashed = mock((_backendIds: string[]) => {});
 
 function useHarness(brandId: string = BRAND) {
@@ -131,7 +132,6 @@ function useHarness(brandId: string = BRAND) {
     calendarDays,
     setCalendarDays,
     updateDraftById,
-    onScheduleFloored,
     onDraftsTrashed,
   });
   return { ...persistence, calendarDays, updateDraftById, appendDraft };
@@ -142,13 +142,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 900));
 beforeEach(() => {
   updateCalls.length = 0;
   upsertCalls.length = 0;
+  upsertOptions.length = 0;
   upsertFails = false;
   useCalendarStore.getState().setSaveFailedDraftIds([]);
   requestMock.mockReset();
   draftsPaths.length = 0;
   nextDraftsResponses.length = 0;
   refreshSession.mockClear();
-  onScheduleFloored.mockClear();
   onDraftsTrashed.mockClear();
   useCalendarStore.setState({ pendingServerDeletes: [] });
 });
@@ -174,6 +174,30 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(upsertCalls).toEqual([]);
   });
 
+  it('discards a schedule fetched before cancellation even during the refetch debounce', async () => {
+    requestMock.mockResolvedValue({
+      drafts: [{ ...manualRow('be-1', 'Saved'), scheduled_date: null }],
+    });
+    const { result } = renderHook(useHarness);
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    let resolveRead: (v: unknown) => void = () => {};
+    requestMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve;
+        }) as never,
+    );
+    await act(async () => {
+      const read = result.current.refetch();
+      useCalendarStore.getState().requestCalendarRefetch();
+      resolveRead({ drafts: [{ ...manualRow('be-1', 'Saved'), status: 'scheduled' }] });
+      await read;
+    });
+    expect(result.current.calendarDays.flatMap((day) => day.slots)[0]).toMatchObject({
+      status: 'draft',
+      needsScheduleTime: true,
+    });
+  });
   it('a refetch asked for while one is in flight waits for it, then loads once more', async () => {
     requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
     const { result } = renderHook(useHarness);
@@ -338,8 +362,7 @@ describe('useCalendarDraftPersistence autosave', () => {
 
     expect(upsertCalls).toHaveLength(1);
     expect(updateCalls).toEqual([]);
-    // A plain draft on a past day is never floored, so there is nothing to tell anyone.
-    expect(onScheduleFloored).not.toHaveBeenCalled();
+    expect(upsertOptions[0]).toEqual({ onConflict: 'brand_id,client_key', ignoreDuplicates: true });
   });
 
   it('a draft whose insert failed is marked failed-to-save, and Recreate saves it for real', async () => {
@@ -380,9 +403,7 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(useCalendarStore.getState().saveFailedDraftIds).toEqual([]);
   });
 
-  // The floor stays (a past scheduled_date would publish on the poller's next tick), but the
-  // move is announced instead of happening silently.
-  it('a scheduled post whose moment has passed is floored forward AND reported', async () => {
+  it('a stale local copy cannot re-arm a cancelled post through autosave', async () => {
     requestMock.mockResolvedValue({ drafts: [manualRow('be-1', 'Hello')] });
     const { result } = renderHook(useHarness);
     await waitFor(() => expect(result.current.isHydrated).toBe(true));
@@ -406,10 +427,11 @@ describe('useCalendarDraftPersistence autosave', () => {
     await act(settle);
 
     expect(upsertCalls).toHaveLength(1);
-    const written = upsertCalls[0] as { scheduled_date: string };
-    expect(Date.parse(written.scheduled_date)).toBeGreaterThan(Date.now());
-    expect(onScheduleFloored).toHaveBeenCalledTimes(1);
-    expect(onScheduleFloored.mock.calls[0]).toEqual(['Past post', written.scheduled_date]);
+    expect(upsertCalls[0]).toMatchObject({
+      status: 'draft',
+      slot_data: { draftSnapshot: { status: 'draft' } },
+    });
+    expect(upsertOptions[0]).toEqual({ onConflict: 'brand_id,client_key', ignoreDuplicates: true });
   });
 
   // group/remove on the card's own row promotes another member and gives it the card's key.

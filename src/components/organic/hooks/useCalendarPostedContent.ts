@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
+import { UNSCHEDULED_DAY_ID } from '@/components/organic/primitives/calendar-utils';
 import type { OrganicCalendarPostedContent } from '@/components/organic/primitives/types';
 import { useUiErrorMessage } from '@/i18n/errors';
 import {
@@ -15,6 +16,8 @@ import { getLocalStorageJSON, setLocalStorageJSON } from '@/lib/storage';
 type UseCalendarPostedContentParams = {
   brandProfileId?: string;
   viewMode: 'week' | 'month' | 'list';
+  listDays?: readonly { id: string }[];
+  dateRange?: { from: string; to: string } | null;
   weekStart: Date;
   monthAnchorDate: Date;
   accountsByPlatform: CalendarPostAccountsByPlatform;
@@ -91,6 +94,8 @@ const subscribeToNothing = () => () => undefined;
 export function useCalendarPostedContent({
   brandProfileId,
   viewMode,
+  listDays,
+  dateRange,
   weekStart,
   monthAnchorDate,
   accountsByPlatform,
@@ -104,10 +109,20 @@ export function useCalendarPostedContent({
     message: string;
   } | null>(null);
 
-  const range = React.useMemo(
-    () => (viewMode === 'month' ? getVisibleMonthRange(monthAnchorDate) : getWeekRange(weekStart)),
-    [monthAnchorDate, viewMode, weekStart],
-  );
+  const range = React.useMemo(() => {
+    if (viewMode === 'list' && dateRange) return { start: dateRange.from, end: dateRange.to };
+    if (viewMode === 'week') return getWeekRange(weekStart);
+    const span = getVisibleMonthRange(monthAnchorDate);
+    // The unfiltered list includes all loaded drafts, including older groups.
+    if (viewMode === 'list') {
+      for (const day of listDays ?? []) {
+        if (day.id === UNSCHEDULED_DAY_ID) continue;
+        if (day.id < span.start) span.start = day.id;
+        if (day.id > span.end) span.end = day.id;
+      }
+    }
+    return span;
+  }, [dateRange, listDays, monthAnchorDate, viewMode, weekStart]);
   const accountsKey = React.useMemo(
     () => stableAccountKey(accountsByPlatform),
     [accountsByPlatform],
@@ -194,7 +209,16 @@ export function useCalendarPostedContent({
     } finally {
       setIsFetchingExternal(false);
     }
-  }, [accountsKey, brandProfileId, cacheKey, fetchPosts, queryClient, range.end, range.start]);
+  }, [
+    accountsKey,
+    brandProfileId,
+    cacheKey,
+    fetchPosts,
+    formatUiError,
+    queryClient,
+    range.end,
+    range.start,
+  ]);
 
   const { refetch } = query;
   const retry = React.useCallback(() => {

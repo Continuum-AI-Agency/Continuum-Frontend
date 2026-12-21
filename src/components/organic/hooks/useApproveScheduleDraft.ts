@@ -7,11 +7,54 @@ import type { OrganicCalendarDraft } from '@/components/organic/primitives/types
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { getApiBaseUrl } from '@/lib/api/config';
+import { ApiError } from '@/lib/api/errors';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
-import { unpublishedMembers } from '@/lib/organic/publish-utils';
+import { findDraftInDays } from '@/lib/organic/groupDraft';
+import { isPostPlatform } from '@/lib/organic/postPlatforms';
+import { inferPublishPlatform, unpublishedMembers } from '@/lib/organic/publish-utils';
 import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
-import { patchDraftStatus, platformLabel } from './useUnscheduleDraft';
+import { beginSchedule, cancelDraftGroup, useUnscheduleDraft } from './useUnscheduleDraft';
+
+/** Why a PATCH did not land: the sentence to show, and the HTTP status (0 when none came back). */
+type DraftPatchFailure = { message: string; status: number };
+
+/** PATCH one row's status. Null when it landed, else why not. */
+async function scheduleDraft(
+  backendDraftId: string,
+  headers: Record<string, string>,
+  formatError?: (error: unknown) => string,
+): Promise<DraftPatchFailure | null> {
+  try {
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/organic/calendar/drafts/${backendDraftId}`,
+      {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'scheduled' }),
+      },
+    );
+    if (response.ok) return null;
+    const payload = (await response.json().catch(() => ({}))) as {
+      message?: string;
+      code?: string;
+      error?: string;
+    };
+    // A known code is worded in the reader's language; otherwise the Backend's own sentence is
+    // shown whole, and only a bare status gets the generic copy.
+    const message = formatError
+      ? formatError(new ApiError(payload.message ?? '', response.status, payload.code, payload))
+      : (payload.message ?? `The server refused the change (${response.status}).`);
+    return { message, status: response.status };
+  } catch {
+    return { message: formatError?.(new Error('Network error')) ?? 'Network error.', status: 0 };
+  }
+}
+
+function platformLabel(draft: OrganicCalendarDraft): string {
+  const platform = inferPublishPlatform(draft);
+  return isPostPlatform(platform) ? PUBLISH_PLATFORM_LABELS[platform] : 'Post';
+}
 
 // Backend gate responses surfaced to the user. `not_publishable` reasons come from
 // assertPublishable (quality/media) and the unsupported-platform resolve.
@@ -69,6 +112,7 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
   const updateDraft = useCalendarStore((state) => state.updateDraft);
   const accounts = usePublishAccounts();
   const { show } = useToast();
+  const { unschedule } = useUnscheduleDraft();
   const [isApproving, setIsApproving] = React.useState(false);
 
   const approveAndSchedule = React.useCallback(
@@ -76,9 +120,16 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
       const notify: typeof show = (toast) => {
         if (!options?.silent) show(toast);
       };
-      const fail = (title: string, description: string): false => {
+      const fail = (title: string, description: string, retryCancellation?: () => void): false => {
         options?.onFailure?.(description);
-        notify({ title, description, variant: 'error' });
+        notify({
+          title,
+          description,
+          variant: 'error',
+          action: retryCancellation
+            ? { label: uiText('retryCancellation'), onClick: retryCancellation }
+            : undefined,
+        });
         return false;
       };
       // A member already live is never re-scheduled: the route refuses it, and that refusal
@@ -91,9 +142,20 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
         );
       }
 
+      const current = findDraftInDays(useCalendarStore.getState().days, card.id);
+      if (
+        members.some((member) => member.needsScheduleTime) ||
+        (current && unpublishedMembers(current).some((member) => member.needsScheduleTime))
+      ) {
+        return fail(uiText('scheduling_failed_b738a69'), uiText('scheduleTimeRequired'));
+      }
+      const operation = beginSchedule(card);
+      if (!operation)
+        return fail(uiText('scheduling_failed_b738a69'), uiText('scheduleChangePending'));
       setIsApproving(true);
       try {
         const token = await getBrowserAccessToken();
+        if (!operation.active()) return false;
         const authHeaders: Record<string, string> = {};
         if (token) authHeaders.Authorization = `Bearer ${token}`;
         const apiBase = getApiBaseUrl();
@@ -104,6 +166,7 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
           `${apiBase}/api/organic/calendar/drafts/${card.backendDraftId}/group/approve`,
           { method: 'POST', headers: authHeaders },
         );
+        if (!operation.active()) return false;
         if (!approveResp.ok) {
           const payload: unknown = await approveResp.json().catch(() => ({}));
           const group = draftGroupApproveResponseSchema.safeParse(payload).data;
@@ -138,50 +201,27 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
           );
         }
 
-        // scheduled_date is intentionally omitted so the route keeps each row's existing
-        // timestamptz (sending the key would overwrite it). One member that will not schedule
-        // takes the ones already scheduled back to draft: the poller publishes rows, and a post
-        // out on some of its platforms is not the post the user approved.
-        const scheduled: OrganicCalendarDraft[] = [];
+        // A schedule PATCH can acknowledge late or lose its response after committing.
+        // The server knows every persisted member, including ones outside this view.
         for (const member of members) {
-          const failure = await patchDraftStatus(
+          const failure = await scheduleDraft(
             member.backendDraftId as string,
-            'scheduled',
             authHeaders,
             formatUiError,
           );
+          if (!operation.active()) return false;
           if (failure) {
-            const stuck: OrganicCalendarDraft[] = [];
-            for (const done of scheduled) {
-              if (
-                await patchDraftStatus(
-                  done.backendDraftId as string,
-                  'draft',
-                  authHeaders,
-                  formatUiError,
-                )
-              ) {
-                stuck.push(done);
-              }
-            }
-            for (const done of stuck) {
-              updateDraft(done.id, (d) => ({ ...d, status: 'scheduled' as const }));
-            }
             const reason =
               failure.status === 404
-                ? uiText('draftDeletedDescription', { platform: platformLabel(member) })
+                ? uiText('draftUnavailableDescription', { platform: platformLabel(member) })
                 : `${platformLabel(member)}: ${failure.message}`;
+            const cancelled = await cancelDraftGroup(card, uiText);
             return fail(
               uiText('scheduling_failed_b738a69'),
-              stuck.length === 0
-                ? uiText('nothingScheduledReason', { reason: reason })
-                : uiText('scheduleRollbackFailed', {
-                    reason: reason,
-                    platforms: stuck.map(platformLabel).join(', '),
-                  }),
+              [reason, cancelled.description].join(' '),
+              cancelled.retryable ? () => unschedule(card) : undefined,
             );
           }
-          scheduled.push(member);
         }
         for (const member of members) {
           updateDraft(member.id, (d) => ({ ...d, status: 'scheduled' as const }));
@@ -213,10 +253,11 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
           uiText('network_error_please_try_again_9ff8cfa'),
         );
       } finally {
+        operation.finish();
         setIsApproving(false);
       }
     },
-    [accounts, show, updateDraft, uiText, formatUiError],
+    [accounts, show, updateDraft, uiText, formatUiError, unschedule],
   );
 
   return { approveAndSchedule, isApproving };

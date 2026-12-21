@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import * as React from 'react';
+import { destinationKey } from '@/lib/organic/calendarDestinations';
 import { CalendarDraftCard } from './CalendarDraftCard';
 import type { OrganicCalendarDraft } from './types';
 import { useDraftDragHandle } from './useDraftDragHandle';
@@ -35,14 +36,14 @@ function DraggableDraftCardComponent({
 }: DraggableDraftCardProps) {
   const reduceMotion = useReducedMotion();
   const { listeners, setNodeRef, setActivatorNodeRef, activatorAttributes, isDragging, style } =
-    useDraftDragHandle(draft.id);
+    useDraftDragHandle(draft.id, destinationKey(draft));
 
   return (
     <motion.div
       ref={setNodeRef}
       className={isDragging ? 'cursor-grabbing' : 'cursor-grab'}
       layout={!reduceMotion}
-      layoutId={reduceMotion ? undefined : draft.id}
+      layoutId={reduceMotion ? undefined : destinationKey(draft)}
       initial={reduceMotion ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={reduceMotion ? {} : { opacity: 0, scale: 0.95 }}

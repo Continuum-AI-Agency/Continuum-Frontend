@@ -1,5 +1,5 @@
 // Planner draft Trash: the browser side of the Backend's /api/organic/agent/drafts/{trash,restore,clear}
-// routes. A deleted draft goes to Trash for 30 days and can be restored exactly as it was.
+// routes. A deleted draft goes to Trash for 30 days and returns without an active publishing schedule.
 import {
   type ClearDraftsPreviewResponse,
   clearDraftsConfirmResponseSchema,

@@ -46,6 +46,9 @@ export function PublishFailureNotice({
       <p className={cn('text-destructive/90', compact ? 'line-clamp-2 text-2xs' : 'text-xs')}>
         {uiText(nextKey)}
       </p>
+      {!compact && (failure.action === 'reconnect' || failure.action === 'reconnect_facebook') && (
+        <p className="text-xs text-muted-foreground">{uiText('publishReconnectDraft')}</p>
+      )}
       {action ? (
         <a
           href={action[1]}
