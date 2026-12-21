@@ -121,6 +121,10 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     es: 'Plataformas',
     en: 'Platforms',
   },
+  'paid-channels-glance': {
+    es: 'Canales de un vistazo',
+    en: 'Channels at a glance',
+  },
   'paid-platform-comparison': {
     es: 'Plataforma contra plataforma',
     en: 'Platform vs platform',
@@ -717,6 +721,14 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     es: 'Ángulos ganadores',
     en: 'Winning angles',
   },
+  'creative-scale-pause': {
+    es: 'Qué escalar y qué apagar',
+    en: 'What to scale and what to pause',
+  },
+  'creative-angle-winners': {
+    es: 'Qué ángulo gana',
+    en: 'Which angle wins',
+  },
   'paid-creative-standing': {
     es: 'Creativo ganador por conjunto',
     en: 'Winning creative per ad set',
@@ -948,6 +960,10 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
   'organic-top-posts': {
     es: 'Mejores publicaciones',
     en: 'Top posts',
+  },
+  'creative-hook-posts': {
+    es: 'Ganchos que funcionan',
+    en: 'Hooks that work',
   },
   'organic-bottom-posts': {
     es: 'Publicaciones más flojas',
@@ -1370,8 +1386,8 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'Win rate by funnel stage',
   },
   'winrate-verdicts': {
-    es: 'Qué escalar y qué apagar',
-    en: 'Scale, iterate or kill',
+    es: 'Categorías por veredicto',
+    en: 'Categories by verdict',
   },
   'iteration-briefs': {
     es: 'Qué hacer después',

@@ -98,6 +98,9 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   'paid-platforms-overview': {
     size: 'L',
   },
+  'paid-channels-glance': {
+    size: 'L',
+  },
   'paid-platform-comparison': {
     size: 'M',
   },
@@ -626,6 +629,12 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   'paid-winning-angles': {
     size: 'M',
   },
+  'creative-scale-pause': {
+    size: 'L',
+  },
+  'creative-angle-winners': {
+    size: 'XL',
+  },
   'paid-creative-standing': {
     size: 'L',
   },
@@ -803,6 +812,9 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   },
   'organic-top-posts': {
     size: 'L',
+  },
+  'creative-hook-posts': {
+    size: 'XL',
   },
   'organic-bottom-posts': {
     size: 'L',
