@@ -29,6 +29,8 @@ import {
 import { ChevronLeft, ChevronRight, Columns2, Layers3 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExportRows } from '@/components/delivery/ExportRows';
+import { useDeliveryExports } from '@/components/delivery/useDeliveryExports';
 import { ProvenancePanel } from '@/components/library/detail/ProvenancePanel';
 import { viewerFamily } from '@/components/library/viewers';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -272,6 +274,13 @@ function AssetDetailDialog({
   // The single id that decides what is "current": which comments show, which pins
   // may draw, and where a new comment pins.
   const viewedVersionId = viewedVersion?.id ?? headVersionId;
+  // Delivery exports re-encode the version's media; a document or a design file has none.
+  const exportable =
+    viewedVersionId !== null &&
+    (asset.kind === 'video' || asset.kind === 'audio' || asset.kind === 'image');
+  const deliveryExports = useDeliveryExports(
+    exportable ? { kind: 'version', brandId, assetId: asset.id, versionId: viewedVersionId } : null,
+  );
   const headVersion = versions?.find((v) => v.isHead) ?? null;
   const headVersionNumber = headVersion?.versionNumber ?? null;
   // 3D, HTML bundles and paged files have their own viewers, whatever image a
@@ -545,7 +554,12 @@ function AssetDetailDialog({
             />
             <RequestReviewButton brandId={brandId} asset={asset} />
             <ShareLinkMenu brandId={brandId} asset={asset} />
-            <AssetDownloadButton brandId={brandId} asset={asset} versionId={viewedVersion?.id} />
+            <AssetDownloadButton
+              brandId={brandId}
+              asset={asset}
+              versionId={viewedVersion?.id}
+              exports={exportable ? deliveryExports : undefined}
+            />
             <DeleteAssetButton
               brandId={brandId}
               asset={asset}
@@ -557,6 +571,10 @@ function AssetDetailDialog({
           </div>
         </header>
 
+        <ExportRows
+          exports={deliveryExports}
+          className="shrink-0 border-b border-border px-4 py-2"
+        />
         {viewedVersion ? (
           <ViewingVersionBanner
             versionNumber={viewedVersion.versionNumber}

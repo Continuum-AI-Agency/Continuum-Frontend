@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { brandMdTokensSchema, type MediaAsset } from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   cleanup,
@@ -65,7 +66,12 @@ function libraryAsset(overrides: Partial<MediaAsset> = {}): MediaAsset {
   } as MediaAsset;
 }
 
-const mount = (ui: ReactNode) => render(<ToastProvider>{ui}</ToastProvider>);
+const mount = (ui: ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
+  );
 
 describe('AssetDetailModal download affordance', () => {
   it('offers a download for an image', async () => {
