@@ -18,6 +18,7 @@ export * from './canvas-publishing';
 export * from './canvas-render';
 export * from './color-lenient';
 export * from './contact-sheet';
+export * from './delivery';
 export * from './design-grounding';
 export * from './editor-clip-edits';
 export * from './editor-project-reducer';

@@ -24,12 +24,17 @@ import {
 import { Download, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import { DownloadAsItems } from '@/components/delivery/DownloadAsMenu';
+import type { DeliveryExports } from '@/components/delivery/useDeliveryExports';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -62,6 +67,11 @@ type Props = {
    * cover the released menu.
    */
   cleanCopyReleased?: boolean;
+  /**
+   * The version's delivery exports: offers "Download as…" (any preset, or a custom spec) when
+   * given. The detail view owns them, since it also shows their rows.
+   */
+  exports?: DeliveryExports;
 };
 
 // Only raster images decode to pixels a clean copy can be re-encoded from. An SVG is
@@ -82,6 +92,7 @@ export function AssetDownloadButton({
   variant = 'labelled',
   className,
   cleanCopyReleased = PUBLISH_PROVENANCE_RELEASED,
+  exports,
 }: Props) {
   const uiErrorText = useUiErrorMessage();
 
@@ -198,6 +209,7 @@ export function AssetDownloadButton({
       onOpenChange={(open) => {
         if (!open) return;
         setMenuOpened(true);
+        exports?.load();
         setStillReady(Boolean(activeStageVideo()));
       }}
     >
@@ -308,6 +320,19 @@ export function AssetDownloadButton({
                 {translateUi('masters_profile_ee30d7f7', { profile: master.label })}
               </DropdownMenuItem>
             ))}
+          </>
+        ) : null}
+        {exports ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-testid="download-as">
+                {translateUi('deliveryDownloadAs')}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-96 w-72 overflow-y-auto">
+                <DownloadAsItems exports={exports} />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
           </>
         ) : null}
         {asset.kind === 'video' ? (

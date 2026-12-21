@@ -9,6 +9,7 @@ import { apiRenderFitReportSchema, pixelBoxSchema, slotPlacementSchema } from '.
 import { apiRenderJudgeSchema } from './api-render-judge';
 import { microOutputTimingSchema } from './delivery-timing';
 import { forgeImportMappingSchema } from './forge-render-imports';
+import { renderTraceSegmentSchema, renderTraceSummarySchema } from './render-trace';
 
 export const API_RENDER_TEMPLATES_ROUTE = '/api/ai-studio/renders/templates';
 export const API_RENDER_PREFLIGHT_ROUTE = '/api/ai-studio/renders/preflight';
@@ -1082,6 +1083,12 @@ export const apiRenderTemplateContractSchema = z.object({
     .object({
       stored: encodeBlockResponseSchema.nullable(),
       defaults: z.object({ mp4: encodeSettingsResponseSchema, mov: encodeSettingsResponseSchema }),
+      /**
+       * The stored block's version (opaque). Send it back as `expectedVersion` on
+       * `PUT /templates/:templateKey/encode` to be refused 409 `encode_changed` instead of
+       * overwriting someone's save. Absent on a forge too old to keep one.
+       */
+      version: z.string().optional(),
     })
     .optional(),
 });
@@ -1279,6 +1286,71 @@ const finalField = z.boolean().optional();
  * goes to the fleet with that refusal recorded on it (`engineFallback`), so asking never costs a
  * delivery. Signed into the confirmation like `final`.
  */
+/**
+ * Finishing on delivery: what the cloud does to a template render's own output once it exists,
+ * in this order — a LUT grade, loudness normalisation, then a caption sidecar. At least one
+ * section. Signed into the confirmation token like `slack`, frozen on each job, and recorded per
+ * step on the job's `finish` (`apiRenderFinishRecordSchema`). The bounds are Continuum Render's
+ * own media-ops bounds (`loudness`, `lut`), so a block this accepts is one Render runs.
+ */
+export const RENDER_FINISH_SIDECARS = ['srt', 'vtt', 'ttml'] as const;
+export const renderFinishLoudnessSchema = z
+  .object({
+    /** Integrated loudness, LUFS. */
+    targetLufs: z.number().min(-30).max(-8).default(-14),
+    /** True-peak ceiling, dBTP. */
+    truePeakDb: z.number().min(-3).max(0).default(-1),
+  })
+  .strict();
+export const renderFinishLutSchema = z
+  .object({
+    /** A `.cube` in this brand's Library; its head version is graded with. */
+    lutAssetId: z.string().uuid().optional(),
+    /** An https `.cube`. Exactly one of the two. */
+    lutUrl: z
+      .string()
+      .url()
+      .refine((url) => url.startsWith('https://'), 'lutUrl must be an https URL')
+      .optional(),
+    /** Mixed with the ungraded picture below 1. */
+    strength: z.number().min(0).max(1).default(1),
+  })
+  .strict()
+  .refine((lut) => (lut.lutAssetId === undefined) !== (lut.lutUrl === undefined), {
+    message: 'Give exactly one of lutAssetId and lutUrl',
+    path: ['lutAssetId'],
+  });
+export const renderFinishCaptionsSchema = z
+  .object({
+    /** A caption file written beside each finished video, from what its audio says. */
+    sidecar: z.enum(RENDER_FINISH_SIDECARS).optional(),
+    /**
+     * Captions drawn into the picture. Not available for template renders yet: the job records
+     * the step as skipped with its reason, and the rest of the finish still runs.
+     */
+    burnIn: z.boolean().optional(),
+  })
+  .strict()
+  .refine((captions) => captions.sidecar !== undefined || captions.burnIn === true, {
+    message: 'captions needs a sidecar format, burnIn: true, or both',
+  });
+export const renderFinishSchema = z
+  .object({
+    loudness: renderFinishLoudnessSchema.optional(),
+    lut: renderFinishLutSchema.optional(),
+    captions: renderFinishCaptionsSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (finish) =>
+      finish.loudness !== undefined || finish.lut !== undefined || finish.captions !== undefined,
+    { message: 'finish names loudness, lut or captions (or is left out)' },
+  );
+export type RenderFinish = z.infer<typeof renderFinishSchema>;
+
+export const RENDER_FINISH_STEPS = ['lut', 'loudness', 'captions'] as const;
+export type RenderFinishStepName = (typeof RENDER_FINISH_STEPS)[number];
+
 export const RENDERERS = ['after_effects', 'experimental'] as const;
 export type Renderer = (typeof RENDERERS)[number];
 const rendererField = z.enum(RENDERERS).optional();
@@ -1350,6 +1422,8 @@ export const apiRenderPreflightRequestSchema = z
     final: finalField,
     renderer: rendererField,
     microFallbackPolicy: microFallbackPolicySchema.optional(),
+    /** Cloud finishing on delivery, after the render's own output exists. Signed into the token. */
+    finish: renderFinishSchema.optional(),
   })
   .strict()
   .refine((value) => !value.microFallbackPolicy || value.renderer === 'experimental', {
@@ -1470,6 +1544,11 @@ export const apiRenderBatchPreflightRequestSchema = z
     final: finalField,
     renderer: rendererField,
     microFallbackPolicy: microFallbackPolicySchema.optional(),
+    /**
+     * Cloud finishing for every record (LUT, then loudness, then a caption sidecar), after each
+     * render's own output exists. Batch-level, like `slack`, so the confirmation token covers it.
+     */
+    finish: renderFinishSchema.optional(),
   })
   .strict()
   .refine((value) => !value.microFallbackPolicy || value.renderer === 'experimental', {
@@ -1585,6 +1664,53 @@ export const apiRenderWarningSchema = z.object({
 });
 export type ApiRenderWarning = z.infer<typeof apiRenderWarningSchema>;
 
+/**
+ * What finishing did to one job: what was asked, and each step's outcome per finished file, in
+ * the order they ran (lut, loudness, captions). Read side, so unknown keys are kept.
+ *
+ * `pending` holds the job: until finishing settles the job reads `rendering` (progress 99), never
+ * `finished`. `applied` — nothing failed (a step with nothing to do is `skipped`); `partial` —
+ * some steps applied and some failed; `failed` — none applied. On `partial` and `failed` the
+ * render's own file is intact: `outputs[].url` is always the render's original, and the
+ * Library copy (`assetId`, `libraryUrl`) is the finished file when any step applied.
+ */
+export const apiRenderFinishStepSchema = z
+  .object({
+    step: z.enum(RENDER_FINISH_STEPS),
+    state: z.enum(['applied', 'skipped', 'failed']),
+    reason: z.string().optional(),
+    /** The output file (`outputs[].id`) this step finished. */
+    outputId: z.string().optional(),
+    /** What the step measured: loudness `{integratedLufs, truePeakDb, lra, outputLufs}`. */
+    measured: z.record(z.string(), z.unknown()).optional(),
+    /** The file the step wrote: the graded or normalised video, or the caption sidecar. */
+    fileUrl: z.string().url().optional(),
+  })
+  .passthrough();
+export type ApiRenderFinishStep = z.infer<typeof apiRenderFinishStepSchema>;
+
+export const apiRenderFinishRecordSchema = z
+  .object({
+    requested: z.record(z.string(), z.unknown()),
+    state: z.enum(['pending', 'applied', 'partial', 'failed']),
+    steps: z.array(apiRenderFinishStepSchema),
+    /** Per finished file: the render's original and what finishing delivered in its place. */
+    outputs: z
+      .array(
+        z
+          .object({
+            outputId: z.string(),
+            originalUrl: z.string(),
+            finishedUrl: z.string().nullable(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    settledAt: z.string().nullable().optional(),
+  })
+  .passthrough();
+export type ApiRenderFinishRecord = z.infer<typeof apiRenderFinishRecordSchema>;
+
 export const apiRenderJobSchema = z.object({
   id: z.string().uuid(),
   brandId: z.string().uuid(),
@@ -1621,6 +1747,12 @@ export const apiRenderJobSchema = z.object({
   updatedAt: z.string(),
   /** When the fleet reported the render finished. `updatedAt` moves on every later write. */
   finishedAt: z.string().nullable().optional(),
+  /** When the job left the Backend for its engine (Pub/Sub publish, fleet trigger). */
+  dispatchedAt: z.string().nullable().optional(),
+  /** When an engine started work on it (lease claimed, farm picked it up, paint began). */
+  startedAt: z.string().nullable().optional(),
+  /** Where the wall time went (render-trace v1). Null for jobs from before tracing. */
+  trace: renderTraceSummarySchema.nullable().optional(),
   label: z.string().nullable().default(null),
   /** The Render click this job came from. Every job of one createBatch shares it. */
   batchId: z.string().uuid().nullable().default(null),
@@ -1695,6 +1827,8 @@ export const apiRenderJobSchema = z.object({
   slackDelivery: apiRenderSlackDeliverySchema.nullable().default(null),
   /** The Meta approval this job's delivery is parked on (`render_approvals`). Null when none. */
   approval: apiRenderJobApprovalSchema.nullable().default(null),
+  /** Cloud finishing asked for at preflight and what it did. Absent when none was asked. */
+  finish: apiRenderFinishRecordSchema.optional(),
 });
 export type ApiRenderJob = z.infer<typeof apiRenderJobSchema>;
 
@@ -1730,6 +1864,8 @@ export const apiRenderCallbackSchema = z
     request_id: z.string().nullable().optional(),
     assets: z.array(z.record(z.string(), z.unknown())).default([]),
     timestamp: z.number().int(),
+    /** The farm's own stages for this job (render-trace v1), mapped from nexrender's job.timings. */
+    trace: renderTraceSegmentSchema.optional(),
   })
   .passthrough();
 export type ApiRenderCallback = z.infer<typeof apiRenderCallbackSchema>;
