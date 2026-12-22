@@ -57,7 +57,7 @@ describe('Google budget-limited', () => {
   it('leads with the impression share lost to budget and the cost per result', () => {
     const { getByRole, getByTestId } = render(<PlatformCardBody card={GOOGLE_BUDGET_LIMITED} />);
     expect(getByRole('heading').textContent).toBe(
-      'VIVO 47-EKATAR loses 28% of impressions to budget with leads at $773 MXN, 6 days running',
+      'AGENCIA DEMO-EKATAR loses 28% of impressions to budget with leads at $773 MXN, 6 days running',
     );
     expect(getByTestId('platform-card-budget').textContent).toBe(
       'Campaign budget $1,179 MXN/day, 28% of impressions lost to budget. Proposed: $1,474 MXN/day.',
@@ -119,7 +119,7 @@ describe('YouTube read-only', () => {
   it('sends a person to Google Ads and is read-only', () => {
     const { getByRole, getByTestId } = render(<PlatformCardBody card={GOOGLE_VIDEO} />);
     expect(getByRole('heading').textContent).toBe(
-      'Video | Vivo 47 | 2025 is a Video campaign, read-only here',
+      'Video | Agencia Demo | 2025 is a Video campaign, read-only here',
     );
     const link = getByTestId('platform-card-open-google');
     expect(link.textContent).toBe('Open in Google Ads');
@@ -551,7 +551,7 @@ describe('Google ad drag (G09)', () => {
   it("says how much of the group's spend the ad holds and at what cost, against the group's best", () => {
     const { getByRole, getByTestId } = render(<PlatformCardBody card={GOOGLE_AD_DRAG} />);
     expect(getByRole('heading').textContent).toBe(
-      '"Gimnasio Familiar" takes 88% of Vivo 47\'s spend at $27.93 MXN per conversion',
+      '"Gimnasio Familiar" takes 88% of Agencia Demo\'s spend at $27.93 MXN per conversion',
     );
     expect(getByTestId('platform-card-ad-drag').textContent).toBe(
       '"Gimnasio con alberca" converts at $9.24 MXN in the same ad group. Pausing it leaves 1 enabled ad.',
@@ -574,7 +574,7 @@ describe('Google ad drag (G09)', () => {
     });
     const { getByRole, getByTestId } = render(<PlatformCardBody card={card} />);
     expect(getByRole('heading').textContent).toBe(
-      '"Gimnasio Familiar" in Vivo 47 spent $1,200 MXN in 30 days without a conversion',
+      '"Gimnasio Familiar" in Agencia Demo spent $1,200 MXN in 30 days without a conversion',
     );
     expect(getByTestId('platform-card-ad-drag').textContent).toBe(
       'Pausing it leaves 2 enabled ads.',
@@ -588,7 +588,7 @@ describe('Google ad winner (G10)', () => {
       <PlatformCardBody card={GOOGLE_AD_WINNER} />,
     );
     expect(getByRole('heading').textContent).toBe(
-      '"Gimnasio con alberca" is the best ad in Vivo 47: $9.24 MXN per conversion against $27.93 MXN',
+      '"Gimnasio con alberca" is the best ad in Agencia Demo: $9.24 MXN per conversion against $27.93 MXN',
     );
     expect(getByTestId('platform-card-ad-winner').textContent).toBe(
       '441.1 conversions in 30 days. Write a new ad from it in Google Ads.',
@@ -619,7 +619,7 @@ describe('Google audience saturation (G23)', () => {
       <PlatformCardBody card={GOOGLE_AUDIENCE_SATURATION} />,
     );
     expect(getByRole('heading').textContent).toBe(
-      'The same people saw VIVO 47-EKATAR 3.4 times in 7 days, and a result now costs $1,374 MXN against $1,080 MXN',
+      'The same people saw AGENCIA DEMO-EKATAR 3.4 times in 7 days, and a result now costs $1,374 MXN against $1,080 MXN',
     );
     expect(getByTestId('platform-card-saturation').textContent).toBe(
       'Display campaign · frequency 3.4 against a cap of 3 · 17,796 people. Widen or rotate the audience in Google Ads.',
@@ -636,12 +636,12 @@ describe('Google PMax assets (G18)', () => {
       <PlatformCardBody card={GOOGLE_PMAX_ASSETS} />,
     );
     expect(getByRole('heading').textContent).toBe(
-      '2 assets in PMax | Octubre | Easy Fit | Leads cost more than the best of their kind',
+      '2 assets in PMax | Octubre | Marca Uno | Leads cost more than the best of their kind',
     );
     const rows = getAllByTestId('platform-card-asset').map((row) => row.textContent);
     expect(rows).toEqual([
-      'Description "Promociones mensuales para que aproveches al máximo tu entrenamiento." costs $894 MXN per conversion (1 conversion, $894 MXN spent); the best description, "Easy Fit: la manera de hacer ejercicio de manera cómoda y familiar.", converts at $47.97 MXN.',
-      'Headline "Clases de fitness" spent $230 MXN with no conversion; the best headline, "Easy Fit: Comodidad Familiar", converts at $58.06 MXN.',
+      'Description "Promociones mensuales para que aproveches al máximo tu entrenamiento." costs $894 MXN per conversion (1 conversion, $894 MXN spent); the best description, "Marca Uno: un lema de ejemplo para la marca.", converts at $47.97 MXN.',
+      'Headline "Clases de fitness" spent $230 MXN with no conversion; the best headline, "Marca Uno: Comodidad Familiar", converts at $58.06 MXN.',
     ]);
     expect(getByTestId('platform-card-assets-note').textContent).toBe(
       'Add a replacement before removing one: Google needs enough assets of each kind.',
@@ -655,7 +655,7 @@ describe('Google PMax assets (G18)', () => {
     const card = PlatformCardSchema.parse({
       ...GOOGLE_PMAX_ASSETS,
       campaign_name: 'Necesidades SLP',
-      asset_group_name: 'TANGASSI',
+      asset_group_name: 'MARCAAZUL',
       assets:
         GOOGLE_PMAX_ASSETS.variant === 'google_pmax_assets'
           ? GOOGLE_PMAX_ASSETS.assets.slice(0, 1)
@@ -663,7 +663,7 @@ describe('Google PMax assets (G18)', () => {
     });
     const { getByRole } = render(<PlatformCardBody card={card} />);
     expect(getByRole('heading').textContent).toBe(
-      '1 asset in TANGASSI (Necesidades SLP) costs more than the best of its kind',
+      '1 asset in MARCAAZUL (Necesidades SLP) costs more than the best of its kind',
     );
   });
 });

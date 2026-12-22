@@ -4,7 +4,7 @@ import { fuzzyIncludes, fuzzyMatches, normalizeSearchText } from './fuzzy';
 
 describe('normalizeSearchText', () => {
   it('strips case and punctuation so separators never block a match', () => {
-    expect(normalizeSearchText('VIVO 47 Center')).toBe('vivo47center');
+    expect(normalizeSearchText('AGENCIA DEMO Center')).toBe('agenciademocenter');
     expect(normalizeSearchText('leg-press_v2.png')).toBe('legpressv2png');
   });
 });
@@ -44,6 +44,6 @@ describe('fuzzyMatches', () => {
   });
 
   it('matches across punctuation in the source', () => {
-    expect(fuzzyMatches(['VIVO 47 Center'], 'vivo47')).toBe(true);
+    expect(fuzzyMatches(['AGENCIA DEMO Center'], 'agenciademo')).toBe(true);
   });
 });

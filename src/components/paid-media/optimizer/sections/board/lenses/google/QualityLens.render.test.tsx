@@ -10,7 +10,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
 import { keywordQualityFixture } from '../../../google/views/__fixtures__/googleViews';
-import { easyFitKeywordQuality } from '../../../google/views/__fixtures__/lensReads';
+import { marcaUnoKeywordQuality } from '../../../google/views/__fixtures__/lensReads';
 
 const sent: Record<string, unknown>[] = [];
 const rpc = async (fn: string) => {
@@ -19,8 +19,8 @@ const rpc = async (fn: string) => {
       data: [
         {
           platform: 'google_ads',
-          account_id: '5251780631',
-          name: 'Easy Fit',
+          account_id: '7000001004',
+          name: 'Marca Uno',
           status: null,
           currency: 'MXN',
         },
@@ -38,7 +38,7 @@ mock.module('@/lib/supabase/client', () => ({
     functions: {
       invoke: async (_name: string, options: { body: Record<string, unknown> }) => {
         sent.push(options.body);
-        return { data: easyFitKeywordQuality(), error: null };
+        return { data: marcaUnoKeywordQuality(), error: null };
       },
     },
   }),
@@ -76,7 +76,7 @@ const slot = (size: BoardModuleSize): AdAccountBoardSlot => ({
   reason: '29% del gasto de keywords en QS ≤ 3',
 });
 
-function view(size: BoardModuleSize, raw: unknown = easyFitKeywordQuality()) {
+function view(size: BoardModuleSize, raw: unknown = marcaUnoKeywordQuality()) {
   return render(
     <QualityLensView
       currency="MXN"
@@ -207,7 +207,7 @@ describe('QualityLens', () => {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     const ctx = {
-      brandId: '6f597f42-0000-4000-8000-000000000000',
+      brandId: 'c1e00001-0000-4000-8000-000000000000',
       platform: 'google_ads' as const,
       adAccountId: null,
       currency: null,
@@ -232,7 +232,7 @@ describe('QualityLens', () => {
       accountId: string;
       range: { since: string; until: string };
     };
-    expect(body).toMatchObject({ scope: 'keyword_quality', accountId: '5251780631', limit: 50 });
+    expect(body).toMatchObject({ scope: 'keyword_quality', accountId: '7000001004', limit: 50 });
     const days = (Date.parse(body.range.until) - Date.parse(body.range.since)) / 86_400_000 + 1;
     expect(days).toBe(30);
   });

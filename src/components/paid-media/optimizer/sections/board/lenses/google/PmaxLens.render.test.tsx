@@ -14,13 +14,13 @@ import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
 import { networkFixture } from '../../../google/views/__fixtures__/googleViews';
 import {
-  easyFitPmaxRead,
+  marcaUnoPmaxRead,
   PINK_AD_WINNER,
   pinkCampaignsRead,
-  tangassiPmaxRead,
-  VIVO_PMAX_CARD,
-  VIVO_PMAX_CARD_ES,
-  vivoPmaxRead,
+  marcaAzulPmaxRead,
+  AGENCIA_PMAX_CARD,
+  AGENCIA_PMAX_CARD_ES,
+  agenciaPmaxRead,
 } from '../../../google/views/__fixtures__/lensReads';
 
 const sent: Record<string, unknown>[] = [];
@@ -30,8 +30,8 @@ const rpc = async (fn: string) => {
       data: [
         {
           platform: 'google_ads',
-          account_id: '3710693645',
-          name: 'VIVO 47',
+          account_id: '7000001002',
+          name: 'AGENCIA DEMO',
           status: null,
           currency: 'MXN',
         },
@@ -50,7 +50,7 @@ mock.module('@/lib/supabase/client', () => ({
       invoke: async (_name: string, options: { body: Record<string, unknown> }) => {
         sent.push(options.body);
         return {
-          data: options.body.scope === 'breakdown' ? networkFixture() : vivoPmaxRead(),
+          data: options.body.scope === 'breakdown' ? networkFixture() : agenciaPmaxRead(),
           error: null,
         };
       },
@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 const WIDTHS = [375, 1280] as const;
-const CARDS = [VIVO_PMAX_CARD, PINK_AD_WINNER].map((card) => PlatformCardSchema.parse(card));
+const CARDS = [AGENCIA_PMAX_CARD, PINK_AD_WINNER].map((card) => PlatformCardSchema.parse(card));
 
 function atWidth(width: number) {
   (
@@ -119,9 +119,9 @@ const text = (testId: string) => screen.getByTestId(testId).textContent ?? '';
 
 describe('PmaxLensView at s', () => {
   for (const width of WIDTHS) {
-    it(`Vivo 47 at ${width}px: $3,283 per conversion against the $400 goal, on a bullet`, () => {
+    it(`Agencia Demo at ${width}px: $3,283 per conversion against the $400 goal, on a bullet`, () => {
       atWidth(width);
-      const { container } = view('s', vivoPmaxRead(), 400);
+      const { container } = view('s', agenciaPmaxRead(), 400);
       const frame = screen.getByTestId('board-module-pmax');
       expect(frame.dataset.size).toBe('s');
       expect(frame.dataset.moduleState).toBe('ready');
@@ -136,8 +136,8 @@ describe('PmaxLensView at s', () => {
     });
   }
 
-  it('Tangassi: no goal, so the figure is its 70% of the spend', () => {
-    view('s', tangassiPmaxRead(), null, []);
+  it('MarcaAzul: no goal, so the figure is its 70% of the spend', () => {
+    view('s', marcaAzulPmaxRead(), null, []);
     expect(text('pmax-lens-headline')).toBe(
       '70%of Google spend in Performance Max · $332 MXN per conversion · no goal',
     );
@@ -153,9 +153,9 @@ describe('PmaxLensView at s', () => {
 
 describe('PmaxLensView at m and l', () => {
   for (const width of WIDTHS) {
-    it(`Vivo 47 at ${width}px: the bullet, rank lost, ad strength, the V4 card and channels`, () => {
+    it(`Agencia Demo at ${width}px: the bullet, rank lost, ad strength, the V4 card and channels`, () => {
       atWidth(width);
-      const { container } = view('m', vivoPmaxRead(), 400);
+      const { container } = view('m', agenciaPmaxRead(), 400);
       const campaign = screen.getByTestId('pmax-lens-campaign');
       expect(within(campaign).getByText('SALES-PMAX-OCTUBRE')).toBeTruthy();
       expect(campaign.textContent).toContain('$3,283 MXN per conversion');
@@ -195,18 +195,18 @@ describe('PmaxLensView at m and l', () => {
   }
 
   it("at l Google's own action items for the weakest asset group are named", () => {
-    view('l', vivoPmaxRead(), 400);
+    view('l', agenciaPmaxRead(), 400);
     expect(text('pmax-lens-missing')).toBe(
       'Google asks for Grupo de recursos 1: 1 square YouTube video',
     );
   });
 
   it("names a campaign's own target CPA as such, and colours a cost under it the good pole", () => {
-    view('m', easyFitPmaxRead(), 99, []);
+    view('m', marcaUnoPmaxRead(), 99, []);
     const campaigns = screen.getAllByTestId('pmax-lens-campaign');
-    expect(campaigns.map((block) => within(block).getByText(/Easy Fit/).textContent)).toEqual([
-      'Easy Fit',
-      'PMax | Octubre | Easy Fit | Leads',
+    expect(campaigns.map((block) => within(block).getByText(/Marca Uno/).textContent)).toEqual([
+      'Marca Uno',
+      'PMax | Octubre | Marca Uno | Leads',
     ]);
     for (const dot of screen.getAllByTestId('pmax-lens-dot')) {
       expect((dot.firstElementChild as HTMLElement).style.backgroundColor).toBe(
@@ -214,21 +214,21 @@ describe('PmaxLensView at m and l', () => {
       );
     }
     expect(text('pmax-lens-takeaway')).toBe(
-      'Easy Fit cuesta $30.99 MXN por conversión, 69% por debajo de su meta de $99.00 MXN.',
+      'Marca Uno cuesta $30.99 MXN por conversión, 69% por debajo de su meta de $99.00 MXN.',
     );
     expect(text('pmax-lens-groups-unread')).toBe(
       'Ad strength — Asset groups were not read for this account.',
     );
     expect(screen.queryByTestId('pmax-lens-strength')).toBeNull();
     cleanup();
-    view('m', vivoPmaxRead(400), 900, []);
+    view('m', agenciaPmaxRead(400), 900, []);
     expect(
       within(screen.getByTestId('pmax-lens-campaign')).getByText('target CPA $400 MXN'),
     ).toBeTruthy();
   });
 
-  it('Tangassi: without a goal the lens says so, and the takeaway leads with the share', () => {
-    view('m', tangassiPmaxRead(), null, []);
+  it('MarcaAzul: without a goal the lens says so, and the takeaway leads with the share', () => {
+    view('m', marcaAzulPmaxRead(), null, []);
     expect(text('pmax-lens-no-goal')).toBe(
       'No goal to read it against: no target CPA on the campaign and no single portfolio goal',
     );
@@ -279,18 +279,18 @@ describe('PmaxLensView states', () => {
   });
 
   it('holds the frame at loading while the channel read is in flight, the figures already drawn', () => {
-    view('m', vivoPmaxRead(), 400, CARDS, { status: 'loading' });
+    view('m', agenciaPmaxRead(), 400, CARDS, { status: 'loading' });
     expect(screen.getByTestId('board-module-pmax').dataset.moduleState).toBe('loading');
     expect(screen.getByTestId('pmax-lens-campaign').textContent).toContain('$3,283 MXN');
     expect(text('pmax-lens-channels-loading')).toBe('Reading the spend by channel…');
     cleanup();
     // A channel read that failed costs the split, not the lens.
-    view('m', vivoPmaxRead(), 400, CARDS, { status: 'error', message: 'did not answer' });
+    view('m', agenciaPmaxRead(), 400, CARDS, { status: 'error', message: 'did not answer' });
     expect(screen.getByTestId('board-module-pmax').dataset.moduleState).toBe('ready');
   });
 
   it('reads the Spanish V4 card the same way, and shows its words as the producer wrote them', () => {
-    view('m', vivoPmaxRead(), 400, [PlatformCardSchema.parse(VIVO_PMAX_CARD_ES)]);
+    view('m', agenciaPmaxRead(), 400, [PlatformCardSchema.parse(AGENCIA_PMAX_CARD_ES)]);
     expect(text('pmax-lens-finding')).toBe(
       'Optimizer cardSALES-PMAX-OCTUBRE: $3,283 MXN por conversión frente a un CPA objetivo de $400 MXNOpción A — rehacer los recursos con Jaina — Faltan: 1 square YouTube videoOpción B — pausarla y mover sus $450 MXN/día',
     );
@@ -323,7 +323,7 @@ describe('PmaxLens', () => {
       portfolios: [
         {
           id: 'e642c737-0000-4000-8000-000000000000',
-          name: 'Test 1 — Google Ads (Vivo 47)',
+          name: 'Test 1 — Google Ads (Agencia Demo)',
           applyMode: 'recommend',
           canWrite: true,
           autopilotPaused: false,
@@ -337,7 +337,7 @@ describe('PmaxLens', () => {
       currency: 'MXN',
     });
     const ctx = {
-      brandId: '61b80f51-0000-4000-8000-000000000000',
+      brandId: 'c1e00003-0000-4000-8000-000000000000',
       platform: 'google_ads' as const,
       adAccountId: null,
       currency: 'MXN',
@@ -353,7 +353,7 @@ describe('PmaxLens', () => {
     expect(text('pmax-lens-takeaway')).toContain('8.2× su meta de $400 MXN');
     expect(sent.map((body) => body.scope)).toEqual(['google_signals', 'breakdown']);
     expect(sent[0]).toMatchObject({
-      accountId: '3710693645',
+      accountId: '7000001002',
       blocks: ['asset_groups', 'bid_targets', 'campaigns'],
     });
     expect(sent[1]).toMatchObject({

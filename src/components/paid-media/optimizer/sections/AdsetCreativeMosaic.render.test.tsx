@@ -71,10 +71,10 @@ function ad(id: string, name: string, creative?: AdsetAd['creative']): AdsetAd {
   return { id, name, status: 'ACTIVE', thumbnailUrl: `https://cdn.test/${id}.jpg`, creative };
 }
 
-/** Shaped like what the deployed edge returns for a Vivo47 reel: an Instagram-hosted
+/** Shaped like what the deployed edge returns for a AgenciaDemo reel: an Instagram-hosted
  *  MP4 alongside a Facebook-hosted poster. */
 function videoAd(): AdsetAd {
-  return ad('ad-reel', 'Vivo47 Video Ene26', {
+  return ad('ad-reel', 'AgenciaDemo Video Ene26', {
     format: 'video',
     posterUrl: 'https://cdn.test/poster.jpg',
     videoUrl: 'https://cdn.test/clip.mp4',

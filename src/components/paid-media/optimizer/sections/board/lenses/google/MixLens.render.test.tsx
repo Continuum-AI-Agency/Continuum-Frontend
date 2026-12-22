@@ -6,17 +6,17 @@ import { platformCardOf } from '../../../platformCards/platformCardModel';
 import { buildGoogleOverview } from '../../../platforms/googleAdsOverviewModel';
 import type { GoogleAdsOverviewState } from '../../../platforms/useGoogleAdsOverview';
 import {
-  EASYFIT_ACCOUNT,
-  EASYFIT_CAMPAIGNS,
-  EASYFIT_CARDS,
-  EASYFIT_PORTFOLIO,
+  MARCAUNO_ACCOUNT,
+  MARCAUNO_CAMPAIGNS,
+  MARCAUNO_CARDS,
+  MARCAUNO_PORTFOLIO,
   PINK_ACCOUNT,
   PINK_CAMPAIGNS,
   PINK_LINES,
-  TANGASSI_ACCOUNT,
-  TANGASSI_CAMPAIGNS,
-  VIVO_ACCOUNT,
-  VIVO_CAMPAIGNS,
+  MARCAAZUL_ACCOUNT,
+  MARCAAZUL_CAMPAIGNS,
+  AGENCIA_ACCOUNT,
+  AGENCIA_CAMPAIGNS,
 } from './__fixtures__/mixAuctionSignalReads';
 import {
   expectFitsAndThemes,
@@ -29,16 +29,16 @@ import {
 
 const served: Served = {
   account: {
-    account_id: '5251780631',
-    name: 'Easy Fit',
+    account_id: '7000001004',
+    name: 'Marca Uno',
     currency: 'MXN',
     objective: 'lead',
     goal: 99,
-    portfolioId: EASYFIT_PORTFOLIO,
+    portfolioId: MARCAUNO_PORTFOLIO,
   },
-  cards: EASYFIT_CARDS,
-  overview: EASYFIT_ACCOUNT,
-  campaigns: EASYFIT_CAMPAIGNS,
+  cards: MARCAUNO_CARDS,
+  overview: MARCAUNO_ACCOUNT,
+  campaigns: MARCAUNO_CAMPAIGNS,
   invoked: [],
 };
 mock.module('@/lib/supabase/client', () => ({
@@ -74,23 +74,23 @@ const readyCards = (candidates: AccountCandidate[], extra: PlatformCard[] = []) 
   cards: [...candidates.flatMap((candidate) => platformCardOf(candidate) ?? []), ...extra],
 });
 
-const EASYFIT = ready(buildGoogleOverview(EASYFIT_ACCOUNT, EASYFIT_CAMPAIGNS), 'Easy Fit', 'leads');
-const easyFitState = mixLensState({
-  google: EASYFIT,
-  cards: readyCards(EASYFIT_CARDS),
+const MARCAUNO = ready(buildGoogleOverview(MARCAUNO_ACCOUNT, MARCAUNO_CAMPAIGNS), 'Marca Uno', 'leads');
+const marcaUnoState = mixLensState({
+  google: MARCAUNO,
+  cards: readyCards(MARCAUNO_CARDS),
   campaigns: null,
   goal: 99,
 });
 
 const texts = (testId: string) => screen.getAllByTestId(testId).map((node) => node.textContent);
 
-describe('MixLensView — by campaign type, Easy Fit in October', () => {
+describe('MixLensView — by campaign type, Marca Uno in October', () => {
   it('m: the spend and the leads as two whole bars joined per type, each type priced against the goal', () => {
     const { container } = render(
       <MixLensView
         reason="PMax: 38% del gasto, 92% de las conversiones"
         size="m"
-        state={easyFitState}
+        state={marcaUnoState}
       />,
     );
     const frame = screen.getByTestId('board-module-mix');
@@ -126,7 +126,7 @@ describe('MixLensView — by campaign type, Easy Fit in October', () => {
   });
 
   it('s: one headline figure over the mini bars, with its legend and no sentence', () => {
-    render(<MixLensView size="s" state={easyFitState} />);
+    render(<MixLensView size="s" state={marcaUnoState} />);
     const headline = screen.getByTestId('mix-headline');
     expect(headline.textContent).toBe('62% → 8%Search · share of spend → share of leads');
     expect(headline.querySelector('[data-figure-raw]')?.getAttribute('data-figure-raw')).toBe('62');
@@ -135,9 +135,9 @@ describe('MixLensView — by campaign type, Easy Fit in October', () => {
     expect(screen.queryByTestId('mix-takeaway')).toBeNull();
   });
 
-  it('Tangassi, no portfolio: the parts read as conversions and no goal is drawn', () => {
+  it('MarcaAzul, no portfolio: the parts read as conversions and no goal is drawn', () => {
     const state = mixLensState({
-      google: ready(buildGoogleOverview(TANGASSI_ACCOUNT, TANGASSI_CAMPAIGNS), 'Tangassi', null),
+      google: ready(buildGoogleOverview(MARCAAZUL_ACCOUNT, MARCAAZUL_CAMPAIGNS), 'MarcaAzul', null),
       cards: readyCards([]),
       campaigns: null,
       goal: null,
@@ -149,9 +149,9 @@ describe('MixLensView — by campaign type, Easy Fit in October', () => {
 });
 
 describe('MixLensView — when the results do not split', () => {
-  it('Vivo 47: no lead counted per campaign, so only the spend splits, said once', () => {
+  it('Agencia Demo: no lead counted per campaign, so only the spend splits, said once', () => {
     const state = mixLensState({
-      google: ready(buildGoogleOverview(VIVO_ACCOUNT, VIVO_CAMPAIGNS), 'Vivo 47', 'leads'),
+      google: ready(buildGoogleOverview(AGENCIA_ACCOUNT, AGENCIA_CAMPAIGNS), 'Agencia Demo', 'leads'),
       cards: readyCards([]),
       campaigns: null,
       goal: null,
@@ -164,11 +164,11 @@ describe('MixLensView — when the results do not split', () => {
     expect(texts('mix-row-cost')).toEqual(['no lead yet', 'no lead yet']);
   });
 
-  it('Pink Elephant runs Search only: a pair of bars per campaign, spend alone', () => {
+  it('Marca Rosa runs Search only: a pair of bars per campaign, spend alone', () => {
     const state = mixLensState({
       google: ready(
         buildGoogleOverview(PINK_ACCOUNT, PINK_CAMPAIGNS),
-        'Pink Elephant',
+        'Marca Rosa',
         'purchases',
       ),
       cards: readyCards([]),
@@ -180,7 +180,7 @@ describe('MixLensView — when the results do not split', () => {
     expect(texts('mix-row-shares')).toEqual(['56% of spend', '33% of spend', '11% of spend']);
     expect(screen.getByTestId('mix-legend').textContent).toBe('Share of spend');
     expect(screen.getByTestId('mix-takeaway').textContent).toBe(
-      'Cursos-pink-elephant-2025 lleva 56% del gasto; ITSM 2026, 33%.',
+      'Cursos-marca-rosa-2025 lleva 56% del gasto; ITSM 2026, 33%.',
     );
     expectFitsAndThemes(container);
   });
@@ -275,12 +275,12 @@ describe('MixLensView — nothing to draw, and the frame says which', () => {
   });
 
   it('one campaign is no mix', () => {
-    const one = buildGoogleOverview(TANGASSI_ACCOUNT, {
-      ...TANGASSI_CAMPAIGNS,
-      rows: TANGASSI_CAMPAIGNS.rows.slice(1),
+    const one = buildGoogleOverview(MARCAAZUL_ACCOUNT, {
+      ...MARCAAZUL_CAMPAIGNS,
+      rows: MARCAAZUL_CAMPAIGNS.rows.slice(1),
     });
     const state = mixLensState({
-      google: ready(one, 'Tangassi', null),
+      google: ready(one, 'MarcaAzul', null),
       cards: readyCards([]),
       campaigns: null,
       goal: null,

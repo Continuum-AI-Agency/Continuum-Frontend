@@ -12,14 +12,14 @@ import {
 } from '../../../platformCards/platformCardActionModel';
 import { GOOGLE_ADS_CAMPAIGNS_HREF } from '../../../platformCards/platformCardModel';
 import {
-  EASYFIT_AUCTION,
-  EASYFIT_BRANCH_MOVE,
-  EASYFIT_SUSPENDED,
+  MARCAUNO_AUCTION,
+  MARCAUNO_BRANCH_MOVE,
+  MARCAUNO_SUSPENDED,
   META_MEASUREMENT_GUARD,
   PINK_CHECKLIST,
   PINK_INTENT_NEGATIVES,
-  VIVO_BUDGET_WRITE,
-  VIVO_INFLATED_CONVERSION,
+  AGENCIA_BUDGET_WRITE,
+  AGENCIA_INFLATED_CONVERSION,
 } from './__fixtures__/decisionCandidates';
 import {
   CLIENT_CHECKLIST_REASON,
@@ -55,7 +55,7 @@ const google = (mode: ControlContext['mode'], firstFix: string | null = null): C
 const meta = (mode: ControlContext['mode']): ControlContext => ({
   mode,
   platform: 'meta',
-  adAccountId: 'act_521903353286118',
+  adAccountId: 'act_700000000001009',
   firstFix: null,
 });
 
@@ -65,17 +65,17 @@ function singleWrite(action: OptimizerAction): CardWrite {
   return action;
 }
 
-/** EKATAR 1,179 → 1,473.75 MXN/day, the write Vivo 47's G03 card carries. */
+/** EKATAR 1,179 → 1,473.75 MXN/day, the write Agencia Demo's G03 card carries. */
 const RAISE_EKATAR = singleWrite(RAISE_GOOGLE_BUDGET);
 
 const switchedOff = accountCandidateSchema.parse({
-  ...VIVO_BUDGET_WRITE,
-  card_action: { ...VIVO_BUDGET_WRITE.card_action, apply_enabled: false },
+  ...AGENCIA_BUDGET_WRITE,
+  card_action: { ...AGENCIA_BUDGET_WRITE.card_action, apply_enabled: false },
 });
 
 describe('controlOf: fix', () => {
   it('sends a fix to the platform, with the steps the card lists', () => {
-    expect(controlOf(cardOf(VIVO_INFLATED_CONVERSION), google('fix'))).toEqual({
+    expect(controlOf(cardOf(AGENCIA_INFLATED_CONVERSION), google('fix'))).toEqual({
       kind: 'fix',
       label: 'Fix in Google Ads',
       href: GOOGLE_ADS_CAMPAIGNS_HREF,
@@ -84,27 +84,27 @@ describe('controlOf: fix', () => {
     expect(controlOf(cardOf(META_MEASUREMENT_GUARD), meta('fix'))).toEqual({
       kind: 'fix',
       label: 'Fix in Meta',
-      href: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=521903353286118',
+      href: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=700000000001009',
       primary: true,
     });
   });
 
   it('locks a write that is not the fix, naming the fix it waits for', () => {
     expect(
-      controlOf(cardOf(VIVO_BUDGET_WRITE), google('fix', 'La cuenta no muestra anuncios')),
+      controlOf(cardOf(AGENCIA_BUDGET_WRITE), google('fix', 'La cuenta no muestra anuncios')),
     ).toEqual({
       kind: 'locked',
       label: 'Apply new budget',
       reason: 'Waits for the fix first: La cuenta no muestra anuncios',
     });
-    expect(controlOf(cardOf(VIVO_BUDGET_WRITE), google('fix'))).toMatchObject({
+    expect(controlOf(cardOf(AGENCIA_BUDGET_WRITE), google('fix'))).toMatchObject({
       kind: 'locked',
       reason: WAITS_FOR_FIX_REASON,
     });
   });
 
   it('keeps a card without a write on the platform, as a secondary fix', () => {
-    expect(controlOf(cardOf(EASYFIT_AUCTION), meta('fix'))).toMatchObject({
+    expect(controlOf(cardOf(MARCAUNO_AUCTION), meta('fix'))).toMatchObject({
       kind: 'fix',
       primary: false,
     });
@@ -113,7 +113,7 @@ describe('controlOf: fix', () => {
 
 describe('controlOf: approve and operate', () => {
   it("approves the engine's write through its own dialog", () => {
-    const control = controlOf(cardOf(VIVO_BUDGET_WRITE), google('approve'));
+    const control = controlOf(cardOf(AGENCIA_BUDGET_WRITE), google('approve'));
     expect(control.kind).toBe('approve');
     if (control.kind !== 'approve') return;
     expect(control.write).toEqual(RAISE_EKATAR);
@@ -130,7 +130,7 @@ describe('controlOf: approve and operate', () => {
   });
 
   it('says a finding carries nothing to apply rather than offering a button that does nothing', () => {
-    expect(controlOf(cardOf(EASYFIT_AUCTION), meta('approve'))).toEqual({
+    expect(controlOf(cardOf(MARCAUNO_AUCTION), meta('approve'))).toEqual({
       kind: 'unavailable',
       label: 'Approve',
       reason: NOTHING_TO_APPLY_REASON,
@@ -138,16 +138,16 @@ describe('controlOf: approve and operate', () => {
   });
 
   it('sends a read-only or fix card to the platform', () => {
-    expect(controlOf(cardOf(EASYFIT_SUSPENDED), google('approve'))).toMatchObject({
+    expect(controlOf(cardOf(MARCAUNO_SUSPENDED), google('approve'))).toMatchObject({
       kind: 'fix',
       primary: true,
     });
   });
 
   it("shows the autopilot's own move as queued, and still approves a write that waits for a person", () => {
-    expect(controlOf(cardOf(EASYFIT_BRANCH_MOVE), meta('operate'))).toEqual({ kind: 'queued' });
-    expect(controlOf(cardOf(EASYFIT_BRANCH_MOVE), meta('approve')).kind).toBe('unavailable');
-    expect(controlOf(cardOf(VIVO_BUDGET_WRITE), google('operate')).kind).toBe('approve');
+    expect(controlOf(cardOf(MARCAUNO_BRANCH_MOVE), meta('operate'))).toEqual({ kind: 'queued' });
+    expect(controlOf(cardOf(MARCAUNO_BRANCH_MOVE), meta('approve')).kind).toBe('unavailable');
+    expect(controlOf(cardOf(AGENCIA_BUDGET_WRITE), google('operate')).kind).toBe('approve');
   });
 });
 
@@ -162,7 +162,7 @@ describe('controlOf: recommend and setup', () => {
   });
 
   it('disables the client checklist, which nothing here writes yet', () => {
-    expect(controlOf(cardOf(EASYFIT_AUCTION), meta('recommend'))).toEqual({
+    expect(controlOf(cardOf(MARCAUNO_AUCTION), meta('recommend'))).toEqual({
       kind: 'unavailable',
       label: 'Add to client checklist',
       reason: CLIENT_CHECKLIST_REASON,
@@ -170,22 +170,22 @@ describe('controlOf: recommend and setup', () => {
   });
 
   it('creates the first portfolio in setup', () => {
-    expect(controlOf(cardOf(EASYFIT_AUCTION), meta('setup'))).toEqual({ kind: 'create' });
+    expect(controlOf(cardOf(MARCAUNO_AUCTION), meta('setup'))).toEqual({ kind: 'create' });
   });
 });
 
 describe('dismissOf', () => {
   it('records a platform card as rejected, in approve mode only', () => {
-    expect(dismissOf(cardOf(VIVO_BUDGET_WRITE), 'approve')).toEqual({
+    expect(dismissOf(cardOf(AGENCIA_BUDGET_WRITE), 'approve')).toEqual({
       kind: 'dismiss',
       recommendationId: '099715be-19c7-4c04-9cac-1e416391498a',
     });
-    expect(dismissOf(cardOf(VIVO_BUDGET_WRITE), 'operate')).toBeNull();
-    expect(dismissOf(cardOf(VIVO_BUDGET_WRITE), 'fix')).toBeNull();
+    expect(dismissOf(cardOf(AGENCIA_BUDGET_WRITE), 'operate')).toBeNull();
+    expect(dismissOf(cardOf(AGENCIA_BUDGET_WRITE), 'fix')).toBeNull();
   });
 
   it('has no row to reject for a read finding, and never dismisses a guard', () => {
-    expect(dismissOf(cardOf(EASYFIT_AUCTION), 'approve')).toEqual({
+    expect(dismissOf(cardOf(MARCAUNO_AUCTION), 'approve')).toEqual({
       kind: 'unavailable',
       reason: READ_FINDING_DISMISS_REASON,
     });
@@ -195,14 +195,14 @@ describe('dismissOf', () => {
 
 describe('fixHrefOf', () => {
   it("opens Google Ads where the card's own fields point, Ads Manager for Meta", () => {
-    expect(fixHrefOf(cardOf(EASYFIT_SUSPENDED), 'google_ads', null)).toBe(
+    expect(fixHrefOf(cardOf(MARCAUNO_SUSPENDED), 'google_ads', null)).toBe(
       GOOGLE_ADS_CAMPAIGNS_HREF,
     );
     expect(metaAdsManagerHref(null)).toBe(
       'https://adsmanager.facebook.com/adsmanager/manage/campaigns',
     );
-    expect(metaAdsManagerHref('521903353286118')).toBe(
-      'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=521903353286118',
+    expect(metaAdsManagerHref('700000000001009')).toBe(
+      'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=700000000001009',
     );
   });
 });

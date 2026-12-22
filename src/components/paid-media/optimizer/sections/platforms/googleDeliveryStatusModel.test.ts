@@ -22,7 +22,7 @@ function g12(card: Record<string, unknown>, id = 'platform_signal:de541e8e'): Ac
     cta: { kind: 'portfolio', target_id: 'b9cebbcf-2832-440a-b326-3af20c19be37' },
     platform_card: {
       variant: 'google_delivery_issue',
-      campaign_name: 'Search | Octubre | Easy Fit',
+      campaign_name: 'Search | Octubre | Marca Uno',
       reasons: ['SERVING_STATUS_SUSPENDED', 'BUDGET_CONSTRAINED'],
       dark_days: 5,
       currency: 'MXN',
@@ -35,7 +35,7 @@ function g12(card: Record<string, unknown>, id = 'platform_signal:de541e8e'): Ac
 }
 
 describe('the Google tab leads with the account’s delivery status', () => {
-  it('Easy Fit 2026 on 10-31: suspended by Google, no ad since Oct 26', () => {
+  it('Marca Uno 2026 on 10-31: suspended by Google, no ad since Oct 26', () => {
     const status = googleDeliveryStatusOf([g12({ dark_since: '2026-10-26' })]);
     expect(status?.tone).toBe('suspended');
     expect(status?.title).toBe('Google suspended this account’s campaigns');

@@ -7,8 +7,8 @@ const file = (name: string, type = 'application/octet-stream') =>
 
 describe('partitionSidecarUploads', () => {
   it('pairs an After Effects project with a same-stem movie', () => {
-    const aep = file('Vivo47_v11.aep');
-    const mp4 = file('Vivo47_v11.mp4', 'video/mp4');
+    const aep = file('AgenciaDemo_v11.aep');
+    const mp4 = file('AgenciaDemo_v11.mp4', 'video/mp4');
     const png = file('hero.png', 'image/png');
     const { pairs, rest } = partitionSidecarUploads([aep, mp4, png]);
     expect(pairs).toEqual([{ source: aep, companion: mp4 }]);

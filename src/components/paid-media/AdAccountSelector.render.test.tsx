@@ -43,11 +43,11 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-const VIVO_KNOWN = [
-  { id: 'act_1164707387246066', name: 'Berna Pavón New' },
-  { id: 'act_1779847382038564', name: 'VIVO47 MKT' },
+const AGENCIA_KNOWN = [
+  { id: 'act_7000000000001004', name: 'Persona Dos New' },
+  { id: 'act_7000000000001017', name: 'AGENCIADEMO MKT' },
 ];
-const VIVO_ASSIGNED = VIVO_KNOWN.map((account) => account.id);
+const AGENCIA_ASSIGNED = AGENCIA_KNOWN.map((account) => account.id);
 
 describe('AdAccountSelector with known accounts', () => {
   const originalFetch = global.fetch;
@@ -66,20 +66,20 @@ describe('AdAccountSelector with known accounts', () => {
   it('dresses the trigger as the brand chip: initials, brand, account and platform marks', () => {
     const { getByRole, getByTestId } = render(
       <AdAccountSelector
-        brandId="brand-vivo"
-        selectedAccountId="act_1779847382038564"
+        brandId="brand-agencia"
+        selectedAccountId="act_7000000000001017"
         onSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
-        chip={{ brandName: 'Home Vivo47', platforms: ['meta', 'google_ads'] }}
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
+        chip={{ brandName: 'Home AgenciaDemo', platforms: ['meta', 'google_ads'] }}
       />,
     );
 
     const trigger = getByRole('combobox');
     expect(trigger.getAttribute('data-testid')).toBe('ad-account-chip');
-    expect(trigger.textContent).toContain('HV');
-    expect(trigger.textContent).toContain('Home Vivo47');
-    expect(trigger.textContent).toContain('VIVO47 MKT');
+    expect(trigger.textContent).toContain('HA');
+    expect(trigger.textContent).toContain('Home AgenciaDemo');
+    expect(trigger.textContent).toContain('AGENCIADEMO MKT');
     const marks = getByTestId('ad-account-chip-platforms');
     expect(
       [...marks.querySelectorAll('[data-platform]')].map((mark) =>
@@ -87,41 +87,41 @@ describe('AdAccountSelector with known accounts', () => {
       ),
     ).toEqual(['meta', 'google_ads']);
     expect(marks.getAttribute('title')).toBe('Meta, Google');
-    expect(trigger.getAttribute('title')).toBe('Home Vivo47 · VIVO47 MKT · Meta, Google');
+    expect(trigger.getAttribute('title')).toBe('Home AgenciaDemo · AGENCIADEMO MKT · Meta, Google');
   });
 
   it('names the brand without its tagline and keeps the full name in the tooltip', () => {
     const { getByRole, getByTestId } = render(
       <AdAccountSelector
-        brandId="brand-easyfit"
-        selectedAccountId="act_1779847382038564"
+        brandId="brand-marcauno"
+        selectedAccountId="act_7000000000001017"
         onSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
         chip={{
-          brandName: 'Easy Fit – La manera de hacer ejercicio de manera divertida',
+          brandName: 'Marca Uno – La manera de hacer ejercicio de manera divertida',
           platforms: ['meta'],
         }}
       />,
     );
 
-    expect(getByTestId('ad-account-chip-brand').textContent).toBe('Easy Fit');
-    expect(getByTestId('ad-account-chip-account').textContent).toBe('VIVO47 MKT');
+    expect(getByTestId('ad-account-chip-brand').textContent).toBe('Marca Uno');
+    expect(getByTestId('ad-account-chip-account').textContent).toBe('AGENCIADEMO MKT');
     expect(getByRole('combobox').getAttribute('title')).toBe(
-      'Easy Fit – La manera de hacer ejercicio de manera divertida · VIVO47 MKT · Meta',
+      'Marca Uno – La manera de hacer ejercicio de manera divertida · AGENCIADEMO MKT · Meta',
     );
-    expect(getByRole('combobox').textContent).toContain('EF');
+    expect(getByRole('combobox').textContent).toContain('MU');
   });
 
   it('collapses to the avatar and chevron in a narrow bar: every label waits on the bar width', () => {
     const { getByTestId } = render(
       <AdAccountSelector
-        brandId="brand-vivo"
-        selectedAccountId="act_1779847382038564"
+        brandId="brand-agencia"
+        selectedAccountId="act_7000000000001017"
         onSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
-        chip={{ brandName: 'Home Vivo47', platforms: ['meta'] }}
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
+        chip={{ brandName: 'Home AgenciaDemo', platforms: ['meta'] }}
       />,
     );
 
@@ -135,13 +135,13 @@ describe('AdAccountSelector with known accounts', () => {
   it('says how many accounts the chip offers while none is picked', () => {
     const { getByTestId } = render(
       <AdAccountSelector
-        brandId="brand-vivo"
+        brandId="brand-agencia"
         selectedAccountId={null}
         onSelect={() => {}}
         onAutoSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
-        chip={{ brandName: 'Home Vivo47', platforms: [] }}
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
+        chip={{ brandName: 'Home AgenciaDemo', platforms: [] }}
       />,
     );
 
@@ -151,16 +151,16 @@ describe('AdAccountSelector with known accounts', () => {
   it('shows the selected known account while the integration summary is still loading', () => {
     const { getByRole } = render(
       <AdAccountSelector
-        brandId="brand-vivo"
-        selectedAccountId="act_1779847382038564"
+        brandId="brand-agencia"
+        selectedAccountId="act_7000000000001017"
         onSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
       />,
     );
 
     const trigger = getByRole('combobox');
-    expect(trigger.textContent).toContain('VIVO47 MKT');
+    expect(trigger.textContent).toContain('AGENCIADEMO MKT');
     expect(trigger.textContent).not.toContain('Loading accounts');
     expect(trigger.hasAttribute('disabled')).toBe(false);
   });
@@ -170,17 +170,17 @@ describe('AdAccountSelector with known accounts', () => {
     const onAutoSelect = mock((_id: string) => {});
     render(
       <AdAccountSelector
-        brandId="brand-vivo"
+        brandId="brand-agencia"
         selectedAccountId={null}
         onSelect={onSelect}
         onAutoSelect={onAutoSelect}
-        knownAccounts={VIVO_KNOWN}
-        assignedAccountIds={VIVO_ASSIGNED}
-        preferredAccountId="1779847382038564"
+        knownAccounts={AGENCIA_KNOWN}
+        assignedAccountIds={AGENCIA_ASSIGNED}
+        preferredAccountId="7000000000001017"
       />,
     );
 
-    await waitFor(() => expect(onAutoSelect).toHaveBeenCalledWith('act_1779847382038564'));
+    await waitFor(() => expect(onAutoSelect).toHaveBeenCalledWith('act_7000000000001017'));
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -188,16 +188,16 @@ describe('AdAccountSelector with known accounts', () => {
     const onAutoSelect = mock((_id: string) => {});
     render(
       <AdAccountSelector
-        brandId="brand-vivo"
+        brandId="brand-agencia"
         selectedAccountId={null}
         onSelect={() => {}}
         onAutoSelect={onAutoSelect}
-        knownAccounts={VIVO_KNOWN}
+        knownAccounts={AGENCIA_KNOWN}
         preferredAccountId="act_not_assigned"
       />,
     );
 
-    await waitFor(() => expect(onAutoSelect).toHaveBeenCalledWith('act_1164707387246066'));
+    await waitFor(() => expect(onAutoSelect).toHaveBeenCalledWith('act_7000000000001004'));
   });
 
   it('keeps the picker when the integration summary fails but accounts are known', () => {
@@ -208,20 +208,20 @@ describe('AdAccountSelector with known accounts', () => {
     }));
     const { getByRole, queryByText } = render(
       <AdAccountSelector
-        brandId="brand-vivo"
-        selectedAccountId="act_1164707387246066"
+        brandId="brand-agencia"
+        selectedAccountId="act_7000000000001004"
         onSelect={() => {}}
-        knownAccounts={VIVO_KNOWN}
+        knownAccounts={AGENCIA_KNOWN}
       />,
     );
 
-    expect(getByRole('combobox').textContent).toContain('Berna Pavón New');
+    expect(getByRole('combobox').textContent).toContain('Persona Dos New');
     expect(queryByText('Connect ad account')).toBeNull();
   });
 
   it('without known accounts still reads "Loading accounts..." until something names one', () => {
     const { getByRole } = render(
-      <AdAccountSelector brandId="brand-vivo" selectedAccountId={null} onSelect={() => {}} />,
+      <AdAccountSelector brandId="brand-agencia" selectedAccountId={null} onSelect={() => {}} />,
     );
 
     const trigger = getByRole('combobox');
@@ -232,15 +232,15 @@ describe('AdAccountSelector with known accounts', () => {
 
 describe('brandShortName', () => {
   it('cuts a tagline at the first dash or bar separator', () => {
-    expect(brandShortName('Easy Fit – La manera de hacer ejercicio')).toBe('Easy Fit');
-    expect(brandShortName('Easy Fit — Gym')).toBe('Easy Fit');
-    expect(brandShortName('Home Vivo47 - Bienes raíces')).toBe('Home Vivo47');
+    expect(brandShortName('Marca Uno – La manera de hacer ejercicio')).toBe('Marca Uno');
+    expect(brandShortName('Marca Uno — Gym')).toBe('Marca Uno');
+    expect(brandShortName('Home AgenciaDemo - Bienes raíces')).toBe('Home AgenciaDemo');
     expect(brandShortName('Acme | Store')).toBe('Acme');
   });
 
   it('keeps names whose dash belongs to the name', () => {
     expect(brandShortName('Coca-Cola')).toBe('Coca-Cola');
-    expect(brandShortName('  Home Vivo47 ')).toBe('Home Vivo47');
+    expect(brandShortName('  Home AgenciaDemo ')).toBe('Home AgenciaDemo');
     expect(brandShortName('| only')).toBe('| only');
   });
 });

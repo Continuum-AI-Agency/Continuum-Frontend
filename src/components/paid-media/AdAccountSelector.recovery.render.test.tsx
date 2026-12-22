@@ -51,7 +51,7 @@ const timeline = (ok: boolean) =>
     Promise.resolve({ ok, json: () => Promise.resolve({ accounts: [] }) } as Response),
   ) as unknown as typeof fetch;
 
-const CHIP = { brandName: 'Diésel', brandLogoUrl: null, platforms: [] };
+const CHIP = { brandName: 'MarcaJade', brandLogoUrl: null, platforms: [] };
 
 beforeEach(() => {
   summary = answeredEmpty;

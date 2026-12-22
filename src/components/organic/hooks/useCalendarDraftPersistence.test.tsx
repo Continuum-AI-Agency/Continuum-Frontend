@@ -328,7 +328,7 @@ describe('useCalendarDraftPersistence autosave', () => {
     expect(updateCalls).toEqual([]);
   });
 
-  // Pink Elephant 2026-10-14: a caption pasted into a brand-new manual post landed in
+  // Marca Rosa 2026-10-14: a caption pasted into a brand-new manual post landed in
   // slot_data only, the field editor skipped its PATCH for want of a row, and approve
   // refused both fan-out members as caption_missing while the planner showed the caption.
   it('a caption typed before the row existed reaches the field-edit route', async () => {

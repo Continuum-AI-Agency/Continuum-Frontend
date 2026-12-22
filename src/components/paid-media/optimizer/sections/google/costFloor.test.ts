@@ -6,7 +6,7 @@ import {
 } from '../platforms/googleAdsOverviewModel';
 import { costOf } from './campaignExplorerModel';
 
-// PP-DT-B-pmax-cpa-from-fractional-conversions (G8 F13). Vivo 47's Google tab printed
+// PP-DT-B-pmax-cpa-from-fractional-conversions (G8 F13). Agencia Demo's Google tab printed
 // "Performance Max: $68,187 MXN per conversion": 7,155.26 MXN over 0.05 of a conversion
 // (data-driven attribution splits conversions into fractions). A cost per result from less than
 // one result is not a cost anyone paid; under one result the tab says so instead of pricing it.

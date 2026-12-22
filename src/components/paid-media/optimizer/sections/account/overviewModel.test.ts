@@ -18,7 +18,7 @@ import {
   windowState,
 } from './overviewModel';
 
-// Easy Fit's four portfolios on 27 September, as the proposal quotes them: conversations at
+// Marca Uno's four portfolios on 27 September, as the proposal quotes them: conversations at
 // 39.95 against 30, two lead books at 38.59 / 33.17 against 35 / 25, and Tours with 408
 // spent and no purchase yet.
 
@@ -101,7 +101,7 @@ function windowsOf(rows: Array<[PortfolioListItem, EfficiencySeriesPoint[]]>) {
   return windows;
 }
 
-const EASY_FIT = windowsOf([
+const MARCA_UNO = windowsOf([
   [MENSAJES, SERIES.mensajes],
   [FORMULARIOS, SERIES.formularios],
   [PRUEBA, SERIES.prueba],
@@ -178,7 +178,7 @@ describe('windowState', () => {
 });
 
 describe('resultKinds', () => {
-  const kinds = resultKinds([MENSAJES, FORMULARIOS, PRUEBA, TOURS], EASY_FIT);
+  const kinds = resultKinds([MENSAJES, FORMULARIOS, PRUEBA, TOURS], MARCA_UNO);
 
   it('folds the portfolios into one row per result kind, largest spend first', () => {
     expect(kinds.map((kind) => kind.kind)).toEqual(['conversations', 'leads', 'purchases']);
@@ -223,7 +223,7 @@ describe('resultKinds', () => {
 
 describe('accountSpend and latestCycle', () => {
   it('sums the window over every portfolio that has one', () => {
-    expect(accountSpend(EASY_FIT)).toEqual({
+    expect(accountSpend(MARCA_UNO)).toEqual({
       spend: 23_911,
       priorSpend: 22_132 + 3_409 + 500 + 0,
       portfolios: 4,
@@ -343,26 +343,26 @@ describe('sortPortfolioRows', () => {
   const rows = [MENSAJES, FORMULARIOS, PRUEBA, TOURS];
 
   it('puts the portfolio furthest over its target first, and the unjudgeable last', () => {
-    const ids = sortPortfolioRows(rows, EASY_FIT, 'distance', 'asc').map((row) => row.id);
+    const ids = sortPortfolioRows(rows, MARCA_UNO, 'distance', 'asc').map((row) => row.id);
     expect(ids).toEqual(['mensajes', 'prueba', 'formularios', 'tours']);
   });
 
   it('keeps the unjudgeable last when the list is turned around', () => {
-    const ids = sortPortfolioRows(rows, EASY_FIT, 'distance', 'desc').map((row) => row.id);
+    const ids = sortPortfolioRows(rows, MARCA_UNO, 'distance', 'desc').map((row) => row.id);
     // MENSAJES and Prueba both sit 33% over; a tie keeps the list's own order.
     expect(ids).toEqual(['formularios', 'mensajes', 'prueba', 'tours']);
   });
 
   it('still sorts by name, budget and pending work', () => {
-    expect(sortPortfolioRows(rows, EASY_FIT, 'name', 'asc')[0]?.id).toBe('formularios');
-    expect(sortPortfolioRows(rows, EASY_FIT, 'daily', 'desc')[0]?.id).toBe('mensajes');
-    expect(sortPortfolioRows(rows, EASY_FIT, 'pending', 'desc')[0]?.id).toBe('formularios');
+    expect(sortPortfolioRows(rows, MARCA_UNO, 'name', 'asc')[0]?.id).toBe('formularios');
+    expect(sortPortfolioRows(rows, MARCA_UNO, 'daily', 'desc')[0]?.id).toBe('mensajes');
+    expect(sortPortfolioRows(rows, MARCA_UNO, 'pending', 'desc')[0]?.id).toBe('formularios');
   });
 
   it('treats a null budget as zero rather than sorting it to the top', () => {
     const sorted = sortPortfolioRows(
       [{ ...PRUEBA, daily_total: null }, MENSAJES],
-      EASY_FIT,
+      MARCA_UNO,
       'daily',
       'desc',
     );

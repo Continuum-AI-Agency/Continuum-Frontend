@@ -14,7 +14,7 @@ describe('PaymentRequiredNotice', () => {
       error: 'product_required',
       product: 'paid_media',
       planCode: 'paid_media',
-      brandId: '321edd11-0000-4000-8000-000000000000',
+      brandId: '00000000-0000-4000-8000-0000000c1e41',
     });
     const { getByRole, getByTestId, getByText } = render(
       <PaymentRequiredNotice body={body} from="/scale?tab=jaina" />,

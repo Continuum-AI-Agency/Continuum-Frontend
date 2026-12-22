@@ -109,7 +109,7 @@ describe('MoveDecisionCard', () => {
         move_id: MOVE_ID,
         leg: 1,
         platform: 'meta',
-        entity_id: '120252366877000236',
+        entity_id: '700000000000001075',
         before: { minor: 50_000 },
         after: { minor: 40_000 },
         outcome: 'applied',
@@ -145,7 +145,7 @@ describe('MoveDecisionCard', () => {
     expect(screen.getAllByTestId('move-decision')).toHaveLength(1);
     const [meta, google] = legsNow() as [HTMLElement, HTMLElement];
     expect(meta.getAttribute('data-platform')).toBe('meta');
-    expect(meta.textContent).toContain('120252366877000236');
+    expect(meta.textContent).toContain('700000000000001075');
     expect(meta.textContent).toContain('$500.00 MXN');
     expect(meta.textContent).toContain('$400.00 MXN');
     expect(google.getAttribute('data-platform')).toBe('google_ads');
@@ -233,7 +233,7 @@ describe('MoveDecisionCard', () => {
       move_id: MOVE_ID,
       leg: 1,
       platform: 'meta',
-      entity_id: '120252366877000236',
+      entity_id: '700000000000001075',
       before: { minor: 4_273 },
       after: { minor: 5_341 },
       outcome: 'failed',

@@ -308,18 +308,18 @@ describe('PaidMediaClientPage brand context', () => {
     expect(latestAssignedAccountIds).toBeUndefined();
   });
 
-  describe('which ad account the page opens on (Home | Vivo47, 2026-10-07)', () => {
-    const BERNA = 'act_1164707387246066';
-    const DANIEL = 'act_941792232690867';
-    const VIVO_MKT = 'act_1779847382038564';
+  describe('which ad account the page opens on (Home | AgenciaDemo, 2026-10-07)', () => {
+    const PERSONA_DOS = 'act_7000000000001004';
+    const PERSONA_UNO = 'act_700000000001013';
+    const AGENCIA_MKT = 'act_7000000000001017';
     const lastPair = () => renderedContextPairs[renderedContextPairs.length - 1];
-    const renderVivo = () =>
+    const renderAgencia = () =>
       render(
         <PaidMediaClientPage
-          brandProfileId="brand-vivo"
-          brandName="Home | Vivo47"
+          brandProfileId="brand-agencia"
+          brandName="Home | AgenciaDemo"
           initialAccounts={[]}
-          initialAdAccountId={BERNA}
+          initialAdAccountId={PERSONA_DOS}
         />,
       );
 
@@ -327,59 +327,59 @@ describe('PaidMediaClientPage brand context', () => {
       optimizerAdAccounts = {
         isSuccess: true,
         data: [
-          { platform: 'google_ads', account_id: '3710693645', name: 'Vivo 47' },
-          { platform: 'meta_ads', account_id: BERNA, name: 'Berna Pavón New' },
-          { platform: 'meta_ads', account_id: DANIEL, name: 'Daniel Gutierrez Buendia' },
-          { platform: 'meta_ads', account_id: VIVO_MKT, name: 'VIVO47 MKT' },
+          { platform: 'google_ads', account_id: '7000001002', name: 'Agencia Demo' },
+          { platform: 'meta_ads', account_id: PERSONA_DOS, name: 'Persona Dos New' },
+          { platform: 'meta_ads', account_id: PERSONA_UNO, name: 'Persona Uno' },
+          { platform: 'meta_ads', account_id: AGENCIA_MKT, name: 'AGENCIADEMO MKT' },
         ],
       };
       optimizerBrandPortfolios = {
         isSuccess: true,
         isError: false,
         brandPortfolios: [
-          { ad_account_id: VIVO_MKT, status: 'active', daily_total: 900 },
-          { ad_account_id: VIVO_MKT, status: 'active', daily_total: 967.74 },
+          { ad_account_id: AGENCIA_MKT, status: 'active', daily_total: 900 },
+          { ad_account_id: AGENCIA_MKT, status: 'active', daily_total: 967.74 },
         ],
       };
     });
 
     it('with nothing saved, moves off the alphabetical seed to the account holding the portfolios', async () => {
-      renderVivo();
+      renderAgencia();
 
       await waitFor(() =>
-        expect(lastPair()).toEqual({ brandId: 'brand-vivo', adAccountId: VIVO_MKT }),
+        expect(lastPair()).toEqual({ brandId: 'brand-agencia', adAccountId: AGENCIA_MKT }),
       );
-      expect(window.localStorage.getItem('continuum:scale:ad-account:brand-vivo:meta')).toBeNull();
+      expect(window.localStorage.getItem('continuum:scale:ad-account:brand-agencia:meta')).toBeNull();
     });
 
     it('waits for the portfolio list before applying the portfolio default', async () => {
       optimizerBrandPortfolios = { brandPortfolios: [], isSuccess: false, isError: false };
-      renderVivo();
+      renderAgencia();
 
       await waitFor(() => expect(renderedContextPairs.length).toBeGreaterThan(0));
-      expect(lastPair()).toEqual({ brandId: 'brand-vivo', adAccountId: BERNA });
+      expect(lastPair()).toEqual({ brandId: 'brand-agencia', adAccountId: PERSONA_DOS });
     });
 
     it('reopens on the saved choice for this brand', async () => {
-      window.localStorage.setItem('continuum:scale:ad-account:brand-vivo:meta', DANIEL);
+      window.localStorage.setItem('continuum:scale:ad-account:brand-agencia:meta', PERSONA_UNO);
       optimizerBrandPortfolios = { brandPortfolios: [], isSuccess: false, isError: false };
-      renderVivo();
+      renderAgencia();
 
       await waitFor(() =>
-        expect(lastPair()).toEqual({ brandId: 'brand-vivo', adAccountId: DANIEL }),
+        expect(lastPair()).toEqual({ brandId: 'brand-agencia', adAccountId: PERSONA_UNO }),
       );
     });
 
     it('remembers a pick and never overrides it with the default', async () => {
-      renderVivo();
-      await waitFor(() => expect(lastPair()?.adAccountId).toBe(VIVO_MKT));
+      renderAgencia();
+      await waitFor(() => expect(lastPair()?.adAccountId).toBe(AGENCIA_MKT));
 
-      act(() => latestAccountSelect?.(BERNA));
+      act(() => latestAccountSelect?.(PERSONA_DOS));
 
       await waitFor(() =>
-        expect(lastPair()).toEqual({ brandId: 'brand-vivo', adAccountId: BERNA }),
+        expect(lastPair()).toEqual({ brandId: 'brand-agencia', adAccountId: PERSONA_DOS }),
       );
-      expect(window.localStorage.getItem('continuum:scale:ad-account:brand-vivo:meta')).toBe(BERNA);
+      expect(window.localStorage.getItem('continuum:scale:ad-account:brand-agencia:meta')).toBe(PERSONA_DOS);
     });
   });
 
@@ -467,7 +467,7 @@ describe('PaidMediaClientPage brand context', () => {
         isSuccess: true,
         data: [
           { platform: 'meta_ads', account_id: 'act_1', name: 'Account One' },
-          { platform: 'google_ads', account_id: '3710693645', name: 'Google One' },
+          { platform: 'google_ads', account_id: '7000001002', name: 'Google One' },
         ],
       };
       render(

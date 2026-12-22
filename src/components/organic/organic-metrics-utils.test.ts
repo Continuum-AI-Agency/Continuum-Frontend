@@ -569,7 +569,7 @@ describe('normalizeDailyBreakdown', () => {
 });
 
 describe('post gallery paging', () => {
-  // Gallery House on 2026-12-07: a few posts this week, one in the 90-day band,
+  // Marca Topacio on 2026-12-07: a few posts this week, one in the 90-day band,
   // and the rest of its history older than that. The feed used to stop at 90 days
   // and trust each window's (edge-capped) page as complete.
   it('stays in a truncated window, then pages past the 90-day boundaries until history runs out', () => {

@@ -186,7 +186,7 @@ describe('getOptimizationMetricDefinition', () => {
 describe('PortfolioConfigSchema', () => {
   test('applies safe defaults (balanced + recommend)', () => {
     const cfg = PortfolioConfigSchema.parse({
-      name: 'Privalia Prospecting',
+      name: 'MarcaGris Prospecting',
       objective: 'purchase',
       daily_total: 500,
     });
@@ -1107,7 +1107,7 @@ describe('PortfolioListItemSchema — the staleness read (migration 202609232020
   test('the three live dead-on-Meta shapes survive the parse with their staleness intact', () => {
     const daniel = PortfolioListItemSchema.parse({
       ...baseRow,
-      name: 'Daniel Gutierrez Buendia - Todas las campañas',
+      name: 'Persona Uno - Todas las campañas',
       adset_count: 2,
       last_actual_cycle_at: '2026-07-23T06:00:00Z',
       stale_for_days: 61,
@@ -1198,7 +1198,7 @@ describe('ParsedCycleRunReportSchema on real zero-conversion reports', () => {
 describe("the portfolio CPA goal as the platforms' cost cap (migration 20261031120000)", () => {
   const row = {
     id: UUID,
-    name: 'Test — Google Ads (Easy Fit)',
+    name: 'Test — Google Ads (Marca Uno)',
     ad_account_id: null,
     objective: 'lead',
     mode: 'balanced',

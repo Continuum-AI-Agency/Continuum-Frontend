@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import recorded from './__fixtures__/google-vivo47-paid-media-metrics.json';
+import recorded from './__fixtures__/google-agenciademo-paid-media-metrics.json';
 import {
   ambiguousAccountOverview,
   ambiguousTopCampaigns,
@@ -38,7 +38,7 @@ describe('fetchGoogleAdsOverview', () => {
       data: body.scope === 'account_overview' ? recorded.account_overview : recorded.top_campaigns,
       error: null,
     });
-    const overview = await fetchGoogleAdsOverview('brand-1', '3710693645', {
+    const overview = await fetchGoogleAdsOverview('brand-1', '7000001002', {
       since: '2026-09-30',
       until: '2026-10-06',
     });
@@ -47,7 +47,7 @@ describe('fetchGoogleAdsOverview', () => {
       ['paid-media-metrics?platform=google-ads', 'google-ads', 'account_overview'],
       ['paid-media-metrics?platform=google-ads', 'google-ads', 'top_campaigns'],
     ]);
-    expect(calls[0]?.body).toMatchObject({ brandId: 'brand-1', accountId: '3710693645' });
+    expect(calls[0]?.body).toMatchObject({ brandId: 'brand-1', accountId: '7000001002' });
     expect(calls[1]?.body).toMatchObject({ kpi: 'spend', limit: 50 });
     // The window the producer reads — 7 complete days ending yesterday — not the edge's
     // `last_7d`, which runs to today and covers 8 days.
@@ -68,7 +68,7 @@ describe('fetchGoogleAdsOverview', () => {
       data: null,
       error: new Error('Google Ads account not configured or access token missing'),
     });
-    await expect(fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW)).rejects.toThrow(
+    await expect(fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW)).rejects.toThrow(
       'Google Ads account not configured or access token missing',
     );
   });
@@ -88,7 +88,7 @@ describe('fetchGoogleAdsOverview', () => {
         ),
       ),
     });
-    const failure = await fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW).catch(
+    const failure = await fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW).catch(
       (error: unknown) => error,
     );
     expect(failure).toBeInstanceOf(Error);
@@ -101,7 +101,7 @@ describe('fetchGoogleAdsOverview', () => {
       data: body.scope === 'account_overview' ? ambiguousAccountOverview : ambiguousTopCampaigns,
       error: null,
     });
-    const overview = await fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW);
+    const overview = await fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW);
     expect(overview.resultsDefined).toBe(false);
     expect(overview.conversions).toBeNull();
     expect(overview.groups.map((group) => group.label)).toEqual(['Search', 'Display']);
@@ -109,7 +109,7 @@ describe('fetchGoogleAdsOverview', () => {
 
   it('refuses a payload it does not know rather than print zeros', async () => {
     invoke = async () => ({ data: { rows: 'nope' }, error: null });
-    await expect(fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW)).rejects.toThrow(
+    await expect(fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW)).rejects.toThrow(
       'shape this page does not know',
     );
   });
@@ -122,10 +122,10 @@ describe("the portfolios' goal result (Ramiro, 2026-10-28)", () => {
       data: body.scope === 'account_overview' ? recorded.account_overview : recorded.top_campaigns,
       error: null,
     });
-    await fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW, 'leads');
+    await fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW, 'leads');
     expect(calls.map((call) => call.body.resultBucket)).toEqual(['leads', 'leads']);
     calls.length = 0;
-    await fetchGoogleAdsOverview('brand-1', '3710693645', WINDOW, null);
+    await fetchGoogleAdsOverview('brand-1', '7000001002', WINDOW, null);
     expect(calls.every((call) => !('resultBucket' in call.body))).toBe(true);
   });
 
@@ -154,15 +154,15 @@ describe('a Google read the edge refused for no access', () => {
     );
   const ACCOUNT = {
     platform: 'google_ads',
-    account_id: '6619636193',
-    name: 'Pink Elephant',
+    account_id: '7000001005',
+    name: 'Marca Rosa',
     status: null,
     currency: 'MXN',
   } as const;
 
   it('keeps the HTTP status of the refusal', async () => {
     invoke = async () => ({ data: null, error: noAccess() });
-    const failure = await fetchGoogleAdsOverview('brand-1', '6619636193', WINDOW).catch(
+    const failure = await fetchGoogleAdsOverview('brand-1', '7000001005', WINDOW).catch(
       (error: unknown) => error,
     );
     expect((failure as { status?: unknown }).status).toBe(404);
@@ -170,7 +170,7 @@ describe('a Google read the edge refused for no access', () => {
 
   it('is a role a viewer lacks: ask an owner', async () => {
     invoke = async () => ({ data: null, error: noAccess() });
-    const failure = await fetchGoogleAdsOverview('brand-1', '6619636193', WINDOW).catch(
+    const failure = await fetchGoogleAdsOverview('brand-1', '7000001005', WINDOW).catch(
       (error: unknown) => error,
     );
     expect(googleReadFailure(failure, ACCOUNT, 'viewer')).toEqual({
@@ -181,7 +181,7 @@ describe('a Google read the edge refused for no access', () => {
 
   it('is a grant missing when the role can read Google: grant the account', async () => {
     invoke = async () => ({ data: null, error: noAccess() });
-    const failure = await fetchGoogleAdsOverview('brand-1', '6619636193', WINDOW).catch(
+    const failure = await fetchGoogleAdsOverview('brand-1', '7000001005', WINDOW).catch(
       (error: unknown) => error,
     );
     for (const role of ['owner', 'admin', 'operator'] as const) {
@@ -194,7 +194,7 @@ describe('a Google read the edge refused for no access', () => {
 
   it('waits for the role, and keeps the edge’s words when the role cannot be read', async () => {
     invoke = async () => ({ data: null, error: noAccess() });
-    const failure = await fetchGoogleAdsOverview('brand-1', '6619636193', WINDOW).catch(
+    const failure = await fetchGoogleAdsOverview('brand-1', '7000001005', WINDOW).catch(
       (error: unknown) => error,
     );
     expect(googleReadFailure(failure, ACCOUNT, undefined)).toEqual({ status: 'loading' });

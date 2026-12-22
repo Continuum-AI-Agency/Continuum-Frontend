@@ -1,40 +1,40 @@
-// A stored creative report shaped on Easy Fit's Meta brand (paid_media.creative_reports, read
-// 2026-11-03): one account (act_521903353286118, MXN), conversations bought at the BOF, the four
+// A stored creative report shaped on Marca Uno's Meta brand (paid_media.creative_reports, read
+// 2026-11-03): one account (act_700000000001009, MXN), conversations bought at the BOF, the four
 // verdicts present, stored fbcdn thumbnails, two iteration briefs and a synopsis. Figures and
 // reasons are the stored ones, trimmed to six ads.
 import { type PaidCreativeReport, paidCreativeReportSchema } from '@continuum/contracts';
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 
-export const EASY_FIT_ACCOUNT: HomeAdAccount = {
-  id: 'act_521903353286118',
-  name: 'Easy Fit',
+export const MARCA_UNO_ACCOUNT: HomeAdAccount = {
+  id: 'act_700000000001009',
+  name: 'Marca Uno',
   currency: 'MXN',
   platform: 'meta',
 };
 
 export const SECOND_USD_ACCOUNT: HomeAdAccount = {
   id: 'act_900000000000001',
-  name: 'Easy Fit US',
+  name: 'Marca Uno US',
   currency: 'USD',
   platform: 'meta',
 };
 
 export const GOOGLE_ACCOUNT: HomeAdAccount = {
   id: '1234567890',
-  name: 'Easy Fit Google',
+  name: 'Marca Uno Google',
   currency: 'USD',
   platform: 'google_ads',
 };
 
 const thumb = (id: string) => `https://scontent.ffsd3-1.fna.fbcdn.net/v/t15.5256-10/${id}_n.jpg`;
 
-export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.parse({
-  brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
-  adAccountId: 'act_521903353286118',
+export const MARCA_UNO_REPORT: PaidCreativeReport = paidCreativeReportSchema.parse({
+  brandId: '00000000-0000-4000-8000-0000000c1e02',
+  adAccountId: 'act_700000000001009',
   generatedAt: '2026-10-29T09:46:21.904Z',
   verdicts: [
     {
-      adId: '120252022440000236',
+      adId: '700000000000001057',
       adName: 'CAÑADAS // 50% ANUALIDAD (3) // AGOSTO',
       funnelStage: 'bof',
       verdict: 'kill',
@@ -47,7 +47,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
       permalinkUrl: 'https://www.instagram.com/p/Dbv0ywNs0Z2/',
     },
     {
-      adId: '120252021696220236',
+      adId: '700000000000001051',
       adName: 'ALEIRA // PRIMER MES $12 (3) // AGOSTO',
       funnelStage: 'bof',
       verdict: 'scale',
@@ -60,7 +60,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
       permalinkUrl: 'https://www.instagram.com/p/Dbvw2jnMDIR/',
     },
     {
-      adId: '120252021628830236',
+      adId: '700000000000001050',
       adName: 'AVILA CAMACHO // PRIMER MES $12 (3) // AGOSTO',
       funnelStage: 'bof',
       verdict: 'scale',
@@ -73,7 +73,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
       permalinkUrl: 'javascript:alert(1)',
     },
     {
-      adId: '120252021900130236',
+      adId: '700000000000001054',
       adName: 'COYOACAN // 50% ANUALIDAD (2) // AGOSTO',
       funnelStage: 'bof',
       verdict: 'iterate',
@@ -86,7 +86,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
       optimizerRecommendationId: '6c3f7a52-1d1e-4a4b-9a43-6d7f1f2b9c11',
     },
     {
-      adId: '120252021900140236',
+      adId: '700000000000001055',
       adName: 'TLALPAN // PRIMER MES $12 (1) // AGOSTO',
       funnelStage: 'mof',
       verdict: 'iterate',
@@ -98,7 +98,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
       thumbnailUrl: 'data:image/png;base64,AAAA',
     },
     {
-      adId: '120252021900150236',
+      adId: '700000000000001056',
       adName: 'NARVARTE // INSCRIPCION $0 // OCTUBRE',
       funnelStage: 'tof',
       verdict: 'watch',
@@ -112,7 +112,7 @@ export const EASY_FIT_REPORT: PaidCreativeReport = paidCreativeReportSchema.pars
   ],
   iterationBriefs: [
     {
-      adId: '120252021900130236',
+      adId: '700000000000001054',
       title: 'Low-Barrier Enrollment Offer for Gym Sign-ups',
       brief:
         'Shift from a pure discount focus to a low-barrier entry angle by highlighting ease of sign-up alongside the 50% discount value stack.',

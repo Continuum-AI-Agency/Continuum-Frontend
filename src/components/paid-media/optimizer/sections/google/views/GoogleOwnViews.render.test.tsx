@@ -318,7 +318,7 @@ describe('GoogleOwnViews', () => {
   }
   const props = {
     brandId: 'brand-1',
-    customerId: '3710693645',
+    customerId: '7000001002',
     currency: 'MXN',
     window: { since: '2026-10-21', until: '2026-10-27' },
   };

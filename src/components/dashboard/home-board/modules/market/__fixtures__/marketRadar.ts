@@ -1,6 +1,6 @@
 // Shaped like prod on 2026-11-03: a stored competitor awareness report (GET
 // /api/competitor-ad-spy/awareness → competitor_ad_spy.awareness_reports.payload) whose lifecycle
-// feed is a burst of variants from one gym chain, and an Easy Fit trends read (GET
+// feed is a burst of variants from one gym chain, and an Marca Uno trends read (GET
 // /api/trends/read → brand_trends.trends of the latest completed generation). Trend text is
 // stored in the account's language and is shown as stored.
 import type { AwarenessReportPayload } from '@continuum/contracts';
@@ -32,15 +32,15 @@ export const AWARENESS: AwarenessReportPayload = {
       title: 'Recent ad activity',
       data: {
         rows: [
-          feedRow('995171693627124', 'variant_spawned', '2026-11-03T01:21:34.718+00:00', SMART_FIT),
+          feedRow('700000000001015', 'variant_spawned', '2026-11-03T01:21:34.718+00:00', SMART_FIT),
           feedRow(
-            '1654895898904266',
+            '7000000000001015',
             'variant_spawned',
             '2026-11-03T01:21:34.718+00:00',
             SMART_FIT,
           ),
           feedRow(
-            '1662000188920442',
+            '7000000000001016',
             'variant_spawned',
             '2026-11-03T01:21:34.718+00:00',
             SMART_FIT,
@@ -60,7 +60,7 @@ const trend = (id: string, title: string, confidence: number | null, windowEnd: 
   id,
   title,
   ...(confidence === null ? {} : { confidence }),
-  relevance_to_brand: `Relevance of ${id} to Easy Fit.`,
+  relevance_to_brand: `Relevance of ${id} to Marca Uno.`,
   signal_window_end: windowEnd,
 });
 
@@ -69,7 +69,7 @@ export const TRENDS_READ = {
   status: 'success',
   data: {
     status: 'success',
-    brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    brand_id: '00000000-0000-4000-8000-0000000c1e01',
     generation_id: 'a1c2e3f4-0000-4000-8000-000000000001',
     anchor_ts: '2026-11-02T00:01:13.229Z',
     windows_days: [],
@@ -100,7 +100,7 @@ export const TRENDS_READ_EMPTY = {
   status: 'success',
   data: {
     status: 'success',
-    brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    brand_id: '00000000-0000-4000-8000-0000000c1e01',
     generation_id: null,
     anchor_ts: '2026-11-03T18:00:00.000Z',
     windows_days: [],

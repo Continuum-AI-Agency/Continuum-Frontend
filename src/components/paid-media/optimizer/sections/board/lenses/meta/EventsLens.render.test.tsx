@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/marcaUnoMeta';
 import { EventsView } from './EventsLens';
 import { buildEvents } from './eventsModel';
 import { rankRowOf } from './metaLensModel';
@@ -13,7 +13,7 @@ const rows = TOP_CAMPAIGNS.map(rankRowOf);
 const ready: MetaReadState<typeof rows> = { status: 'ready', data: rows };
 const model = buildEvents(PORTFOLIOS, rows, 'MXN');
 
-describe('EventsView at m (Easy Fit, Oct 3 – Nov 2)', () => {
+describe('EventsView at m (Marca Uno, Oct 3 – Nov 2)', () => {
   it('names each portfolio’s event, its value and its goal, and flags the lost one', () => {
     render(<EventsView campaigns={ready} currency="MXN" model={model} size="m" />);
     const events = screen.getAllByTestId('board-module-events-event');

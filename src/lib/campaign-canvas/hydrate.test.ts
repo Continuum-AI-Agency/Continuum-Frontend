@@ -531,7 +531,7 @@ describe('hydrate <-> save round trip (P5 fields)', () => {
   const P5_ROWS: PaidScaffoldNodeRow[] = [
     row({
       id: 'campaign',
-      name: 'Easy Fit | Summer',
+      name: 'Marca Uno | Summer',
       payload: { objective: 'OUTCOME_SALES' },
       budgetMode: 'cbo',
       campaignDailyBudgetMinorUnits: 25_000,
@@ -575,7 +575,7 @@ describe('hydrate <-> save round trip (P5 fields)', () => {
           message: 'Stretch that moves with you.',
           headline: 'Summer leggings',
           call_to_action_type: 'SHOP_NOW',
-          link_url: 'https://easyfit.example/summer',
+          link_url: 'https://marcauno.example/summer',
         },
       },
       creativeAssetId: ASSET,

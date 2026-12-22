@@ -386,16 +386,16 @@ describe('PortfolioSetup — the four-step wizard', () => {
   });
 });
 
-// Vivo 47: Meta buys conversations, Google buys leads — the suggest edge keeps them apart,
+// Agencia Demo: Meta buys conversations, Google buys leads — the suggest edge keeps them apart,
 // says so, and lists Google's campaigns for a portfolio built from scratch.
-const VIVO_GOOGLE: SuggestResult = {
+const AGENCIA_GOOGLE: SuggestResult = {
   suggestions: [suggestion],
   diagnostics: null,
   reason: null,
   platform_accounts: [
     {
       platform: 'google_ads',
-      account_id: '3710693645',
+      account_id: '7000001002',
       currency: 'MXN',
       status: 'no_shared_objective',
     },
@@ -403,12 +403,12 @@ const VIVO_GOOGLE: SuggestResult = {
   platform_candidates: [
     {
       platform: 'google_ads',
-      account_id: '3710693645',
+      account_id: '7000001002',
       currency: 'MXN',
       candidates: [
         {
           entity_id: '20775796216',
-          name: 'VIVO 47-EKATAR',
+          name: 'AGENCIA DEMO-EKATAR',
           objectives: ['lead'],
           daily_budget: 1179,
           spend14: 15287,
@@ -429,20 +429,20 @@ const VIVO_GOOGLE: SuggestResult = {
 
 describe('PortfolioSetup — from scratch on any platform', () => {
   it('says why a Google account was not combined with this Meta account', () => {
-    suggestData = VIVO_GOOGLE;
+    suggestData = AGENCIA_GOOGLE;
     renderSetup();
     expect(screen.getByTestId('suggest-platform-notes').textContent).toContain(
-      'Google Ads account 3710693645 buys different results than this Meta account',
+      'Google Ads account 7000001002 buys different results than this Meta account',
     );
   });
 
   it('lists Google campaigns, none blocked before anything is ticked, and TikTok\u2019s Connect', () => {
-    suggestData = VIVO_GOOGLE;
+    suggestData = AGENCIA_GOOGLE;
     renderSetup();
     fireEvent.click(screen.getByRole('button', { name: /Start from scratch/ }));
     const members = screen.getAllByTestId('wizard-other-platform-member');
     expect(members.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('VIVO 47-EKATAR'),
+      expect.stringContaining('AGENCIA DEMO-EKATAR'),
       expect.stringContaining('SALES-PMAX-OCTUBRE'),
     ]);
     const empty = screen.getAllByTestId('wizard-platform-empty');
@@ -453,7 +453,7 @@ describe('PortfolioSetup — from scratch on any platform', () => {
   });
 
   it('a Google-only portfolio is created on the Google account and enrolls its campaigns', async () => {
-    suggestData = VIVO_GOOGLE;
+    suggestData = AGENCIA_GOOGLE;
     createPlatformMutateAsync.mockImplementation(async () => ({
       portfolio_id: 'p-google',
     }));
@@ -489,7 +489,7 @@ describe('PortfolioSetup — from scratch on any platform', () => {
       },
     ];
     expect(request.platform).toBe('google_ads');
-    expect(request.account_id).toBe('3710693645');
+    expect(request.account_id).toBe('7000001002');
     expect(request.config.apply_mode).toBe('recommend');
     expect(request.config.daily_total).toBe(1629);
     const [enrollRequest] = addMembersMutateAsync.mock.calls[0] as unknown as [

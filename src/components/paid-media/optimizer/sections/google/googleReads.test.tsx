@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderHook } from '@/i18n/__tests__/render';
-import recorded from '../platforms/__fixtures__/google-vivo47-paid-media-metrics.json';
+import recorded from '../platforms/__fixtures__/google-agenciademo-paid-media-metrics.json';
 
 // The edge is the boundary: what each hook sends to paid-media-metrics and what it makes of the
 // answer. The client is replaced; the parsers are the real contract schemas.
@@ -28,7 +28,7 @@ const {
   useGoogleSignals,
 } = await import('./googleReads');
 
-const TARGET = { brandId: 'brand-1', customerId: '3710693645' };
+const TARGET = { brandId: 'brand-1', customerId: '7000001002' };
 const WINDOW = { since: '2026-10-21', until: '2026-10-27' };
 const E1 = {
   status: 'ENABLED',
@@ -66,7 +66,7 @@ describe('useGoogleCampaigns', () => {
       {
         platform: 'google-ads',
         brandId: 'brand-1',
-        accountId: '3710693645',
+        accountId: '7000001002',
         scope: 'top_campaigns',
         kpi: 'spend',
         limit: 50,
@@ -94,7 +94,7 @@ describe("the tab's goal result on the read target", () => {
         ? recorded.top_campaigns
         : {
             scope: 'google_signals',
-            accountId: '3710693645',
+            accountId: '7000001002',
             timezone: null,
             fetched_at: '2026-10-28T18:00:00.000Z',
             blocks: ['bid_targets'],
@@ -131,7 +131,7 @@ describe('useGoogleSignals', () => {
     expect(sent[0]).toEqual({
       platform: 'google-ads',
       brandId: 'brand-1',
-      accountId: '3710693645',
+      accountId: '7000001002',
       scope: 'google_signals',
       blocks: ['asset_groups', 'search_terms'],
     });

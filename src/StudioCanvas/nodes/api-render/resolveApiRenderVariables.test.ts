@@ -6,7 +6,7 @@ import { resolveApiRenderVariables, resolveApiRenderVariations } from './resolve
 
 const renderData: ApiRenderNodeData = {
   templateKey: '47',
-  templateName: 'Vivo',
+  templateName: 'Agencia',
   contractHash: 'hash',
   status: 'idle',
   variables: { headline: 'Switch today' },
@@ -370,7 +370,7 @@ describe('API render Canvas inputs — a wired text variable', () => {
 
 const galleryData: ApiRenderNodeData = {
   templateKey: '47',
-  templateName: 'Vivo',
+  templateName: 'Agencia',
   contractHash: 'hash',
   status: 'idle',
   variables: {},

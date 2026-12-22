@@ -79,7 +79,7 @@ describe('POST /api/paid-media/timeline/accounts', () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
-          accounts: [{ id: 'act_1034406624919675', name: 'SMB_PRACTIHOGAR_ARS' }],
+          accounts: [{ id: 'act_7000000000001001', name: 'SMB_CUENTADEMO_ARS' }],
         }),
         {
           status: 200,
@@ -108,7 +108,7 @@ describe('POST /api/paid-media/timeline/accounts', () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      accounts: [{ id: 'act_1034406624919675', name: 'SMB_PRACTIHOGAR_ARS' }],
+      accounts: [{ id: 'act_7000000000001001', name: 'SMB_CUENTADEMO_ARS' }],
     });
   });
 });

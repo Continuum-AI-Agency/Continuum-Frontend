@@ -27,10 +27,10 @@ describe('buildEntityPathLabel', () => {
 
   it('carries an account ref so a cross-account row can name its source', () => {
     const hierarchy = entityHierarchySchema.parse({
-      account: { id: 'act_1384888738409913', name: 'Privalia MX | ACQ | Mobile Installs' },
+      account: { id: 'act_7000000000001010', name: 'MarcaGris MX | ACQ | Mobile Installs' },
       campaign: { id: '7', name: 'Spring Sale' },
     });
-    expect(hierarchy.account?.name).toBe('Privalia MX | ACQ | Mobile Installs');
+    expect(hierarchy.account?.name).toBe('MarcaGris MX | ACQ | Mobile Installs');
   });
 
   it('OMITS the account from the label by default', () => {

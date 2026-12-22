@@ -1,6 +1,6 @@
 {
  "_source": "Real optimizer_list_portfolios rows, 2026-11-02 (as ramibuisel@gmail.com, session revoked).",
- "easyFitMeta": [
+ "marcaUnoMeta": [
   {
    "id": "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4",
    "mode": "balanced",
@@ -19,7 +19,7 @@
    "daily_total": 2795,
    "period_start": null,
    "roster_state": "present",
-   "ad_account_id": "act_521903353286118",
+   "ad_account_id": "act_700000000001009",
    "budget_source": "observed",
    "period_budget": null,
    "target_metric": null,
@@ -75,7 +75,7 @@
    "daily_total": 3000,
    "period_start": "2026-11-01",
    "roster_state": "present",
-   "ad_account_id": "act_521903353286118",
+   "ad_account_id": "act_700000000001009",
    "budget_source": "fixed",
    "period_budget": 90000,
    "target_metric": null,
@@ -131,7 +131,7 @@
    "daily_total": 460,
    "period_start": null,
    "roster_state": "absent",
-   "ad_account_id": "act_521903353286118",
+   "ad_account_id": "act_700000000001009",
    "budget_source": "fixed",
    "period_budget": null,
    "target_metric": null,
@@ -170,7 +170,7 @@
    "goal_as_platform_cost_cap": false
   }
  ],
- "easyFitGoogle": [
+ "marcaUnoGoogle": [
   {
    "id": "b9cebbcf-2832-440a-b326-3af20c19be37",
    "mode": "efficiency",
@@ -189,7 +189,7 @@
    "daily_total": 1870,
    "period_start": null,
    "roster_state": "present",
-   "ad_account_id": "5251780631",
+   "ad_account_id": "7000001004",
    "budget_source": "observed",
    "period_budget": null,
    "target_metric": null,
@@ -232,7 +232,7 @@
   {
    "id": "5aaf5931-7407-4940-aab6-52e914bced45",
    "mode": "balanced",
-   "name": "Test \u2014 Google Ads (Easy Fit)",
+   "name": "Test \u2014 Google Ads (Marca Uno)",
    "level": "campaign",
    "status": "active",
    "currency": "MXN",
@@ -247,7 +247,7 @@
    "daily_total": 0,
    "period_start": null,
    "roster_state": "present",
-   "ad_account_id": "5251780631",
+   "ad_account_id": "7000001004",
    "budget_source": "observed",
    "period_budget": null,
    "target_metric": null,
@@ -288,11 +288,11 @@
    "goal_as_platform_cost_cap": false
   }
  ],
- "vivo47Google": [
+ "agenciaDemoGoogle": [
   {
    "id": "e642c737-ddde-4622-af8f-4b5622da98d0",
    "mode": "balanced",
-   "name": "Test 1 \u2014 Google Ads (Vivo 47)",
+   "name": "Test 1 \u2014 Google Ads (Agencia Demo)",
    "level": "campaign",
    "status": "active",
    "currency": "MXN",
@@ -307,7 +307,7 @@
    "daily_total": 1629,
    "period_start": null,
    "roster_state": "present",
-   "ad_account_id": "3710693645",
+   "ad_account_id": "7000001002",
    "budget_source": "observed",
    "period_budget": null,
    "target_metric": null,
@@ -367,7 +367,7 @@
    "daily_total": 100,
    "period_start": null,
    "roster_state": "present",
-   "ad_account_id": "6619636193",
+   "ad_account_id": "7000001005",
    "budget_source": "observed",
    "period_budget": null,
    "target_metric": null,

@@ -47,7 +47,7 @@ afterEach(() => {
   reset();
 });
 
-const ctx = { brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64' } as HomeBoardContext;
+const ctx = { brandId: '00000000-0000-4000-8000-0000000c1e01' } as HomeBoardContext;
 const tileOf = (size: HomeBoardTile['size'] = 's'): HomeBoardTile => ({
   id: 'market',
   size,

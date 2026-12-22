@@ -11,7 +11,7 @@ import {
 import { adAccountSignalsFrom } from '@/lib/optimizer/adAccountSignals';
 import { type AdAccountQueries, readsFromQueries } from './useAdAccountReading';
 
-// Easy Fit's production rows of 2026-11-02 (brands 6f597f42 for Google, 148583e0 for Meta):
+// Marca Uno's production rows of 2026-11-02 (brands c1e00001 for Google, c1e00002 for Meta):
 // optimizer_list_portfolios, two of optimizer_get_platform_cards('google_ads'),
 // optimizer_get_account_platform_metrics('d7') of each brand and optimizer_get_account_read's
 // candidates.
@@ -20,7 +20,7 @@ const REAL = {
     {
       id: 'b9cebbcf-2832-440a-b326-3af20c19be37',
       name: 'Leads // Google Ads only',
-      ad_account_id: '5251780631',
+      ad_account_id: '7000001004',
       objective: 'lead',
       level: 'campaign',
       mode: 'efficiency',
@@ -49,8 +49,8 @@ const REAL = {
     },
     {
       id: '5aaf5931-7407-4940-aab6-52e914bced45',
-      name: 'Test — Google Ads (Easy Fit)',
-      ad_account_id: '5251780631',
+      name: 'Test — Google Ads (Marca Uno)',
+      ad_account_id: '7000001004',
       objective: 'lead',
       level: 'campaign',
       mode: 'balanced',
@@ -82,7 +82,7 @@ const REAL = {
     {
       id: '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4',
       name: 'Leads // Google Ads only',
-      ad_account_id: 'act_521903353286118',
+      ad_account_id: 'act_700000000001009',
       objective: 'lead',
       level: 'adset',
       mode: 'balanced',
@@ -112,7 +112,7 @@ const REAL = {
     {
       id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
       name: 'Conversaciones Whatsapp',
-      ad_account_id: 'act_521903353286118',
+      ad_account_id: 'act_700000000001009',
       objective: 'conversations',
       level: 'adset',
       mode: 'efficiency',
@@ -142,7 +142,7 @@ const REAL = {
     {
       id: 'ec956b3d-c9b1-48ea-b55b-bda303e68f79',
       name: 'Tours Programados - Octubre',
-      ad_account_id: 'act_521903353286118',
+      ad_account_id: 'act_700000000001009',
       objective: 'purchase',
       level: 'adset',
       mode: 'balanced',
@@ -178,7 +178,7 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        'Search | Octubre | Easy Fit is ELIGIBLE with $350 MXN/day of budget and showed no ad for 7 days. Google says: SERVING_STATUS_SUSPENDED. Fix it in Google Ads; nothing here changes it.',
+        'Search | Octubre | Marca Uno is ELIGIBLE with $350 MXN/day of budget and showed no ad for 7 days. Google says: SERVING_STATUS_SUSPENDED. Fix it in Google Ads; nothing here changes it.',
       evidence: { rule: 'G12', severity: 'high' },
       platform_card: {
         reasons: ['SERVING_STATUS_SUSPENDED'],
@@ -187,7 +187,7 @@ const REAL = {
         dark_days: 7,
         dark_since: '2026-10-26',
         account_wide: false,
-        campaign_name: 'Search | Octubre | Easy Fit',
+        campaign_name: 'Search | Octubre | Marca Uno',
         budget_per_day: 350,
         disapproved_ads: 0,
       },
@@ -262,7 +262,7 @@ const REAL = {
   metrics: {
     window: { label: 'd7', since: '2026-10-25', until: '2026-10-31', ends_yesterday: false },
     read_at: '2026-11-02T19:43:05.779080Z',
-    brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    brand_id: '00000000-0000-4000-8000-0000000c1e01',
     autopilot: { on: 0, total: 2 },
     portfolios: { counted: 0, excluded: [] },
     prior_window: { label: 'd7', since: '2026-10-18', until: '2026-10-24', ends_yesterday: false },
@@ -285,15 +285,15 @@ const REAL = {
       {
         spend: null,
         accounts: [
-          { currency: 'USD', ingested: false, account_id: '1230084535936402' },
-          { currency: 'USD', ingested: false, account_id: '1277692437548208' },
-          { currency: 'USD', ingested: false, account_id: '1317403313414407' },
-          { currency: 'USD', ingested: false, account_id: '1472300554278005' },
-          { currency: 'MXN', ingested: false, account_id: '1474284901098956' },
-          { currency: 'MXN', ingested: false, account_id: '521903353286118' },
-          { currency: 'USD', ingested: false, account_id: '719747577886315' },
-          { currency: 'MXN', ingested: false, account_id: '788361201542233' },
-          { currency: 'USD', ingested: false, account_id: '905635138680924' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001005' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001007' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001009' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001011' },
+          { currency: 'MXN', ingested: false, account_id: '7000000000001012' },
+          { currency: 'MXN', ingested: false, account_id: '700000000001009' },
+          { currency: 'USD', ingested: false, account_id: '700000000001010' },
+          { currency: 'MXN', ingested: false, account_id: '700000000001011' },
+          { currency: 'USD', ingested: false, account_id: '700000000001012' },
         ],
         coverage: 'portfolios',
         currency: null,
@@ -307,7 +307,7 @@ const REAL = {
       },
       {
         spend: 29.094547,
-        accounts: [{ currency: 'MXN', ingested: true, account_id: '5251780631' }],
+        accounts: [{ currency: 'MXN', ingested: true, account_id: '7000001004' }],
         coverage: 'account',
         currency: 'MXN',
         platform: 'google_ads',
@@ -373,7 +373,7 @@ const REAL = {
   metaMetrics: {
     window: { label: 'd7', since: '2026-10-26', until: '2026-11-01', ends_yesterday: false },
     read_at: '2026-11-02T19:43:09.786494Z',
-    brand_id: '148583e0-5538-462b-8d3a-acd25b80344e',
+    brand_id: '00000000-0000-4000-8000-0000000c1e02',
     autopilot: { on: 2, total: 3 },
     portfolios: {
       counted: 2,
@@ -407,10 +407,10 @@ const REAL = {
       {
         spend: 24543.57,
         accounts: [
-          { currency: 'USD', ingested: false, account_id: '1296885445611472' },
-          { currency: 'USD', ingested: false, account_id: '1472300554278005' },
-          { currency: 'MXN', ingested: false, account_id: '1474284901098956' },
-          { currency: 'MXN', ingested: true, account_id: '521903353286118' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001008' },
+          { currency: 'USD', ingested: false, account_id: '7000000000001011' },
+          { currency: 'MXN', ingested: false, account_id: '7000000000001012' },
+          { currency: 'MXN', ingested: true, account_id: '700000000001009' },
         ],
         coverage: 'portfolios',
         currency: 'MXN',
@@ -441,7 +441,7 @@ const REAL = {
       },
       {
         spend: 0,
-        accounts: [{ currency: 'MXN', ingested: true, account_id: '5251780631' }],
+        accounts: [{ currency: 'MXN', ingested: true, account_id: '7000001004' }],
         coverage: 'account',
         currency: 'MXN',
         platform: 'google_ads',
@@ -481,15 +481,15 @@ const META_METRICS = AccountPlatformMetricsSchema.parse(REAL.metaMetrics);
 const ACCOUNTS: AdAccount[] = [
   {
     platform: 'meta_ads',
-    account_id: 'act_521903353286118',
-    name: 'Easyfit',
+    account_id: 'act_700000000001009',
+    name: 'Marcauno',
     status: null,
     currency: 'MXN',
   },
   {
     platform: 'google_ads',
-    account_id: '5251780631',
-    name: 'Easy Fit 2026',
+    account_id: '7000001004',
+    name: 'Marca Uno 2026',
     status: null,
     currency: null,
   },
@@ -513,7 +513,7 @@ const google = (overrides: Partial<AdAccountQueries> = {}): AdAccountQueries => 
 const meta = (overrides: Partial<AdAccountQueries> = {}): AdAccountQueries => ({
   ...google(),
   platform: 'meta',
-  adAccountId: 'act_521903353286118',
+  adAccountId: 'act_700000000001009',
   currency: 'MXN',
   portfolios: META_PORTFOLIOS,
   metrics: { status: 'ready', metrics: META_METRICS },
@@ -527,10 +527,10 @@ describe('readsFromQueries', () => {
   it("resolves the brand's Google Ads customer on the Google tab and keeps its portfolios", () => {
     const { reads, loading } = readsFromQueries(google());
     expect(loading).toBe(false);
-    expect(reads.accountId).toBe('5251780631');
+    expect(reads.accountId).toBe('7000001004');
     expect(reads.portfolios.map((portfolio) => portfolio.name)).toEqual([
       'Leads // Google Ads only',
-      'Test — Google Ads (Easy Fit)',
+      'Test — Google Ads (Marca Uno)',
     ]);
     // The grant row carries no currency; the portfolio stamped at creation does.
     expect(reads.currency).toBe('MXN');
@@ -586,7 +586,7 @@ describe('readsFromQueries', () => {
     expect(failed.missing?.[0]?.input).toBe('cards');
   });
 
-  it('feeds the reading: Easy Fit Google opens with its suspension, Easy Fit Meta on autopilot', () => {
+  it('feeds the reading: Marca Uno Google opens with its suspension, Marca Uno Meta on autopilot', () => {
     const googleReading = readAdAccount(adAccountSignalsFrom(readsFromQueries(google()).reads));
     expect(googleReading.mode).toBe('fix');
     expect(googleReading.board[0]?.module).toBe('auction');

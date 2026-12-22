@@ -13,7 +13,7 @@ import {
   sumPlatformFigures,
 } from './portfolioFigure';
 
-// "Tours Programados" (Easy Fit), the case that opened this: autopilot's last cycle ran on
+// "Tours Programados" (Marca Uno), the case that opened this: autopilot's last cycle ran on
 // Oct 15, and on Oct 26 the list priced that cycle's window as if it were this week's.
 const TOURS = {
   id: 'tours',

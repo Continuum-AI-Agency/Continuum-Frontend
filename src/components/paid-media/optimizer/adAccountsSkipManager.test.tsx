@@ -19,15 +19,15 @@ const MCC = {
 };
 const CLIENT = {
   platform: 'google_ads',
-  account_id: '5251780631',
-  name: 'Easy Fit',
+  account_id: '7000001004',
+  name: 'Marca Uno',
   status: null,
   currency: 'MXN',
 };
 const META = {
   platform: 'meta_ads',
-  account_id: 'act_521903353286118',
-  name: 'Easyfit',
+  account_id: 'act_700000000001009',
+  name: 'Marcauno',
   status: '1',
   currency: 'MXN',
 };

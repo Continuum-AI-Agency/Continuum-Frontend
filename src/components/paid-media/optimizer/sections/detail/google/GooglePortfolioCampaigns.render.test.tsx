@@ -19,7 +19,7 @@ import { autopilotLine, GooglePortfolioCampaignsView } from './GooglePortfolioCa
 afterEach(cleanup);
 
 const MEMBERS = [
-  { platform: 'google_ads', entityId: EKATAR, name: 'VIVO 47-EKATAR', channelType: 'SEARCH' },
+  { platform: 'google_ads', entityId: EKATAR, name: 'AGENCIA DEMO-EKATAR', channelType: 'SEARCH' },
   {
     platform: 'google_ads',
     entityId: VALLE_REAL,

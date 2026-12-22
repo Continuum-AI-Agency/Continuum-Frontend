@@ -28,7 +28,7 @@ describe('accountCountsFrom', () => {
   });
 });
 
-// PP-DT-E-home-setup-mode-mcc-mismatch (deep test 2026-10-31): The Sound Vault's only assignment
+// PP-DT-E-home-setup-mode-mcc-mismatch (deep test 2026-10-31): Marca Sonido's only assignment
 // is a Google Ads manager (MCC). The setup gate (hasAnyAccount) counted it, so the Home rendered
 // the data overview with no checklist, while the reading (accountCountsFrom) did not and said
 // "Setting up · Opens with Setup". One notion of an account the Home reads, for both.
@@ -88,7 +88,7 @@ describe('portfolioSignalsFrom', () => {
     ]);
   });
 
-  // PP-DT-E-home-approve-client-executes: Pink Elephant's portfolio (platforms google_ads,
+  // PP-DT-E-home-approve-client-executes: Marca Rosa's portfolio (platforms google_ads,
   // platform_writes {google_ads: false}) is one Continuum cannot write for.
   it('reads whether Continuum may write any platform the portfolio is on', () => {
     const canWrite = (row: Record<string, unknown>) =>

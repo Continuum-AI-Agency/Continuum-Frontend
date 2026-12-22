@@ -7,11 +7,11 @@ import {
   homeCreativeSpotlightReadSchema,
 } from './creativeSpotlight';
 
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const BRAND = '00000000-0000-4000-8000-0000000c1e01';
 
 const videoAd = {
-  adId: '120252021696220236',
-  adAccountId: 'act_521903353286118',
+  adId: '700000000000001051',
+  adAccountId: 'act_700000000001009',
   adName: 'ALEIRA // PRIMER MES $12 (3) // AGOSTO',
   title: 'Primer mes $12',
   format: 'video' as const,

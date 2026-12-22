@@ -7,11 +7,11 @@ test('expands nested PSD/AI and fonts, skips macOS files, preserves AE packages 
     new File([zipSync(entries)], name);
   const bytes = new Uint8Array([1, 2, 3]);
   const designs = zip('designs.zip', {
-    'VIVO/PAUTAS.ai': bytes,
-    'VIVO/PAUTAS-14.psd': bytes,
-    '__MACOSX/VIVO/._PAUTAS.ai': bytes,
-    'VIVO/._PAUTAS-14.psd': bytes,
-    'VIVO/Fonts/Brand.otf': bytes,
+    'AGENCIA/PAUTAS.ai': bytes,
+    'AGENCIA/PAUTAS-14.psd': bytes,
+    '__MACOSX/AGENCIA/._PAUTAS.ai': bytes,
+    'AGENCIA/._PAUTAS-14.psd': bytes,
+    'AGENCIA/Fonts/Brand.otf': bytes,
     'preview.jpg': bytes,
   });
   const ae = zip('project.zip', { 'project.aep': bytes, 'footage.psd': bytes });
@@ -50,7 +50,7 @@ test('a web component project stays one ZIP, even with a Photoshop file among it
   expect(files).toEqual([project]);
 });
 
-// EasyFit 2026-11-12: "Neusa Font.zip" beside an Illustrator file stayed a ZIP, every ZIP counts as
+// MarcaUno 2026-11-12: "Neusa Font.zip" beside an Illustrator file stayed a ZIP, every ZIP counts as
 // a project, so it was uploaded as a template that never parsed and its fonts never reached the
 // font library. A ZIP of nothing but fonts opens into them; a package that carries fonts does not.
 test('a ZIP of only fonts opens into its fonts; a page that ships its fonts stays one package', async () => {

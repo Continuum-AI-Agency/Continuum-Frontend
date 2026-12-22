@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, screen, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
-// PP-DT-B-suspended-account-buried-as-low-card: on Easy Fit's Google tab (2026-10-31) the one
+// PP-DT-B-suspended-account-buried-as-low-card: on Marca Uno's Google tab (2026-10-31) the one
 // fact that mattered — Google showed no ad in the whole account for five days — rendered as
 // "Google · Lead · Low · Delivery" near the bottom, under "$0.00 MXN/mo · results". A card with
 // no money on it takes the engine's severity, an account that shows no ad leads the list, and
@@ -54,7 +54,7 @@ const accountDark = card({
   evidence: { rule: 'G12', severity: 'high' },
   platform_card: {
     variant: 'google_delivery_issue',
-    campaign_name: 'Search | Octubre | Easy Fit',
+    campaign_name: 'Search | Octubre | Marca Uno',
     reasons: ['SERVING_STATUS_SUSPENDED', 'BUDGET_CONSTRAINED'],
     dark_days: 5,
     currency: 'MXN',

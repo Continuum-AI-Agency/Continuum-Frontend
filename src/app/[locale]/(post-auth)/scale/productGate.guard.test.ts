@@ -1,6 +1,6 @@
 // Every page under /scale is Performance+ and sits behind the paid-media product gate
 // (PP-DT-C-campaign-canvas-skips-product-gate). The gate is called per page, so a page added
-// under the segment without it opened for a brand with no plan: Diésel landed on the billing
+// under the segment without it opened for a brand with no plan: MarcaJade landed on the billing
 // gate from /scale, ?tab=…, and /scale/approvals, and on a working Campaign Canvas — Save,
 // Propose via Jaina, Validate — from /scale/campaign-canvas. This reads every page of the
 // segment, so the next one cannot be added without the gate.

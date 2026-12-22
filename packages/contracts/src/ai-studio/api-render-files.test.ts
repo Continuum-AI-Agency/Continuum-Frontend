@@ -16,7 +16,7 @@ import {
 } from './api-renders';
 import { matchOutputFormat } from './render-output-format';
 
-const BRAND = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const BRAND = '00000000-0000-4000-8000-0000000c1e04';
 
 describe('encode files', () => {
   it('keeps the template container when files is unset', () => {
@@ -164,8 +164,8 @@ describe('job additions', () => {
     const parsed = apiRenderJobSchema.parse({
       ...job,
       templateSource: {
-        assetId: '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088',
-        versionId: '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088',
+        assetId: '00000000-0000-4000-8000-0000000c1e04',
+        versionId: '00000000-0000-4000-8000-0000000c1e04',
         sha256: 'a'.repeat(64),
       },
     });

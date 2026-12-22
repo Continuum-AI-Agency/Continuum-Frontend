@@ -10,23 +10,23 @@ Object.assign(globalThis, {
 });
 
 // The two brands the admin reports name by hand (#276 / #278), plus a decoy that must
-// disappear when the search narrows. The owner email on the VIVO row deliberately shares
+// disappear when the search narrows. The owner email on the AGENCIA row deliberately shares
 // no characters with the search terms, so a match there can only have come from the
-// brand's own name -- an email containing "vivo47" would make #278 pass for free.
-const VIVO: AdminBrandOption = {
-  id: 'd666c706-8ffd-4ade-a1b1-cb9f71b25831',
-  brand_name: 'VIVO 47 Center',
+// brand's own name -- an email containing "agenciademo" would make #278 pass for free.
+const AGENCIA: AdminBrandOption = {
+  id: '00000000-0000-4000-8000-0000000c1e05',
+  brand_name: 'AGENCIA DEMO Center',
   tier: 1,
   active: true,
   ownerEmail: 'admin@grupo-comercial.example.com',
 };
 
-const EVIE: AdminBrandOption = {
+const USUARIO_DEMO: AdminBrandOption = {
   id: '11111111-2222-4333-8444-555555555555',
-  brand_name: "eviechamps123's Brand",
+  brand_name: "usuario123's Brand",
   tier: 1,
   active: true,
-  ownerEmail: 'eviechamps123@extremely-long-provider.example.com',
+  ownerEmail: 'usuario123@extremely-long-provider.example.com',
 };
 
 const NO_OWNER: AdminBrandOption = {
@@ -37,7 +37,7 @@ const NO_OWNER: AdminBrandOption = {
   ownerEmail: null,
 };
 
-const BRANDS = [VIVO, EVIE, NO_OWNER];
+const BRANDS = [AGENCIA, USUARIO_DEMO, NO_OWNER];
 
 function openPicker(value = '') {
   render(
@@ -62,7 +62,7 @@ describe('BrandTransferCombobox rows (#276)', () => {
   it('shows each brand name and its FULL owner email, on separate lines', () => {
     openPicker();
 
-    for (const brand of [VIVO, EVIE]) {
+    for (const brand of [AGENCIA, USUARIO_DEMO]) {
       expect(screen.getByText(brand.brand_name)).toBeTruthy();
       // Not `toContain` on a joined label: the email must be its own complete text node,
       // which is what an ellipsis in the middle of it would break.
@@ -86,7 +86,7 @@ describe('BrandTransferCombobox rows (#276)', () => {
     render(
       <BrandTransferCombobox
         brands={BRANDS}
-        value={EVIE.id}
+        value={USUARIO_DEMO.id}
         onChange={() => {}}
         placeholder="Choose destination brand"
       />,
@@ -95,8 +95,8 @@ describe('BrandTransferCombobox rows (#276)', () => {
     const label = screen.getByTestId('brand-picker-trigger-label');
     expect(label.className).not.toContain('truncate');
     expect(label.querySelectorAll('.truncate')).toHaveLength(0);
-    expect(label.textContent).toContain(EVIE.brand_name);
-    expect(label.textContent).toContain(EVIE.ownerEmail as string);
+    expect(label.textContent).toContain(USUARIO_DEMO.brand_name);
+    expect(label.textContent).toContain(USUARIO_DEMO.ownerEmail as string);
   });
 
   it('falls back to the id suffix when a brand has no owner', () => {
@@ -113,33 +113,33 @@ describe('BrandTransferCombobox search (#278)', () => {
   afterEach(cleanup);
 
   it.each([
-    'VIVO 47 center',
-    'vivo47',
-    'Vivo 47',
-    '47 center',
-  ])('finds "VIVO 47 Center" for %p', (query) => {
+    'AGENCIA DEMO center',
+    'agenciademo',
+    'Agencia Demo',
+    'demo center',
+  ])('finds "AGENCIA DEMO Center" for %p', (query) => {
     const input = openPicker();
     search(input, query);
 
-    expect(screen.getByText(VIVO.brand_name)).toBeTruthy();
+    expect(screen.getByText(AGENCIA.brand_name)).toBeTruthy();
     expect(screen.queryByText('No brands found.')).toBeNull();
   });
 
   it('narrows to the matching brand instead of listing everything', () => {
     const input = openPicker();
-    search(input, 'VIVO 47 center');
+    search(input, 'AGENCIA DEMO center');
 
-    expect(screen.getByText(VIVO.brand_name)).toBeTruthy();
-    expect(screen.queryByText(EVIE.brand_name)).toBeNull();
+    expect(screen.getByText(AGENCIA.brand_name)).toBeTruthy();
+    expect(screen.queryByText(USUARIO_DEMO.brand_name)).toBeNull();
     expect(screen.queryByText(NO_OWNER.brand_name)).toBeNull();
   });
 
   it('matches on the owner email too', () => {
     const input = openPicker();
-    search(input, 'eviechamps123@');
+    search(input, 'usuario123@');
 
-    expect(screen.getByText(EVIE.brand_name)).toBeTruthy();
-    expect(screen.queryByText(VIVO.brand_name)).toBeNull();
+    expect(screen.getByText(USUARIO_DEMO.brand_name)).toBeTruthy();
+    expect(screen.queryByText(AGENCIA.brand_name)).toBeNull();
   });
 
   it('reports an empty list only when nothing matches', () => {

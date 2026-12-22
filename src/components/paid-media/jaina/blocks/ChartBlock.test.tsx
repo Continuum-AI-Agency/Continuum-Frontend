@@ -150,7 +150,7 @@ const lineBlock = (points: number, seriesKeys: string[] = ['spend']): ChartBlock
     block_id: `trend-${points}`,
     category: 'chart',
     scope: 'account',
-    title: 'Performance Trend — act_521903353286118',
+    title: 'Performance Trend — act_700000000001009',
     priority: 'primary',
     provenance: null,
     grounding: null,

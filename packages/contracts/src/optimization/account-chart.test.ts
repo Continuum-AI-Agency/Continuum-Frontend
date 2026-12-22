@@ -148,8 +148,8 @@ describe('the shapes parse the data a detector actually emits', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The four candidates below are VERBATIM from the live Easy Fit account
-// (act_521903353286118, brand 6f597f42…, read of 2026-09-21), captured by running the real
+// The four candidates below are VERBATIM from the live Marca Uno account
+// (act_700000000001009, brand c1e00001…, read of 2026-09-21), captured by running the real
 // detectors over the real gathered packet. They are the whole reason this check exists: three
 // of them draw the figure they lead with and one does not, and no test written from
 // imagination would have produced that mixture.

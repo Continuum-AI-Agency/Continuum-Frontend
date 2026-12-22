@@ -14,7 +14,7 @@ const defaultIntegrationsReturn = {
       accounts: [
         {
           integrationAccountId: 'integration-1',
-          externalAccountId: 'act_9530520017061961',
+          externalAccountId: 'act_7000000000001025',
           name: 'Parsed Inc',
         },
       ],
@@ -62,8 +62,8 @@ describe('AdAccountSelector', () => {
         json: () =>
           Promise.resolve({
             accounts: [
-              { id: 'act_1034406624919675', name: 'SMB_PRACTIHOGAR_ARS' },
-              { id: 'act_9530520017061961', name: 'Parsed Inc' },
+              { id: 'act_7000000000001001', name: 'SMB_CUENTADEMO_ARS' },
+              { id: 'act_7000000000001025', name: 'Parsed Inc' },
             ],
           }),
       } as Response),
@@ -92,7 +92,7 @@ describe('AdAccountSelector', () => {
     });
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_1034406624919675');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001001');
     });
   });
 
@@ -109,7 +109,7 @@ describe('AdAccountSelector', () => {
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001025');
     });
   });
 
@@ -143,7 +143,7 @@ describe('AdAccountSelector', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
-  // The merged list is [act_1034406624919675 (SMB), act_9530520017061961 (Parsed Inc)].
+  // The merged list is [act_7000000000001001 (SMB), act_7000000000001025 (Parsed Inc)].
   // Only the second is assigned to the brand.
 
   it('with assignedAccountIds, auto-selects an ASSIGNED account and skips the unassigned first row', async () => {
@@ -152,15 +152,15 @@ describe('AdAccountSelector', () => {
         brandId="brand_123"
         selectedAccountId={null}
         onSelect={mockSelect}
-        assignedAccountIds={['act_9530520017061961']}
+        assignedAccountIds={['act_7000000000001025']}
       />,
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001025');
     });
     // Never the unassigned account, even though it is first in the merged list.
-    expect(mockSelect).not.toHaveBeenCalledWith('act_1034406624919675');
+    expect(mockSelect).not.toHaveBeenCalledWith('act_7000000000001001');
   });
 
   it('matches assigned ids prefix-insensitively (bare vs act_)', async () => {
@@ -169,12 +169,12 @@ describe('AdAccountSelector', () => {
         brandId="brand_123"
         selectedAccountId={null}
         onSelect={mockSelect}
-        assignedAccountIds={['9530520017061961']}
+        assignedAccountIds={['7000000000001025']}
       />,
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001025');
     });
   });
 
@@ -182,14 +182,14 @@ describe('AdAccountSelector', () => {
     render(
       <AdAccountSelector
         brandId="brand_123"
-        selectedAccountId="act_1034406624919675"
+        selectedAccountId="act_7000000000001001"
         onSelect={mockSelect}
-        assignedAccountIds={['act_9530520017061961']}
+        assignedAccountIds={['act_7000000000001025']}
       />,
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_9530520017061961');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001025');
     });
   });
 
@@ -219,7 +219,7 @@ describe('AdAccountSelector', () => {
     );
 
     await waitFor(() => {
-      expect(mockSelect).toHaveBeenCalledWith('act_1034406624919675');
+      expect(mockSelect).toHaveBeenCalledWith('act_7000000000001001');
     });
   });
 });

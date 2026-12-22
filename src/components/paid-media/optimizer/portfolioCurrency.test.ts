@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { portfolioCurrency } from './portfolioCurrency';
 
-// PP-DT-E-google-portfolio-money-without-currency (deep test 2026-10-31). Easy Fit 2026's Google
+// PP-DT-E-google-portfolio-money-without-currency (deep test 2026-10-31). Marca Uno 2026's Google
 // portfolio b9cebbcf is stamped MXN (optimizer_list_portfolios), but its detail hero printed
 // "24.13" beside a headline that said "$24.13 MXN": the hero was handed the selected META
 // account's currency, and a Google customer's account row carries none. A portfolio's money is

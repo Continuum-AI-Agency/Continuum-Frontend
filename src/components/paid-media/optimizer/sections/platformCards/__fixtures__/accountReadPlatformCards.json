@@ -92,7 +92,7 @@
   "narrative": "The account is experiencing increased auction pressure, with cost per thousand up 23% to 47.71 MXN from 38.66 MXN, while the click rate remained stable. This indicates the auction environment has become more expensive, impacting daily spend by 233 MXN. The first step should be to investigate the competitive landscape and bidding strategies to mitigate the rising costs.",
   "candidates": [
    {
-    "id": "auction_pressure:act_521903353286118",
+    "id": "auction_pressure:act_700000000001009",
     "cta": {
      "kind": "none",
      "target_id": null
@@ -186,10 +186,10 @@
      "action": {
       "ref": {
        "id": "20775796216",
-       "name": "VIVO 47-EKATAR",
+       "name": "AGENCIA DEMO-EKATAR",
        "level": "campaign",
        "platform": "google_ads",
-       "accountId": "3710693645",
+       "accountId": "7000001002",
        "nativeLevel": "campaign"
       },
       "kind": "set_budget",
@@ -200,10 +200,10 @@
        "currency": "MXN",
        "ownerRef": {
         "id": "20775796216",
-        "name": "VIVO 47-EKATAR",
+        "name": "AGENCIA DEMO-EKATAR",
         "level": "campaign",
         "platform": "google_ads",
-        "accountId": "3710693645",
+        "accountId": "7000001002",
         "nativeLevel": "campaign"
        },
        "nativeBudgetId": "13134103565"
@@ -214,7 +214,7 @@
      "portfolio_id": "7a7a7a7a-0000-4000-8000-0000000000e3",
      "recommendation_id": "099715be-19c7-4c04-9cac-1e416391498a"
     },
-    "impact_basis": "VIVO 47-EKATAR loses 28% of impressions to budget with results at 772.98 MXN, 14% under target. Raise to 1473.75 MXN/day.",
+    "impact_basis": "AGENCIA DEMO-EKATAR loses 28% of impressions to budget with results at 772.98 MXN, 14% under target. Raise to 1473.75 MXN/day.",
     "impact_class": "deferred",
     "result_label": "leads",
     "platform_card": {
@@ -223,7 +223,7 @@
      "projection": null,
      "days_limited": null,
      "result_label": "leads",
-     "campaign_name": "VIVO 47-EKATAR",
+     "campaign_name": "AGENCIA DEMO-EKATAR",
      "budget_per_day": 1179,
      "cost_per_result": 772.9756571888496,
      "proposed_budget_per_day": 1473.75,
@@ -257,34 +257,34 @@
      "action": {
       "ref": {
        "id": "155765678139",
-       "name": "Vivo 47",
+       "name": "Agencia Demo",
        "level": "group",
        "platform": "google_ads",
-       "accountId": "3710693645",
+       "accountId": "7000001002",
        "nativeLevel": "ad_group"
       },
       "kind": "add_keyword",
       "keyword": {
-       "text": "vivo 47 valle real",
+       "text": "agencia demo valle real",
        "matchType": "EXACT"
       }
      },
      "portfolio_id": "7a7a7a7a-0000-4000-8000-0000000000e3",
      "recommendation_id": "12235422-392f-41c7-9cfe-00b7ff3abe17"
     },
-    "impact_basis": "\"vivo 47 valle real\" brought 4 conversions in 30 days at 282.74 MXN each, at or under the 900.00 MXN target, and is not a keyword yet. Add it as an exact keyword to Vivo 47.",
+    "impact_basis": "\"agencia demo valle real\" brought 4 conversions in 30 days at 282.74 MXN each, at or under the 900.00 MXN target, and is not a keyword yet. Add it as an exact keyword to Agencia Demo.",
     "impact_class": "better_price",
     "result_label": "results",
     "platform_card": {
-     "term": "vivo 47 valle real",
+     "term": "agencia demo valle real",
      "variant": "google_promote_term",
      "currency": "MXN",
      "conversions": 4,
      "window_days": 30,
-     "ad_group_name": "Vivo 47",
-     "campaign_name": "VIVO 47-EKATAR",
+     "ad_group_name": "Agencia Demo",
+     "campaign_name": "AGENCIA DEMO-EKATAR",
      "cost_per_result": 282.74,
-     "matched_keyword": "Vivo 47"
+     "matched_keyword": "Agencia Demo"
     },
     "portfolio_ids": [
      "7a7a7a7a-0000-4000-8000-0000000000e3"
@@ -314,21 +314,21 @@
      "action": {
       "ref": {
        "id": "20775796216",
-       "name": "VIVO 47-EKATAR",
+       "name": "AGENCIA DEMO-EKATAR",
        "level": "campaign",
        "platform": "google_ads",
-       "accountId": "3710693645",
+       "accountId": "7000001002",
        "nativeLevel": "campaign"
       },
       "kind": "add_negatives",
       "scope": "campaign",
       "terms": [
        {
-        "text": "vivo 47 center",
+        "text": "agencia demo center",
         "matchType": "EXACT"
        },
        {
-        "text": "vivo 47 la estancia",
+        "text": "agencia demo la estancia",
         "matchType": "EXACT"
        }
       ]
@@ -336,19 +336,19 @@
      "portfolio_id": "7a7a7a7a-0000-4000-8000-0000000000e3",
      "recommendation_id": "655b7c7e-0027-4036-8f21-970ef088a470"
     },
-    "impact_basis": "2 search terms in VIVO 47-EKATAR each cost more than the 900.00 MXN target in 30 days with no conversions, 2171.87 MXN together: \"vivo 47 center\" (1206.34 MXN), \"vivo 47 la estancia\" (965.53 MXN). Add them as exact negatives.",
+    "impact_basis": "2 search terms in AGENCIA DEMO-EKATAR each cost more than the 900.00 MXN target in 30 days with no conversions, 2171.87 MXN together: \"agencia demo center\" (1206.34 MXN), \"agencia demo la estancia\" (965.53 MXN). Add them as exact negatives.",
     "impact_class": "recoverable",
     "result_label": "results",
     "platform_card": {
      "terms": [
       {
-       "term": "vivo 47 center",
+       "term": "agencia demo center",
        "spend": 1206.34,
        "clicks": 36,
        "conversions": 0
       },
       {
-       "term": "vivo 47 la estancia",
+       "term": "agencia demo la estancia",
        "spend": 965.53,
        "clicks": 38,
        "conversions": 0
@@ -358,7 +358,7 @@
      "currency": "MXN",
      "match_type": "EXACT",
      "window_days": 30,
-     "campaign_name": "VIVO 47-EKATAR",
+     "campaign_name": "AGENCIA DEMO-EKATAR",
      "savings_per_day": 72.4
     },
     "portfolio_ids": [
@@ -389,34 +389,34 @@
      "action": {
       "ref": {
        "id": "155765678139",
-       "name": "Vivo 47",
+       "name": "Agencia Demo",
        "level": "group",
        "platform": "google_ads",
-       "accountId": "3710693645",
+       "accountId": "7000001002",
        "nativeLevel": "ad_group"
       },
       "kind": "add_keyword",
       "keyword": {
-       "text": "vivo 47 naciones unidas",
+       "text": "agencia demo naciones unidas",
        "matchType": "EXACT"
       }
      },
      "portfolio_id": "7a7a7a7a-0000-4000-8000-0000000000e3",
      "recommendation_id": "8253de9f-55e6-4961-b537-db114f55b939"
     },
-    "impact_basis": "\"vivo 47 naciones unidas\" brought 4 conversions in 30 days at 379.19 MXN each, at or under the 900.00 MXN target, and is not a keyword yet. Add it as an exact keyword to Vivo 47.",
+    "impact_basis": "\"agencia demo naciones unidas\" brought 4 conversions in 30 days at 379.19 MXN each, at or under the 900.00 MXN target, and is not a keyword yet. Add it as an exact keyword to Agencia Demo.",
     "impact_class": "better_price",
     "result_label": "results",
     "platform_card": {
-     "term": "vivo 47 naciones unidas",
+     "term": "agencia demo naciones unidas",
      "variant": "google_promote_term",
      "currency": "MXN",
      "conversions": 4,
      "window_days": 30,
-     "ad_group_name": "Vivo 47",
-     "campaign_name": "VIVO 47-EKATAR",
+     "ad_group_name": "Agencia Demo",
+     "campaign_name": "AGENCIA DEMO-EKATAR",
      "cost_per_result": 379.19,
-     "matched_keyword": "Vivo 47"
+     "matched_keyword": "Agencia Demo"
     },
     "portfolio_ids": [
      "7a7a7a7a-0000-4000-8000-0000000000e3"
@@ -449,14 +449,14 @@
        "name": "Landing-Goto",
        "level": "campaign",
        "platform": "google_ads",
-       "accountId": "9343596627",
+       "accountId": "7000001006",
        "nativeLevel": "campaign"
       },
       "kind": "add_negatives",
       "scope": "campaign",
       "terms": [
        {
-        "text": "tangassi tequis",
+        "text": "marcaazul tequis",
         "matchType": "EXACT"
        }
       ]
@@ -464,13 +464,13 @@
      "portfolio_id": "7a7a7a7a-0000-4000-8000-0000000000e4",
      "recommendation_id": "2785bb1b-963a-4b7b-8e5f-faf97dc764d9"
     },
-    "impact_basis": "The search term \"tangassi tequis\" (240.07 MXN) in Landing-Goto cost more than the 150.00 MXN target in 30 days with no conversions. Add it as an exact negative.",
+    "impact_basis": "The search term \"marcaazul tequis\" (240.07 MXN) in Landing-Goto cost more than the 150.00 MXN target in 30 days with no conversions. Add it as an exact negative.",
     "impact_class": "recoverable",
     "result_label": "results",
     "platform_card": {
      "terms": [
       {
-       "term": "tangassi tequis",
+       "term": "marcaazul tequis",
        "spend": 240.07,
        "clicks": 51,
        "conversions": 0
@@ -508,14 +508,14 @@
     "capped_by": null,
     "confidence": 1,
     "card_action": null,
-    "impact_basis": "TANGASSI in Necesidades SLP has AVERAGE ad strength and is missing 3 square marketing images, 1 youtube video, 3 headlines, 1 description, 6 sitelinks.",
+    "impact_basis": "MARCAAZUL in Necesidades SLP has AVERAGE ad strength and is missing 3 square marketing images, 1 youtube video, 3 headlines, 1 description, 6 sitelinks.",
     "impact_class": "deferred",
     "result_label": "results",
     "platform_card": {
      "variant": "google_pmax_asset_group",
      "asset_groups": [
       {
-       "name": "TANGASSI",
+       "name": "MARCAAZUL",
        "missing": [
         "3 square marketing images",
         "1 youtube video",
@@ -590,7 +590,7 @@
    "new_creatives": "recommend",
    "audience_change": "recommend"
   },
-  "lead_candidate_id": "auction_pressure:act_521903353286118",
+  "lead_candidate_id": "auction_pressure:act_700000000001009",
   "justification_if_not_max": null
  },
  "model": "gemini-2.5-flash",

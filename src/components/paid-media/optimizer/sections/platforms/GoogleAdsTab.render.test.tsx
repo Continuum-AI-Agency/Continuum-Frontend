@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import type { AdAccount } from '@continuum/contracts';
 import { cleanup } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import recorded from './__fixtures__/google-vivo47-paid-media-metrics.json';
+import recorded from './__fixtures__/google-agenciademo-paid-media-metrics.json';
 import {
   ambiguousAccountOverview,
   ambiguousTopCampaigns,
@@ -17,12 +17,12 @@ import {
 
 afterEach(cleanup);
 
-// Vivo 47's real Google Ads rows (September 2026), run through the paid-media-metrics google
+// Agencia Demo's real Google Ads rows (September 2026), run through the paid-media-metrics google
 // handler's own compute — the payloads the edge returns for account_overview and top_campaigns.
-const VIVO_47: AdAccount = {
+const AGENCIA_DEMO: AdAccount = {
   platform: 'google_ads',
-  account_id: '3710693645',
-  name: 'Vivo 47',
+  account_id: '7000001002',
+  name: 'Agencia Demo',
   status: null,
   currency: 'MXN',
 };
@@ -40,19 +40,19 @@ const tileText = (tile: Element) => ({
 describe('GoogleAdsTabView — from a recorded real response', () => {
   it('opens with a sentence naming spend and what each campaign type bought, at what cost', () => {
     const { getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     expect(getByTestId('google-headline').textContent).toBe(
       'Google spent $55,205 MXN: Search bought 34 conversions at $1,315 MXN and Display bought 88 conversions at $119 MXN.',
     );
     expect(getByTestId('google-subline').textContent).toBe(
-      'Sep 1 – Sep 30·Vivo 47 (3710693645)·attribution: what Google reports',
+      'Sep 1 – Sep 30·Agencia Demo (7000001002)·attribution: what Google reports',
     );
   });
 
   it('renders four to six tiles: spend, conversions, then one per campaign type', () => {
     const { getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     const tiles = [...getByTestId('google-tiles').children];
     expect(tiles.length).toBeGreaterThanOrEqual(4);
@@ -79,7 +79,7 @@ describe('GoogleAdsTabView — from a recorded real response', () => {
 
   it('keeps figures in neutral or state colours, never a platform colour, and draws no chart', () => {
     const { container } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     for (const figure of container.querySelectorAll('[data-testid="figure"]')) {
       expect(figure.className).not.toContain('platform');
@@ -89,7 +89,7 @@ describe('GoogleAdsTabView — from a recorded real response', () => {
 
   it('carries each figure with its provenance in major units — no division by 100', () => {
     const { container } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     const spend = container.querySelector('[data-figure="google.tiles.spend"]');
     expect(spend?.getAttribute('data-figure-raw')).toBe('55205.2636');
@@ -121,13 +121,13 @@ describe('GoogleAdsTabView — when it cannot read', () => {
       <GoogleAdsTabView
         state={{
           status: 'error',
-          account: VIVO_47,
+          account: AGENCIA_DEMO,
           message: 'The caller does not have permission (USER_PERMISSION_DENIED).',
         }}
       />,
     );
     const empty = getByTestId('google-empty-error');
-    expect(empty.textContent).toContain('Google Ads could not be read for Vivo 47');
+    expect(empty.textContent).toContain('Google Ads could not be read for Agencia Demo');
     expect(empty.textContent).toContain('USER_PERMISSION_DENIED');
     expect(queryAllByTestId('figure')).toHaveLength(0);
   });
@@ -137,7 +137,7 @@ describe('GoogleAdsTabView — when it cannot read', () => {
       <GoogleAdsTabView
         state={{
           status: 'error',
-          account: VIVO_47,
+          account: AGENCIA_DEMO,
           message:
             'Google refused this connection’s login (revoked or expired). Reconnect Google in Settings → Integrations.',
           reconnect: true,
@@ -153,7 +153,7 @@ describe('GoogleAdsTabView — when it cannot read', () => {
 describe('GoogleCampaignTypeBreakdown — under the multi-platform frame', () => {
   it('adds only the split by campaign type, without a second headline', () => {
     const { getByTestId, getAllByTestId, queryByTestId } = render(
-      <GoogleCampaignTypeBreakdown state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleCampaignTypeBreakdown state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     expect(getByTestId('google-breakdown').textContent).toContain('By campaign type');
     expect(getAllByTestId('google-tile-group').length).toBe(Math.min(overview.groups.length, 4));
@@ -164,7 +164,7 @@ describe('GoogleCampaignTypeBreakdown — under the multi-platform frame', () =>
   it('says why the split is missing when the read fails, and nothing when there is no grant', () => {
     const failed = render(
       <GoogleCampaignTypeBreakdown
-        state={{ status: 'error', account: VIVO_47, message: 'quota' }}
+        state={{ status: 'error', account: AGENCIA_DEMO, message: 'quota' }}
       />,
     );
     expect(failed.getByTestId('google-breakdown-error').textContent).toContain('quota');
@@ -178,7 +178,7 @@ describe('GoogleAdsTabView — currency and what the Optimizer reads', () => {
   it('says once that the currency is unknown, instead of printing bare figures as if known', () => {
     const { getByTestId } = render(
       <GoogleAdsTabView
-        state={{ status: 'ready', account: { ...VIVO_47, currency: null }, overview }}
+        state={{ status: 'ready', account: { ...AGENCIA_DEMO, currency: null }, overview }}
       />,
     );
     const subline = getByTestId('google-subline').textContent ?? '';
@@ -187,7 +187,7 @@ describe('GoogleAdsTabView — currency and what the Optimizer reads', () => {
 
   it('prints every money figure with its code when the currency is known', () => {
     const { container, getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     expect(getByTestId('google-subline').textContent).not.toContain('currency not reported');
     const money = container.querySelectorAll('[data-figure-currency="MXN"]');
@@ -200,7 +200,7 @@ describe('GoogleAdsTabView — currency and what the Optimizer reads', () => {
 
   it("names what the figures are and when the Optimizer's own reading starts", () => {
     const { getByTestId, queryByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview }} />,
     );
     expect(queryByTestId('google-not-managed')).toBeNull();
     const note = getByTestId('platform-reading-note');
@@ -215,7 +215,7 @@ describe('GoogleAdsTabView — currency and what the Optimizer reads', () => {
     const { queryByTestId } = render(
       <GoogleAdsTabView
         readingNote={false}
-        state={{ status: 'ready', account: VIVO_47, overview }}
+        state={{ status: 'ready', account: AGENCIA_DEMO, overview }}
       />,
     );
     expect(queryByTestId('platform-reading-note')).toBeNull();
@@ -226,7 +226,7 @@ describe('GoogleCampaignTypeBreakdown — currency', () => {
   it('says once that the currency is unknown in its label', () => {
     const { getByTestId } = render(
       <GoogleCampaignTypeBreakdown
-        state={{ status: 'ready', account: { ...VIVO_47, currency: null }, overview }}
+        state={{ status: 'ready', account: { ...AGENCIA_DEMO, currency: null }, overview }}
       />,
     );
     expect(
@@ -244,7 +244,7 @@ describe('an account with no single business result', () => {
 
   it('shows a dash with the reason where conversions and their cost would sit', () => {
     const { getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'ready', account: VIVO_47, overview: ambiguous }} />,
+      <GoogleAdsTabView state={{ status: 'ready', account: AGENCIA_DEMO, overview: ambiguous }} />,
     );
     expect(getByTestId('google-headline').textContent).toBe(
       'Google spent $55,205 MXN. Conversions are not shown: no single result is defined for this account.',
@@ -273,7 +273,7 @@ describe('an account with no single business result', () => {
   it('renders the split by campaign type instead of the shape error', () => {
     const { getByTestId, getAllByTestId, queryByTestId } = render(
       <GoogleCampaignTypeBreakdown
-        state={{ status: 'ready', account: VIVO_47, overview: ambiguous }}
+        state={{ status: 'ready', account: AGENCIA_DEMO, overview: ambiguous }}
       />,
     );
     expect(queryByTestId('google-breakdown-error')).toBeNull();
@@ -300,7 +300,7 @@ describe('no portfolio goal: each result type apart', () => {
     GoogleAccountOverviewSchema.parse(ambiguousAccountOverview),
     GoogleTopCampaignsSchema.parse(ambiguousTopCampaignsByResult),
   );
-  const state = { status: 'ready', account: VIVO_47, overview: apart, resultBucket: null } as const;
+  const state = { status: 'ready', account: AGENCIA_DEMO, overview: apart, resultBucket: null } as const;
 
   it('names each result and its cost in the sentence and on every tile', () => {
     const { getByTestId } = render(<GoogleAdsTabView state={state} />);
@@ -338,7 +338,7 @@ describe('no portfolio goal: each result type apart', () => {
 describe('GoogleAdsTabView — no access, told apart', () => {
   it('tells a viewer their role cannot read Google Ads, and to ask an owner', () => {
     const { getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'no-role', account: VIVO_47 }} />,
+      <GoogleAdsTabView state={{ status: 'no-role', account: AGENCIA_DEMO }} />,
     );
     const empty = getByTestId('google-empty-no-role');
     expect(empty.textContent).toContain('Your role on this brand can’t read Google Ads');
@@ -349,25 +349,25 @@ describe('GoogleAdsTabView — no access, told apart', () => {
 
   it('tells an operator no live Google grant reaches the account, and offers to grant it', () => {
     const { getByTestId } = render(
-      <GoogleAdsTabView state={{ status: 'no-access', account: VIVO_47 }} />,
+      <GoogleAdsTabView state={{ status: 'no-access', account: AGENCIA_DEMO }} />,
     );
     const empty = getByTestId('google-empty-no-access');
-    expect(empty.textContent).toContain('Vivo 47');
+    expect(empty.textContent).toContain('Agencia Demo');
     expect(empty.textContent).toContain('Grant it again in Settings → Integrations');
     expect(empty.querySelector('a')?.textContent).toBe('Connect Google Ads');
   });
 
   it('says under the multi-platform frame why the split is missing', () => {
     const viewer = render(
-      <GoogleCampaignTypeBreakdown state={{ status: 'no-role', account: VIVO_47 }} />,
+      <GoogleCampaignTypeBreakdown state={{ status: 'no-role', account: AGENCIA_DEMO }} />,
     );
     expect(viewer.getByTestId('google-breakdown-error').textContent).toContain('Operator');
     cleanup();
     const ungranted = render(
-      <GoogleCampaignTypeBreakdown state={{ status: 'no-access', account: VIVO_47 }} />,
+      <GoogleCampaignTypeBreakdown state={{ status: 'no-access', account: AGENCIA_DEMO }} />,
     );
     expect(ungranted.getByTestId('google-breakdown-error').textContent).toContain(
-      'no live Google grant reaches Vivo 47',
+      'no live Google grant reaches Agencia Demo',
     );
   });
 });

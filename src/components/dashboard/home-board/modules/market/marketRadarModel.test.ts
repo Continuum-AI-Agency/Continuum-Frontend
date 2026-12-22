@@ -54,7 +54,7 @@ describe('trends — the latest completed generation', () => {
   it('keeps the stored text and the confidence', () => {
     const first = trends.find((item) => item.id === 't1');
     expect(first?.title).toBe('Espacios recreativos que complementan el ejercicio en familia');
-    expect(first?.relevance).toBe('Relevance of t1 to Easy Fit.');
+    expect(first?.relevance).toBe('Relevance of t1 to Marca Uno.');
     expect(first?.confidence).toBe(0.85);
   });
 

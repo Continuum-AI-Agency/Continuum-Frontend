@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 // user/info/ + video/list/, as the fetch-tiktok-data edge function forwards it.
 const EDGE_RESPONSE = {
   platform: 'tiktok',
-  externalAccountId: '-000gMzG46Rj3m4r0BsaWICx27rn7BSIxNZM',
+  externalAccountId: '-000DemoTikTokOpenId0000000000000000',
   userInfo: {
-    open_id: '-000gMzG46Rj3m4r0BsaWICx27rn7BSIxNZM',
+    open_id: '-000DemoTikTokOpenId0000000000000000',
     display_name: 'Continuum AI',
     username: 'continuumai',
     avatar_url: 'https://p16.tiktokcdn.com/avatar.jpeg',

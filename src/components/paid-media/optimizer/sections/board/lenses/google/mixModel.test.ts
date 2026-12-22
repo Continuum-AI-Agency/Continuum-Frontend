@@ -4,15 +4,15 @@ import { formatCurrency } from '../../../../format';
 import { GOOGLE_ACCOUNT_COURSE_SPLIT } from '../../../platformCards/__fixtures__/platformCards';
 import { buildGoogleOverview } from '../../../platforms/googleAdsOverviewModel';
 import {
-  EASYFIT_ACCOUNT,
-  EASYFIT_CAMPAIGNS,
+  MARCAUNO_ACCOUNT,
+  MARCAUNO_CAMPAIGNS,
   PINK_ACCOUNT,
   PINK_CAMPAIGNS,
   PINK_LINES,
-  TANGASSI_ACCOUNT,
-  TANGASSI_CAMPAIGNS,
-  VIVO_ACCOUNT,
-  VIVO_CAMPAIGNS,
+  MARCAAZUL_ACCOUNT,
+  MARCAAZUL_CAMPAIGNS,
+  AGENCIA_ACCOUNT,
+  AGENCIA_CAMPAIGNS,
 } from './__fixtures__/mixAuctionSignalReads';
 import { type FindingCard, shareLabel } from './mixAuctionSignalModel';
 import {
@@ -33,18 +33,18 @@ const finding = (card: PlatformCard): FindingCard => {
   return card;
 };
 
-const easyFit = buildGoogleOverview(EASYFIT_ACCOUNT, EASYFIT_CAMPAIGNS);
-const vivo = buildGoogleOverview(VIVO_ACCOUNT, VIVO_CAMPAIGNS);
+const marcaUno = buildGoogleOverview(MARCAUNO_ACCOUNT, MARCAUNO_CAMPAIGNS);
+const agencia = buildGoogleOverview(AGENCIA_ACCOUNT, AGENCIA_CAMPAIGNS);
 const pink = buildGoogleOverview(PINK_ACCOUNT, PINK_CAMPAIGNS);
-const tangassi = buildGoogleOverview(TANGASSI_ACCOUNT, TANGASSI_CAMPAIGNS);
+const marcaazul = buildGoogleOverview(MARCAAZUL_ACCOUNT, MARCAAZUL_CAMPAIGNS);
 
 function split(model: ReturnType<typeof buildMix>): MixSplit {
   if (model.kind !== 'type' && model.kind !== 'campaign') throw new Error(`got ${model.kind}`);
   return model;
 }
 
-describe('mixByType — Easy Fit, October: Search takes 62% of the spend for 8% of the leads', () => {
-  const mix = mixByType(easyFit, 'leads', 99);
+describe('mixByType — Marca Uno, October: Search takes 62% of the spend for 8% of the leads', () => {
+  const mix = mixByType(marcaUno, 'leads', 99);
 
   it('folds the five campaigns into Search (3) and Performance Max (2), Search first', () => {
     expect(mix?.rows.map((row) => [row.label, row.campaigns, row.spend])).toEqual([
@@ -92,8 +92,8 @@ describe('mixByType — Easy Fit, October: Search takes 62% of the spend for 8% 
 });
 
 describe('mixByType — when the results are not all there', () => {
-  it('Vivo 47: the lead rule counted none per campaign, so only the spend splits', () => {
-    const mix = mixByType(vivo, 'leads', null);
+  it('Agencia Demo: the lead rule counted none per campaign, so only the spend splits', () => {
+    const mix = mixByType(agencia, 'leads', null);
     expect(mix?.results).toBe(0);
     expect(
       mix?.rows.map((row) => [row.label, shareLabel(row.spendShare), row.resultShare]),
@@ -106,8 +106,8 @@ describe('mixByType — when the results are not all there', () => {
     expect(mixTakeaway(mix, 'MXN')).toBe('Search lleva 83% del gasto; Performance Max, 17%.');
   });
 
-  it('Tangassi: no portfolio names the result, so it reads as conversions, priced each', () => {
-    const mix = mixByType(tangassi, null, null);
+  it('MarcaAzul: no portfolio names the result, so it reads as conversions, priced each', () => {
+    const mix = mixByType(marcaazul, null, null);
     expect(mix?.words.many).toBe('conversions');
     expect(mix?.goal).toBeNull();
     if (!mix) throw new Error('no mix');
@@ -116,36 +116,36 @@ describe('mixByType — when the results are not all there', () => {
     );
   });
 
-  it('Pink Elephant runs Search only: there is no split by type', () => {
+  it('Marca Rosa runs Search only: there is no split by type', () => {
     expect(mixByType(pink, 'purchases', null)).toBeNull();
     expect(needsCampaignRead(pink)).toBe(true);
-    expect(needsCampaignRead(easyFit)).toBe(false);
+    expect(needsCampaignRead(marcaUno)).toBe(false);
   });
 });
 
 describe('mixByCampaign — one type, split by campaign', () => {
-  it('Pink Elephant: three Search campaigns, spend only (purchases not counted per campaign)', () => {
+  it('Marca Rosa: three Search campaigns, spend only (purchases not counted per campaign)', () => {
     const mix = mixByCampaign(PINK_CAMPAIGNS, 'purchases', null);
     expect(mix?.kind).toBe('campaign');
     expect(mix?.rows.map((row) => [row.label, shareLabel(row.spendShare)])).toEqual([
-      ['Cursos-pink-elephant-2025', '56%'],
+      ['Cursos-marca-rosa-2025', '56%'],
       ['ITSM 2026', '33%'],
       ['Eventos 2026', '11%'],
     ]);
     expect(mix?.results).toBeNull();
     if (!mix) throw new Error('no mix');
     expect(mixTakeaway(mix, 'MXN')).toBe(
-      'Cursos-pink-elephant-2025 lleva 56% del gasto; ITSM 2026, 33%.',
+      'Cursos-marca-rosa-2025 lleva 56% del gasto; ITSM 2026, 33%.',
     );
   });
 
   it('folds the campaigns past four into one row that never leads', () => {
-    const mix = mixByCampaign(EASYFIT_CAMPAIGNS, 'leads', 99);
+    const mix = mixByCampaign(MARCAUNO_CAMPAIGNS, 'leads', 99);
     expect(mix?.rows.map((row) => row.label)).toEqual([
-      'Easy Fit | Search | Leads formulario',
+      'Marca Uno | Search | Leads formulario',
       'GA 1 EASY',
-      'Easy Fit',
-      'PMax | Octubre | Easy Fit | Leads',
+      'Marca Uno',
+      'PMax | Octubre | Marca Uno | Leads',
       '1 more campaign',
     ]);
     expect(mix?.rows.at(-1)?.results).toBe(8);
@@ -155,7 +155,7 @@ describe('mixByCampaign — one type, split by campaign', () => {
 });
 
 describe('mixByLine — course lines against the split agreed with the client (P4)', () => {
-  it('Pink Elephant, Oct 29: 40 / 17 / 44 against 40 / 20 / 40', () => {
+  it('Marca Rosa, Oct 29: 40 / 17 / 44 against 40 / 20 / 40', () => {
     const lines = mixByLine(finding(PINK_LINES));
     expect(lines?.rows.map((row) => [row.label, row.deviation, row.flagged])).toEqual([
       ['ITSM', 0, false],
@@ -182,7 +182,7 @@ describe('mixByLine — course lines against the split agreed with the client (P
 describe('buildMix — which split the lens draws', () => {
   it('the agreed lines come first, even with a split by type to draw', () => {
     const model = buildMix({
-      overview: easyFit,
+      overview: marcaUno,
       campaigns: null,
       lineCard: finding(PINK_LINES),
       bucket: 'leads',
@@ -193,7 +193,7 @@ describe('buildMix — which split the lens draws', () => {
 
   it('then the split by type, then by campaign', () => {
     const base = { lineCard: null, goal: null } as const;
-    expect(buildMix({ ...base, overview: easyFit, campaigns: null, bucket: 'leads' }).kind).toBe(
+    expect(buildMix({ ...base, overview: marcaUno, campaigns: null, bucket: 'leads' }).kind).toBe(
       'type',
     );
     const byCampaign = buildMix({
@@ -206,9 +206,9 @@ describe('buildMix — which split the lens draws', () => {
   });
 
   it('says why there is no mix with fewer than two parts', () => {
-    const one = buildGoogleOverview(TANGASSI_ACCOUNT, {
-      ...TANGASSI_CAMPAIGNS,
-      rows: TANGASSI_CAMPAIGNS.rows.slice(0, 1),
+    const one = buildGoogleOverview(MARCAAZUL_ACCOUNT, {
+      ...MARCAAZUL_CAMPAIGNS,
+      rows: MARCAAZUL_CAMPAIGNS.rows.slice(0, 1),
     });
     expect(
       buildMix({ overview: one, campaigns: null, lineCard: null, bucket: null, goal: null }),

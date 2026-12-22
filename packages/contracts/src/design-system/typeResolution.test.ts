@@ -151,7 +151,7 @@ describe('resolveBrandType with bytes resolved (the server lanes)', () => {
   });
 
   it('a declared face wins over the ads; the ads fill only the body it leaves empty', () => {
-    // Easy Fit: its brand book declares Montserrat and no secondary face.
+    // Marca Uno: its brand book declares Montserrat and no secondary face.
     expect(
       resolveBrandType({
         brandMd: { colors: [], typography: [{ family: 'Montserrat', role: 'display' }] },

@@ -1,14 +1,14 @@
 // Fixture reads for the board's Google lenses (Search terms, Quality Score, Performance Max),
-// from the live reads of 2026-10-31 (Continuum MCP, Oct 1–31, MXN): Vivo 47 3710693645, Pink
-// Elephant 6619636193, Easy Fit 5251780631 and Tangassi 9343596627, and the design page's
+// from the live reads of 2026-10-31 (Continuum MCP, Oct 1–31, MXN): Agencia Demo 7000001002, Pink
+// Elephant 7000001005, Marca Uno 7000001004 and MarcaAzul 7000001006, and the design page's
 // figures built from them (docs/optimizer-redesign/adaptive-15/data.js). Shaped by the
 // contracts; the tests parse each through its schema.
 //
 // What is real and what stands in, so no test reads a figure nobody measured:
 // - Every named term, keyword, campaign and card figure is the read's own.
 // - Where the read gave a bucket's total but not its terms, one row named "(… aggregated)" holds
-//   that real total: Vivo 47's other brand terms and its non-brand terms, Pink's off-intent
-//   themes and two competitors, Easy Fit's keywords per score above 3 and its unscored ones.
+//   that real total: Agencia Demo's other brand terms and its non-brand terms, MarcaRosa's off-intent
+//   themes and two competitors, Marca Uno's keywords per score above 3 and its unscored ones.
 //   Their conversions are derived from the card's cost per conversion where one was given.
 // - Clicks and impressions the read did not give are 0; no lens reads them. A campaign's
 //   60-day totals repeat its window: no lens reads them either.
@@ -79,31 +79,31 @@ function profile(brand: string[], competitors: string[], clientExecutes = false)
 
 const TERM_BLOCKS: GoogleBlock[] = ['profile', 'search_terms'];
 
-/** Vivo 47: brand $13,353 (54%) at $8.95 per conversion, non-brand $11,366 at $9.50 (V2 card);
+/** Agencia Demo: brand $13,353 (54%) at $8.95 per conversion, non-brand $11,366 at $9.50 (V2 card);
  *  the named brand terms are the read's own. */
-export function vivoTermsRead(): GoogleSignalsRead {
+export function agenciaTermsRead(): GoogleSignalsRead {
   return signalsRead(
-    '3710693645',
+    '7000001002',
     {
       search_terms: [
-        term('vivo 47', 'ekatar', 5639.38, 651),
-        term('vivo 47 naciones unidas', 'ekatar', 1554.07, 178),
-        term('vivo47', 'ekatar', 974.54, 134),
-        term('vivo 47 valle real', 'ekatar', 779.36, 132),
-        term('vivo 47 (other brand terms, aggregated)', 'ekatar', 4405.61, 397),
+        term('agencia demo', 'ekatar', 5639.38, 651),
+        term('agencia demo naciones unidas', 'ekatar', 1554.07, 178),
+        term('agenciademo', 'ekatar', 974.54, 134),
+        term('agencia demo valle real', 'ekatar', 779.36, 132),
+        term('agencia demo (other brand terms, aggregated)', 'ekatar', 4405.61, 397),
         term('other non-brand terms (aggregated)', 'ekatar', 11365.53, 1196),
       ],
-      profile: profile(['vivo 47', 'vivo47'], []),
+      profile: profile(['agencia demo', 'agenciademo'], []),
     },
     TERM_BLOCKS,
   );
 }
 
-/** Pink Elephant: $805 (21%) with no intent to buy and $160 on competitors, none converting
+/** Marca Rosa: $805 (21%) with no intent to buy and $160 on competitors, none converting
  *  (P3 and E4 cards); the rest of the term spend, derived from the 21%, holds the 11 leads. */
 export function pinkTermsRead(): GoogleSignalsRead {
   return signalsRead(
-    '6619636193',
+    '7000001005',
     {
       search_terms: [
         term('course searches with intent (aggregated)', 'cursos-2025', 2867, 11),
@@ -116,25 +116,25 @@ export function pinkTermsRead(): GoogleSignalsRead {
         term('udemy (5 terms, aggregated)', 'itsm-2026', 18.49, 0),
         term('platzi com cursos', 'cursos-2025', 2.18, 0),
       ],
-      profile: profile(['pink elephant', 'pinkelephant'], ['coursera', 'platzi', 'udemy'], true),
+      profile: profile(['marca rosa', 'marcarosa'], ['coursera', 'platzi', 'udemy'], true),
     },
     TERM_BLOCKS,
   );
 }
 
-/** Easy Fit: the five terms the read named, "smart fit" among them with no conversion. */
-export function easyFitTermsRead(): GoogleSignalsRead {
+/** Marca Uno: the five terms the read named, "smart fit" among them with no conversion. */
+export function marcaUnoTermsRead(): GoogleSignalsRead {
   return signalsRead(
-    '5251780631',
+    '7000001004',
     {
       search_terms: [
-        term('easy fit', 'search-octubre', 979, 1, 239),
-        term('easy fit', 'leads-formulario', 923, 1),
+        term('marca uno', 'search-octubre', 979, 1, 239),
+        term('marca uno', 'leads-formulario', 923, 1),
         term('gym cerca de mi', 'search-octubre', 470, 1),
         term('smart fit', 'ga-1-easy', 248, 0, 0, 'smart fit precios'),
-        term('easy fit avila camacho', 'search-octubre', 215, 0),
+        term('marca uno avila camacho', 'search-octubre', 215, 0),
       ],
-      profile: profile(['easy fit', 'easyfit'], ['smart fit']),
+      profile: profile(['marca uno', 'marcauno'], ['smart fit']),
     },
     TERM_BLOCKS,
   );
@@ -146,7 +146,7 @@ function finding(card: Omit<Finding, 'variant' | 'currency' | 'window_days'>): F
   return { variant: 'google_account_finding', currency: 'MXN', window_days: 30, ...card };
 }
 
-/** Pink's P3 card: the off-intent terms by theme (the engine's theme names). */
+/** MarcaRosa's P3 card: the off-intent terms by theme (the engine's theme names). */
 export const PINK_INTENT_CARD: PlatformCard = finding({
   idea: 'intent_negatives',
   headline: 'Searches with the wrong intent — negative lists by theme',
@@ -192,7 +192,7 @@ export const PINK_INTENT_CARD: PlatformCard = finding({
   blocked: null,
 });
 
-/** Pink's E4 card: coursera $140 (4 terms), udemy $18.49 (5), platzi $2.18 (1). */
+/** MarcaRosa's E4 card: coursera $140 (4 terms), udemy $18.49 (5), platzi $2.18 (1). */
 export const PINK_COMPETITOR_CARD: PlatformCard = finding({
   idea: 'competitor_terms',
   headline: 'Competitor searches spend and do not convert',
@@ -225,8 +225,8 @@ function keyword(
     criterion_id: id,
     keyword: text,
     match_type: 'PHRASE',
-    campaign: 'Search | Octubre | Easy Fit',
-    ad_group: 'Easy Fit',
+    campaign: 'Search | Octubre | Marca Uno',
+    ad_group: 'Marca Uno',
     quality_score: score,
     expected_ctr: ratings[0],
     ad_relevance: ratings[1],
@@ -239,9 +239,9 @@ const B = 'BELOW_AVERAGE';
 const A = 'AVERAGE';
 const H = 'ABOVE_AVERAGE';
 
-/** Easy Fit's keyword read: $14,873 of keyword spend, $4,323 (29%) at Quality Score ≤ 3, 26 of
+/** Marca Uno's keyword read: $14,873 of keyword spend, $4,323 (29%) at Quality Score ≤ 3, 26 of
  *  50 keywords scored, average 5.19; each score's spend is the read's own to the cent. */
-export function easyFitKeywordQuality(): GoogleKeywordQualityRead {
+export function marcaUnoKeywordQuality(): GoogleKeywordQualityRead {
   const keywords = [
     keyword('1', 'gym en zapopan', 1, 26, [B, B, B]),
     keyword('2', 'other QS 1 keywords (aggregated)', 1, 19.41),
@@ -311,14 +311,14 @@ function campaign(
 
 const PMAX_BLOCKS: GoogleBlock[] = ['asset_groups', 'bid_targets', 'campaigns'];
 
-/** Vivo 47: SALES-PMAX-OCTUBRE $7,189.83 for 2.19 conversions ($3,283 each against a $400
+/** Agencia Demo: SALES-PMAX-OCTUBRE $7,189.83 for 2.19 conversions ($3,283 each against a $400
  *  goal), 78% lost to rank, one asset group rated Average (V4 card); EKATAR is the rest. */
-export function vivoPmaxRead(targetCpa: number | null = null): GoogleSignalsRead {
+export function agenciaPmaxRead(targetCpa: number | null = null): GoogleSignalsRead {
   return signalsRead(
-    '3710693645',
+    '7000001002',
     {
       campaigns: [
-        campaign('ekatar', 'VIVO 47-EKATAR', 'SEARCH', 35606.55, 3854.81, {
+        campaign('ekatar', 'AGENCIA DEMO-EKATAR', 'SEARCH', 35606.55, 3854.81, {
           budget_per_day: 1179,
           budget_lost_impression_share: 0.74,
           impressions: 151153,
@@ -343,7 +343,7 @@ export function vivoPmaxRead(targetCpa: number | null = null): GoogleSignalsRead
       ],
       asset_groups: [
         {
-          asset_group_id: 'ag-vivo-1',
+          asset_group_id: 'ag-agencia-1',
           campaign_id: 'sales-pmax',
           name: 'Grupo de recursos 1',
           ad_strength: 'AVERAGE',
@@ -356,8 +356,8 @@ export function vivoPmaxRead(targetCpa: number | null = null): GoogleSignalsRead
   );
 }
 
-/** Vivo 47's V4 card, as the producer worded it. */
-export const VIVO_PMAX_CARD: PlatformCard = finding({
+/** Agencia Demo's V4 card, as the producer worded it. */
+export const AGENCIA_PMAX_CARD: PlatformCard = finding({
   idea: 'pmax_rescue_or_pause',
   headline: 'Rescue or pause this Performance Max',
   campaign_name: 'SALES-PMAX-OCTUBRE',
@@ -379,20 +379,20 @@ export const VIVO_PMAX_CARD: PlatformCard = finding({
   blocked: null,
 });
 
-/** Easy Fit's top five campaigns: two Performance Max at $23.73 and $30.99 per conversion
+/** Marca Uno's top five campaigns: two Performance Max at $23.73 and $30.99 per conversion
  *  against the $99 portfolio goal, 38% of the five's spend. Its asset groups were not in the
  *  read, so the block is left out. */
-export function easyFitPmaxRead(): GoogleSignalsRead {
+export function marcaUnoPmaxRead(): GoogleSignalsRead {
   return signalsRead(
-    '5251780631',
+    '7000001004',
     {
       campaigns: [
-        campaign('leads-formulario', 'Easy Fit | Search | Leads formulario', 'SEARCH', 6317.45, 20),
+        campaign('leads-formulario', 'Marca Uno | Search | Leads formulario', 'SEARCH', 6317.45, 20),
         campaign('ga-1-easy', 'GA 1 EASY', 'SEARCH', 6196.14, 5.07),
-        campaign('easy-fit-pmax', 'Easy Fit', 'PERFORMANCE_MAX', 5577.88, 180),
+        campaign('marca-uno-pmax', 'Marca Uno', 'PERFORMANCE_MAX', 5577.88, 180),
         campaign(
           'pmax-octubre',
-          'PMax | Octubre | Easy Fit | Leads',
+          'PMax | Octubre | Marca Uno | Leads',
           'PERFORMANCE_MAX',
           4720.67,
           198.97,
@@ -400,7 +400,7 @@ export function easyFitPmaxRead(): GoogleSignalsRead {
             budget_per_day: 320,
           },
         ),
-        campaign('search-octubre', 'Search | Octubre | Easy Fit', 'SEARCH', 4086.75, 8, {
+        campaign('search-octubre', 'Search | Octubre | Marca Uno', 'SEARCH', 4086.75, 8, {
           budget_per_day: 350,
         }),
       ],
@@ -410,10 +410,10 @@ export function easyFitPmaxRead(): GoogleSignalsRead {
   );
 }
 
-/** Tangassi: no portfolio, so no goal; Necesidades SLP holds 70% of the spend at $331.70. */
-export function tangassiPmaxRead(): GoogleSignalsRead {
+/** MarcaAzul: no portfolio, so no goal; Necesidades SLP holds 70% of the spend at $331.70. */
+export function marcaAzulPmaxRead(): GoogleSignalsRead {
   return signalsRead(
-    '9343596627',
+    '7000001006',
     {
       campaigns: [
         campaign('necesidades-slp', 'Necesidades SLP', 'PERFORMANCE_MAX', 2653.56, 8, {
@@ -432,14 +432,14 @@ export function tangassiPmaxRead(): GoogleSignalsRead {
   );
 }
 
-/** Pink Elephant: three Search campaigns and no Performance Max. Their conversions were not
+/** Marca Rosa: three Search campaigns and no Performance Max. Their conversions were not
  *  part of the read (0 here); the lens reads none. */
 export function pinkCampaignsRead(): GoogleSignalsRead {
   return signalsRead(
-    '6619636193',
+    '7000001005',
     {
       campaigns: [
-        campaign('cursos-2025', 'Cursos-pink-elephant-2025', 'SEARCH', 5305, 0, {
+        campaign('cursos-2025', 'Cursos-marca-rosa-2025', 'SEARCH', 5305, 0, {
           budget_per_day: 200,
           budget_lost_impression_share: 0.16,
         }),
@@ -459,11 +459,11 @@ export function pinkCampaignsRead(): GoogleSignalsRead {
   );
 }
 
-/** Pink's G10 card: "Curso ISO 22301 Fundamentos" at $88.98 on 3.5 conversions against "Norma
+/** MarcaRosa's G10 card: "Curso ISO 22301 Fundamentos" at $88.98 on 3.5 conversions against "Norma
  *  ISO 22301 Certificación" at $331.87. */
 export const PINK_AD_WINNER: PlatformCard = {
   variant: 'google_ad_winner',
-  campaign_name: 'Cursos-pink-elephant-2025',
+  campaign_name: 'Cursos-marca-rosa-2025',
   ad_group_name: 'ISO/IEC 22301: Business Continuity',
   currency: 'MXN',
   window_days: 30,
@@ -477,7 +477,7 @@ export const PINK_AD_WINNER: PlatformCard = {
 // English until deploy:optimizer, so a lens must read both: the terms, ideas, campaigns and
 // figures are the same; only the words around them change.
 
-/** Pink's P3 card in Spanish: the themes renamed, the terms as Google reported them. */
+/** MarcaRosa's P3 card in Spanish: the themes renamed, the terms as Google reported them. */
 export const PINK_INTENT_CARD_ES: PlatformCard = finding({
   idea: 'intent_negatives',
   headline: '65 términos de búsqueda sin intención de compra: $805 MXN y 0 conversiones',
@@ -523,7 +523,7 @@ export const PINK_INTENT_CARD_ES: PlatformCard = finding({
   blocked: null,
 });
 
-/** Pink's E4 card in Spanish: the competitors keep their names. */
+/** MarcaRosa's E4 card in Spanish: the competitors keep their names. */
 export const PINK_COMPETITOR_CARD_ES: PlatformCard = finding({
   idea: 'competitor_terms',
   headline: 'Búsquedas de competidores: $161 MXN y 0 conversiones',
@@ -550,8 +550,8 @@ export const PINK_COMPETITOR_CARD_ES: PlatformCard = finding({
   blocked: null,
 });
 
-/** Vivo 47's V4 card in Spanish: the headline now names the campaign, its cost and its target. */
-export const VIVO_PMAX_CARD_ES: PlatformCard = finding({
+/** Agencia Demo's V4 card in Spanish: the headline now names the campaign, its cost and its target. */
+export const AGENCIA_PMAX_CARD_ES: PlatformCard = finding({
   idea: 'pmax_rescue_or_pause',
   headline: 'SALES-PMAX-OCTUBRE: $3,283 MXN por conversión frente a un CPA objetivo de $400 MXN',
   campaign_name: 'SALES-PMAX-OCTUBRE',

@@ -22,7 +22,7 @@ function readyBook(): BrandBookResponse {
   } as unknown as BrandBookResponse;
 }
 
-/** A Brand Book that is ready while its readiness was never scored (Diésel, 2026-10-31). */
+/** A Brand Book that is ready while its readiness was never scored (MarcaJade, 2026-10-31). */
 function readyUnscoredBook(): BrandBookResponse {
   return {
     brand_id: 'brand-1',

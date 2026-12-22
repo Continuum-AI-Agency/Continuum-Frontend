@@ -34,8 +34,8 @@ function portfolio(over: Partial<PortfolioListItem> & { name: string }): Portfol
 // stale_for_days, last cycle, roster state and counts are the real figures; roster_absent_since
 // is a fixture value, since the bench prints the state and not the stamp. Noon UTC so the
 // "since" day reads the same in any test timezone.
-const DANIEL = portfolio({
-  name: 'Daniel Gutierrez Buendia - Todas las campañas',
+const PERSONA_UNO = portfolio({
+  name: 'Persona Uno - Todas las campañas',
   adset_count: 2,
   last_actual_cycle_at: '2026-07-23T12:00:00Z',
   stale_for_days: 61,
@@ -84,7 +84,7 @@ describe('isStale / staleLine', () => {
     expect(staleLine(FRESH)).toBeNull();
   });
   it('names the days since the last cycle on the three live shapes', () => {
-    expect(staleLine(DANIEL)).toBe('last cycle 61 days ago');
+    expect(staleLine(PERSONA_UNO)).toBe('last cycle 61 days ago');
     expect(staleLine(CITAS)).toBe('last cycle 49 days ago');
     expect(staleLine(REPORTE)).toBe('last cycle 48 days ago');
   });
@@ -106,7 +106,7 @@ describe('isStale / staleLine', () => {
 describe('rosterLine / rosterTone', () => {
   it('says when the whole roster left Meta and how much of it', () => {
     expect(rosterLine(CITAS)).toBe('roster gone since Aug 6 · 12 of 12 ad sets');
-    expect(rosterLine(DANIEL)).toBe('roster gone since Jul 24 · 2 of 2 ad sets');
+    expect(rosterLine(PERSONA_UNO)).toBe('roster gone since Jul 24 · 2 of 2 ad sets');
     expect(rosterTone(CITAS)).toBe('danger');
   });
   it('still says the roster is gone when the stamp is missing', () => {
@@ -139,7 +139,7 @@ describe('rosterLine / rosterTone', () => {
 describe('underManagement', () => {
   it('subtracts every ad set the rosters have lost from the enrolled total', () => {
     // 2 + 12 + 0 + 12 + 8 enrolled; 2 + 12 gone.
-    expect(underManagement([DANIEL, CITAS, REPORTE, FRESH, LEGACY])).toEqual({
+    expect(underManagement([PERSONA_UNO, CITAS, REPORTE, FRESH, LEGACY])).toEqual({
       enrolled: 34,
       managed: 20,
       gone: 14,
@@ -160,7 +160,7 @@ describe('underManagement', () => {
 
 describe('staleCount', () => {
   it('counts the rows that missed a cycle, ignoring rows without the read', () => {
-    expect(staleCount([DANIEL, CITAS, REPORTE, FRESH, LEGACY])).toBe(3);
+    expect(staleCount([PERSONA_UNO, CITAS, REPORTE, FRESH, LEGACY])).toBe(3);
     expect(staleCount([FRESH, LEGACY])).toBe(0);
   });
 });

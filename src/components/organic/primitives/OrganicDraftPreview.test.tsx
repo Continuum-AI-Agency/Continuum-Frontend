@@ -436,14 +436,14 @@ describe('OrganicDraftPreview — contextual shell', () => {
     const { container } = render(
       <OrganicDraftPreview
         draft={baseDraft()}
-        brandName="Pink Elephant"
+        brandName="Marca Rosa"
         brandProfileId="brand-1"
         onClose={onClose}
       />,
     );
     // The account is the row's own stamp, never the brand standing in for it (A4).
     expect(container.querySelector('[data-review-account]')?.textContent).not.toContain(
-      'Pink Elephant',
+      'Marca Rosa',
     );
     expect(container.querySelector('[data-review-when]')?.textContent).toBe('Post · Not scheduled');
     expect(screen.getAllByLabelText('Post actions')).toHaveLength(1);
@@ -987,8 +987,8 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
 describe('OrganicDraftPreview — the publish plan', () => {
   const account = {
     id: 'acct-1',
-    handle: 'pinkelephant',
-    displayName: 'Pink Elephant',
+    handle: 'marcarosa',
+    displayName: 'Marca Rosa',
     avatarUrl: null,
   };
   const dryRun = (accounts: (typeof account)[], boundAccountId: string | null) => ({
@@ -1016,7 +1016,7 @@ describe('OrganicDraftPreview — the publish plan', () => {
       />,
     );
     await waitFor(() =>
-      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@marcarosa'),
     );
     expect(
       httpCalls.some((call) => call.path.includes('/be-handle/publish-plan?platform=instagram')),
@@ -1056,7 +1056,7 @@ describe('OrganicDraftPreview — the publish plan', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() =>
-      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@marcarosa'),
     );
     expect(container.querySelector('[data-readiness-fix="account"]')).toBeNull();
     expect(httpCalls.filter((call) => call.path.includes('/be-connect/publish-plan'))).toHaveLength(
@@ -1976,7 +1976,7 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
     const { container } = render(
       <OrganicDraftPreview
         draft={groupCard()}
-        brandName="Pink Elephant"
+        brandName="Marca Rosa"
         brandProfileId="brand-1"
       />,
     );
@@ -1985,7 +1985,7 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TikTok' }));
     expect(account()).toBe('@acme_tt');
     expect(container.querySelector('[data-review-identity]')?.textContent).not.toContain(
-      'Pink Elephant',
+      'Marca Rosa',
     );
   });
 

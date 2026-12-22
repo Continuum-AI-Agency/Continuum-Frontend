@@ -302,7 +302,7 @@ describe('buildAskedForRows — where the CTA lands', () => {
     expect(askedRecommendationIds(rows)).toEqual([REC]);
   });
 
-  // Easy Fit → Tours, 2026-09-28: the handoff opened proposal 622bc858, the worker blocked it
+  // Marca Uno → Tours, 2026-09-28: the handoff opened proposal 622bc858, the worker blocked it
   // (no_creatives, proposal null) and the next cycle superseded it, expiring the
   // recommendation with it. The row used to keep saying "being built".
   it('says why a handed-off proposal is blocked, and that the cycle has closed it', () => {
@@ -358,7 +358,7 @@ describe('buildAskedForRows — the state of the proposal a handoff opened', () 
     kind: 'audience_proposal',
     recommendation_id: REC,
     proposal_id: PROPOSAL,
-    adset_id: '120252387327740236',
+    adset_id: '700000000000001097',
     adset_name: 'ALEIRA // AGOSTO - LKL - Mensajes',
     reused: false,
     built_at: '2026-09-29T19:08:58Z',
@@ -369,17 +369,17 @@ describe('buildAskedForRows — the state of the proposal a handoff opened', () 
       id: '1f2426b1-36b7-4921-a222-54559979434d',
       category: 'audience',
       status: 'adopted',
-      suggestion: plan({ category: 'audience', adset_id: '120252387327740236' }),
+      suggestion: plan({ category: 'audience', adset_id: '700000000000001097' }),
       handoff,
     }) as AdhocSuggestionRow;
   const proposal = (over: Record<string, unknown>) =>
     ({
       id: PROPOSAL,
       portfolio_id: '3c1d992e-e0f8-453c-b743-7eb8ad686a7a',
-      brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-      ad_account_id: 'act_521903353286118',
+      brand_id: '00000000-0000-4000-8000-0000000c1e01',
+      ad_account_id: 'act_700000000001009',
       campaign_id: null,
-      adset_id: '120252387327740236',
+      adset_id: '700000000000001097',
       trigger: 'F3_audience_exhausted',
       kind: 'audience_expand',
       recommendation_id: REC,

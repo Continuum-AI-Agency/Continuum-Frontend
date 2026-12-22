@@ -29,7 +29,7 @@ const action = (over: Partial<OptimizerActionFeedRow> = {}): OptimizerActionFeed
     op: 'budget',
     portfolio_id: '11111111-1111-4111-8111-111111111111',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120251303880680236',
+    entity_id: '700000000000001031',
     before: { minor: 18000 },
     after: { minor: 21500 },
     actor_kind: 'autopilot',
@@ -203,7 +203,7 @@ describe('platformItems — the platform’s own change history', () => {
     const change = {
       at: '2026-10-31T10:15:00-06:00',
       what: 'Campaign changed',
-      where: 'Search | Octubre | Easy Fit',
+      where: 'Search | Octubre | Marca Uno',
       detail: 'status enabled → paused',
       who: 'in Google Ads',
     };
@@ -212,7 +212,7 @@ describe('platformItems — the platform’s own change history', () => {
     const events = activityEvents([], items);
     expect(events[0]).toMatchObject({
       source: 'platform',
-      label: 'Campaign changed · Search | Octubre | Easy Fit',
+      label: 'Campaign changed · Search | Octubre | Marca Uno',
     });
   });
 });

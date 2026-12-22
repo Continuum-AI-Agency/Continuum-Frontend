@@ -428,7 +428,7 @@ describe('OrganicMonthlyCalendar day access', () => {
   it('names the brand in the published post hover preview', () => {
     renderMonth({
       slots: [],
-      brandName: 'Pink Elephant',
+      brandName: 'Marca Rosa',
       postedContent: [
         {
           id: 'post-1',
@@ -443,7 +443,7 @@ describe('OrganicMonthlyCalendar day access', () => {
     });
 
     expect(screen.getByTestId('posted-preview').getAttribute('data-brand-name')).toBe(
-      'Pink Elephant',
+      'Marca Rosa',
     );
   });
 

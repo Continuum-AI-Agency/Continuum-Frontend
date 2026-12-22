@@ -1,4 +1,4 @@
-// The lane-A Google sections' reads, around Vivo 47's recorded top_campaigns (September 2026,
+// The lane-A Google sections' reads, around Agencia Demo's recorded top_campaigns (September 2026,
 // through the edge's own compute): the payload as cached before E1, the same rows with E1's
 // `google` block, one Search portfolio holding three of them, a week of change history, and
 // G03/G07 cards. Everything is parsed through its contract, so a shape the edge or the producer
@@ -13,12 +13,12 @@ import {
   type GoogleTopCampaigns,
   GoogleTopCampaignsSchema,
 } from '@continuum/contracts';
-import recorded from '../../platforms/__fixtures__/google-vivo47-paid-media-metrics.json';
+import recorded from '../../platforms/__fixtures__/google-agenciademo-paid-media-metrics.json';
 import { ambiguousTopCampaignsByResult } from '../../platforms/__fixtures__/googleAmbiguousResultBasis';
 import type { CampaignGoal } from '../campaignExplorerModel';
 
 export const NOW = new Date('2026-10-28T12:00:00Z');
-export const PORTFOLIO_ID = '6a49e1a8-0000-4000-8000-000000000047';
+export const PORTFOLIO_ID = 'c1e00004-0000-4000-8000-000000000047';
 export const EKATAR = '20775796216';
 export const GOURMETERIA = '19954538151';
 export const VALLE_REAL = '21985307202';
@@ -96,10 +96,10 @@ export const EMPTY: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
   rows: [],
 });
 
-/** "Vivo 47 // Search leads": the three Search campaigns, at a 900 MXN CPA goal. */
+/** "Agencia Demo // Search leads": the three Search campaigns, at a 900 MXN CPA goal. */
 export const SEARCH_GOAL: CampaignGoal = {
   portfolioId: PORTFOLIO_ID,
-  portfolioName: 'Vivo 47 // Search leads',
+  portfolioName: 'Agencia Demo // Search leads',
   goal: 900,
   currency: 'MXN',
 };
@@ -112,7 +112,7 @@ export const GOALS = new Map<string, CampaignGoal>([
 
 export const HISTORY: GoogleChangeHistory = GoogleChangeHistorySchema.parse({
   scope: 'change_history',
-  customerId: '3710693645',
+  customerId: '7000001002',
   currency: 'MXN',
   timeZone: 'America/Mexico_City',
   coverage: {
@@ -138,7 +138,7 @@ export const HISTORY: GoogleChangeHistory = GoogleChangeHistorySchema.parse({
       resourceType: 'CAMPAIGN',
       operation: 'UPDATE',
       campaignId: EKATAR,
-      campaignName: 'VIVO 47-EKATAR',
+      campaignName: 'AGENCIA DEMO-EKATAR',
       changedFields: ['target_cpa.target_cpa_micros'],
       clientType: 'GOOGLE_ADS_API',
       before: { targetCpa: { minor: 130_000, currency: 'MXN' } },
@@ -163,7 +163,7 @@ const GOOGLE_CAMPAIGN = (id: string, name: string) =>
     level: 'campaign',
     nativeLevel: 'campaign',
     id,
-    accountId: '3710693645',
+    accountId: '7000001002',
     name,
   }) as const;
 
@@ -178,7 +178,7 @@ export const BID_CARD: AccountCandidate = accountCandidateSchema.parse({
   platform: 'google_ads',
   platform_card: {
     variant: 'google_bid_target',
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     currency: 'MXN',
     strategy: 'target_cpa',
     current_target: 1200,
@@ -193,7 +193,7 @@ export const BID_CARD: AccountCandidate = accountCandidateSchema.parse({
     portfolio_id: PORTFOLIO_ID,
     action: {
       kind: 'set_bid_target',
-      ref: GOOGLE_CAMPAIGN(EKATAR, 'VIVO 47-EKATAR'),
+      ref: GOOGLE_CAMPAIGN(EKATAR, 'AGENCIA DEMO-EKATAR'),
       field: 'target_cpa_micros',
       expected: 1_200_000_000,
       target: 1_080_000_000,

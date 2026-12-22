@@ -83,7 +83,7 @@ const ad = (
       provenance: 'user_gave',
     },
     { key: 'call_to_action_type', label: 'Button', value: 'Sign up', provenance: 'jaina_filled' },
-    { key: 'link', label: 'URL', value: 'https://easyfit.mx/promo', provenance: 'user_gave' },
+    { key: 'link', label: 'URL', value: 'https://marcauno.example/promo', provenance: 'user_gave' },
   ],
 });
 

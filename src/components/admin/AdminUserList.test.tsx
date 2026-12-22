@@ -435,7 +435,7 @@ describe('AdminUserList search', () => {
       {
         user_id: 'user-1',
         brand_profile_id: 'brand-2',
-        brand_name: 'Knowledge Navigator 2.0',
+        brand_name: 'Marca Nieve 2.0',
         role: 'owner',
         brand_tier: 3,
         brand_access: null,
@@ -453,7 +453,7 @@ describe('AdminUserList search', () => {
 
     const summary = screen.getAllByTitle(/Starbucks Coffee Company/)[0];
     expect(summary).toBeDefined();
-    expect(summary?.getAttribute('title')).toContain('Knowledge Navigator 2.0');
+    expect(summary?.getAttribute('title')).toContain('Marca Nieve 2.0');
     expect(summary?.textContent).toBe(summary?.getAttribute('title'));
   });
 });
@@ -471,7 +471,7 @@ describe('AdminUserList brand access', () => {
     {
       user_id: 'user-1',
       brand_profile_id: BRAND,
-      brand_name: 'Easy Fit',
+      brand_name: 'Marca Uno',
       role: 'owner',
       brand_tier: null,
       brand_access: null,
@@ -753,7 +753,7 @@ describe('AdminUserList brand access', () => {
         {
           user_id: 'user-1',
           brand_profile_id: OTHER,
-          brand_name: 'Home | Vivo47',
+          brand_name: 'Home | AgenciaDemo',
           role: 'admin',
           brand_tier: null,
           brand_access: noPlan,
@@ -772,9 +772,9 @@ describe('AdminUserList brand access', () => {
       { brandId: OTHER, fullAccess: true },
     ]);
     const results = screen.getByTestId('full-access-results');
-    expect(results.querySelector(`[data-brand-id="${BRAND}"]`)?.textContent).toBe('Easy Fit ok');
+    expect(results.querySelector(`[data-brand-id="${BRAND}"]`)?.textContent).toBe('Marca Uno ok');
     expect(results.querySelector(`[data-brand-id="${OTHER}"]`)?.textContent).toBe(
-      'Home | Vivo47 failed — Product access activates at billing go-live.',
+      'Home | AgenciaDemo failed — Product access activates at billing go-live.',
     );
   });
 });

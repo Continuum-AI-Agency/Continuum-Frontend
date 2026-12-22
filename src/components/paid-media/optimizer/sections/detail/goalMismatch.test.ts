@@ -186,8 +186,8 @@ describe('goalMismatchOf — a Google Ads portfolio names campaigns', () => {
   });
 });
 
-describe('goalMismatchOf — Test 1, the real Google-only Vivo 47 cycle', () => {
-  // optimizer_get_portfolio_performance for "Test 1 — Google Ads (Vivo 47)", run 5d52714f
+describe('goalMismatchOf — Test 1, the real Google-only Agencia Demo cycle', () => {
+  // optimizer_get_portfolio_performance for "Test 1 — Google Ads (Agencia Demo)", run 5d52714f
   // (2026-10-09): the first cycle recorded with platform google_ads. PMax is held kpi_mismatch.
   it('names the held PMax campaign as a campaign, from the engine sentence', () => {
     const report = parseReport(test1Google as unknown as CycleRunReport);

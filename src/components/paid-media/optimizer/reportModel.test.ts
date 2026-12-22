@@ -618,7 +618,7 @@ describe('freezeLabel off Meta', () => {
   });
 });
 
-describe('freezeLabel — Test 1, the real Google-only Vivo 47 cycle', () => {
+describe('freezeLabel — Test 1, the real Google-only Agencia Demo cycle', () => {
   it('the held PMax campaign reads as a Google campaign', () => {
     const report = parseReport(test1Google as unknown as CycleRunReport);
     const held = report?.latest_items.find((item) => item.diagnostics?.freezeReason);

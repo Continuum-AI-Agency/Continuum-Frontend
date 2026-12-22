@@ -505,7 +505,7 @@ const ROLED: CutPlanInput['sources'] = SOURCES.map((source) =>
       ? { ...source, role: 'product' as const }
       : source,
 );
-const TOKENS = ['$12', 'EASY FIT'];
+const TOKENS = ['$12', 'MARCA UNO'];
 
 describe('burst type', () => {
   /** Beat frames at the planner's rounding: beat b spans [beatFrame(b), beatFrame(b + 1)). */

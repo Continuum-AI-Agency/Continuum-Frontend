@@ -147,8 +147,8 @@ describe('auditActorLabel', () => {
 
 function buildBrand(overrides: Partial<AdminBrandOption> = {}): AdminBrandOption {
   return {
-    id: '148583e0-5538-462b-8d3a-acd25b80344e',
-    brand_name: 'easyfit',
+    id: '00000000-0000-4000-8000-0000000c1e02',
+    brand_name: 'marcauno',
     tier: 1,
     active: true,
     ownerEmail: null,
@@ -158,23 +158,23 @@ function buildBrand(overrides: Partial<AdminBrandOption> = {}): AdminBrandOption
 
 describe('formatBrandDisambiguationLabel', () => {
   it('includes the owner email and a short id suffix when an owner is known', () => {
-    const brand = buildBrand({ ownerEmail: 'mkt@easyfit.mx' });
-    expect(formatBrandDisambiguationLabel(brand)).toBe('easyfit — mkt@easyfit.mx — …5b80344e');
+    const brand = buildBrand({ ownerEmail: 'mkt@marcauno.example' });
+    expect(formatBrandDisambiguationLabel(brand)).toBe('marcauno — mkt@marcauno.example — …000c1e02');
   });
 
   it('falls back to name and id suffix when no owner email is known', () => {
     const brand = buildBrand({ ownerEmail: null });
-    expect(formatBrandDisambiguationLabel(brand)).toBe('easyfit — …5b80344e');
+    expect(formatBrandDisambiguationLabel(brand)).toBe('marcauno — …000c1e02');
   });
 
   it('distinguishes two identically-named brands by owner and id', () => {
     const agencyRow = buildBrand({
-      id: '148583e0-5538-462b-8d3a-acd25b80344e',
-      ownerEmail: 'agency@mercadotecniavivo.com',
+      id: '00000000-0000-4000-8000-0000000c1e02',
+      ownerEmail: 'agency@agenciademo.example',
     });
     const directRow = buildBrand({
-      id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-      ownerEmail: 'mkt@easyfit.mx',
+      id: '00000000-0000-4000-8000-0000000c1e01',
+      ownerEmail: 'mkt@marcauno.example',
     });
     expect(formatBrandDisambiguationLabel(agencyRow)).not.toBe(
       formatBrandDisambiguationLabel(directRow),
@@ -184,15 +184,15 @@ describe('formatBrandDisambiguationLabel', () => {
 
 describe('formatBrandDisambiguationLines', () => {
   it('splits into a name line and a detail line the single-line label re-joins', () => {
-    const brand = buildBrand({ ownerEmail: 'mkt@easyfit.mx' });
+    const brand = buildBrand({ ownerEmail: 'mkt@marcauno.example' });
     const lines = formatBrandDisambiguationLines(brand);
-    expect(lines).toEqual({ name: 'easyfit', detail: 'mkt@easyfit.mx — …5b80344e' });
+    expect(lines).toEqual({ name: 'marcauno', detail: 'mkt@marcauno.example — …000c1e02' });
     expect(`${lines.name} — ${lines.detail}`).toBe(formatBrandDisambiguationLabel(brand));
   });
 
   it('keeps the id suffix as the detail line when no owner is known', () => {
     const lines = formatBrandDisambiguationLines(buildBrand({ ownerEmail: null }));
-    expect(lines).toEqual({ name: 'easyfit', detail: '…5b80344e' });
+    expect(lines).toEqual({ name: 'marcauno', detail: '…000c1e02' });
   });
 });
 
@@ -257,7 +257,7 @@ describe('canBulkTransfer', () => {
 describe('#277 brandsWithWorkflows', () => {
   const brand = (overrides: Partial<AdminBrandOption>): AdminBrandOption => ({
     id: '00000000-0000-0000-0000-0000000000aa',
-    brand_name: 'Aaron Test Brand',
+    brand_name: 'Marca de Prueba A',
     tier: 1,
     active: true,
     ownerEmail: null,
@@ -266,8 +266,8 @@ describe('#277 brandsWithWorkflows', () => {
 
   it('drops brands that have no workflows', () => {
     const brands = [
-      brand({ id: 'empty-1', brand_name: 'AgeGateway', workflowCount: 0 }),
-      brand({ id: 'has-3', brand_name: 'VIVO 47 Center', workflowCount: 3 }),
+      brand({ id: 'empty-1', brand_name: 'MarcaSalvia', workflowCount: 0 }),
+      brand({ id: 'has-3', brand_name: 'AGENCIA DEMO Center', workflowCount: 3 }),
     ];
 
     expect(brandsWithWorkflows(brands).map((entry) => entry.id)).toEqual(['has-3']);
@@ -281,13 +281,13 @@ describe('#277 brandsWithWorkflows', () => {
 
   it('keeps the order it was handed, so the list stays alphabetical', () => {
     const brands = [
-      brand({ id: 'a', brand_name: 'ALA Applied Technologies', workflowCount: 2 }),
+      brand({ id: 'a', brand_name: 'Marca Cian', workflowCount: 2 }),
       brand({ id: 'b', brand_name: 'Bellweather', workflowCount: 0 }),
       brand({ id: 'c', brand_name: 'Cortado', workflowCount: 1 }),
     ];
 
     expect(brandsWithWorkflows(brands).map((entry) => entry.brand_name)).toEqual([
-      'ALA Applied Technologies',
+      'Marca Cian',
       'Cortado',
     ]);
   });

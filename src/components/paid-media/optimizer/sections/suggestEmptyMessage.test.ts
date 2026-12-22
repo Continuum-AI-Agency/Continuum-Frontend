@@ -3,7 +3,7 @@ import { suggestEmptyMessage } from './PortfolioSetup';
 
 // PP-DT-E-optimizer-meta-reads-on-google-account, the copy half. optimizer-suggest reads a Google
 // account's campaigns (never Meta ad sets) and answers `no_active` when none is live; on
-// Tangassi's Google account the wizard then said "No active ad sets found for this account yet",
+// MarcaAzul's Google account the wizard then said "No active ad sets found for this account yet",
 // a Meta sentence about an account that has no ad sets to find.
 
 describe('suggestEmptyMessage', () => {

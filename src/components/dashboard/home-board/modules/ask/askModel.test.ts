@@ -55,7 +55,7 @@ describe('askSuggestions', () => {
     const list = questions('recommend');
     expect(list[0]).toBe('What should we recommend the client change first this week?');
     expect(list).toContain(
-      'Explain this for the client: 4 recommendations waiting in Pink Elephant Search',
+      'Explain this for the client: 4 recommendations waiting in Marca Rosa Search',
     );
   });
 
